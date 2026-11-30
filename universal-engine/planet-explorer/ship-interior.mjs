@@ -20,7 +20,9 @@ export const SHIP_STATIONS=Object.freeze([
  {id:"hatch",name:"船尾ハッチ",x:0,z:12.0,radius:3.0}
 ]);
 import {MODELING_BENCH} from "./ship-modeling-bench.mjs";
+import {MACHINES} from "./manual-machining.mjs";
 const blockers=[
+ ...Object.values(MACHINES).map(m=>({x1:m.x-m.width/2,x2:m.x+m.width/2,z1:m.z-m.depth/2,z2:m.z+m.depth/2})),
  {x1:MODELING_BENCH.x-MODELING_BENCH.width/2,x2:MODELING_BENCH.x+MODELING_BENCH.width/2,z1:MODELING_BENCH.z-MODELING_BENCH.depth/2,z2:MODELING_BENCH.z+MODELING_BENCH.depth/2},
  {x1:-3.95,x2:-2.35,z1:5,z2:11.0}, // cargo storage banks
  {x1:2.35,x2:3.95,z1:5,z2:11.0},

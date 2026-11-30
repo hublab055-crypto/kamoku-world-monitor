@@ -1,8 +1,10 @@
+import {installManualMachining} from "./manual-machining-ui.mjs?v=20261130";
 import {ShipModelingBench,nearModelingBench} from "./ship-modeling-bench.mjs?v=20261128-datum";
 const key="ue-ship-modeling-bench-v1";
 export function installShipModelingBench({getVoyage,getWorld,onCommit,log}){
  const $=id=>document.getElementById(id),open=$("ship-modeling-open"),panel=$("ship-modeling-panel"),status=$("ship-modeling-status"),select=$("ship-modeling-parts");
  let model;try{model=new ShipModelingBench(JSON.parse(localStorage.getItem(key)||"null"));}catch{model=new ShipModelingBench();}
+ const workshop=installManualMachining({getVoyage,getWorld,onCommit,log});model.machines=workshop.machines;
  const near=()=>{const v=getVoyage();return Boolean(v?.active&&!v.seated&&nearModelingBench(v.interior));};
  const close=()=>{panel.hidden=true;};
  const dock=document.createElement("section");dock.id="ship-cad-dock";dock.hidden=true;dock.setAttribute("aria-label","船内CAD");
@@ -23,7 +25,7 @@ export function installShipModelingBench({getVoyage,getWorld,onCommit,log}){
   const result=model.importCAD(e.data.payload.faces,{datum:e.data.payload.benchDatum===true});if(!result.ok){reply(false,result.message);return;}
   persist();refresh(true);reply(true,"作業台に3D形状を反映しました。再反映すると選択中のCAD部品を更新します。");
  });
- function update(){const allowed=near();model.showDatums=allowed&&(!panel.hidden||!dock.hidden);open.hidden=!allowed;if(!allowed){close();closeCAD();if(model.grip)releaseAll();}}
+ function update(){workshop.update();const allowed=near();model.showDatums=allowed&&(!panel.hidden||!dock.hidden);open.hidden=!allowed;if(!allowed){close();closeCAD();if(model.grip)releaseAll();}}
  function say(msg){status.textContent=msg;log(msg);}
  function persist(){try{localStorage.setItem(key,JSON.stringify(model.snapshot()));}catch{say("端末への保存に失敗しました");}}
  const mode=document.createElement("select");mode.innerHTML='<option value="transform">移動・回転・両手拡縮</option><option value="face">上面押出／引き込み（直方体・円柱）</option>';const label=document.createElement("label");label.textContent="VRグリップ操作";label.append(mode);panel.insertBefore(label,panel.querySelector("label"));
@@ -46,10 +48,10 @@ export function installShipModelingBench({getVoyage,getWorld,onCommit,log}){
   const result=act==="add"?model.add(values()):act==="edit"?model.update(values()):model.remove();if(!result.ok){say(result.message);return;}persist();refresh(true);say("作業台に反映・端末に保存しました");
  });
  panel.addEventListener("keydown",e=>{e.stopPropagation();if(e.key==="Escape")close();});
- function grab(hand,point){return near()&&model.grab(hand,point,mode.value);}
- function move(hand,point){return near()&&model.moveGrip(hand,point);}
- function release(hand){if(!model.releaseGrip(hand))return false;persist();if(!panel.hidden)refresh(true);return true;}
- function releaseAll(){if(!model.releaseAll())return false;persist();if(!panel.hidden)refresh(true);return true;}
- function moveGrips(points){return near()&&model.moveGrips(points);}
- return {model,update,close,grab,move,moveGrips,release,releaseAll};
+ function grab(hand,point){return workshop.grab(hand,point)||(near()&&model.grab(hand,point,mode.value));}
+ function move(hand,point){return workshop.move(hand,point)||(near()&&model.moveGrip(hand,point));}
+ function release(hand){if(workshop.release(hand))return true;if(!model.releaseGrip(hand))return false;persist();if(!panel.hidden)refresh(true);return true;}
+ function releaseAll(){const w=workshop.releaseAll();if(!model.releaseAll())return w;persist();if(!panel.hidden)refresh(true);return true;}
+ function moveGrips(points){if(workshop.held){const hand=workshop.held.hand;return points[hand]?workshop.move(hand,points[hand]):false;}return near()&&model.moveGrips(points);}
+ return {model,update,close,grab,move,moveGrips,release,releaseAll,get workshopGrip(){return workshop.held;}};
 }

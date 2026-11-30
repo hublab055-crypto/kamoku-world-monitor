@@ -24,7 +24,7 @@ test("Quest strafe is applied to the ship-local actor rather than vessel",()=>{
  assert.equal(ship.interior.z,0);
 });
 test("Ship walls block XR movement and expose the blocked diagnostic",()=>{
- const ship=newShip({x:3.4,z:0});
+ const ship=newShip({x:3.4,z:2});
  const result=applyShipVRWalk(ship,.1,{forward:0,strafe:1,turn:0});
  assert.equal(result.traveledM,0);
  assert.equal(result.blocked,true);
@@ -46,3 +46,5 @@ test("Ship-local turn and input validation prevent NaN propagation",()=>{
  assert.ok(Number.isFinite(ship.interior.x));
  assert.ok(Number.isFinite(ship.interior.z));
 });
+
+test("Workshop machine cabinets block walking without blocking center aisle",()=>{const ship=newShip({x:1.9,z:.30});assert.equal(ship.interior.canOccupy(3,.30),false);assert.equal(ship.interior.canOccupy(0,.30),true);assert.equal(ship.interior.canOccupy(3,-1.35),false);const result=applyShipVRWalk(ship,.1,{forward:0,strafe:1,turn:0});assert.ok(ship.interior.x<2.1);});
