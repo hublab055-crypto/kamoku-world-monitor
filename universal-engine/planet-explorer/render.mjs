@@ -1950,7 +1950,8 @@ export class ExplorerRenderer{
      draw("cube",c.x,c.y-.125,c.z,.055,.25,.045,metal);
      draw("sphere",c.x-.045,c.y+.11,c.z,.07,.07,.07,[.86,.63,.23]);
     }
-    draw("cube",x-.31,1.18,z-.42,.12,.07,.11,machine?.running?[.14,.92,.27]:[.82,.21,.17]);
+    for(let i=0;i<7;i++)draw("cube",x-.66,1.135,z+(i-3)*.17,.09,.07,.09,[[.85,.67,.25],[.18,.85,.38],[.93,.25,.22],[.38,.65,.95],[.72,.40,.92],[.8,.8,.8],[.20,.82,.82]][i]);
+    if(machine){const [mx,my,mz]=machine.position;draw("cube",x-.05+mx*.001,1.10+mz*.001,z-my*.001,.035,.035,.035,[1,.65,.20]);}
     if(machine?.preview){const q=machine.preview;machineParts.push({q,x:x-.05,y:kind==="lathe"?1.04:1.01,z});}
    }
    const active=new Set([...parts.filter(p=>p.cadMesh).map(p=>p.cadMesh),...machineParts.map(p=>p.q.cadMesh)]);
