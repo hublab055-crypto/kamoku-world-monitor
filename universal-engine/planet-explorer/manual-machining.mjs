@@ -7,7 +7,7 @@ const idx=(x,y,z)=>x+N*(y+N*z);
 const inside=(x,y,z)=>[x,y,z].every(v=>v>=0&&v<N);
 const center=i=>(i+.5)*PITCH-SIZE/2;
 export class ManualMachine{
- constructor(kind){if(!MACHINES[kind])throw Error("machine");this.kind=kind;this.cells=new Uint8Array(N**3);this.clamped=false;this.running=false;this.tool=kind==="lathe"?"turn":"mill";this.position=[0,0,65];this.angle=0;this.diameter=20;this.pitch=2;this.feed=5;this.revision=0;this.load();}
+ constructor(kind){if(!MACHINES[kind])throw Error("machine");this.kind=kind;this.cells=new Uint8Array(N**3);this.clamped=false;this.running=false;this.tool=kind==="lathe"?"turn":"mill";this.position=[0,0,65];this.angle=0;this.diameter=20;this.pitch=10;this.feed=5;this.revision=0;this.load();}
  load(){if(this.running)return false;this.cells.fill(0);for(let z=0;z<N;z++)for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(this.kind==="mill"||Math.hypot(center(y),center(z))<=SIZE/2)this.cells[idx(x,y,z)]=1;this.clamped=false;this.position=[0,0,65];this.revision++;return true;}
  clampStock(){if(this.running)return false;this.clamped=!this.clamped;return true;}
  start(){if(!this.clamped||!this.count())return false;this.running=true;return true;}
@@ -24,7 +24,8 @@ export class ManualMachine{
   if(this.tool==="turn")hit=Math.abs(X-q[0])<=Math.max(PITCH/2,r)&&Math.hypot(Y,Z)>=Math.hypot(q[1],q[2]);
   else{const d=[X-q[0],Y-q[1],Z-q[2]],along=d.reduce((s,v,j)=>s+v*direction[j],0),rad=Math.sqrt(Math.max(0,d.reduce((s,v)=>s+v*v,0)-along*along));
    // Tool tip at q, cutting body trails behind it. Indexed drill/tap does not spin stock.
-   const depth=this.tool==="mill"?25:60;hit=along<=PITCH/2&&along>=-depth&&rad<=r;}
+   const depth=this.tool==="mill"?25:60;hit=along<=PITCH/2&&along>=-depth&&rad<=r;
+   if(hit&&this.tool==="tap"&&rad>Math.max(0,r-PITCH)){const axial=X*direction[0]+Z*direction[2],theta=Math.atan2(Y,-X*direction[2]+Z*direction[0]);const phase=((axial/this.pitch-theta/(2*Math.PI))%1+1)%1;hit=phase<.45;}}
   if(hit){this.cells[i]=0;n++;}
  }return n;}
  faces(){const faces=[];for(let z=0;z<N;z++)for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!this.cells[idx(x,y,z)])continue;const a=[x,y,z];for(let k=0;k<3;k++)for(const sign of [-1,1]){const b=[...a];b[k]+=sign;if(inside(...b)&&this.cells[idx(...b)])continue;const u=(k+1)%3,v=(k+2)%3;let corners=[[0,0],[1,0],[1,1],[0,1]];if(sign<0)corners=corners.reverse();faces.push({vertices:corners.map(([s,t])=>{const q=a.map(i=>i*PITCH-SIZE/2);q[k]+=sign>0?PITCH:0;q[u]+=s*PITCH;q[v]+=t*PITCH;return q;})});}}return faces;}
