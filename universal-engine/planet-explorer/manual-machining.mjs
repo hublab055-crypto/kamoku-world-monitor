@@ -53,13 +53,16 @@ export class ManualMachine{
     let span=interval(-Infinity,Infinity,dz,X*dx,-depth,tip);if(!span)continue;
     span=interval(...span,dx,-X*dz,-rr,rr);if(!span)continue;
     const l=low(q[2]+span[0]),h=high(q[2]+span[1]);if(l>=h)continue;
+    const stock=this.columns[idx(x,y)];if(!stock.length||!stock.some((v,i)=>i%2===0&&v<h&&stock[i+1]>l))continue;
     if(this.tool!=="tap"){n+=this.remove(x,y,l,h);continue;}
     // Approximate a helical relief in the outer 1 mm; not a standard thread profile.
-    let start=-1;for(let z=l;z<h;z++){const Z=center(z)-q[2],rad=Math.hypot(Y,Z*dx-X*dz),axial=X*dx+Z*dz,theta=Math.atan2(Y,Z*dx-X*dz);
-     const phase=((axial/this.pitch-theta/(2*Math.PI))%1+1)%1;
+    let core=null;const inner=Math.max(0,r-1);if(Math.abs(Y)<=inner){const ri=Math.sqrt(inner*inner-Y*Y);core=interval(...span,dx,-X*dz,-ri,ri);}
+    if(core)n+=this.remove(x,y,low(q[2]+core[0]),high(q[2]+core[1]));
+    const remaining=this.columns[idx(x,y)];for(let i=0;i<remaining.length;i+=2){const first=Math.max(l,remaining[i]),last=Math.min(h,remaining[i+1]);let start=-1;for(let z=first;z<last;z++){const Z=center(z)-q[2],rad=Math.hypot(Y,Z*dx-X*dz),axial=X*dx+Z*dz,theta=Math.atan2(Y,Z*dx-X*dz);
+     const phase=((((center(x)*dx+center(z)*dz)/this.pitch)-theta/(2*Math.PI))%1+1)%1;
      const hit=rad<=Math.max(0,r-1)||phase<.45;
      if(hit&&start<0)start=z;if(!hit&&start>=0){n+=this.remove(x,y,start,z);start=-1;}
-    }if(start>=0)n+=this.remove(x,y,start,h);
+    }if(start>=0)n+=this.remove(x,y,start,last);}
    }
   }return n;
  }
