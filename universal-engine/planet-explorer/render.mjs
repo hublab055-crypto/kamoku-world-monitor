@@ -1948,16 +1948,16 @@ export class ExplorerRenderer{
     for(const c of handwheelPoints(kind)){
      draw("cube",c.x,c.y-.035,c.z,.08,.07,.25,dark);
      draw("cube",c.x,c.y-.125,c.z,.055,.25,.045,metal);
-     draw("sphere",c.x-.045,c.y+.11,c.z,.07,.07,.07,[.86,.63,.23]);
+     const angle=(machine?.position[c.axis]??0)*Math.PI/5;draw("sphere",c.x-.045,c.y+.11*Math.cos(angle),c.z+.11*Math.sin(angle),.07,.07,.07,[.86,.63,.23]);
     }
     for(let i=0;i<7;i++)draw("cube",x-.66,1.135,z+(i-3)*.17,.09,.07,.09,[[.85,.67,.25],[.18,.85,.38],[.93,.25,.22],[.38,.65,.95],[.72,.40,.92],[.8,.8,.8],[.20,.82,.82]][i]);
     if(machine){const [mx,my,mz]=machine.position;draw("cube",x-.05+mx*.001,1.10+mz*.001,z-my*.001,.035,.035,.035,[1,.65,.20]);}
-    if(machine?.preview){const q=machine.preview;machineParts.push({q,x:x-.05,y:kind==="lathe"?1.04:1.01,z});}
+    if(machine?.preview){const q=machine.preview;machineParts.push({q,x:x-.05,y:kind==="lathe"?1.04:1.01,z,rotation:kind==="lathe"?Math.PI/2:0});}
    }
    const active=new Set([...parts.filter(p=>p.cadMesh).map(p=>p.cadMesh),...machineParts.map(p=>p.q.cadMesh)]);
-   for(const {q,x,y,z} of machineParts){
+   for(const {q,x,y,z,rotation} of machineParts){
     if(!cache.has(q.cadMesh)){try{cache.set(q.cadMesh,new Mesh(this.gl,cadMeshGeometry(q.cadMesh)));}catch{cache.set(q.cadMesh,null);}}
-    const mesh=cache.get(q.cadMesh);if(mesh)this.drawMesh(mesh,multiply4(vp,multiply4(translate(x,y,z),scale3(q.width,q.height,q.depth))),light,1,.86,q.color);
+    const mesh=cache.get(q.cadMesh);if(mesh)this.drawMesh(mesh,multiply4(vp,multiply4(translate(x,y,z),multiply4(rotateY(rotation),scale3(q.width,q.height,q.depth)))),light,1,.86,q.color);
    }
    for(const [key,mesh] of cache)if(!active.has(key)){mesh?.destroy();cache.delete(key);}
    for(const p of parts){
