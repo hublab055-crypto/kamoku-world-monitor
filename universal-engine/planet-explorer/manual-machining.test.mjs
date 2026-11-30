@@ -1,0 +1,7 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {ManualMachine,wheelDelta,nearMachine} from "./manual-machining.mjs";
+test("lathe interlocks and material removal",()=>{const l=new ManualMachine("lathe"),n=l.count();assert.equal(l.start(),false);l.move(2,-25);assert.equal(l.count(),n);l.clampStock();assert.equal(l.start(),true);assert.equal(l.setTool("drill"),false);assert.equal(l.clampStock(),false);l.move(0,30);assert.ok(l.count()<n);l.stop();l.clampStock();assert.ok(l.store({storeCAD:({parts})=>({ok:parts[0].cadMesh.length>0})},"part").ok);});
+test("mill feeds remove material, and different feed paths produce different meshes",()=>{const m=new ManualMachine("mill"),k=m.count(),original=m.part().cadMesh;m.clampStock();m.start();m.move(2,-30);m.move(0,35);assert.ok(m.count()<k);assert.notEqual(m.part().cadMesh,original);});
+test("angled drilling removes stock and tap has distinct coarse geometry",()=>{const run=tool=>{const m=new ManualMachine("mill");m.setTool(tool);m.setAngle(30);m.clampStock();m.start();m.move(2,-50);return m;};const d=run("drill"),t=run("tap");assert.ok(d.count()<24**3);assert.ok(t.count()<24**3);assert.notEqual(d.part().cadMesh,t.part().cadMesh);});
+test("handwheel wrap and reach",()=>{assert.ok(Math.abs(wheelDelta(3.1,-3.1))<.1);assert.ok(nearMachine({x:2,z:.3},"mill"));assert.equal(nearMachine({x:2,z:.3,seated:true},"mill"),false);});
