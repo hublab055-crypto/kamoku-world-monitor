@@ -1,3 +1,4 @@
+import {MACHINES,handwheelPoints} from "./manual-machining.mjs?v=20261130";
 import {ownerMechanismPoseOverrides} from "./cad-world-motion.mjs?v=20261124";
 import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
@@ -1925,7 +1926,38 @@ export class ExplorerRenderer{
     }
     draw("cube",b.x,y-.003,b.z,.006,.006,.006,gold);
    }
-   const active=new Set(parts.filter(p=>p.cadMesh).map(p=>p.cadMesh));
+   const machineParts=[];
+   for(const [kind,station] of Object.entries(MACHINES)){
+    const {x,z,width,depth}=station,machine=m?.machines?.[kind],body=[.24,.40,.39],metal=[.63,.68,.72],dark=[.12,.18,.20];
+    draw("cube",x,0,z,width,.78,depth,body);
+    draw("cube",x,.78,z,width,.10,depth,metal);
+    if(kind==="lathe"){
+     draw("cube",x,.88,z-.47,.72,.49,.36,body);
+     draw("cube",x,.88,z+.47,.52,.28,.31,body);
+     draw("cube",x,.88,z-.25,.30,.29,.13,metal);
+     draw("cube",x-.19,.88,z+.12,.37,.12,.42,dark);
+     draw("cube",x-.19,.99,z+.12,.12,.10,.34,metal);
+    }else{
+     draw("cube",x+.43,.88,z,.32,.96,.47,body);
+     draw("cube",x+.04,1.64,z,.78,.22,.45,body);
+     draw("cylinder",x,1.29,z,.10,.35,.10,metal);
+     draw("cube",x,.88,z,.78,.12,.69,dark);
+     draw("cube",x,.99,z-.20,.62,.13,.12,metal);
+     draw("cube",x,.99,z+.20,.62,.13,.12,metal);
+    }
+    for(const c of handwheelPoints(kind)){
+     draw("cube",c.x,c.y-.035,c.z,.08,.07,.25,dark);
+     draw("cube",c.x,c.y-.125,c.z,.055,.25,.045,metal);
+     draw("sphere",c.x-.045,c.y+.11,c.z,.07,.07,.07,[.86,.63,.23]);
+    }
+    draw("cube",x-.31,1.18,z-.42,.12,.07,.11,machine?.running?[.14,.92,.27]:[.82,.21,.17]);
+    if(machine?.preview){const q=machine.preview;machineParts.push({q,x:x-.05,y:kind==="lathe"?1.04:1.01,z});}
+   }
+   const active=new Set([...parts.filter(p=>p.cadMesh).map(p=>p.cadMesh),...machineParts.map(p=>p.q.cadMesh)]);
+   for(const {q,x,y,z} of machineParts){
+    if(!cache.has(q.cadMesh)){try{cache.set(q.cadMesh,new Mesh(this.gl,cadMeshGeometry(q.cadMesh)));}catch{cache.set(q.cadMesh,null);}}
+    const mesh=cache.get(q.cadMesh);if(mesh)this.drawMesh(mesh,multiply4(vp,multiply4(translate(x,y,z),scale3(q.width,q.height,q.depth))),light,1,.86,q.color);
+   }
    for(const [key,mesh] of cache)if(!active.has(key)){mesh?.destroy();cache.delete(key);}
    for(const p of parts){
     const tint=p.id===m.selected?[.28,.9,1]:p.color;
