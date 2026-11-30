@@ -1,34 +1,88 @@
-import {packCadMesh} from "./cad-mesh-geometry.mjs";
-// CAD coordinates in mm: X along lathe spindle, Z vertical on mill.
+import {packCadMesh,MAX_CAD_FACES} from "./cad-mesh-geometry.mjs";
+// 0.5 mm surface grid, solid interior represented by vertical half-open runs.
+// No dense N^3 allocation. CAD coordinates in mm, X lathe axis, Z up.
 export const MACHINES=Object.freeze({lathe:{x:3.05,z:-1.35,width:1.45,depth:1.35},mill:{x:3.05,z:.30,width:1.45,depth:1.35}});
-export const N=24, PITCH=5, SIZE=N*PITCH;
+export const PITCH=.5,N=240,SIZE=N*PITCH;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const idx=(x,y,z)=>x+N*(y+N*z);
-const inside=(x,y,z)=>[x,y,z].every(v=>v>=0&&v<N);
 const center=i=>(i+.5)*PITCH-SIZE/2;
+const low=v=>Math.max(0,Math.min(N,Math.ceil((v+SIZE/2)/PITCH-.5-1e-8)));
+const high=v=>Math.max(0,Math.min(N,Math.floor((v+SIZE/2)/PITCH-.5+1e-8)+1));
+const EMPTY=Object.freeze([]),FULL=Object.freeze([0,N]);
+const idx=(x,y)=>x+N*y;
+function subtract(runs,a,b){
+ if(a>=b)return runs;let result=null;
+ for(let i=0;i<runs.length;i+=2){const l=runs[i],h=runs[i+1];if(l>=b||h<=a){if(result)result.push(l,h);continue;}
+  if(!result)result=runs.slice(0,i);if(l<a)result.push(l,a);if(h>b)result.push(b,h);}
+ return result??runs;
+}
+function difference(a,b){let out=a;for(let i=0;i<b.length&&out.length;i+=2)out=subtract(out,b[i],b[i+1]);return out;}
+function length(a){let n=0;for(let i=0;i<a.length;i+=2)n+=a[i+1]-a[i];return n;}
+function interval(lo,hi,slope,offset,min,max){
+ if(Math.abs(slope)<1e-10)return offset>=min&&offset<=max?[lo,hi]:null;
+ let a=(min-offset)/slope,b=(max-offset)/slope;if(a>b)[a,b]=[b,a];lo=Math.max(lo,a);hi=Math.min(hi,b);return lo<=hi?[lo,hi]:null;
+}
 export class ManualMachine{
- constructor(kind){if(!MACHINES[kind])throw Error("machine");this.kind=kind;this.cells=new Uint8Array(N**3);this.clamped=false;this.running=false;this.tool=kind==="lathe"?"turn":"mill";this.position=[0,0,65];this.angle=0;this.diameter=20;this.pitch=10;this.feed=5;this.revision=0;this.load();}
- load(){if(this.running)return false;this.cells.fill(0);for(let z=0;z<N;z++)for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(this.kind==="mill"||Math.hypot(center(y),center(z))<=SIZE/2)this.cells[idx(x,y,z)]=1;this.clamped=false;this.position=[0,0,65];this.revision++;return true;}
+ constructor(kind){if(!MACHINES[kind])throw Error("machine");this.kind=kind;this.columns=new Array(N*N);this.clamped=false;this.running=false;this.tool=kind==="lathe"?"turn":"mill";this.position=[0,0,65];this.angle=0;this.diameter=20;this.pitch=10;this.feed=5;this.revision=0;this.load();}
+ load(){if(this.running)return false;this.volumeCells=0;for(let y=0;y<N;y++){const r=Math.sqrt(Math.max(0,(SIZE/2)**2-center(y)**2));const row=this.kind==="mill"?FULL:[low(-r),high(r)];for(let x=0;x<N;x++){this.columns[idx(x,y)]=row;this.volumeCells+=length(row);}}
+  this.clamped=false;this.position=[0,0,65];this.revision++;return true;}
  clampStock(){if(this.running)return false;this.clamped=!this.clamped;return true;}
  start(){if(!this.clamped||!this.count())return false;this.running=true;return true;}
  stop(){this.running=false;}
- count(){return this.cells.reduce((a,b)=>a+b,0);}
+ count(){return this.volumeCells;}
+ volume(){return this.volumeCells*PITCH**3;}
  setTool(tool){if(this.running||!(this.kind==="lathe"?["turn","drill","tap"]:["mill","drill","tap"]).includes(tool))return false;this.tool=tool;return true;}
  setAngle(deg){if(this.running||!Number.isFinite(deg))return false;this.angle=clamp(deg,-90,90);return true;}
+ remove(x,y,a,b){const i=idx(x,y),before=this.columns[i],after=subtract(before,a,b);if(before===after)return 0;const n=length(before)-length(after);this.columns[i]=after;this.volumeCells-=n;return n;}
  move(axis,delta){if(!Number.isInteger(axis)||axis<0||axis>2||!Number.isFinite(delta)||Math.abs(delta)>240)return false;const a=[...this.position],b=[...a];b[axis]=clamp(a[axis]+delta,-100,100);if(a[axis]===b[axis])return true;
   if(this.running&&this.clamped){const steps=Math.max(1,Math.ceil(Math.abs(b[axis]-a[axis])/(PITCH/2)));let changed=0;for(let s=1;s<=steps;s++){const q=a.map((v,i)=>v+(b[i]-v)*s/steps);changed+=this.cut(q);}if(changed)this.revision++;}
   this.position=b;return true;
  }
- cut(q){let n=0;const a=this.angle*Math.PI/180;const direction=this.kind==="lathe"?[Math.cos(a),0,Math.sin(a)]:[Math.sin(a),0,-Math.cos(a)];const r=this.diameter/2;
- for(let z=0;z<N;z++)for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=idx(x,y,z);if(!this.cells[i])continue;const X=center(x),Y=center(y),Z=center(z);let hit=false;
-  if(this.tool==="turn")hit=Math.abs(X-q[0])<=Math.max(PITCH/2,r)&&Math.hypot(Y,Z)>=Math.hypot(q[1],q[2]);
-  else{const d=[X-q[0],Y-q[1],Z-q[2]],along=d.reduce((s,v,j)=>s+v*direction[j],0),rad=Math.sqrt(Math.max(0,d.reduce((s,v)=>s+v*v,0)-along*along));
-   // Tool tip at q, cutting body trails behind it. Indexed drill/tap does not spin stock.
-   const depth=this.tool==="mill"?25:60;hit=along<=PITCH/2&&along>=-depth&&rad<=r;
-   if(hit&&this.tool==="tap"&&rad>Math.max(0,r-PITCH)){const axial=X*direction[0]+Z*direction[2],theta=Math.atan2(Y,-X*direction[2]+Z*direction[0]);const phase=((axial/this.pitch-theta/(2*Math.PI))%1+1)%1;hit=phase<.45;}}
-  if(hit){this.cells[i]=0;n++;}
- }return n;}
- faces(){const faces=[];for(let z=0;z<N;z++)for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!this.cells[idx(x,y,z)])continue;const a=[x,y,z];for(let k=0;k<3;k++)for(const sign of [-1,1]){const b=[...a];b[k]+=sign;if(inside(...b)&&this.cells[idx(...b)])continue;const u=(k+1)%3,v=(k+2)%3;let corners=[[0,0],[1,0],[1,1],[0,1]];if(sign<0)corners=corners.reverse();faces.push({vertices:corners.map(([s,t])=>{const q=a.map(i=>i*PITCH-SIZE/2);q[k]+=sign>0?PITCH:0;q[u]+=s*PITCH;q[v]+=t*PITCH;return q;})});}}return faces;}
+ cut(q){let n=0;const a=this.angle*Math.PI/180,dx=this.kind==="lathe"?Math.cos(a):Math.sin(a),dz=this.kind==="lathe"?Math.sin(a):-Math.cos(a),r=this.diameter/2;
+  if(this.tool==="turn"){
+   const target=Math.hypot(q[1],q[2]),target2=target*target;
+   for(let x=low(q[0]-r);x<high(q[0]+r);x++)for(let y=0;y<N;y++){const z2=target2-center(y)**2;
+    if(z2<=0)n+=this.remove(x,y,0,N);else{const z=Math.sqrt(z2);n+=this.remove(x,y,0,low(-z));n+=this.remove(x,y,high(z),N);}}
+   return n;
+  }
+  const depth=this.tool==="mill"?25:60,tip=PITCH/2;
+  const x0=q[0]-depth*dx,x1=q[0]+tip*dx,rx=r*Math.abs(dz);
+  for(let y=low(q[1]-r);y<high(q[1]+r);y++){
+   const Y=center(y)-q[1],rr=Math.sqrt(Math.max(0,r*r-Y*Y));
+   for(let x=low(Math.min(x0,x1)-rx);x<high(Math.max(x0,x1)+rx);x++){
+    const X=center(x)-q[0];
+    let span=interval(-Infinity,Infinity,dz,X*dx,-depth,tip);if(!span)continue;
+    span=interval(...span,dx,-X*dz,-rr,rr);if(!span)continue;
+    const l=low(q[2]+span[0]),h=high(q[2]+span[1]);if(l>=h)continue;
+    if(this.tool!=="tap"){n+=this.remove(x,y,l,h);continue;}
+    // Approximate a helical relief in the outer 1 mm; not a standard thread profile.
+    let start=-1;for(let z=l;z<h;z++){const Z=center(z)-q[2],rad=Math.hypot(Y,Z*dx-X*dz),axial=X*dx+Z*dz,theta=Math.atan2(Y,Z*dx-X*dz);
+     const phase=((axial/this.pitch-theta/(2*Math.PI))%1+1)%1;
+     const hit=rad<=Math.max(0,r-1)||phase<.45;
+     if(hit&&start<0)start=z;if(!hit&&start>=0){n+=this.remove(x,y,start,z);start=-1;}
+    }if(start>=0)n+=this.remove(x,y,start,h);
+   }
+  }return n;
+ }
+ // Merge equal adjacent surface runs into rectangles, preserving the 0.5 mm outline.
+ faces(){const faces=[],grid=i=>i*PITCH-SIZE/2;
+  const emit=(k,sign,plane,u0,u1,v0,v1)=>{if(faces.length>=MAX_CAD_FACES)throw Error("加工面が複雑すぎます（10000面上限）。形状は保持されています。");const u=(k+1)%3,v=(k+2)%3;let corners=[[u0,v0],[u1,v0],[u1,v1],[u0,v1]];if(sign<0)corners.reverse();faces.push({vertices:corners.map(([s,t])=>{const p=[];p[k]=grid(plane);p[u]=grid(s);p[v]=grid(t);return p;})});};
+  const get=(x,y)=>x>=0&&y>=0&&x<N&&y<N?this.columns[idx(x,y)]:EMPTY;
+  // X/Y side walls: column differences give exposed Z runs. Merge identical
+  // intervals on neighboring rows, so a planar wall need not contain tiny quads.
+  for(let k=0;k<2;k++)for(const sign of [-1,1])for(let i=0;i<N;i++){
+   let open=new Map();for(let j=0;j<=N;j++){
+    const r=j===N?EMPTY:k===0?difference(get(i,j),get(i+sign,j)):difference(get(j,i),get(j,i+sign));const next=new Map();
+    for(let t=0;t<r.length;t+=2){const key=r[t]+":"+r[t+1];next.set(key,open.get(key)??{j,z0:r[t],z1:r[t+1]});}
+    for(const [key,a] of open)if(!next.has(key)){const plane=i+(sign>0?1:0);if(k===0)emit(k,sign,plane,a.j,j,a.z0,a.z1);else emit(k,sign,plane,a.z0,a.z1,a.j,j);}
+    open=next;
+   }
+  }
+  // Z-facing surfaces: group run ends by plane; compress X runs and merge Y rows.
+  const planes=new Map();
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const a=get(x,y);for(let i=0;i<a.length;i++){const sign=i%2?1:-1,key=2*a[i]+(sign>0?1:0);let rows=planes.get(key);if(!rows){rows=new Map();planes.set(key,rows);}let spans=rows.get(y);if(!spans){spans=[];rows.set(y,spans);}if(spans.length&&spans[spans.length-1]===x)spans[spans.length-1]=x+1;else spans.push(x,x+1);}}
+  for(const [key,rows] of planes){const sign=key%2?1:-1,plane=Math.floor(key/2);let open=new Map();for(let y=0;y<=N;y++){const r=rows.get(y)??EMPTY,next=new Map();for(let i=0;i<r.length;i+=2){const id=r[i]+":"+r[i+1];next.set(id,open.get(id)??{x0:r[i],x1:r[i+1],y});}for(const [id,a] of open)if(!next.has(id))emit(2,sign,plane,a.x0,a.x1,a.y,y);open=next;}}
+  return faces;
+ }
  part(){const m=packCadMesh(this.faces());return {shape:"cube",cadMesh:m.mesh,width:m.width,height:m.height,depth:m.depth,x:0,z:0,offsetY:0,rotation:0,rx:0,ry:0,rz:0,color:[.66,.70,.75]};}
  store(world,name){if(this.running||this.clamped||!this.count()||!name?.trim())return {ok:false,message:"停止・固定解除し、部品名を入力してください"};try{return world.storeCAD({name:name.trim(),parts:[this.part()]});}catch(e){return {ok:false,message:e.message};}}
 }
