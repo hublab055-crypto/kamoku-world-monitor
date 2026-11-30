@@ -372,7 +372,7 @@ export function installXRUI({getRenderer,getController,onRTSSelect=()=>{},onRTSM
   projectionAttempted=false;
   if(activeMode==="vr"&&vrRTS)onVRToggleRTS(false);
   vrRTS=false;vrThird=false;vrTableYaw=0;
-  {const bench=getRenderer()?.shipModelingControl?.();if(bench?.model.grip)bench.releaseAll();}
+  {const bench=getRenderer()?.shipModelingControl?.();if(bench?.model.grip||bench?.workshopGrip)bench.releaseAll();}
   vrPlanetOverview=false;vrPlanetAnchor=null;vrButtons.clear();vrCurrentStage=null;
   vrMovement={forward:0,strafe:0,turn:0,tableTurn:0};vrInputSampleAt=0;
    vrPhysical=new VRPhysicalControls();vrGripConsumed.clear();vrCustodyTriggerConsumed.clear();vrShipHeldGrips.clear();vrShipContactLatched=false;vrShipPosture=null;vrShipPostureAt=0;vrHotas.reset();vrHotasTracked={left:null,right:null};vrShipLiftStickActive=false;
@@ -442,7 +442,7 @@ export function installXRUI({getRenderer,getController,onRTSSelect=()=>{},onRTSM
    // granted. Select the compositor path before the first XR frame.
    projection=null;projectionAttempted=false;
    vrRTS=false;vrThird=false;vrTableYaw=0;
-  {const bench=getRenderer()?.shipModelingControl?.();if(bench?.model.grip)bench.releaseAll();}
+  {const bench=getRenderer()?.shipModelingControl?.();if(bench?.model.grip||bench?.workshopGrip)bench.releaseAll();}
   vrPlanetOverview=false;vrPlanetAnchor=null;vrButtons.clear();vrCurrentStage=null;
   vrMovement={forward:0,strafe:0,turn:0,tableTurn:0};vrInputSampleAt=0;
   vrInputInfo="未取得";vrLastConnectedLeft="未取得";vrMoveInfo="未計測";vrLastWalk="未試行";vrNoMotionFrames=0;vrWarned=false;vrCustodyTipShown=false;
@@ -618,7 +618,8 @@ export function installXRUI({getRenderer,getController,onRTSSelect=()=>{},onRTSM
    if(!atBag)carried.stowAttempted=false;
   }
   const bench=getRenderer()?.shipModelingControl?.(),held=bench?.model.grip;
-  if(held){const points={};for(const hand of Object.keys(held.points)){const point=benchPose(hand==="left"?trackedLeft:trackedRight,vrCurrentStage);if(point)points[hand]=point;else bench.release(hand);}
+  if(bench?.workshopGrip){const hand=bench.workshopGrip.hand,point=benchPose(hand==="left"?trackedLeft:trackedRight,vrCurrentStage);if(!point||!bench.move(hand,point))bench.release(hand);}
+  else if(held){const points={};for(const hand of Object.keys(held.points)){const point=benchPose(hand==="left"?trackedLeft:trackedRight,vrCurrentStage);if(point)points[hand]=point;else bench.release(hand);}
    if(bench.model.grip&&Object.keys(points).length&&!bench.moveGrips(points))bench.releaseAll();
   }
   if(vrShipHeldGrips.size)tryVRShipContact();
@@ -703,7 +704,7 @@ export function installXRUI({getRenderer,getController,onRTSSelect=()=>{},onRTSM
   if(ship?.active&&!ship.seated&&vrCurrentStage){
    let pose=null;try{const ref=event.inputSource.gripSpace||event.inputSource.targetRaySpace;pose=ref&&space?event.frame.getPose(ref,space)?.transform.matrix:null;}catch{}
    const bench=getRenderer()?.shipModelingControl?.();
-   if(bench?.grab(hand,benchPose(pose,vrCurrentStage))){vrGripConsumed.add(hand);statusText("✊ モデリング部品を掴みました");return;}
+   if(bench?.grab(hand,benchPose(pose,vrCurrentStage))){vrGripConsumed.add(hand);statusText(bench.workshopGrip?"✊ 工作機械を操作中":"✊ モデリング部品を掴みました");return;}
   }
   vrShipHeldGrips.add(hand);
   sampleVRRig(event.frame);
