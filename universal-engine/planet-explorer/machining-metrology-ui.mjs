@@ -1,6 +1,6 @@
-import {GAUGES,MODES,measureStock,rackPoint,stockLocal} from "./machining-metrology.mjs";
-import {machinePose} from "./manual-machining-visual.mjs?v=20261201-precision";
-import {MACHINES} from "./manual-machining.mjs";
+import {GAUGES,MODES,measureStock,rackPoint,stockLocal} from "./machining-metrology.mjs?v=20261201-local005";
+import {machinePose} from "./manual-machining-visual.mjs?v=20261201-local005";
+import {MACHINES} from "./manual-machining.mjs?v=20261201-local005";
 const labels={caliper:"ノギス",micrometer:"マイクロメーター",indicator:"ダイヤルゲージ"},modes={outside:"外側寸法",inside:"内側寸法",depth:"深さ",surface:"表面高さ／変位"};
 export function installMetrology({container,getMachine,canUse,onChange}){
  const panel=document.createElement("details");panel.innerHTML='<summary>測定工具（主軸停止時）</summary><div style="display:flex;flex-wrap:wrap;gap:6px"><select data-gauge></select><select data-mode></select><select data-axis></select></div><div data-coords></div><label data-ref>基準面 mm <input type="number" value="60" min="-60" max="120" step=".5"></label><div><button type="button" data-zero>ゼロセット</button> <button type="button" data-record>記録</button></div><output data-value style="display:block;font:600 20px monospace;margin:6px 0"></output><small data-resolution></small><div data-history style="white-space:pre-line;font-size:12px"></div>';
@@ -10,10 +10,10 @@ export function installMetrology({container,getMachine,canUse,onChange}){
  let current=null,currentRevision=null,zero=null,result=null,held=null,records=[];
  function setModes(){mode.replaceChildren(...MODES[g.value].map(m=>new Option(modes[m],m)));axis.value=current?.kind==="lathe"?"1":"2";}
  function refresh(){const m=getMachine();if(m!==current){if(current)current.gauge=null;current=m;zero=null;held=null;records=[];history.textContent="";setModes();}if(!m||!panel.open||!canUse()){if(m)m.gauge=null;result=null;value.textContent="工作機械の前で操作してください";return;}
-  const pitch=m.resolution,half=m.stockSize/2;$("[data-resolution]").textContent=`形状分解能 ${pitch.toFixed(1)} mm（測定器の表示桁とは別）`;if(currentRevision!==m.grid){currentRevision=m.grid;zero=null;ref.value=String(half);ref.step=String(pitch);for(const {r} of fields){r.min=String(-half);r.max=String(half-pitch);r.step=String(pitch);r.value="0";}}const a=Number(axis.value),point=fields.map(({r,v})=>{v.textContent=Number(r.value).toFixed(1);return Number(r.value);});for(let i=0;i<3;i++)fields[i].r.disabled=i===a&&mode.value!=="inside";
+  const pitch=m.resolution,half=m.stockSize/2;$("[data-resolution]").textContent=`形状分解能 ${m.resolutionLabel}（測定器の表示桁とは別）`;if(currentRevision!==m.grid){currentRevision=m.grid;zero=null;ref.value=String(half);ref.step=String(pitch);for(const {r} of fields){r.min=String(-half);r.max=String(half-pitch);r.step=String(pitch);r.value="0";}}const a=Number(axis.value),point=fields.map(({r,v})=>{v.textContent=Number(r.value).toFixed(2);return Number(r.value);});for(let i=0;i<3;i++)fields[i].r.disabled=i===a&&mode.value!=="inside";
   $("[data-ref]").hidden=mode.value!=="depth";$("[data-zero]").hidden=g.value!=="indicator";
   result=measureStock(m,{kind:g.value,mode:mode.value,axis:a,point,reference:Number(ref.value),zero});
-  value.textContent=result.ok?result.value.toFixed(g.value==="caliper"?1:2)+" mm":result.message;
+  value.textContent=result.ok?result.value.toFixed(2)+" mm（測定線の格子 "+result.resolution+" mm）":result.message;
   $("[data-record]").disabled=!result.ok;$("[data-zero]").disabled=!result.ok;
   m.gauge=result.ok?{kind:g.value,axis:a,point,contacts:result.contacts,value:result.value}:null;
  }
