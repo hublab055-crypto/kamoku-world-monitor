@@ -13,6 +13,8 @@ export function installMobileStarshipHUD({getVoyage,getCombat,isVR,onHatch,onLau
  #mobile-starship-hud .switch-body{margin-top:4px;padding:5px;background:#071927ed;border:1px solid #6599ad;border-radius:7px;max-height:35vh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
  #mobile-starship-hud .switch-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
  #mobile-starship-hud .radio-dial{display:grid;grid-template-columns:36px 1fr 36px;gap:4px;align-items:center;margin-top:5px;text-align:center}
+ #mobile-starship-hud .radio-knob{grid-column:2;justify-self:center;width:46px;height:46px;border-radius:50%;background:repeating-conic-gradient(#426679 0deg 8deg,#173449 8deg 15deg);border:2px solid #8ab4c5;touch-action:none;position:relative;cursor:grab}
+ #mobile-starship-hud .radio-knob:after{content:"";position:absolute;inset:5px 19px 22px;background:#b9fff0;transform-origin:50% 18px;transform:rotate(var(--dial-angle,0deg));border-radius:2px}
  #mobile-starship-hud output{font:600 12px monospace;color:#a3f1df}
  #mobile-starship-hud .radio-dial input{grid-column:1/-1;width:100%;margin:0;touch-action:pan-y}
  @media(max-width:480px) and (orientation:portrait){#mobile-starship-hud:not([hidden]){max-width:55vw}}
@@ -20,10 +22,19 @@ export function installMobileStarshipHUD({getVoyage,getCombat,isVR,onHatch,onLau
  doc.head.append(style);
  const panel=doc.createElement("section");panel.id="mobile-starship-hud";panel.hidden=true;
  panel.setAttribute("aria-label","宇宙船スマホ操縦スイッチ");
- panel.innerHTML='<button type="button" data-expand aria-expanded="false">⚙ 操縦スイッチ</button><div class="switch-body" hidden><div class="switch-grid"></div><div class="radio-dial"><button type="button" data-step="-1" aria-label="通信周波数を下げる">−</button><output aria-live="polite"></output><button type="button" data-step="1" aria-label="通信周波数を上げる">＋</button><input type="range" min="118000" max="136975" step="25" aria-label="通信周波数 MHz"></div></div>';
+ panel.innerHTML='<button type="button" data-expand aria-expanded="false">⚙ 操縦スイッチ</button><div class="switch-body" hidden><div class="switch-grid"></div><div class="radio-dial"><button type="button" data-step="-1" aria-label="通信周波数を下げる">−</button><output aria-live="polite"></output><button type="button" data-step="1" aria-label="通信周波数を上げる">＋</button><button type="button" class="radio-knob" aria-label="通信周波数ダイヤル（ドラッグで調整）"></button><input type="range" min="118000" max="136975" step="25" aria-label="通信周波数 MHz"></div></div>';
  root.append(panel);
  const body=panel.querySelector(".switch-body"),expand=panel.querySelector("[data-expand]"),grid=panel.querySelector(".switch-grid"),range=panel.querySelector("input"),out=panel.querySelector("output");
  let last=null;
+ const knob=panel.querySelector(".radio-knob");
+ let dialPointer=null,dialStart=0,dialFrequency=0;
+ knob.addEventListener("pointerdown",e=>{
+  if(knob.disabled||dialPointer!==null||e.button!==0)return;
+  e.preventDefault();dialPointer=e.pointerId;dialStart=e.clientY;dialFrequency=getVoyage().radioFrequencyKHz;knob.setPointerCapture(e.pointerId);
+ });
+ knob.addEventListener("pointermove",e=>{if(e.pointerId===dialPointer)tune(dialFrequency+Math.round((dialStart-e.clientY)/4)*25);});
+ for(const event of ["pointerup","pointercancel","lostpointercapture"])knob.addEventListener(event,e=>{if(e.pointerId===dialPointer)dialPointer=null;});
+ knob.addEventListener("keydown",e=>{if(!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key))return;e.preventDefault();tune(getVoyage().radioFrequencyKHz+25*(["ArrowUp","ArrowRight"].includes(e.key)?1:-1));});
  expand.onclick=()=>{body.hidden=!body.hidden;expand.setAttribute("aria-expanded",String(!body.hidden));};
  const commands=[
  ["power","電源",v=>v.powerOn,v=>!v.isGrounded(),v=>v.setPower(!v.powerOn)],
@@ -61,6 +72,7 @@ export function installMobileStarshipHUD({getVoyage,getCombat,isVR,onHatch,onLau
   });
   const freq=v.radioFrequencyKHz;
   range.value=String(freq);range.disabled=!v.powerOn||!v.radioEnabled;
+  knob.disabled=range.disabled;knob.style.setProperty("--dial-angle",(-135+270*(freq-118000)/18975)+"deg");
   for(const b of panel.querySelectorAll("[data-step]"))b.disabled=range.disabled;
   const display=(freq/1000).toFixed(3)+" MHz";
   if(out.textContent!==display)out.textContent=display;
