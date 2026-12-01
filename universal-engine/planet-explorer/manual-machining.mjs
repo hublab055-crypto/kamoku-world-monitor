@@ -1,3 +1,4 @@
+import {encodeStock,decodeStock} from "./workshop-parts.mjs?v=20261202-transfer";
 import {MicronStock} from "./micron-machining.mjs?v=20261201-micron";
 import {packCadMesh,MAX_CAD_FACES} from "./cad-mesh-geometry.mjs";
 // Uniform or locally refined rectilinear grid; solid interior represented by vertical half-open runs.
@@ -32,19 +33,19 @@ function interval(lo,hi,slope,offset,min,max){
 }
 export class ManualMachine{
  constructor(kind,pitch=PITCH){if(!MACHINES[kind])throw Error("machine");this.kind=kind;this.columns=[];this.clamped=false;this.running=false;this.tool=kind==="lathe"?"turn":"mill";this.position=this.kind==="lathe"?[0,-65,0]:[0,0,65];this.angle=0;this.diameter=20;this.pitch=10;this.feed=5;this.revision=0;this.grid=stockGrid(pitch);this.load();}
- load(mode=this.grid.mode){if(this.running||this.inspectionGrip||!Object.hasOwn(STOCK_MODES,String(mode)))return false;this.grid=stockGrid(mode);this.precision=this.grid.analytic?new MicronStock(this.kind):null;this.vrFeed=10;this.feedRemainder=[0,0,0];if(this.precision){this.tool=this.kind==="lathe"?"turn":"mill";this.angle=0;}const {size:SIZE,n:N,center,low,high,idx,width}=this.grid,FULL=Object.freeze([0,N]);this.columns=this.precision?[]:new Array(N*N);this.volumeCells=0;this.volumeMM=0;if(!this.precision)for(let y=0;y<N;y++){const r=Math.sqrt(Math.max(0,(SIZE/2)**2-center(y)**2));const row=this.kind==="mill"?FULL:[low(-r),high(r)];for(let x=0;x<N;x++){this.columns[idx(x,y)]=row;this.volumeCells+=length(row);this.volumeMM+=width(x)*width(y)*this.runLength(row);}}
+ load(mode=this.grid.mode){if(this.running||this.inspectionGrip||!Object.hasOwn(STOCK_MODES,String(mode)))return false;this.empty=false;this.grid=stockGrid(mode);this.precision=this.grid.analytic?new MicronStock(this.kind):null;this.vrFeed=10;this.feedRemainder=[0,0,0];if(this.precision){this.tool=this.kind==="lathe"?"turn":"mill";this.angle=0;}const {size:SIZE,n:N,center,low,high,idx,width}=this.grid,FULL=Object.freeze([0,N]);this.columns=this.precision?[]:new Array(N*N);this.volumeCells=0;this.volumeMM=0;if(!this.precision)for(let y=0;y<N;y++){const r=Math.sqrt(Math.max(0,(SIZE/2)**2-center(y)**2));const row=this.kind==="mill"?FULL:[low(-r),high(r)];for(let x=0;x<N;x++){this.columns[idx(x,y)]=row;this.volumeCells+=length(row);this.volumeMM+=width(x)*width(y)*this.runLength(row);}}
   this.initialVolumeCells=this.volumeCells;this.initialVolume=this.volume();this.clamped=false;this.cutEvent=null;this.inspectionGrip=null;this.position=this.kind==="lathe"?[0,-(SIZE/2+5),0]:[0,0,SIZE/2+5];this.revision++;return true;}
- clampStock(){if(this.running||this.inspectionGrip)return false;this.clamped=!this.clamped;return true;}
+ clampStock(){if(this.running||this.inspectionGrip||this.empty)return false;this.clamped=!this.clamped;return true;}
  start(){if(!this.clamped||!this.count()||this.precision&&(this.angle!==0||this.tool!==(this.kind==="lathe"?"turn":"mill")))return false;this.running=true;return true;}
  stop(){this.running=false;}
- count(){return this.precision?this.precision.count:this.volumeCells;}
+ count(){if(this.empty)return 0;return this.precision?this.precision.count:this.volumeCells;}
  runLength(runs){let v=0;for(let i=0;i<runs.length;i+=2)v+=this.grid.edge(runs[i+1])-this.grid.edge(runs[i]);return v;}
- volume(){if(this.precision)return this.precision.volume();return this.grid.local?Math.max(0,this.volumeMM):this.volumeCells*this.grid.pitch**3;}
+ volume(){if(this.empty)return 0;if(this.precision)return this.precision.volume();return this.grid.local?Math.max(0,this.volumeMM):this.volumeCells*this.grid.pitch**3;}
  get stockMode(){return this.grid.mode;}
  get resolutionLabel(){if(this.precision)return this.precision.label;return this.grid.local?String(this.grid.pitch)+" mm（中央 "+this.grid.zone+" mm／外側 0.5 mm）":String(this.grid.pitch)+" mm";}
  get resolution(){return this.grid.pitch;}
  get stockSize(){return this.grid.size;}
- measureAt(){if(this.precision)return this.precision.measureAt(this.position);const {n:N,idx,cell,edge}=this.grid;const [x,y]=this.position,ix=cell(x),iy=cell(y);if(ix<0||ix>=N)return null;
+ measureAt(){if(this.empty)return null;if(this.precision)return this.precision.measureAt(this.position);const {n:N,idx,cell,edge}=this.grid;const [x,y]=this.position,ix=cell(x),iy=cell(y);if(ix<0||ix>=N)return null;
   if(this.kind==="mill"){if(iy<0||iy>=N)return null;const r=this.columns[idx(ix,iy)];return {thickness:this.runLength(r),top:r.length?edge(r[r.length-1]):null};}
   let lo=N,hi=0;for(let j=0;j<N;j++){const r=this.columns[idx(ix,j)];if(r.length){lo=Math.min(lo,j);hi=Math.max(hi,j+1);}}return {diameter:hi>lo?edge(hi)-edge(lo):0};
  }
@@ -91,7 +92,7 @@ export class ManualMachine{
   }return n;
  }
  // Merge equal adjacent surface runs into rectangles, preserving the selected grid outline.
- faces(){if(this.precision)return this.precision.faces();const {n:N,idx,edge:grid}=this.grid;const faces=[];
+ faces(){if(this.empty)return [];if(this.precision)return this.precision.faces();const {n:N,idx,edge:grid}=this.grid;const faces=[];
   const emit=(k,sign,plane,u0,u1,v0,v1)=>{if(faces.length>=MAX_CAD_FACES)throw Error("加工面が複雑すぎます（10000面上限）。形状は保持されています。");const u=(k+1)%3,v=(k+2)%3;let corners=[[u0,v0],[u1,v0],[u1,v1],[u0,v1]];if(sign<0)corners.reverse();faces.push({vertices:corners.map(([s,t])=>{const p=[];p[k]=grid(plane);p[u]=grid(s);p[v]=grid(t);return p;})});};
   const get=(x,y)=>x>=0&&y>=0&&x<N&&y<N?this.columns[idx(x,y)]:EMPTY;
   // X/Y side walls: column differences give exposed Z runs. Merge identical
@@ -111,6 +112,9 @@ export class ManualMachine{
   return faces;
  }
  previewPart(){const faces=this.faces(),m=packCadMesh(faces),min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];for(const f of faces)for(const v of f.vertices)for(let i=0;i<3;i++){min[i]=Math.min(min[i],v[i]);max[i]=Math.max(max[i],v[i]);}return {cadMesh:m.mesh,width:m.width,height:m.height,depth:m.depth,min,max,color:[.66,.70,.75]};}
+ exportStock(){if(this.running||this.clamped||this.empty)throw Error("停止・固定解除してください");return encodeStock(this);}
+ clearStock(){if(this.running||this.clamped||this.inspectionGrip)return false;this.empty=true;this.precision=null;this.columns=[];this.volumeCells=0;this.volumeMM=0;this.preview=null;this.gauge=null;this.cutEvent=null;this.revision++;return true;}
+ mountStock(data){if(this.running||this.clamped||this.inspectionGrip||!this.empty)return {ok:false,message:"移載先のワークを取り外してください"};try{const g=stockGrid(data.mode),state=decodeStock(data,g,this.kind);this.load(data.mode);if(this.precision){if(state.segments)this.precision.segments=state.segments;if(state.top)this.precision.top=state.top;}else{this.columns=state.columns;this.volumeCells=0;this.volumeMM=0;for(let y=0;y<g.n;y++)for(let x=0;x<g.n;x++){const row=this.columns[g.idx(x,y)];this.volumeCells+=length(row);this.volumeMM+=g.width(x)*g.width(y)*this.runLength(row);}}this.initialVolume=data.initialVolume;this.revision++;return {ok:true};}catch(e){return {ok:false,message:e.message};}}
  part(){const q=this.previewPart(),m={mesh:q.cadMesh,width:q.width,height:q.height,depth:q.depth};return {shape:"cube",cadMesh:m.mesh,width:m.width,height:m.height,depth:m.depth,x:0,z:0,offsetY:0,rotation:0,rx:0,ry:0,rz:0,color:[.66,.70,.75]};}
  store(world,name){if(this.running||this.clamped||this.inspectionGrip||!this.count()||!name?.trim())return {ok:false,message:"停止・固定解除し、部品名を入力してください"};try{return world.storeCAD({name:name.trim(),parts:[this.part()]});}catch(e){return {ok:false,message:e.message};}}
 }
