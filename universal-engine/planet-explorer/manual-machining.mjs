@@ -22,9 +22,9 @@ function interval(lo,hi,slope,offset,min,max){
  let a=(min-offset)/slope,b=(max-offset)/slope;if(a>b)[a,b]=[b,a];lo=Math.max(lo,a);hi=Math.min(hi,b);return lo<=hi?[lo,hi]:null;
 }
 export class ManualMachine{
- constructor(kind){if(!MACHINES[kind])throw Error("machine");this.kind=kind;this.columns=new Array(N*N);this.clamped=false;this.running=false;this.tool=kind==="lathe"?"turn":"mill";this.position=[0,0,65];this.angle=0;this.diameter=20;this.pitch=10;this.feed=5;this.revision=0;this.load();}
+ constructor(kind){if(!MACHINES[kind])throw Error("machine");this.kind=kind;this.columns=new Array(N*N);this.clamped=false;this.running=false;this.tool=kind==="lathe"?"turn":"mill";this.position=this.kind==="lathe"?[0,-65,0]:[0,0,65];this.angle=0;this.diameter=20;this.pitch=10;this.feed=5;this.revision=0;this.load();}
  load(){if(this.running)return false;this.volumeCells=0;for(let y=0;y<N;y++){const r=Math.sqrt(Math.max(0,(SIZE/2)**2-center(y)**2));const row=this.kind==="mill"?FULL:[low(-r),high(r)];for(let x=0;x<N;x++){this.columns[idx(x,y)]=row;this.volumeCells+=length(row);}}
-  this.clamped=false;this.position=[0,0,65];this.revision++;return true;}
+  this.clamped=false;this.cutEvent=null;this.position=this.kind==="lathe"?[0,-65,0]:[0,0,65];this.revision++;return true;}
  clampStock(){if(this.running)return false;this.clamped=!this.clamped;return true;}
  start(){if(!this.clamped||!this.count())return false;this.running=true;return true;}
  stop(){this.running=false;}
@@ -32,12 +32,12 @@ export class ManualMachine{
  volume(){return this.volumeCells*PITCH**3;}
  setTool(tool){if(this.running||!(this.kind==="lathe"?["turn","drill","tap"]:["mill","drill","tap"]).includes(tool))return false;this.tool=tool;return true;}
  setAngle(deg){if(this.running||!Number.isFinite(deg))return false;this.angle=clamp(deg,-90,90);return true;}
- remove(x,y,a,b){const i=idx(x,y),before=this.columns[i],after=subtract(before,a,b);if(before===after)return 0;const n=length(before)-length(after);this.columns[i]=after;this.volumeCells-=n;return n;}
+ remove(x,y,a,b){const i=idx(x,y),before=this.columns[i],after=subtract(before,a,b);if(before===after)return 0;const n=length(before)-length(after);this.columns[i]=after;this.volumeCells-=n;if(n){for(let j=0;j<before.length;j+=2){const l=Math.max(a,before[j]),h=Math.min(b,before[j+1]);if(l<h){this.lastCutPoint=[center(x),center(y),center(Math.floor((l+h-1)/2))];break;}}}return n;}
  move(axis,delta){if(!Number.isInteger(axis)||axis<0||axis>2||!Number.isFinite(delta)||Math.abs(delta)>240)return false;const a=[...this.position],b=[...a];b[axis]=clamp(a[axis]+delta,-100,100);if(a[axis]===b[axis])return true;
-  if(this.running&&this.clamped){const steps=Math.max(1,Math.ceil(Math.abs(b[axis]-a[axis])/(PITCH/2)));let changed=0;for(let s=1;s<=steps;s++){const q=a.map((v,i)=>v+(b[i]-v)*s/steps);changed+=this.cut(q);}if(changed)this.revision++;}
+  if(this.running&&this.clamped){const steps=Math.max(1,Math.ceil(Math.abs(b[axis]-a[axis])/(PITCH/2)));let changed=0;for(let s=1;s<=steps;s++){const q=a.map((v,i)=>v+(b[i]-v)*s/steps);changed+=this.cut(q);}if(changed){this.revision++;this.cutEvent={id:this.revision,point:[...this.lastCutPoint],removed:changed*PITCH**3};}}
   this.position=b;return true;
  }
- cut(q){let n=0;const a=this.angle*Math.PI/180,dx=this.kind==="lathe"?Math.cos(a):Math.sin(a),dz=this.kind==="lathe"?Math.sin(a):-Math.cos(a),r=this.diameter/2;
+ cut(q){let n=0;const a=this.angle*Math.PI/180,dx=this.kind==="lathe"?-Math.cos(a):Math.sin(a),dz=this.kind==="lathe"?Math.sin(a):-Math.cos(a),r=this.diameter/2;
   if(this.tool==="turn"){
    const target=Math.hypot(q[1],q[2]),target2=target*target;
    for(let x=low(q[0]-r);x<high(q[0]+r);x++)for(let y=0;y<N;y++){const z2=target2-center(y)**2;
@@ -86,7 +86,8 @@ export class ManualMachine{
   for(const [key,rows] of planes){const sign=key%2?1:-1,plane=Math.floor(key/2);let open=new Map();for(let y=0;y<=N;y++){const r=rows.get(y)??EMPTY,next=new Map();for(let i=0;i<r.length;i+=2){const id=r[i]+":"+r[i+1];next.set(id,open.get(id)??{x0:r[i],x1:r[i+1],y});}for(const [id,a] of open)if(!next.has(id))emit(2,sign,plane,a.x0,a.x1,a.y,y);open=next;}}
   return faces;
  }
- part(){const m=packCadMesh(this.faces());return {shape:"cube",cadMesh:m.mesh,width:m.width,height:m.height,depth:m.depth,x:0,z:0,offsetY:0,rotation:0,rx:0,ry:0,rz:0,color:[.66,.70,.75]};}
+ previewPart(){const faces=this.faces(),m=packCadMesh(faces),min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];for(const f of faces)for(const v of f.vertices)for(let i=0;i<3;i++){min[i]=Math.min(min[i],v[i]);max[i]=Math.max(max[i],v[i]);}return {cadMesh:m.mesh,width:m.width,height:m.height,depth:m.depth,min,max,color:[.66,.70,.75]};}
+ part(){const q=this.previewPart(),m={mesh:q.cadMesh,width:q.width,height:q.height,depth:q.depth};return {shape:"cube",cadMesh:m.mesh,width:m.width,height:m.height,depth:m.depth,x:0,z:0,offsetY:0,rotation:0,rx:0,ry:0,rz:0,color:[.66,.70,.75]};}
  store(world,name){if(this.running||this.clamped||!this.count()||!name?.trim())return {ok:false,message:"停止・固定解除し、部品名を入力してください"};try{return world.storeCAD({name:name.trim(),parts:[this.part()]});}catch(e){return {ok:false,message:e.message};}}
 }
 export function nearMachine(interior,kind){const m=MACHINES[kind];return !!m&&!!interior&&!interior.seated&&Math.hypot(interior.x-m.x,interior.z-m.z)<1.75&&interior.z>-4.6&&interior.z<4.3;}
