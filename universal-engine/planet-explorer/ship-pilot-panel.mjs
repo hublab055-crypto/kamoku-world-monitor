@@ -62,6 +62,7 @@ export function installShipPilotPanel({getVoyage,getCombat,switchWeapon,getCargo
    if(!voyage?.seated||!combat)return;
    combat[field]=input.checked;
    voyage.autoFire=combat.autoFire;
+   voyage.autoLockOn=combat.fireControl;
    voyage.shipSystems=combat.systemSnapshot();
   });
  }
