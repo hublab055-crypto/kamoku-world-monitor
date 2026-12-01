@@ -537,7 +537,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
  let warpFeedback="";
  const renderThrottle=bindLever("flight-throttle",125,v=>v.warpEngaged?125:Math.round(v.throttle*100),percent=>{
   const v=get();
-  if(!canPilot(v))return;
+  if(!canPilot(v)||v.engineRunning===false)return;
   if(percent>=115){
    if(!v.warpEngaged&&!warpFeedback){
     const result=run(()=>v.setWarp(true));
@@ -551,7 +551,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
  });
  const renderVOL=bindLever("flight-vol",100,v=>Math.round((v.volThrottle||0)*100),percent=>{
   const v=get();
-  if(!canPilot(v)||v.inWarp)return;
+  if(!canPilot(v)||v.inWarp||v.engineRunning===false)return;
   v.volThrottle=percent/100;
   if(percent)v.setAutopilot(false);
  });
