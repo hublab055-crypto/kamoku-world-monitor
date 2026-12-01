@@ -1,6 +1,7 @@
+import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261201";
 import {GAUGES,rackPoint} from "./machining-metrology.mjs?v=20261201";
 import {machinePose,stockPoint,spindleState,chipParticles} from "./manual-machining-visual.mjs?v=20261201";
-import {MACHINES,handwheelPoints} from "./manual-machining.mjs?v=20261130";
+import {MACHINES,handwheelPoints,nearMachine} from "./manual-machining.mjs?v=20261130";
 import {ownerMechanismPoseOverrides} from "./cad-world-motion.mjs?v=20261124";
 import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
@@ -200,7 +201,7 @@ const HOLO_FONT=Object.freeze({
  N:["101","111","111","111","101"],O:["111","101","101","101","111"],P:["110","101","110","100","100"],
  R:["110","101","110","101","101"],S:["011","100","010","001","110"],T:["111","010","010","010","010"],
  U:["101","101","101","101","111"],V:["101","101","101","101","010"],W:["101","101","111","111","101"],
- Y:["101","101","010","010","010"],"0":["111","101","101","101","111"],"1":["010","110","010","010","111"],
+ X:["101","101","010","101","101"],Y:["101","101","010","010","010"],Z:["111","001","010","100","111"],"0":["111","101","101","101","111"],"1":["010","110","010","010","111"],
  "2":["110","001","111","100","111"],"3":["110","001","110","001","110"],"4":["101","101","111","001","001"],
  "5":["111","100","110","001","110"],"6":["011","100","111","101","111"],"7":["111","001","010","010","010"],
  "8":["111","101","111","101","111"],"9":["111","101","111","001","110"],
@@ -1907,7 +1908,7 @@ export class ExplorerRenderer{
     if(point)this.screenCamps.push({...point,id:camp.id,kind:camp.kind,type:"camp"});
    }
   }
-  drawShipModelingBench(vp){
+  drawShipModelingBench(vp,vrControls=[]){
    const b=MODELING_BENCH,light=[.72,.9,1],draw=(shape,x,y,z,w,h,d,color,rotation=0)=>{const mesh=this.ownerPrimitiveMeshes[shape];if(mesh)this.drawMesh(mesh,multiply4(vp,multiply4(translate(x,y,z),multiply4(rotateY(rotation),scale3(w,h,d)))),light,1,.86,color);};
    draw("cube",b.x,b.top-.10,b.z,b.width,.10,b.depth,[.27,.43,.51]);
    for(const dx of [-.53,.53])for(const dz of [-.59,.59])draw("cube",b.x+dx,0,b.z+dz,.10,b.top-.10,.10,[.36,.48,.54]);
@@ -1980,7 +1981,16 @@ export class ExplorerRenderer{
      const angle=(machine?.position[c.axis]??0)*Math.PI/5;solid("cube",[c.x,c.y,c.z],[.055,.25,.045],metal,rotX(angle),true);
      draw("sphere",c.x-.045,c.y+.11*Math.cos(angle),c.z+.11*Math.sin(angle),.07,.07,.07,gold);
     }
-    for(let i=0;i<7;i++)draw("cube",x-.66,1.135,z+(i-3)*.17,.09,.07,.09,[[.85,.67,.25],[.18,.85,.38],[.93,.25,.22],[.38,.65,.95],[.72,.40,.92],[.8,.8,.8],[.20,.82,.82]][i]);
+    for(const [i,c] of machineButtonPoints(kind).entries())draw("cube",c.x,c.y-.035,c.z,.09,.07,.09,[[.85,.67,.25],[.18,.85,.38],[.93,.25,.22],[.38,.65,.95],[.72,.40,.92],[.8,.8,.8],[.20,.82,.82],[.46,.67,.90]][i]);
+    // Stereo world-space labels use the same projected controls, not an invisible DOM overlay.
+    const labelCache=this.workshopLabelMeshes??=new Map(),names={clamp:"LOCK",unclamp:"UNLOCK",start:"START",stop:"STOP"};
+    for(const c of vrControls.filter(c=>c.kind===kind)){
+     const label=names[c.id]??c.id;
+     if(!labelCache.has(label)){const b=builder();holoLetters(b,label,0,.025,0,{size:.006,color:[.68,.95,1]});labelCache.set(label,new Mesh(this.gl,b));}
+     const panelY=c.y+(c.axis===undefined?.064:.16);
+     solid("cube",[c.x-.10,panelY-.003,c.z],[.008,.042,.12],[.08,.22,.28],I,true);
+     this.drawMesh(labelCache.get(label),mul(vp,mul(translate(c.x-.106,panelY,c.z),rotateY(-Math.PI/2))),[1,1,1],1,1);
+    }
     if(machine?.preview){const q=machine.preview,base=[(q.min[0]+q.max[0])/2,(q.min[1]+q.max[1])/2,q.min[2]],point=stockPoint(kind,pose,base,phase.stock);
      const rotation=kind==="lathe"?mul(rz(phase.stock),rotateY(-Math.PI/2)):I;
      machineParts.push({q,point,rotation});
@@ -1995,6 +2005,7 @@ export class ExplorerRenderer{
     for(const type of GAUGES){const r=rackPoint(station,type),a=[r.x,r.y-.034,r.z-.044],b=[r.x,r.y-.034,r.z+.044];draw("cube",r.x+.025,r.y-.07,r.z,.07,.018,.17,dark);gaugeDraw(type,a,b,[0,.062,0]);}
     if(machine?.gauge&&!machine.running){const g=machine.gauge,[a,b]=g.contacts.map(p=>stockPoint(kind,pose,p,phase.stock)),offset=g.axis===2?(kind==="lathe"?[-.065,0,0]:[.065,0,0]):[0,.065,0];gaugeDraw(g.kind,a,b,offset);for(const p of [a,b])solid("sphere",p,[.008,.008,.008],[.25,.95,.95],I,true);}
 
+    const event=machine?.cutEvent;
     if(!event)chips.delete(kind);
     else if(chips.get(kind)?.id!==event.id){const point=kind==="lathe"&&machine.tool==="turn"?pose.tip:stockPoint(kind,pose,event.point,phase.stock);chips.set(kind,{id:event.id,event,point,at:now});}
     const batch=chips.get(kind);if(batch)for(const c of chipParticles(batch.event,batch.point,(now-batch.at)*.001))solid("cube",[c.x,c.y,c.z],[c.size,c.size*.6,c.size*2.8],gold,rz(c.angle),true);
@@ -2202,6 +2213,8 @@ export class ExplorerRenderer{
    const vp=xr?.mode==="vr"?multiply4(xr.projection,multiply4(xr.view,xr.stage)):
     multiply4(perspective(camera.fovDeg*DEG,asp,.12,42000),
      lookAt(camera.eye,camera.target));
+   const workshopControls=!chase&&!remote&&!v.seated&&!crewCamera?visibleWorkshopControls(xr?.mode==="vr"?[person.x,1.62,person.z]:camera.eye,p=>projectScreen(vp,p),k=>nearMachine(person,k)):[];
+   this.shipModelingControl?.()?.updateHUD?.(xr?.mode==="vr"?[]:workshopControls);
    this.pickVP=null;this.orbitVP=null;this.actorMarker=null;
    // Inertial sky moves in the opposite direction to the ship's manual
    // yaw/pitch. This same frame is used by the contact-marker overlay.
@@ -2475,7 +2488,7 @@ export class ExplorerRenderer{
     }
    }else{
     this.drawMesh(this.shipUnifiedMeshes[v.hatchOpen?1:0],vp,[.57,.89,.49],1,.83);
-    this.drawShipModelingBench(vp);
+    this.drawShipModelingBench(vp,xr?.mode==="vr"?workshopControls:[]);
     const xrBody=xr?.mode==="vr",playerV10Ready=this.avatarV10Assets.get(this.avatarV10.player.model);
    this.drawShipAvatars(vp,person,dt,xrBody?Boolean(xr.showAvatar||playerV10Ready):Boolean(crewCamera));
     // Quest stereoscopic holograms share the same ship-local space and cockpit
