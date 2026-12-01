@@ -1,7 +1,7 @@
-import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261201";
+import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261201-precision";
 import {GAUGES,rackPoint} from "./machining-metrology.mjs?v=20261201";
-import {machinePose,stockPoint,spindleState,chipParticles} from "./manual-machining-visual.mjs?v=20261201";
-import {MACHINES,handwheelPoints,nearMachine} from "./manual-machining.mjs?v=20261130";
+import {machinePose,stockPoint,spindleState,chipParticles} from "./manual-machining-visual.mjs?v=20261201-precision";
+import {MACHINES,handwheelPoints,nearMachine} from "./manual-machining.mjs?v=20261201-precision";
 import {ownerMechanismPoseOverrides} from "./cad-world-motion.mjs?v=20261124";
 import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
@@ -1939,17 +1939,17 @@ export class ExplorerRenderer{
    };
    for(const [kind,station] of Object.entries(MACHINES)){
     const {x,z,width,depth}=station,machine=m?.machines?.[kind],body=[.24,.40,.39],metal=[.63,.68,.72],dark=[.12,.18,.20],gold=[.88,.69,.28];
-    const pose=machinePose(kind,station,machine?.position??(kind==="lathe"?[0,-65,0]:[0,0,65])),[ox,oy,oz]=pose.origin,[tx,ty,tz]=pose.tip;
+    const pose=machinePose(kind,station,machine?.position??(kind==="lathe"?[0,-65,0]:[0,0,65]),machine?.stockSize??120),[ox,oy,oz]=pose.origin,[tx,ty,tz]=pose.tip;
     const phase=spindleState(anim.get(kind),machine,now);anim.set(kind,phase);if(machine)machine.visualStockPhase=phase.stock;
     draw("cube",x,0,z,width,.78,depth,body);draw("cube",x,.78,z,width,.10,depth,metal);
     if(kind==="lathe"){
      draw("cube",x,.88,z-.47,.72,.49,.36,body);
      draw("cube",x,.88,z+.47,.52,.28,.31,body);
      for(const dx of [-.18,.18])draw("cube",ox+dx,.88,z,.065,.055,.82,metal);
-     const chuckR=mul(rz(phase.stock),rotX(Math.PI/2));
-     solid("cylinder",[ox,oy,oz-.125],[.20,.065,.20],metal,chuckR,true);
-     for(let j=0;j<3;j++){const a=phase.stock+j*2*Math.PI/3,rad=machine?.clamped?.071:.092;
-      solid("cube",[ox+rad*Math.cos(a),oy+rad*Math.sin(a),oz-.086],[.045,.028,.052],dark,rz(a),true);}
+     const chuckR=mul(rz(phase.stock),rotX(Math.PI/2)),chuckShift=(120-(machine?.stockSize??120))*.0005;
+     solid("cylinder",[ox,oy,oz-.125+chuckShift],[.20,.065,.20],metal,chuckR,true);
+     for(let j=0;j<3;j++){const a=phase.stock+j*2*Math.PI/3,rad=(machine?.stockSize??120)*.0005+(machine?.clamped?.011:.032);
+      solid("cube",[ox+rad*Math.cos(a),oy+rad*Math.sin(a),oz-.086+chuckShift],[.045,.028,.052],dark,rz(a),true);}
      draw("cube",ox-.13,.94,tz,.32,.075,.17,dark);
      draw("cube",tx-.095,1.015,tz,.17,.055,.12,metal);
      if(machine?.tool==="turn"||!machine){
@@ -1967,7 +1967,7 @@ export class ExplorerRenderer{
      draw("cube",ox,.88,sz,.72,.055,.42,dark);
      draw("cube",sx,.935,sz,.60,.065,.40,metal);
      for(const dx of [-.20,0,.20])draw("cube",sx+dx,1.001,sz,.007,.003,.38,dark);
-     for(const dz of [-.085,.085])draw("cube",sx,1.00,sz+dz,.20,.03,.025,machine?.clamped?metal:dark);
+     for(const dz of [-1,1].map(sign=>sign*((machine?.stockSize??120)*.0005+.025)))draw("cube",sx,1.00,sz+dz,.20,.03,.025,machine?.clamped?metal:dark);
      const a=(machine?.angle??0)*Math.PI/180,r=mul(rz(a),rotateY(phase.tool)),len=machine?.tool==="mill"?.025:.06,d=(machine?.diameter??20)*.001;
      const center=[tx-Math.sin(a)*len/2,ty+Math.cos(a)*len/2,tz];
      solid("cylinder",center,[d,len,d],metal,r,true);
@@ -1981,9 +1981,9 @@ export class ExplorerRenderer{
      const angle=(machine?.position[c.axis]??0)*Math.PI/5;solid("cube",[c.x,c.y,c.z],[.055,.25,.045],metal,rotX(angle),true);
      draw("sphere",c.x-.045,c.y+.11*Math.cos(angle),c.z+.11*Math.sin(angle),.07,.07,.07,gold);
     }
-    for(const [i,c] of machineButtonPoints(kind).entries())draw("cube",c.x,c.y-.035,c.z,.09,.07,.09,[[.85,.67,.25],[.18,.85,.38],[.93,.25,.22],[.38,.65,.95],[.72,.40,.92],[.8,.8,.8],[.20,.82,.82],[.46,.67,.90]][i]);
+    for(const [i,c] of machineButtonPoints(kind).entries())draw("cube",c.x,c.y-.035,c.z,.09,.07,.09,[[.85,.67,.25],[.18,.85,.38],[.93,.25,.22],[.38,.65,.95],[.72,.40,.92],[.8,.8,.8],[.20,.82,.82],[.46,.67,.90],[.22,.9,.9]][i]);
     // Stereo world-space labels use the same projected controls, not an invisible DOM overlay.
-    const labelCache=this.workshopLabelMeshes??=new Map(),names={clamp:"LOCK",unclamp:"UNLOCK",start:"START",stop:"STOP"};
+    const labelCache=this.workshopLabelMeshes??=new Map(),names={clamp:"LOCK",unclamp:"UNLOCK",start:"START",stop:"STOP",preview:"INSPECT"};
     for(const c of vrControls.filter(c=>c.kind===kind)){
      const label=names[c.id]??c.id;
      if(!labelCache.has(label)){const b=builder();holoLetters(b,label,0,.025,0,{size:.006,color:[.68,.95,1]});labelCache.set(label,new Mesh(this.gl,b));}
@@ -1991,9 +1991,13 @@ export class ExplorerRenderer{
      solid("cube",[c.x-.10,panelY-.003,c.z],[.008,.042,.12],[.08,.22,.28],I,true);
      this.drawMesh(labelCache.get(label),mul(vp,mul(translate(c.x-.106,panelY,c.z),rotateY(-Math.PI/2))),[1,1,1],1,1);
     }
-    if(machine?.preview){const q=machine.preview,base=[(q.min[0]+q.max[0])/2,(q.min[1]+q.max[1])/2,q.min[2]],point=stockPoint(kind,pose,base,phase.stock);
-     const rotation=kind==="lathe"?mul(rz(phase.stock),rotateY(-Math.PI/2)):I;
+    if(machine?.preview){const q=machine.preview,base=[(q.min[0]+q.max[0])/2,(q.min[1]+q.max[1])/2,q.min[2]],grip=machine.inspectionGrip?.point;
+     let point=stockPoint(kind,pose,base,phase.stock),rotation=kind==="lathe"?mul(rz(phase.stock),rotateY(-Math.PI/2)):I;
+     if(grip){rotation=grip.rotation??rotateY(grip.yaw??0);point=[grip.x-rotation[4]*q.height/2,grip.y-rotation[5]*q.height/2,grip.z-rotation[6]*q.height/2];}
      machineParts.push({q,point,rotation});
+     const labels=this.workshopInspectionLabels??=new Map();
+     if(grip){const lines=["X"+(q.width*1000).toFixed(1),"Y"+(q.depth*1000).toFixed(1),"Z"+(q.height*1000).toFixed(1),"MM "+machine.resolution.toFixed(1)],key=lines.join("|");let entry=labels.get(kind);if(entry?.key!==key){entry?.mesh.destroy();const b=builder();lines.forEach((line,i)=>holoLetters(b,line,0,.055-i*.025,.006,{size:.0037,color:[.68,.95,1]}));entry={key,mesh:new Mesh(this.gl,b)};labels.set(kind,entry);}const p=[grip.x-.11,grip.y+.12,grip.z];solid("cube",p,[.009,.115,.19],[.08,.22,.28],I,true);this.drawMesh(entry.mesh,mul(vp,mul(translate(p[0]-.006,p[1],p[2]),rotateY(-Math.PI/2))),[1,1,1],1,1);}
+     else if(labels.has(kind)){labels.get(kind).mesh.destroy();labels.delete(kind);}
     }
     // Instrument rack and measurement overlays, aligned to the actual stock surface.
     const beam=(a,b,w,d,tint)=>{const delta=b.map((v,i)=>v-a[i]),l=Math.hypot(...delta);if(l<1e-6)return;const u=delta.map(v=>v/l),ref=Math.abs(u[0])<.8?[1,0,0]:[0,0,1],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],v=cross(u,ref),n=Math.hypot(...v),z=v.map(x=>x/n),x=cross(u,z),rot=[...x,0,...u,0,...z,0,0,0,0,1];solid("cube",a.map((v,i)=>(v+b[i])/2),[w,l,d],tint,rot,true);};

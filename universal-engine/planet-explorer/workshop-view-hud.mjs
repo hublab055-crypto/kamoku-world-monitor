@@ -1,8 +1,8 @@
 import {MACHINES,handwheelPoints} from "./manual-machining.mjs";
 import {dialAngle,dialFeed,DIAL_RATES} from "./manual-machining-dials.mjs";
-export const BUTTON_IDS=["clamp","start","stop","tool","angle","load","store","unclamp"];
-export function machineButtonPoints(kind){const s=MACHINES[kind];return BUTTON_IDS.map((id,i)=>({id,x:s.x-.66,y:i===7?1.30:1.17,z:s.z+(i===7?-3:i-3)*.17}));}
-export function hudControlPoints(kind){return [...handwheelPoints(kind).map(c=>({...c,id:"XYZ"[c.axis]})),...machineButtonPoints(kind).filter(c=>["clamp","unclamp","start","stop"].includes(c.id))];}
+export const BUTTON_IDS=["clamp","start","stop","tool","angle","load","store","unclamp","preview"];
+export function machineButtonPoints(kind){const s=MACHINES[kind];return BUTTON_IDS.map((id,i)=>({id,x:s.x-.66,y:i>=7?1.30:1.17,z:s.z+(i===7?-3:i===8?0:i-3)*.17}));}
+export function hudControlPoints(kind){return [...handwheelPoints(kind).map(c=>({...c,id:"XYZ"[c.axis]})),...machineButtonPoints(kind).filter(c=>["clamp","unclamp","start","stop","preview"].includes(c.id))];}
 export function visibleWorkshopControls(eye,project,allowed){
  if(!eye||!eye.every(Number.isFinite))return [];
  const result=[];
@@ -39,7 +39,7 @@ export function installWorkshopHUD({container,canvas,getMachine,canUse,feed,acti
  .ue-workshop-hud-wheel span:before{content:"";position:absolute;width:4px;height:13px;background:#ffd078;top:2px;left:calc(50% - 2px);border-radius:2px}
  .ue-workshop-hud select{font:10px system-ui;max-width:70px;background:#17353e;color:#e1faff;border:0}
  `;layer.append(style);
- const labels={lathe:"旋盤",mill:"フライス",clamp:"固定",unclamp:"解除",start:"始動",stop:"停止"},nodes=new Map();let drag=null,visible=new Set();
+ const labels={lathe:"旋盤",mill:"フライス",clamp:"固定",unclamp:"解除",start:"始動",stop:"停止",preview:"検査"},nodes=new Map();let drag=null,visible=new Set();
  function cancel(){if(!drag)return;const d=drag;drag=null;if(d.wheel.hasPointerCapture?.(d.pointer))d.wheel.releasePointerCapture(d.pointer);onEnd(d.kind);}
  function clear(){visible.clear();cancel();layer.hidden=true;for(const node of nodes.values())node.el.hidden=true;}
  function create(p){const el=document.createElement("div");el.className="ue-workshop-hud";el.style.width=p.w+"px";el.style.height=p.h+"px";const title=document.createElement("span");title.textContent=labels[p.kind]+(p.axis===undefined?"":" "+p.id);el.append(title);const key=p.kind+":"+p.id;const node={el};nodes.set(key,node);layer.append(el);
@@ -59,7 +59,7 @@ export function installWorkshopHUD({container,canvas,getMachine,canUse,feed,acti
   for(const p of items){const key=p.kind+":"+p.id,node=nodes.get(key)??create(p),m=getMachine(p.kind);node.el.hidden=false;
    if(drag?.key!==key){node.el.style.left=p.left+"px";node.el.style.top=p.top+"px";}
    if(node.wheel){const v=m.position[p.axis];node.wheel.style.setProperty("--r",v/Number(node.rate.value)*360+"deg");node.wheel.setAttribute("aria-valuenow",String(v));node.out.textContent=v.toFixed(2);}
-   else node.button.disabled=!canUse(p.kind)||(p.id==="start"?(m.running||!m.clamped||!m.count()):p.id==="stop"?!m.running:p.id==="clamp"?(m.clamped||m.running):(!m.clamped||m.running));
+   else node.button.disabled=!canUse(p.kind)||(p.id==="start"?(m.running||!m.clamped||!m.count()):p.id==="stop"?!m.running:p.id==="clamp"?(m.clamped||m.running):p.id==="preview"?(m.clamped||m.running||!m.count()):(!m.clamped||m.running));
   }
  }
  window.addEventListener("blur",clear);
