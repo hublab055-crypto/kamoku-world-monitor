@@ -65,6 +65,14 @@ export class ShipJourney{
   this.warpEngaged=data.warpEngaged===true;
   this.warpArrived=data.warpArrived===true;
   this.hatchOpen=data.hatchOpen??(this.status==="docked"||this.status==="landed");
+  // Preserve legacy flight and save behavior unless the pilot explicitly switches off.
+  this.powerOn=!this.isGrounded()||data.powerOn!==false;
+  this.engineRunning=!this.isGrounded()||this.powerOn&&data.engineRunning!==false;
+  this.hatchLocked=!this.hatchOpen&&Boolean(data.hatchLocked);
+  this.autoLockOn=data.autoLockOn!==false;
+  this.radioEnabled=data.radioEnabled!==false;
+  this.radioFrequencyKHz=Number.isFinite(data.radioFrequencyKHz)?clamp(Math.round(data.radioFrequencyKHz/25)*25,118000,136975):121500;
+  if(!this.engineRunning){this.throttle=0;this.volThrottle=0;this.autopilot=false;}
   this.seated=Boolean(data.seated);
   this.interior=ShipInterior.fromSnapshot({...data.interior,
    schemaVersion:data.interior?.schemaVersion||1,hatchPassable:this.hatchOpen&&["docked","landed"].includes(this.status)});
@@ -152,7 +160,26 @@ export class ShipJourney{
  isNearHatch(){return this.interior.distance({x:0,z:12.0})<=2.9;}
  isNearSeat(){return this.interior.nearHelm;}
  isGrounded(){return ["docked","landed"].includes(this.status);}
+ setPower(on){
+  if(!this.isGrounded())return {ok:false,message:"飛行中の主電源切断はできません"};
+  this.powerOn=Boolean(on);
+  if(!this.powerOn)this.setEngineRunning(false);
+  return {ok:true,message:"主電源 "+(this.powerOn?"ON":"OFF")};
+ }
+ setEngineRunning(on){
+  if(!this.isGrounded())return {ok:false,message:"飛行中のエンジン停止はできません"};
+  if(on&&(!this.powerOn||this.fuel<3))return {ok:false,message:"電源または燃料を確認してください"};
+  this.engineRunning=Boolean(on);
+  if(!this.engineRunning){this.throttle=0;this.volThrottle=0;this.autopilot=false;this.setWarp(false);}
+  return {ok:true,message:"エンジン "+(this.engineRunning?"起動":"停止")};
+ }
+ setHatchLocked(on){
+  if(!this.isGrounded()||this.hatchOpen)return {ok:false,message:"着陸しハッチを閉じてください"};
+  this.hatchLocked=Boolean(on);
+  return {ok:true,message:"ハッチロック "+(this.hatchLocked?"ON":"OFF")};
+ }
  toggleHatch({remote=false}={}){
+  if(this.hatchLocked)return {ok:false,message:"ハッチロックを解除してください"};
   // Landing and docking are the ONLY states in which the airlock can move.
   if(!this.isGrounded())return {ok:false,message:"飛行中は気密ハッチを操作できません。着陸してから操作してください"};
   if(remote){
@@ -187,6 +214,7 @@ export class ShipJourney{
  canDisembark(){return this.isGrounded()&&!this.seated&&this.hatchOpen&&
   (this.isNearHatch()||this.interior.z>=17.8);}
  launch(){
+  if(!this.powerOn||!this.engineRunning)return {ok:false,message:"主電源とエンジンを起動してください"};
   if(!["docked","landed"].includes(this.status))return {ok:false,message:"現在は地表から離陸できません"};
   if(this.hatchOpen)return {ok:false,message:"ハッチを閉めてから離陸してください"};
   if(!this.seated)return {ok:false,message:"操縦席に着席してください"};
@@ -274,11 +302,11 @@ export class ShipJourney{
   this.status=target.id==="planet"&&this.routeAlong>.82?"approach":"cruise";
   return {days:Math.abs(this.routeAlong-before)*this.flightDays,advanced:this.routeAlong-before,status:this.status};
  }
- setAutopilot(on){this.autopilot=Boolean(on);}
+ setAutopilot(on){this.autopilot=Boolean(on)&&this.engineRunning;}
  setThrottle(n){
   if(!finite(n))throw Error("Invalid throttle");
   this.setWarp(false);
-  this.throttle=clamp(n,-1,1);
+  this.throttle=this.engineRunning?clamp(n,-1,1):0;
   if(this.throttle<0)this.setAutopilot(false);
  }
  steer(n){
@@ -409,6 +437,7 @@ export class ShipJourney{
    volThrottle:this.volThrottle,horizon:this.horizon,gearMode:this.gearMode,
    warpProgress:this.warpProgress,warpSpeed:this.warpSpeed,warpEngaged:this.warpEngaged,warpArrived:this.warpArrived,
    fuel:this.fuel,throttle:this.throttle,autopilot:this.autopilot,hatchOpen:this.hatchOpen,
+   powerOn:this.powerOn,engineRunning:this.engineRunning,hatchLocked:this.hatchLocked,autoLockOn:this.autoLockOn,radioEnabled:this.radioEnabled,radioFrequencyKHz:this.radioFrequencyKHz,
    navigationTarget:this.navigationTarget,shipSystems:this.shipSystems,airAltitude:this.airAltitude,airEast:this.airEast,airNorth:this.airNorth,airSpeed:this.airSpeed,airVerticalVelocity:this.airVerticalVelocity,
    turrets:normalizeTurrets(this.turrets),autoFire:this.autoFire,routeVertical:this.routeVertical,verticalVelocity:this.verticalVelocity,
    routeAlong:this.routeAlong,crossTrack:this.crossTrack,routeVelocity:{...this.routeVelocity},
