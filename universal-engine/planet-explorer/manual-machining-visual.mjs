@@ -1,8 +1,8 @@
 // One machine coordinate transform for geometry, moving slides and cut effects.
 // CAD mill: X/Y on table, Z up. Lathe: X axial, Y cross-feed, Z tool height.
 const MM=.001;
-export function machinePose(kind,station,position){
- const [x,y,z]=position.map(v=>v*MM),origin=[station.x-.05,kind==="lathe"?1.12:1.09,station.z];
+export function machinePose(kind,station,position,stockSize=120){
+ const [x,y,z]=position.map(v=>v*MM),origin=[station.x-.05,kind==="lathe"?1.12:1.03+stockSize*.0005,station.z];
  if(kind==="lathe")return {origin,stock:origin,tip:[origin[0]+y,origin[1]+z,origin[2]+x],table:[0,0,0]};
  const table=[-x,0,y],stock=origin.map((v,i)=>v+table[i]);
  return {origin,stock,tip:[origin[0],origin[1]+z,origin[2]],table};
