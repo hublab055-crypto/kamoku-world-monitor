@@ -1,3 +1,4 @@
+import {GAUGES,rackPoint} from "./machining-metrology.mjs?v=20261201";
 import {machinePose,stockPoint,spindleState,chipParticles} from "./manual-machining-visual.mjs?v=20261201";
 import {MACHINES,handwheelPoints} from "./manual-machining.mjs?v=20261130";
 import {ownerMechanismPoseOverrides} from "./cad-world-motion.mjs?v=20261124";
@@ -1938,7 +1939,7 @@ export class ExplorerRenderer{
    for(const [kind,station] of Object.entries(MACHINES)){
     const {x,z,width,depth}=station,machine=m?.machines?.[kind],body=[.24,.40,.39],metal=[.63,.68,.72],dark=[.12,.18,.20],gold=[.88,.69,.28];
     const pose=machinePose(kind,station,machine?.position??(kind==="lathe"?[0,-65,0]:[0,0,65])),[ox,oy,oz]=pose.origin,[tx,ty,tz]=pose.tip;
-    const phase=spindleState(anim.get(kind),machine,now);anim.set(kind,phase);
+    const phase=spindleState(anim.get(kind),machine,now);anim.set(kind,phase);if(machine)machine.visualStockPhase=phase.stock;
     draw("cube",x,0,z,width,.78,depth,body);draw("cube",x,.78,z,width,.10,depth,metal);
     if(kind==="lathe"){
      draw("cube",x,.88,z-.47,.72,.49,.36,body);
@@ -1984,7 +1985,16 @@ export class ExplorerRenderer{
      const rotation=kind==="lathe"?mul(rz(phase.stock),rotateY(-Math.PI/2)):I;
      machineParts.push({q,point,rotation});
     }
-    const event=machine?.cutEvent;
+    // Instrument rack and measurement overlays, aligned to the actual stock surface.
+    const beam=(a,b,w,d,tint)=>{const delta=b.map((v,i)=>v-a[i]),l=Math.hypot(...delta);if(l<1e-6)return;const u=delta.map(v=>v/l),ref=Math.abs(u[0])<.8?[1,0,0]:[0,0,1],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],v=cross(u,ref),n=Math.hypot(...v),z=v.map(x=>x/n),x=cross(u,z),rot=[...x,0,...u,0,...z,0,0,0,0,1];solid("cube",a.map((v,i)=>(v+b[i])/2),[w,l,d],tint,rot,true);};
+    const gaugeDraw=(type,a,b,offset)=>{
+     const c=a.map((v,i)=>v+offset[i]),d=b.map((v,i)=>v+offset[i]),silver=[.76,.82,.84],black=[.16,.20,.23];
+     if(type==="indicator"){beam(a,c,.006,.006,silver);solid("cylinder",c,[.045,.012,.045],silver,rotX(Math.PI/2),true);solid("cylinder",[c[0],c[1],c[2]+.007],[.038,.004,.038],[.92,.92,.86],rotX(Math.PI/2),true);const angle=(machine?.gauge?.value??0)*Math.PI*2;beam([c[0],c[1],c[2]+.01],[c[0]+Math.sin(angle)*.014,c[1]+Math.cos(angle)*.014,c[2]+.01],.002,.002,black);}
+     else{beam(c,d,.012,.007,silver);beam(a,c,.009,.009,silver);beam(b,d,.009,.009,silver);if(type==="caliper"){const center=c.map((v,i)=>(v+d[i])/2);solid("cube",center,[.030,.018,.014],black,I,true);}else{const mid=c.map((v,i)=>(v+d[i])/2);solid("cube",mid,[.025,.022,.018],black,I,true);}}
+    };
+    for(const type of GAUGES){const r=rackPoint(station,type),a=[r.x,r.y-.034,r.z-.044],b=[r.x,r.y-.034,r.z+.044];draw("cube",r.x+.025,r.y-.07,r.z,.07,.018,.17,dark);gaugeDraw(type,a,b,[0,.062,0]);}
+    if(machine?.gauge&&!machine.running){const g=machine.gauge,[a,b]=g.contacts.map(p=>stockPoint(kind,pose,p,phase.stock)),offset=g.axis===2?(kind==="lathe"?[-.065,0,0]:[.065,0,0]):[0,.065,0];gaugeDraw(g.kind,a,b,offset);for(const p of [a,b])solid("sphere",p,[.008,.008,.008],[.25,.95,.95],I,true);}
+
     if(!event)chips.delete(kind);
     else if(chips.get(kind)?.id!==event.id){const point=kind==="lathe"&&machine.tool==="turn"?pose.tip:stockPoint(kind,pose,event.point,phase.stock);chips.set(kind,{id:event.id,event,point,at:now});}
     const batch=chips.get(kind);if(batch)for(const c of chipParticles(batch.event,batch.point,(now-batch.at)*.001))solid("cube",[c.x,c.y,c.z],[c.size,c.size*.6,c.size*2.8],gold,rz(c.angle),true);
