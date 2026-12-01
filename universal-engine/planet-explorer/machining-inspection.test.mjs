@@ -31,3 +31,22 @@ test("120 mm local refinement retains coarse outer material and true fine center
 test("local lathe and uniform fine stock retain original material outside the cut",()=>{
  const m=new ManualMachine("lathe","local-0.05");m.diameter=1;m.clampStock();m.start();m.move(1,60);m.stop();assert.ok(Math.abs(m.measureAt().diameter-10)<.11);const r=measureStock(m,{axis:1,point:[40,0,0]});assert.equal(r.value,120);assert.ok(m.volume()<m.initialVolume);assert.ok(m.previewPart().width>0);
 });
+
+test("micron lathe uses analytic diameters and axial shoulders independent of render mesh",()=>{
+ const m=new ManualMachine("lathe","micron");assert.equal(m.stockSize,120);assert.equal(m.resolution,.001);assert.equal(m.columns.length,0);assert.equal(m.setTool("drill"),false);assert.equal(m.setAngle(30),false);
+ m.diameter=10;m.clampStock();m.start();m.move(1,55);m.stop();
+ const d=()=>measureStock(m,{kind:"micrometer",axis:1,point:[0,0,0]}).value;
+ assert.equal(d(),20);const initial=m.volume();m.start();m.move(1,.001);m.stop();assert.ok(Math.abs(d()-19.998)<1e-9);assert.ok(m.volume()<initial);
+ m.start();m.move(0,.001);m.stop();assert.ok(m.precision.segments.some(s=>s.b===5001));
+ const q=m.preview=m.previewPart();assert.ok(q.cadMesh.length>0);assert.ok(inspectionDimensions(m,q).profile.some(s=>s.diameter===19.998));m.clampStock();assert.ok(canInspect(m));assert.ok(inspectionGrip(m,"left",{x:1,y:1,z:1}));assert.ok(releaseInspectionGrip(m,"left"));
+});
+test("micron vertical milling measures 1um depth changes and reports coarse XY honestly",()=>{
+ const m=new ManualMachine("mill","micron");m.diameter=1;m.clampStock();m.start();m.move(2,-5.001);m.stop();
+ const depth=()=>measureStock(m,{axis:2,mode:"depth",point:[0,0,0]});
+ assert.ok(Math.abs(depth().value-.001)<1e-9);assert.equal(depth().resolution,.001);const before=m.volume();m.start();m.move(2,-.001);m.stop();assert.ok(Math.abs(depth().value-.002)<1e-9);assert.ok(m.volume()<before);
+ assert.equal(measureStock(m,{axis:0,point:[0,0,0]}).resolution,.5);assert.equal(measureStock(m,{axis:2,point:[20,20,0]}).value,120);
+ assert.ok(m.faces().some(f=>f.vertices.some(v=>v[2]===59.998)));assert.ok(m.previewPart().cadMesh.length>0);
+});
+test("micron fine dial accumulates sub-micron motion, switching stock restores standard geometry",()=>{
+ const m=new ManualMachine("mill","micron");for(let i=0;i<10;i++)m.move(2,-.0001);assert.ok(Math.abs(m.position[2]-64.999)<1e-9);m.clampStock();m.start();assert.equal(m.load(.5),false);m.stop();assert.ok(m.load(.5));assert.equal(m.precision,null);assert.equal(m.count(),N**3);assert.equal(m.resolution,.5);
+});
