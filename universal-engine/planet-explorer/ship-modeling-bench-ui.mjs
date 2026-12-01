@@ -1,4 +1,4 @@
-import {installManualMachining} from "./manual-machining-ui.mjs?v=20261201-metrology";
+import {installManualMachining} from "./manual-machining-ui.mjs?v=20261201-workshop-hud";
 import {ShipModelingBench,nearModelingBench} from "./ship-modeling-bench.mjs?v=20261128-datum";
 const key="ue-ship-modeling-bench-v1";
 export function installShipModelingBench({getVoyage,getWorld,onCommit,log}){
@@ -53,5 +53,5 @@ export function installShipModelingBench({getVoyage,getWorld,onCommit,log}){
  function release(hand){if(workshop.release(hand))return true;if(!model.releaseGrip(hand))return false;persist();if(!panel.hidden)refresh(true);return true;}
  function releaseAll(){const w=workshop.releaseAll();if(!model.releaseAll())return w;persist();if(!panel.hidden)refresh(true);return true;}
  function moveGrips(points){if(workshop.held){const hand=workshop.held.hand;return points[hand]?workshop.move(hand,points[hand]):false;}return near()&&model.moveGrips(points);}
- return {model,update,close,grab,move,moveGrips,release,releaseAll,get workshopGrip(){return workshop.held;}};
+ return {model,update,close,grab,move,moveGrips,release,releaseAll,updateHUD:points=>workshop.updateHUD(!panel.hidden||!dock.hidden?[]:points),get workshopGrip(){return workshop.held;}};
 }
