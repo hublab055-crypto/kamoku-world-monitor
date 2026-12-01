@@ -1,5 +1,5 @@
-import {wheelDelta} from "./manual-machining.mjs";
-export const DIAL_RATES=Object.freeze([1,10,50]);
+import {wheelDelta} from "./manual-machining.mjs?v=20261201-local005";
+export const DIAL_RATES=Object.freeze([.1,1,10,50]);
 export function dialAngle(x,y,rect){const dx=x-rect.left-rect.width/2,dy=y-rect.top-rect.height/2;return Math.hypot(dx,dy)<Math.min(rect.width,rect.height)*.15?null:Math.atan2(dx,-dy);}
 export function dialFeed(previous,next,rate=10){return previous===null||next===null||!DIAL_RATES.includes(rate)?0:wheelDelta(previous,next)*rate/(2*Math.PI);}
 export function installMachiningDials({container,getMachine,canMove,onMove,onEnd}){
