@@ -163,14 +163,14 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
   return target?m.respondSurrender(target.id,false):{ok:false,message:"敵からの降伏申請はありません"};
  });
  function toggleRadio(){
-  const v=getVoyage();if(!v?.powerOn||!v.radioEnabled){notify("通信電源をONにしてください");return;}
+  const v=getVoyage();if(!v||v.powerOn===false||v.radioEnabled===false){notify("通信電源をONにしてください");return;}
   radioExpanded=!radioExpanded;radioFeedback="";
   radioToggle.setAttribute("aria-expanded",String(radioExpanded));refreshRadio();
  }
  radioToggle.addEventListener("click",toggleRadio);
  function refreshRadio(){
   const m=getCombat(),v=getVoyage();
-  const show=Boolean(v?.active&&!isVR()&&v.powerOn&&v.radioEnabled);
+  const show=Boolean(v?.active&&!isVR()&&v.powerOn!==false&&v.radioEnabled!==false);
   if(!show){radioExpanded=false;radioToggle.setAttribute("aria-expanded","false");}
   radio.hidden=!show||!m?.radioEvents.length&&!radioExpanded;
   if(!show)return;
@@ -193,7 +193,7 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
   if(!v?.active){previousVoyage=null;combat=null;return null;}
   if(v!==previousVoyage){previousVoyage=v;combat=new SpaceCombat(v.shipSystems);
    let saved=null;try{saved=JSON.parse(localStorage.getItem("ue:ship-turrets:v1")||"null");}catch(_){}
-   combat.turrets=normalizeTurrets(v.turrets||saved);combat.autoFire=Boolean(v.autoFire);combat.fireControl=v.autoLockOn!==false;
+   combat.turrets=normalizeTurrets(v.turrets||saved);combat.autoFire=Boolean(v.autoFire);if(typeof v.autoLockOn==="boolean")combat.fireControl=v.autoLockOn;
    if(v.turrets)v.turrets=normalizeTurrets(combat.turrets);
    scanUntil=0;scannedIds=new Set();lastRadioId=0;}
   return combat;
