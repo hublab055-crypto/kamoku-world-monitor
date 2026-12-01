@@ -30,5 +30,5 @@ export function measureStock(machine,{kind="caliper",mode="outside",axis=2,point
  const contacts=[a,b].map(v=>point.map((p,i)=>i===axis?v:p));
  return {ok:true,value,surface:edge(runs.at(-1)),contacts,resolution:PITCH,zero};
 }
-export function rackPoint(station,kind){const item=GAUGE_RACK.find(q=>q.kind===kind);return item?{x:station.x+.33,y:1.02,z:station.z+item.offset}:null;}
+export function rackPoint(station,kind){const item=GAUGE_RACK.find(q=>q.kind===kind);return item?{x:station.x-.43,y:1.37,z:station.z+item.offset}:null;}
 export function stockLocal(kind,pose,point,phase=0){const x=(point.x-pose.stock[0])*1000,y=(point.y-pose.stock[1])*1000,z=(point.z-pose.stock[2])*1000;if(kind==="lathe"){const c=Math.cos(phase),s=Math.sin(phase);return [z,x*c+y*s,-x*s+y*c];}return [x,-z,y];}
