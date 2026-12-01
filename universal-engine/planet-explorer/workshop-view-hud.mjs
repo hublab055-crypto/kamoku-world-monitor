@@ -31,6 +31,7 @@ export function installWorkshopHUD({container,canvas,getMachine,canUse,feed,acti
  const layer=document.createElement("div");layer.style.cssText="position:absolute;inset:0;pointer-events:none;z-index:19;overflow:hidden";layer.hidden=true;container.append(layer);
  const style=document.createElement("style");style.textContent=`
  .ue-workshop-hud{position:absolute;pointer-events:auto;box-sizing:border-box;color:#d9faff;background:#102a35e8;border:1px solid #79d6e5;border-radius:8px;display:grid;justify-items:center;align-content:center;gap:1px;font:600 11px system-ui;touch-action:none;user-select:none;-webkit-user-select:none}
+ .ue-workshop-hud[hidden]{display:none!important}
  .ue-workshop-hud button{font:inherit;color:inherit;background:#234750;border:1px solid #79d6e5;border-radius:5px;touch-action:none;min-height:32px;width:100%}
  .ue-workshop-hud button:disabled{opacity:.4}
  .ue-workshop-hud-wheel{width:48px;height:48px;border-radius:50%;position:relative;background:repeating-conic-gradient(#93c2cc 0deg 2deg,#284955 2deg 30deg);border:1px solid #b1e5ef;touch-action:none;cursor:grab}
