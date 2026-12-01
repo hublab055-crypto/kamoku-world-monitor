@@ -1,7 +1,7 @@
-import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261201-micron";
-import {GAUGES,rackPoint} from "./machining-metrology.mjs?v=20261201";
-import {machinePose,stockPoint,spindleState,chipParticles} from "./manual-machining-visual.mjs?v=20261201-micron";
-import {MACHINES,handwheelPoints,nearMachine} from "./manual-machining.mjs?v=20261201-micron";
+import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261202-transfer";
+import {GAUGES,rackPoint} from "./machining-metrology.mjs?v=20261202-transfer";
+import {machinePose,stockPoint,spindleState,chipParticles} from "./manual-machining-visual.mjs?v=20261202-transfer";
+import {MACHINES,handwheelPoints,nearMachine} from "./manual-machining.mjs?v=20261202-transfer";
 import {ownerMechanismPoseOverrides} from "./cad-world-motion.mjs?v=20261124";
 import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
@@ -1996,7 +1996,7 @@ export class ExplorerRenderer{
      if(grip){rotation=grip.rotation??rotateY(grip.yaw??0);point=[grip.x-rotation[4]*q.height/2,grip.y-rotation[5]*q.height/2,grip.z-rotation[6]*q.height/2];}
      machineParts.push({q,point,rotation});
      const labels=this.workshopInspectionLabels??=new Map();
-     if(grip){const lines=["X"+(q.width*1000).toFixed(3),"Y"+(q.depth*1000).toFixed(3),"Z"+(q.height*1000).toFixed(3),(machine.precision&&kind==="mill"?"Z ":machine.grid.local?"MIN ":"MM ")+machine.resolution.toFixed(3)],key=lines.join("|");let entry=labels.get(kind);if(entry?.key!==key){entry?.mesh.destroy();const b=builder();lines.forEach((line,i)=>holoLetters(b,line,0,.055-i*.025,.006,{size:.0037,color:[.68,.95,1]}));entry={key,mesh:new Mesh(this.gl,b)};labels.set(kind,entry);}const p=[grip.x-.11,grip.y+.12,grip.z];solid("cube",p,[.009,.115,.19],[.08,.22,.28],I,true);this.drawMesh(entry.mesh,mul(vp,mul(translate(p[0]-.006,p[1],p[2]),rotateY(-Math.PI/2))),[1,1,1],1,1);}
+     if(grip||vrControls.some(c=>c.kind===kind)){const lines=["X"+(q.width*1000).toFixed(3),"Y"+(q.depth*1000).toFixed(3),"Z"+(q.height*1000).toFixed(3),(machine.precision&&kind==="mill"?"Z ":machine.grid.local?"MIN ":"MM ")+machine.resolution.toFixed(3)],key=lines.join("|");let entry=labels.get(kind);if(entry?.key!==key){entry?.mesh.destroy();const b=builder();lines.forEach((line,i)=>holoLetters(b,line,0,.055-i*.025,.006,{size:.0037,color:[.68,.95,1]}));entry={key,mesh:new Mesh(this.gl,b)};labels.set(kind,entry);}const p=grip?[grip.x-.11,grip.y+.12,grip.z]:[station.x-.32,1.52,station.z+.43];solid("cube",p,[.009,.115,.19],[.08,.22,.28],I,true);this.drawMesh(entry.mesh,mul(vp,mul(translate(p[0]-.006,p[1],p[2]),rotateY(-Math.PI/2))),[1,1,1],1,1);}
      else if(labels.has(kind)){labels.get(kind).mesh.destroy();labels.delete(kind);}
     }
     // Instrument rack and measurement overlays, aligned to the actual stock surface.
@@ -2006,7 +2006,7 @@ export class ExplorerRenderer{
      if(type==="indicator"){beam(a,c,.006,.006,silver);solid("cylinder",c,[.045,.012,.045],silver,rotX(Math.PI/2),true);solid("cylinder",[c[0],c[1],c[2]+.007],[.038,.004,.038],[.92,.92,.86],rotX(Math.PI/2),true);const angle=(machine?.gauge?.value??0)*Math.PI*2;beam([c[0],c[1],c[2]+.01],[c[0]+Math.sin(angle)*.014,c[1]+Math.cos(angle)*.014,c[2]+.01],.002,.002,black);}
      else{beam(c,d,.012,.007,silver);beam(a,c,.009,.009,silver);beam(b,d,.009,.009,silver);if(type==="caliper"){const center=c.map((v,i)=>(v+d[i])/2);solid("cube",center,[.030,.018,.014],black,I,true);}else{const mid=c.map((v,i)=>(v+d[i])/2);solid("cube",mid,[.025,.022,.018],black,I,true);}}
     };
-    for(const type of GAUGES){const r=rackPoint(station,type),a=[r.x,r.y-.034,r.z-.044],b=[r.x,r.y-.034,r.z+.044];draw("cube",r.x+.025,r.y-.07,r.z,.07,.018,.17,dark);gaugeDraw(type,a,b,[0,.062,0]);}
+    for(const type of GAUGES){const r=rackPoint(station,type);draw("cube",r.x,r.y-.055,r.z,.11,.025,.10,dark);draw("cube",r.x,r.y-.025,r.z,.05,.025,.055,[.32,.65,.68]);}
     if(machine?.gauge&&!machine.running){const g=machine.gauge,[a,b]=g.contacts.map(p=>stockPoint(kind,pose,p,phase.stock)),offset=g.axis===2?(kind==="lathe"?[-.065,0,0]:[.065,0,0]):[0,.065,0];gaugeDraw(g.kind,a,b,offset);for(const p of [a,b])solid("sphere",p,[.008,.008,.008],[.25,.95,.95],I,true);}
 
     const event=machine?.cutEvent;
