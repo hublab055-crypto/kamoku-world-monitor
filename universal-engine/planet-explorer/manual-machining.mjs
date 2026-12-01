@@ -30,6 +30,10 @@ export class ManualMachine{
  stop(){this.running=false;}
  count(){return this.volumeCells;}
  volume(){return this.volumeCells*PITCH**3;}
+ measureAt(){const [x,y]=this.position,ix=Math.floor((x+SIZE/2)/PITCH),iy=Math.floor((y+SIZE/2)/PITCH);if(ix<0||ix>=N)return null;
+  if(this.kind==="mill"){if(iy<0||iy>=N)return null;const r=this.columns[idx(ix,iy)];return {thickness:length(r)*PITCH,top:r.length?r[r.length-1]*PITCH-SIZE/2:null};}
+  let lo=N,hi=0;for(let j=0;j<N;j++){const r=this.columns[idx(ix,j)];if(r.length){lo=Math.min(lo,j);hi=Math.max(hi,j+1);}}return {diameter:Math.max(0,hi-lo)*PITCH};
+ }
  setTool(tool){if(this.running||!(this.kind==="lathe"?["turn","drill","tap"]:["mill","drill","tap"]).includes(tool))return false;this.tool=tool;return true;}
  setAngle(deg){if(this.running||!Number.isFinite(deg))return false;this.angle=clamp(deg,-90,90);return true;}
  remove(x,y,a,b){const i=idx(x,y),before=this.columns[i],after=subtract(before,a,b);if(before===after)return 0;const n=length(before)-length(after);this.columns[i]=after;this.volumeCells-=n;if(n){for(let j=0;j<before.length;j+=2){const l=Math.max(a,before[j]),h=Math.min(b,before[j+1]);if(l<h){this.lastCutPoint=[center(x),center(y),center(Math.floor((l+h-1)/2))];break;}}}return n;}
