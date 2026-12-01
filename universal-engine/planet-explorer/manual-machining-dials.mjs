@@ -1,5 +1,5 @@
-import {wheelDelta} from "./manual-machining.mjs?v=20261201-local005";
-export const DIAL_RATES=Object.freeze([.1,1,10,50]);
+import {wheelDelta} from "./manual-machining.mjs?v=20261201-micron";
+export const DIAL_RATES=Object.freeze([.01,.1,1,10,50]);
 export function dialAngle(x,y,rect){const dx=x-rect.left-rect.width/2,dy=y-rect.top-rect.height/2;return Math.hypot(dx,dy)<Math.min(rect.width,rect.height)*.15?null:Math.atan2(dx,-dy);}
 export function dialFeed(previous,next,rate=10){return previous===null||next===null||!DIAL_RATES.includes(rate)?0:wheelDelta(previous,next)*rate/(2*Math.PI);}
 export function installMachiningDials({container,getMachine,canMove,onMove,onEnd}){
@@ -17,7 +17,7 @@ export function installMachiningDials({container,getMachine,canMove,onMove,onEnd
  const row=document.createElement("div");row.className="ue-machining-dials";container.append(row);
  const label=document.createElement("label");label.textContent="ダイヤル送り ";const select=document.createElement("select");for(const rate of DIAL_RATES)select.append(new Option(rate+" mm / 回転",String(rate)));select.value="10";label.append(select);container.prepend(label);
  const controls=[];let drag=null;
- function refresh(){const m=getMachine();if(!m)return;for(const {axis,button,value} of controls){const v=m.position[axis];button.style.setProperty("--dial-rotation",((v/Number(select.value)*360)%360)+"deg");button.setAttribute("aria-valuenow",String(Math.round(v*1000)/1000));button.setAttribute("aria-valuetext",v.toFixed(2)+" mm");value.textContent=v.toFixed(2)+" mm";}}
+ function refresh(){const m=getMachine();if(!m)return;for(const {axis,button,value} of controls){const v=m.position[axis];button.style.setProperty("--dial-rotation",((v/Number(select.value)*360)%360)+"deg");button.setAttribute("aria-valuenow",String(Math.round(v*1000)/1000));button.setAttribute("aria-valuetext",v.toFixed(3)+" mm");value.textContent=v.toFixed(3)+" mm";}}
  function cancel(){if(!drag)return;const d=drag;drag=null;if(d.button.hasPointerCapture?.(d.id))d.button.releasePointerCapture(d.id);onEnd();}
  function feed(axis,delta){if(!canMove()||!Number.isFinite(delta)||delta===0)return;onMove(axis,delta);refresh();}
  for(let axis=0;axis<3;axis++){const name="XYZ"[axis],cell=document.createElement("div");cell.className="ue-machining-dial-cell";const caption=document.createElement("strong");caption.textContent=name+" 軸";const button=document.createElement("div");button.className="ue-machining-dial";button.tabIndex=0;button.setAttribute("role","slider");button.setAttribute("aria-label",name+"軸送りダイヤル");button.setAttribute("aria-valuemin","-100");button.setAttribute("aria-valuemax","100");const rotor=document.createElement("span");rotor.className="ue-machining-dial-rotor";button.append(rotor);const value=document.createElement("output");cell.append(caption,button,value);row.append(cell);controls.push({axis,button,value});
