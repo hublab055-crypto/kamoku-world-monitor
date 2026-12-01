@@ -16,7 +16,7 @@ export function visibleWorkshopControls(eye,project,allowed){
 export function layoutControls(points,width,height){
  const margin=4,boxes=[],clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
  for(const p of [...points].sort((a,b)=>(a.axis===undefined)-(b.axis===undefined)||a.v-b.v||a.u-b.u)){
-  const w=p.axis===undefined?64:76,h=p.axis===undefined?38:94,x=p.u*width,y=p.v*height;
+  const w=p.axis===undefined?64:76,h=p.axis===undefined?50:100,x=p.u*width,y=p.v*height;
   let best=null,score=Infinity;
   for(let ring=0;ring<9;ring++)for(const [dx,dy] of ring===0?[[0,0]]:[[ring*42,0],[-ring*42,0],[0,-ring*44],[0,ring*44],[ring*42,-ring*44],[-ring*42,-ring*44],[ring*42,ring*44],[-ring*42,ring*44]]){
    const left=clamp(x+dx-w/2,margin,Math.max(margin,width-w-margin)),top=clamp(y+dy-h/2,margin,Math.max(margin,height-h-margin));
@@ -52,7 +52,7 @@ export function installWorkshopHUD({container,canvas,getMachine,canUse,feed,acti
   wheel.addEventListener("keydown",e=>{const d=["ArrowRight","ArrowUp"].includes(e.key)?1:["ArrowLeft","ArrowDown"].includes(e.key)?-1:0;if(d&&visible.has(key)&&canUse(p.kind)){e.preventDefault();feed(p.kind,p.axis,d*Number(rate.value)/20);onEnd(p.kind);}});
   rate.addEventListener("change",cancel);return node;
  }
- function update(points){if(!points?.length){clear();return;}const rect=container.getBoundingClientRect(),screen=canvas.getBoundingClientRect(),w=rect.width,h=rect.height;if(!w||!h){clear();return;}
+ function update(points){if(!points?.length){clear();return;}const rect=container.getBoundingClientRect(),screen=(canvas??container).getBoundingClientRect(),w=rect.width,h=rect.height;if(!w||!h){clear();return;}
   const items=layoutControls(points.map(p=>({...p,u:(screen.left-rect.left+p.u*screen.width)/w,v:(screen.top-rect.top+p.v*screen.height)/h})),w,h);
   visible=new Set(items.map(p=>p.kind+":"+p.id));if(drag&&!visible.has(drag.key))cancel();layer.hidden=false;
   for(const [key,node] of nodes)node.el.hidden=!visible.has(key);
