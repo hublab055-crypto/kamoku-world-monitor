@@ -1,7 +1,7 @@
 import {faceMate} from "./workshop-parts.mjs?v=20261202-transfer";
 import {ManualMachine} from "./manual-machining.mjs?v=20261202-transfer";
 import {installManualMachining} from "./manual-machining-ui.mjs?v=20261202-transfer";
-import {ShipModelingBench,nearModelingBench} from "./ship-modeling-bench.mjs?v=20261128-datum";
+import {ShipModelingBench,nearModelingBench} from "./ship-modeling-bench.mjs?v=20261202-transfer";
 const key="ue-ship-modeling-bench-v1";
 export function installShipModelingBench({getVoyage,getWorld,onCommit,log}){
  const $=id=>document.getElementById(id),open=$("ship-modeling-open"),panel=$("ship-modeling-panel"),status=$("ship-modeling-status"),select=$("ship-modeling-parts");
