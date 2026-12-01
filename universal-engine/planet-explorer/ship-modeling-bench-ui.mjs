@@ -1,4 +1,4 @@
-import {installManualMachining} from "./manual-machining-ui.mjs?v=20261201-precision";
+import {installManualMachining} from "./manual-machining-ui.mjs?v=20261201-local005";
 import {ShipModelingBench,nearModelingBench} from "./ship-modeling-bench.mjs?v=20261128-datum";
 const key="ue-ship-modeling-bench-v1";
 export function installShipModelingBench({getVoyage,getWorld,onCommit,log}){

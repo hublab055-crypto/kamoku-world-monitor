@@ -1,5 +1,5 @@
-import {MACHINES,handwheelPoints} from "./manual-machining.mjs";
-import {dialAngle,dialFeed,DIAL_RATES} from "./manual-machining-dials.mjs";
+import {MACHINES,handwheelPoints} from "./manual-machining.mjs?v=20261201-local005";
+import {dialAngle,dialFeed,DIAL_RATES} from "./manual-machining-dials.mjs?v=20261201-local005";
 export const BUTTON_IDS=["clamp","start","stop","tool","angle","load","store","unclamp","preview"];
 export function machineButtonPoints(kind){const s=MACHINES[kind];return BUTTON_IDS.map((id,i)=>({id,x:s.x-.66,y:i>=7?1.30:1.17,z:s.z+(i===7?-3:i===8?0:i-3)*.17}));}
 export function hudControlPoints(kind){return [...handwheelPoints(kind).map(c=>({...c,id:"XYZ"[c.axis]})),...machineButtonPoints(kind).filter(c=>["clamp","unclamp","start","stop","preview"].includes(c.id))];}
