@@ -31,7 +31,7 @@ export class ShipModelingBench{
  importCAD(faces,{datum=false}={}){
   if(this.grip)return fail("グリップを離してください");
   let m;try{m=packCadMesh(faces);}catch(e){return fail(e.message);}
-  const p=this.parts.find(p=>p.id===this.selected&&p.cadMesh);
+  const p=this.parts.find(p=>p.id===this.selected&&p.cadMesh&&!p.workpiece);
   const values={shape:"cube",cadMesh:m.mesh,width:m.width,height:m.height,depth:m.depth,x:p?.x??0,y:p?.y??0,z:p?.z??0,rotation:p?.rotation??0};
   if(datum){
    const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
@@ -87,7 +87,7 @@ export class ShipModelingBench{
    const b=g.points[hands[1]],t=g.start[hands[1]];
    const d0=Math.hypot(t.x-s.x,t.y-s.y,t.z-s.z),d1=Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z);
    const k=clamp(d1/d0,.001/Math.min(o.width,o.height,o.depth),1.2/Math.max(o.width,o.height,o.depth));
-   next.width=o.width*k;next.height=o.height*k;next.depth=o.depth*k;
+   if(!o.workpiece){next.width=o.width*k;next.height=o.height*k;next.depth=o.depth*k;}
    if(Math.hypot(t.x-s.x,t.z-s.z)>.025&&Math.hypot(b.x-a.x,b.z-a.z)>.025)
     next.rotation=o.rotation+Math.atan2(b.x-a.x,b.z-a.z)-Math.atan2(t.x-s.x,t.z-s.z);
    next.x=o.x+(a.x+b.x-s.x-t.x)/2;next.y=o.y+(a.y+b.y-s.y-t.y)/2;next.z=o.z+(a.z+b.z-s.z-t.z)/2;

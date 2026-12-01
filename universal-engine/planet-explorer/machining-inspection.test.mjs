@@ -1,3 +1,4 @@
+import {WorkshopParts,faceMate} from "./workshop-parts.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {ManualMachine,N} from "./manual-machining.mjs";
@@ -49,4 +50,18 @@ test("micron vertical milling measures 1um depth changes and reports coarse XY h
 });
 test("micron fine dial accumulates sub-micron motion, switching stock restores standard geometry",()=>{
  const m=new ManualMachine("mill","micron");for(let i=0;i<10;i++)m.move(2,-.0001);assert.ok(Math.abs(m.position[2]-64.999)<1e-9);m.clampStock();m.start();assert.equal(m.load(.5),false);m.stop();assert.ok(m.load(.5));assert.equal(m.precision,null);assert.equal(m.count(),N**3);assert.equal(m.resolution,.5);
+});
+
+test("workpiece inventory round trip keeps voxel geometry and can transfer between machines",()=>{
+ const source=new ManualMachine("lathe",.05);source.diameter=2;source.clampStock();source.start();source.move(1,8);source.stop();source.clampStock();
+ const original=source.previewPart(),volume=source.volume(),inv=new WorkshopParts();const item=inv.add(source.exportStock(),"shaft");assert.ok(source.clearStock());assert.equal(source.count(),0);assert.equal(source.start(),false);
+ const target=new ManualMachine("mill");assert.equal(target.mountStock(item.stock).ok,false);target.clearStock();const saved=new WorkshopParts(JSON.parse(JSON.stringify(inv.items)));assert.ok(target.mountStock(saved.items[0].stock).ok);saved.remove(item.id);
+ assert.equal(target.previewPart().cadMesh,original.cadMesh);assert.equal(target.volume(),volume);target.diameter=1;target.clampStock();target.start();target.move(2,-10);target.stop();assert.ok(target.volume()<volume);
+});
+test("analytic workpiece restores exact 1um profile on compatible machine and rejects incompatible machine",()=>{
+ const source=new ManualMachine("lathe","micron");source.clampStock();source.start();source.move(1,55.001);source.stop();source.clampStock();const stock=source.exportStock();const target=new ManualMachine("lathe");target.clearStock();assert.ok(target.mountStock(stock).ok);assert.deepEqual(target.precision.segments,source.precision.segments);assert.equal(target.volume(),source.volume());const mill=new ManualMachine("mill");mill.clearStock();assert.equal(mill.mountStock(stock).ok,false);assert.equal(mill.count(),0);
+});
+test("face assembly aligns outer bounds at specified gap without resizing",()=>{
+ const a={x:0,y:0,z:0,width:.02,height:.03,depth:.04,rotation:0},b={...a,width:.01};
+ const q=faceMate(a,b,"x",.001);assert.ok(Math.abs(q.x-.015001)<1e-10);assert.equal(q.width,.01);assert.equal(faceMate(a,b,"y",0).y,.03);
 });

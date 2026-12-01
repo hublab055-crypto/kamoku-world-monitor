@@ -18,6 +18,7 @@ export function materialRuns(machine,axis,point){
  return result;
 }
 export function measureStock(machine,{kind="caliper",mode="outside",axis=2,point=[0,0,0],reference=machine.stockSize/2,zero=null}={}){
+ if(machine.empty)return {ok:false,message:"ワークがありません"};
  if(machine.running)return {ok:false,message:"主軸を停止してください"};
  if(!MODES[kind]?.includes(mode)||![0,1,2].includes(axis)||!Array.isArray(point)||point.length!==3||!point.every(Number.isFinite))return {ok:false,message:"測定設定を確認"};
  const pitch=machine.resolution??PITCH,size=machine.stockSize??SIZE,toEdge=i=>machine.precision?i:(machine.grid?.edge(i)??edge(i,pitch,size));const runs=machine.precision?machine.precision.line(axis,point):materialRuns(machine,axis,point);
@@ -29,5 +30,5 @@ export function measureStock(machine,{kind="caliper",mode="outside",axis=2,point
  const contacts=[a,b].map(v=>point.map((p,i)=>i===axis?v:p));
  return {ok:true,value,surface:toEdge(runs.at(-1)),contacts,resolution:machine.precision?(machine.kind==="mill"&&axis!==2?.5:.001):(machine.grid?.rangePitch(a,b)??pitch),zero};
 }
-export function rackPoint(station,kind){const item=GAUGE_RACK.find(q=>q.kind===kind);return item?{x:station.x-.43,y:1.37,z:station.z+item.offset}:null;}
+export function rackPoint(station,kind){const item=GAUGE_RACK.find(q=>q.kind===kind);return item?{x:station.x+.36,y:1.22,z:station.z+.49+item.offset*.5}:null;}
 export function stockLocal(kind,pose,point,phase=0){const x=(point.x-pose.stock[0])*1000,y=(point.y-pose.stock[1])*1000,z=(point.z-pose.stock[2])*1000;if(kind==="lathe"){const c=Math.cos(phase),s=Math.sin(phase);return [z,x*c+y*s,-x*s+y*c];}return [x,-z,y];}
