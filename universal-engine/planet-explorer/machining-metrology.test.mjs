@@ -1,0 +1,9 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {ManualMachine} from "./manual-machining.mjs";
+import {measureStock,stockLocal} from "./machining-metrology.mjs";
+import {machinePose,stockPoint} from "./manual-machining-visual.mjs";
+test("caliper and micrometer measure actual turned diameter",()=>{const l=new ManualMachine("lathe"),q={axis:1,point:[0,0,0]};assert.equal(measureStock(l,q).value,120);l.clampStock();l.start();assert.equal(measureStock(l,q).ok,false);l.move(1,25);l.move(0,15);l.stop();assert.equal(measureStock(l,{...q,kind:"micrometer"}).value,80);assert.equal(measureStock(l,{...q,point:[-40,0,0]}).value,120);});
+test("caliper inside and depth follow machined holes",()=>{const m=new ManualMachine("mill");assert.equal(measureStock(m,{mode:"inside",axis:0,point:[0,0,40]}).ok,false);m.setTool("drill");m.clampStock();m.start();m.move(2,-25);m.stop();assert.equal(measureStock(m,{mode:"inside",axis:0,point:[0,0,50]}).value,20);const d=measureStock(m,{mode:"depth",axis:2,point:[0,0,0],reference:60});assert.ok(d.ok&&d.value>0);assert.equal(measureStock(m,{mode:"depth",axis:2,point:[30,0,0],reference:60}).value,0);});
+test("indicator zero reference and signed height variation",()=>{const m=new ManualMachine("mill");const q={kind:"indicator",mode:"surface",axis:2,point:[0,0,0]};assert.equal(measureStock(m,q).surface,60);m.clampStock();m.start();m.move(2,-10);m.stop();const r=measureStock(m,{...q,zero:60});assert.ok(r.ok&&r.value<0);assert.equal(measureStock(m,{...q,point:[40,0,0],zero:60}).value,0);});
+test("VR probe uses same stock coordinate transform",()=>{for(const kind of ["lathe","mill"]){const pose=machinePose(kind,{x:3,z:1},[10,20,30]),phase=.73,local=[12,-8,19],world=stockPoint(kind,pose,local,phase),back=stockLocal(kind,pose,{x:world[0],y:world[1],z:world[2]},phase);assert.ok(back.every((v,i)=>Math.abs(v-local[i])<1e-8));}});
