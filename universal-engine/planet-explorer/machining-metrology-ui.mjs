@@ -1,5 +1,5 @@
 import {GAUGES,MODES,measureStock,rackPoint,stockLocal} from "./machining-metrology.mjs";
-import {machinePose} from "./manual-machining-visual.mjs";
+import {machinePose} from "./manual-machining-visual.mjs?v=20261201-precision";
 import {MACHINES} from "./manual-machining.mjs";
 const labels={caliper:"ノギス",micrometer:"マイクロメーター",indicator:"ダイヤルゲージ"},modes={outside:"外側寸法",inside:"内側寸法",depth:"深さ",surface:"表面高さ／変位"};
 export function installMetrology({container,getMachine,canUse,onChange}){
@@ -22,7 +22,7 @@ export function installMetrology({container,getMachine,canUse,onChange}){
  $("[data-zero]").onclick=()=>{if(result?.ok&&canUse()&&!getMachine()?.running){zero=result.surface;refresh();}};
  $("[data-record]").onclick=()=>{if(!result?.ok||!canUse()||getMachine()?.running)return;records.unshift(labels[g.value]+" "+modes[mode.value]+" "+result.value.toFixed(2)+" mm @ "+fields.map(f=>f.r.value).join(", "));records=records.slice(0,8);history.textContent=records.join("\n");};
  function grab(hand,point,m,kind){if(m.running)return false;const station=MACHINES[kind];for(const k of GAUGES){const r=rackPoint(station,k);if(Math.hypot(point.x-r.x,point.y-r.y,point.z-r.z)<.12){panel.open=true;refresh();g.value=k;zero=null;setModes();held={hand,kind};refresh();return true;}}return false;}
- function move(hand,point,m){if(held?.hand!==hand||m.running)return false;const p=stockLocal(held.kind,machinePose(held.kind,MACHINES[held.kind],m.position),point,m.visualStockPhase??0);for(let i=0;i<3;i++)fields[i].r.value=String(Math.max(-m.stockSize/2,Math.min(m.stockSize/2-m.resolution,Math.round(p[i]/m.resolution)*m.resolution)));refresh();return true;}
+ function move(hand,point,m){if(held?.hand!==hand||m.running)return false;const p=stockLocal(held.kind,machinePose(held.kind,MACHINES[held.kind],m.position,m.stockSize),point,m.visualStockPhase??0);for(let i=0;i<3;i++)fields[i].r.value=String(Math.max(-m.stockSize/2,Math.min(m.stockSize/2-m.resolution,Math.round(p[i]/m.resolution)*m.resolution)));refresh();return true;}
  function release(hand){if(held?.hand!==hand)return false;held=null;return true;}
  return {refresh,close,grab,move,release,get held(){return held;}};
 }
