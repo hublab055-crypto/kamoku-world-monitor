@@ -1,0 +1,25 @@
+// One machine coordinate transform for geometry, moving slides and cut effects.
+// CAD mill: X/Y on table, Z up. Lathe: X axial, Y cross-feed, Z tool height.
+const MM=.001;
+export function machinePose(kind,station,position){
+ const [x,y,z]=position.map(v=>v*MM),origin=[station.x-.05,kind==="lathe"?1.12:1.09,station.z];
+ if(kind==="lathe")return {origin,stock:origin,tip:[origin[0]+y,origin[1]+z,origin[2]+x],table:[0,0,0]};
+ const table=[-x,0,y],stock=origin.map((v,i)=>v+table[i]);
+ return {origin,stock,tip:[origin[0],origin[1]+z,origin[2]],table};
+}
+export function stockPoint(kind,pose,p,phase=0){
+ const [x,y,z]=p.map(v=>v*MM);
+ if(kind==="lathe"){const c=Math.cos(phase),s=Math.sin(phase);return [pose.stock[0]+y*c-z*s,pose.stock[1]+y*s+z*c,pose.stock[2]+x];}
+ return [pose.stock[0]+x,pose.stock[1]+z,pose.stock[2]-y];
+}
+export function spindleState(state,machine,now){
+ const s=state??{time:now,stock:0,tool:0},dt=Math.max(0,Math.min(.1,(now-s.time)*.001));
+ const stock=machine?.running&&machine.clamped&&machine.kind==="lathe"&&machine.tool==="turn";
+ const tool=machine?.running&&machine.clamped&&!stock;
+ return {time:now,stock:(s.stock+(stock?dt*Math.PI*6:0))%(2*Math.PI),tool:(s.tool+(tool?dt*Math.PI*16:0))%(2*Math.PI)};
+}
+export function chipParticles(event,origin,age){
+ if(!event||age<0||age>.65)return [];
+ const count=Math.min(16,Math.max(3,Math.ceil(Math.sqrt(event.removed)*.5)));
+ return Array.from({length:count},(_,i)=>{const a=i*2.399963+event.id*.39,t=age*(.75+(i%4)*.09),speed=.12+(i%5)*.045;return {x:origin[0]+Math.cos(a)*speed*t,y:origin[1]+(.24+(i%3)*.08)*t-.75*t*t,z:origin[2]+Math.sin(a)*speed*t,angle:a+t*12,size:.0025+(i%3)*.001};});
+}
