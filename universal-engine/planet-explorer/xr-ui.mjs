@@ -9,6 +9,7 @@ function benchPose(pose,stage){
  const tip=Array.from(pose);tip[12]+=pose[8];tip[13]+=pose[9];tip[14]+=pose[10];
  const q=xrShipLocalPoint(tip,stage);
  if(q&&Math.hypot(q.x-p.x,q.z-p.z)>.08)p.yaw=Math.atan2(q.x-p.x,q.z-p.z);
+ const axes=[];for(let i=0;i<3;i++){const end=Array.from(pose);for(let j=0;j<3;j++)end[12+j]+=pose[i*4+j];const a=xrShipLocalPoint(end,stage);if(!a)break;const v=[a.x-p.x,a.y-p.y,a.z-p.z],n=Math.hypot(...v);if(n<1e-8)break;axes.push(...v.map(t=>t/n),0);}if(axes.length===12)p.rotation=[...axes,0,0,0,1];
  return p;
 }
 import {XR_CONTROL_SOURCES,XR_CONTROL_ACTIONS,loadXRBindings,saveXRBindings,defaultXRBindings,xrBoundAction} from "./xr-control-bindings.mjs?v=1";
@@ -704,7 +705,7 @@ export function installXRUI({getRenderer,getController,onRTSSelect=()=>{},onRTSM
   if(ship?.active&&!ship.seated&&vrCurrentStage){
    let pose=null;try{const ref=event.inputSource.gripSpace||event.inputSource.targetRaySpace;pose=ref&&space?event.frame.getPose(ref,space)?.transform.matrix:null;}catch{}
    const bench=getRenderer()?.shipModelingControl?.();
-   if(bench?.grab(hand,benchPose(pose,vrCurrentStage))){vrGripConsumed.add(hand);statusText(bench.workshopGrip?"✊ 工作機械を操作中":"✊ モデリング部品を掴みました");return;}
+   if(bench?.grab(hand,benchPose(pose,vrCurrentStage))){vrGripConsumed.add(hand);statusText(bench.workshopGrip?.part?"✊ 加工品を手に持って検査中":bench.workshopGrip?"✊ 工作機械を操作中":"✊ モデリング部品を掴みました");return;}
   }
   vrShipHeldGrips.add(hand);
   sampleVRRig(event.frame);
