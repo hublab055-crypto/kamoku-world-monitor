@@ -1,5 +1,5 @@
 import {installMachiningDials} from "./manual-machining-dials.mjs?v=20261201";
-import {ManualMachine,MACHINES,nearMachine,handwheelPoints,wheelAngle,wheelDelta} from "./manual-machining.mjs";
+import {ManualMachine,MACHINES,nearMachine,handwheelPoints,wheelAngle,wheelDelta} from "./manual-machining.mjs?v=20261201-live-machining";
 export function installManualMachining({getVoyage,getWorld,onCommit,log}){
  const machines={lathe:new ManualMachine("lathe"),mill:new ManualMachine("mill")};let active=null,held=null;
  const names={lathe:"旋盤",mill:"フライス盤"},near=k=>{const v=getVoyage();return !!v?.active&&!v.seated&&nearMachine(v.interior,k);};
