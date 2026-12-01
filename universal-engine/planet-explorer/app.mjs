@@ -7,6 +7,7 @@ import {AVATAR_DAILY_ACTIONS} from "./avatar-daily-actions.mjs?v=20261118-extend
 import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=20261122-room-motions";
 import {shipContactDistance} from "./space-combat.mjs?v=20261117-mining";
 import {installShipPilotPanel} from "./ship-pilot-panel.mjs?v=20261112-warp";
+import {installMobileStarshipHUD} from "./mobile-starship-hud.mjs?v=20261201";
 import {installMobilePlayUI} from "./mobile-play-ui.mjs?v=20261111-atmosphere-mobile";
 import {Multiverse} from "../core.mjs";
 import {Planet} from "../planet/planet-core.mjs";
@@ -14,15 +15,15 @@ import {SolarSystem,BODIES,STAR_SYSTEMS,bodyById,createCelestialPlanet,applyCele
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
-import {ShipJourney} from "./ship-journey.mjs?v=20261127-modeling-bench";
+import {ShipJourney} from "./ship-journey.mjs?v=20261201-mobile-hud";
 import {SHIP_CREW} from "./ship-interior.mjs?v=20261127-modeling-bench";
 import {SurfaceStarship} from "./surface-starship.mjs?v=20261116-crew-recall-v1";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=2";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261112-warp";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
 import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261114-seat";
-import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261117-crew-life";
-import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261117-mining";
+import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261201-mobile-hud";
+import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261201-mobile-hud";
 import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20261109-pilot-access";
 import {installCelestialSkyViewport} from "./celestial-sky-viewport.mjs?v=20261112-warp";
 import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
@@ -134,7 +135,7 @@ const V07B_SAVE_KEY="universal-engine:explorer:v0.7b";
 const PREVIOUS_SAVE_KEY="universal-engine:explorer:v0.7a";
 const LEGACY_SAVE_KEY="universal-engine:explorer:v1";
 let planet,terrain,weather,controller,renderer,universe,simWorld,actions,squad,access,battle,projectiles,harvest,earthworks,constructions;
-let mobileUI=null,pilotPanel=null;
+let mobileUI=null,pilotPanel=null,mobileStarshipHUD=null;
 let solarSystem=null,solarUI=null,voyage=null,voyageUI=null,celestialSky=null,surfaceShip=null,surfaceShipUI=null,shipInteractionUI=null,shipArrivalPreview=null,shipCombatUI=null;
 let xrUI=null,mediaUI=null,footVoyage=null,wristTime=null,wristUI=null,crewVoice=null;
 const henshinAudio=new HenshinAudio({notify:message=>log(message)});
@@ -781,6 +782,7 @@ function doFrame(t,source="window",xrFrameInput=null){
   lastFamilyUIEpoch=Math.floor(familyLife.day);familyLifeUI?.refresh();
  }
  mobileUI?.update(dt);
+ mobileStarshipHUD?.update();
   const socialButton=document.getElementById("ship-crew-social-open");
   if(socialButton){socialButton.style.display=voyage?.active&&!voyage.seated?"block":"none";if(!voyage?.active)document.getElementById("ship-crew-social").style.display="none";}
  shipModeling?.update();
@@ -4928,6 +4930,11 @@ mobileUI=installMobilePlayUI({
   ];
   return {ship:true,vr:Boolean(xrUI?.active),actions:shipActions};
  }
+});
+mobileStarshipHUD=installMobileStarshipHUD({
+ getVoyage:()=>voyage,getCombat:()=>shipCombatUI?.getCombat(),
+ isVR:()=>Boolean(xrUI?.active),onHatch:shipCockpitHatch,onLaunch:launchCelestialVoyage,
+ openRadio:()=>shipCombatUI?.toggleRadio(),notify:log
 });
 $("viewport-settings-toggle").addEventListener("click",()=>{
  const toolbar=$("viewport-toolbar");
