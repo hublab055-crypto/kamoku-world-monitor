@@ -16,7 +16,7 @@ export function spindleState(state,machine,now){
  const s=state??{time:now,stock:0,tool:0},dt=Math.max(0,Math.min(.1,(now-s.time)*.001));
  const stock=machine?.running&&machine.clamped&&machine.kind==="lathe"&&machine.tool==="turn";
  const tool=machine?.running&&machine.clamped&&!stock;
- return {time:now,stock:(s.stock+(stock?dt*Math.PI*6:0))%(2*Math.PI),tool:(s.tool+(tool?dt*Math.PI*16:0))%(2*Math.PI)};
+ return {time:now,stock:machine?.kind==="lathe"&&machine.tool!=="turn"?0:(s.stock+(stock?dt*Math.PI*6:0))%(2*Math.PI),tool:(s.tool+(tool?dt*Math.PI*16:0))%(2*Math.PI)};
 }
 export function chipParticles(event,origin,age){
  if(!event||age<0||age>.65)return [];
