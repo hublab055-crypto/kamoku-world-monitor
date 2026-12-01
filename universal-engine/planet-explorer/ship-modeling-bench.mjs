@@ -31,7 +31,7 @@ export class ShipModelingBench{
  importCAD(faces,{datum=false}={}){
   if(this.grip)return fail("グリップを離してください");
   let m;try{m=packCadMesh(faces);}catch(e){return fail(e.message);}
-  const p=this.parts.find(p=>p.id===this.selected&&p.cadMesh);
+  const p=this.parts.find(p=>p.id===this.selected&&p.cadMesh&&!p.workpiece);
   const values={shape:"cube",cadMesh:m.mesh,width:m.width,height:m.height,depth:m.depth,x:p?.x??0,y:p?.y??0,z:p?.z??0,rotation:p?.rotation??0};
   if(datum){
    const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
