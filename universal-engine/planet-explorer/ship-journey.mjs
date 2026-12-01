@@ -69,7 +69,7 @@ export class ShipJourney{
   this.powerOn=!this.isGrounded()||data.powerOn!==false;
   this.engineRunning=!this.isGrounded()||this.powerOn&&data.engineRunning!==false;
   this.hatchLocked=!this.hatchOpen&&Boolean(data.hatchLocked);
-  this.autoLockOn=data.autoLockOn!==false;
+  this.autoLockOn=data.autoLockOn??(data.shipSystems?.fireControl===true);
   this.radioEnabled=data.radioEnabled!==false;
   this.radioFrequencyKHz=Number.isFinite(data.radioFrequencyKHz)?clamp(Math.round(data.radioFrequencyKHz/25)*25,118000,136975):121500;
   if(!this.engineRunning){this.throttle=0;this.volThrottle=0;this.autopilot=false;}
