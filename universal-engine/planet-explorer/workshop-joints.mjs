@@ -36,12 +36,28 @@ export function fitResult(hole,shaft){const clearance=round(hole.diameter-shaft.
 // Rotate CAD X axis onto CAD Z; game Z-up conversion makes it vertical.
 // The original exact machining state remains untouched.
 export function uprightShaft(machine){const faces=machine.faces().map(f=>({vertices:f.vertices.map(([x,y,z])=>[-z,y,x])}));const q=packCadMesh(faces);return {cadMesh:q.mesh,width:q.width,height:q.height,depth:q.depth,shaftUpright:true};}
+// Lead is signed: positive means increasing insertion per positive rotation.
+// Units: rad, mm. This is a kinematic screw, not a thread-contact solver.
+export function screwDepth(j,angle){
+ if(!Number.isFinite(j.lead)||Math.abs(j.lead)<.001||Math.abs(j.lead)>100||!Number.isFinite(j.depth)||!Number.isFinite(j.maxDepth)||!Number.isFinite(angle))throw Error("送りねじ設定不正");
+ return j.depth+angle*j.lead/(2*Math.PI);
+}
+export function clampScrewAngle(j,angle){
+ screwDepth(j,angle);
+ const a=-j.depth*2*Math.PI/j.lead,b=(j.maxDepth-j.depth)*2*Math.PI/j.lead;
+ return Math.max(Math.min(a,b),Math.min(Math.max(a,b),angle));
+}
+export function motorStep(j,id,rpm,dt){
+ if(!j||!["gear","revolute","screw"].includes(j.type)||![j.a,j.b].includes(id)||!Number.isFinite(rpm)||Math.abs(rpm)>600||!Number.isFinite(dt)||dt<=0||dt>.25)throw Error("回転数 −600～600 rpm・駆動部品を確認");
+ const delta=rpm*2*Math.PI/60*dt;
+ return j.value+delta*(j.type==="gear"&&id===j.b?-j.teethB/j.teethA:1);
+}
 export function jointPose(j,a,b,value){
  if(![value,a.x,a.y,a.z,b.height].every(Number.isFinite))throw Error("拘束値不正");
  if(j.type==="gear"){return [{...a,rotation:j.a0+value},{...b,rotation:j.b0-value*j.teethA/j.teethB}];}
- if(j.type==="bolt"||j.type==="revolute"||j.type==="slider"){
-  const depth=j.type==="slider"?Math.max(0,Math.min(j.maxDepth,value)):j.depth;
-  return [a,{...b,x:a.x,z:a.z,y:a.y+a.height-depth/1000,rotation:j.type==="revolute"?j.b0+value:j.b0}];
+ if(j.type==="bolt"||j.type==="revolute"||j.type==="slider"||j.type==="screw"){
+  const depth=j.type==="screw"?Math.max(0,Math.min(j.maxDepth,screwDepth(j,value))):j.type==="slider"?Math.max(0,Math.min(j.maxDepth,value)):j.depth;
+  return [a,{...b,x:a.x,z:a.z,y:a.y+a.height-depth/1000,rotation:["revolute","screw"].includes(j.type)?j.b0+value:j.b0}];
  }
  throw Error("拘束種別不正");
 }
