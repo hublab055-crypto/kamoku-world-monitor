@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {ManualMachine} from "./manual-machining.mjs";
-import {ShipModelingBench} from "./ship-modeling-bench.mjs";
+import {ShipModelingBench,MODELING_BENCH,ASSEMBLY_BENCH,nearestWorkshopBench,assemblyDropPoint} from "./ship-modeling-bench.mjs";
+import {ShipInterior} from "./ship-interior.mjs";
 import {boreFeature,shaftFeature,fitResult} from "./workshop-joints.mjs";
 function hole(){const m=new ManualMachine("mill",.05);m.setTool("drill");m.diameter=6;m.clampStock();m.start();m.move(2,-18);m.stop();m.clampStock();return m;}
 function shaft(){const m=new ManualMachine("lathe",.05);m.diameter=20;m.clampStock();m.start();m.move(1,9);m.stop();m.clampStock();return m;}
@@ -73,4 +74,48 @@ test("extending a rotated train preserves the current phase",()=>{
  assert.ok(b.driveJoint(1,Math.PI/2).ok);
  before.forEach((v,i)=>closeAngle(b.parts[i].rotation,v));
  assert.ok(b.driveJoint(1,Math.PI).ok);closeAngle(b.parts[3].rotation,-Math.PI/2);
+});
+
+const deskPart={shape:"cylinder",width:.04,depth:.04,height:.02,x:0,y:0,z:0,rotation:0};
+test("separate assembly desk uses its own proximity, collision and physical drop area",()=>{
+ assert.equal(nearestWorkshopBench({x:1.8,z:-3.05}),MODELING_BENCH);
+ assert.equal(nearestWorkshopBench({x:1.8,z:2.15}),ASSEMBLY_BENCH);
+ assert.equal(nearestWorkshopBench({x:0,z:0}),null);
+ assert.equal(nearestWorkshopBench({x:3.05,z:2.15,seated:true}),null);
+ assert.ok(assemblyDropPoint({x:3.05,y:1,z:2.15}));
+ assert.equal(assemblyDropPoint({x:3.05,y:1,z:-3.05}),false);
+ assert.equal(assemblyDropPoint({x:3.05,y:2,z:2.15}),false);
+ const interior=new ShipInterior();
+ assert.equal(interior.canOccupy(3.05,2.15,{ignoreCrew:true}),false);
+ assert.ok(interior.canOccupy(1.8,2.15,{ignoreCrew:true}));
+ assert.ok(interior.canOccupy(0,2.15,{ignoreCrew:true}));
+});
+test("desk transfer moves exactly one part without changing shape or duplicating it",()=>{
+ const design=new ShipModelingBench(),assembly=new ShipModelingBench(undefined,ASSEMBLY_BENCH);
+ assert.ok(design.add({...deskPart,rotation:.3,workpiece:{kind:"lathe",marker:"original"}}).ok);
+ assert.ok(assembly.add(deskPart).ok);
+ assert.ok(design.transferPartTo(assembly).ok);
+ assert.equal(design.parts.length,0);assert.equal(assembly.parts.length,2);
+ const p=assembly.parts.find(p=>p.id===assembly.selected);
+ assert.equal(p.width,.04);assert.equal(p.height,.02);assert.equal(p.rotation,.3);assert.equal(p.workpiece.marker,"original");assert.equal(p.id,2);
+ const saved={...design.snapshot(),assembly:assembly.snapshot()};
+ const restored=new ShipModelingBench(saved.assembly,ASSEMBLY_BENCH);
+ assert.deepEqual(restored.snapshot(),assembly.snapshot());assert.equal(new ShipModelingBench(saved).parts.length,0);
+});
+test("moving a constrained part or transferring to a full desk leaves both desks unchanged",()=>{
+ const design=train(),assembly=new ShipModelingBench(undefined,ASSEMBLY_BENCH);
+ const before=design.snapshot();assert.equal(design.transferPartTo(assembly,2).ok,false);assert.deepEqual(design.snapshot(),before);
+ for(const z of [-.45,0,.45])for(const x of [-.45,0,.45])assert.ok(assembly.add({...deskPart,x,z}).ok);
+ const old=assembly.snapshot();assert.equal(design.transferPartTo(assembly,4).ok,false);
+ assert.deepEqual(design.snapshot(),before);assert.deepEqual(assembly.snapshot(),old);
+});
+test("VR grips are anchored to assembly desk and two hands do not resize parts",()=>{
+ const b=new ShipModelingBench(undefined,ASSEMBLY_BENCH);assert.ok(b.add({...deskPart,width:.1,depth:.1}).ok);
+ const y=ASSEMBLY_BENCH.top+.015,z=ASSEMBLY_BENCH.z,x=ASSEMBLY_BENCH.x;
+ assert.equal(b.grab("left",{x,y,z:MODELING_BENCH.z}),false);
+ assert.equal(b.grab("left",{x,y,z},"face"),false);
+ assert.ok(b.grab("left",{x:x-.04,y,z}));
+ assert.ok(b.grab("right",{x:x+.04,y,z}));
+ assert.ok(b.moveGrips({left:{x:x-.08,y,z},right:{x:x+.08,y,z}}));
+ assert.equal(b.parts[0].width,.1);assert.equal(b.parts[0].height,.02);assert.ok(b.releaseAll());
 });
