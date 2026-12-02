@@ -22,3 +22,55 @@ test("external gear pair calculates center distance and opposite angular motion"
 test("VR grip drives slider without scaling the shaft",()=>{
  const b=new ShipModelingBench(),i=add(hole(),b,0);b.add({shape:"cylinder",width:.004,depth:.004,height:.02,x:.2,y:0,z:0,rotation:0});const j=b.selected;assert.ok(b.createJoint(i,j,"slider",{depth:3}).ok);const p=b.parts[1],point={x:3.05,y:.945+p.y+p.height-.001,z:-3.05,yaw:0};assert.ok(b.grab("right",point));assert.ok(b.moveGrip("right",{...point,y:point.y-.002}));assert.ok(Math.abs(b.joints[0].value-5)<1e-8);assert.equal(p.height,.02);assert.ok(b.releaseGrip("right"));
 });
+
+function train(root=0,lastWidth=.012){
+ const b=new ShipModelingBench();
+ for(const [x,d] of [[root,.022],[-.2,.042],[-.3,lastWidth],[-.4,.022]])assert.ok(b.add({shape:"cylinder",width:d,depth:d,height:.01,x,y:0,z:0,rotation:0}).ok);
+ assert.ok(b.createJoint(1,2,"gear",{teethA:20,teethB:40,module:1}).ok);
+ assert.ok(b.createJoint(2,3,"gear",{teethA:40,teethB:10,module:1}).ok);
+ return b;
+}
+const closeAngle=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-10,actual+" != "+expected);
+test("three external gears propagate absolute rotation in both directions and survive restore",()=>{
+ const b=train();
+ assert.equal(b.gearTrainSize(2),3);closeAngle(b.parts[2].x,.055);
+ assert.ok(b.driveJoint(1,Math.PI).ok);
+ [Math.PI,-Math.PI/2,2*Math.PI].forEach((v,i)=>closeAngle(b.parts[i].rotation,v));
+ const restored=new ShipModelingBench(b.snapshot());
+ assert.equal(restored.joints.length,2);assert.equal(restored.gearTrainSize(3),3);
+ assert.ok(restored.driveJoint(3,Math.PI/2).ok);
+ [-Math.PI,Math.PI/2,-2*Math.PI].forEach((v,i)=>closeAngle(restored.parts[i].rotation,v));
+ assert.ok(restored.driveJoint(2,0).ok);
+ restored.parts.slice(0,3).forEach(p=>closeAngle(p.rotation,0));
+});
+test("gear train rejects branching, closed loops and inconsistent shared teeth or module",()=>{
+ const b=train(),before=b.snapshot();
+ for(const [a,c,teethA,module] of [[1,4,20,1],[2,4,40,1],[3,1,10,1],[3,4,11,1],[3,4,10,2]]){
+  assert.equal(b.createJoint(a,c,"gear",{teethA,teethB:20,module}).ok,false);
+  assert.deepEqual(b.snapshot(),before);
+ }
+ assert.ok(b.createJoint(3,4,"gear",{teethA:10,teethB:20,module:1}).ok);
+ assert.equal(b.gearTrainSize(4),4);
+ assert.ok(b.driveJoint(1,Math.PI).ok);closeAngle(b.parts[3].rotation,-Math.PI);
+});
+test("releasing middle gear's incoming joint splits train without pose jump",()=>{
+ const b=train();assert.ok(b.driveJoint(1,Math.PI).ok);
+ const angles=b.parts.map(p=>p.rotation);
+ assert.ok(b.releaseJoint(2).ok);assert.deepEqual(b.parts.map(p=>p.rotation),angles);
+ assert.equal(b.gearTrainSize(1),0);assert.equal(b.gearTrainSize(2),2);
+ assert.ok(b.driveJoint(2,0).ok);
+ closeAngle(b.parts[0].rotation,Math.PI);closeAngle(b.parts[1].rotation,0);closeAngle(b.parts[2].rotation,0);
+});
+test("out-of-bounds driven gear leaves every part and joint unchanged",()=>{
+ const b=train(.59,.05),before=b.snapshot();
+ assert.equal(b.driveJoint(1,Math.PI/8).ok,false);
+ assert.deepEqual(b.snapshot(),before);
+});
+test("extending a rotated train preserves the current phase",()=>{
+ const b=train();assert.ok(b.driveJoint(1,Math.PI/2).ok);
+ assert.ok(b.createJoint(3,4,"gear",{teethA:10,teethB:20,module:1}).ok);
+ const before=b.parts.map(p=>p.rotation);
+ assert.ok(b.driveJoint(1,Math.PI/2).ok);
+ before.forEach((v,i)=>closeAngle(b.parts[i].rotation,v));
+ assert.ok(b.driveJoint(1,Math.PI).ok);closeAngle(b.parts[3].rotation,-Math.PI/2);
+});
