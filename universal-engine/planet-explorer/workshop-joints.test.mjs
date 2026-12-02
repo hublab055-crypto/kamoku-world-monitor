@@ -119,3 +119,39 @@ test("VR grips are anchored to assembly desk and two hands do not resize parts",
  assert.ok(b.moveGrips({left:{x:x-.08,y,z},right:{x:x+.08,y,z}}));
  assert.equal(b.parts[0].width,.1);assert.equal(b.parts[0].height,.02);assert.ok(b.releaseAll());
 });
+
+function screw(lead=2){
+ const b=new ShipModelingBench(undefined,ASSEMBLY_BENCH),i=add(hole(),b,0);
+ assert.ok(b.add({shape:"cylinder",width:.004,depth:.004,height:.02,x:.2,y:0,z:0,rotation:0}).ok);
+ assert.ok(b.createJoint(i,b.selected,"screw",{depth:5,lead}).ok);
+ return b;
+}
+test("screw lead converts shaft turns into signed insertion and preserves dimensions",()=>{
+ const b=screw(2),p=b.parts[1],y=p.y;
+ assert.ok(b.driveJoint(2,2*Math.PI).ok);closeAngle(p.y,y-.002);closeAngle(p.rotation,2*Math.PI);
+ assert.equal(p.width,.004);assert.equal(p.height,.02);
+ assert.ok(b.driveJoint(2,-2*Math.PI).ok);closeAngle(p.y,y+.002);
+ const l=screw(-2),q=l.parts[1],z=q.y;assert.ok(l.driveJoint(2,2*Math.PI).ok);closeAngle(q.y,z+.002);
+});
+test("screw stops exactly at travel ends, restores state and reverses",()=>{
+ const b=screw(),p=b.parts[1];const r=b.stepMotor(2,600,.25);assert.ok(r.ok);assert.equal(r.limit,false);
+ closeAngle(b.joints[0].value,5*Math.PI);closeAngle(p.y,.002);
+ const end=b.stepMotor(2,600,.25);assert.ok(end.ok);assert.equal(end.limit,true);closeAngle(p.y,0);closeAngle(b.joints[0].value,7*Math.PI);
+ const restored=new ShipModelingBench(b.snapshot(),ASSEMBLY_BENCH);assert.equal(restored.joints.length,1);
+ assert.ok(restored.stepMotor(2,-60,.25).ok);closeAngle(restored.parts[1].y,.0005);
+ assert.ok(restored.driveJoint(2,-10000).ok);closeAngle(restored.parts[1].y,.012);closeAngle(restored.joints[0].value,-5*Math.PI);
+});
+test("invalid screw leads and motor inputs leave geometry and joints unchanged",()=>{
+ const b=screw(),before=b.snapshot();
+ for(const [id,rpm,dt] of [[1,60,.1],[2,601,.1],[2,60,1],[2,NaN,.1],[2,60,0]]){
+  assert.equal(b.stepMotor(id,rpm,dt).ok,false);assert.deepEqual(b.snapshot(),before);
+ }
+ assert.ok(b.releaseJoint(2).ok);const free=b.snapshot();
+ for(const lead of [0,NaN,.0001,101]){assert.equal(b.createJoint(1,2,"screw",{depth:5,lead}).ok,false);assert.deepEqual(b.snapshot(),free);}
+});
+test("motor speed is measured at selected physical gear and propagates in both directions",()=>{
+ const b=train();assert.ok(b.stepMotor(2,60,.25).ok);
+ closeAngle(b.parts[1].rotation,Math.PI/2);closeAngle(b.parts[0].rotation,-Math.PI);closeAngle(b.parts[2].rotation,-2*Math.PI);
+ assert.ok(b.stepMotor(2,-60,.25).ok);b.parts.slice(0,3).forEach(p=>closeAngle(p.rotation,0));
+ assert.ok(b.stepMotor(3,120,.25).ok);closeAngle(b.parts[2].rotation,Math.PI);closeAngle(b.parts[1].rotation,-Math.PI/4);
+});
