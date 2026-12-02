@@ -9,6 +9,40 @@ const colors={cube:[.53,.72,.84],cylinder:[.78,.74,.56],sphere:[.44,.8,.72],cone
 const fail=message=>({ok:false,message});
 const MAX_BENCH_CAD_BYTES=800000;
 const meshBytes=parts=>parts.reduce((n,p)=>n+(p.cadMesh?.length||0),0);
+// Only an open, linear external-gear train is supported. The middle gear
+// must represent the same physical gear on both sides (same teeth/module).
+function jointSlotAvailable(joints,a,b,type,teethA,module){
+ if(a===b||joints.length>=24||joints.some(j=>j.a===b||j.b===b))return false;
+ const existing=joints.filter(j=>j.a===a||j.b===a);
+ if(!existing.length)return true;
+ return type==="gear"&&existing.length===1&&existing[0].type==="gear"&&existing[0].b===a&&existing[0].teethB===teethA&&existing[0].module===module;
+}
+function validGear(j){
+ return [j.teethA,j.teethB].every(v=>Number.isInteger(v)&&v>=6&&v<=500)&&finite(j.module)&&j.module>0&&j.module<=100;
+}
+// Compute the complete component before changing any part. Each edge keeps
+// its original angular reference so repeated drives do not accumulate drift.
+function gearTrainPlan(joints,parts,j,value){
+ const angle=j.a0+value;
+ if(!finite(angle))throw Error("回転角度不正");
+ const angles=new Map([[j.a,angle]]),queue=[j.a],edges=new Set();
+ for(let i=0;i<queue.length;i++){
+  const id=queue[i],theta=angles.get(id);
+  for(const e of joints){
+   if(e.type!=="gear"||edges.has(e)||(e.a!==id&&e.b!==id))continue;
+   if(!validGear(e))throw Error("歯車拘束不正");
+   edges.add(e);
+   const forward=e.a===id,other=forward?e.b:e.a;
+   const next=forward?e.b0-(theta-e.a0)*e.teethA/e.teethB:e.a0-(theta-e.b0)*e.teethB/e.teethA;
+   if(!finite(next)||angles.has(other))throw Error("歯車連鎖不正");
+   angles.set(other,next);queue.push(other);
+  }
+ }
+ const poses=queue.map(id=>{const p=parts.find(q=>q.id===id);if(!p)throw Error("歯車部品なし");return [p,{...p,rotation:angles.get(id)}];});
+ const values=[...edges].map(e=>[e,e===j?value:angles.get(e.a)-e.a0]);
+ if(!values.every(([,v])=>finite(v))||!poses.every(([,p])=>validBenchPart(p)))throw Error("歯車連鎖が作業台範囲外");
+ return {poses,values};
+}
 export function nearModelingBench(interior){
  return !!interior&&!interior.seated&&Math.hypot(interior.x-MODELING_BENCH.x,interior.z-MODELING_BENCH.z)<=MODELING_BENCH.reach;
 }
@@ -23,14 +57,20 @@ export class ShipModelingBench{
   if(saved?.version===1&&Array.isArray(saved.parts)&&saved.parts.length<=48){
    if(meshBytes(saved.parts)>MAX_BENCH_CAD_BYTES)throw Error("CAD保存容量超過");
    const ids=new Set();for(const p of saved.parts){if(!validBenchPart(p)||!Number.isSafeInteger(p.id)||p.id<1||ids.has(p.id))throw Error("モデリング台保存データ不正");ids.add(p.id);this.parts.push({...copy(p),color:[...colors[p.shape]]});}this.next=Math.max(0,...ids)+1;
-   if(Array.isArray(saved.joints)){const used=new Set();for(const j of saved.joints.slice(0,24)){if(!j||!["bolt","revolute","slider","gear"].includes(j.type)||!ids.has(j.a)||!ids.has(j.b)||j.a===j.b||used.has(j.a)||used.has(j.b)||!Number.isFinite(j.value)||!Number.isFinite(j.a0)||!Number.isFinite(j.b0))continue;const a=this.parts.find(p=>p.id===j.a),b=this.parts.find(p=>p.id===j.b);if(j.type==="gear"?(!Number.isInteger(j.teethA)||!Number.isInteger(j.teethB)||j.teethA<6||j.teethB<6):(!Number.isFinite(j.depth)||!Number.isFinite(j.maxDepth)||j.depth<0||j.maxDepth<j.depth))continue;try{if(jointPose(j,a,b,j.value).every(validBenchPart)){this.joints.push(copy(j));used.add(j.a);used.add(j.b);}}catch{}}}
+   if(Array.isArray(saved.joints)){for(const j of saved.joints.slice(0,24)){if(!j||!["bolt","revolute","slider","gear"].includes(j.type)||!ids.has(j.a)||!ids.has(j.b)||!jointSlotAvailable(this.joints,j.a,j.b,j.type,j.teethA,j.module)||!Number.isFinite(j.value)||!Number.isFinite(j.a0)||!Number.isFinite(j.b0))continue;const a=this.parts.find(p=>p.id===j.a),b=this.parts.find(p=>p.id===j.b);if(j.type==="gear"?!validGear(j):(!Number.isFinite(j.depth)||!Number.isFinite(j.maxDepth)||j.depth<0||j.maxDepth<j.depth))continue;try{if(jointPose(j,a,b,j.value).every(validBenchPart)){this.joints.push(copy(j));}}catch{}}}
   }
  }
  snapshot(){return {version:1,parts:copy(this.parts),joints:copy(this.joints)};}
- jointFor(id){return this.joints.find(j=>j.a===id||j.b===id);}
- releaseJoint(id=this.selected){const j=this.jointFor(id);if(!j)return fail("拘束部品を選択");this.joints=this.joints.filter(q=>q!==j);return {ok:true};}
- createJoint(baseId,movingId,type,options={}){if(this.grip)return fail("グリップを離してください");const a=this.parts.find(p=>p.id===baseId),b=this.parts.find(p=>p.id===movingId);if(!a||!b||a===b||this.jointFor(baseId)||this.jointFor(movingId))return fail("未拘束の異なる2部品を選択");try{let next={...b},j={id:b.id,a:a.id,b:b.id,type,value:0,a0:a.rotation,b0:b.rotation};if(type==="gear"){const g=gearPair(a,b,options.teethA,options.teethB,options.module);if(Math.abs(a.height-b.height)>1.2)throw Error("歯車の高さを確認");next=g.b;Object.assign(j,{teethA:options.teethA,teethB:options.teethB,module:options.module,ratio:g.ratio,distance:g.distance});}else if(["bolt","revolute","slider"].includes(type)){const hole=boreFeature(a.workpiece),shaft=shaftFeature(b),fit=fitResult(hole,shaft);if(fit.clearance<=0)throw Error("挿入不可：安全側の直径差 "+fit.clearance.toFixed(3)+" mm");if(b.workpiece&&!b.shaftUpright){const m=new ManualMachine(b.workpiece.kind);m.clearStock();const r=m.mountStock(b.workpiece);if(!r.ok)throw Error(r.message);next={...next,...uprightShaft(m)};}const maxDepth=Math.min(hole.length,shaft.length),depth=Number(options.depth);if(!Number.isFinite(depth)||depth<0||depth>maxDepth)throw Error("挿入深さ 0～"+maxDepth.toFixed(3)+" mm を指定");Object.assign(j,{depth,maxDepth,hole,shaft,fit,value:type==="slider"?depth:0});next=jointPose(j,a,next,j.value)[1];}else throw Error("拘束種別不正");if(!validBenchPart(next)||meshBytes(this.parts.filter(p=>p!==b))+meshBytes([next])>MAX_BENCH_CAD_BYTES)throw Error("組立台範囲またはCAD容量上限");Object.assign(b,copy(next));this.joints.push(j);return {ok:true,joint:j};}catch(e){return fail(e.message);}}
- driveJoint(id,value,fromGrip=false){if(this.grip&&!fromGrip)return fail("グリップを離してください");const j=this.jointFor(id);if(!j||j.type==="bolt"||!Number.isFinite(value))return fail("可動拘束を選択");const a=this.parts.find(p=>p.id===j.a),b=this.parts.find(p=>p.id===j.b);if(j.type==="slider")value=Math.max(0,Math.min(j.maxDepth,value));try{const poses=jointPose(j,a,b,value);if(!poses.every(validBenchPart))return fail("作業台範囲外");Object.assign(a,poses[0]);Object.assign(b,poses[1]);j.value=value;return {ok:true,joint:j};}catch(e){return fail(e.message);}}
+ jointFor(id){return this.joints.find(j=>j.b===id)||this.joints.find(j=>j.a===id);}
+ gearTrainSize(id){
+  if(this.jointFor(id)?.type!=="gear")return 0;
+  const visited=new Set([id]),queue=[id];
+  for(let i=0;i<queue.length;i++)for(const j of this.joints){if(j.type!=="gear")continue;const other=j.a===queue[i]?j.b:j.b===queue[i]?j.a:null;if(other!==null&&!visited.has(other)){visited.add(other);queue.push(other);}}
+  return visited.size;
+ }
+ releaseJoint(id=this.selected){if(this.grip)return fail("グリップを離してください");const j=this.jointFor(id);if(!j)return fail("拘束部品を選択");this.joints=this.joints.filter(q=>q!==j);return {ok:true};}
+ createJoint(baseId,movingId,type,options={}){if(this.grip)return fail("グリップを離してください");const a=this.parts.find(p=>p.id===baseId),b=this.parts.find(p=>p.id===movingId);if(!a||!b||!jointSlotAvailable(this.joints,baseId,movingId,type,options.teethA,options.module))return fail("未拘束の部品、または同じ歯数・モジュールの歯車列末端を選択（分岐・閉ループ不可）");try{let next={...b},j={id:b.id,a:a.id,b:b.id,type,value:0,a0:a.rotation,b0:b.rotation};if(type==="gear"){const g=gearPair(a,b,options.teethA,options.teethB,options.module);if(Math.abs(a.height-b.height)>1.2)throw Error("歯車の高さを確認");next=g.b;Object.assign(j,{teethA:options.teethA,teethB:options.teethB,module:options.module,ratio:g.ratio,distance:g.distance});}else if(["bolt","revolute","slider"].includes(type)){const hole=boreFeature(a.workpiece),shaft=shaftFeature(b),fit=fitResult(hole,shaft);if(fit.clearance<=0)throw Error("挿入不可：安全側の直径差 "+fit.clearance.toFixed(3)+" mm");if(b.workpiece&&!b.shaftUpright){const m=new ManualMachine(b.workpiece.kind);m.clearStock();const r=m.mountStock(b.workpiece);if(!r.ok)throw Error(r.message);next={...next,...uprightShaft(m)};}const maxDepth=Math.min(hole.length,shaft.length),depth=Number(options.depth);if(!Number.isFinite(depth)||depth<0||depth>maxDepth)throw Error("挿入深さ 0～"+maxDepth.toFixed(3)+" mm を指定");Object.assign(j,{depth,maxDepth,hole,shaft,fit,value:type==="slider"?depth:0});next=jointPose(j,a,next,j.value)[1];}else throw Error("拘束種別不正");if(!validBenchPart(next)||meshBytes(this.parts.filter(p=>p!==b))+meshBytes([next])>MAX_BENCH_CAD_BYTES)throw Error("組立台範囲またはCAD容量上限");Object.assign(b,copy(next));this.joints.push(j);return {ok:true,joint:j};}catch(e){return fail(e.message);}}
+ driveJoint(id,value,fromGrip=false){if(this.grip&&!fromGrip)return fail("グリップを離してください");const j=this.jointFor(id);if(!j||j.type==="bolt"||!Number.isFinite(value))return fail("可動拘束を選択");const a=this.parts.find(p=>p.id===j.a),b=this.parts.find(p=>p.id===j.b);if(j.type==="slider")value=Math.max(0,Math.min(j.maxDepth,value));try{if(j.type==="gear"){const plan=gearTrainPlan(this.joints,this.parts,j,value);for(const [p,next] of plan.poses)Object.assign(p,next);for(const [edge,v] of plan.values)edge.value=v;return {ok:true,joint:j};}const poses=jointPose(j,a,b,value);if(!poses.every(validBenchPart))return fail("作業台範囲外");Object.assign(a,poses[0]);Object.assign(b,poses[1]);j.value=value;return {ok:true,joint:j};}catch(e){return fail(e.message);}}
  select(id){this.selected=this.parts.some(p=>p.id===id)?id:null;}
  add(values){if(this.parts.length>=48)return fail("制作部品の上限48個");const p={...values,id:this.next,color:colors[values.shape]};if(!validBenchPart(p))return fail("寸法または作業台範囲を確認");if(meshBytes(this.parts)+meshBytes([p])>MAX_BENCH_CAD_BYTES)return fail("CAD容量上限");this.next++;this.parts.push(copy(p));this.selected=p.id;return {ok:true};}
  update(values){const p=this.parts.find(p=>p.id===this.selected);if(!p)return fail("部品を選択");if(this.jointFor(p.id))return fail("拘束を解除してから編集してください");const next={...p,...values,id:p.id,color:colors[values.shape??p.shape]};if(!validBenchPart(next))return fail("寸法または作業台範囲を確認");if(meshBytes(this.parts.filter(q=>q!==p))+meshBytes([next])>MAX_BENCH_CAD_BYTES)return fail("CAD容量上限");Object.assign(p,copy(next));return {ok:true};}
