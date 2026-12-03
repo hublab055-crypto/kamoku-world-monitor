@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {ManualMachine,wheelDelta,nearMachine,N,PITCH} from "./manual-machining.mjs";
+import {ManualMachine,wheelDelta,nearMachine,N,PITCH,profileRadius,toolsFor} from "./manual-machining.mjs";
 test("lathe interlocks and material removal",()=>{const l=new ManualMachine("lathe"),n=l.count();assert.equal(l.start(),false);l.move(1,25);assert.equal(l.count(),n);l.clampStock();assert.equal(l.start(),true);assert.equal(l.setTool("drill"),false);assert.equal(l.clampStock(),false);l.move(0,30);assert.ok(l.count()<n);l.stop();l.clampStock();assert.ok(l.store({storeCAD:({parts})=>({ok:parts[0].cadMesh.length>0})},"part").ok);});
 test("mill feeds remove material, and different feed paths produce different meshes",()=>{const m=new ManualMachine("mill"),k=m.count(),original=m.part().cadMesh;m.clampStock();m.start();m.move(2,-30);m.move(0,35);assert.ok(m.count()<k);assert.notEqual(m.part().cadMesh,original);});
 test("angled drilling removes stock and tap has distinct coarse geometry",()=>{const run=tool=>{const m=new ManualMachine("mill");m.setTool(tool);m.setAngle(30);m.clampStock();m.start();m.move(2,-50);return m;};const d=run("drill"),t=run("tap");assert.ok(d.count()<N**3);assert.ok(t.count()<N**3);assert.notEqual(d.part().cadMesh,t.part().cadMesh);});
@@ -11,3 +11,19 @@ test("subsurface removal and no material regrowth",()=>{const m=new ManualMachin
 
 test("cut events and local dimensions follow actual stock",()=>{const l=new ManualMachine("lathe");assert.equal(l.measureAt().diameter,120);l.move(1,25);assert.equal(l.cutEvent,null);l.clampStock();l.start();l.move(0,10);assert.ok(l.cutEvent.removed>0);assert.ok(l.measureAt().diameter<=80);const revision=l.revision;l.stop();l.move(1,-10);assert.equal(l.revision,revision);});
 test("asymmetric mill cut preserves mesh origin and local thickness",()=>{const m=new ManualMachine("mill");m.clampStock();m.start();m.move(2,-6);assert.ok(m.measureAt().thickness<120);const q=m.previewPart();assert.deepEqual(q.min,[-60,-60,-60]);assert.deepEqual(q.max,[60,60,60]);assert.equal(q.width,.12);assert.ok(m.cutEvent.removed>0);});
+
+test("form cutters have distinct profiles and remove actual stock",()=>{
+ assert.deepEqual(["chamfer","fillet","sphere"].map(t=>profileRadius(t,20,3,5)),[23,21,19]);
+ for(const tool of ["chamfer","fillet","sphere"]){const m=new ManualMachine("lathe");assert.ok(m.setTool(tool));m.setProfileSize(5);m.clampStock();assert.ok(m.start());const before=m.volume();m.move(1,35);assert.ok(m.volume()<before);assert.ok(m.cutEvent.removed>0);}
+});
+test("compound machining preserves clamped stock, locks C while cutting, and indexes asymmetric grooves",()=>{
+ const m=new ManualMachine("lathe");m.clampStock();assert.ok(m.setRPM(600));assert.ok(m.start());m.move(1,15);const turned=m.count();m.stop();
+ assert.ok(m.setTool("live-mill"));assert.equal(m.rpm,0);assert.equal(m.count(),turned);assert.equal(m.clamped,true);
+ assert.ok(m.setCAngle(0));m.diameter=10;assert.ok(m.start());assert.equal(m.setCAngle(90),false);assert.equal(m.setRPM(100),false);m.move(2,-30);const first=m.count();assert.ok(first<turned);m.stop();m.move(2,30);assert.ok(m.setCAngle(90));assert.ok(m.start());m.move(2,-30);assert.ok(m.count()<first);m.stop();assert.equal(m.clamped,true);
+});
+test("zero RPM prevents turning; C angle wraps; face mill and drill diameter affect geometry",()=>{
+ const l=new ManualMachine("lathe");l.clampStock();assert.ok(l.setRPM(0));assert.equal(l.start(),false);assert.ok(l.setCAngle(-90));assert.equal(l.cAngle,270);
+ assert.ok(toolsFor("mill").includes("face"));const drill=d=>{const m=new ManualMachine("mill");m.setTool("drill");m.diameter=d;m.clampStock();m.start();m.move(2,-20);return m.count();};assert.ok(drill(10)<drill(5));
+ const face=new ManualMachine("mill");face.setTool("face");face.clampStock();assert.ok(face.start());const before=face.count();face.move(2,-6);assert.ok(face.count()<before);
+ const precise=new ManualMachine("lathe","micron");assert.equal(precise.setTool("live-mill"),false);
+});
