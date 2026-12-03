@@ -1,4 +1,4 @@
-import {isTurning,isLive} from "./manual-machining.mjs?v=20261203-compound";
+import {isTurning,isLive} from "./manual-machining.mjs?v=20261203-local-controls";
 // One machine coordinate transform for geometry, moving slides and cut effects.
 // CAD mill: X/Y on table, Z up. Lathe: X axial, Y cross-feed, Z tool height.
 const MM=.001;
