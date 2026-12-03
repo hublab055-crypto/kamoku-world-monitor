@@ -27,3 +27,19 @@ test("zero RPM prevents turning; C angle wraps; face mill and drill diameter aff
  const face=new ManualMachine("mill");face.setTool("face");face.clampStock();assert.ok(face.start());const before=face.count();face.move(2,-6);assert.ok(face.count()<before);
  const precise=new ManualMachine("lathe","micron");assert.equal(precise.setTool("live-mill"),false);
 });
+
+import {WorkshopParts} from "./workshop-parts.mjs";
+import {nextItem,selectedItem,canLocalAction,canLocalDial,cycleTool,takeStoredWorkpiece,storeMountedWorkpiece,zoomWorkpiecePose} from "./workshop-local-controls.mjs";
+test("local inventory stores and remounts the same machined geometry",()=>{
+ const m=new ManualMachine("lathe"),inv=new WorkshopParts();m.clampStock();m.start();m.move(1,25);m.stop();m.clampStock();const n=m.count(),before=m.previewPart().cadMesh;
+ const stored=storeMountedWorkpiece(m,"shaft",(s,name)=>inv.add(s,name));assert.ok(stored.ok);assert.equal(m.count(),0);assert.equal(nextItem(inv.items,null).name,"shaft");
+ const r=takeStoredWorkpiece(m,selectedItem(inv.items,stored.item.id),id=>inv.remove(id));assert.ok(r.ok);assert.equal(m.count(),n);assert.equal(m.previewPart().cadMesh,before);assert.equal(m.workpieceName,"shaft");assert.equal(inv.items.length,0);assert.equal(m.clamped,false);
+});
+test("mount rollback preserves stored item if persistence fails; store interlocks",()=>{
+ const m=new ManualMachine("mill"),inv=new WorkshopParts();m.clampStock();assert.equal(storeMountedWorkpiece(m,"block",(s,n)=>inv.add(s,n)).ok,false);m.clampStock();
+ const r=storeMountedWorkpiece(m,"block",(s,n)=>inv.add(s,n));assert.ok(r.ok);assert.equal(takeStoredWorkpiece(m,r.item,()=>{throw Error("save failed");}).ok,false);assert.equal(m.empty,true);assert.equal(inv.items.length,1);
+});
+test("local C and tool controls obey spindle state; zoom leaves geometry unchanged",()=>{
+ const m=new ManualMachine("lathe");assert.equal(canLocalDial(m,3),false);m.setRPM(0);assert.ok(canLocalDial(m,3));assert.ok(m.setCAngle(90));m.clampStock();assert.equal(canLocalAction(m,"start"),false);m.setRPM(180);m.start();assert.equal(canLocalAction(m,"tool"),false);assert.equal(cycleTool(m),false);assert.ok(canLocalAction(m,"zoom"));m.stop();assert.ok(cycleTool(m));assert.equal(m.tool,"chamfer");
+ const q=m.previewPart(),n=m.count(),rotation=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],zoom=zoomWorkpiecePose({x:3,z:0},q,rotation);assert.ok(zoom.factor>=2);assert.equal(m.count(),n);assert.equal(m.previewPart().cadMesh,q.cadMesh);
+});
