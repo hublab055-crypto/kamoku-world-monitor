@@ -1,8 +1,10 @@
+import {isTurning,isLive} from "./manual-machining.mjs?v=20261203-compound";
 // One machine coordinate transform for geometry, moving slides and cut effects.
 // CAD mill: X/Y on table, Z up. Lathe: X axial, Y cross-feed, Z tool height.
 const MM=.001;
-export function machinePose(kind,station,position,stockSize=120){
+export function machinePose(kind,station,position,stockSize=120,tool){
  const [x,y,z]=position.map(v=>v*MM),origin=[station.x-.05,kind==="lathe"?1.12:1.03+stockSize*.0005,station.z];
+ if(kind==="lathe"&&isLive(tool)){const table=[-y,0,-x];return {origin,stock:origin.map((v,i)=>v+table[i]),tip:[origin[0],origin[1]+z,origin[2]],table};}
  if(kind==="lathe")return {origin,stock:origin,tip:[origin[0]+y,origin[1]+z,origin[2]+x],table:[0,0,0]};
  const table=[-x,0,y],stock=origin.map((v,i)=>v+table[i]);
  return {origin,stock,tip:[origin[0],origin[1]+z,origin[2]],table};
@@ -14,9 +16,10 @@ export function stockPoint(kind,pose,p,phase=0){
 }
 export function spindleState(state,machine,now){
  const s=state??{time:now,stock:0,tool:0},dt=Math.max(0,Math.min(.1,(now-s.time)*.001));
- const stock=machine?.running&&machine.clamped&&machine.kind==="lathe"&&machine.tool==="turn";
+ const stock=machine?.running&&machine.clamped&&machine.kind==="lathe"&&isTurning(machine.tool);
  const tool=machine?.running&&machine.clamped&&!stock;
- return {time:now,stock:machine?.kind==="lathe"&&machine.tool!=="turn"?0:(s.stock+(stock?dt*Math.PI*6:0))%(2*Math.PI),tool:(s.tool+(tool?dt*Math.PI*16:0))%(2*Math.PI)};
+ const indexed=machine?.kind==="lathe"&&Number.isFinite(machine.cAngle)?machine.cAngle*Math.PI/180:s.stock;
+ return {time:now,stock:stock?((machine.visualStockPhase??s.stock)+dt*(machine.rpm??180)*Math.PI/30)%(2*Math.PI):machine?.kind==="lathe"&&!isTurning(machine.tool)&&!isLive(machine.tool)?0:indexed,tool:(s.tool+(tool?dt*Math.PI*16:0))%(2*Math.PI)};
 }
 export function chipParticles(event,origin,age){
  if(!event||age<0||age>.65)return [];
