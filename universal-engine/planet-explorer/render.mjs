@@ -1,7 +1,7 @@
 import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261202-transfer";
 import {GAUGES,rackPoint} from "./machining-metrology.mjs?v=20261202-transfer";
 import {machinePose,stockPoint,spindleState,chipParticles} from "./manual-machining-visual.mjs?v=20261203-compound";
-import {MACHINES,handwheelPoints,nearMachine,isTurning,isLive} from "./manual-machining.mjs?v=20261203-compound";
+import {MACHINES,handwheelPoints,nearMachine,isTurning,isLive,spindleHandwheelPoints,machineDialAngle} from "./manual-machining.mjs?v=20261203-compound";
 import {ownerMechanismPoseOverrides} from "./cad-world-motion.mjs?v=20261124";
 import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
@@ -1999,15 +1999,15 @@ export class ExplorerRenderer{
      solid("cylinder",head,[.075,.19,.075],metal,rz(a),true);
      draw("cube",ox+.04,ty+.23,tz,.24,.17,.24,body);
     }
-    for(const c of handwheelPoints(kind)){
+    for(const c of [...handwheelPoints(kind),...spindleHandwheelPoints(kind)]){
      draw("cube",c.x,c.y-.035,c.z,.08,.07,.25,dark);
-     const angle=(machine?.position[c.axis]??0)*Math.PI/5;solid("cube",[c.x,c.y,c.z],[.055,.25,.045],metal,rotX(angle),true);
+     const angle=machineDialAngle(machine,c.axis);solid("cube",[c.x,c.y,c.z],[.055,.25,.045],metal,rotX(angle),true);
      draw("sphere",c.x-.045,c.y+.11*Math.cos(angle),c.z+.11*Math.sin(angle),.07,.07,.07,gold);
     }
     for(const [i,c] of machineButtonPoints(kind).entries())draw("cube",c.x,c.y-.035,c.z,.09,.07,.09,[[.85,.67,.25],[.18,.85,.38],[.93,.25,.22],[.38,.65,.95],[.72,.40,.92],[.8,.8,.8],[.20,.82,.82],[.46,.67,.90],[.22,.9,.9]][i]);
     // Stereo world-space labels use the same projected controls, not an invisible DOM overlay.
     const labelCache=this.workshopLabelMeshes??=new Map(),names={clamp:"LOCK",unclamp:"UNLOCK",start:"START",stop:"STOP",preview:"INSPECT"};
-    for(const c of vrControls.filter(c=>c.kind===kind)){
+    for(const c of [...vrControls.filter(c=>c.kind===kind),...spindleHandwheelPoints(kind)]){
      const label=names[c.id]??c.id;
      if(!labelCache.has(label)){const b=builder();holoLetters(b,label,0,.025,0,{size:.006,color:[.68,.95,1]});labelCache.set(label,new Mesh(this.gl,b));}
      const panelY=c.y+(c.axis===undefined?.064:.16);
