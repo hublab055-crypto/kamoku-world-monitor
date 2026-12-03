@@ -3,7 +3,7 @@ import {LOCAL_BUTTONS,canLocalAction,canLocalDial} from "./workshop-local-contro
 import {dialAngle,dialFeed,DIAL_RATES} from "./manual-machining-dials.mjs?v=20261201-micron";
 export const BUTTON_IDS=LOCAL_BUTTONS;
 export function machineButtonPoints(kind){const s=MACHINES[kind];return BUTTON_IDS.map((id,i)=>({id,x:s.x-.78,y:i<6?1.23:1.42,z:s.z+((i%6)-2.5)*.20}));}
-export function hudControlPoints(kind){return [...handwheelPoints(kind),...spindleHandwheelPoints(kind),...machineButtonPoints(kind).filter(c=>!["angle","load","preview"].includes(c.id))];}
+export function hudControlPoints(kind){return [...handwheelPoints(kind),...spindleHandwheelPoints(kind),...machineButtonPoints(kind).filter(c=>!["angle","load"].includes(c.id))];}
 export function visibleWorkshopControls(eye,project,allowed){
  if(!eye||!eye.every(Number.isFinite))return [];
  const result=[];
