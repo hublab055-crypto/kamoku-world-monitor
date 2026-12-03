@@ -53,7 +53,7 @@ export class ManualMachine{
  start(){if(!this.clamped||!this.count()||this.kind==="lathe"&&(isTurning(this.tool)?this.rpm<=0:isLive(this.tool)&&this.rpm!==0)||this.precision&&(this.angle!==0||this.tool!==(this.kind==="lathe"?"turn":"mill")))return false;this.running=true;return true;}
  stop(){if(this.kind==="lathe"&&isTurning(this.tool)&&this.running)this.cAngle=normalizeC((this.visualStockPhase??0)*180/Math.PI);this.running=false;}
  setRPM(value){if(this.kind!=="lathe"||!Number.isFinite(value)||value<0||value>3000||!isTurning(this.tool)&&value!==0)return false;if(value===0&&isTurning(this.tool))this.stop();this.rpm=value;return true;}
- setCAngle(value){if(this.kind!=="lathe"||this.running||this.rpm!==0||!Number.isFinite(value))return false;this.cAngle=normalizeC(value);this.visualStockPhase=this.cAngle*Math.PI/180;return true;}
+ setCAngle(value){if(this.kind!=="lathe"||this.running||this.rpm!==0||(!isLive(this.tool)&&!isTurning(this.tool))||!Number.isFinite(value))return false;this.cAngle=normalizeC(value);this.visualStockPhase=this.cAngle*Math.PI/180;return true;}
  setProfileSize(value){if(this.running||!Number.isFinite(value)||value<.05||value>40)return false;this.profileSize=value;return true;}
  count(){if(this.empty)return 0;return this.precision?this.precision.count:this.volumeCells;}
  runLength(runs){let v=0;for(let i=0;i<runs.length;i+=2)v+=this.grid.edge(runs[i+1])-this.grid.edge(runs[i]);return v;}
@@ -158,3 +158,8 @@ export function nearMachine(interior,kind){const m=MACHINES[kind];return !!m&&!!
 export function handwheelPoints(kind){const m=MACHINES[kind];return [0,1,2].map((axis)=>({axis,x:m.x-.78,y:.95,z:m.z+(axis-1)*.32}));}
 export function wheelAngle(point,center){return Math.atan2(point.y-center.y,point.z-center.z);}
 export function wheelDelta(a,b){return Math.atan2(Math.sin(b-a),Math.cos(b-a));}
+
+// Extra physical handwheels remain separate from existing XYZ HUD controls.
+export function spindleHandwheelPoints(kind){const m=MACHINES[kind];return kind==="lathe"?[{axis:3,id:"C",x:m.x-.78,y:1.47,z:m.z-.32},{axis:4,id:"RPM",x:m.x-.78,y:1.47,z:m.z+.32}]:[];}
+export function machineDialAngle(machine,axis){if(axis===3)return (machine?.cAngle??0)*Math.PI/180;if(axis===4)return (machine?.rpm??0)*2*Math.PI/3000;return (machine?.position[axis]??0)*Math.PI/5;}
+export function moveMachineDial(machine,axis,radians){if(axis===3)return machine.setCAngle(machine.cAngle+radians*180/Math.PI);if(axis===4)return machine.setRPM(clamp(machine.rpm+radians*3000/(2*Math.PI),0,3000));return machine.move(axis,radians*machine.vrFeed/(2*Math.PI));}
