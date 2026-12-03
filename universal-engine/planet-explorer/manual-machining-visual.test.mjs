@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {machinePose,stockPoint,spindleState,chipParticles} from "./manual-machining-visual.mjs";
+import {machinePose,machinePoseFor,stockPoint,spindleState,chipParticles} from "./manual-machining-visual.mjs";
 const station={x:3,z:0},near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9);
 test("lathe axial and cross-feed match physical tool coordinates",()=>{const a=machinePose("lathe",station,[0,0,0]),b=machinePose("lathe",station,[20,-10,5]);near(b.tip[2]-a.tip[2],.02);near(b.tip[0]-a.tip[0],-.01);near(b.tip[1]-a.tip[1],.005);assert.deepEqual(a.stock,b.stock);const q=stockPoint("lathe",a,[10,20,0],Math.PI/2);near(q[0],a.stock[0]);near(q[1],a.stock[1]+.02);near(q[2],a.stock[2]+.01);});
 test("mill table moves opposite tool-relative XY; Z moves only the spindle",()=>{const a=machinePose("mill",station,[0,0,0]),b=machinePose("mill",station,[25,10,30]);near(b.stock[0]-a.stock[0],-.025);near(b.stock[2]-a.stock[2],.01);near(b.tip[0],a.tip[0]);near(b.tip[1]-a.tip[1],.03);assert.deepEqual(stockPoint("mill",b,[25,10,30]),b.tip);});
@@ -14,3 +14,6 @@ test("compound XY stage and C orientation share the cutter coordinate transform"
  const m={kind:"lathe",tool:"live-mill",running:true,clamped:true,rpm:0,cAngle:90};
  near(spindleState(null,m,0).stock,Math.PI/2);
 });
+
+import {ManualMachine,moveMachineAxis} from "./manual-machining.mjs";
+test("upper spindle moves independently even with turning tool selected",()=>{const m=new ManualMachine("lathe"),a=machinePoseFor(m,station);moveMachineAxis(m,7,10);const b=machinePoseFor(m,station);near(b.millTip[1]-a.millTip[1],.01);assert.deepEqual(a.latheTip,b.latheTip);assert.deepEqual(a.stock,b.stock);moveMachineAxis(m,5,15);const c=machinePoseFor(m,station);near(c.stock[2]-b.stock[2],-.015);near(c.latheTip[2]-b.latheTip[2],-.015);assert.deepEqual(c.millTip,b.millTip);moveMachineAxis(m,0,10);const d=machinePoseFor(m,station);near(d.latheTip[2]-c.latheTip[2],.01);assert.deepEqual(c.millTip,d.millTip);});
