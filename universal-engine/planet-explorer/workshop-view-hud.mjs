@@ -1,8 +1,8 @@
-import {MACHINES,handwheelPoints} from "./manual-machining.mjs?v=20261201-micron";
+import {MACHINES,handwheelPoints,spindleHandwheelPoints} from "./manual-machining.mjs?v=20261203-five-axis";
 import {dialAngle,dialFeed,DIAL_RATES} from "./manual-machining-dials.mjs?v=20261201-micron";
 export const BUTTON_IDS=["clamp","start","stop","tool","angle","load","store","unclamp","preview"];
 export function machineButtonPoints(kind){const s=MACHINES[kind];return BUTTON_IDS.map((id,i)=>({id,x:s.x-.66,y:i>=7?1.30:1.17,z:s.z+(i===7?-3:i===8?0:i-3)*.17}));}
-export function hudControlPoints(kind){return [...handwheelPoints(kind).map(c=>({...c,id:"XYZ"[c.axis]})),...machineButtonPoints(kind).filter(c=>["clamp","unclamp","start","stop","preview"].includes(c.id))];}
+export function hudControlPoints(kind){return [...handwheelPoints(kind).map(c=>({...c,id:"XYZ"[c.axis]})),...(kind==="mill"?spindleHandwheelPoints(kind):[]),...machineButtonPoints(kind).filter(c=>["clamp","unclamp","start","stop","preview"].includes(c.id))];}
 export function visibleWorkshopControls(eye,project,allowed){
  if(!eye||!eye.every(Number.isFinite))return [];
  const result=[];
@@ -45,7 +45,7 @@ export function installWorkshopHUD({container,canvas,getMachine,canUse,feed,acti
  function create(p){const el=document.createElement("div");el.className="ue-workshop-hud";el.style.width=p.w+"px";el.style.height=p.h+"px";const title=document.createElement("span");title.textContent=labels[p.kind]+(p.axis===undefined?"":" "+p.id);el.append(title);const key=p.kind+":"+p.id;const node={el};nodes.set(key,node);layer.append(el);
   for(const type of ["pointerdown","pointermove","pointerup","pointercancel","click","touchstart","touchmove","touchend","wheel","keydown"])el.addEventListener(type,e=>e.stopPropagation());
   if(p.axis===undefined){const button=document.createElement("button");button.type="button";button.textContent=labels[p.id];if(p.id==="stop")button.style.color="#ffaaa7";if(p.id==="start")button.style.color="#aaffca";el.append(button);node.button=button;button.onclick=()=>{if(visible.has(key)&&canUse(p.kind))action(p.kind,p.id);};return node;}
-  const wheel=document.createElement("div"),rotor=document.createElement("span"),out=document.createElement("output"),rate=document.createElement("select");wheel.className="ue-workshop-hud-wheel";wheel.tabIndex=0;wheel.setAttribute("role","slider");wheel.setAttribute("aria-label",labels[p.kind]+p.id+"軸");wheel.setAttribute("aria-valuemin","-100");wheel.setAttribute("aria-valuemax","100");wheel.append(rotor);for(const n of DIAL_RATES)rate.append(new Option(n+"mm/回",n));rate.value="10";el.append(wheel,out,rate);Object.assign(node,{wheel,out,rate});
+  const wheel=document.createElement("div"),rotor=document.createElement("span"),out=document.createElement("output"),rate=document.createElement("select");wheel.className="ue-workshop-hud-wheel";wheel.tabIndex=0;wheel.setAttribute("role","slider");wheel.setAttribute("aria-label",labels[p.kind]+p.id+"軸");wheel.setAttribute("aria-valuemin","-100");wheel.setAttribute("aria-valuemax","100");wheel.append(rotor);for(const n of DIAL_RATES)rate.append(new Option(n+(p.axis>=5?"°/回":"mm/回"),n));rate.value="10";el.append(wheel,out,rate);Object.assign(node,{wheel,out,rate});
   wheel.addEventListener("pointerdown",e=>{if(drag||!visible.has(key)||!canUse(p.kind)||e.button!==0)return;e.preventDefault();const rect=wheel.getBoundingClientRect(),a=dialAngle(e.clientX,e.clientY,rect);if(a===null)return;wheel.setPointerCapture(e.pointerId);drag={key,kind:p.kind,wheel,pointer:e.pointerId,angle:a,rect,rate:Number(rate.value)};});
   wheel.addEventListener("pointermove",e=>{if(drag?.pointer!==e.pointerId||drag.key!==key)return;e.preventDefault();if(!visible.has(key)||!canUse(p.kind)){cancel();return;}const a=dialAngle(e.clientX,e.clientY,drag.rect),d=dialFeed(drag.angle,a,drag.rate);drag.angle=a;if(d)feed(p.kind,p.axis,d);});
   for(const ev of ["pointerup","pointercancel","lostpointercapture"])wheel.addEventListener(ev,e=>{if(drag?.pointer===e.pointerId&&drag.key===key)cancel();});
@@ -58,7 +58,7 @@ export function installWorkshopHUD({container,canvas,getMachine,canUse,feed,acti
   for(const [key,node] of nodes)node.el.hidden=!visible.has(key);
   for(const p of items){const key=p.kind+":"+p.id,node=nodes.get(key)??create(p),m=getMachine(p.kind);node.el.hidden=false;
    if(drag?.key!==key){node.el.style.left=p.left+"px";node.el.style.top=p.top+"px";}
-   if(node.wheel){const v=m.position[p.axis];node.wheel.style.setProperty("--r",v/Number(node.rate.value)*360+"deg");node.wheel.setAttribute("aria-valuenow",String(v));node.out.textContent=v.toFixed(3);}
+   if(node.wheel){const v=p.axis===5?m.aAngle:p.axis===6?m.cAngle:m.position[p.axis];node.wheel.style.setProperty("--r",v/Number(node.rate.value)*360+"deg");node.wheel.setAttribute("aria-valuenow",String(v));node.out.textContent=v.toFixed(3)+(p.axis>=5?"°":"");}
    else node.button.disabled=!canUse(p.kind)||(p.id==="start"?(m.running||!m.clamped||!m.count()):p.id==="stop"?!m.running:p.id==="clamp"?(m.clamped||m.running):p.id==="preview"?(m.clamped||m.running||!m.count()):(!m.clamped||m.running));
   }
  }
