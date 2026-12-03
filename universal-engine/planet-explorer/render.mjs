@@ -1,7 +1,7 @@
 import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261203-local-controls";
 import {GAUGES,rackPoint} from "./machining-metrology.mjs?v=20261202-transfer";
 import {zoomWorkpiecePose} from "./workshop-local-controls.mjs?v=20261203-local-controls";
-import {machinePose,stockPoint,spindleState,chipParticles} from "./manual-machining-visual.mjs?v=20261203-compound";
+import {machinePose,stockPoint,spindleState,chipParticles} from "./manual-machining-visual.mjs?v=20261203-local-controls";
 import {MACHINES,handwheelPoints,nearMachine,isTurning,isLive,spindleHandwheelPoints,machineDialAngle} from "./manual-machining.mjs?v=20261203-local-controls";
 import {ownerMechanismPoseOverrides} from "./cad-world-motion.mjs?v=20261124";
 import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
@@ -2021,7 +2021,7 @@ export class ExplorerRenderer{
      let point=stockPoint(kind,pose,base,phase.stock),rotation=kind==="lathe"?mul(rz(phase.stock),rotateY(-Math.PI/2)):I;
      if(grip){rotation=grip.rotation??rotateY(grip.yaw??0);point=[grip.x-rotation[4]*q.height/2,grip.y-rotation[5]*q.height/2,grip.z-rotation[6]*q.height/2];}
      machineParts.push({q,point,rotation});
-     if(machine.zoomWorkpiece&&!grip&&machine.cachedRevision===machine.revision){const zoom=zoomWorkpiecePose(station,q,rotation);if(zoom){machineParts.push({q,point:zoom.point,rotation,factor:zoom.factor});const key="ZOOM X"+zoom.factor.toFixed(1);if(!labelCache.has(key)){const b=builder();holoLetters(b,key,0,.025,0,{size:.007,color:[.68,.95,1]});if(labelCache.size>256){for(const [k,v] of labelCache)if(k.startsWith("ZOOM X")){v.destroy();labelCache.delete(k);}}labelCache.set(key,new Mesh(this.gl,b));}this.drawMesh(labelCache.get(key),mul(vp,mul(translate(station.x-.40,1.57,station.z+.25),rotateY(-Math.PI/2))),[1,1,1],1,1);}}
+     if(machine.zoomWorkpiece&&!grip){const zoom=zoomWorkpiecePose(station,q,rotation);if(zoom){machineParts.push({q,point:zoom.point,rotation,factor:zoom.factor});const key="ZOOM X"+zoom.factor.toFixed(1);if(!labelCache.has(key)){const b=builder();holoLetters(b,key,0,.025,0,{size:.007,color:[.68,.95,1]});if(labelCache.size>256){for(const [k,v] of labelCache)if(k.startsWith("ZOOM X")){v.destroy();labelCache.delete(k);}}labelCache.set(key,new Mesh(this.gl,b));}this.drawMesh(labelCache.get(key),mul(vp,mul(translate(station.x-.40,1.57,station.z+.25),rotateY(-Math.PI/2))),[1,1,1],1,1);}}
 
      const labels=this.workshopInspectionLabels??=new Map();
      if(grip||vrControls.some(c=>c.kind===kind)){const lines=["X"+(q.width*1000).toFixed(3),"Y"+(q.depth*1000).toFixed(3),"Z"+(q.height*1000).toFixed(3),(machine.precision&&kind==="mill"?"Z ":machine.grid.local?"MIN ":"MM ")+machine.resolution.toFixed(3)],key=lines.join("|");let entry=labels.get(kind);if(entry?.key!==key){entry?.mesh.destroy();const b=builder();lines.forEach((line,i)=>holoLetters(b,line,0,.055-i*.025,.006,{size:.0037,color:[.68,.95,1]}));entry={key,mesh:new Mesh(this.gl,b)};labels.set(kind,entry);}const p=grip?[grip.x-.11,grip.y+.12,grip.z]:[station.x-.32,1.52,station.z+.43];solid("cube",p,[.009,.115,.19],[.08,.22,.28],I,true);this.drawMesh(entry.mesh,mul(vp,mul(translate(p[0]-.006,p[1],p[2]),rotateY(-Math.PI/2))),[1,1,1],1,1);}
