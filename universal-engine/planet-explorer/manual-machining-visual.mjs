@@ -1,9 +1,14 @@
-import {isTurning,isLive} from "./manual-machining.mjs?v=20261203-local-controls";
+import {isTurning,isLive} from "./manual-machining.mjs?v=20261204-compact";
 // One machine coordinate transform for geometry, moving slides and cut effects.
 // CAD mill: X/Y on table, Z up. Lathe: X axial, Y cross-feed, Z tool height.
 const MM=.001;
-export function machinePose(kind,station,position,stockSize=120,tool){
+export function machinePose(kind,station,position,stockSize=120,tool,banks){
  const [x,y,z]=position.map(v=>v*MM),origin=[station.x-.05,kind==="lathe"?1.12:1.03+stockSize*.0005,station.z];
+ if(kind==="lathe"&&banks){
+ const l=banks.lathe.map(v=>v*MM),m=banks.mill.map(v=>v*MM),table=[-m[1],0,-m[0]],stock=origin.map((v,i)=>v+table[i]);
+ const latheTip=[stock[0]+l[1],stock[1]+l[2],stock[2]+l[0]],millTip=[origin[0],origin[1]+m[2],origin[2]];
+ return {origin,stock,table,latheTip,millTip,tip:isLive(tool)?millTip:latheTip};
+ }
  if(kind==="lathe"&&isLive(tool)){const table=[-y,0,-x];return {origin,stock:origin.map((v,i)=>v+table[i]),tip:[origin[0],origin[1]+z,origin[2]],table};}
  if(kind==="lathe")return {origin,stock:origin,tip:[origin[0]+y,origin[1]+z,origin[2]+x],table:[0,0,0]};
  const table=[-x,0,y],stock=origin.map((v,i)=>v+table[i]);
@@ -26,3 +31,5 @@ export function chipParticles(event,origin,age){
  const count=Math.min(16,Math.max(3,Math.ceil(Math.sqrt(event.removed)*.5)));
  return Array.from({length:count},(_,i)=>{const a=i*2.399963+event.id*.39,t=age*(.75+(i%4)*.09),speed=.12+(i%5)*.045;return {x:origin[0]+Math.cos(a)*speed*t,y:origin[1]+(.24+(i%3)*.08)*t-.75*t*t,z:origin[2]+Math.sin(a)*speed*t,angle:a+t*12,size:.0025+(i%3)*.001};});
 }
+
+export function machinePoseFor(machine,station,kind=machine?.kind){const live=isLive(machine?.tool),position=machine?.position??(kind==="lathe"?[0,-65,0]:[0,0,65]);const banks=kind==="lathe"&&machine?.lathePosition&&machine?.millPosition?{lathe:live?machine.lathePosition:position,mill:live?position:machine.millPosition}:undefined;return machinePose(kind,station,position,machine?.stockSize??120,machine?.tool,banks);}

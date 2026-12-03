@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {ManualMachine,wheelDelta,nearMachine,N,PITCH,profileRadius,toolsFor} from "./manual-machining.mjs";
+import {ManualMachine,wheelDelta,nearMachine,N,PITCH,profileRadius,toolsFor,moveMachineAxis,machineAxisValue} from "./manual-machining.mjs";
 test("lathe interlocks and material removal",()=>{const l=new ManualMachine("lathe"),n=l.count();assert.equal(l.start(),false);l.move(1,25);assert.equal(l.count(),n);l.clampStock();assert.equal(l.start(),true);assert.equal(l.setTool("drill"),false);assert.equal(l.clampStock(),false);l.move(0,30);assert.ok(l.count()<n);l.stop();l.clampStock();assert.ok(l.store({storeCAD:({parts})=>({ok:parts[0].cadMesh.length>0})},"part").ok);});
 test("mill feeds remove material, and different feed paths produce different meshes",()=>{const m=new ManualMachine("mill"),k=m.count(),original=m.part().cadMesh;m.clampStock();m.start();m.move(2,-30);m.move(0,35);assert.ok(m.count()<k);assert.notEqual(m.part().cadMesh,original);});
 test("angled drilling removes stock and tap has distinct coarse geometry",()=>{const run=tool=>{const m=new ManualMachine("mill");m.setTool(tool);m.setAngle(30);m.clampStock();m.start();m.move(2,-50);return m;};const d=run("drill"),t=run("tap");assert.ok(d.count()<N**3);assert.ok(t.count()<N**3);assert.notEqual(d.part().cadMesh,t.part().cadMesh);});
@@ -29,7 +29,7 @@ test("zero RPM prevents turning; C angle wraps; face mill and drill diameter aff
 });
 
 import {WorkshopParts} from "./workshop-parts.mjs";
-import {nextItem,selectedItem,canLocalAction,canLocalDial,cycleTool,takeStoredWorkpiece,storeMountedWorkpiece,zoomWorkpiecePose} from "./workshop-local-controls.mjs";
+import {nextItem,selectedItem,canLocalAction,canLocalDial,cycleTool,takeStoredWorkpiece,storeMountedWorkpiece,zoomWorkpiecePose,exchangeMountedWorkpiece} from "./workshop-local-controls.mjs";
 test("local inventory stores and remounts the same machined geometry",()=>{
  const m=new ManualMachine("lathe"),inv=new WorkshopParts();m.clampStock();m.start();m.move(1,25);m.stop();m.clampStock();const n=m.count(),before=m.previewPart().cadMesh;
  const stored=storeMountedWorkpiece(m,"shaft",(s,name)=>inv.add(s,name));assert.ok(stored.ok);assert.equal(m.count(),0);assert.equal(nextItem(inv.items,null).name,"shaft");
@@ -42,4 +42,18 @@ test("mount rollback preserves stored item if persistence fails; store interlock
 test("local C and tool controls obey spindle state; zoom leaves geometry unchanged",()=>{
  const m=new ManualMachine("lathe");assert.equal(canLocalDial(m,3),false);m.setRPM(0);assert.ok(canLocalDial(m,3));assert.ok(m.setCAngle(90));m.clampStock();assert.equal(canLocalAction(m,"start"),false);m.setRPM(180);m.start();assert.equal(canLocalAction(m,"tool"),false);assert.equal(cycleTool(m),false);assert.ok(canLocalAction(m,"zoom"));m.stop();assert.ok(cycleTool(m));assert.equal(m.tool,"chamfer");
  const q=m.previewPart(),n=m.count(),rotation=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],zoom=zoomWorkpiecePose({x:3,z:0},q,rotation);assert.ok(zoom.factor>=2);assert.equal(m.count(),n);assert.equal(m.previewPart().cadMesh,q.cadMesh);
+});
+
+test("compound XZ lathe, XY table and spindle Z are independently retained",()=>{
+ const m=new ManualMachine("lathe"),n=m.count();assert.ok(moveMachineAxis(m,1,10));assert.ok(moveMachineAxis(m,0,15));assert.ok(moveMachineAxis(m,5,20));assert.ok(moveMachineAxis(m,6,-10));assert.ok(moveMachineAxis(m,7,-12));
+ const vals=()=>[1,0,5,6,7].map(a=>machineAxisValue(m,a));assert.deepEqual(vals(),[-55,15,20,-10,53]);assert.equal(m.count(),n);assert.ok(m.setTool("live-mill"));assert.deepEqual(vals(),[-55,15,20,-10,53]);assert.ok(moveMachineAxis(m,7,12));assert.deepEqual(vals(),[-55,15,20,-10,65]);assert.ok(m.setTool("turn"));assert.deepEqual(vals(),[-55,15,20,-10,65]);
+});
+test("dedicated upper Z dial performs milling and leaves turning feeds untouched",()=>{
+ const m=new ManualMachine("lathe");assert.ok(m.setTool("live-mill"));m.clampStock();assert.ok(m.start());const n=m.count();assert.ok(moveMachineAxis(m,7,-25));assert.ok(m.count()<n);assert.equal(machineAxisValue(m,1),-65);assert.equal(machineAxisValue(m,0),0);assert.equal(moveMachineAxis(m,1,10),false);
+});
+test("direct exchange preserves old stock and rolls back on persistence failure",()=>{
+ const m=new ManualMachine("lathe"),incoming=new ManualMachine("lathe"),inv=new WorkshopParts();incoming.clampStock();incoming.start();incoming.move(1,30);incoming.stop();incoming.clampStock();const incomingMesh=incoming.previewPart().cadMesh,item=inv.add(incoming.exportStock(),"incoming");
+ m.clampStock();m.workpieceName="old";const oldMesh=m.previewPart().cadMesh;
+ assert.equal(exchangeMountedWorkpiece(m,item,inv,()=>{throw Error("disk full");}).ok,false);assert.equal(m.previewPart().cadMesh,oldMesh);assert.ok(m.clamped);assert.equal(inv.items[0].id,item.id);
+ const r=exchangeMountedWorkpiece(m,item,inv,()=>{});assert.ok(r.ok);assert.equal(m.previewPart().cadMesh,incomingMesh);assert.equal(m.clamped,false);assert.equal(inv.items.length,1);assert.equal(inv.items[0].name,"old");const restored=new ManualMachine("lathe");restored.clearStock();assert.ok(restored.mountStock(inv.items[0].stock).ok);assert.equal(restored.previewPart().cadMesh,oldMesh);
 });
