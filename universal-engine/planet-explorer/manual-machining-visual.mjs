@@ -1,4 +1,4 @@
-import {isTurning,isLive} from "./manual-machining.mjs?v=20261203-compound";
+import {isTurning,isLive,rotaryPoint} from "./manual-machining.mjs?v=20261203-five-axis";
 // One machine coordinate transform for geometry, moving slides and cut effects.
 // CAD mill: X/Y on table, Z up. Lathe: X axial, Y cross-feed, Z tool height.
 const MM=.001;
@@ -9,8 +9,8 @@ export function machinePose(kind,station,position,stockSize=120,tool){
  const table=[-x,0,y],stock=origin.map((v,i)=>v+table[i]);
  return {origin,stock,tip:[origin[0],origin[1]+z,origin[2]],table};
 }
-export function stockPoint(kind,pose,p,phase=0){
- const [x,y,z]=p.map(v=>v*MM);
+export function stockPoint(kind,pose,p,phase=0,a=0,cAngle=0){
+ const [x,y,z]=(kind==="mill"?rotaryPoint(p,a,cAngle):p).map(v=>v*MM);
  if(kind==="lathe"){const c=Math.cos(phase),s=Math.sin(phase);return [pose.stock[0]+y*c-z*s,pose.stock[1]+y*s+z*c,pose.stock[2]+x];}
  return [pose.stock[0]+x,pose.stock[1]+z,pose.stock[2]-y];
 }
