@@ -17,7 +17,7 @@ export function visibleWorkshopControls(eye,project,allowed){
 export function layoutControls(points,width,height){
  if(width<60||height<70)return [];
  // Compact bottom dock: never scatter controls across the machining area.
- const margin=4,gap=3,w=54,axisH=70,buttonH=34,cols=Math.max(1,Math.floor((width-2*margin+gap)/(w+gap)));
+ const margin=4,gap=3,w=48,axisH=70,buttonH=34,cols=Math.max(1,Math.floor((width-2*margin+gap)/(w+gap)));
  const groups=[points.filter(p=>p.axis!==undefined),points.filter(p=>p.axis===undefined)],rows=[];
  for(const group of groups)for(let i=0;i<group.length;i+=cols)rows.push({items:group.slice(i,i+cols),h:group[0].axis===undefined?buttonH:axisH});
  let top=Math.max(margin,height-margin-rows.reduce((n,r)=>n+r.h+gap,0)+gap);
@@ -50,7 +50,7 @@ export function installWorkshopHUD({container,canvas,getMachine,getSelectedItem=
   rate.addEventListener("change",cancel);return node;
  }
  function update(points){if(!points?.length){clear();return;}const rect=container.getBoundingClientRect(),screen=(canvas??container).getBoundingClientRect(),w=rect.width,h=rect.height;if(!w||!h){clear();return;}
-  const nearest=[...points].sort((a,b)=>a.distance-b.distance)[0].kind;const chosen=points.filter(p=>p.kind===nearest);const items=layoutControls(chosen.map(p=>({...p,u:(screen.left-rect.left+p.u*screen.width)/w,v:(screen.top-rect.top+p.v*screen.height)/h})),w,h);
+  const nearest=[...points].sort((a,b)=>a.distance-b.distance)[0].kind;const chosen=hudControlPoints(nearest).map(p=>({...p,kind:nearest,u:.5,v:.5}));const items=layoutControls(chosen.map(p=>({...p,u:(screen.left-rect.left+p.u*screen.width)/w,v:(screen.top-rect.top+p.v*screen.height)/h})),w,h);
   visible=new Set(items.map(p=>p.kind+":"+p.id));if(drag&&!visible.has(drag.key))cancel();layer.hidden=false;
   for(const [key,node] of nodes)node.el.hidden=!visible.has(key);
   for(const p of items){const key=p.kind+":"+p.id,node=nodes.get(key)??create(p),m=getMachine(p.kind);node.el.hidden=false;
