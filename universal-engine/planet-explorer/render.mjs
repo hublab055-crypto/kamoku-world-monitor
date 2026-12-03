@@ -1,7 +1,7 @@
 import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261202-transfer";
 import {GAUGES,rackPoint} from "./machining-metrology.mjs?v=20261202-transfer";
-import {machinePose,stockPoint,spindleState,chipParticles} from "./manual-machining-visual.mjs?v=20261203-compound";
-import {MACHINES,handwheelPoints,nearMachine,isTurning,isLive,spindleHandwheelPoints,machineDialAngle} from "./manual-machining.mjs?v=20261203-compound";
+import {machinePose,stockPoint,spindleState,chipParticles} from "./manual-machining-visual.mjs?v=20261203-five-axis";
+import {MACHINES,handwheelPoints,nearMachine,isTurning,isLive,spindleHandwheelPoints,machineDialAngle} from "./manual-machining.mjs?v=20261203-five-axis";
 import {ownerMechanismPoseOverrides} from "./cad-world-motion.mjs?v=20261124";
 import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
@@ -1986,11 +1986,11 @@ export class ExplorerRenderer{
     }else{
      draw("cube",x+.43,.88,z,.32,.96,.47,body);
      draw("cube",x+.04,1.64,z,.78,.22,.45,body);
-     const [sx,,sz]=pose.stock;
+     const [sx,sy,sz]=pose.stock,A=(machine?.aAngle??0)*Math.PI/180,C=(machine?.cAngle??0)*Math.PI/180,rotary=mul(rotX(A),rotateY(C));
      draw("cube",ox,.88,sz,.72,.055,.42,dark);
      draw("cube",sx,.935,sz,.60,.065,.40,metal);
      for(const dx of [-.20,0,.20])draw("cube",sx+dx,1.001,sz,.007,.003,.38,dark);
-     for(const dz of [-1,1].map(sign=>sign*((machine?.stockSize??120)*.0005+.025)))draw("cube",sx,1.00,sz+dz,.20,.03,.025,machine?.clamped?metal:dark);
+     const h=(machine?.stockSize??120)/2;const tablePoint=stockPoint(kind,pose,[0,0,-h-8],0,machine?.aAngle,machine?.cAngle);solid("cylinder",tablePoint,[.25,.025,.25],metal,rotary,true);for(const side of [-1,1]){const p=stockPoint(kind,pose,[0,side*(h+15),-h+5],0,machine?.aAngle,machine?.cAngle);solid("cube",p,[.20,.025,.025],machine?.clamped?metal:dark,rotary,true);}
      const a=(machine?.angle??0)*Math.PI/180,r=mul(rz(a),rotateY(phase.tool)),len=machine?.tool==="face"?.003:machine?.tool==="mill"?.025:.06,d=(machine?.diameter??20)*.001;
      const center=[tx-Math.sin(a)*len/2,ty+Math.cos(a)*len/2,tz];
      solid("cylinder",center,[d,len,d],metal,r,true);
@@ -2015,7 +2015,7 @@ export class ExplorerRenderer{
      this.drawMesh(labelCache.get(label),mul(vp,mul(translate(c.x-.106,panelY,c.z),rotateY(-Math.PI/2))),[1,1,1],1,1);
     }
     if(machine?.preview){const q=machine.preview,base=[(q.min[0]+q.max[0])/2,(q.min[1]+q.max[1])/2,q.min[2]],grip=machine.inspectionGrip?.point;
-     let point=stockPoint(kind,pose,base,phase.stock),rotation=kind==="lathe"?mul(rz(phase.stock),rotateY(-Math.PI/2)):I;
+     let point=stockPoint(kind,pose,base,phase.stock,machine.aAngle,machine.cAngle),rotation=kind==="lathe"?mul(rz(phase.stock),rotateY(-Math.PI/2)):mul(rotX((machine.aAngle??0)*Math.PI/180),rotateY((machine.cAngle??0)*Math.PI/180));
      if(grip){rotation=grip.rotation??rotateY(grip.yaw??0);point=[grip.x-rotation[4]*q.height/2,grip.y-rotation[5]*q.height/2,grip.z-rotation[6]*q.height/2];}
      machineParts.push({q,point,rotation});
      const labels=this.workshopInspectionLabels??=new Map();
@@ -2030,11 +2030,11 @@ export class ExplorerRenderer{
      else{beam(c,d,.012,.007,silver);beam(a,c,.009,.009,silver);beam(b,d,.009,.009,silver);if(type==="caliper"){const center=c.map((v,i)=>(v+d[i])/2);solid("cube",center,[.030,.018,.014],black,I,true);}else{const mid=c.map((v,i)=>(v+d[i])/2);solid("cube",mid,[.025,.022,.018],black,I,true);}}
     };
     for(const type of GAUGES){const r=rackPoint(station,type);draw("cube",r.x,r.y-.055,r.z,.11,.025,.10,dark);draw("cube",r.x,r.y-.025,r.z,.05,.025,.055,[.32,.65,.68]);}
-    if(machine?.gauge&&!machine.running){const g=machine.gauge,[a,b]=g.contacts.map(p=>stockPoint(kind,pose,p,phase.stock)),offset=g.axis===2?(kind==="lathe"?[-.065,0,0]:[.065,0,0]):[0,.065,0];gaugeDraw(g.kind,a,b,offset);for(const p of [a,b])solid("sphere",p,[.008,.008,.008],[.25,.95,.95],I,true);}
+    if(machine?.gauge&&!machine.running){const g=machine.gauge,[a,b]=g.contacts.map(p=>stockPoint(kind,pose,p,phase.stock,machine.aAngle,machine.cAngle)),offset=g.axis===2?(kind==="lathe"?[-.065,0,0]:[.065,0,0]):[0,.065,0];gaugeDraw(g.kind,a,b,offset);for(const p of [a,b])solid("sphere",p,[.008,.008,.008],[.25,.95,.95],I,true);}
 
     const event=machine?.cutEvent;
     if(!event)chips.delete(kind);
-    else if(chips.get(kind)?.id!==event.id){const point=kind==="lathe"&&isTurning(machine.tool)?pose.tip:stockPoint(kind,pose,event.point,phase.stock);chips.set(kind,{id:event.id,event,point,at:now});}
+    else if(chips.get(kind)?.id!==event.id){const point=kind==="lathe"&&isTurning(machine.tool)?pose.tip:stockPoint(kind,pose,event.point,phase.stock,machine.aAngle,machine.cAngle);chips.set(kind,{id:event.id,event,point,at:now});}
     const batch=chips.get(kind);if(batch)for(const c of chipParticles(batch.event,batch.point,(now-batch.at)*.001))solid("cube",[c.x,c.y,c.z],[c.size,c.size*.6,c.size*2.8],gold,rz(c.angle),true);
    }
    const activeBench=assembly?.showDatums?assembly:m,labelBench=activeBench?.station??b,j=activeBench?.jointFor?.(activeBench.selected),oldLabel=this.assemblyJointLabel;if(j&&activeBench.showDatums){const a=activeBench.parts.find(p=>p.id===j.a),lines=j.type==="gear"?["GEAR "+j.teethA+":"+j.teethB,"R "+j.ratio.toFixed(3)]:["HOLE "+j.hole.diameter.toFixed(3),"SHAFT "+j.shaft.diameter.toFixed(3),"GAP "+j.fit.clearance.toFixed(3),"DEPTH "+(j.type==="screw"?screwDepth(j,j.value):j.type==="slider"?j.value:j.depth).toFixed(3)],key=lines.join("|");if(oldLabel?.key!==key){oldLabel?.mesh.destroy();const label=builder();lines.forEach((line,i)=>holoLetters(label,line,0,.054-i*.025,.006,{size:.0037,color:[.68,.95,1]}));this.assemblyJointLabel={key,mesh:new Mesh(this.gl,label)};}if(a){const p=[labelBench.x-.23,labelBench.top+.32,labelBench.z+a.z+.16];this.drawMesh(this.assemblyJointLabel.mesh,mul(vp,mul(translate(...p),rotateY(-Math.PI/2))),[1,1,1],1,1);}}else if(oldLabel){oldLabel.mesh.destroy();this.assemblyJointLabel=null;}
