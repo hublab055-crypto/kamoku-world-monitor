@@ -4,6 +4,20 @@ import {packCadMesh,MAX_CAD_FACES} from "./cad-mesh-geometry.mjs";
 // Uniform or locally refined rectilinear grid; solid interior represented by vertical half-open runs.
 // No dense N^3 allocation. CAD coordinates in mm, X lathe axis, Z up.
 export const MACHINES=Object.freeze({lathe:{x:3.05,z:-1.35,width:1.45,depth:1.35},mill:{x:3.05,z:.30,width:1.45,depth:1.35}});
+export const TURN_TOOLS=Object.freeze(["turn","chamfer","fillet","sphere"]);
+export const LIVE_TOOLS=Object.freeze(["live-mill","live-face","live-drill"]);
+export const TOOL_NAMES=Object.freeze({turn:"外径バイト",chamfer:"面取りバイト",fillet:"Rフィレットバイト",sphere:"球面バイト",mill:"エンドミル",face:"正面フライス",drill:"ドリル",tap:"タップ（近似）","live-mill":"複合・エンドミル","live-face":"複合・正面フライス","live-drill":"複合・垂直ドリル"});
+export const toolsFor=kind=>kind==="lathe"?[...TURN_TOOLS,"drill","tap",...LIVE_TOOLS]:["mill","face","drill","tap"];
+export const isTurning=tool=>TURN_TOOLS.includes(tool);
+export const isLive=tool=>LIVE_TOOLS.includes(tool);
+export const normalizeC=deg=>((deg%360)+360)%360;
+export function profileRadius(tool,radial,offset,radius){
+ const d=Math.abs(offset),r=Math.max(.001,radius);
+ if(tool==="chamfer")return radial+d;
+ if(tool==="fillet")return radial+r-Math.sqrt(Math.max(0,r*r-d*d));
+ if(tool==="sphere")return Math.max(0,radial-r+Math.sqrt(Math.max(0,r*r-d*d)));
+ return radial;
+}
 export const PITCH=.5,N=240,SIZE=N*PITCH;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const STOCK_PITCHES=Object.freeze([.5,.1,.05]);
@@ -32,12 +46,15 @@ function interval(lo,hi,slope,offset,min,max){
  let a=(min-offset)/slope,b=(max-offset)/slope;if(a>b)[a,b]=[b,a];lo=Math.max(lo,a);hi=Math.min(hi,b);return lo<=hi?[lo,hi]:null;
 }
 export class ManualMachine{
- constructor(kind,pitch=PITCH){if(!MACHINES[kind])throw Error("machine");this.kind=kind;this.columns=[];this.clamped=false;this.running=false;this.tool=kind==="lathe"?"turn":"mill";this.position=this.kind==="lathe"?[0,-65,0]:[0,0,65];this.angle=0;this.diameter=20;this.pitch=10;this.feed=5;this.revision=0;this.grid=stockGrid(pitch);this.load();}
- load(mode=this.grid.mode){if(this.running||this.inspectionGrip||!Object.hasOwn(STOCK_MODES,String(mode)))return false;this.empty=false;this.grid=stockGrid(mode);this.precision=this.grid.analytic?new MicronStock(this.kind):null;this.vrFeed=10;this.feedRemainder=[0,0,0];if(this.precision){this.tool=this.kind==="lathe"?"turn":"mill";this.angle=0;}const {size:SIZE,n:N,center,low,high,idx,width}=this.grid,FULL=Object.freeze([0,N]);this.columns=this.precision?[]:new Array(N*N);this.volumeCells=0;this.volumeMM=0;if(!this.precision)for(let y=0;y<N;y++){const r=Math.sqrt(Math.max(0,(SIZE/2)**2-center(y)**2));const row=this.kind==="mill"?FULL:[low(-r),high(r)];for(let x=0;x<N;x++){this.columns[idx(x,y)]=row;this.volumeCells+=length(row);this.volumeMM+=width(x)*width(y)*this.runLength(row);}}
-  this.initialVolumeCells=this.volumeCells;this.initialVolume=this.volume();this.clamped=false;this.cutEvent=null;this.inspectionGrip=null;this.position=this.kind==="lathe"?[0,-(SIZE/2+5),0]:[0,0,SIZE/2+5];this.revision++;return true;}
+ constructor(kind,pitch=PITCH){if(!MACHINES[kind])throw Error("machine");this.kind=kind;this.columns=[];this.clamped=false;this.running=false;this.tool=kind==="lathe"?"turn":"mill";this.position=this.kind==="lathe"?[0,-65,0]:[0,0,65];this.angle=0;this.diameter=20;this.profileSize=5;this.rpm=180;this.cAngle=0;this.visualStockPhase=0;this.pitch=10;this.feed=5;this.revision=0;this.grid=stockGrid(pitch);this.load();}
+ load(mode=this.grid.mode){if(this.running||this.inspectionGrip||!Object.hasOwn(STOCK_MODES,String(mode)))return false;this.empty=false;this.cAngle=0;this.visualStockPhase=0;this.grid=stockGrid(mode);if(isLive(this.tool))this.position=[0,0,this.grid.size/2+5];this.precision=this.grid.analytic?new MicronStock(this.kind):null;this.vrFeed=10;this.feedRemainder=[0,0,0];if(this.precision){this.tool=this.kind==="lathe"?"turn":"mill";this.angle=0;this.rpm=180;}const {size:SIZE,n:N,center,low,high,idx,width}=this.grid,FULL=Object.freeze([0,N]);this.columns=this.precision?[]:new Array(N*N);this.volumeCells=0;this.volumeMM=0;if(!this.precision)for(let y=0;y<N;y++){const r=Math.sqrt(Math.max(0,(SIZE/2)**2-center(y)**2));const row=this.kind==="mill"?FULL:[low(-r),high(r)];for(let x=0;x<N;x++){this.columns[idx(x,y)]=row;this.volumeCells+=length(row);this.volumeMM+=width(x)*width(y)*this.runLength(row);}}
+  this.initialVolumeCells=this.volumeCells;this.initialVolume=this.volume();this.clamped=false;this.cutEvent=null;this.inspectionGrip=null;this.position=this.kind==="lathe"&&!isLive(this.tool)?[0,-(SIZE/2+5),0]:[0,0,SIZE/2+5];this.revision++;return true;}
  clampStock(){if(this.running||this.inspectionGrip||this.empty)return false;this.clamped=!this.clamped;return true;}
- start(){if(!this.clamped||!this.count()||this.precision&&(this.angle!==0||this.tool!==(this.kind==="lathe"?"turn":"mill")))return false;this.running=true;return true;}
- stop(){this.running=false;}
+ start(){if(!this.clamped||!this.count()||this.kind==="lathe"&&(isTurning(this.tool)?this.rpm<=0:isLive(this.tool)&&this.rpm!==0)||this.precision&&(this.angle!==0||this.tool!==(this.kind==="lathe"?"turn":"mill")))return false;this.running=true;return true;}
+ stop(){if(this.kind==="lathe"&&isTurning(this.tool)&&this.running)this.cAngle=normalizeC((this.visualStockPhase??0)*180/Math.PI);this.running=false;}
+ setRPM(value){if(this.kind!=="lathe"||!Number.isFinite(value)||value<0||value>3000||!isTurning(this.tool)&&value!==0)return false;if(value===0&&isTurning(this.tool))this.stop();this.rpm=value;return true;}
+ setCAngle(value){if(this.kind!=="lathe"||this.running||this.rpm!==0||(!isLive(this.tool)&&!isTurning(this.tool))||!Number.isFinite(value))return false;this.cAngle=normalizeC(value);this.visualStockPhase=this.cAngle*Math.PI/180;return true;}
+ setProfileSize(value){if(this.running||!Number.isFinite(value)||value<.05||value>40)return false;this.profileSize=value;return true;}
  count(){if(this.empty)return 0;return this.precision?this.precision.count:this.volumeCells;}
  runLength(runs){let v=0;for(let i=0;i<runs.length;i+=2)v+=this.grid.edge(runs[i+1])-this.grid.edge(runs[i]);return v;}
  volume(){if(this.empty)return 0;if(this.precision)return this.precision.volume();return this.grid.local?Math.max(0,this.volumeMM):this.volumeCells*this.grid.pitch**3;}
@@ -49,27 +66,46 @@ export class ManualMachine{
   if(this.kind==="mill"){if(iy<0||iy>=N)return null;const r=this.columns[idx(ix,iy)];return {thickness:this.runLength(r),top:r.length?edge(r[r.length-1]):null};}
   let lo=N,hi=0;for(let j=0;j<N;j++){const r=this.columns[idx(ix,j)];if(r.length){lo=Math.min(lo,j);hi=Math.max(hi,j+1);}}return {diameter:hi>lo?edge(hi)-edge(lo):0};
  }
- setTool(tool){if(this.running||this.precision&&tool!==(this.kind==="lathe"?"turn":"mill")||!(this.kind==="lathe"?["turn","drill","tap"]:["mill","drill","tap"]).includes(tool))return false;this.tool=tool;return true;}
- setAngle(deg){if(this.running||this.precision&&deg!==0||!Number.isFinite(deg))return false;this.angle=clamp(deg,-90,90);return true;}
+ setTool(tool){if(this.running||this.precision&&tool!==(this.kind==="lathe"?"turn":"mill")||!toolsFor(this.kind).includes(tool))return false;const wasLive=isLive(this.tool),live=isLive(tool);if(this.kind==="lathe"&&this.tool!==tool){if(live){this.rpm=0;this.angle=0;}else if(isTurning(tool)&&!isTurning(this.tool)){this.rpm=180;this.angle=0;}else if(!isTurning(tool)){this.rpm=0;this.cAngle=0;this.visualStockPhase=0;}if(live!==wasLive){const s=this.stockSize/2+5;this.position=live?[0,0,s]:[0,-s,0];}}this.tool=tool;return true;}
+ setAngle(deg){if(this.running||(this.precision||isLive(this.tool))&&deg!==0||!Number.isFinite(deg))return false;this.angle=clamp(deg,-90,90);return true;}
  remove(x,y,a,b){const {center,idx,width}=this.grid;const i=idx(x,y),before=this.columns[i],after=subtract(before,a,b);if(before===after)return 0;const n=length(before)-length(after);this.columns[i]=after;this.volumeCells-=n;if(this.grid.local)this.volumeMM-=(this.runLength(before)-this.runLength(after))*width(x)*width(y);if(n){for(let j=0;j<before.length;j+=2){const l=Math.max(a,before[j]),h=Math.min(b,before[j+1]);if(l<h){this.lastCutPoint=[center(x),center(y),center(Math.floor((l+h-1)/2))];break;}}}return n;}
  move(axis,delta){const {pitch:PITCH}=this.grid;if(this.inspectionGrip||!Number.isInteger(axis)||axis<0||axis>2||!Number.isFinite(delta)||Math.abs(delta)>240)return false;const a=[...this.position],b=[...a];const raw=clamp(a[axis]+delta+(this.precision?this.feedRemainder[axis]:0),-100,100);b[axis]=this.precision?Math.round(raw*1000)/1000:raw;if(this.precision)this.feedRemainder[axis]=raw-b[axis];if(a[axis]===b[axis])return true;
-  if(this.running&&this.clamped){const before=this.volume();let changed=0;if(this.precision){changed=this.precision.sweep(a,b,axis,this.diameter);if(changed)this.lastCutPoint=[...b];}else if(PITCH<.5&&(this.tool==="turn"||this.kind==="mill"&&this.tool!=="tap"&&Math.abs(this.angle)<1e-10)){changed=this.cutSweep(a,b,axis);}else{const steps=Math.max(1,Math.ceil(Math.abs(b[axis]-a[axis])/(PITCH/2)));for(let s=1;s<=steps;s++){const q=a.map((v,i)=>v+(b[i]-v)*s/steps);changed+=this.cut(q);}}if(changed){this.revision++;this.cutEvent={id:this.revision,point:[...this.lastCutPoint],removed:Math.max(0,before-this.volume())};}}
+  if(this.running&&this.clamped){const before=this.volume();let changed=0;if(this.precision){changed=this.precision.sweep(a,b,axis,this.diameter);if(changed)this.lastCutPoint=[...b];}else if(isLive(this.tool)){changed=this.cutLiveSweep(a,b);}else if(isTurning(this.tool)&&this.tool!=="turn"){changed=this.cutProfileSweep(a,b);}else if(PITCH<.5&&(this.tool==="turn"||this.kind==="mill"&&this.tool!=="tap"&&Math.abs(this.angle)<1e-10)){changed=this.cutSweep(a,b,axis);}else{const steps=Math.max(1,Math.ceil(Math.abs(b[axis]-a[axis])/(PITCH/2)));for(let s=1;s<=steps;s++){const q=a.map((v,i)=>v+(b[i]-v)*s/steps);changed+=this.cut(q);}}if(changed){this.revision++;this.cutEvent={id:this.revision,point:[...this.lastCutPoint],removed:Math.max(0,before-this.volume())};}}
   this.position=b;return true;
+ }
+ // Form tools use a radial envelope at each axial sample. Width is limited by cutter size.
+ cutProfileSweep(a,b){
+  const {n:N,center,low,high}=this.grid,r=Math.min(this.profileSize,this.diameter/2);
+  const xmin=Math.min(a[0],b[0]),xmax=Math.max(a[0],b[0]);
+  const radial=Math.hypot(clamp(0,Math.min(a[1],b[1]),Math.max(a[1],b[1])),clamp(0,Math.min(a[2],b[2]),Math.max(a[2],b[2])));
+  let n=0;for(let x=low(xmin-r);x<high(xmax+r);x++){const X=center(x),near=Math.abs(X-clamp(X,xmin,xmax)),far=Math.min(r,Math.max(Math.abs(X-xmin),Math.abs(X-xmax))),d=this.tool==="sphere"?far:near;
+   const target=profileRadius(this.tool,radial,d,this.profileSize),target2=target*target;
+   for(let y=0;y<N;y++){const z2=target2-center(y)**2;if(z2<=0)n+=this.remove(x,y,0,N);else{const z=Math.sqrt(z2);n+=this.remove(x,y,0,low(-z));n+=this.remove(x,y,high(z),N);}}
+  }return n;
+ }
+ // A vertical cutter sweeps in the table frame; stock remains in chuck-local coordinates.
+ // C is locked during feed. Transform the cutter inequalities back into stock Y/Z.
+ cutLiveSweep(a,b){
+  const {n:N,center,low,high,pitch}=this.grid,r=this.diameter/2,depth=this.tool==="live-face"?3:this.tool==="live-drill"?60:25;
+  const phi=this.cAngle*Math.PI/180,c=Math.cos(phi),s=Math.sin(phi),xmin=Math.min(a[0],b[0]),xmax=Math.max(a[0],b[0]),ymin=Math.min(a[1],b[1]),ymax=Math.max(a[1],b[1]),zmin=Math.min(a[2],b[2])-pitch/2,zmax=Math.max(a[2],b[2])+depth;
+  let n=0;for(let x=low(xmin-r);x<high(xmax+r);x++){const X=center(x),dx=X-clamp(X,xmin,xmax),rr=Math.sqrt(Math.max(0,r*r-dx*dx));
+   for(let y=0;y<N;y++){const Y=center(y);let span=interval(-Infinity,Infinity,-s,Y*c,ymin-rr,ymax+rr);if(!span)continue;span=interval(...span,c,Y*s,zmin,zmax);if(span)n+=this.remove(x,y,low(span[0]),high(span[1]));}
+  }return n;
  }
  // Continuous swept volume for ordinary turning and vertical mill/drill feeds.
  cutSweep(a,b,axis){const {n:N,pitch,center,low,high}=this.grid,r=this.diameter/2;let n=0;
   if(this.tool==="turn"){const q=[...b];if(axis!==0)q[axis]=clamp(0,Math.min(a[axis],b[axis]),Math.max(a[axis],b[axis]));const target2=q[1]**2+q[2]**2;for(let y=0;y<N;y++){const z2=target2-center(y)**2,l=z2>0?low(-Math.sqrt(z2)):N,h=z2>0?high(Math.sqrt(z2)):N;for(let x=low(Math.min(a[0],b[0])-r);x<high(Math.max(a[0],b[0])+r);x++){n+=this.remove(x,y,0,l);n+=this.remove(x,y,h,N);}}return n;}
-  const depth=this.tool==="mill"?25:60,tip=pitch/2,l=low(Math.min(a[2],b[2])-tip),h=high(Math.max(a[2],b[2])+depth);if(l>=h)return 0;
+  const depth=this.tool==="face"?3:this.tool==="mill"?25:60,tip=pitch/2,l=low(Math.min(a[2],b[2])-tip),h=high(Math.max(a[2],b[2])+depth);if(l>=h)return 0;
   for(let y=low(Math.min(a[1],b[1])-r);y<high(Math.max(a[1],b[1])+r);y++){const Y=center(y),dy=Y-clamp(Y,Math.min(a[1],b[1]),Math.max(a[1],b[1]));for(let x=low(Math.min(a[0],b[0])-r);x<high(Math.max(a[0],b[0])+r);x++){const X=center(x),dx=X-clamp(X,Math.min(a[0],b[0]),Math.max(a[0],b[0]));if(dx*dx+dy*dy<=r*r+1e-10)n+=this.remove(x,y,l,h);}}return n;
  }
- cut(q){const {n:N,idx,pitch:PITCH,center,low,high}=this.grid;let n=0;const a=this.angle*Math.PI/180,dx=this.kind==="lathe"?-Math.cos(a):Math.sin(a),dz=this.kind==="lathe"?Math.sin(a):-Math.cos(a),r=this.diameter/2;
+ cut(q){if(isLive(this.tool))return this.cutLiveSweep(q,q);if(isTurning(this.tool)&&this.tool!=="turn")return this.cutProfileSweep(q,q);const {n:N,idx,pitch:PITCH,center,low,high}=this.grid;let n=0;const a=this.angle*Math.PI/180,dx=this.kind==="lathe"?-Math.cos(a):Math.sin(a),dz=this.kind==="lathe"?Math.sin(a):-Math.cos(a),r=this.diameter/2;
   if(this.tool==="turn"){
    const target=Math.hypot(q[1],q[2]),target2=target*target;
    for(let x=low(q[0]-r);x<high(q[0]+r);x++)for(let y=0;y<N;y++){const z2=target2-center(y)**2;
     if(z2<=0)n+=this.remove(x,y,0,N);else{const z=Math.sqrt(z2);n+=this.remove(x,y,0,low(-z));n+=this.remove(x,y,high(z),N);}}
    return n;
   }
-  const depth=this.tool==="mill"?25:60,tip=PITCH/2;
+  const depth=this.tool==="face"?3:this.tool==="mill"?25:60,tip=PITCH/2;
   const x0=q[0]-depth*dx,x1=q[0]+tip*dx,rx=r*Math.abs(dz);
   for(let y=low(q[1]-r);y<high(q[1]+r);y++){
    const Y=center(y)-q[1],rr=Math.sqrt(Math.max(0,r*r-Y*Y));
@@ -122,3 +158,8 @@ export function nearMachine(interior,kind){const m=MACHINES[kind];return !!m&&!!
 export function handwheelPoints(kind){const m=MACHINES[kind];return [0,1,2].map((axis)=>({axis,x:m.x-.78,y:.95,z:m.z+(axis-1)*.32}));}
 export function wheelAngle(point,center){return Math.atan2(point.y-center.y,point.z-center.z);}
 export function wheelDelta(a,b){return Math.atan2(Math.sin(b-a),Math.cos(b-a));}
+
+// Extra physical handwheels remain separate from existing XYZ HUD controls.
+export function spindleHandwheelPoints(kind){const m=MACHINES[kind];return kind==="lathe"?[{axis:3,id:"C",x:m.x-.78,y:1.47,z:m.z-.32},{axis:4,id:"RPM",x:m.x-.78,y:1.47,z:m.z+.32}]:[];}
+export function machineDialAngle(machine,axis){if(axis===3)return (machine?.cAngle??0)*Math.PI/180;if(axis===4)return (machine?.rpm??0)*2*Math.PI/3000;return (machine?.position[axis]??0)*Math.PI/5;}
+export function moveMachineDial(machine,axis,radians){if(axis===3)return machine.setCAngle(machine.cAngle+radians*180/Math.PI);if(axis===4)return machine.setRPM(clamp(machine.rpm+radians*3000/(2*Math.PI),0,3000));return machine.move(axis,radians*machine.vrFeed/(2*Math.PI));}
