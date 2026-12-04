@@ -1443,3 +1443,13 @@ body.immersive{overflow:hidden}
 .avatar-daily-buttons button{min-height:35px;padding:5px;border-radius:5px;border:1px solid #58a6ba;background:#174657;color:#f3ffff;font:12px system-ui;cursor:pointer}
 .avatar-daily-buttons button[aria-pressed="true"]{background:#23745b;border-color:#b0faec}
 .avatar-daily-menu>small{display:block;color:#9fcad2;font-size:10px;line-height:1.4}
+
+/* Mobile game surface: real editable text only; no iOS selection of HUD or hidden text. */
+.canvas-wrap,.canvas-wrap *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}
+.canvas-wrap input:not([type]),.canvas-wrap input[type=text],.canvas-wrap input[type=number],.canvas-wrap input[type=search],.canvas-wrap textarea,.canvas-wrap [contenteditable=true]{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}
+.canvas-wrap [hidden]{display:none!important}
+#space-flight .flight-look-caption{display:none!important}
+#space-flight:not(.ship-piloting) .flight-touch-pad,#space-flight:not(.ship-piloting) .flight-look-pad{bottom:max(calc(125px + env(safe-area-inset-bottom,0px)),calc(var(--ue-workshop-dock-height,0px) + 10px))!important}
+#space-flight:not(.ship-piloting) .flight-touch-ring,#space-flight:not(.ship-piloting) .flight-look-ring{position:absolute;top:0;left:50%;transform:translateX(-50%)}
+#space-flight:not(.ship-piloting) .flight-touch-caption{position:absolute;bottom:0;white-space:nowrap}
+@media(pointer:coarse){.canvas-wrap:has([data-workshop-dock]:not([hidden])) .mobile-action-buttons{bottom:calc(var(--ue-workshop-dock-height,0px) + 118px);}}
