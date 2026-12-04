@@ -412,7 +412,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
      "🧭 航路：目的地 "+(bodyById(current?.destinationId)?.name||"未設定")+"／進捗 "+Math.round((current?.progress||0)*100)+"%";
    });panel.append(button);
   }
-  if(!people.length&&!stations.length)label.textContent="通路を歩いて乗員に近づいてください";
+  if(!people.length&&!stations.length)label.textContent="";
  }
  // Pointer-held buttons and keyboard are two input paths for the same collision-aware navigation.
  for(const button of root.querySelectorAll("[data-flight-move]")){
