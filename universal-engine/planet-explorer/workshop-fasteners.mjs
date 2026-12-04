@@ -1,8 +1,8 @@
-import {stockGrid} from "./manual-machining.mjs";
-import {decodeStock} from "./workshop-parts.mjs";
-import {boreFeature} from "./workshop-joints.mjs";
+import {stockGrid} from "./manual-machining.mjs?v=20261205-fasteners";
+import {decodeStock} from "./workshop-parts.mjs?v=20261205-fasteners";
+import {boreFeature} from "./workshop-joints.mjs?v=20261205-fasteners";
 import {packCadMesh} from "./cad-mesh-geometry.mjs";
-import {threadSpec,threadFitsStock} from "./workshop-threads.mjs";
+import {threadSpec,threadFitsStock} from "./workshop-threads.mjs?v=20261205-fasteners";
 export function fastenerPlan(base,plate,diameter,length,style="bolt"){
  const spec=threadSpec(diameter);
  if(!spec||!["bolt","screw"].includes(style)||!Number.isFinite(length)||length<=0||length>300)throw Error("ねじ規格・首下長さを確認");
