@@ -57,3 +57,17 @@ test("direct exchange preserves old stock and rolls back on persistence failure"
  assert.equal(exchangeMountedWorkpiece(m,item,inv,()=>{throw Error("disk full");}).ok,false);assert.equal(m.previewPart().cadMesh,oldMesh);assert.ok(m.clamped);assert.equal(inv.items[0].id,item.id);
  const r=exchangeMountedWorkpiece(m,item,inv,()=>{});assert.ok(r.ok);assert.equal(m.previewPart().cadMesh,incomingMesh);assert.equal(m.clamped,false);assert.equal(inv.items.length,1);assert.equal(inv.items[0].name,"old");const restored=new ManualMachine("lathe");restored.clearStock();assert.ok(restored.mountStock(inv.items[0].stock).ok);assert.equal(restored.previewPart().cadMesh,oldMesh);
 });
+
+test("compound spindle starts are mutually exclusive and stops target the correct spindle",()=>{
+ const m=new ManualMachine("lathe");assert.equal(m.startSpindle("mill"),false);m.clampStock();
+ assert.ok(m.startSpindle("lathe"));assert.equal(m.canStartSpindle("mill"),false);assert.equal(m.startSpindle("mill"),false);assert.equal(m.stopSpindle("mill"),false);assert.ok(m.stopSpindle("lathe"));
+ assert.ok(m.startSpindle("mill"));assert.equal(m.rpm,0);assert.ok(m.canStopSpindle("mill"));assert.equal(m.startSpindle("lathe"),false);assert.equal(m.stopSpindle("lathe"),false);assert.ok(m.stopSpindle("mill"));assert.ok(m.startSpindle("lathe"));
+});
+test("zero cut is blue contact without material loss; feed into stock removes material",()=>{
+ const m=new ManualMachine("mill");m.clampStock();m.start();const initial=m.volume(),rev=m.revision;
+ m.move(2,-2);assert.equal(m.cutEvent,null);m.move(2,-3);assert.equal(m.volume(),initial);assert.equal(m.revision,rev);assert.equal(m.cutEvent.zeroCut,true);assert.equal(m.cutEvent.removed,0);const id=m.cutEvent.id;
+ m.move(2,-1);assert.ok(m.volume()<initial);assert.equal(m.cutEvent.zeroCut,false);assert.ok(m.cutEvent.removed>0);assert.ok(m.cutEvent.id>id);
+});
+test("turning zero contact preserves stock and subsequent radial feed cuts",()=>{
+ const m=new ManualMachine("lathe");m.clampStock();m.start();const initial=m.volume();m.move(1,5);assert.equal(m.volume(),initial);assert.equal(m.cutEvent.zeroCut,true);m.move(1,1);assert.ok(m.volume()<initial);assert.equal(m.cutEvent.zeroCut,false);
+});
