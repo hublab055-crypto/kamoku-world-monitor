@@ -29,7 +29,7 @@ test("zero RPM prevents turning; C angle wraps; face mill and drill diameter aff
 });
 
 import {WorkshopParts} from "./workshop-parts.mjs";
-import {nextItem,selectedItem,canLocalAction,canLocalDial,cycleTool,takeStoredWorkpiece,storeMountedWorkpiece,zoomWorkpiecePose,exchangeMountedWorkpiece} from "./workshop-local-controls.mjs";
+import {nextItem,selectedItem,canLocalAction,canLocalDial,cycleTool,takeStoredWorkpiece,storeMountedWorkpiece,detachMountedWorkpiece,selectableTools,zoomWorkpiecePose,exchangeMountedWorkpiece} from "./workshop-local-controls.mjs";
 test("local inventory stores and remounts the same machined geometry",()=>{
  const m=new ManualMachine("lathe"),inv=new WorkshopParts();m.clampStock();m.start();m.move(1,25);m.stop();m.clampStock();const n=m.count(),before=m.previewPart().cadMesh;
  const stored=storeMountedWorkpiece(m,"shaft",(s,name)=>inv.add(s,name));assert.ok(stored.ok);assert.equal(m.count(),0);assert.equal(nextItem(inv.items,null).name,"shaft");
@@ -70,4 +70,16 @@ test("zero cut is blue contact without material loss; feed into stock removes ma
 });
 test("turning zero contact preserves stock and subsequent radial feed cuts",()=>{
  const m=new ManualMachine("lathe");m.clampStock();m.start();const initial=m.volume();m.move(1,5);assert.equal(m.volume(),initial);assert.equal(m.cutEvent.zeroCut,true);m.move(1,1);assert.ok(m.volume()<initial);assert.equal(m.cutEvent.zeroCut,false);
+});
+
+test("explicit remove unlocks stopped stock, stores its shape and restores clamp if storage fails",()=>{
+ const m=new ManualMachine("lathe"),inv=new WorkshopParts(),volume=m.volume();m.clampStock();
+ assert.ok(canLocalAction(m,"store"));assert.equal(detachMountedWorkpiece(m,"part",()=>{throw Error("disk full");}).ok,false);assert.ok(m.clamped);assert.equal(m.volume(),volume);
+ assert.ok(m.start());assert.equal(detachMountedWorkpiece(m,"part",(s,n)=>inv.add(s,n)).ok,false);m.stop();
+ const r=detachMountedWorkpiece(m,"part",(s,n)=>inv.add(s,n));assert.ok(r.ok);assert.ok(m.empty);assert.equal(m.clamped,false);assert.equal(inv.items.length,1);
+ assert.ok(m.mountStock(r.item.stock).ok);assert.equal(m.volume(),volume);
+});
+test("tool picker supports direct selection and restricts analytic tools",()=>{
+ const m=new ManualMachine("lathe");assert.ok(selectableTools(m).includes("live-drill"));assert.ok(m.setTool("live-drill"));assert.equal(m.tool,"live-drill");
+ const fine=new ManualMachine("lathe","micron");assert.deepEqual(selectableTools(fine),["turn"]);
 });
