@@ -1,5 +1,5 @@
 import {encodeStock} from "./workshop-parts.mjs?v=20261202-transfer";
-import {toolsFor,isTurning,isLive,ManualMachine,canMachineAxis} from "./manual-machining.mjs?v=20261204-compact";
+import {toolsFor,isTurning,isLive,ManualMachine,canMachineAxis} from "./manual-machining.mjs?v=20261204-spindles";
 export const LOCAL_BUTTONS=Object.freeze(["clamp","unclamp","start","stop","tool","angle","load","store","inv-next","mount","preview","zoom"]);
 export function nextItem(items,id){if(!items.length)return null;const index=items.findIndex(i=>i.id===id);return items[(index+1)%items.length];}
 export function selectedItem(items,id){return items.find(i=>i.id===id)??null;}
@@ -9,6 +9,10 @@ export function canLocalAction(m,id,item){if(!m||m.inspectionGrip)return false;s
  case "unclamp":return !m.running&&m.clamped;
  case "start":return !m.running&&m.clamped&&m.count()>0&&(!isTurning(m.tool)||m.rpm>0)&&(!isLive(m.tool)||m.rpm===0);
  case "stop":return m.running;
+ case "lathe-start":return m.canStartSpindle("lathe");
+ case "lathe-stop":return m.canStopSpindle("lathe");
+ case "mill-start":return m.canStartSpindle("mill");
+ case "mill-stop":return m.canStopSpindle("mill");
  case "tool":case "angle":case "load":return !m.running;
  case "store":case "preview":return !m.running&&!m.clamped&&m.count()>0;
  case "mount":return !m.running&&!!item;
