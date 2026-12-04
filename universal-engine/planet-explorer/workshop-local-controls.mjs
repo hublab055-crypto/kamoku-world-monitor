@@ -1,5 +1,5 @@
-import {encodeStock} from "./workshop-parts.mjs?v=20261202-transfer";
-import {toolsFor,isTurning,isLive,ManualMachine,canMachineAxis} from "./manual-machining.mjs?v=20261204-touch-tools";
+import {encodeStock} from "./workshop-parts.mjs?v=20261205-fasteners";
+import {toolsFor,isTurning,isLive,ManualMachine,canMachineAxis} from "./manual-machining.mjs?v=20261205-fasteners";
 export const LOCAL_BUTTONS=Object.freeze(["clamp","unclamp","start","stop","tool","angle","load","store","inv-next","mount","preview","zoom"]);
 export function nextItem(items,id){if(!items.length)return null;const index=items.findIndex(i=>i.id===id);return items[(index+1)%items.length];}
 export function selectedItem(items,id){return items.find(i=>i.id===id)??null;}

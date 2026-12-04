@@ -4,7 +4,7 @@ const MAX_PARTS=16,MAX_BYTES=1800000;
 const copy=v=>JSON.parse(JSON.stringify(v));
 export function encodeStock(m){
  if(!m.count())throw Error("ワークがありません");
- const data={version:1,kind:m.kind,mode:m.stockMode,initialVolume:m.initialVolume};
+ const data={version:1,kind:m.kind,mode:m.stockMode,initialVolume:m.initialVolume,...(m.threadedHole?{threadedHole:{...m.threadedHole}}:{})};
  if(m.precision){data.precision=m.kind==="lathe"?{segments:copy(m.precision.segments)}:{top:Array.from(m.precision.top)};return data;}
  const dict=[],map=new Map(),runs=[];for(const row of m.columns){const key=row.join(",");let id=map.get(key);if(id===undefined){id=dict.length;map.set(key,id);dict.push([...row]);}if(runs.length&&runs.at(-2)===id)runs[runs.length-1]++;else runs.push(id,1);}
  return {...data,dict,runs};
