@@ -14,7 +14,7 @@ export function canLocalAction(m,id,item){if(!m||m.inspectionGrip)return false;s
  case "mill-start":return m.canStartSpindle("mill");
  case "mill-stop":return m.canStopSpindle("mill");
  case "tool":case "angle":case "load":return !m.running;
- case "store":case "preview":return !m.running&&!m.clamped&&m.count()>0;
+ case "store":case "preview":return !m.running&&m.count()>0;
  case "mount":return !m.running&&!!item;
  case "inv-next":return !m.running;
  case "zoom":return m.count()>0||!!m.zoomWorkpiece;
@@ -22,7 +22,10 @@ export function canLocalAction(m,id,item){if(!m||m.inspectionGrip)return false;s
 }}
 export function cycleTool(m){const tools=toolsFor(m.kind).filter(t=>!m.precision||t===(m.kind==="lathe"?"turn":"mill"));return m.setTool(tools[(tools.indexOf(m.tool)+1)%tools.length]);}
 export function takeStoredWorkpiece(m,item,consume){if(!canLocalAction(m,"mount",item)||!m.empty||m.clamped)return {ok:false,message:"停止・固定解除し、機械を空にして工作品を選択してください"};const r=m.mountStock(item.stock);if(!r.ok)return r;try{if(!consume(item.id))throw Error("収納品が見つかりません");m.workpieceName=item.name;return {ok:true};}catch(e){m.clearStock();return {ok:false,message:e.message};}}
-export function storeMountedWorkpiece(m,name,put){if(!canLocalAction(m,"store"))return {ok:false,message:"停止・固定解除してください"};try{const item=put(m.exportStock(),name||m.workpieceName||"加工品");if(!item)throw Error("収納できません");m.clearStock();return {ok:true,item};}catch(e){return {ok:false,message:e.message};}}
+export function storeMountedWorkpiece(m,name,put){if(!canLocalAction(m,"store")||m.clamped)return {ok:false,message:"停止・固定解除してください"};try{const item=put(m.exportStock(),name||m.workpieceName||"加工品");if(!item)throw Error("収納できません");m.clearStock();return {ok:true,item};}catch(e){return {ok:false,message:e.message};}}
+// Explicit removal action unlocks a stopped workpiece; restore the clamp on storage failure.
+export function detachMountedWorkpiece(m,name,put){if(!canLocalAction(m,"store"))return {ok:false,message:"主軸を停止してから取り外してください"};const was=m.clamped;if(was&&!m.clampStock())return {ok:false,message:"固定を解除できません"};const r=storeMountedWorkpiece(m,name,put);if(!r.ok&&was&&!m.clamped)m.clampStock();return r;}
+export function selectableTools(m){return toolsFor(m.kind).filter(t=>!m.precision||t===(m.kind==="lathe"?"turn":"mill"));}
 export function zoomWorkpiecePose(station,q,rotation){const largest=Math.max(q.width,q.height,q.depth);if(!Number.isFinite(largest)||largest<=0)return null;const factor=Math.min(8,Math.max(2,0.28/largest)),center=[station.x-.38,1.81,station.z+.25];return {factor,point:center.map((v,i)=>v-rotation[4+i]*q.height*factor/2)};}
 
 // Exchange using one inventory transaction: validate incoming data before modifying either stock.
