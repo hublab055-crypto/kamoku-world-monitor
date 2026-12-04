@@ -41,6 +41,9 @@ export function installMobilePlayUI({getState,onLook,doc=document,ownerWindow=wi
   const action=getState().actions[index];
   if(action&&!action.disabled)action.run();
  }));
+ const editable=el=>el?.closest?.("textarea,input:not([type]),input[type=text],input[type=number],input[type=search],[contenteditable=true]");
+ canvas.addEventListener("selectstart",e=>{if(!editable(e.target))e.preventDefault();},true);
+ canvas.addEventListener("pointerdown",e=>{if(!editable(e.target)){const selection=ownerWindow.getSelection?.();if(selection&&!selection.isCollapsed)selection.removeAllRanges();}},true);
  // Restrict selection and touch callouts to the play surface. Editable fields
  // retain their normal editing behavior.
  canvas.addEventListener("contextmenu",e=>{
