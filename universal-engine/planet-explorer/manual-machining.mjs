@@ -1,5 +1,5 @@
 import {threadSpec,recordCenteredTap,threadFitsStock} from "./workshop-threads.mjs?v=20261205-fasteners";
-import {encodeStock,decodeStock} from "./workshop-parts.mjs?v=20261202-transfer";
+import {encodeStock,decodeStock} from "./workshop-parts.mjs?v=20261205-fasteners";
 import {MicronStock} from "./micron-machining.mjs?v=20261201-micron";
 import {packCadMesh,MAX_CAD_FACES} from "./cad-mesh-geometry.mjs";
 // Uniform or locally refined rectilinear grid; solid interior represented by vertical half-open runs.
