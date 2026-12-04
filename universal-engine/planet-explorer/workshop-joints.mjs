@@ -1,5 +1,5 @@
-import {stockGrid} from "./manual-machining.mjs?v=20261202-transfer";
-import {decodeStock} from "./workshop-parts.mjs?v=20261202-transfer";
+import {stockGrid} from "./manual-machining.mjs?v=20261205-fasteners";
+import {decodeStock} from "./workshop-parts.mjs?v=20261205-fasteners";
 import {packCadMesh} from "./cad-mesh-geometry.mjs";
 const round=v=>Math.round(v*1000)/1000;
 const maxAbs=(a,b)=>Math.max(Math.abs(a),Math.abs(b));
