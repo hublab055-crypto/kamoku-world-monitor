@@ -1,4 +1,4 @@
-import {PITCH,N,SIZE} from "./manual-machining.mjs?v=20261201-micron";
+import {PITCH,N,SIZE} from "./manual-machining.mjs?v=20261205-fasteners";
 const cell=(v,pitch,size)=>Math.floor((v+size/2)/pitch),edge=(i,pitch,size)=>Math.round((i*pitch-size/2)*1e9)/1e9;
 export const GAUGES=["caliper","micrometer","indicator"];
 export const MODES={caliper:["outside","inside","depth"],micrometer:["outside"],indicator:["surface"]};
