@@ -1,6 +1,6 @@
 import {THREADS} from "./workshop-threads.mjs?v=20261205-fasteners";
 import {screwDepth} from "./workshop-joints.mjs?v=20261203-drive";
-import {faceMate} from "./workshop-parts.mjs?v=20261202-transfer";
+import {faceMate} from "./workshop-parts.mjs?v=20261205-fasteners";
 import {ManualMachine} from "./manual-machining.mjs?v=20261205-fasteners";
 import {installManualMachining} from "./manual-machining-ui.mjs?v=20261205-fasteners";
 import {ShipModelingBench,MODELING_BENCH,ASSEMBLY_BENCH,nearBench,nearestWorkshopBench,assemblyDropPoint,freeBenchPosition} from "./ship-modeling-bench.mjs?v=20261205-fasteners";
