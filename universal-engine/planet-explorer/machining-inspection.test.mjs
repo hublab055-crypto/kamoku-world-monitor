@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {ManualMachine,N} from "./manual-machining.mjs";
 import {measureStock} from "./machining-metrology.mjs";
-import {canInspect,inspectionDimensions,inspectionGrip,moveInspectionGrip,releaseInspectionGrip} from "./machining-inspection.mjs";
+import {canInspect,canPreview,inspectionDimensions,inspectionGrip,moveInspectionGrip,releaseInspectionGrip} from "./machining-inspection.mjs";
 test("0.1mm stock is real geometry, not a display setting",()=>{
  const m=new ManualMachine("mill",.1);assert.equal(m.resolution,.1);assert.equal(m.stockSize,24);assert.equal(m.columns.length,N*N);assert.equal(m.count(),N**3);
  assert.equal(m.previewPart().width,.024);assert.equal(m.start(),false);m.clampStock();assert.equal(canInspect(m),false);m.start();m.move(2,-5.3);m.stop();assert.equal(canInspect(m),false);m.clampStock();assert.equal(canInspect(m),true);assert.ok(m.count()<N**3);
@@ -64,4 +64,8 @@ test("analytic workpiece restores exact 1um profile on compatible machine and re
 test("face assembly aligns outer bounds at specified gap without resizing",()=>{
  const a={x:0,y:0,z:0,width:.02,height:.03,depth:.04,rotation:0},b={...a,width:.01};
  const q=faceMate(a,b,"x",.001);assert.ok(Math.abs(q.x-.015001)<1e-10);assert.equal(q.width,.01);assert.equal(faceMate(a,b,"y",0).y,.03);
+});
+
+test("stopped clamped stock can be inspected without enabling physical removal",()=>{
+ const m=new ManualMachine("mill");m.clampStock();assert.ok(canPreview(m));assert.equal(canInspect(m),false);m.start();assert.equal(canPreview(m),false);m.stop();assert.ok(canPreview(m));
 });
