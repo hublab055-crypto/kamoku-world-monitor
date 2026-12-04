@@ -1,0 +1,35 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {ManualMachine} from "./manual-machining.mjs";
+import {ShipModelingBench,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs";
+import {faceDistance,selectedDiameter} from "./machining-metrology.mjs";
+import {THREADS,threadFitsStock} from "./workshop-threads.mjs";
+import {fastenerPlan} from "./workshop-fasteners.mjs";
+function stock(tool,d,feed){
+ const m=new ManualMachine("mill",.1);m.setTool(tool);m.diameter=d;m.clampStock();assert.ok(m.start());m.move(2,feed);m.stop();m.clampStock();return m;
+}
+function fixtures(){
+ const base=stock("tap",6,-10),plate=stock("drill",7.5,-30);
+ assert.equal(base.threadedHole?.name,"M6");assert.ok(base.threadedHole.depth>=4.9);
+ const b=new ShipModelingBench(undefined,ASSEMBLY_BENCH);
+ for(const [m,x] of [[base,-.1],[plate,.1]])assert.ok(b.add({...m.part(),x,y:0,z:0,rotation:0,workpiece:m.exportStock()}).ok);
+ return {base,plate,b};
+}
+test("metric centered tap records real stock, survives storage and is cleared by subsequent cutting",()=>{
+ const m=stock("tap",6,-10),t=m.threadedHole;
+ assert.equal(t?.pitch,1);assert.ok(threadFitsStock(t,m.grid,m.columns));
+ const saved=m.exportStock();m.clearStock();assert.ok(m.mountStock(saved).ok);assert.deepEqual(m.threadedHole,t);
+ m.setTool("drill");m.diameter=9;m.clampStock();m.start();m.move(2,-10);assert.equal(m.threadedHole,null);
+});
+test("actual tap and clearance plate assemble with generated bolt; save, lock and release",()=>{
+ const {b}=fixtures();const before=b.snapshot();assert.equal(b.fastenParts(1,2,5,27,"bolt").ok,false);assert.deepEqual(b.snapshot(),before);
+ assert.equal(b.fastenParts(1,2,6,24,"bolt").ok,false);assert.equal(b.fastenParts(1,2,6,40,"bolt").ok,false);
+ const r=b.fastenParts(1,2,6,27,"bolt");assert.ok(r.ok,r.message);assert.equal(b.parts.length,3);assert.equal(r.joint.depth,3);assert.equal(b.parts[1].y,b.parts[0].height);assert.equal(r.fastener.fastener.name,"M6");assert.equal(b.jointFor(3),r.joint);
+ b.select(1);assert.equal(b.remove().ok,false);assert.equal(b.update({x:.2}).ok,false);
+ const restored=new ShipModelingBench(b.snapshot(),ASSEMBLY_BENCH);assert.equal(restored.joints.length,1);assert.equal(restored.jointFor(3).fastenerId,3);assert.ok(restored.releaseJoint(3).ok);assert.equal(restored.parts.length,2);assert.equal(restored.joints.length,0);
+});
+test("selected parallel face distance and nonparallel angle; lathe diameter is actual stock",()=>{
+ assert.deepEqual(faceDistance({point:[0,0,0],normal:[0,0,1]},{point:[7,3,20.55],normal:[0,0,-1]}),{ok:true,value:20.55});
+ const a=faceDistance({point:[0,0,0],normal:[1,0,0]},{point:[0,0,0],normal:[0,1,0]});assert.equal(a.angle,90);
+ const l=new ManualMachine("lathe","micron");l.clampStock();l.start();l.move(1,54.725);l.stop();const r=selectedDiameter(l,{point:[0,10.275,0],normal:[0,1,0]});assert.ok(r.ok);assert.ok(Math.abs(r.value-20.55)<1e-9);
+});
