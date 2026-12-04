@@ -22,7 +22,7 @@ import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mj
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261112-warp";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
 import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261114-seat";
-import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261201-mobile-hud";
+import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261204-proximity";
 import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261201-mobile-hud";
 import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20261109-pilot-access";
 import {installCelestialSkyViewport} from "./celestial-sky-viewport.mjs?v=20261112-warp";
