@@ -1,13 +1,13 @@
 import {assemblyDropPoint} from "./ship-modeling-bench.mjs?v=20261202-assembly";
 import {WorkshopParts} from "./workshop-parts.mjs?v=20261202-transfer";
 import {rackPoint,GAUGES} from "./machining-metrology.mjs?v=20261202-transfer";
-import {canInspect,canPreview,installInspection,inspectionGrip,moveInspectionGrip,releaseInspectionGrip} from "./machining-inspection.mjs?v=20261202-transfer";
-import {machinePoseFor,stockPoint} from "./manual-machining-visual.mjs?v=20261204-spindles";
-import {installWorkshopHUD,machineButtonPoints} from "./workshop-view-hud.mjs?v=20261204-spindles";
+import {canInspect,canPreview,installInspection,inspectionGrip,moveInspectionGrip,releaseInspectionGrip} from "./machining-inspection.mjs?v=20261204-touch-tools";
+import {machinePoseFor,stockPoint} from "./manual-machining-visual.mjs?v=20261204-touch-tools";
+import {installWorkshopHUD,machineButtonPoints} from "./workshop-view-hud.mjs?v=20261204-touch-tools";
 import {installMetrology} from "./machining-metrology-ui.mjs?v=20261202-transfer";
-import {installMachiningDials,dialAngle} from "./manual-machining-dials.mjs?v=20261204-spindles";
-import {ManualMachine,MACHINES,nearMachine,handwheelPoints,wheelAngle,wheelDelta,toolsFor,TOOL_NAMES,isTurning,isLive,spindleHandwheelPoints,moveMachineDial,moveMachineAxis,machineAxisValue} from "./manual-machining.mjs?v=20261204-spindles";
-import {nextItem,selectedItem,canLocalAction,canLocalDial,cycleTool,takeStoredWorkpiece,detachMountedWorkpiece,selectableTools,exchangeMountedWorkpiece} from "./workshop-local-controls.mjs?v=20261204-spindles";
+import {installMachiningDials,dialAngle} from "./manual-machining-dials.mjs?v=20261204-touch-tools";
+import {ManualMachine,MACHINES,nearMachine,handwheelPoints,wheelAngle,wheelDelta,toolsFor,TOOL_NAMES,isTurning,isLive,spindleHandwheelPoints,moveMachineDial,moveMachineAxis,machineAxisValue} from "./manual-machining.mjs?v=20261204-touch-tools";
+import {nextItem,selectedItem,canLocalAction,canLocalDial,cycleTool,takeStoredWorkpiece,detachMountedWorkpiece,selectableTools,exchangeMountedWorkpiece} from "./workshop-local-controls.mjs?v=20261204-touch-tools";
 export function installManualMachining({getVoyage,getWorld,onCommit,log,onAssemblyDrop}){
  const machines={lathe:new ManualMachine("lathe"),mill:new ManualMachine("mill")};let active=null,held=null,selectedId=null;const key="ue-workshop-parts-v1";let inventory;try{inventory=new WorkshopParts(JSON.parse(localStorage.getItem(key)||"[]"));}catch{inventory=new WorkshopParts();}const persistInventory=()=>{localStorage.setItem(key,JSON.stringify(inventory.items));};
  const names={lathe:"旋盤・フライス複合機",mill:"フライス盤"},near=k=>{const v=getVoyage();return !!v?.active&&!v.seated&&nearMachine(v.interior,k);};
