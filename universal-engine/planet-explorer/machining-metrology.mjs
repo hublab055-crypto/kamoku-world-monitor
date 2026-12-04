@@ -32,3 +32,26 @@ export function measureStock(machine,{kind="caliper",mode="outside",axis=2,point
 }
 export function rackPoint(station,kind){const item=GAUGE_RACK.find(q=>q.kind===kind);return item?{x:station.x+.36,y:1.22,z:station.z+.49+item.offset*.5}:null;}
 export function stockLocal(kind,pose,point,phase=0){const x=(point.x-pose.stock[0])*1000,y=(point.y-pose.stock[1])*1000,z=(point.z-pose.stock[2])*1000;if(kind==="lathe"){const c=Math.cos(phase),s=Math.sin(phase);return [z,x*c+y*s,-x*s+y*c];}return [x,-z,y];}
+
+export function faceDistance(a,b){
+ if(!a?.point?.every(Number.isFinite)||!b?.point?.every(Number.isFinite)||!a?.normal?.every(Number.isFinite)||!b?.normal?.every(Number.isFinite))return {ok:false,message:"面を2つ選択"};
+ const na=Math.hypot(...a.normal),nb=Math.hypot(...b.normal);if(na<1e-9||nb<1e-9)return {ok:false,message:"面法線不正"};
+ const dot=a.normal.reduce((v,n,i)=>v+n*b.normal[i],0)/(na*nb);
+ if(Math.abs(dot)<.9999)return {ok:false,message:"平行な面を選択してください",angle:Math.acos(Math.min(1,Math.abs(dot)))*180/Math.PI};
+ const value=Math.abs(a.normal.reduce((v,n,i)=>v+n*(b.point[i]-a.point[i]),0)/na);return {ok:true,value};
+}
+export function selectedDiameter(m,face){
+ const p=face?.point,n=face?.normal;if(!p?.every(Number.isFinite)||!n?.every(Number.isFinite))return {ok:false,message:"円筒側面を選択"};
+ if(m.kind==="lathe"){
+  if(Math.abs(n[0])>.85)return {ok:false,message:"端面ではなく円筒側面を選択"};
+  if(m.precision){const v=m.precision.measureAt(p)?.diameter;return v>0?{ok:true,value:v,resolution:.001}:{ok:false,message:"径を測定できません"};}
+  const g=m.grid,ix=g.cell(p[0]);if(ix<0)return {ok:false,message:"軸位置を確認"};let lo=Infinity,hi=-Infinity;for(let j=0;j<g.n;j++)if(m.columns[g.idx(ix,j)]?.length){lo=Math.min(lo,g.edge(j));hi=Math.max(hi,g.edge(j+1));}
+  return hi>lo?{ok:true,value:hi-lo,resolution:g.rangePitch(lo,hi)}:{ok:false,message:"径を測定できません"};
+ }
+ if(Math.abs(n[2])>.85)return {ok:false,message:"穴の内側面を選択"};
+ // Initial version: central vertical bores only. Confirm selected wall is near the measured opening.
+ const axis=Math.abs(n[0])>=Math.abs(n[1])?0:1,point=[0,0,p[2]];
+ const r=measureStock(m,{mode:"inside",axis,point});if(!r.ok)return r;
+ if(Math.abs(Math.hypot(p[0],p[1])-r.value/2)>Math.max(r.resolution*2,.1))return {ok:false,message:"中心穴の内側面を選択してください"};
+ return r;
+}
