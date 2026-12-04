@@ -1,4 +1,4 @@
-import {isTurning,isLive} from "./manual-machining.mjs?v=20261204-compact";
+import {isTurning,isLive} from "./manual-machining.mjs?v=20261204-spindles";
 // One machine coordinate transform for geometry, moving slides and cut effects.
 // CAD mill: X/Y on table, Z up. Lathe: X axial, Y cross-feed, Z tool height.
 const MM=.001;
@@ -29,7 +29,7 @@ export function spindleState(state,machine,now){
 export function chipParticles(event,origin,age){
  if(!event||age<0||age>.65)return [];
  const count=Math.min(16,Math.max(3,Math.ceil(Math.sqrt(event.removed)*.5)));
- return Array.from({length:count},(_,i)=>{const a=i*2.399963+event.id*.39,t=age*(.75+(i%4)*.09),speed=.12+(i%5)*.045;return {x:origin[0]+Math.cos(a)*speed*t,y:origin[1]+(.24+(i%3)*.08)*t-.75*t*t,z:origin[2]+Math.sin(a)*speed*t,angle:a+t*12,size:.0025+(i%3)*.001};});
+ return Array.from({length:count},(_,i)=>{const a=i*2.399963+event.id*.39,t=age*(.75+(i%4)*.09),speed=.12+(i%5)*.045;return {x:origin[0]+Math.cos(a)*speed*t,y:origin[1]+(.24+(i%3)*.08)*t-.75*t*t,z:origin[2]+Math.sin(a)*speed*t,angle:a+t*12,color:event.zeroCut?[.13,.55,1]:[1,.16,.10],size:.0025+(i%3)*.001};});
 }
 
 export function machinePoseFor(machine,station,kind=machine?.kind){const live=isLive(machine?.tool),position=machine?.position??(kind==="lathe"?[0,-65,0]:[0,0,65]);const banks=kind==="lathe"&&machine?.lathePosition&&machine?.millPosition?{lathe:live?machine.lathePosition:position,mill:live?position:machine.millPosition}:undefined;return machinePose(kind,station,position,machine?.stockSize??120,machine?.tool,banks);}

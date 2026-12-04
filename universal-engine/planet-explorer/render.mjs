@@ -1,8 +1,8 @@
-import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261204-compact";
+import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261204-spindles";
 import {GAUGES,rackPoint} from "./machining-metrology.mjs?v=20261202-transfer";
-import {zoomWorkpiecePose} from "./workshop-local-controls.mjs?v=20261204-compact";
-import {machinePoseFor,stockPoint,spindleState,chipParticles} from "./manual-machining-visual.mjs?v=20261204-compact";
-import {MACHINES,handwheelPoints,nearMachine,isTurning,isLive,spindleHandwheelPoints,machineDialAngle} from "./manual-machining.mjs?v=20261204-compact";
+import {zoomWorkpiecePose} from "./workshop-local-controls.mjs?v=20261204-spindles";
+import {machinePoseFor,stockPoint,spindleState,chipParticles} from "./manual-machining-visual.mjs?v=20261204-spindles";
+import {MACHINES,handwheelPoints,nearMachine,isTurning,isLive,spindleHandwheelPoints,machineDialAngle} from "./manual-machining.mjs?v=20261204-spindles";
 import {ownerMechanismPoseOverrides} from "./cad-world-motion.mjs?v=20261124";
 import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
@@ -2007,11 +2007,11 @@ export class ExplorerRenderer{
      const angle=machineDialAngle(machine,c.axis);solid("cube",[c.x,c.y,c.z],[.026,.094,.020],metal,rotX(angle),true);
      draw("sphere",c.x-.021,c.y+.042*Math.cos(angle),c.z+.042*Math.sin(angle),.029,.029,.029,gold);
     }
-    const btnColor={clamp:[.85,.67,.25],unclamp:[.46,.67,.90],start:[.18,.85,.38],stop:[.93,.25,.22],tool:[.38,.65,.95],angle:[.72,.40,.92],load:[.8,.8,.8],store:[.20,.82,.82],"inv-next":[.38,.65,.95],mount:[.22,.9,.9],preview:[.22,.9,.9],zoom:machine?.zoomWorkpiece?[.25,.95,.55]:[.35,.55,.65]};
-    draw("cube",station.x-.74,.67,station.z,.055,.19,.64,dark);
+    const btnColor={clamp:[.85,.67,.25],unclamp:[.46,.67,.90],start:[.18,.85,.38],stop:[.93,.25,.22],"lathe-start":[.18,.85,.38],"lathe-stop":[.93,.25,.22],"mill-start":[.18,.85,.38],"mill-stop":[.93,.25,.22],tool:[.38,.65,.95],angle:[.72,.40,.92],load:[.8,.8,.8],store:[.20,.82,.82],"inv-next":[.38,.65,.95],mount:[.22,.9,.9],preview:[.22,.9,.9],zoom:machine?.zoomWorkpiece?[.25,.95,.55]:[.35,.55,.65]};
+    draw("cube",station.x-.74,.67,station.z,.055,.19,kind==="lathe"?.76:.64,dark);
     for(const c of machineButtonPoints(kind))draw("cube",c.x,c.y-.017,c.z,.043,.034,.065,btnColor[c.id]);
     // Stereo world-space labels use the same projected controls, not an invisible DOM overlay.
-    const labelCache=this.workshopLabelMeshes??=new Map(),names={clamp:"LOCK",unclamp:"UNLOCK",start:"START",stop:"STOP",preview:"INSPECT",load:"NEW",angle:"ANGLE",store:"STORE",mount:"MOUNT",tool:"TOOL","inv-next":"INV",zoom:"ZOOM"};
+    const labelCache=this.workshopLabelMeshes??=new Map(),names={clamp:"LOCK",unclamp:"UNLOCK",start:"START",stop:"STOP","lathe-start":"LATHE ON","lathe-stop":"LATHE OFF","mill-start":"MILL ON","mill-stop":"MILL OFF",preview:"INSPECT",load:"NEW",angle:"ANGLE",store:"STORE",mount:"MOUNT",tool:"TOOL","inv-next":"INV",zoom:"ZOOM"};
     for(const c of [...handwheelPoints(kind),...spindleHandwheelPoints(kind),...machineButtonPoints(kind)]){
      const label=c.id==="tool"?(machine?.tool??"TOOL").replace("live-","L-").toUpperCase():c.id==="inv-next"?"INV "+(machine?.inventoryIndex??0)+"/"+(machine?.inventoryTotal??0):c.id==="zoom"?(machine?.zoomWorkpiece?"ZOOM ON":"ZOOM OFF"):names[c.id]??c.id;
      if(!labelCache.has(label)){const b=builder();holoLetters(b,label,0,.025,0,{size:.006,color:[.68,.95,1]});labelCache.set(label,new Mesh(this.gl,b));}
@@ -2042,7 +2042,7 @@ export class ExplorerRenderer{
     const event=machine?.cutEvent;
     if(!event)chips.delete(kind);
     else if(chips.get(kind)?.id!==event.id){const point=kind==="lathe"&&isTurning(machine.tool)?pose.tip:stockPoint(kind,pose,event.point,phase.stock);chips.set(kind,{id:event.id,event,point,at:now});}
-    const batch=chips.get(kind);if(batch)for(const c of chipParticles(batch.event,batch.point,(now-batch.at)*.001))solid("cube",[c.x,c.y,c.z],[c.size,c.size*.6,c.size*2.8],gold,rz(c.angle),true);
+    const batch=chips.get(kind);if(batch)for(const c of chipParticles(batch.event,batch.point,(now-batch.at)*.001))solid("cube",[c.x,c.y,c.z],[c.size,c.size*.6,c.size*2.8],c.color,rz(c.angle),true);
    }
    const activeBench=assembly?.showDatums?assembly:m,labelBench=activeBench?.station??b,j=activeBench?.jointFor?.(activeBench.selected),oldLabel=this.assemblyJointLabel;if(j&&activeBench.showDatums){const a=activeBench.parts.find(p=>p.id===j.a),lines=j.type==="gear"?["GEAR "+j.teethA+":"+j.teethB,"R "+j.ratio.toFixed(3)]:["HOLE "+j.hole.diameter.toFixed(3),"SHAFT "+j.shaft.diameter.toFixed(3),"GAP "+j.fit.clearance.toFixed(3),"DEPTH "+(j.type==="screw"?screwDepth(j,j.value):j.type==="slider"?j.value:j.depth).toFixed(3)],key=lines.join("|");if(oldLabel?.key!==key){oldLabel?.mesh.destroy();const label=builder();lines.forEach((line,i)=>holoLetters(label,line,0,.054-i*.025,.006,{size:.0037,color:[.68,.95,1]}));this.assemblyJointLabel={key,mesh:new Mesh(this.gl,label)};}if(a){const p=[labelBench.x-.23,labelBench.top+.32,labelBench.z+a.z+.16];this.drawMesh(this.assemblyJointLabel.mesh,mul(vp,mul(translate(...p),rotateY(-Math.PI/2))),[1,1,1],1,1);}}else if(oldLabel){oldLabel.mesh.destroy();this.assemblyJointLabel=null;}
    const active=new Set([...parts,...assemblyParts].filter(p=>p.cadMesh).map(p=>p.cadMesh).concat(machineParts.map(p=>p.q.cadMesh)));

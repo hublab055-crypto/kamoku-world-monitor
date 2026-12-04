@@ -17,3 +17,8 @@ test("compound XY stage and C orientation share the cutter coordinate transform"
 
 import {ManualMachine,moveMachineAxis} from "./manual-machining.mjs";
 test("upper spindle moves independently even with turning tool selected",()=>{const m=new ManualMachine("lathe"),a=machinePoseFor(m,station);moveMachineAxis(m,7,10);const b=machinePoseFor(m,station);near(b.millTip[1]-a.millTip[1],.01);assert.deepEqual(a.latheTip,b.latheTip);assert.deepEqual(a.stock,b.stock);moveMachineAxis(m,5,15);const c=machinePoseFor(m,station);near(c.stock[2]-b.stock[2],-.015);near(c.latheTip[2]-b.latheTip[2],-.015);assert.deepEqual(c.millTip,b.millTip);moveMachineAxis(m,0,10);const d=machinePoseFor(m,station);near(d.latheTip[2]-c.latheTip[2],.01);assert.deepEqual(c.millTip,d.millTip);});
+
+test("zero-cut particles are blue and actual-cut particles are red",()=>{
+ const blue=chipParticles({id:1,removed:0,zeroCut:true},[0,0,0],.1),red=chipParticles({id:2,removed:5,zeroCut:false},[0,0,0],.1);
+ assert.ok(blue.length>0&&red.length>0);assert.ok(blue.every(c=>c.color[2]>c.color[0]));assert.ok(red.every(c=>c.color[0]>c.color[2]));
+});

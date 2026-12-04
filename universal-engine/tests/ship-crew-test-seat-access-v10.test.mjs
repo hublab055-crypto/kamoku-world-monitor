@@ -24,8 +24,10 @@ test("Ship crew test does not suppress interaction UI, and F and phone control s
  assert.ok(!app.includes("shipInteractionUI=installShipInteractionUI({get:()=>crewTestState?null:voyage,"));
  assert.ok(app.includes('if(k==="f"){'));
  assert.ok(app.includes('voyage.seated?shipStand():voyage.isNearSeat()?shipSit()'));
- assert.ok(app.includes('if(crewTestState)return {ship:true,vr:Boolean(xrUI?.active),actions:['));
- assert.ok(app.includes('label:voyage.seated?"🚶 起立":"🪑 着席"'));
+ assert.ok(app.includes('...(voyage.isNearSeat()?[{label:"🪑 着席",run:()=>mobileAction(shipSit)}]:[])'));
+ assert.ok(app.includes('...(nearbyCrew()?[crewAction]:[])'));
+ assert.ok(app.includes('crewTestState?[{label:"🚶 起立",run:()=>mobileAction(shipStand)}]'));
+ assert.ok(!source("space-flight-ui.mjs").includes("通路を歩いて乗員に近づいてください"));
 });
 test("Proximity seat button is mounted on game canvas and can be used independently of HUD",()=>{
  const ui=source("ship-interaction-ui.mjs");
