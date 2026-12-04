@@ -1453,3 +1453,5 @@ body.immersive{overflow:hidden}
 #space-flight:not(.ship-piloting) .flight-touch-ring,#space-flight:not(.ship-piloting) .flight-look-ring{position:absolute;top:0;left:50%;transform:translateX(-50%)}
 #space-flight:not(.ship-piloting) .flight-touch-caption{position:absolute;bottom:0;white-space:nowrap}
 @media(pointer:coarse){.canvas-wrap:has([data-workshop-dock]:not([hidden])) .mobile-action-buttons{bottom:calc(var(--ue-workshop-dock-height,0px) + 118px);}}
+
+.canvas-wrap input[type=range],.canvas-wrap input[type=checkbox],.canvas-wrap input[type=radio]{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}
