@@ -30,7 +30,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261204-compact";
+import {ExplorerRenderer} from "./render.mjs?v=20261204-spindles";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -45,7 +45,7 @@ import {FactionStrategy} from "./faction-strategy.mjs?v=0.9g-strategy";
 import {installStrategyUI} from "./faction-strategy-ui.mjs?v=0.9g-strategy";
 import {installTerritoryUI} from "./territory-ui.mjs?v=0.9o-public-bonds";
 import {installOwnerEditor} from "./owner-editor-ui.mjs?v=0.9c-asset-v2";
-import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261204-compact";
+import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261204-spindles";
 import {installDesignStudio} from "./design-studio-ui.mjs?v=20261127-carry";
 import {installAssetStudio} from "./asset-studio-ui.mjs?v=0.9c-asset-v2";
 import {BattleTest} from "./battle-test.mjs?v=0.9g-defense";
@@ -4838,7 +4838,7 @@ function mobilePrimary(){
   if(voyage.isNearSeat())return shipSit();
   const near=voyage.interior.nearCrew()[0];
   if(near){voyageUI?.showCrew(near.id);return;}
-  if(crewTestState)return {ok:false,message:"船内を歩いて乗員に近づいてください"};
+  if(crewTestState)return;
  }
  if(voyage?.seated&&["docked","landed"].includes(voyage.status)&&voyage.hatchOpen)return shipCockpitHatch();
  if(voyage?.status==="origin-orbit"&&!voyage.destinationId){shipInteractionUI?.open?.();return;}
@@ -4914,20 +4914,15 @@ mobileUI=installMobilePlayUI({
    {label:mobileInteractLabel(),run:()=>mobileAction(mobilePrimary)}
   ];
   if(!voyage?.active)return {ship:false,vr:Boolean(xrUI?.active),actions:groundActions};
-  if(crewTestState)return {ship:true,vr:Boolean(xrUI?.active),actions:[
-   {label:voyage.seated?"🚶 起立":"🪑 着席",run:()=>mobileAction(voyage.seated?shipStand:shipSit)},
-   {label:"💬 乗員",run:()=>mobileAction(()=>{
-    const near=voyage.interior.nearCrew()[0];
-    if(near){voyageUI?.showCrew(near.id);return {ok:true};}
-    return {ok:false,message:"船内を歩いて乗員に近づいてください"};
-   })}
-  ]};
-  const shipActions=voyage.seated?pilotPanel.actions(pilotActionCatalog()):[
-   {label:mobileInteractLabel(),run:()=>mobileAction(mobilePrimary)},
-   {label:"🚪 ハッチ",run:()=>mobileAction(shipToggleHatch)},
-   {label:"🪑 着席",run:()=>mobileAction(shipSit)},
-   {label:"🚶 下船",run:()=>mobileAction(shipEgress)}
+  const nearbyCrew=()=>voyage.interior.nearCrew()[0];
+  const crewAction={label:"💬 話す",run:()=>mobileAction(()=>{const near=nearbyCrew();if(near)voyageUI?.showCrew(near.id);})};
+  const walkActions=[
+   ...(voyage.isNearSeat()?[{label:"🪑 着席",run:()=>mobileAction(shipSit)}]:[]),
+   ...(nearbyCrew()?[crewAction]:[]),
+   ...(!crewTestState&&voyage.isNearHatch()&&voyage.isGrounded()?[{label:"🚪 ハッチ",run:()=>mobileAction(shipToggleHatch)}]:[]),
+   ...(!crewTestState&&voyage.canDisembark()?[{label:"🚶 下船",run:()=>mobileAction(shipEgress)}]:[])
   ];
+  const shipActions=voyage.seated?(crewTestState?[{label:"🚶 起立",run:()=>mobileAction(shipStand)}]:pilotPanel.actions(pilotActionCatalog())):walkActions;
   return {ship:true,vr:Boolean(xrUI?.active),actions:shipActions};
  }
 });
