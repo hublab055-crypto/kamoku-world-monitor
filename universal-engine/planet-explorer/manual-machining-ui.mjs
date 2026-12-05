@@ -2,11 +2,11 @@ import {THREADS} from "./workshop-threads.mjs?v=20261205-fasteners";
 import {assemblyDropPoint} from "./ship-modeling-bench.mjs?v=20261202-assembly";
 import {WorkshopParts} from "./workshop-parts.mjs?v=20261205-fasteners";
 import {rackPoint,GAUGES} from "./machining-metrology.mjs?v=20261205-fasteners";
-import {canInspect,canPreview,installInspection,inspectionGrip,moveInspectionGrip,releaseInspectionGrip} from "./machining-inspection.mjs?v=20261205-fasteners";
+import {canInspect,canPreview,installInspection,inspectionGrip,moveInspectionGrip,releaseInspectionGrip} from "./machining-inspection.mjs?v=20261205-abs-int";
 import {machinePoseFor,stockPoint} from "./manual-machining-visual.mjs?v=20261205-fasteners";
-import {installWorkshopHUD,machineButtonPoints} from "./workshop-view-hud.mjs?v=20261205-fasteners";
+import {installWorkshopHUD,machineButtonPoints} from "./workshop-view-hud.mjs?v=20261205-abs-int";
 import {installMetrology} from "./machining-metrology-ui.mjs?v=20261205-fasteners";
-import {installMachiningDials,dialAngle} from "./manual-machining-dials.mjs?v=20261205-fasteners";
+import {installMachiningDials,dialAngle} from "./manual-machining-dials.mjs?v=20261205-abs-int";
 import {ManualMachine,MACHINES,nearMachine,handwheelPoints,wheelAngle,wheelDelta,toolsFor,TOOL_NAMES,isTurning,isLive,spindleHandwheelPoints,moveMachineDial,moveMachineAxis,machineAxisValue} from "./manual-machining.mjs?v=20261205-fasteners";
 import {nextItem,selectedItem,canLocalAction,canLocalDial,cycleTool,takeStoredWorkpiece,detachMountedWorkpiece,selectableTools,exchangeMountedWorkpiece} from "./workshop-local-controls.mjs?v=20261205-fasteners";
 export function installManualMachining({getVoyage,getWorld,onCommit,log,onAssemblyDrop}){
