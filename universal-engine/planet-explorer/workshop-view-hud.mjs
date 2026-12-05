@@ -1,7 +1,7 @@
 import {coordinateState,setCoordinateMode,coordinateValue,axisCaption,isDoubleTap} from "./machining-coordinates.mjs?v=20261205-abs-int";
 import {MACHINES,handwheelPoints,spindleHandwheelPoints,TOOL_NAMES,machineAxisValue} from "./manual-machining.mjs?v=20261205-fasteners";
 import {LOCAL_BUTTONS,canLocalAction,canLocalDial} from "./workshop-local-controls.mjs?v=20261205-fasteners";
-import {dialAngle,dialFeed,DIAL_RATES} from "./manual-machining-dials.mjs?v=20261205-fasteners";
+import {dialAngle,dialFeed,DIAL_RATES} from "./manual-machining-dials.mjs?v=20261205-abs-int";
 export const BUTTON_IDS=LOCAL_BUTTONS;
 export function machineButtonPoints(kind){const s=MACHINES[kind];const ids=kind==="lathe"?BUTTON_IDS.flatMap(id=>id==="start"?["lathe-start","mill-start"]:id==="stop"?["lathe-stop","mill-stop"]:[id]):BUTTON_IDS,cols=kind==="lathe"?7:6;return ids.map((id,i)=>({id,x:s.x-.78,y:i<cols?.70:.80,z:s.z+((i%cols)-(cols-1)/2)*.105}));}
 export function hudControlPoints(kind){return [...handwheelPoints(kind),...spindleHandwheelPoints(kind),...machineButtonPoints(kind).filter(c=>!["angle","load"].includes(c.id))];}
