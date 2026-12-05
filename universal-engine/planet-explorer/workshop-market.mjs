@@ -1,0 +1,40 @@
+import {cubeStock100} from "./workshop-starter-stock.mjs?v=20261205-starter";
+// Single-player exchange: one save record contains wallet, goods and delivery receipts.
+const clone=x=>JSON.parse(JSON.stringify(x));
+const integer=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
+export function restoreMarket(saved){
+ const m={balance:10000,stock:{cube100:100},pressure:{},listings:[],last:""};
+ if(!saved||typeof saved!=="object")return m;
+ if(integer(saved.balance,0,1000000000))m.balance=saved.balance;
+ for(const [k,v] of Object.entries(saved.stock??{}))if(/^(cube100|round200|bolt[0-9.]+|nut[0-9.]+)$/.test(k)&&integer(v,0,100000))m.stock[k]=v;
+ for(const [k,v] of Object.entries(saved.pressure??{}))if(/^(cube100|round200|bolt[0-9.]+|nut[0-9.]+|parts)$/.test(k)&&integer(v,-40,40))m.pressure[k]=v;
+ if(Array.isArray(saved.listings))m.listings=saved.listings.filter(i=>i&&typeof i.id==="string"&&typeof i.name==="string"&&i.stock?.version===1&&integer(i.base,1,100000)).slice(0,24);
+ if(typeof saved.last==="string")m.last=saved.last.slice(0,200);
+ return m;
+}
+export function marketPrice(m,key,base,buy=true){const mid=base*Math.exp((m.pressure[key]??0)/40);return Math.max(1,buy?Math.ceil(mid*1.1):Math.floor(mid*.9));}
+export function marketStock(m,key){return m.stock[key]??100;}
+export function partBase(item){return Math.max(10,Math.min(100000,Math.round((Number(item?.stock?.initialVolume)||0)/10000)));}
+export function tradeWorkshop(state,inventory,action,id,persist){
+ const m=state.market,old=clone(m),items=inventory.items.slice(),counts=state.stacks.map(s=>s.count);
+ let key=id,base,price,name;
+ try{
+  const stack=state.stacks.find(s=>s.id===id);
+  if(action==="buy-stack"||action==="sell-stack"){
+   if(!stack)throw Error("素材・締結部品を選択");base=stack.base;name=stack.name;
+  }else if(action==="buy-cube"){key="cube100";base=100;name="鉄鋼角材 100 × 100 × 100 mm";}
+  else if(action==="sell-part"){const item=inventory.items.find(i=>i.id===id);if(!item||m.listings.length>=24)throw Error("工作品または市場空き容量を確認");key="parts";base=partBase(item);name=item.name;}
+  else if(action==="buy-part"){const item=m.listings.find(i=>i.id===id);if(!item)throw Error("商品がありません");key="parts";base=item.base;name=item.name;}
+  else throw Error("取引方式不正");
+  const buy=action.startsWith("buy");price=marketPrice(m,key,base,buy);
+  if(buy&&m.balance<price)throw Error("UNIT残高不足");
+  if(action==="buy-stack"||action==="buy-cube"){const n=marketStock(m,key);if(n<=0)throw Error("市場在庫なし");if(action==="buy-cube")inventory.add(cubeStock100(),name);else stack.count++;m.stock[key]=n-1;}
+  if(action==="sell-stack"){if(stack.count<=0)throw Error("保有在庫なし");stack.count--;m.stock[key]=marketStock(m,key)+1;}
+  if(action==="sell-part"){const item=inventory.remove(id);m.listings.push({...item,base});}
+  if(action==="buy-part"){const i=m.listings.findIndex(x=>x.id===id),item=m.listings[i];inventory.add(item.stock,item.name);m.listings.splice(i,1);}
+  m.balance+=buy?-price:price;if(!integer(m.balance,0,1000000000))throw Error("ウォレット上限");
+  m.pressure[key]=Math.max(-40,Math.min(40,(m.pressure[key]??0)+(buy?1:-1)));
+  m.last=(buy?"受信完了：":"送信完了：")+name+" / "+price+" UNIT";
+  persist();return {ok:true,price,message:m.last};
+ }catch(e){state.market=old;inventory.items.splice(0,inventory.items.length,...items);state.stacks.forEach((s,i)=>s.count=counts[i]);return {ok:false,message:e.message};}
+}

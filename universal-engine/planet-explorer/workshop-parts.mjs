@@ -1,6 +1,6 @@
 // Workshop workpieces retain the machining state, not only display triangles.
 // Run rows are interned and run-length encoded by column index for compact saves.
-const MAX_PARTS=16,MAX_BYTES=1800000;
+const MAX_PARTS=64,MAX_BYTES=1800000;
 const copy=v=>JSON.parse(JSON.stringify(v));
 export function encodeStock(m){
  if(!m.count())throw Error("ワークがありません");
@@ -23,7 +23,7 @@ export function decodeStock(data,grid,kind){
 }
 export class WorkshopParts{
  constructor(saved=[]){this.items=Array.isArray(saved)?saved.filter(x=>x&&typeof x.id==="string"&&typeof x.name==="string"&&x.stock?.version===1).slice(0,MAX_PARTS):[];}
- add(stock,name){if(this.items.length>=MAX_PARTS)throw Error("工作品収納上限16個");const item={id:Date.now().toString(36)+"-"+Math.random().toString(36).slice(2),name:String(name||"加工品").slice(0,40),stock};if(JSON.stringify([...this.items,item]).length>MAX_BYTES)throw Error("工作品収納容量上限");this.items.push(item);return item;}
+ add(stock,name){if(this.items.length>=MAX_PARTS)throw Error("工作品収納上限64個");const item={id:Date.now().toString(36)+"-"+Math.random().toString(36).slice(2),name:String(name||"加工品").slice(0,40),stock};if(JSON.stringify([...this.items,item]).length>MAX_BYTES)throw Error("工作品収納容量上限");this.items.push(item);return item;}
  remove(id){const i=this.items.findIndex(x=>x.id===id);return i<0?null:this.items.splice(i,1)[0];}
 }
 export function faceMate(a,b,axis="x",gapMM=0){
