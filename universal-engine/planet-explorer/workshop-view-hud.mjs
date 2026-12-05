@@ -18,7 +18,7 @@ export function visibleWorkshopControls(eye,project,allowed){
 export function layoutControls(points,width,height){
  if(width<60||height<70)return [];
  // Compact bottom dock: never scatter controls across the machining area.
- const margin=4,gap=3,w=48,axisH=70,buttonH=34,cols=Math.max(1,Math.floor((width-2*margin+gap)/(w+gap)));
+ const margin=4,gap=3,w=48,axisH=84,buttonH=34,cols=Math.max(1,Math.floor((width-2*margin+gap)/(w+gap)));
  const groups=[points.filter(p=>p.axis!==undefined),points.filter(p=>p.axis===undefined)],rows=[];
  for(const group of groups)for(let i=0;i<group.length;i+=cols)rows.push({items:group.slice(i,i+cols),h:group[0].axis===undefined?buttonH:axisH});
  let top=Math.max(margin,height-margin-rows.reduce((n,r)=>n+r.h+gap,0)+gap);
@@ -28,18 +28,18 @@ export function layoutControls(points,width,height){
 export function installWorkshopHUD({container,canvas,getMachine,getSelectedItem=()=>null,canUse,feed,action,onEnd}){
  const layer=document.createElement("div");layer.style.cssText="position:absolute;inset:0;pointer-events:none;z-index:3540;overflow:hidden";layer.hidden=true;layer.dataset.workshopDock="";container.append(layer);
  const style=document.createElement("style");style.textContent=`
- .ue-workshop-hud{position:absolute;pointer-events:auto;box-sizing:border-box;color:#d9faff;background:#102a35bd;border:1px solid #79d6e5;border-radius:8px;display:grid;justify-items:center;align-content:center;gap:1px;font:600 9px/1.1 system-ui;overflow:hidden;min-width:0;touch-action:none;user-select:none;-webkit-user-select:none}
+ .ue-workshop-hud{position:absolute;pointer-events:auto;box-sizing:border-box;color:#d9faff;background:#102a35bd;border:1px solid #79d6e5;border-radius:8px;display:grid;justify-items:center;align-content:center;gap:0;font:600 9px/1.1 system-ui;overflow:hidden;min-width:0;touch-action:none;user-select:none;-webkit-user-select:none}
  .ue-workshop-hud[hidden]{display:none!important}
  .ue-workshop-hud button{font:inherit;color:inherit;background:#234750;border:1px solid #79d6e5;border-radius:5px;touch-action:none;min-height:0!important;height:100%;width:100%;padding:1px!important;line-height:1.1;white-space:normal;overflow:hidden;box-sizing:border-box}
  .ue-workshop-hud button:disabled{opacity:.4}
- .ue-workshop-hud-wheel{width:26px;height:26px;border-radius:50%;position:relative;background:repeating-conic-gradient(#93c2cc 0deg 2deg,#284955 2deg 30deg);border:1px solid #b1e5ef;touch-action:none;cursor:grab}
+ .ue-workshop-hud-wheel{width:32px;height:32px;border-radius:50%;position:relative;background:repeating-conic-gradient(#93c2cc 0deg 2deg,#284955 2deg 30deg);border:1px solid #b1e5ef;touch-action:none;cursor:grab}
  .ue-workshop-hud-wheel span{position:absolute;inset:5px;border-radius:50%;background:#3e6370;transform:rotate(var(--r,0deg));pointer-events:none}
  .ue-workshop-hud-wheel span:before{content:"";position:absolute;width:4px;height:9px;background:#ffd078;top:2px;left:calc(50% - 2px);border-radius:2px}
  .ue-workshop-hud .ue-rate{font:9px/1 system-ui!important;height:14px!important;min-height:0!important;max-width:100%;background:#17353e;color:#e1faff;border:0;padding:0!important;white-space:nowrap}
  .ue-workshop-hud output{font:9px/1.1 monospace;max-width:100%;overflow:hidden}
  .ue-workshop-hud .ue-axis-mode{height:11px!important;font:8px/1 system-ui!important;border:0;background:transparent;padding:0!important}
  .ue-workshop-hud[data-enlarged="true"]{z-index:5;font-size:13px;gap:3px;background:#102a35f2}
- .ue-workshop-hud[data-enlarged="true"] .ue-workshop-hud-wheel{width:52px;height:52px}
+ .ue-workshop-hud[data-enlarged="true"] .ue-workshop-hud-wheel{width:64px;height:64px}
  .ue-workshop-hud[data-enlarged="true"] output{font-size:15px}
  .ue-workshop-hud[data-enlarged="true"] .ue-axis-mode,.ue-workshop-hud[data-enlarged="true"] .ue-rate{height:22px!important;font-size:12px!important}
  .ue-workshop-hud[data-action]{display:block;padding:1px}
