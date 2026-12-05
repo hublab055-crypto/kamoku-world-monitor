@@ -19,7 +19,7 @@ function transferIn(state,inventory,actor,item){if(actor==="player")return inven
 function transferOut(state,inventory,actor,itemId){if(actor==="player")return inventory.remove(itemId);const items=state.craft.profiles[actor].items,i=items.findIndex(x=>x.id===itemId);return i<0?null:items.splice(i,1)[0];}
 export function awardExpired(state,now){
  let changed=0;for(const o of state.craft.orders){if(o.status!=="open"||now<o.closesAt)continue;
-  const eligible=o.bids.filter(b=>b.actor!==o.buyer&&b.price<=o.budget&&b.hours<=o.maxHours&&craftRank(state.craft.profiles[b.actor]?.points??-1)>=o.minRank);
+  const eligible=o.bids.filter(b=>b.actor!==o.buyer&&b.price<=o.budget&&b.hours<=o.maxHours&&state.craft.profiles[b.actor]&&craftRank(state.craft.profiles[b.actor].points)>=o.minRank);
   eligible.sort((a,b)=>a.hours-b.hours||a.price-b.price||a.at-b.at||a.actor.localeCompare(b.actor));
   const winner=eligible[0];if(!winner){money(state,o.buyer,o.escrow);o.escrow=0;o.status="expired";}
   else{money(state,o.buyer,o.escrow-winner.price);o.escrow=winner.price;o.worker=winner.actor;o.price=winner.price;o.dueAt=o.closesAt+winner.hours*HOUR;o.status="awarded";}
@@ -27,6 +27,7 @@ export function awardExpired(state,now){
  }return changed;
 }
 export function craftAction(state,inventory,actor,action,args,persist,now=Date.now()){
+ if(action==="tick"&&!state.craft.orders.some(o=>o.status==="open"&&now>=o.closesAt))return {ok:true,changed:0};
  const old=copy(state.craft),wallet=state.market.balance,items=inventory.items.slice();
  try{
   if(!state.craft.profiles[actor])throw Error("利用者不正");
