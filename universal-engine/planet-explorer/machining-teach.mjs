@@ -18,6 +18,7 @@ export function validateTeach(p){
  if(n.op==="moveFiveAxes"){if(a.length!==1||!a[0]||typeof a[0]!=="object"||Array.isArray(a[0])||Object.entries(a[0]).some(([k,v])=>!["x","y","z","b","c"].includes(k)||!finite(v)))return false;}
  else if(n.op==="beginATC"){if(a.length!==1||typeof a[0]!=="string")return false;}
  else if(["startSpindle","stopSpindle"].includes(n.op)){if(a.length!==1||!["lathe","mill"].includes(a[0]))return false;}
+ else if(n.op==="clampStock"){if(a.length!==1||typeof a[0]!=="boolean")return false;}
  else if(n.op.startsWith("set")){if(a.length!==1||!finite(a[0]))return false;}
  else if(a.length)return false;
  }
@@ -27,7 +28,7 @@ export function validateTeach(p){
 }
 export class TeachProgram{
  constructor(m){this.m=m;this.program={version:1,name:"加工プログラム",entry:null,nodes:[],links:[]};this.mode="idle";this.depth=0;this.serial=0;this.last=0;this.cursor=null;this.wait=0;this.error="";this.tail=null;
- for(const op of Object.keys(TEACH_OPS)){const original=m[op];if(typeof original!=="function")continue;const self=this;m[op]=function(...args){const outer=self.depth++===0;try{const wasRunning=this.running||this.cRunning,ok=original.apply(this,args);if(outer&&(ok||op==="stop"&&wasRunning)&&self.mode==="record"&&!m.cAdvancing)self.append(op,args);return ok;}finally{self.depth--;}};}
+ for(const op of Object.keys(TEACH_OPS)){const original=m[op];if(typeof original!=="function")continue;const self=this;m[op]=function(...args){const outer=self.depth++===0;try{const wasRunning=this.running||this.cRunning,ok=original.apply(this,args);if(outer&&(ok||op==="stop"&&wasRunning)&&self.mode==="record"&&!m.cAdvancing)self.append(op,op==="clampStock"?[this.clamped]:args);return ok;}finally{self.depth--;}};}
  }
  record(){if(this.mode!=="idle"||this.m.automation||this.m.running||this.m.cRunning)return false;this.mode="record";this.program={version:1,name:this.program.name,entry:null,nodes:[],links:[]};this.serial=0;this.last=performance.now();this.tail=null;this.error="";return true;}
  append(op,args){if(this.program.nodes.length>=1000){this.stop();this.error="記録上限";return;}const now=performance.now(),id="N"+(++this.serial),n={id,op,args:copy(args),delay:clamp((now-this.last)/1000,0,600)};this.last=now;this.program.nodes.push(n);if(this.tail)this.program.links.push({from:this.tail,to:id});else this.program.entry=id;this.tail=id;}
@@ -37,7 +38,8 @@ export class TeachProgram{
  graft(from,to){if(this.mode!=="idle")return false;const p=copy(this.program);p.links=p.links.filter(e=>e.from!==from&&e.to!==to);p.links.push({from,to});return this.load(p);}
  remove(id){if(this.mode!=="idle")return false;const p=copy(this.program);p.nodes=p.nodes.filter(n=>n.id!==id);p.links=p.links.filter(e=>e.from!==id&&e.to!==id);if(p.entry===id)p.entry=null;return this.load(p);}
  edit(id,args,delay){const p=copy(this.program),n=p.nodes.find(n=>n.id===id);if(!n)return false;n.args=args;n.delay=delay;return this.load(p);}
+ addNode(op,args,delay){const p=copy(this.program);let i=1;while(p.nodes.some(n=>n.id==="N"+i))i++;const id="N"+i;p.nodes.push({id,op,args,delay});if(!p.entry)p.entry=id;return this.load(p);}
  entry(id){const p=copy(this.program);p.entry=id;return this.load(p);}
  play(){if(this.mode!=="idle"||!this.program.entry||!validateTeach(this.program)||this.m.automation||this.m.running||this.m.cRunning)return false;this.mode="play";this.error="";this.cursor=this.program.entry;this.wait=this.program.nodes.find(n=>n.id===this.cursor).delay;return true;}
- tick(dt){if(this.mode!=="play"||this.m.automation)return;this.wait-=Math.min(.1,Math.max(0,dt));if(this.wait>0)return;const n=this.program.nodes.find(n=>n.id===this.cursor);if(!n){this.stop();return;}try{const result=this.m[n.op](...copy(n.args));if(n.op!=="stop"&&!result)throw Error(n.id+" "+TEACH_OPS[n.op]+" 実行不可");const next=this.program.links.find(e=>e.from===n.id)?.to;if(!next){this.mode="idle";this.cursor=null;this.m.stop();return;}this.cursor=next;this.wait=this.program.nodes.find(n=>n.id===next).delay;}catch(e){this.stop();this.error=e.message;}}
+ tick(dt){if(this.mode!=="play"||this.m.automation)return;this.wait-=Math.min(.1,Math.max(0,dt));if(this.wait>0)return;const n=this.program.nodes.find(n=>n.id===this.cursor);if(!n){this.stop();return;}try{const result=n.op==="clampStock"?(this.m.clamped===n.args[0]||this.m.clampStock()):this.m[n.op](...copy(n.args));if(n.op!=="stop"&&!result)throw Error(n.id+" "+TEACH_OPS[n.op]+" 実行不可");const next=this.program.links.find(e=>e.from===n.id)?.to;if(!next){this.mode="idle";this.cursor=null;this.m.stop();return;}this.cursor=next;this.wait=this.program.nodes.find(n=>n.id===next).delay;}catch(e){this.stop();this.error=e.message;}}
 }
