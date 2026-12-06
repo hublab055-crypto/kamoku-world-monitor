@@ -15,7 +15,7 @@ export function actorItems(state,inventory,actor){return actor==="player"?invent
 export function actorBalance(state,actor){return actor==="player"?state.market.balance:state.craft.profiles[actor]?.balance;}
 function money(state,actor,delta){const next=actorBalance(state,actor)+delta;if(!int(next,0,MAX_BALANCE))throw Error("UNIT残高不足または上限");if(actor==="player")state.market.balance=next;else state.craft.profiles[actor].balance=next;}
 function drawingValid(d){return !d||typeof d.name==="string"&&d.name.length<=120&&typeof d.data==="string"&&d.data.length<=280000&&/^data:(application\/pdf|image\/(png|jpeg));base64,[A-Za-z0-9+/=]+$/.test(d.data);}
-function transferIn(state,inventory,actor,item){if(actor==="player")return inventory.add(item.stock,item.name);const inv=new WorkshopParts(state.craft.profiles[actor].items);const r=inv.add(item.stock,item.name);state.craft.profiles[actor].items=inv.items;return r;}
+function transferIn(state,inventory,actor,item){if(actor==="player")return inventory.add({...item.stock,individualId:item.stock.individualId||item.id},item.name);const inv=new WorkshopParts(state.craft.profiles[actor].items);const r=inv.add({...item.stock,individualId:item.stock.individualId||item.id},item.name);state.craft.profiles[actor].items=inv.items;return r;}
 function transferOut(state,inventory,actor,itemId){if(actor==="player")return inventory.remove(itemId);const items=state.craft.profiles[actor].items,i=items.findIndex(x=>x.id===itemId);return i<0?null:items.splice(i,1)[0];}
 export function awardExpired(state,now){
  let changed=0;for(const o of state.craft.orders){if(o.status!=="open"||now<o.closesAt)continue;

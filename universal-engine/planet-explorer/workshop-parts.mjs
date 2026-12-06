@@ -2,9 +2,10 @@
 // Run rows are interned and run-length encoded by column index for compact saves.
 const MAX_PARTS=64,MAX_BYTES=1800000;
 const copy=v=>JSON.parse(JSON.stringify(v));
+export const newWorkpieceId=()=>globalThis.crypto?.randomUUID?.()??(Date.now().toString(36)+"-"+Math.random().toString(36).slice(2)+"-"+Math.random().toString(36).slice(2));
 export function encodeStock(m){
  if(!m.count())throw Error("ワークがありません");
- const data={version:1,kind:m.kind,mode:m.stockMode,initialVolume:m.initialVolume,...(m.threadedHole?{threadedHole:{...m.threadedHole}}:{})};
+ const data={version:1,individualId:m.individualId??(m.individualId=newWorkpieceId()),kind:m.kind,mode:m.stockMode,initialVolume:m.initialVolume,...(m.threadedHole?{threadedHole:{...m.threadedHole}}:{})};
  if(m.precision){data.precision=m.kind==="lathe"?{segments:copy(m.precision.segments)}:{top:Array.from(m.precision.top)};return data;}
  const dict=[],map=new Map(),runs=[];for(const row of m.columns){const key=row.join(",");let id=map.get(key);if(id===undefined){id=dict.length;map.set(key,id);dict.push([...row]);}if(runs.length&&runs.at(-2)===id)runs[runs.length-1]++;else runs.push(id,1);}
  return {...data,dict,runs};
@@ -22,8 +23,8 @@ export function decodeStock(data,grid,kind){
  if(columns.length!==n*n)throw Error("格子列数不正");return {columns};
 }
 export class WorkshopParts{
- constructor(saved=[]){this.items=Array.isArray(saved)?saved.filter(x=>x&&typeof x.id==="string"&&typeof x.name==="string"&&x.stock?.version===1).slice(0,MAX_PARTS):[];}
- add(stock,name){if(this.items.length>=MAX_PARTS)throw Error("工作品収納上限64個");const item={id:Date.now().toString(36)+"-"+Math.random().toString(36).slice(2),name:String(name||"加工品").slice(0,40),stock};if(JSON.stringify([...this.items,item]).length>MAX_BYTES)throw Error("工作品収納容量上限");this.items.push(item);return item;}
+ constructor(saved=[]){const seen=new Set();this.items=Array.isArray(saved)?saved.filter(x=>x&&typeof x.id==="string"&&typeof x.name==="string"&&x.stock?.version===1).map(x=>({...x,id:x.stock.individualId||x.id,stock:{...x.stock,individualId:x.stock.individualId||x.id}})).filter(x=>!seen.has(x.id)&&seen.add(x.id)).slice(0,MAX_PARTS):[];}
+ add(stock,name){if(this.items.length>=MAX_PARTS)throw Error("工作品収納上限64個");const id=stock.individualId||newWorkpieceId();if(this.items.some(x=>x.id===id))throw Error("同じ個体は既に収納されています");const item={id,name:String(name||"加工品").slice(0,40),stock:{...stock,individualId:id}};if(JSON.stringify([...this.items,item]).length>MAX_BYTES)throw Error("工作品収納容量上限");this.items.push(item);return item;}
  remove(id){const i=this.items.findIndex(x=>x.id===id);return i<0?null:this.items.splice(i,1)[0];}
 }
 export function faceMate(a,b,axis="x",gapMM=0){

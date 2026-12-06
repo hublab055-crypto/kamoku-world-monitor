@@ -4,11 +4,13 @@ export const LOCAL_BUTTONS=Object.freeze(["clamp","unclamp","start","stop","tool
 export function nextItem(items,id){if(!items.length)return null;const index=items.findIndex(i=>i.id===id);return items[(index+1)%items.length];}
 export function selectedItem(items,id){return items.find(i=>i.id===id)??null;}
 export function canLocalDial(m,axis){return canMachineAxis(m,axis);}
-export function canLocalAction(m,id,item){if(!m||m.inspectionGrip)return false;switch(id){
+export function canLocalAction(m,id,item){if(!m||m.inspectionGrip||m.automation||m.pendingHolder)return false;if(m.cRunning&&!["c-stop","mill-start","mill-stop","zoom"].includes(id))return false;switch(id){
  case "clamp":return !m.running&&!m.clamped&&m.count()>0;
  case "unclamp":return !m.running&&m.clamped;
- case "start":return !m.running&&m.clamped&&m.count()>0&&(!isTurning(m.tool)||m.rpm>0)&&(!isLive(m.tool)||m.rpm===0);
+ case "start":return m.tool!=="probe"&&!m.running&&m.clamped&&m.count()>0&&(!isTurning(m.tool)||m.rpm>0)&&(!isLive(m.tool)||m.rpm===0);
  case "stop":return m.running;
+ case "c-start":return !!m.canStartC?.();
+ case "c-stop":return !!m.canStopC?.();
  case "lathe-start":return m.canStartSpindle("lathe");
  case "lathe-stop":return m.canStopSpindle("lathe");
  case "mill-start":return m.canStartSpindle("mill");
@@ -20,7 +22,7 @@ export function canLocalAction(m,id,item){if(!m||m.inspectionGrip)return false;s
  case "zoom":return m.count()>0||!!m.zoomWorkpiece;
  default:return false;
 }}
-export function cycleTool(m){const tools=selectableTools(m).filter(t=>!m.precision||t===(m.kind==="lathe"?"turn":"mill"));const next=tools[(tools.indexOf(m.tool)+1)%tools.length];return m.fiveAxisMode?m.selectHolder(next)&&m.executeATC():m.setTool(next);}
+export function cycleTool(m){const tools=selectableTools(m).filter(t=>!m.precision||t===(m.kind==="lathe"?"turn":"mill"));const next=tools[(tools.indexOf(m.tool)+1)%tools.length];return m.fiveAxisMode?m.beginATC(next):m.setTool(next);}
 export function takeStoredWorkpiece(m,item,consume){if(!canLocalAction(m,"mount",item)||!m.empty||m.clamped)return {ok:false,message:"停止・固定解除し、機械を空にして工作品を選択してください"};const r=m.mountStock(item.stock);if(!r.ok)return r;try{if(!consume(item.id))throw Error("収納品が見つかりません");m.workpieceName=item.name;return {ok:true};}catch(e){m.clearStock();return {ok:false,message:e.message};}}
 export function storeMountedWorkpiece(m,name,put){if(!canLocalAction(m,"store")||m.clamped)return {ok:false,message:"停止・固定解除してください"};try{const item=put(m.exportStock(),name||m.workpieceName||"加工品");if(!item)throw Error("収納できません");m.clearStock();return {ok:true,item};}catch(e){return {ok:false,message:e.message};}}
 // Explicit removal action unlocks a stopped workpiece; restore the clamp on storage failure.
@@ -39,8 +41,10 @@ export function exchangeMountedWorkpiece(m,item,inventory,persist){
   if(!inventory.remove(item.id))throw Error("収納品が見つかりません");
   const returned=old?inventory.add(old,m.workpieceName||"取り外したワーク"):null;
   persist();
-  const revision=m.revision+1;
-  Object.assign(m,staged,{toolPostAttached:m.toolPostAttached,revision,preview:null,cachedRevision:-1,gauge:null,inspectionGrip:null,zoomWorkpiece:false});
+  const revision=m.revision+1,keep=m.fiveAxisMode?{tool:m.tool,holder:m.holder,latheTool:m.latheTool,millTool:m.millTool,rpm:m.rpm,cRPM:m.cRPM,diameter:m.diameter,angle:m.angle,profileSize:m.profileSize,position:[...m.position],vrFeed:m.vrFeed}:{};
+  if(staged.precision&&keep.tool!=="turn"){keep.tool="turn";keep.holder=FIVE_AXIS_HOLDERS[0];keep.rpm=180;}
+  Object.assign(m,staged,keep,{toolPostAttached:m.toolPostAttached,revision,preview:null,cachedRevision:-1,gauge:null,inspectionGrip:null,zoomWorkpiece:false});
+  if(m.fiveAxisMode)m.millPosition=m.position;
   return {ok:true,returned};
  }catch(e){inventory.items.splice(0,inventory.items.length,...saved);return {ok:false,message:e.message};}
 }
