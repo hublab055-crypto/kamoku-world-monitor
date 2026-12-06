@@ -31,7 +31,7 @@ export function tradeWorkshop(state,inventory,action,id,persist){
   if(action==="buy-stack"||action==="buy-cube"){const n=marketStock(m,key);if(n<=0)throw Error("市場在庫なし");if(action==="buy-cube")inventory.add(cubeStock100(),name);else stack.count++;m.stock[key]=n-1;}
   if(action==="sell-stack"){if(stack.count<=0)throw Error("保有在庫なし");stack.count--;m.stock[key]=marketStock(m,key)+1;}
   if(action==="sell-part"){const item=inventory.remove(id);m.listings.push({...item,base});}
-  if(action==="buy-part"){const i=m.listings.findIndex(x=>x.id===id),item=m.listings[i];inventory.add(item.stock,item.name);m.listings.splice(i,1);}
+  if(action==="buy-part"){const i=m.listings.findIndex(x=>x.id===id),item=m.listings[i];inventory.add({...item.stock,individualId:item.stock.individualId||item.id},item.name);m.listings.splice(i,1);}
   m.balance+=buy?-price:price;if(!integer(m.balance,0,1000000000))throw Error("ウォレット上限");
   m.pressure[key]=Math.max(-40,Math.min(40,(m.pressure[key]??0)+(buy?1:-1)));
   m.last=(buy?"受信完了：":"送信完了：")+name+" / "+price+" UNIT";
