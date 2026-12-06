@@ -12,6 +12,17 @@ export const toolsFor=kind=>kind==="lathe"?[...TURN_TOOLS,"drill","tap",...LIVE_
 export const isTurning=tool=>TURN_TOOLS.includes(tool);
 export const isLive=tool=>LIVE_TOOLS.includes(tool);
 export const normalizeC=deg=>((deg%360)+360)%360;
+// Machine XYZ: B is right-handed about the table Y direction, through the rear of the C chuck.
+// The existing stock-size-dependent chuck position is preserved at B=0.
+export const compoundBPivotX=stockSize=>-(97.5+stockSize/2);
+export function compoundStockPoint(p,stockSize,bDegrees=0,cRadians=0){
+ const [x,y,z]=p,k=compoundBPivotX(stockSize),cb=Math.cos(bDegrees*Math.PI/180),sb=Math.sin(bDegrees*Math.PI/180),c=Math.cos(cRadians),s=Math.sin(cRadians),u=x-k,w=s*y+c*z;
+ return [k+cb*u+sb*w,c*y-s*z,-sb*u+cb*w];
+}
+export function compoundTablePoint(p,stockSize,bDegrees=0,cRadians=0){
+ const [x,y,z]=p,k=compoundBPivotX(stockSize),cb=Math.cos(bDegrees*Math.PI/180),sb=Math.sin(bDegrees*Math.PI/180),c=Math.cos(cRadians),s=Math.sin(cRadians),u=x-k,w=sb*u+cb*z;
+ return [k+cb*u-sb*z,c*y+s*w,-s*y+c*w];
+}
 export function profileRadius(tool,radial,offset,radius){
  const d=Math.abs(offset),r=Math.max(.001,radius);
  if(tool==="chamfer")return radial+d;
@@ -128,10 +139,10 @@ export class ManualMachine{
  cutTiltedLiveSweep(a,b){
   const {n:N,center,low,high,pitch}=this.grid,r=this.diameter/2,depth=this.tool==="live-face"?3:this.tool==="live-drill"?60:25;
   const C=this.cAngle*Math.PI/180,B=this.bAngle*Math.PI/180,c=Math.cos(C),s=Math.sin(C),cb=Math.cos(B),sb=Math.sin(B);
-  const vx=sb*c,vy=-s,vz=cb*c,zlo=Math.min(a[2],b[2])-pitch/2,zhi=Math.max(a[2],b[2])+depth;
+  const pivot=compoundBPivotX(this.stockSize),vx=sb*c,vy=-s,vz=cb*c,zlo=Math.min(a[2],b[2])-pitch/2,zhi=Math.max(a[2],b[2])+depth;
   let n=0;
   for(let x=0;x<N;x++)for(let y=0;y<N;y++){
-   const X=center(x),Y=center(y),ox=cb*X+sb*s*Y,oy=c*Y,oz=-sb*X+cb*s*Y;
+   const X=center(x),Y=center(y),ox=pivot+cb*(X-pivot)+sb*s*Y,oy=c*Y,oz=-sb*(X-pivot)+cb*s*Y;
    const zspan=interval(-Infinity,Infinity,vz,oz,zlo,zhi);if(!zspan)continue;
    const spans=[];
    for(const q of [a,b]){

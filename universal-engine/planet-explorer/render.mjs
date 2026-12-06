@@ -1962,7 +1962,13 @@ export class ExplorerRenderer{
      draw("cube",sx,.98,sz+.47,.46,.19,.26,body);
      for(const dx of [-.18,.18])draw("cube",sx+dx,.98,sz,.045,.035,.82,metal);
      const tilt=rotX((machine?.bAngle??0)*Math.PI/180),chuckR=mul(tilt,mul(rz(phase.stock),rotX(Math.PI/2))),chuckShift=(120-(machine?.stockSize??120))*.0005;
-     const tiltPoint=(dx,dy,dz)=>[sx+dx,sy+tilt[5]*dy+tilt[9]*dz,sz+tilt[6]*dy+tilt[10]*dz];solid("cylinder",tiltPoint(0,0,-.125+chuckShift),[.20,.065,.20],metal,chuckR,true);
+     const tiltPoint=(dx,dy,dz)=>stockPoint(kind,pose,[dz*1000,dx*1000,dy*1000],0);
+     const pivot=pose.bPivot??[sx,sy,sz-.1575+chuckShift];
+     // The B bearing is fixed to the XY carriage; its shaft is parallel to machine Y (world X).
+     solid("cube",[pivot[0],(pivot[1]+.98)/2,pivot[2]],[.28,Math.max(.04,pivot[1]-.98),.19],body,I,true);
+     solid("cylinder",pivot,[.19,.26,.19],dark,rz(Math.PI/2),true);
+     solid("cylinder",[pivot[0]-.135,pivot[1],pivot[2]],[.12,.012,.12],gold,rz(Math.PI/2),true);
+     solid("cylinder",tiltPoint(0,0,-.125+chuckShift),[.20,.065,.20],metal,chuckR,true);
      for(let j=0;j<3;j++){const a=phase.stock+j*2*Math.PI/3,rad=(machine?.stockSize??120)*.0005+(machine?.clamped?.011:.032);
       solid("cube",tiltPoint(rad*Math.cos(a),rad*Math.sin(a),-.086+chuckShift),[.045,.028,.052],dark,mul(tilt,rz(a)),true);}
      {
