@@ -5,7 +5,7 @@ const copy=x=>JSON.parse(JSON.stringify(x)),ok=(b,msg)=>{if(!b)throw Error(msg);
 export const CELL_PHASES={idle:"停止",load:"ワーク供給",probeTool:"プローブ交換",probe:"自動芯出し",cutTool:"加工工具交換",position:"加工開始位置",run:"教示加工",unload:"完成品収納",done:"完了",fault:"異常停止"};
 export function validateCellProgram(p,options){
  if(!validateTeach(p)||!p.entry||!p.start)throw Error("G54設定後、安全な開始位置でRECしたプログラムを選択してください");
- if(!Number.isInteger(options.count)||options.count>(8)||options.count<(options.shape==="box"?7:4)||!Number.isFinite(options.zOffset))throw Error("上面を含む測定点数と高さを確認");const s=p.start;if(s.b!==0||Math.abs(s.c)>1e-6||s.xyz[2]<5||s.shape!==options.shape||(s.origin??"center")!==options.origin||s.tool==="probe"||!FIVE_AXIS_HOLDERS.some(h=>h.tool===s.tool))throw Error("B/C=0、測定形状一致、G54 Z+5 mm以上の開始位置が必要");
+ if(!Number.isInteger(options.count)||options.count>(8)||options.count<(options.shape==="box"?7:4)||!Number.isFinite(options.zOffset))throw Error("上面を含む測定点数と高さを確認");const s=p.start;if(s.b!==0||Math.abs(s.c)>1e-6||s.xyz[2]<5-1e-8||s.shape!==options.shape||(s.origin??"center")!==options.origin||s.tool==="probe"||!FIVE_AXIS_HOLDERS.some(h=>h.tool===s.tool))throw Error("B/C=0、測定形状一致、G54 Z+5 mm以上の開始位置が必要");
  const nodes=new Map(p.nodes.map(n=>[n.id,n])),next=new Map(p.links.map(e=>[e.from,e.to]));let id=p.entry;
  while(id){const n=nodes.get(id);if(n.op==="clampStock"&&n.args[0]===false)throw Error("自動加工内での固定解除は不可");if(n.op==="beginATC"&&n.args[0]==="probe")throw Error("プローブはセルが管理します");id=next.get(id);}
  return true;
@@ -47,7 +47,7 @@ export class AutomaticCell{
     case "position":{
      const s=this.program.start;ok(m.tool===s.tool&&m.clamped,"工具・固定不一致");const d=m.workDatum,angle=d.angle-s.angle;
      if(Math.abs(angle)>.05&&this.program.nodes.some(n=>n.op==="moveFiveAxes"&&(n.args[0].b||n.args[0].c)||n.op==="startC"))throw Error("角度補正とB/C同時動作は未対応");
-     const target=datumTarget(m,s.xyz);ok(target[2]>=d.origin[2]+5,"加工開始高さ不足");
+     const target=datumTarget(m,s.xyz);ok(target[2]>=d.origin[2]+5-1e-8,"加工開始高さ不足");
      if(this.stage===0){ok(m.setDiameter(s.diameter)&&m.setRPM(s.rpm)&&m.setCRPM(s.cRPM)&&m.setProfileSize(s.profile)&&m.setAngle(s.toolAngle),"工具設定失敗");ok(m.moveFiveAxes({z:300-m.position[2]}),"Z退避失敗");this.stage++;return;}
      if(this.stage===1){ok(m.moveFiveAxes({x:target[0]-m.position[0],y:target[1]-m.position[1]}),"XY位置決め失敗");this.stage++;return;}
      ok(m.moveFiveAxes({z:target[2]-m.position[2]}),"Z位置決め失敗");this.before=m.volume();ok(this.teach.load(this.program)&&this.teach.play({angle}),"教示再生開始失敗");this.phase="run";return;
