@@ -1,6 +1,6 @@
 import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261206-shared-atc";
 import {GAUGES,rackPoint} from "./machining-metrology.mjs?v=20261206-shared-atc";
-import {zoomWorkpiecePose} from "./workshop-local-controls.mjs?v=20261206-shared-atc";
+import {zoomWorkpiecePose} from "./workshop-local-controls.mjs?v=20261206-cell";
 import {machinePoseFor,stockPoint,spindleState,chipParticles} from "./manual-machining-visual.mjs?v=20261206-shared-atc";
 import {MACHINES,handwheelPoints,nearMachine,isTurning,isLive,spindleHandwheelPoints,machineDialAngle,FIVE_AXIS_HOLDERS} from "./manual-machining.mjs?v=20261206-shared-atc";
 import {ownerMechanismPoseOverrides} from "./cad-world-motion.mjs?v=20261124";
@@ -1969,7 +1969,7 @@ export class ExplorerRenderer{
      solid("cylinder",pivot,[.19,.26,.19],dark,rz(Math.PI/2),true);
      solid("cylinder",[pivot[0]-.135,pivot[1],pivot[2]],[.12,.012,.12],gold,rz(Math.PI/2),true);
      solid("cylinder",tiltPoint(0,0,-.125+chuckShift),[.20,.065,.20],metal,chuckR,true);
-     for(let j=0;j<3;j++){const a=phase.stock+j*2*Math.PI/3,rad=(machine?.stockSize??120)*.0005+((machine?.clamped&&!(work&&u>.35&&u<.90)||work&&u>=.90) ? .011 : .032);
+     for(let j=0;j<3;j++){const a=phase.stock+j*2*Math.PI/3,rad=(machine?.stockSize??120)*.0005+((machine?.clamped&&!(work&&u>.35&&u<.90)||work&&u>=.90&&!auto.unloadOnly) ? .011 : .032);
       solid("cube",tiltPoint(rad*Math.cos(a),rad*Math.sin(a),-.086+chuckShift),[.045,.028,.052],dark,mul(tilt,rz(a)),true);}
      {
       const [tx,ty,tz]=pose.millTip??[ox,oy+.065,oz],tool=machine?.fiveAxisMode?machine.tool:machine?.millTool??"live-mill",len=machine?.fiveAxisMode?.08:isTurning(tool)?.05:tool==="live-face"?.003:tool==="live-drill"?.06:.025,d=(machine?.diameter??20)*.001,r=rotateY(live?phase.tool:0);
@@ -1994,8 +1994,8 @@ export class ExplorerRenderer{
        if(moving){holderDraw(auto.from,p);holderDraw(auto.to,q);}
       }else{link([rackX,1.78,rackZ],idle,.042,body);grip(idle,false);}
       if(auto?.kind==="probe"){const completed=Math.max(0,Math.floor((auto.elapsed/.32-2)/5));for(const q of auto.result.contacts.slice(0,completed)){const pt=[pose.stock[0]+q.point[1]*.001,pose.stock[1]+q.point[2]*.001,pose.stock[2]+q.point[0]*.001];solid("sphere",pt,[.008,.008,.008],[.25,.95,.85],I,true);}}if(work){const home=[x+.48,1.05,z+.58],table=stockPoint(kind,pose,[0,0,0],0),tray=[x+.40,1.10,z+.66],out=[x+.40,1.10,z+.86],lift=p=>[p[0],p[1]+.19,p[2]],route=(a,b,t)=>t<.25?lerp(a,lift(a),t*4):t<.75?lerp(lift(a),lift(b),(t-.25)*2):lerp(lift(b),b,(t-.75)*4);let hand;
-       if(u<.35)hand=lerp(home,table,(u-.2)/.15);else if(u<.52&&auto.hasOld)hand=route(table,out,(u-.35)/.17);else if(u<.63)hand=auto.hasOld?lerp(out,tray,(u-.52)/.11):lerp(table,tray,(u-.35)/.28);else if(u<.9)hand=route(tray,table,(u-.63)/.27);else hand=lerp(table,home,(u-.9)/.1);
-       const elbow=[home[0]-.10,Math.max(1.49,hand[1]+.12), (home[2]+hand[2])/2],shoulder=[home[0],1.28,home[2]];solid("cylinder",home,[.18,.13,.18],dark,I,true);link(home,shoulder,.09,body);link(shoulder,elbow,.065,gold);link(elbow,hand,.055,gold);solid("sphere",elbow,[.085,.085,.085],metal,I,true);grip(hand,u>=.35&&u<.52||u>=.63&&u<.90);
+       if(u<.35)hand=lerp(home,table,(u-.2)/.15);else if(u<.52&&auto.hasOld)hand=route(table,out,(u-.35)/.17);else if(auto.unloadOnly)hand=lerp(out,home,(u-.52)/.48);else if(u<.63)hand=auto.hasOld?lerp(out,tray,(u-.52)/.11):lerp(table,tray,(u-.35)/.28);else if(u<.9)hand=route(tray,table,(u-.63)/.27);else hand=lerp(table,home,(u-.9)/.1);
+       const elbow=[home[0]-.10,Math.max(1.49,hand[1]+.12), (home[2]+hand[2])/2],shoulder=[home[0],1.28,home[2]];solid("cylinder",home,[.18,.13,.18],dark,I,true);link(home,shoulder,.09,body);link(shoulder,elbow,.065,gold);link(elbow,hand,.055,gold);solid("sphere",elbow,[.085,.085,.085],metal,I,true);grip(hand,u>=.35&&u<.52||!auto.unloadOnly&&u>=.63&&u<.90);
        draw("cube",tray[0],tray[1]-.11,tray[2]+.1,.26,.05,.42,dark);
        if(auto.incoming){const q=auto.incoming,center=u<.63?tray:u<.9?hand:table,rotation=mul(rotX(Math.PI/2),rotateY(-Math.PI/2));machineParts.push({q,point:center.map((v,i)=>v-rotation[4+i]*q.height/2),rotation});}
        if(auto.hasOld&&machine.preview&&u>=.35){const q=machine.preview,center=u<.52?hand:out,rotation=mul(rotX(Math.PI/2),rotateY(-Math.PI/2));machineParts.push({q,point:center.map((v,i)=>v-rotation[4+i]*q.height/2),rotation});}

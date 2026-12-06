@@ -40,7 +40,7 @@ export function measureDatum(m,{shape="circle",count=8,zOffset=0,origin="center"
  let top=z;if(contacts.length<count){const xy=shape==="circle"?[fit.center[0]+fit.radius*.6,fit.center[1]]:fit.center,q=touchRay(m,[...xy,c[2]+R],[...xy,c[2]-R]);contacts.push(q);top=q.point[2];}
  const xy=origin==="corner"?fit.corner:fit.center;
  if(fit.residual>Math.max(2,m.grid.pitch*4))throw Error("測定形状と選択形状が一致しません");
- return {...fit,origin:[...xy,top],contacts,shape,b:m.bAngle,c:m.cAngle,individualId:m.individualId,topMeasured:contacts.length>(shape==="circle"?(count===3?3:count-1):count===8?7:6)};
+ return {...fit,origin:[...xy,top],contacts,shape,originMode:origin,b:m.bAngle,c:m.cAngle,individualId:m.individualId,topMeasured:contacts.length>(shape==="circle"?(count===3?3:count-1):count===8?7:6)};
 }
 export function applyDatum(m,result){if(!result||m.individualId!==result.individualId||m.bAngle!==result.b||m.cAngle!==result.c)throw Error("測定後に素材・姿勢が変更されました");m.workDatum=result;const s=coordinateState(m);for(let i=0;i<3;i++)s.absOffsets[i+5]=result.origin[i];s.mode="ABS";s.datum=true;return result;}
 export function datumTarget(m,xyz){const d=m.workDatum;if(!d||d.individualId!==m.individualId||m.bAngle!==d.b||(!m.running||!["turn","bore","chamfer","fillet","sphere"].includes(m.tool))&&Math.abs(m.cAngle-d.c)>1e-6)throw Error("加工原点を再測定してください");if(m.cRunning)throw Error("C軸連続回転停止後に座標指令してください");if(!xyz.every(Number.isFinite))throw Error("座標不正");const a=d.angle*Math.PI/180,p=[d.origin[0]+xyz[0]*Math.cos(a)-xyz[1]*Math.sin(a),d.origin[1]+xyz[0]*Math.sin(a)+xyz[1]*Math.cos(a),d.origin[2]+xyz[2]];if(p.some((v,i)=>Math.abs(v)>COMPOUND_TRAVEL[i]))throw Error("ストローク範囲外");return p;}
