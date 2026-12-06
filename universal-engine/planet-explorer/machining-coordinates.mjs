@@ -1,4 +1,4 @@
-import {machineAxisValue} from "./manual-machining.mjs?v=20261206-five-axis";
+import {machineAxisValue} from "./manual-machining.mjs?v=20261206-shared-atc";
 const states=new WeakMap();
 export const LINEAR_AXES=Object.freeze([0,1,2,5,6,7]);
 export const COORDINATE_AXES=Object.freeze([...LINEAR_AXES,3,8]);

@@ -1,8 +1,8 @@
-import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261206-five-axis";
-import {GAUGES,rackPoint} from "./machining-metrology.mjs?v=20261202-transfer";
-import {zoomWorkpiecePose} from "./workshop-local-controls.mjs?v=20261206-five-axis";
-import {machinePoseFor,stockPoint,spindleState,chipParticles} from "./manual-machining-visual.mjs?v=20261206-five-axis";
-import {MACHINES,handwheelPoints,nearMachine,isTurning,isLive,spindleHandwheelPoints,machineDialAngle} from "./manual-machining.mjs?v=20261206-five-axis";
+import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261206-shared-atc";
+import {GAUGES,rackPoint} from "./machining-metrology.mjs?v=20261206-shared-atc";
+import {zoomWorkpiecePose} from "./workshop-local-controls.mjs?v=20261206-shared-atc";
+import {machinePoseFor,stockPoint,spindleState,chipParticles} from "./manual-machining-visual.mjs?v=20261206-shared-atc";
+import {MACHINES,handwheelPoints,nearMachine,isTurning,isLive,spindleHandwheelPoints,machineDialAngle,FIVE_AXIS_HOLDERS} from "./manual-machining.mjs?v=20261206-shared-atc";
 import {ownerMechanismPoseOverrides} from "./cad-world-motion.mjs?v=20261124";
 import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
@@ -1959,10 +1959,9 @@ export class ExplorerRenderer{
      draw("cube",x+.58,.88,z,.22,1.22,.43,body);
      draw("cube",x+.25,1.94,z,.82,.16,.34,body);
      draw("cube",ox+.13,1.30,oz,.07,.64,.10,metal);
-     draw("cube",sx,.98,sz-.47,.54,.38,.29,body);
-     draw("cube",sx,.98,sz+.47,.46,.19,.26,body);
+     if(!machine?.fiveAxisMode){draw("cube",sx,.98,sz-.47,.54,.38,.29,body);draw("cube",sx,.98,sz+.47,.46,.19,.26,body);}
      for(const dx of [-.18,.18])draw("cube",sx+dx,.98,sz,.045,.035,.82,metal);
-     const tilt=rotX((machine?.bAngle??0)*Math.PI/180),chuckR=mul(tilt,mul(rz(phase.stock),rotX(Math.PI/2))),chuckShift=(120-(machine?.stockSize??120))*.0005;
+     const tilt=rotX((pose.bAngle??0)*Math.PI/180),chuckR=mul(tilt,mul(rz(phase.stock),rotX(Math.PI/2))),chuckShift=(120-(machine?.stockSize??120))*.0005;
      const tiltPoint=(dx,dy,dz)=>stockPoint(kind,pose,[dz*1000,dx*1000,dy*1000],0);
      const pivot=pose.bPivot??[sx,sy,sz-.1575+chuckShift];
      // The B bearing is fixed to the XY carriage; its shaft is parallel to machine Y (world X).
@@ -1973,11 +1972,13 @@ export class ExplorerRenderer{
      for(let j=0;j<3;j++){const a=phase.stock+j*2*Math.PI/3,rad=(machine?.stockSize??120)*.0005+(machine?.clamped?.011:.032);
       solid("cube",tiltPoint(rad*Math.cos(a),rad*Math.sin(a),-.086+chuckShift),[.045,.028,.052],dark,mul(tilt,rz(a)),true);}
      {
-      const [tx,ty,tz]=pose.millTip??[ox,oy+.065,oz],tool=machine?.millTool??"live-mill",len=tool==="live-face"?.003:tool==="live-drill"?.06:.025,d=(machine?.diameter??20)*.001,r=rotateY(live?phase.tool:0);
-      if(machine?.toolPostAttached===false&&isTurning(machine.tool)){solid("cube",[tx,ty+.025,tz],[.024,.05,.033],dark,I,true);solid("cube",[tx,ty,tz],[.014,.014,.019],gold,I,true);}else{solid("cylinder",[tx,ty+len/2,tz],[d,len,d],metal,r,true);solid("cube",[tx,ty+len/2,tz],[d*.20,len,d*.9],dark,r,true);}
+      const [tx,ty,tz]=pose.millTip??[ox,oy+.065,oz],tool=machine?.fiveAxisMode?machine.tool:machine?.millTool??"live-mill",len=isTurning(tool)?.05:tool==="live-face"?.003:tool==="live-drill"?.06:.025,d=(machine?.diameter??20)*.001,r=rotateY(live?phase.tool:0);
+      if((machine?.fiveAxisMode||machine?.toolPostAttached===false)&&isTurning(machine.tool)){solid("cube",[tx,ty+.025,tz],[.024,.05,.033],dark,I,true);solid("cube",[tx,ty,tz],[.014,.014,.019],gold,I,true);}else{solid("cylinder",[tx,ty+len/2,tz],[d,len,d],metal,r,true);solid("cube",[tx,ty+len/2,tz],[d*.20,len,d*.9],dark,r,true);}
+      if(machine?.fiveAxisMode){const hy=ty+len+.024;solid("cylinder",[tx,hy,tz],[.064,.046,.064],metal,r,true);solid("cylinder",[tx,hy+.017,tz],[.082,.012,.082],dark,r,true);for(const sign of [-1,1]){const a=live?phase.tool:0;solid("cube",[tx+sign*.037*Math.cos(a),hy+.017,tz-sign*.037*Math.sin(a)],[.017,.014,.019],gold,r,true);}}
       solid("cylinder",[tx,ty+len+.07,tz],[.062,.14,.062],metal,I,true);
       draw("cube",tx,ty+len+.14,tz,.20,.14,.20,body);
      }
+     if(machine?.fiveAxisMode){const rackX=x+.43,rackZ=z-.46;draw("cube",rackX,1.39,rackZ,.18,.07,.56,dark);for(const [j,holder] of FIVE_AXIS_HOLDERS.entries()){const zz=rackZ+(j-3)*.075;if(holder.id===machine.holder?.id){solid("cylinder",[rackX,1.47,zz],[.057,.012,.057],dark,I,true);continue;}solid("cylinder",[rackX,1.48,zz],[.052,.058,.052],metal,I,true);solid("cube",[rackX+.026,1.50,zz],[.012,.013,.017],gold,I,true);if(holder.rotary)solid("cylinder",[rackX,1.44,zz],[.013,.035,.013],metal,I,true);else solid("cube",[rackX,1.44,zz],[.015,.035,.014],gold,I,true);}}
      if(machine?.toolPostAttached!==false){
      const [tx,ty,tz]=pose.latheTip??pose.tip,tool=machine?.latheTool??"turn";
      draw("cube",sx-.13,.98,tz,.32,.045,.17,dark);
@@ -2026,7 +2027,7 @@ export class ExplorerRenderer{
      this.drawMesh(labelCache.get(label),mul(vp,mul(translate(c.x-.039,panelY,c.z),rotateY(-Math.PI/2))),[1,1,1],1,1);
     }
     if(machine?.preview){const q=machine.preview,base=[(q.min[0]+q.max[0])/2,(q.min[1]+q.max[1])/2,q.min[2]],grip=machine.inspectionGrip?.point;
-     let point=stockPoint(kind,pose,base,phase.stock),rotation=kind==="lathe"?mul(rotX((machine?.bAngle??0)*Math.PI/180),mul(rz(phase.stock),rotateY(-Math.PI/2))):I;
+     let point=stockPoint(kind,pose,base,phase.stock),rotation=kind==="lathe"?mul(rotX((pose.bAngle??0)*Math.PI/180),mul(rz(phase.stock),rotateY(-Math.PI/2))):I;
      if(grip){rotation=grip.rotation??rotateY(grip.yaw??0);point=[grip.x-rotation[4]*q.height/2,grip.y-rotation[5]*q.height/2,grip.z-rotation[6]*q.height/2];}
      machineParts.push({q,point,rotation});
      if(machine.zoomWorkpiece&&!grip){const view=machine.zoomView??{yaw:0,pitch:0},turn=mul(rotateY(view.yaw),rotX(view.pitch)),zoomRotation=mul(turn,rotation),zoom=zoomWorkpiecePose(station,q,zoomRotation);if(zoom){machineParts.push({q,point:zoom.point,rotation:zoomRotation,factor:zoom.factor});const center=zoom.point.map((v,i)=>v+zoomRotation[4+i]*q.height*zoom.factor/2),origin=stockPoint(kind,pose,base.map((v,i)=>i===2?v+q.height*500:v),phase.stock),tip=pose.tip;if(tip&&Math.hypot(...tip.map((v,i)=>v-origin[i]))<machine.stockSize*.0011){const d=tip.map((v,i)=>(v-origin[i])*zoom.factor),shift=[0,1,2].map(i=>turn[i]*d[0]+turn[4+i]*d[1]+turn[8+i]*d[2]),t=center.map((v,i)=>v+shift[i]),width=Math.max(.003,Math.min(.04,machine.diameter*.001*zoom.factor));const latheTool=kind==="lathe"&&!String(machine.tool).startsWith("live-");const axis=latheTool?[-1,0,0]:[0,1,0],dir=[0,1,2].map(i=>turn[i]*axis[0]+turn[4+i]*axis[1]+turn[8+i]*axis[2]),len=.028*zoom.factor;solid("cube",t.map((v,i)=>v+dir[i]*len/2),latheTool?[len,.008*zoom.factor,.008*zoom.factor]:[width,len,width],[.9,.65,.3],turn,true);}const key="ZOOM X"+zoom.factor.toFixed(1);if(!labelCache.has(key)){const b=builder();holoLetters(b,key,0,.025,0,{size:.007,color:[.68,.95,1]});if(labelCache.size>256){for(const [k,v] of labelCache)if(k.startsWith("ZOOM X")){v.destroy();labelCache.delete(k);}}labelCache.set(key,new Mesh(this.gl,b));}this.drawMesh(labelCache.get(key),mul(vp,mul(translate(station.x-.40,1.57,station.z+.25),rotateY(-Math.PI/2))),[1,1,1],1,1);}}
