@@ -1,4 +1,5 @@
-import {PITCH,N,SIZE} from "./manual-machining.mjs?v=20261205-fasteners";
+import {compoundTablePoint} from "./manual-machining.mjs?v=20261206-shared-atc";
+import {PITCH,N,SIZE} from "./manual-machining.mjs?v=20261206-shared-atc";
 const cell=(v,pitch,size)=>Math.floor((v+size/2)/pitch),edge=(i,pitch,size)=>Math.round((i*pitch-size/2)*1e9)/1e9;
 export const GAUGES=["caliper","micrometer","indicator"];
 export const MODES={caliper:["outside","inside","depth"],micrometer:["outside"],indicator:["surface"]};
@@ -31,7 +32,7 @@ export function measureStock(machine,{kind="caliper",mode="outside",axis=2,point
  return {ok:true,value,surface:toEdge(runs.at(-1)),contacts,resolution:machine.precision?(machine.kind==="mill"&&axis!==2?.5:.001):(machine.grid?.rangePitch(a,b)??pitch),zero};
 }
 export function rackPoint(station,kind){const item=GAUGE_RACK.find(q=>q.kind===kind);return item?{x:station.x+.36,y:1.22,z:station.z+.49+item.offset*.5}:null;}
-export function stockLocal(kind,pose,point,phase=0){const x=(point.x-pose.stock[0])*1000,y=(point.y-pose.stock[1])*1000,z=(point.z-pose.stock[2])*1000;if(kind==="lathe"){const c=Math.cos(phase),s=Math.sin(phase);return [z,x*c+y*s,-x*s+y*c];}return [x,-z,y];}
+export function stockLocal(kind,pose,point,phase=0){const x=(point.x-pose.stock[0])*1000,y=(point.y-pose.stock[1])*1000,z=(point.z-pose.stock[2])*1000;if(kind==="lathe")return compoundTablePoint([z,x,y],pose.stockSize??120,pose.bAngle??0,phase);return [x,-z,y];}
 
 export function faceDistance(a,b){
  if(!a?.point?.every(Number.isFinite)||!b?.point?.every(Number.isFinite)||!a?.normal?.every(Number.isFinite)||!b?.normal?.every(Number.isFinite))return {ok:false,message:"面を2つ選択"};

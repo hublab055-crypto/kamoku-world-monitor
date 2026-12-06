@@ -1,5 +1,5 @@
 import {encodeStock} from "./workshop-parts.mjs?v=20261205-fasteners";
-import {toolsFor,isTurning,isLive,ManualMachine,canMachineAxis} from "./manual-machining.mjs?v=20261206-five-axis";
+import {toolsFor,isTurning,isLive,ManualMachine,FiveAxisMachine,FIVE_AXIS_HOLDERS,canMachineAxis} from "./manual-machining.mjs?v=20261206-shared-atc";
 export const LOCAL_BUTTONS=Object.freeze(["clamp","unclamp","start","stop","tool","angle","load","store","inv-next","mount","preview","zoom"]);
 export function nextItem(items,id){if(!items.length)return null;const index=items.findIndex(i=>i.id===id);return items[(index+1)%items.length];}
 export function selectedItem(items,id){return items.find(i=>i.id===id)??null;}
@@ -20,12 +20,12 @@ export function canLocalAction(m,id,item){if(!m||m.inspectionGrip)return false;s
  case "zoom":return m.count()>0||!!m.zoomWorkpiece;
  default:return false;
 }}
-export function cycleTool(m){const tools=toolsFor(m.kind).filter(t=>!m.precision||t===(m.kind==="lathe"?"turn":"mill"));return m.setTool(tools[(tools.indexOf(m.tool)+1)%tools.length]);}
+export function cycleTool(m){const tools=selectableTools(m).filter(t=>!m.precision||t===(m.kind==="lathe"?"turn":"mill"));const next=tools[(tools.indexOf(m.tool)+1)%tools.length];return m.fiveAxisMode?m.selectHolder(next)&&m.executeATC():m.setTool(next);}
 export function takeStoredWorkpiece(m,item,consume){if(!canLocalAction(m,"mount",item)||!m.empty||m.clamped)return {ok:false,message:"停止・固定解除し、機械を空にして工作品を選択してください"};const r=m.mountStock(item.stock);if(!r.ok)return r;try{if(!consume(item.id))throw Error("収納品が見つかりません");m.workpieceName=item.name;return {ok:true};}catch(e){m.clearStock();return {ok:false,message:e.message};}}
 export function storeMountedWorkpiece(m,name,put){if(!canLocalAction(m,"store")||m.clamped)return {ok:false,message:"停止・固定解除してください"};try{const item=put(m.exportStock(),name||m.workpieceName||"加工品");if(!item)throw Error("収納できません");m.clearStock();return {ok:true,item};}catch(e){return {ok:false,message:e.message};}}
 // Explicit removal action unlocks a stopped workpiece; restore the clamp on storage failure.
 export function detachMountedWorkpiece(m,name,put){if(!canLocalAction(m,"store"))return {ok:false,message:"主軸を停止してから取り外してください"};const was=m.clamped;if(was&&!m.clampStock())return {ok:false,message:"固定を解除できません"};const r=storeMountedWorkpiece(m,name,put);if(!r.ok&&was&&!m.clamped)m.clampStock();return r;}
-export function selectableTools(m){return toolsFor(m.kind).filter(t=>!m.precision||t===(m.kind==="lathe"?"turn":"mill"));}
+export function selectableTools(m){return (m.fiveAxisMode?FIVE_AXIS_HOLDERS.map(h=>h.tool):toolsFor(m.kind)).filter(t=>!m.precision||t===(m.kind==="lathe"?"turn":"mill"));}
 export function zoomWorkpiecePose(station,q,rotation){const largest=Math.max(q.width,q.height,q.depth);if(!Number.isFinite(largest)||largest<=0)return null;const factor=Math.min(8,Math.max(2,0.28/largest)),center=[station.x-.38,1.81,station.z+.25];return {factor,point:center.map((v,i)=>v-rotation[4+i]*q.height*factor/2)};}
 
 // Exchange using one inventory transaction: validate incoming data before modifying either stock.
@@ -33,7 +33,7 @@ export function exchangeMountedWorkpiece(m,item,inventory,persist){
  if(!canLocalAction(m,"mount",item)||!inventory.items.some(i=>i.id===item.id))return {ok:false,message:"停止して収納品を選択してください"};
  const saved=inventory.items.slice();let staged,old=null;
  try{
-  staged=new ManualMachine(m.kind,item.stock.mode);staged.clearStock();const r=staged.mountStock(item.stock);if(!r.ok)throw Error(r.message);
+  staged=m.fiveAxisMode?new FiveAxisMachine(item.stock.mode):new ManualMachine(m.kind,item.stock.mode);staged.clearStock();const r=staged.mountStock(item.stock);if(!r.ok)throw Error(r.message);
   staged.workpieceName=item.name;
   if(m.count())old=encodeStock(m);
   if(!inventory.remove(item.id))throw Error("収納品が見つかりません");
