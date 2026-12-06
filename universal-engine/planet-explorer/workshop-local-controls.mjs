@@ -40,7 +40,7 @@ export function exchangeMountedWorkpiece(m,item,inventory,persist){
   if(m.count())old=encodeStock(m);
   if(!inventory.remove(item.id))throw Error("収納品が見つかりません");
   const returned=old?inventory.add(old,m.workpieceName||"取り外したワーク"):null;
-  persist();
+  persist(staged);
   const revision=m.revision+1,keep=m.fiveAxisMode?{tool:m.tool,holder:m.holder,latheTool:m.latheTool,millTool:m.millTool,rpm:m.rpm,cRPM:m.cRPM,diameter:m.diameter,angle:m.angle,profileSize:m.profileSize,position:[...m.position],vrFeed:m.vrFeed}:{};
   if(staged.precision&&keep.tool!=="turn"){keep.tool="turn";keep.holder=FIVE_AXIS_HOLDERS[0];keep.rpm=180;}
   Object.assign(m,staged,keep,{toolPostAttached:m.toolPostAttached,revision,preview:null,cachedRevision:-1,gauge:null,inspectionGrip:null,zoomWorkpiece:false});
