@@ -1,6 +1,6 @@
 import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261206-shared-atc";
 import {GAUGES,rackPoint} from "./machining-metrology.mjs?v=20261206-shared-atc";
-import {zoomWorkpiecePose} from "./workshop-local-controls.mjs?v=20261206-shared-atc";
+import {zoomWorkpiecePose} from "./workshop-local-controls.mjs?v=20261206-cell";
 import {machinePoseFor,stockPoint,spindleState,chipParticles} from "./manual-machining-visual.mjs?v=20261206-shared-atc";
 import {MACHINES,handwheelPoints,nearMachine,isTurning,isLive,spindleHandwheelPoints,machineDialAngle,FIVE_AXIS_HOLDERS} from "./manual-machining.mjs?v=20261206-shared-atc";
 import {ownerMechanismPoseOverrides} from "./cad-world-motion.mjs?v=20261124";
