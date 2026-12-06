@@ -40,7 +40,7 @@ export function exchangeMountedWorkpiece(m,item,inventory,persist){
   const returned=old?inventory.add(old,m.workpieceName||"取り外したワーク"):null;
   persist();
   const revision=m.revision+1;
-  Object.assign(m,staged,{revision,preview:null,cachedRevision:-1,gauge:null,inspectionGrip:null,zoomWorkpiece:false});
+  Object.assign(m,staged,{toolPostAttached:m.toolPostAttached,revision,preview:null,cachedRevision:-1,gauge:null,inspectionGrip:null,zoomWorkpiece:false});
   return {ok:true,returned};
  }catch(e){inventory.items.splice(0,inventory.items.length,...saved);return {ok:false,message:e.message};}
 }

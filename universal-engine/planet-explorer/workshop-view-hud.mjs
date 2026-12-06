@@ -18,7 +18,7 @@ export function visibleWorkshopControls(eye,project,allowed){
 export function layoutControls(points,width,height){
  if(width<60||height<70)return [];
  // Compact bottom dock: never scatter controls across the machining area.
- const margin=4,gap=3,w=48,axisH=84,buttonH=34,cols=Math.max(1,Math.floor((width-2*margin+gap)/(w+gap)));
+ const margin=4,gap=3,w=width>=360&&width<410?Math.min(48,Math.floor((width-8-21)/8)):48,axisH=84,buttonH=34,cols=Math.max(1,Math.floor((width-2*margin+gap)/(w+gap)));
  const groups=[points.filter(p=>p.axis!==undefined),points.filter(p=>p.axis===undefined)],rows=[];
  for(const group of groups)for(let i=0;i<group.length;i+=cols)rows.push({items:group.slice(i,i+cols),h:group[0].axis===undefined?buttonH:axisH});
  let top=Math.max(margin,height-margin-rows.reduce((n,r)=>n+r.h+gap,0)+gap);
