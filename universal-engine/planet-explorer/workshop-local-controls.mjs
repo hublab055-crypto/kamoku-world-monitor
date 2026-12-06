@@ -7,7 +7,7 @@ export function canLocalDial(m,axis){return canMachineAxis(m,axis);}
 export function canLocalAction(m,id,item){if(!m||m.inspectionGrip||m.automation||m.pendingHolder)return false;if(m.cRunning&&!["c-stop","mill-start","mill-stop","zoom"].includes(id))return false;switch(id){
  case "clamp":return !m.running&&!m.clamped&&m.count()>0;
  case "unclamp":return !m.running&&m.clamped;
- case "start":return !m.running&&m.clamped&&m.count()>0&&(!isTurning(m.tool)||m.rpm>0)&&(!isLive(m.tool)||m.rpm===0);
+ case "start":return m.tool!=="probe"&&!m.running&&m.clamped&&m.count()>0&&(!isTurning(m.tool)||m.rpm>0)&&(!isLive(m.tool)||m.rpm===0);
  case "stop":return m.running;
  case "c-start":return !!m.canStartC?.();
  case "c-stop":return !!m.canStopC?.();
