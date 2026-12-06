@@ -5,7 +5,7 @@ const copy=x=>JSON.parse(JSON.stringify(x)),ok=(b,msg)=>{if(!b)throw Error(msg);
 export const CELL_PHASES={idle:"停止",load:"ワーク供給",probeTool:"プローブ交換",probe:"自動芯出し",cutTool:"加工工具交換",position:"加工開始位置",run:"教示加工",unload:"完成品収納",done:"完了",fault:"異常停止"};
 export function validateCellProgram(p,options){
  if(!validateTeach(p)||!p.entry||!p.start)throw Error("G54設定後、安全な開始位置でRECしたプログラムを選択してください");
- const s=p.start;if(s.b!==0||Math.abs(s.c)>1e-6||s.xyz[2]<5||s.shape!==options.shape||s.tool==="probe"||!FIVE_AXIS_HOLDERS.some(h=>h.tool===s.tool))throw Error("B/C=0、測定形状一致、G54 Z+5 mm以上の開始位置が必要");
+ if(!Number.isInteger(options.count)||options.count>(8)||options.count<(options.shape==="box"?7:4)||!Number.isFinite(options.zOffset))throw Error("上面を含む測定点数と高さを確認");const s=p.start;if(s.b!==0||Math.abs(s.c)>1e-6||s.xyz[2]<5||s.shape!==options.shape||(s.origin??"center")!==options.origin||s.tool==="probe"||!FIVE_AXIS_HOLDERS.some(h=>h.tool===s.tool))throw Error("B/C=0、測定形状一致、G54 Z+5 mm以上の開始位置が必要");
  const nodes=new Map(p.nodes.map(n=>[n.id,n])),next=new Map(p.links.map(e=>[e.from,e.to]));let id=p.entry;
  while(id){const n=nodes.get(id);if(n.op==="clampStock"&&n.args[0]===false)throw Error("自動加工内での固定解除は不可");if(n.op==="beginATC"&&n.args[0]==="probe")throw Error("プローブはセルが管理します");id=next.get(id);}
  return true;
@@ -15,7 +15,7 @@ export class AutomaticCell{
  start({program,ids,includeMounted=false,options,name="完成品"}){
   if(this.active||this.teach.mode!=="idle"||this.m.running||this.m.cRunning||this.m.automation||this.m.inspectionGrip)throw Error("停止状態で開始してください");
   validateCellProgram(program,options);
-  if(!Array.isArray(ids)||ids.length>32||new Set(ids).size!==ids.length||!ids.length&&!includeMounted)throw Error("加工する個体を1～32個選択");
+  if(!Array.isArray(ids)||ids.length+Number(includeMounted)>32||new Set(ids).size!==ids.length||!ids.length&&!includeMounted)throw Error("加工する個体を1～32個選択");
   if(!!this.m.count()!==!!includeMounted)throw Error("装着中のワークを対象に含めるか、先に収納してください");
   if(includeMounted&&this.m.precision)throw Error("解析1μm素材は未対応");
   for(const id of ids){const item=this.find(id);if(!item||item.stock.mode==="micron"||item.id===this.m.individualId)throw Error("対象素材が見つからないか非対応");}
