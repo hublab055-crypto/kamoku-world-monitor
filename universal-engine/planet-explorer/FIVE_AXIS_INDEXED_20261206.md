@@ -1,0 +1,4 @@
+# 5-axis compound machine, phase 1
+Archive: archive/machine-tool-pre-five-axis-20261206 (76b5674ad44187d72e822e344ca35ca0b0830a0f).
+B pivots the chuck around CAD Y, after C rotation around local X. Range ±90°. B and C are stopped-spindle indexing axes; XYZ cutting is supported at a fixed angle, not simultaneous five-axis cutting. B is disabled in the analytic micron mode. The installed machine defaults to detached toolpost; turning uses upper-spindle stationary inserts and table XYZ feeds. Detached drill/tap requires reattaching the legacy post. ABS zero is a display/work coordinate offset, not a motion or machine reference reset. INT remains independent.
+Known limitations: tilted metrology/zoom tool overlay and collision checking are not validated; no automatic TCP or simultaneous rotary feed. Verify on mobile and WebXR before release.
