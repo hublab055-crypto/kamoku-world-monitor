@@ -1,5 +1,5 @@
 import {encodeStock} from "./workshop-parts.mjs?v=20261205-fasteners";
-import {toolsFor,isTurning,isLive,ManualMachine,canMachineAxis} from "./manual-machining.mjs?v=20261205-fasteners";
+import {toolsFor,isTurning,isLive,ManualMachine,canMachineAxis} from "./manual-machining.mjs?v=20261206-five-axis";
 export const LOCAL_BUTTONS=Object.freeze(["clamp","unclamp","start","stop","tool","angle","load","store","inv-next","mount","preview","zoom"]);
 export function nextItem(items,id){if(!items.length)return null;const index=items.findIndex(i=>i.id===id);return items[(index+1)%items.length];}
 export function selectedItem(items,id){return items.find(i=>i.id===id)??null;}
@@ -40,7 +40,7 @@ export function exchangeMountedWorkpiece(m,item,inventory,persist){
   const returned=old?inventory.add(old,m.workpieceName||"取り外したワーク"):null;
   persist();
   const revision=m.revision+1;
-  Object.assign(m,staged,{revision,preview:null,cachedRevision:-1,gauge:null,inspectionGrip:null,zoomWorkpiece:false});
+  Object.assign(m,staged,{toolPostAttached:m.toolPostAttached,revision,preview:null,cachedRevision:-1,gauge:null,inspectionGrip:null,zoomWorkpiece:false});
   return {ok:true,returned};
  }catch(e){inventory.items.splice(0,inventory.items.length,...saved);return {ok:false,message:e.message};}
 }

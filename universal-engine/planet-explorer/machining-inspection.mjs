@@ -1,4 +1,4 @@
-import {isLive,TOOL_NAMES} from "./manual-machining.mjs?v=20261205-fasteners";
+import {compoundTablePoint,isLive,TOOL_NAMES} from "./manual-machining.mjs?v=20261206-five-axis";
 import {faceDistance,selectedDiameter} from "./machining-metrology.mjs?v=20261205-fasteners";
 import {cadMeshGeometry} from "./cad-mesh-geometry.mjs";
 export function canPreview(m){return !!m&&!m.running&&!m.inspectionGrip&&m.count()>0;}
@@ -52,9 +52,9 @@ export function installInspection(container,{live=false,onClose=()=>{}}={}){
 export function zoomToolCoordinates(m){
  const p=m?.position;if(!Array.isArray(p)||p.length!==3||!p.every(Number.isFinite))return null;
  const turning=m.kind==="lathe"&&!isLive(m.tool),live=m.kind==="lathe"&&isLive(m.tool),phase=m.visualStockPhase??0,c=Math.cos(phase),s=Math.sin(phase);
- const convert=q=>m.kind==="lathe"?[q[0],q[1]*c+q[2]*s,-q[1]*s+q[2]*c]:q;
+ const convert=q=>m.kind==="lathe"?compoundTablePoint(q,m.stockSize,m.bAngle??0,phase):q;
  const angle=(m.angle??0)*Math.PI/180,dir=turning?[0,-1,0]:live?[0,0,1]:[-Math.sin(angle),0,Math.cos(angle)];
  const end=p.map((v,i)=>v+dir[i]*Math.max(12,Math.min(35,m.diameter??20)));
- if(Math.hypot(...p)>m.stockSize*1.1)return null;
+ if(Math.hypot(...convert(p))>m.stockSize*1.1)return null;
  return {tip:convert(p),end:convert(end),diameter:turning?3:Math.max(.5,m.diameter??3)};
 }

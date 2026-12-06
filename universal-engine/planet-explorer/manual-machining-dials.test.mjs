@@ -20,3 +20,5 @@ test("ABS remains immutable, INT zeros all linear banks and resets without movin
 });
 test("double tap requires two nearby taps inside time window",()=>{const a={time:100,x:20,y:20};assert.ok(isDoubleTap(a,{time:400,x:22,y:23}));assert.equal(isDoubleTap(a,{time:500,x:20,y:20}),false);assert.equal(isDoubleTap(a,{time:200,x:60,y:20}),false);});
 test("live zoom tool follows stock coordinates and indexed lathe rotation",()=>{const m=new ManualMachine("mill");m.position=[2,3,4];assert.deepEqual(zoomToolCoordinates(m).tip,[2,3,4]);m.position=[100,100,100];assert.equal(zoomToolCoordinates(m),null);const l=new ManualMachine("lathe");l.position=[0,-10,0];l.visualStockPhase=Math.PI/2;const q=zoomToolCoordinates(l);assert.ok(Math.abs(q.tip[1])<1e-9);assert.equal(q.tip[2],10);});
+
+import "./five-axis-indexed.test.mjs";
