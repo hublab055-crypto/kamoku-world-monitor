@@ -7,13 +7,13 @@ import {packCadMesh,MAX_CAD_FACES} from "./cad-mesh-geometry.mjs";
 export const MACHINES=Object.freeze({lathe:{x:3.05,z:-1.35,width:1.45,depth:1.35},mill:{x:3.05,z:.30,width:1.45,depth:1.35}});
 export const TURN_TOOLS=Object.freeze(["turn","chamfer","fillet","sphere"]);
 export const LIVE_TOOLS=Object.freeze(["live-mill","live-face","live-drill"]);
-export const TOOL_NAMES=Object.freeze({turn:"外径バイト",chamfer:"面取りバイト",fillet:"Rフィレットバイト",sphere:"球面バイト",mill:"エンドミル",face:"正面フライス",drill:"ドリル",tap:"タップ（近似）","live-mill":"複合・エンドミル","live-face":"複合・正面フライス","live-drill":"複合・垂直ドリル"});
+export const TOOL_NAMES=Object.freeze({turn:"外径バイト",chamfer:"面取りバイト",fillet:"Rフィレットバイト",sphere:"球面バイト",bore:"中ぐりバイト",probe:"デジタルタッチプローブ",mill:"エンドミル",face:"正面フライス",drill:"ドリル",tap:"タップ（近似）","live-mill":"複合・エンドミル","live-face":"複合・正面フライス","live-drill":"複合・垂直ドリル"});
 export const toolsFor=kind=>kind==="lathe"?[...TURN_TOOLS,"drill","tap",...LIVE_TOOLS]:["mill","face","drill","tap"];
-export const isTurning=tool=>TURN_TOOLS.includes(tool);
+export const isTurning=tool=>TURN_TOOLS.includes(tool)||tool==="bore";
 export const isLive=tool=>LIVE_TOOLS.includes(tool);
 export const normalizeC=deg=>((deg%360)+360)%360;
 export const COMPOUND_TRAVEL=Object.freeze([300,200,300]);
-export const FIVE_AXIS_HOLDERS=Object.freeze([...TURN_TOOLS,...LIVE_TOOLS].map((tool,i)=>Object.freeze({id:"T"+String(i+1).padStart(2,"0"),tool,interface:"UE-K40",keyway:true,rotary:isLive(tool)})));
+export const FIVE_AXIS_HOLDERS=Object.freeze([...TURN_TOOLS,...LIVE_TOOLS,"bore","probe"].map((tool,i)=>Object.freeze({id:"T"+String(i+1).padStart(2,"0"),tool,interface:"UE-K40",keyway:true,rotary:isLive(tool)})));
 export const physicalBAngle=m=>(m?.bAngle??0)-(m?.fiveAxisMode?90:0);
 export function machineAxisLimits(machine,axis){
  if(axis===3)return [0,360];if(axis===8)return [-90,90];if(axis===4)return [0,3000];
@@ -231,14 +231,14 @@ export function nearMachine(interior,kind){const m=MACHINES[kind];return !!m&&!!
 // Production machine: one physical XYZ carriage, B=0 upward. Legacy ManualMachine remains available for archived/test fixtures.
 export class FiveAxisMachine extends ManualMachine{
  constructor(mode=PITCH){super("lathe",mode);this.fiveAxisMode=true;this.toolPostAttached=false;this.pendingHolder=null;this.holder=FIVE_AXIS_HOLDERS[0];this.atcPhase="locked";this.automation=null;this.cRunning=false;this.cRPM=30;this.position=[compoundBPivotX(this.stockSize),-this.stockSize/2-5,280];this.millPosition=this.position;}
- load(mode=this.grid.mode){if(this.automation||this.cRunning||!super.load(mode))return false;if(this.fiveAxisMode){this.position=[compoundBPivotX(this.stockSize),-this.stockSize/2-5,280];this.millPosition=this.position;this.pendingHolder=null;this.holder=FIVE_AXIS_HOLDERS.find(h=>h.tool===this.tool)??FIVE_AXIS_HOLDERS[0];this.atcPhase="locked";}return true;}
- setTool(tool){const holder=FIVE_AXIS_HOLDERS.find(h=>h.tool===tool);if(!holder||this.automation||this.cRunning||this.running||this.inspectionGrip||this.precision&&tool!=="turn")return false;this.tool=tool;this.holder=holder;this.atcPhase="locked";this.pendingHolder=null;this.rpm=holder.rotary?0:(this.rpm||180);this.angle=0;if(holder.rotary)this.millTool=tool;else this.latheTool=tool;return true;}
+ load(mode=this.grid.mode){if(this.automation||this.cRunning||!super.load(mode))return false;if(this.fiveAxisMode){this.workDatum=null;this.position=[compoundBPivotX(this.stockSize),-this.stockSize/2-5,280];this.millPosition=this.position;this.pendingHolder=null;this.holder=FIVE_AXIS_HOLDERS.find(h=>h.tool===this.tool)??FIVE_AXIS_HOLDERS[0];this.atcPhase="locked";}return true;}
+ setTool(tool){const holder=FIVE_AXIS_HOLDERS.find(h=>h.tool===tool);if(!holder||this.automation||this.cRunning||this.running||this.inspectionGrip||this.precision&&tool!=="turn")return false;this.tool=tool;this.holder=holder;this.atcPhase="locked";this.pendingHolder=null;this.rpm=holder.rotary||tool==="probe"?0:(this.rpm||180);this.angle=0;if(holder.rotary)this.millTool=tool;else this.latheTool=tool;return true;}
  selectHolder(tool){const holder=FIVE_AXIS_HOLDERS.find(h=>h.tool===tool);if(!holder||this.automation||this.cRunning||this.running||this.inspectionGrip||this.precision&&tool!=="turn")return false;this.pendingHolder=holder;return true;}
  executeATC(){if(this.automation||this.cRunning||!this.pendingHolder||this.running||this.inspectionGrip)return false;const target=this.pendingHolder.tool;this.position=[this.position[0],this.position[1],300];this.millPosition=this.position;return this.setTool(target);}
  // Tool selection in the UI starts this frame-driven cycle; legacy executeATC is retained for direct tests.
  beginATC(tool){if(!this.selectHolder(tool))return false;if(this.holder.tool===tool){this.pendingHolder=null;return true;}this.automation={kind:"atc",elapsed:0,duration:5.4,from:this.holder,to:this.pendingHolder,z:this.position[2]};this.atcPhase="retract";return true;}
  beginWorkExchange(item,finish,incoming){if(this.automation||this.pendingHolder||this.running||this.cRunning||this.inspectionGrip||!item||typeof finish!=="function")return false;this.automation={kind:"work",elapsed:0,duration:7.2,z:this.position[2],b:this.bAngle,c:this.cAngle,hasOld:!!this.count(),incoming,finish};return true;}
- advanceAutomation(dt){const a=this.automation;if(!a||!Number.isFinite(dt)||dt<=0)return null;a.elapsed=Math.min(a.duration,a.elapsed+Math.min(dt,.1));const u=a.elapsed/a.duration,ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};this.position[2]=a.z+(300-a.z)*ease(u/.20);this.millPosition=this.position;
+ advanceAutomation(dt){const a=this.automation;if(!a||!Number.isFinite(dt)||dt<=0)return null;a.elapsed=Math.min(a.duration,a.elapsed+Math.min(dt,.1));if(a.kind==="probe"){const i=Math.min(a.points.length-2,Math.floor(a.elapsed/.32)),t=Math.min(1,a.elapsed/.32-i);this.position=a.points[i].map((v,j)=>v+(a.points[i+1][j]-v)*t);this.millPosition=this.position;if(a.elapsed>=a.duration){this.automation=null;try{a.finish();return {kind:"probe",ok:true};}catch(e){return {kind:"probe",ok:false,message:e.message};}}return null;}const u=a.elapsed/a.duration,ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};this.position[2]=a.z+(300-a.z)*ease(u/.20);this.millPosition=this.position;
   if(a.kind==="atc"){this.atcPhase=u<.2?"retract":u<.4?"grip":u<.68?"swap":u<.86?"insert":"return";if(u>=1){this.automation=null;return {kind:"atc",ok:this.executeATC()};}}
   else {this.bAngle=a.b*(1-ease((u-.2)/.15));this.cAngle=normalizeC(a.c*(1-ease((u-.2)/.15)));this.visualStockPhase=this.cAngle*Math.PI/180;if(u>=1){this.automation=null;return {kind:"work",ok:!!a.finish()};}}
   return null;
@@ -252,7 +252,7 @@ export class FiveAxisMachine extends ManualMachine{
  stopSpindle(which){if(!this.canStopSpindle(which))return false;if(which==="mill"&&this.cRunning){this.running=false;return true;}return super.stopSpindle(which);}
  advanceC(dt){if(!this.cRunning||!Number.isFinite(dt)||dt<=0)return false;const delta=Math.min(.05,dt)*this.cRPM*6;this.cAdvancing=true;try{return this.moveFiveAxes({c:delta});}finally{this.cAdvancing=false;}}
  clampStock(){return !this.automation&&!this.cRunning&&!this.pendingHolder&&super.clampStock();}
- clearStock(){return !this.automation&&!this.cRunning&&!this.pendingHolder&&super.clearStock();}
+ clearStock(){if(this.automation||this.cRunning||this.pendingHolder||!super.clearStock())return false;this.workDatum=null;return true;}
  setToolPostAttached(attached){return !this.automation&&!this.cRunning&&super.setToolPostAttached(attached);}
  canStartSpindle(which){return !this.automation&&!this.running&&!this.inspectionGrip&&this.clamped&&this.count()>0&&!this.pendingHolder&&this.holder?.tool===this.tool&&(which==="mill"?isLive(this.tool)&&!this.precision:which==="lathe"&&isTurning(this.tool)&&this.rpm>0&&this.bAngle===0);}
  startSpindle(which){if(!this.canStartSpindle(which))return false;this.running=true;return true;}
@@ -279,11 +279,19 @@ export class FiveAxisMachine extends ManualMachine{
     const q=compoundTablePoint(a,this.stockSize,physicalBAngle(this)),w=compoundTablePoint(end,this.stockSize,physicalBAngle(this));
     if(this.precision){const k=w.map((v,i)=>Math.abs(v-q[i])).indexOf(Math.max(...w.map((v,i)=>Math.abs(v-q[i]))));n=this.precision.sweep(q,w,k,this.diameter);if(n)this.lastCutPoint=w;}
     else if(this.tool==="turn"){const steps=Math.max(1,Math.ceil(linear/Math.max(.25,this.grid.pitch)));if(steps>1200)return false;for(let j=0;j<=steps;j++){const point=q.map((v,k)=>v+(w[k]-v)*j/steps);n+=this.cutSweep(point,point,0);}}
-    else n=this.cutProfileSweep(q,w);
+    else if(this.tool==="bore")n=this.cutBoreSweep(q,w);else n=this.cutProfileSweep(q,w);
    }
    if(n){this.threadedHole=null;this.revision++;this.cutEvent={id:++this.cutSequence,point:[...this.lastCutPoint],removed:Math.max(0,before-this.volume()),zeroCut:false};}else this.cutEvent=null;
   }
   this.position=end;this.millPosition=this.position;this.bAngle=b1;this.cAngle=normalizeC(c0+dc);if(!this.running||isLive(this.tool))this.visualStockPhase=this.cAngle*Math.PI/180;return true;
+ }
+ // Boring removes internal material only; a pre-existing pilot opening is required at each axial slice.
+ cutBoreSweep(a,b){const g=this.grid,{n:N,center,low,high}=g,steps=Math.max(1,Math.ceil(Math.hypot(...b.map((v,i)=>v-a[i]))/Math.max(.25,g.pitch)));if(steps>1200)return 0;let n=0;const cy=g.cell(0),cz=g.cell(0);
+  for(let j=0;j<=steps;j++){const p=a.map((v,i)=>v+(b[i]-v)*j/steps),radius=Math.hypot(p[1],p[2]),x=g.cell(p[0]);if(x<0||x>=N||radius<=g.pitch||radius>=this.stockSize/2)continue;const mid=this.columns[g.idx(x,cy)];if(!mid||mid.some((v,i)=>i%2===0&&cz>=v&&cz<mid[i+1]))continue;
+   // Keep an outer wall: reject any radius that reaches the local outer envelope.
+   let outer=0;for(let y=0;y<N;y++){const r=this.columns[g.idx(x,y)];if(r?.length)outer=Math.max(outer,Math.abs(center(y)),Math.abs(g.edge(r[0])),Math.abs(g.edge(r.at(-1))));}if(radius>=outer-g.pitch)continue;
+   for(let y=low(-radius);y<high(radius);y++){const h=radius*radius-center(y)**2;if(h<=0)continue;const z=Math.sqrt(h);n+=this.remove(x,y,high(-z),low(z));}if(n)this.lastCutPoint=p;
+  }return n;
  }
  measureAt(){const current=this.position;try{this.position=compoundTablePoint(current,this.stockSize,physicalBAngle(this),isLive(this.tool)?this.cAngle*Math.PI/180:0);return super.measureAt();}finally{this.position=current;}}
 }
