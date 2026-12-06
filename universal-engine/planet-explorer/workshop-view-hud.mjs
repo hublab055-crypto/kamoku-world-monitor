@@ -3,7 +3,7 @@ import {MACHINES,handwheelPoints,spindleHandwheelPoints,TOOL_NAMES,machineAxisVa
 import {LOCAL_BUTTONS,canLocalAction,canLocalDial} from "./workshop-local-controls.mjs?v=20261206-shared-atc";
 import {dialAngle,dialFeed,DIAL_RATES} from "./manual-machining-dials.mjs?v=20261206-shared-atc";
 export const BUTTON_IDS=LOCAL_BUTTONS;
-export function machineButtonPoints(kind){const s=MACHINES[kind];const ids=kind==="lathe"?BUTTON_IDS.flatMap(id=>id==="start"?["lathe-start","mill-start"]:id==="stop"?["lathe-stop","mill-stop"]:[id]):BUTTON_IDS,cols=kind==="lathe"?7:6;return ids.map((id,i)=>({id,x:s.x-.78,y:i<cols?.70:.80,z:s.z+((i%cols)-(cols-1)/2)*.105}));}
+export function machineButtonPoints(kind){const s=MACHINES[kind];const ids=kind==="lathe"?BUTTON_IDS.flatMap(id=>id==="start"?["lathe-start","mill-start","c-start"]:id==="stop"?["lathe-stop","mill-stop","c-stop"]:[id]):BUTTON_IDS,cols=kind==="lathe"?8:6;return ids.map((id,i)=>({id,x:s.x-.78,y:i<cols?.70:.80,z:s.z+((i%cols)-(cols-1)/2)*.105}));}
 export function hudControlPoints(kind){return [...handwheelPoints(kind),...spindleHandwheelPoints(kind),...machineButtonPoints(kind).filter(c=>!["angle","load"].includes(c.id))];}
 export function visibleWorkshopControls(eye,project,allowed){
  if(!eye||!eye.every(Number.isFinite))return [];
@@ -45,7 +45,7 @@ export function installWorkshopHUD({container,canvas,getMachine,getSelectedItem=
  .ue-workshop-hud[data-action]{display:block;padding:1px}
  .ue-workshop-hud[data-action]>span{display:none}
  `;layer.append(style);
- const labels={lathe:"複合",mill:"フライス",clamp:"固定",unclamp:"解除",start:"主軸始動",stop:"主軸停止","lathe-start":"旋盤 起動","lathe-stop":"旋盤 停止","mill-start":"フライス 起動","mill-stop":"フライス 停止",preview:"検査",tool:"工具切替",store:"取外し",mount:"交換/取付", "inv-next":"収納品",zoom:"ズーム"},nodes=new Map();let drag=null,visible=new Set(),enlarged=null;
+ const labels={"c-start":"C ON","c-stop":"C OFF",lathe:"複合",mill:"フライス",clamp:"固定",unclamp:"解除",start:"主軸始動",stop:"主軸停止","lathe-start":"旋盤 起動","lathe-stop":"旋盤 停止","mill-start":"フライス 起動","mill-stop":"フライス 停止",preview:"検査",tool:"工具切替",store:"取外し",mount:"交換/取付", "inv-next":"収納品",zoom:"ズーム"},nodes=new Map();let drag=null,visible=new Set(),enlarged=null;
  function cancel(){if(!drag)return;const d=drag;drag=null;if(d.wheel.hasPointerCapture?.(d.pointer))d.wheel.releasePointerCapture(d.pointer);onEnd(d.kind);}
  function clear(){enlarged=null;visible.clear();cancel();layer.hidden=true;container.style.removeProperty("--ue-workshop-dock-height");for(const node of nodes.values())node.el.hidden=true;}
  function create(p){const el=document.createElement("div");el.className="ue-workshop-hud";el.style.width=p.w+"px";el.style.height=p.h+"px";const title=document.createElement("span");title.textContent=p.axis===undefined?labels[p.kind]:axisCaption(getMachine(p.kind),p.axis);el.append(title);const key=p.kind+":"+p.id;const node={el,title};nodes.set(key,node);layer.append(el);
