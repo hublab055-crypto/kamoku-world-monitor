@@ -1,8 +1,8 @@
-import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261205-abs-int";
+import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261206-five-axis";
 import {GAUGES,rackPoint} from "./machining-metrology.mjs?v=20261202-transfer";
-import {zoomWorkpiecePose} from "./workshop-local-controls.mjs?v=20261205-abs-int";
-import {machinePoseFor,stockPoint,spindleState,chipParticles} from "./manual-machining-visual.mjs?v=20261205-fasteners";
-import {MACHINES,handwheelPoints,nearMachine,isTurning,isLive,spindleHandwheelPoints,machineDialAngle} from "./manual-machining.mjs?v=20261205-fasteners";
+import {zoomWorkpiecePose} from "./workshop-local-controls.mjs?v=20261206-five-axis";
+import {machinePoseFor,stockPoint,spindleState,chipParticles} from "./manual-machining-visual.mjs?v=20261206-five-axis";
+import {MACHINES,handwheelPoints,nearMachine,isTurning,isLive,spindleHandwheelPoints,machineDialAngle} from "./manual-machining.mjs?v=20261206-five-axis";
 import {ownerMechanismPoseOverrides} from "./cad-world-motion.mjs?v=20261124";
 import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
@@ -1953,11 +1953,12 @@ export class ExplorerRenderer{
     draw("cube",x,0,z,width,.78,depth,body);draw("cube",x,.78,z,width,.10,depth,metal);
     if(kind==="lathe"){
      const [sx,sy,sz]=pose.stock,live=isLive(machine?.tool);
-     draw("cube",x,.88,z,.83,.045,1.14,dark);
+     draw("cube",x,.88,z,1.20,.045,1.34,dark);
      draw("cube",sx,.925,sz,.72,.055,1.04,metal);
      for(const dx of [-.25,0,.25])draw("cube",sx+dx,.981,sz,.008,.005,.95,dark);
-     draw("cube",x+.46,.88,z,.24,.98,.43,body);
-     draw("cube",x+.20,1.70,z,.68,.16,.34,body);
+     draw("cube",x+.58,.88,z,.22,1.22,.43,body);
+     draw("cube",x+.25,1.94,z,.82,.16,.34,body);
+     draw("cube",ox+.13,1.30,oz,.07,.64,.10,metal);
      draw("cube",sx,.98,sz-.47,.54,.38,.29,body);
      draw("cube",sx,.98,sz+.47,.46,.19,.26,body);
      for(const dx of [-.18,.18])draw("cube",sx+dx,.98,sz,.045,.035,.82,metal);

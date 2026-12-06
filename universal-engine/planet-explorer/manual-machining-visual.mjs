@@ -1,4 +1,4 @@
-import {isTurning,isLive,compoundBPivotX,compoundStockPoint} from "./manual-machining.mjs?v=20261206-b-pivot";
+import {isTurning,isLive,compoundBPivotX,compoundStockPoint} from "./manual-machining.mjs?v=20261206-five-axis";
 // One machine coordinate transform for geometry, moving slides and cut effects.
 // CAD mill: X/Y on table, Z up. Lathe: X axial, Y cross-feed, Z tool height.
 const MM=.001;

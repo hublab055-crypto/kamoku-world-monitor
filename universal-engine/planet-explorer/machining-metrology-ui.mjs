@@ -1,6 +1,6 @@
 import {GAUGES,MODES,measureStock,rackPoint,stockLocal} from "./machining-metrology.mjs?v=20261201-micron";
-import {machinePose} from "./manual-machining-visual.mjs?v=20261201-micron";
-import {MACHINES} from "./manual-machining.mjs?v=20261201-micron";
+import {machinePose} from "./manual-machining-visual.mjs?v=20261206-five-axis";
+import {MACHINES} from "./manual-machining.mjs?v=20261206-five-axis";
 const labels={caliper:"ノギス",micrometer:"マイクロメーター",indicator:"ダイヤルゲージ"},modes={outside:"外側寸法",inside:"内側寸法",depth:"深さ",surface:"表面高さ／変位"};
 export function installMetrology({container,getMachine,canUse,onChange}){
  const panel=document.createElement("details");panel.innerHTML='<summary>測定工具（主軸停止時）</summary><div style="display:flex;flex-wrap:wrap;gap:6px"><select data-gauge></select><select data-mode></select><select data-axis></select></div><div data-coords></div><label data-ref>基準面 mm <input type="number" value="60" min="-60" max="120" step=".5"></label><div><button type="button" data-zero>ゼロセット</button> <button type="button" data-record>記録</button></div><output data-value style="display:block;font:600 20px monospace;margin:6px 0"></output><small data-resolution></small><div data-history style="white-space:pre-line;font-size:12px"></div>';

@@ -1,4 +1,4 @@
-import {compoundTablePoint,isLive,TOOL_NAMES} from "./manual-machining.mjs?v=20261206-b-pivot";
+import {compoundTablePoint,isLive,TOOL_NAMES} from "./manual-machining.mjs?v=20261206-five-axis";
 import {faceDistance,selectedDiameter} from "./machining-metrology.mjs?v=20261205-fasteners";
 import {cadMeshGeometry} from "./cad-mesh-geometry.mjs";
 export function canPreview(m){return !!m&&!m.running&&!m.inspectionGrip&&m.count()>0;}
