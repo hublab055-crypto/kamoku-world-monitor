@@ -11,7 +11,7 @@ import {canInspect,canPreview,installInspection,inspectionGrip,moveInspectionGri
 import {machinePoseFor,stockPoint} from "./manual-machining-visual.mjs?v=20261206-shared-atc";
 import {installWorkshopHUD,machineButtonPoints} from "./workshop-view-hud.mjs?v=20261207-probe-buttons";
 import {installMetrology} from "./machining-metrology-ui.mjs?v=20261206-shared-atc";
-import {installMachiningDials,dialAngle} from "./manual-machining-dials.mjs?v=20261206-shared-atc";
+import {installMachiningDials,dialAngle} from "./manual-machining-dials.mjs?v=20261207-probe-buttons";
 import {ManualMachine,FiveAxisMachine,FIVE_AXIS_HOLDERS,MACHINES,nearMachine,handwheelPoints,wheelAngle,wheelDelta,toolsFor,TOOL_NAMES,isTurning,isLive,spindleHandwheelPoints,moveMachineDial,moveMachineAxis,machineAxisValue} from "./manual-machining.mjs?v=20261206-shared-atc";
 import {nextItem,selectedItem,canLocalAction,canLocalDial,cycleTool,takeStoredWorkpiece,detachMountedWorkpiece,selectableTools,exchangeMountedWorkpiece} from "./workshop-local-controls.mjs?v=20261207-probe-buttons";
 export function installManualMachining({getVoyage,getWorld,onCommit,log,onAssemblyDrop}){
