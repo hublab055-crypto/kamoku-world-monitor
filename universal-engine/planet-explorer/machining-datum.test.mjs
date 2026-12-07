@@ -81,3 +81,8 @@ test("parallel touch aligns rotated rectangular stock via C and retains XY",()=>
  near(((m.cAngle+180)%360)-180,0,1);assert.equal(m.volume(),volume);assert.equal(m.workDatum??null,null);
  assert.equal(m.probeParallelResult,d);
 });
+
+test("parallel touch rejects round material instead of applying a false face angle",()=>{
+ const m=new FiveAxisMachine(.05);m.setTool("probe");m.clampStock();const c=compoundStockPoint([0,0,0],m.stockSize,physicalBAngle(m),0);m.moveFiveAxes({z:c[2]-m.position[2]});
+ assert.throws(()=>beginParallelDatum(m,{count:8}),/平面/);assert.equal(m.automation,null);assert.equal(m.cAngle,0);
+});
