@@ -85,3 +85,23 @@ export function beginCurrentHeightCenter(m,{shape="circle",count=8}={}){
  m.automation={kind:"probe",elapsed:0,duration:(points.length-1)*.32,points,result,finish:()=>{if(m.revision!==revision||m.running||m.cRunning||!m.clamped||m.tool!=="probe")throw Error("測定中にワーク状態が変更されました");return applyDatum(m,result);}};
  return result;
 }
+
+/** Standalone Z touch at current machine XY. Keep valid XY datum, otherwise only set Z. */
+export function beginZDatum(m){
+ if(!m.fiveAxisMode||m.tool!=="probe"||m.pendingHolder||m.running||m.cRunning||m.automation||m.inspectionGrip||!m.clamped||!m.count()||m.bAngle!==0||m.precision)throw Error("B=0・停止・固定・T09装着・格子素材を確認");
+ const [x,y,z]=m.position, safe=[x,y,300], c=compoundStockPoint([0,0,0],m.stockSize,physicalBAngle(m),m.cAngle*Math.PI/180);
+ const end=[x,y,c[2]-m.stockSize/2+Math.min(m.grid.pitch/2,.1)];
+ if([m.position,safe,end].some(p=>p.some((v,i)=>!Number.isFinite(v)||Math.abs(v)>COMPOUND_TRAVEL[i])))throw Error("Z測定範囲外");
+ if(inside(m,m.position))throw Error("プローブを材料外へ退避してください");
+ const contact=touchRay(m,safe,end),revision=m.revision,id=m.individualId,b=m.bAngle,angle=m.cAngle,old=m.workDatum;
+ const valid=old&&old.individualId===id&&old.b===b&&old.c===angle;
+ const result={point:contact.point,individualId:id,b,c:angle,topContact:contact};
+ const points=[[x,y,z],safe,contact.point,safe];
+ m.automation={kind:"probe",operation:"z",elapsed:0,duration:(points.length-1)*.32,points,result,finish:()=>{
+  if(m.revision!==revision||m.individualId!==id||m.bAngle!==b||m.cAngle!==angle||m.running||m.cRunning||!m.clamped||m.tool!=="probe")throw Error("測定中にワーク状態が変更されました");
+  if(valid){const updated={...old,origin:[old.origin[0],old.origin[1],contact.point[2]],topMeasured:true,topContact:contact};applyDatum(m,updated);}
+  else {const state=coordinateState(m);if(state.datum){state.absOffsets={};m.workDatum=null;}state.datum=false;state.absOffsets[7]=contact.point[2];state.mode="ABS";}
+  m.probeZResult=result;return result;
+ }};
+ return result;
+}
