@@ -14,13 +14,15 @@ test("compact controls leave central machining area unobstructed",()=>{const poi
 
 test("compound machine offers separate spindle start and stop controls",()=>{const ids=machineButtonPoints("lathe").map(p=>p.id);for(const id of ["lathe-start","lathe-stop","mill-start","mill-stop","c-start","c-stop"])assert.ok(ids.includes(id));assert.equal(ids.length,16);});
 
-test("probe selection swaps two start controls for centering and Z touch without enlarging dock",()=>{
+test("probe selection adds an independent measurement menu and retains spindle controls",()=>{
  const m=new FiveAxisMachine(.05);const ids=()=>machineButtonPoints("lathe",m).map(p=>p.id);
- assert.ok(!ids().includes("probe-center"));assert.ok(ids().includes("lathe-start"));
- m.clampStock();m.beginATC("probe");assert.ok(ids().includes("probe-center"));assert.ok(ids().includes("probe-z"));
- assert.equal(canLocalAction(m,"probe-z"),false);
+ assert.ok(!ids().includes("probe-menu"));assert.ok(ids().includes("lathe-start"));
+ m.clampStock();m.beginATC("probe");assert.ok(ids().includes("probe-menu"));assert.equal(canLocalAction(m,"probe-menu"),false);
  for(let i=0;i<100&&m.automation;i++)m.advanceAutomation(.1);
- assert.equal(canLocalAction(m,"probe-z"),true);assert.equal(canLocalAction(m,"probe-center"),true);
- assert.ok(!ids().includes("lathe-start"));assert.equal(ids().length,16);assert.equal(hudControlPoints("lathe",m).length,22);
- m.setTool("live-mill");assert.ok(!ids().includes("probe-z"));assert.ok(ids().includes("mill-start"));assert.equal(canLocalAction(m,"probe-z"),false);
+ assert.equal(canLocalAction(m,"probe-menu"),true);assert.ok(!ids().includes("probe-center"));assert.ok(ids().includes("lathe-start"));assert.ok(ids().includes("mill-start"));assert.equal(ids().length,17);
+ m.probeMenuOpen=true;
+ for(const id of ["probe-center","probe-z","probe-parallel"]){assert.ok(ids().includes(id));assert.equal(canLocalAction(m,id),true);}
+ assert.equal(ids().length,20);assert.equal(hudControlPoints("lathe",m).length,26);
+ for(const [w,h] of [[375,667],[812,375]])assert.equal(layoutControls(hudControlPoints("lathe",m),w,h).length,26);
+ m.setTool("live-mill");assert.ok(!ids().includes("probe-menu"));assert.ok(!ids().includes("probe-z"));assert.ok(ids().includes("mill-start"));assert.equal(canLocalAction(m,"probe-z"),false);
 });
