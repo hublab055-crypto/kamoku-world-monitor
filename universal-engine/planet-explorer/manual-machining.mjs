@@ -238,7 +238,7 @@ export class FiveAxisMachine extends ManualMachine{
  // Tool selection in the UI starts this frame-driven cycle; legacy executeATC is retained for direct tests.
  beginATC(tool){if(!this.selectHolder(tool))return false;if(this.holder.tool===tool){this.pendingHolder=null;return true;}this.automation={kind:"atc",elapsed:0,duration:5.4,from:this.holder,to:this.pendingHolder,z:this.position[2]};this.atcPhase="retract";return true;}
  beginWorkExchange(item,finish,incoming){if(this.automation||this.pendingHolder||this.running||this.cRunning||this.inspectionGrip||!item||typeof finish!=="function")return false;this.automation={kind:"work",elapsed:0,duration:7.2,z:this.position[2],b:this.bAngle,c:this.cAngle,hasOld:!!this.count(),incoming,finish};return true;}
- advanceAutomation(dt){const a=this.automation;if(!a||!Number.isFinite(dt)||dt<=0)return null;a.elapsed=Math.min(a.duration,a.elapsed+Math.min(dt,.1));if(a.kind==="probe"){const i=Math.min(a.points.length-2,Math.floor(a.elapsed/.32)),t=Math.min(1,a.elapsed/.32-i);this.position=a.points[i].map((v,j)=>v+(a.points[i+1][j]-v)*t);this.millPosition=this.position;if(a.elapsed>=a.duration){this.automation=null;try{a.finish();return {kind:"probe",ok:true};}catch(e){return {kind:"probe",ok:false,message:e.message};}}return null;}const u=a.elapsed/a.duration,ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};this.position[2]=a.z+(300-a.z)*ease(u/.20);this.millPosition=this.position;
+ advanceAutomation(dt){const a=this.automation;if(!a||!Number.isFinite(dt)||dt<=0)return null;if(a.kind==="nc")return a.advance(dt);a.elapsed=Math.min(a.duration,a.elapsed+Math.min(dt,.1));if(a.kind==="probe"){const i=Math.min(a.points.length-2,Math.floor(a.elapsed/.32)),t=Math.min(1,a.elapsed/.32-i);this.position=a.points[i].map((v,j)=>v+(a.points[i+1][j]-v)*t);this.millPosition=this.position;if(a.elapsed>=a.duration){this.automation=null;try{a.finish();return {kind:"probe",ok:true};}catch(e){return {kind:"probe",ok:false,message:e.message};}}return null;}const u=a.elapsed/a.duration,ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};this.position[2]=a.z+(300-a.z)*ease(u/.20);this.millPosition=this.position;
   if(a.kind==="atc"){this.atcPhase=u<.2?"retract":u<.4?"grip":u<.68?"swap":u<.86?"insert":"return";if(u>=1){this.automation=null;return {kind:"atc",ok:this.executeATC()};}}
   else {this.bAngle=a.b*(1-ease((u-.2)/.15));this.cAngle=normalizeC(a.c*(1-ease((u-.2)/.15)));this.visualStockPhase=this.cAngle*Math.PI/180;if(u>=1){this.automation=null;return {kind:"work",ok:!!a.finish()};}}
   return null;
@@ -248,7 +248,7 @@ export class FiveAxisMachine extends ManualMachine{
  startC(){if(!this.canStartC())return false;if(isTurning(this.tool))return this.startSpindle("lathe");this.cRunning=true;return true;}
  canStopC(){return this.cRunning||this.canStopSpindle("lathe");}
  stopC(){if(this.cRunning){this.cRunning=false;return true;}return this.stopSpindle("lathe");}
- stop(){super.stop();this.cRunning=false;}
+ stop(){if(this.automation?.kind==="nc"){const plan=this.automation.plan;this.automation=null;this.ncResult={ok:false,message:"NC停止：現在位置で停止。手動退避してください",plan};}super.stop();this.cRunning=false;}
  stopSpindle(which){if(!this.canStopSpindle(which))return false;if(which==="mill"&&this.cRunning){this.running=false;return true;}return super.stopSpindle(which);}
  advanceC(dt){if(!this.cRunning||!Number.isFinite(dt)||dt<=0)return false;const delta=Math.min(.05,dt)*this.cRPM*6;this.cAdvancing=true;try{return this.moveFiveAxes({c:delta});}finally{this.cAdvancing=false;}}
  clampStock(){return !this.automation&&!this.cRunning&&!this.pendingHolder&&super.clampStock();}
@@ -262,7 +262,7 @@ export class FiveAxisMachine extends ManualMachine{
  move(axis,delta){if(!Number.isInteger(axis)||axis<0||axis>2)return false;return this.moveFiveAxes({[["x","y","z"][axis]]:delta});}
  moveFiveAxes(delta={}){
   const [dx,dy,dz,db,dc]=["x","y","z","b","c"].map(k=>delta[k]??0);
-  if(this.inspectionGrip||this.automation||this.pendingHolder||this.cRunning&&dc&&!this.cAdvancing||![dx,dy,dz,db,dc].every(Number.isFinite)||[dx,dy,dz].some((v,i)=>Math.abs(v)>2*COMPOUND_TRAVEL[i])||Math.abs(db)>180||Math.abs(dc)>360||db&&this.precision||this.running&&!isLive(this.tool)&&(db||dc))return false;
+  if(this.inspectionGrip||this.automation&&!(this.automation.kind==="nc"&&this.ncAdvancing)||this.pendingHolder||this.cRunning&&dc&&!this.cAdvancing||![dx,dy,dz,db,dc].every(Number.isFinite)||[dx,dy,dz].some((v,i)=>Math.abs(v)>2*COMPOUND_TRAVEL[i])||Math.abs(db)>180||Math.abs(dc)>360||db&&this.precision||this.running&&!isLive(this.tool)&&(db||dc))return false;
   const a=[...this.position],end=a.map((v,i)=>clamp(v+[dx,dy,dz][i],-COMPOUND_TRAVEL[i],COMPOUND_TRAVEL[i])),b0=this.bAngle,c0=this.cAngle,b1=clamp(b0+db,-90,90),linear=Math.hypot(...end.map((v,i)=>v-a[i]));
   if(!linear&&b1===b0&&!dc)return true;
   let n=0;const before=this.volume();
