@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {FiveAxisMachine,compoundStockPoint,physicalBAngle,FIVE_AXIS_HOLDERS} from "./manual-machining.mjs";
-import {fitCircle,fitBox,measureDatum,applyDatum,datumTarget,beginDatum,beginCurrentHeightCenter,beginZDatum,GAUGE_LENGTH} from "./machining-datum.mjs";
+import {fitCircle,fitBox,measureDatum,applyDatum,datumTarget,beginDatum,beginCurrentHeightCenter,beginZDatum,beginParallelDatum,GAUGE_LENGTH} from "./machining-datum.mjs";
 import {coordinateValue} from "./machining-coordinates.mjs?v=20261207-probe-buttons";
 const near=(a,b,t=1e-6)=>assert.ok(Math.abs(a-b)<=t,a+" != "+b);
 test("3 to 8 circular points fit displaced center",()=>{for(let n=3;n<=8;n++){const p=Array.from({length:n},(_,i)=>[13+5*Math.cos(i*2*Math.PI/n),-2+5*Math.sin(i*2*Math.PI/n),7]);const r=fitCircle(p);near(r.center[0],13);near(r.center[1],-2);near(r.radius,5);}});
@@ -63,4 +63,21 @@ test("standalone Z touch retains valid XY work origin and rejects misses",()=>{
  assert.deepEqual(m.workDatum.origin.slice(0,2),old);near(m.workDatum.origin[2],q.point[2]);
  m.moveFiveAxes({y:100});const pos=[...m.position],datum=m.workDatum;
  assert.throws(()=>beginZDatum(m),/触針未検出/);assert.deepEqual(m.position,pos);assert.equal(m.workDatum,datum);
+});
+
+test("parallel touch aligns rotated rectangular stock via C and retains XY",()=>{
+ const m=new FiveAxisMachine(.05),g=m.grid; 
+ for(let x=0;x<g.n;x++)for(let y=0;y<g.n;y++){
+  if(Math.abs(g.center(y))>=3.5)m.remove(x,y,0,g.n);
+  else {m.remove(x,y,0,g.low(-3.5));m.remove(x,y,g.high(3.5),g.n);}
+ }
+ m.setTool("probe");m.clampStock();m.setCAngle(10);
+ const c=compoundStockPoint([0,0,0],m.stockSize,physicalBAngle(m),0);
+ m.moveFiveAxes({z:c[2]-m.position[2]});
+ const xy=m.position.slice(0,2),volume=m.volume(),d=beginParallelDatum(m,{count:8});
+ assert.equal(d.contacts.length,8);near(d.angle,10,1);near(m.cAngle,10);
+ for(let i=0;i<1000&&m.automation;i++)m.advanceAutomation(.1);
+ assert.equal(m.automation,null);assert.deepEqual(m.position.slice(0,2),xy);near(m.position[2],300);
+ near(((m.cAngle+180)%360)-180,0,1);assert.equal(m.volume(),volume);assert.equal(m.workDatum??null,null);
+ assert.equal(m.probeParallelResult,d);
 });
