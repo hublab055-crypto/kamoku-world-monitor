@@ -47,7 +47,7 @@ export function datumTarget(m,xyz){const d=m.workDatum;if(!d||d.individualId!==m
 export function beginDatum(m,options){const result=measureDatum(m,options),points=[[...m.position],[m.position[0],m.position[1],300]];for(const q of result.contacts){points.push([q.start[0],q.start[1],300],q.start,q.point,q.start,[q.start[0],q.start[1],300]);}if(points.some(p=>p.some((v,i)=>Math.abs(v)>COMPOUND_TRAVEL[i])))throw Error("触針経路がストローク外");m.automation={kind:"probe",elapsed:0,duration:(points.length-1)*.32,points,result,finish:()=>applyDatum(m,result)};return result;}
 
 /** Lateral probing at current tip Z, followed by a separate top touch for G54 Z. */
-export function beginCurrentHeightCenter(m,{shape="circle",count=8}={}){
+export function beginCurrentHeightCenter(m,{shape="circle",count=8,parallel=false}={}){
  if(!m.fiveAxisMode||m.tool!=="probe"||m.pendingHolder||m.running||m.cRunning||m.automation||m.inspectionGrip||!m.clamped||!m.count()||m.bAngle!==0||m.precision)throw Error("B=0・停止・固定・T09装着・格子素材を確認");
  if(!Number.isInteger(count)||count<3||count>32||shape==="box"&&count<6)throw Error("円3～32点／角材6～32点");
  if(shape!=="circle"&&shape!=="box")throw Error("形状不正");
@@ -65,6 +65,24 @@ export function beginCurrentHeightCenter(m,{shape="circle",count=8}={}){
   fit=fitBox(groups);
  }
  if(!fit.center.every(Number.isFinite)||fit.residual>Math.max(2,m.grid.pitch*4))throw Error("測定形状・残差を確認");
+ if(parallel){
+  if(shape!=="box")throw Error("平行出しは角材の側面を測定してください");
+  const revision=m.revision,id=m.individualId,b=m.bAngle,c0=m.cAngle,delta=-fit.angle,initial=[...m.position],safe=[initial[0],initial[1],300],points=[initial,safe];
+  for(const q of contacts)points.push([q.start[0],q.start[1],300],q.start,q.point,q.start,[q.start[0],q.start[1],300]);
+  points.push(safe);
+  if(points.some(p=>p.some((v,i)=>!Number.isFinite(v)||Math.abs(v)>COMPOUND_TRAVEL[i])))throw Error("平行出し経路がストローク外");
+  const old=m.workDatum,state=coordinateState(m),valid=old&&old.individualId===id&&old.b===b&&old.c===c0,oldZ=state.probeZ;
+  const result={...fit,contacts,measurementZ:z,correction:delta,individualId:id,b,c:c0};
+  m.automation={kind:"probe",operation:"parallel",elapsed:0,duration:(points.length-1)*.32,points,result,finish:()=>{
+   if(m.revision!==revision||m.individualId!==id||m.bAngle!==b||m.cAngle!==c0||m.running||m.cRunning||!m.clamped||m.tool!=="probe")throw Error("測定中にワーク状態が変更されました");
+   if(!m.moveFiveAxes({c:delta}))throw Error("C軸平行補正不可");
+   const rad=delta*Math.PI/180,co=Math.cos(rad),si=Math.sin(rad),rotate=p=>{const x=p[0]-c[0],y=p[1]-c[1];return [c[0]+co*x-si*y,c[1]+si*x+co*y,...p.slice(2)];};
+   if(valid){const next={...old,origin:rotate(old.origin),center:rotate(old.center),corner:rotate(old.corner),opposite:rotate(old.opposite),angle:0,c:m.cAngle,centerAligned:false};applyDatum(m,next);}
+   else if(oldZ&&oldZ.individualId===id&&oldZ.b===b&&oldZ.c===c0){state.probeZ={...oldZ,c:m.cAngle};m.probeZResult=state.probeZ;}
+   result.c=m.cAngle;m.probeParallelResult=result;return result;
+  }};
+  return result;
+ }
  // Probe the upper face separately; off-center candidates also accommodate a bore.
  const [cx,cy]=fit.center,a=fit.angle*Math.PI/180,u=[Math.cos(a),Math.sin(a)],v=[-u[1],u[0]],candidates=[];
  if(shape==="circle"){for(const f of [.6,.8,.9,.35])for(let i=0;i<8;i++){const t=i*Math.PI/4;candidates.push([cx+fit.radius*f*Math.cos(t),cy+fit.radius*f*Math.sin(t)]);}}
@@ -105,3 +123,6 @@ export function beginZDatum(m){
  }};
  return result;
 }
+
+/** Align rectangular side faces with machine X/Y by measured C rotation; leave XY at its starting position. */
+export function beginParallelDatum(m,{count=8}={}){return beginCurrentHeightCenter(m,{shape:"box",count,parallel:true});}
