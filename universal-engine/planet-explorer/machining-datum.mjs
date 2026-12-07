@@ -12,7 +12,7 @@ export function touchRay(m,start,end){
  throw Error("触針未検出：測定高さ・素材を確認");
 }
 export function fitCircle(points){
- if(points.length<3||points.length>8)throw Error("円は3～8点");
+ if(points.length<3||points.length>32)throw Error("円は3～32点");
  const mean=[0,1].map(i=>points.reduce((s,p)=>s+p[i],0)/points.length);let xx=0,xy=0,yy=0,xr=0,yr=0;
  for(const p of points){const x=p[0]-mean[0],y=p[1]-mean[1],r=x*x+y*y;xx+=x*x;xy+=x*y;yy+=y*y;xr+=x*r/2;yr+=y*r/2;}
  const det=xx*yy-xy*xy;if(Math.abs(det)<1e-9)throw Error("触針点が一直線です");
@@ -45,3 +45,34 @@ export function measureDatum(m,{shape="circle",count=8,zOffset=0,origin="center"
 export function applyDatum(m,result){if(!result||m.individualId!==result.individualId||m.bAngle!==result.b||m.cAngle!==result.c)throw Error("測定後に素材・姿勢が変更されました");m.workDatum=result;const s=coordinateState(m);for(let i=0;i<3;i++)s.absOffsets[i+5]=result.origin[i];s.mode="ABS";s.datum=true;return result;}
 export function datumTarget(m,xyz){const d=m.workDatum;if(!d||d.individualId!==m.individualId||m.bAngle!==d.b||(!m.running||!["turn","bore","chamfer","fillet","sphere"].includes(m.tool))&&Math.abs(m.cAngle-d.c)>1e-6)throw Error("加工原点を再測定してください");if(m.cRunning)throw Error("C軸連続回転停止後に座標指令してください");if(!xyz.every(Number.isFinite))throw Error("座標不正");const a=d.angle*Math.PI/180,p=[d.origin[0]+xyz[0]*Math.cos(a)-xyz[1]*Math.sin(a),d.origin[1]+xyz[0]*Math.sin(a)+xyz[1]*Math.cos(a),d.origin[2]+xyz[2]];if(p.some((v,i)=>Math.abs(v)>COMPOUND_TRAVEL[i]))throw Error("ストローク範囲外");return p;}
 export function beginDatum(m,options){const result=measureDatum(m,options),points=[[...m.position],[m.position[0],m.position[1],300]];for(const q of result.contacts){points.push([q.start[0],q.start[1],300],q.start,q.point,q.start,[q.start[0],q.start[1],300]);}if(points.some(p=>p.some((v,i)=>Math.abs(v)>COMPOUND_TRAVEL[i])))throw Error("触針経路がストローク外");m.automation={kind:"probe",elapsed:0,duration:(points.length-1)*.32,points,result,finish:()=>applyDatum(m,result)};return result;}
+
+/** Lateral probing only, at the currently displayed probe-tip Z in machine coordinates. */
+export function beginCurrentHeightCenter(m,{shape="circle",count=8}={}){
+ if(!m.fiveAxisMode||m.tool!=="probe"||m.pendingHolder||m.running||m.cRunning||m.automation||m.inspectionGrip||!m.clamped||!m.count()||m.bAngle!==0||m.precision)throw Error("B=0・停止・固定・T09装着・格子素材を確認");
+ if(!Number.isInteger(count)||count<3||count>32||shape==="box"&&count<6)throw Error("円3～32点／角材6～32点");
+ if(shape!=="circle"&&shape!=="box")throw Error("形状不正");
+ const c=compoundStockPoint([0,0,0],m.stockSize,physicalBAngle(m),m.cAngle*Math.PI/180),z=m.position[2],R=m.stockSize*.8+10,contacts=[],groups=[[],[],[],[]];
+ if(!Number.isFinite(z)||Math.abs(z-c[2])>=m.stockSize/2)throw Error("プローブ先端をワーク側面の高さに合わせてください");
+ const ray=(dx,dy,tx=0,ty=0)=>{const p=[c[0]+tx,c[1]+ty,z],q=touchRay(m,add(p,[dx,dy,0],R),p);contacts.push(q);return q.point;};
+ let fit;
+ if(shape==="circle"){
+  for(let i=0;i<count;i++){const a=2*Math.PI*i/count;ray(Math.cos(a),Math.sin(a));}
+  fit=fitCircle(contacts.map(q=>q.point));fit.angle=0;fit.corner=fit.center.map(v=>v-fit.radius);fit.opposite=fit.center.map(v=>v+fit.radius);
+ }else{
+  const ns=[2,1,2,1];for(let i=6;i<count;i++)ns[(i-6)%4]++;
+  const d=m.stockSize*.18;
+  for(let k=0;k<4;k++)for(let i=0;i<ns[k];i++){const t=ns[k]===1?0:d*(2*i/(ns[k]-1)-1);groups[k].push(k===0?ray(1,0,0,t):k===1?ray(-1,0,0,t):k===2?ray(0,1,t,0):ray(0,-1,t,0));}
+  fit=fitBox(groups);
+ }
+ if(!fit.center.every(Number.isFinite)||fit.residual>Math.max(2,m.grid.pitch*4))throw Error("測定形状・残差を確認");
+ const result={...fit,origin:[...fit.center,z],contacts,shape,b:m.bAngle,c:m.cAngle,individualId:m.individualId,topMeasured:false,centerAligned:true,measurementZ:z};
+ // The XYZ carriage is expressed as spindle-tip position relative to the table.
+ // Setting its XY to the measured center physically translates the table under the fixed spindle.
+ const target=[...fit.center,300],points=[[...m.position],[m.position[0],m.position[1],300]];
+ for(const q of contacts)points.push([q.start[0],q.start[1],300],q.start,q.point,q.start,[q.start[0],q.start[1],300]);
+ points.push(target);
+ if(points.some(p=>p.some((v,i)=>!Number.isFinite(v)||Math.abs(v)>COMPOUND_TRAVEL[i])))throw Error("触針・芯合わせ経路がストローク外");
+ const revision=m.revision;
+ m.automation={kind:"probe",elapsed:0,duration:(points.length-1)*.32,points,result,finish:()=>{if(m.revision!==revision||m.running||m.cRunning||!m.clamped||m.tool!=="probe")throw Error("測定中にワーク状態が変更されました");return applyDatum(m,result);}};
+ return result;
+}
