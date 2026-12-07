@@ -5,7 +5,7 @@ export function nextItem(items,id){if(!items.length)return null;const index=item
 export function selectedItem(items,id){return items.find(i=>i.id===id)??null;}
 export function canLocalDial(m,axis){return canMachineAxis(m,axis);}
 export function canLocalAction(m,id,item){if(!m||m.inspectionGrip||m.automation||m.pendingHolder)return false;if(m.cRunning&&!["c-stop","mill-start","mill-stop","zoom"].includes(id))return false;switch(id){
- case "probe-center":case "probe-z":return !!m.fiveAxisMode&&m.tool==="probe"&&!m.running&&!m.cRunning&&m.clamped&&m.count()>0&&m.bAngle===0&&!m.precision;
+ case "probe-menu":case "probe-center":case "probe-z":case "probe-parallel":return !!m.fiveAxisMode&&m.tool==="probe"&&!m.running&&!m.cRunning&&m.clamped&&m.count()>0&&m.bAngle===0&&!m.precision;
  case "clamp":return !m.running&&!m.clamped&&m.count()>0;
  case "unclamp":return !m.running&&m.clamped;
  case "start":return m.tool!=="probe"&&!m.running&&m.clamped&&m.count()>0&&(!isTurning(m.tool)||m.rpm>0)&&(!isLive(m.tool)||m.rpm===0);
