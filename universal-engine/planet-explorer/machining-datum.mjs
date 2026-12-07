@@ -46,7 +46,7 @@ export function applyDatum(m,result){if(!result||m.individualId!==result.individ
 export function datumTarget(m,xyz){const d=m.workDatum;if(!d||d.individualId!==m.individualId||m.bAngle!==d.b||(!m.running||!["turn","bore","chamfer","fillet","sphere"].includes(m.tool))&&Math.abs(m.cAngle-d.c)>1e-6)throw Error("加工原点を再測定してください");if(m.cRunning)throw Error("C軸連続回転停止後に座標指令してください");if(!xyz.every(Number.isFinite))throw Error("座標不正");const a=d.angle*Math.PI/180,p=[d.origin[0]+xyz[0]*Math.cos(a)-xyz[1]*Math.sin(a),d.origin[1]+xyz[0]*Math.sin(a)+xyz[1]*Math.cos(a),d.origin[2]+xyz[2]];if(p.some((v,i)=>Math.abs(v)>COMPOUND_TRAVEL[i]))throw Error("ストローク範囲外");return p;}
 export function beginDatum(m,options){const result=measureDatum(m,options),points=[[...m.position],[m.position[0],m.position[1],300]];for(const q of result.contacts){points.push([q.start[0],q.start[1],300],q.start,q.point,q.start,[q.start[0],q.start[1],300]);}if(points.some(p=>p.some((v,i)=>Math.abs(v)>COMPOUND_TRAVEL[i])))throw Error("触針経路がストローク外");m.automation={kind:"probe",elapsed:0,duration:(points.length-1)*.32,points,result,finish:()=>applyDatum(m,result)};return result;}
 
-/** Lateral probing only, at the currently displayed probe-tip Z in machine coordinates. */
+/** Lateral probing at current tip Z, followed by a separate top touch for G54 Z. */
 export function beginCurrentHeightCenter(m,{shape="circle",count=8}={}){
  if(!m.fiveAxisMode||m.tool!=="probe"||m.pendingHolder||m.running||m.cRunning||m.automation||m.inspectionGrip||!m.clamped||!m.count()||m.bAngle!==0||m.precision)throw Error("B=0・停止・固定・T09装着・格子素材を確認");
  if(!Number.isInteger(count)||count<3||count>32||shape==="box"&&count<6)throw Error("円3～32点／角材6～32点");
@@ -65,7 +65,16 @@ export function beginCurrentHeightCenter(m,{shape="circle",count=8}={}){
   fit=fitBox(groups);
  }
  if(!fit.center.every(Number.isFinite)||fit.residual>Math.max(2,m.grid.pitch*4))throw Error("測定形状・残差を確認");
- const result={...fit,origin:[...fit.center,z],contacts,shape,b:m.bAngle,c:m.cAngle,individualId:m.individualId,topMeasured:false,centerAligned:true,measurementZ:z};
+ // Probe the upper face separately; off-center candidates also accommodate a bore.
+ const [cx,cy]=fit.center,a=fit.angle*Math.PI/180,u=[Math.cos(a),Math.sin(a)],v=[-u[1],u[0]],candidates=[];
+ if(shape==="circle"){for(const f of [.6,.8,.9,.35])for(let i=0;i<8;i++){const t=i*Math.PI/4;candidates.push([cx+fit.radius*f*Math.cos(t),cy+fit.radius*f*Math.sin(t)]);}}
+ else {for(const f of [.5,.8])for(const dir of [u,v])for(const sign of [-1,1]){const d=(dir===u?fit.width:fit.depth)*f/2*sign;candidates.push([cx+dir[0]*d,cy+dir[1]*d]);}}
+ candidates.push([cx,cy]);
+ let topContact=null;
+ for(const xy of candidates){try{const q=touchRay(m,[...xy,300],[...xy,z]);topContact=q;break;}catch(e){if(!e.message.startsWith("触針未検出"))throw e;}}
+ if(!topContact)throw Error("上面触針未検出：加工原点を設定できません");
+ contacts.push(topContact);
+ const result={...fit,origin:[...fit.center,topContact.point[2]],contacts,shape,b:m.bAngle,c:m.cAngle,individualId:m.individualId,topMeasured:true,sideCount:count,topContact,centerAligned:true,measurementZ:z};
  // The XYZ carriage is expressed as spindle-tip position relative to the table.
  // Setting its XY to the measured center physically translates the table under the fixed spindle.
  const target=[...fit.center,300],points=[[...m.position],[m.position[0],m.position[1],300]];
