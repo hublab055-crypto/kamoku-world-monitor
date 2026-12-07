@@ -1,5 +1,5 @@
 import {compoundTablePoint,compoundStockPoint,physicalBAngle,COMPOUND_TRAVEL} from "./manual-machining.mjs?v=20261206-shared-atc";
-import {coordinateState} from "./machining-coordinates.mjs?v=20261206-shared-atc";
+import {coordinateState} from "./machining-coordinates.mjs?v=20261207-probe-buttons";
 export const GAUGE_LENGTH=80; // mm from common holder gauge plane to tool/probe tip
 const add=(a,b,t=1)=>a.map((v,i)=>v+b[i]*t),sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0);
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
