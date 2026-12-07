@@ -1,4 +1,4 @@
-import {compoundStockPoint,physicalBAngle,COMPOUND_TRAVEL} from "./manual-machining.mjs?v=20261206-shared-atc";
+import {compoundStockPoint,physicalBAngle,COMPOUND_TRAVEL} from "./manual-machining.mjs?v=20261208-nc";
 import {datumTarget} from "./machining-datum.mjs?v=20261207-probe-buttons";
 const rad=Math.PI/180,mod=(x,n)=>((x%n)+n)%n,finite=(x)=>typeof x==="number"&&Number.isFinite(x);
 const check=(ok,msg)=>{if(!ok)throw Error(msg);};
@@ -42,7 +42,7 @@ export function planNC(o,diameter){
  return {kind:o.kind,path,nominal,depths,feed,diameter,comp,length,depth,clockwise:!o.ccw};
 }
 export function prepareNC(m,o){
- check(m.fiveAxisMode&&m.tool==="live-mill"&&m.holder?.tool===m.tool&&!m.precision,"T06等のライブエンドミルを装着してください");
+ check(m.fiveAxisMode&&m.tool==="live-mill"&&m.holder?.tool===m.tool&&!m.precision,"ライブエンドミルを装着してください");
  check(!m.automation&&!m.pendingHolder&&!m.running&&!m.cRunning&&!m.inspectionGrip&&m.clamped&&m.count()&&m.bAngle===0,"主軸・C軸停止、B=0、固定、ATC完了を確認");
  check(m.workDatum?.topMeasured,"G54のXY原点と上面Z原点を測定してください");
  const plan=planNC(o,m.diameter),origin=datumTarget(m,[0,0,0]),stock=compoundStockPoint([0,0,0],m.stockSize,physicalBAngle(m),m.cAngle*rad);
