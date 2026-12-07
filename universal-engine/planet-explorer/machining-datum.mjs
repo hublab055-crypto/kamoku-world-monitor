@@ -59,14 +59,15 @@ export function beginCurrentHeightCenter(m,{shape="circle",count=8,parallel=fals
   for(let i=0;i<count;i++){const a=2*Math.PI*i/count;ray(Math.cos(a),Math.sin(a));}
   fit=fitCircle(contacts.map(q=>q.point));fit.angle=0;fit.corner=fit.center.map(v=>v-fit.radius);fit.opposite=fit.center.map(v=>v+fit.radius);
  }else{
-  const ns=[2,1,2,1];for(let i=6;i<count;i++)ns[(i-6)%4]++;
+  const ns=parallel?[3,1,3,1]:[2,1,2,1],base=parallel?8:6;for(let i=base;i<count;i++)ns[(i-base)%4]++;
   const d=m.stockSize*.18;
   for(let k=0;k<4;k++)for(let i=0;i<ns[k];i++){const t=ns[k]===1?0:d*(2*i/(ns[k]-1)-1);groups[k].push(k===0?ray(1,0,0,t):k===1?ray(-1,0,0,t):k===2?ray(0,1,t,0):ray(0,-1,t,0));}
   fit=fitBox(groups);
  }
  if(!fit.center.every(Number.isFinite)||fit.residual>Math.max(2,m.grid.pitch*4))throw Error("測定形状・残差を確認");
  if(parallel){
-  if(shape!=="box")throw Error("平行出しは角材の側面を測定してください");
+  if(shape!=="box"||count<8)throw Error("平行出しは角材の側面8点以上を測定してください");
+  if(fit.residual>Math.max(.05,m.grid.pitch*2))throw Error("平面を検出できません：角材と測定高さを確認");
   const revision=m.revision,id=m.individualId,b=m.bAngle,c0=m.cAngle,delta=-fit.angle,initial=[...m.position],safe=[initial[0],initial[1],300],points=[initial,safe];
   for(const q of contacts)points.push([q.start[0],q.start[1],300],q.start,q.point,q.start,[q.start[0],q.start[1],300]);
   points.push(safe);
@@ -125,4 +126,4 @@ export function beginZDatum(m){
 }
 
 /** Align rectangular side faces with machine X/Y by measured C rotation; leave XY at its starting position. */
-export function beginParallelDatum(m,{count=8}={}){return beginCurrentHeightCenter(m,{shape:"box",count,parallel:true});}
+export function beginParallelDatum(m,{count=8}={}){if(!Number.isInteger(count)||count<8||count>32)throw Error("平行出しは8～32点");return beginCurrentHeightCenter(m,{shape:"box",count,parallel:true});}
