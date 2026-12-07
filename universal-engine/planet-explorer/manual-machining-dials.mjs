@@ -1,4 +1,4 @@
-import {coordinateState,setCoordinateMode,resetAbsolute,coordinateValue,axisCaption,isDoubleTap} from "./machining-coordinates.mjs?v=20261206-shared-atc";
+import {coordinateState,setCoordinateMode,resetAbsolute,coordinateValue,axisCaption,isDoubleTap} from "./machining-coordinates.mjs?v=20261207-probe-buttons";
 import {wheelDelta,machineAxisValue,canMachineAxis,machineAxisLimits} from "./manual-machining.mjs?v=20261206-shared-atc";
 export const DIAL_RATES=Object.freeze([.001,.01,.05,.1,.5,1,5,10,20,50,100,200]);
 export function dialAngle(x,y,rect){const dx=x-rect.left-rect.width/2,dy=y-rect.top-rect.height/2;return Math.hypot(dx,dy)<Math.min(rect.width,rect.height)*.15?null:Math.atan2(dx,-dy);}
