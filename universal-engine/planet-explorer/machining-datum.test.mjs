@@ -8,18 +8,19 @@ test("rectangular touch pairs recover corner and yaw",()=>{const a=.23,c=Math.co
 test("probe uses remaining stock and produces work origin, not a copied nominal dimension",()=>{const m=new FiveAxisMachine(.05);m.setTool("probe");m.clampStock();assert.equal(m.start(),false);const d=measureDatum(m,{count:8});assert.equal(d.contacts.length,8);assert.ok(d.topMeasured);near(d.radius,m.stockSize/2,.2);const a=beginDatum(m,{count:8});assert.equal(m.moveFiveAxes({x:1}),false);for(let i=0;i<200&&m.automation;i++)m.advanceAutomation(.1);assert.equal(m.automation,null);assert.equal(m.workDatum.contacts.length,8);assert.deepEqual(datumTarget(m,[0,0,0]),a.origin);m.setTool("live-mill");const q=datumTarget(m,[1,2,3]);near(q[0],a.origin[0]+1);near(q[1],a.origin[1]+2);near(q[2],a.origin[2]+3);m.setBAngle(10);assert.throws(()=>datumTarget(m,[0,0,0]));assert.equal(GAUGE_LENGTH,80);assert.equal(FIVE_AXIS_HOLDERS.find(h=>h.tool==="probe").id,"T09");});
 test("boring enlarges a pilot while preserving outer wall",()=>{const m=new FiveAxisMachine(.05),g=m.grid,x=g.cell(0),y=g.cell(0),z=g.cell(0),p=[0,2,0];m.setTool("bore");const before=m.volume();assert.equal(m.cutBoreSweep(p,p),0);assert.equal(m.volume(),before);for(let i=g.low(-1);i<g.high(1);i++)m.remove(x,i,g.low(-1),g.high(1));const pilot=m.volume();assert.ok(m.cutBoreSweep(p,p)>0);assert.ok(m.volume()<pilot);assert.ok(m.columns[g.idx(x,y)].every((v,i,a)=>i%2||z<v||z>=a[i+1]));const row=m.columns[g.idx(x,y)];assert.ok(row.length>=4);assert.equal(row[0],0);assert.equal(row.at(-1),g.n);});
 
-test("current-height centering uses only lateral touches and ends with physical XY aligned",()=>{
+test("current-height centering preserves all lateral touches and measures top before XY alignment",()=>{
  for(const count of [3,8,16,32]){
   const m=new FiveAxisMachine(.05);m.setTool("probe");m.clampStock();
   const c=compoundStockPoint([0,0,0],m.stockSize,physicalBAngle(m),0);
   m.moveFiveAxes({x:c[0]+2-m.position[0],y:3-m.position[1],z:c[2]+1-m.position[2]});
   const z=m.position[2],volume=m.volume(),id=m.individualId;
   const d=beginCurrentHeightCenter(m,{count});
-  assert.equal(d.contacts.length,count);assert.equal(d.topMeasured,false);
-  for(const q of d.contacts){near(q.start[2],z);near(q.point[2],z);}
+  assert.equal(d.contacts.length,count+1);assert.equal(d.sideCount,count);assert.equal(d.topMeasured,true);
+  for(const q of d.contacts.slice(0,count)){near(q.start[2],z);near(q.point[2],z);}
+  near(d.topContact.start[2],300);near(d.origin[2],c[2]+m.stockSize/2,.001);near(d.origin[2],d.topContact.point[2]);
   assert.equal(m.moveFiveAxes({x:1}),false);
   for(let i=0;i<1000&&m.automation;i++)m.advanceAutomation(.1);
-  assert.equal(m.automation,null);assert.equal(m.workDatum.centerAligned,true);
+  assert.equal(m.automation,null);assert.equal(m.workDatum.centerAligned,true);assert.deepEqual(datumTarget(m,[0,0,0]),d.origin);
   near(m.position[0],d.center[0]);near(m.position[1],d.center[1]);near(m.position[2],300);
   near(d.center[0],c[0],.2);near(d.center[1],c[1],.2);
   assert.equal(m.volume(),volume);assert.equal(m.individualId,id);
@@ -28,4 +29,15 @@ test("current-height centering uses only lateral touches and ends with physical 
 test("centering rejects an out-of-stock probe height without moving the axes",()=>{
  const m=new FiveAxisMachine(.05);m.setTool("probe");m.clampStock();const initial=[...m.position];
  assert.throws(()=>beginCurrentHeightCenter(m),/高さ/);assert.deepEqual(m.position,initial);assert.equal(m.automation,null);
+});
+
+test("upper Z datum follows shortened stock rather than original blank height",()=>{
+ const m=new FiveAxisMachine(.05),g=m.grid; m.setTool("probe");m.clampStock();
+ // B=0 transforms stock-local X into machine Z: remove the top 2 mm from every column.
+ for(let x=g.low(g.size/2-2);x<g.n;x++)for(let y=0;y<g.n;y++)m.remove(x,y,0,g.n);
+ const c=compoundStockPoint([0,0,0],m.stockSize,physicalBAngle(m),0);
+ m.moveFiveAxes({z:c[2]-m.position[2]});
+ const d=beginCurrentHeightCenter(m,{count:8});
+ near(d.origin[2],c[2]+g.size/2-2,.001);
+ assert.equal(d.contacts.length,9);
 });
