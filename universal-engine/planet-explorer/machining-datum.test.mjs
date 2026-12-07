@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {FiveAxisMachine,compoundStockPoint,physicalBAngle,FIVE_AXIS_HOLDERS} from "./manual-machining.mjs";
-import {fitCircle,fitBox,measureDatum,applyDatum,datumTarget,beginDatum,beginCurrentHeightCenter,GAUGE_LENGTH} from "./machining-datum.mjs";
+import {fitCircle,fitBox,measureDatum,applyDatum,datumTarget,beginDatum,beginCurrentHeightCenter,beginZDatum,GAUGE_LENGTH} from "./machining-datum.mjs";
+import {coordinateValue} from "./machining-coordinates.mjs?v=20261207-probe-buttons";
 const near=(a,b,t=1e-6)=>assert.ok(Math.abs(a-b)<=t,a+" != "+b);
 test("3 to 8 circular points fit displaced center",()=>{for(let n=3;n<=8;n++){const p=Array.from({length:n},(_,i)=>[13+5*Math.cos(i*2*Math.PI/n),-2+5*Math.sin(i*2*Math.PI/n),7]);const r=fitCircle(p);near(r.center[0],13);near(r.center[1],-2);near(r.radius,5);}});
 test("rectangular touch pairs recover corner and yaw",()=>{const a=.23,c=Math.cos(a),s=Math.sin(a),f=(x,y)=>[10+x*c-y*s,20+x*s+y*c,0];const d=fitBox([[f(4,-2),f(4,2)],[f(-4,0)],[f(-3,3),f(3,3)],[f(0,-3)]]);near(d.center[0],10);near(d.center[1],20);near(d.width,8);near(d.depth,6);near(d.angle,a*180/Math.PI);});
@@ -40,4 +41,26 @@ test("upper Z datum follows shortened stock rather than original blank height",(
  const d=beginCurrentHeightCenter(m,{count:8});
  near(d.origin[2],c[2]+g.size/2-2,.001);
  assert.equal(d.contacts.length,9);
+});
+
+test("standalone Z touch keeps current XY and only sets the Z coordinate",()=>{
+ const m=new FiveAxisMachine(.05);m.setTool("probe");m.clampStock();
+ const c=compoundStockPoint([0,0,0],m.stockSize,physicalBAngle(m),0);
+ m.moveFiveAxes({x:c[0]-m.position[0],y:-m.position[1],z:300-m.position[2]});
+ const xy=m.position.slice(0,2),oldXY=[coordinateValue(m,5),coordinateValue(m,6)],q=beginZDatum(m);
+ for(let i=0;i<100&&m.automation;i++)m.advanceAutomation(.1);
+ assert.equal(m.automation,null);assert.deepEqual(m.position.slice(0,2),xy);
+ assert.deepEqual([coordinateValue(m,5),coordinateValue(m,6)],oldXY);
+ near(coordinateValue(m,7),300-q.point[2]);assert.equal(m.workDatum??null,null);
+ m.setCAngle(30);near(coordinateValue(m,7),300);
+});
+test("standalone Z touch retains valid XY work origin and rejects misses",()=>{
+ const m=new FiveAxisMachine(.05);m.setTool("probe");m.clampStock();
+ const c=compoundStockPoint([0,0,0],m.stockSize,physicalBAngle(m),0);
+ m.moveFiveAxes({z:c[2]-m.position[2]});
+ const d=beginCurrentHeightCenter(m,{count:8});for(let i=0;i<1000&&m.automation;i++)m.advanceAutomation(.1);
+ const old=d.origin.slice(0,2),q=beginZDatum(m);for(let i=0;i<100&&m.automation;i++)m.advanceAutomation(.1);
+ assert.deepEqual(m.workDatum.origin.slice(0,2),old);near(m.workDatum.origin[2],q.point[2]);
+ m.moveFiveAxes({y:100});const pos=[...m.position],datum=m.workDatum;
+ assert.throws(()=>beginZDatum(m),/触針未検出/);assert.deepEqual(m.position,pos);assert.equal(m.workDatum,datum);
 });
