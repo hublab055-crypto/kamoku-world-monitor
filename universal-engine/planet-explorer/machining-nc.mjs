@@ -1,16 +1,18 @@
-import {compoundStockPoint,physicalBAngle,COMPOUND_TRAVEL} from "./manual-machining.mjs?v=20261208-nc";
+import {compoundStockPoint,physicalBAngle,COMPOUND_TRAVEL} from "./manual-machining.mjs?v=20261208-nc-v2";
 import {datumTarget} from "./machining-datum.mjs?v=20261207-probe-buttons";
+import {parseGCode,expandGCode,pocketPath} from "./machining-nc-program.mjs";
 const rad=Math.PI/180,mod=(x,n)=>((x%n)+n)%n,finite=(x)=>typeof x==="number"&&Number.isFinite(x);
 const check=(ok,msg)=>{if(!ok)throw Error(msg);};
 const range=(x,min,max,msg)=>{check(finite(x)&&x>=min&&x<=max,msg);return x;};
 const dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
-export const NC_KINDS=Object.freeze({arc:"円・円弧",rectCenter:"中心原点矩形",rectCorner:"端点原点矩形",line:"X/Y直線"});
+export const NC_KINDS=Object.freeze({arc:"円・円弧",rectCenter:"中心原点矩形",rectCorner:"端点原点矩形",line:"X/Y直線",pocketRect:"矩形ポケット",pocketCircle:"円形ポケット"});
 export function planNC(o,diameter){
  check(o&&Object.hasOwn(NC_KINDS,o.kind),"加工形状を確認");
  const toolRadius=range(diameter,.5,40,"工具径0.5～40 mm")/2;
  const depth=range(o.depth,.001,25,"深さ0.001～25 mm"),step=range(o.step,.001,25,"切込み0.001～25 mm"),feed=range(o.feed,1,6000,"送り1～6000 mm/min");
  const comp=o.comp??"center",path=[],nominal=[];
- if(o.kind==="arc"){
+ if(o.kind==="pocketRect"||o.kind==="pocketCircle"){const p=pocketPath(o,toolRadius);path.push(...p.path);nominal.push(...p.nominal);}
+ else if(o.kind==="arc"){
   check(["center","inside","outside"].includes(comp),"円弧の工具径補正を確認");
   const R=range(o.radius,.001,300,"半径を確認"),start=range(o.start,-36000,36000,"始点角度を確認"),end=range(o.end,-36000,36000,"終点角度を確認"),dir=o.ccw?1:-1;
   const sweep=mod(dir*(end-start),360)||360,r=R+(comp==="inside"?-toolRadius:comp==="outside"?toolRadius:0);
@@ -41,7 +43,7 @@ export function planNC(o,diameter){
  check(path.length*passes<=30000,"加工点数上限");
  return {kind:o.kind,path,nominal,depths,feed,diameter,comp,length,depth,clockwise:!o.ccw};
 }
-export function prepareNC(m,o){
+function prepareContour(m,o){
  check(m.fiveAxisMode&&m.tool==="live-mill"&&m.holder?.tool===m.tool&&!m.precision,"ライブエンドミルを装着してください");
  check(!m.automation&&!m.pendingHolder&&!m.running&&!m.cRunning&&!m.inspectionGrip&&m.clamped&&m.count()&&m.bAngle===0,"主軸・C軸停止、B=0、固定、ATC完了を確認");
  check(m.workDatum?.topMeasured,"G54のXY原点と上面Z原点を測定してください");
@@ -62,17 +64,63 @@ export function prepareNC(m,o){
  check(segments.length&&finite(time)&&time<=72000,"加工時間上限20時間");
  return {...plan,segments,duration:time,origin};
 }
+// All operations are preflighted before the first spindle motion.
+function prepareCode(m,source){
+ check(m.fiveAxisMode&&m.tool==="live-mill"&&m.holder?.tool===m.tool&&!m.precision,"ライブエンドミルを装着してください");
+ check(!m.automation&&!m.pendingHolder&&!m.running&&!m.cRunning&&!m.inspectionGrip&&m.clamped&&m.count(),"停止・固定・ATC完了を確認");
+ check(m.workDatum?.topMeasured,"G54のXY原点と上面Z原点を測定してください");
+ const d=m.workDatum,origin=datumTarget(m,[0,0,0]),a=d.angle*rad,co=Math.cos(a),si=Math.sin(a),safe=300;
+ const toLocal=p=>{const x=p[0]-origin[0],y=p[1]-origin[1];return [x*co+y*si,-x*si+y*co,p[2]-origin[2],p[3],p[4]];};
+ const toMachine=p=>[origin[0]+p[0]*co-p[1]*si,origin[1]+p[0]*si+p[1]*co,origin[2]+p[2],p[3],p[4]];
+ const segments=[],path=[],nominal=[];let last=[...m.position,m.bAngle,m.cAngle],time=0,length=0;
+ const stock=compoundStockPoint([0,0,0],m.stockSize,physicalBAngle(m),m.cAngle*rad);
+ check(last[2]>=Math.max(stock[2]+m.stockSize/2+2,origin[2]+2)-1e-6,"加工開始前に主軸を素材上方へ退避してください");
+ const add=(to,feed,kind)=>{
+  check(to.every(finite)&&to.slice(0,3).every((v,i)=>Math.abs(v)<=COMPOUND_TRAVEL[i]+1e-8)&&Math.abs(to[3])<=90&&Math.abs(to[4])<=36000,"NC経路がストローク外");
+  const linear=dist(last.slice(0,3),to.slice(0,3)),rot=(Math.abs(to[3]-last[3])*(Math.abs(stock[0])+m.stockSize)+Math.abs(to[4]-last[4])*m.stockSize/2)*rad;
+  const metric=linear+rot;if(metric<1e-8)return;
+  const duration=metric/feed*60;check(segments.length<30000,"NC点数上限");segments.push({from:last,to,duration,kind,metric});last=to;time+=duration;if(kind!=="rapid"&&kind!=="retract")length+=linear;
+ };
+ add([...last.slice(0,2),safe,...last.slice(3)],3000,"rapid");
+ const moves=expandGCode(parseGCode(source),toLocal(last));
+ for(const move of moves){
+  const to=toMachine(move.to),horizontal=dist(last.slice(0,2),to.slice(0,2))>1e-8||Math.abs(to[3]-last[3])+Math.abs(to[4]-last[4])>1e-8;
+  if(move.rapid)check(horizontal?Math.abs(last[2]-safe)<1e-6&&Math.abs(to[2]-safe)<1e-6:to[2]>=last[2]-1e-8,move.line+"行: G0は安全Z300でのXYBC移動または上昇のみ");
+  if(!move.rapid&&Math.abs(to[3]-d.b)<1e-8&&Math.abs(((to[4]-d.c+540)%360)-180)<1e-8)check(to[2]>=origin[2]-25-1e-8,"最大加工深さ25mm");
+  add(to,move.rapid?3000:move.feed,move.rapid?"rapid":"cut");path.push(move.to.slice(0,2));
+ }
+ add([...last.slice(0,2),safe,...last.slice(3)],3000,"retract");
+ // Restore the measured rotary orientation at safe height for the next operation.
+ const c=last[4]+((d.c-last[4]+180)%360+360)%360-180;
+ add([...last.slice(0,3),d.b,c],1000,"rapid");
+ check(segments.length&&time<=72000,"加工時間上限20時間");
+ return {kind:"gcode",segments,duration:time,origin,path:path.length?path:[[0,0]],nominal,diameter:m.diameter,depths:[0],length};
+}
+export function prepareNC(m,o){
+ if(o?.kind==="gcode")return prepareCode(m,o.source);
+ if(o?.kind!=="program")return prepareContour(m,o);
+ check(Array.isArray(o.operations)&&o.operations.length>=1&&o.operations.length<=32,"NC連結は1～32工程");
+ const segments=[],path=[],nominal=[],depths=[];let duration=0,length=0,position=[...m.position];
+ for(const op of o.operations){
+  check(op&&op.kind!=="program","NC連結の入れ子は不可");
+  const virtual=Object.create(m);virtual.position=position;
+  const p=prepareNC(virtual,op);segments.push(...p.segments);path.push(...p.path);nominal.push(...p.nominal);depths.push(...p.depths);duration+=p.duration;length+=p.length;
+  position=p.segments.at(-1).to.slice(0,3);
+  check(segments.length<=30000&&duration<=72000,"NC連結点数・時間上限");
+ }
+ return {kind:"program",segments,path,nominal,depths,duration,length,diameter:m.diameter,origin:datumTarget(m,[0,0,0])};
+}
 export function beginNC(m,o){
- const plan=prepareNC(m,o),id=m.individualId,b=m.bAngle,c=m.cAngle,tool=m.tool,diam=m.diameter,datum=m.workDatum;
+ const plan=prepareNC(m,o),id=m.individualId,tool=m.tool,diam=m.diameter,datum=m.workDatum;let expectedB=m.bAngle,expectedC=m.cAngle;
  check(m.startSpindle("mill"),"主軸起動不可");
  const a={kind:"nc",elapsed:0,duration:plan.duration,index:0,segmentTime:0,plan,advance(dt){
   try{
-   check(m.running&&m.clamped&&m.individualId===id&&m.bAngle===b&&m.cAngle===c&&m.tool===tool&&m.diameter===diam&&m.workDatum===datum,"加工条件変更または停止");
+   check(m.running&&m.clamped&&m.individualId===id&&Math.abs(m.bAngle-expectedB)<1e-6&&Math.abs(m.cAngle-expectedC)<1e-6&&m.tool===tool&&m.diameter===diam&&m.workDatum===datum,"加工条件変更または停止");
    let budget=Math.min(.1,dt),steps=0;
    while(budget>1e-10&&this.index<plan.segments.length&&steps++<12){
-    const s=plan.segments[this.index],len=dist(s.from,s.to),t=Math.min(budget,s.duration-this.segmentTime,s.duration/Math.max(1,len));
+    const s=plan.segments[this.index],len=s.metric??dist(s.from,s.to),t=Math.min(budget,s.duration-this.segmentTime,s.duration/Math.max(1,len));
     const next=Math.min(s.duration,this.segmentTime+t),p=s.from.map((v,i)=>v+(s.to[i]-v)*next/s.duration);
-    m.ncAdvancing=true;let ok;try{ok=m.moveFiveAxes({x:p[0]-m.position[0],y:p[1]-m.position[1],z:p[2]-m.position[2]});}finally{m.ncAdvancing=false;}
+    const delta={x:p[0]-m.position[0],y:p[1]-m.position[1],z:p[2]-m.position[2]};if(p.length===5){delta.b=p[3]-m.bAngle;delta.c=((p[4]-m.cAngle+180)%360+360)%360-180;}m.ncAdvancing=true;let ok;const running=m.running;try{if(s.kind==="rapid"||s.kind==="retract")m.running=false;ok=m.moveFiveAxes(delta);}finally{m.running=running;m.ncAdvancing=false;}expectedB=m.bAngle;expectedC=m.cAngle;
     check(ok,"NC送り不可");this.segmentTime=next;this.elapsed+=t;budget-=t;
     if(next>=s.duration-1e-9){this.index++;this.segmentTime=0;}
    }

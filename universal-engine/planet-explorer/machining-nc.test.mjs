@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {FiveAxisMachine,compoundStockPoint,physicalBAngle} from "./manual-machining.mjs";
 import {applyDatum} from "./machining-datum.mjs";
+import {parseGCode,expandGCode} from "./machining-nc-program.mjs";
 import {planNC,prepareNC,beginNC,stopNC} from "./machining-nc.mjs";
 import {machineButtonPoints} from "./workshop-view-hud.mjs";
 import {canLocalAction} from "./workshop-local-controls.mjs";
@@ -43,4 +44,38 @@ test("NC controls lock other motion, stop immediately and reject invalid conditi
  beginNC(m,o);assert.ok(ids().includes("nc-stop"));assert.equal(canLocalAction(m,"nc-stop"),true);
  m.advanceAutomation(.1);const pos=[...m.position];assert.equal(stopNC(m),true);assert.equal(m.running,false);assert.equal(m.automation,null);m.advanceAutomation(1);assert.deepEqual(m.position,pos);
  m.setTool("probe");assert.throws(()=>beginNC(m,o),/エンドミル/);
+});
+
+test("rectangular and circular pockets cover the interior with bounded tool center paths",()=>{
+ const rect=planNC({...base,kind:"pocketRect",width:10,height:8,stepover:.5},2);
+ assert.ok(rect.path.length>10);assert.ok(rect.path.every(([x,y])=>Math.abs(x)<=4&&Math.abs(y)<=3));
+ const circ=planNC({...base,kind:"pocketCircle",radius:4,stepover:.5},2);
+ assert.deepEqual(circ.path[0],[0,0]);near(Math.max(...circ.path.map(p=>Math.hypot(...p))),3);
+ assert.throws(()=>planNC({...base,kind:"pocketRect",width:10,height:8,stepover:2},2),/工具半径/);
+});
+test("G-code modal absolute/incremental motion, arcs and unsupported commands",()=>{
+ const blocks=parseGCode("G21 G90 G54\nG0 X2 Y0\nG3 X0 Y2 I-2 J0 F300\nG91 G1 X1 B5 C10\nM30");
+ const p=expandGCode(blocks,[0,0,0,0,0]);
+ assert.deepEqual(p.at(-1).to,[1,2,0,5,10]);assert.ok(p.some(q=>q.to[0]>0&&q.to[1]>0));
+ assert.throws(()=>parseGCode("G41 X1"),/未対応/);assert.throws(()=>parseGCode("G1 XNaN"));
+});
+test("G-code five-axis interpolation changes rotary axes, cuts and restores datum orientation",()=>{
+ const m=ready(),before=m.volume(),o={kind:"gcode",source:"G90 G21 G54\nG0 X0 Y0\nG1 Z-1 F1200\nG1 X1 B0.2 C0.5 F1200\nM30"};
+ const p=beginNC(m,o);assert.ok(p.segments.some(s=>s.to.length===5&&s.to[3]!==0&&s.to[4]!==0));
+ let turned=false;for(let i=0;i<10000&&m.automation;i++){m.advanceAutomation(.1);turned ||= Math.abs(m.bAngle)>1e-8&&Math.abs(m.cAngle)>1e-8;}
+ assert.ok(turned);assert.equal(m.ncResult.ok,true);assert.ok(m.volume()<before);near(m.bAngle,0);near(m.cAngle,0);near(m.position[2],300);
+});
+test("unsafe G0 is rejected and full chained operation preflight precedes spindle startup",()=>{
+ const m=ready(),line={...base,kind:"line",axis:"x",length:2,depth:1,step:1,feed:1200};
+ assert.throws(()=>prepareNC(m,{kind:"gcode",source:"G90 G0 Z-1"}),/G0/);
+ const p=prepareNC(m,{kind:"program",operations:[line,{...line,axis:"y"}]});assert.equal(p.depths.length,2);
+ assert.throws(()=>beginNC(m,{kind:"program",operations:[line,{...line,length:600}]}),/ストローク/);assert.equal(m.running,false);
+ beginNC(m,{kind:"program",operations:[line,{...line,axis:"y"}]});finish(m);assert.equal(m.ncResult.ok,true);
+});
+test("finish-grid refinement preserves individual ID, volume, workpiece data and outer shell resolution",()=>{
+ const m=new FiveAxisMachine(.5),id=m.individualId,v=m.volume();
+ m.refineFinishGrid();assert.equal(m.individualId,id);near(m.volume(),v,.001);
+ near(m.grid.width(m.grid.cell(59)),.025);near(m.grid.width(m.grid.cell(0)),.025);near(m.grid.width(m.grid.cell(20)),.5);
+ const saved=m.exportStock();const restored=new FiveAxisMachine(.5);restored.clearStock();
+ assert.equal(restored.mountStock(saved).ok,true);assert.equal(restored.individualId,id);near(restored.volume(),v,.001);
 });
