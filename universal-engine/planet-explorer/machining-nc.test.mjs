@@ -1,3 +1,5 @@
+import {makeTemplate,involuteGear,TEMPLATE_NAMES} from "./machining-nc-templates.mjs";
+import {qrMatrix,qrPaths} from "./machining-nc-qr.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {FiveAxisMachine,compoundStockPoint,compoundTablePoint,physicalBAngle} from "./manual-machining.mjs";
@@ -110,4 +112,35 @@ test("relief milling removes actual background and retains the original raised s
  };
  assert.ok(contains(0,0,-.25));assert.ok(contains(3,0,-.25));
  beginNC(m,o);finish(m);assert.equal(m.ncResult.ok,true);assert.ok(contains(0,0,-.25));assert.equal(contains(3,0,-.25),false);
+});
+
+test("involute presets preserve nominal tooth-tip/root diameters and bores",()=>{
+ for(const module of [1,2,3])for(const teeth of [12,20,30,40]){
+  const [outline,hole]=involuteGear({module,teeth,bore:2});
+  near(Math.max(...outline.map(p=>Math.hypot(...p))),module*(teeth/2+1));
+  near(Math.min(...outline.map(p=>Math.hypot(...p))),module*(teeth/2-1.25));
+  assert.deepEqual(outline[0],outline.at(-1));near(Math.hypot(...hole[0]),1);
+ }
+ const [inside,outside]=involuteGear({module:1,teeth:40,internal:true});near(Math.min(...inside.map(p=>Math.hypot(...p))),19);near(Math.hypot(...outside[0]),23.25);
+});
+test("all CAD templates provide bounded coordinates accepted by NC sketch planner",()=>{
+ for(const kind of Object.keys(TEMPLATE_NAMES)){
+  const strokes=makeTemplate({kind,size:30,teeth:30,module:1,bore:2,x:2,y:-3,angle:30});
+  assert.ok(strokes.length);assert.ok(strokes.flat().every(p=>p.every(Number.isFinite)));
+  const plan=planNC({...base,kind:"sketchGroove",strokes,depth:.2,step:.2},1);
+  assert.ok(plan.length>0);
+ }
+});
+test("QR byte encoder matches independent version 1-L mask 0 reference",()=>{
+ const expected=[
+ "111111100010101111111","100000100000101000001","101110101010001011101","101110100000101011101","101110100101101011101","100000100111001000001","111111101010101111111","000000001010000000000","111011111010111000100","111110001011010100010","001010101111011101111","011010000011110111000","011101100001011100111","000000001010001000100","111111101010100010011","100000101000001000111","101110101000101010101","101110100011010101010","101110101111011101101","100000101001110111010","111111101001011101111"];
+ assert.deepEqual(qrMatrix("UE").map(row=>row.map(Number).join("")),expected);
+ assert.equal(qrMatrix("https://example.com").length,25);assert.equal(qrMatrix("日本語").length,21);
+ assert.throws(()=>qrMatrix("a".repeat(79)),/バイト/);
+});
+test("QR black-cell paths maintain quiet zone and tool fit",()=>{
+ const o={...base,kind:"qr",payload:"UE",size:58,stepover:.5,depth:.2,step:.2},p=qrPaths(o,.5);
+ near(p.cell,2);assert.ok(p.paths.every(line=>line.every(([x,y])=>Math.abs(x)<=20.5+1e-8&&Math.abs(y)<=20.5+1e-8)));
+ for(const [a,b] of p.paths){for(let i=0;i<=10;i++){const x=a[0]+(b[0]-a[0])*i/10,y=a[1];assert.ok(p.matrix[Math.floor((21-y)/2)][Math.floor((x+21)/2)]);}}
+ assert.throws(()=>planNC(o,2),/65%/);assert.ok(planNC(o,1).paths.length>100);
 });
