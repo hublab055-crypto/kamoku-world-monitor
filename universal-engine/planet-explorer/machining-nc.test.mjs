@@ -3,7 +3,9 @@ import {qrMatrix,qrPaths} from "./machining-nc-qr.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {FiveAxisMachine,compoundStockPoint,compoundTablePoint,physicalBAngle} from "./manual-machining.mjs";
-import {applyDatum} from "./machining-datum.mjs";
+import {applyDatum,beginZDatum,beginCurrentHeightCenter} from "./machining-datum.mjs";
+import {cubeStock100} from "./workshop-starter-stock.mjs";
+import {coordinateValue} from "./machining-coordinates.mjs?v=20261207-probe-buttons";
 import {parseGCode,expandGCode} from "./machining-nc-program.mjs";
 import {planNC,prepareNC,beginNC,stopNC} from "./machining-nc.mjs";
 import {machineButtonPoints} from "./workshop-view-hud.mjs";
@@ -143,4 +145,24 @@ test("QR black-cell paths maintain quiet zone and tool fit",()=>{
  near(p.cell,2);assert.ok(p.paths.every(line=>line.every(([x,y])=>Math.abs(x)<=20.5+1e-8&&Math.abs(y)<=20.5+1e-8)));
  for(const [a,b] of p.paths){for(let i=0;i<=10;i++){const x=a[0]+(b[0]-a[0])*i/10,y=a[1];assert.ok(p.matrix[Math.floor((21-y)/2)][Math.floor((x+21)/2)]);}}
  assert.throws(()=>planNC(o,2),/65%/);assert.ok(planNC(o,1).paths.length>100);
+});
+
+function mountedCube(){
+ const m=new FiveAxisMachine(.5);assert.ok(m.clearStock());assert.ok(m.mountStock(cubeStock100()).ok);assert.ok(m.setTool("probe"));assert.ok(m.clampStock());
+ const center=compoundStockPoint([0,0,0],m.stockSize,physicalBAngle(m),0);
+ assert.ok(m.moveFiveAxes({x:center[0]-m.position[0],y:center[1]-m.position[1],z:300-m.position[2]}));return {m,center};
+}
+test("standalone Z on mounted 100mm cube supplies renderer contacts throughout animation",()=>{
+ const {m,center}=mountedCube(),xy=m.position.slice(0,2),volume=m.volume(),result=beginZDatum(m);
+ assert.equal(m.automation.result.contacts.length,1);assert.equal(m.automation.result.contacts[0],result.topContact);
+ near(result.point[2],center[2]+50,.001);
+ for(let i=0;i<100&&m.automation;i++){assert.doesNotThrow(()=>m.automation.result.contacts.slice(0,1));const done=m.advanceAutomation(.1);if(done)assert.ok(done.ok,done.message);}
+ assert.equal(m.automation,null);assert.deepEqual(m.position.slice(0,2),xy);near(m.position[2],300);near(coordinateValue(m,7),300-result.point[2]);near(m.volume(),volume);assert.equal(m.workDatum??null,null);
+});
+test("cube center then standalone Z keeps G54 XY and misses safely outside material",()=>{
+ const {m,center}=mountedCube();m.moveFiveAxes({z:center[2]-m.position[2]});beginCurrentHeightCenter(m,{shape:"box",count:8});
+ for(let i=0;i<1000&&m.automation;i++){const done=m.advanceAutomation(.1);if(done)assert.ok(done.ok,done.message);}
+ const xy=m.workDatum.origin.slice(0,2),r=beginZDatum(m);for(let i=0;i<100&&m.automation;i++){const done=m.advanceAutomation(.1);if(done)assert.ok(done.ok,done.message);}
+ assert.deepEqual(m.workDatum.origin.slice(0,2),xy);near(m.workDatum.origin[2],r.point[2]);m.moveFiveAxes({y:80});const pos=[...m.position],datum=m.workDatum;
+ assert.throws(()=>beginZDatum(m),/触針未検出/);assert.deepEqual(m.position,pos);assert.equal(m.workDatum,datum);assert.equal(m.automation,null);
 });
