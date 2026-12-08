@@ -1,4 +1,4 @@
-import {compoundStockPoint,physicalBAngle,COMPOUND_TRAVEL} from "./manual-machining.mjs?v=20261208-nc";
+import {compoundStockPoint,physicalBAngle,COMPOUND_TRAVEL} from "./manual-machining.mjs?v=20261208-nc-v2";
 import {datumTarget} from "./machining-datum.mjs?v=20261207-probe-buttons";
 import {parseGCode,expandGCode,pocketPath} from "./machining-nc-program.mjs";
 const rad=Math.PI/180,mod=(x,n)=>((x%n)+n)%n,finite=(x)=>typeof x==="number"&&Number.isFinite(x);
