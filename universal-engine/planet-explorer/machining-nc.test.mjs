@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {FiveAxisMachine,compoundStockPoint,physicalBAngle} from "./manual-machining.mjs";
+import {FiveAxisMachine,compoundStockPoint,compoundTablePoint,physicalBAngle} from "./manual-machining.mjs";
 import {applyDatum} from "./machining-datum.mjs";
 import {parseGCode,expandGCode} from "./machining-nc-program.mjs";
 import {planNC,prepareNC,beginNC,stopNC} from "./machining-nc.mjs";
@@ -78,4 +78,36 @@ test("finish-grid refinement preserves individual ID, volume, workpiece data and
  near(m.grid.width(m.grid.cell(59)),.025);near(m.grid.width(m.grid.cell(0)),.025);near(m.grid.width(m.grid.cell(20)),.5);
  const saved=m.exportStock();const restored=new FiveAxisMachine(.5);restored.clearStock();
  assert.equal(restored.mountStock(saved).ok,true);assert.equal(restored.individualId,id);near(restored.volume(),v,.001);
+});
+
+test("CAD strokes retain discontinuities and travel only above stock between them",()=>{
+ const m=ready(),o={...base,kind:"sketchGroove",strokes:[[[-3,-2],[-1,-2]],[[1,2],[3,2]]],depth:.5,step:.5,feed:1200};
+ const p=prepareNC(m,o);assert.equal(p.paths.length,2);near(p.length,4);
+ const cuts=p.segments.filter(s=>s.kind==="cut");assert.equal(cuts.length,2);
+ const between=p.segments.slice(p.segments.indexOf(cuts[0])+1,p.segments.indexOf(cuts[1]));
+ assert.ok(between.some(s=>s.kind==="retract"));assert.ok(between.some(s=>s.kind==="rapid"));assert.ok(between.some(s=>s.kind==="plunge"));
+ const v=m.volume();beginNC(m,o);finish(m);assert.equal(m.ncResult.ok,true);assert.ok(m.volume()<v);
+});
+test("raised sketch raster clears background without crossing the protected line band",()=>{
+ const o={...base,kind:"sketchRelief",strokes:[[[0,-3],[0,3]]],width:12,height:12,band:2,stepover:.5,depth:.5,step:.5,feed:1200};
+ const p=planNC(o,2);assert.ok(p.paths.length>10);
+ let left=false,right=false;
+ for(const [a,b] of p.paths){near(a[1],b[1]);for(let i=0;i<=20;i++){const t=i/20,x=a[0]+(b[0]-a[0])*t,y=a[1],distance=Math.hypot(x,y-Math.max(-3,Math.min(3,y)));assert.ok(distance>=2-1e-8);if(x<-2)left=true;if(x>2)right=true;}}
+ assert.ok(left&&right);
+ assert.throws(()=>planNC({...o,strokes:[[[0,0],[7,0]]]},2),/範囲外/);
+});
+test("relief and groove sketches reject invalid coordinate data and preserve program geometry",()=>{
+ const m=ready(),o={...base,kind:"sketchGroove",strokes:[[[0,0],[1,1]],[[3,0],[3,1]]],depth:.5,step:.5};
+ assert.throws(()=>planNC({...o,strokes:[[[0,0],[NaN,1]]]},2),/座標/);
+ const p=prepareNC(m,{kind:"program",operations:[o,o]});assert.equal(p.paths.length,4);
+});
+
+test("relief milling removes actual background and retains the original raised stroke",()=>{
+ const m=ready(),o={...base,kind:"sketchRelief",strokes:[[[0,-2],[0,2]]],width:8,height:8,band:2,stepover:1,depth:.5,step:.5,feed:1200};
+ const p=prepareNC(m,o),contains=(x,y,z)=>{
+  const g=m.grid,v=compoundTablePoint([p.origin[0]+x,p.origin[1]+y,p.origin[2]+z],m.stockSize,physicalBAngle(m),0),ix=g.cell(v[0]),iy=g.cell(v[1]),iz=g.cell(v[2]);
+  return ix>=0&&iy>=0&&iz>=0&&m.columns[g.idx(ix,iy)].some((n,i,a)=>i%2===0&&iz>=n&&iz<a[i+1]);
+ };
+ assert.ok(contains(0,0,-.25));assert.ok(contains(3,0,-.25));
+ beginNC(m,o);finish(m);assert.equal(m.ncResult.ok,true);assert.ok(contains(0,0,-.25));assert.equal(contains(3,0,-.25),false);
 });

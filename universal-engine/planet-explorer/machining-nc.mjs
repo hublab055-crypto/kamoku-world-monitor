@@ -1,17 +1,19 @@
 import {compoundStockPoint,physicalBAngle,COMPOUND_TRAVEL} from "./manual-machining.mjs?v=20261208-nc-v2";
 import {datumTarget} from "./machining-datum.mjs?v=20261207-probe-buttons";
 import {parseGCode,expandGCode,pocketPath} from "./machining-nc-program.mjs";
+import {sketchPaths} from "./machining-nc-sketch.mjs";
 const rad=Math.PI/180,mod=(x,n)=>((x%n)+n)%n,finite=(x)=>typeof x==="number"&&Number.isFinite(x);
 const check=(ok,msg)=>{if(!ok)throw Error(msg);};
 const range=(x,min,max,msg)=>{check(finite(x)&&x>=min&&x<=max,msg);return x;};
 const dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
-export const NC_KINDS=Object.freeze({arc:"円・円弧",rectCenter:"中心原点矩形",rectCorner:"端点原点矩形",line:"X/Y直線",pocketRect:"矩形ポケット",pocketCircle:"円形ポケット"});
+export const NC_KINDS=Object.freeze({arc:"円・円弧",rectCenter:"中心原点矩形",rectCorner:"端点原点矩形",line:"X/Y直線",pocketRect:"矩形ポケット",pocketCircle:"円形ポケット",sketchGroove:"CAD・手描き溝",sketchRelief:"CAD・手描き浮彫り"});
 export function planNC(o,diameter){
  check(o&&Object.hasOwn(NC_KINDS,o.kind),"加工形状を確認");
  const toolRadius=range(diameter,.5,40,"工具径0.5～40 mm")/2;
  const depth=range(o.depth,.001,25,"深さ0.001～25 mm"),step=range(o.step,.001,25,"切込み0.001～25 mm"),feed=range(o.feed,1,6000,"送り1～6000 mm/min");
- const comp=o.comp??"center",path=[],nominal=[];
- if(o.kind==="pocketRect"||o.kind==="pocketCircle"){const p=pocketPath(o,toolRadius);path.push(...p.path);nominal.push(...p.nominal);}
+ const comp=o.comp??"center",path=[],nominal=[];let paths=null,nominalPaths=null;
+ if(o.kind==="sketchGroove"||o.kind==="sketchRelief"){({paths,nominalPaths}=sketchPaths(o,toolRadius));path.push(...paths.flat());nominal.push(...nominalPaths.flat());}
+ else if(o.kind==="pocketRect"||o.kind==="pocketCircle"){const p=pocketPath(o,toolRadius);path.push(...p.path);nominal.push(...p.nominal);}
  else if(o.kind==="arc"){
   check(["center","inside","outside"].includes(comp),"円弧の工具径補正を確認");
   const R=range(o.radius,.001,300,"半径を確認"),start=range(o.start,-36000,36000,"始点角度を確認"),end=range(o.end,-36000,36000,"終点角度を確認"),dir=o.ccw?1:-1;
@@ -39,9 +41,9 @@ export function planNC(o,diameter){
  }
  const passes=Math.ceil(depth/step);check(passes<=250,"切込み回数上限250");
  const depths=Array.from({length:passes},(_,i)=>Math.min(depth,step*(i+1)));
- const length=path.slice(1).reduce((s,p,i)=>s+dist(p,path[i]),0);
- check(path.length*passes<=30000,"加工点数上限");
- return {kind:o.kind,path,nominal,depths,feed,diameter,comp,length,depth,clockwise:!o.ccw};
+ paths??=[path];nominalPaths??=[nominal];const length=paths.reduce((sum,line)=>sum+line.slice(1).reduce((s,p,i)=>s+dist(p,line[i]),0),0);
+ check((path.length+paths.length*4)*passes<=30000,"加工点数上限");
+ return {kind:o.kind,path,nominal,paths,nominalPaths,depths,feed,diameter,comp,length,depth,clockwise:!o.ccw};
 }
 function prepareContour(m,o){
  check(m.fiveAxisMode&&m.tool==="live-mill"&&m.holder?.tool===m.tool&&!m.precision,"ライブエンドミルを装着してください");
@@ -52,16 +54,17 @@ function prepareContour(m,o){
  check(approach<=COMPOUND_TRAVEL[2]&&m.position[2]>=approach-1e-6,"加工開始前に主軸を素材上方へ退避してください");
  const segments=[];let last=[...m.position],time=0;
  const add=(p,feed,kind)=>{check(p.every((v,i)=>finite(v)&&Math.abs(v)<=COMPOUND_TRAVEL[i]),"NC経路がストローク外");const len=dist(last,p);if(len>1e-8){const duration=len/feed*60;segments.push({from:last,to:p,duration,kind});time+=duration;last=p;}};
- const at=(xy,z)=>datumTarget(m,[...xy,z]),first=plan.path[0],rapid=3000;
+ const at=(xy,z)=>datumTarget(m,[...xy,z]),rapid=3000;
  add([last[0],last[1],300],rapid,"rapid");
- for(const depth of plan.depths){
-  const start=at(first,-depth);
-  add([start[0],start[1],300],rapid,"rapid");add([start[0],start[1],approach],rapid,"rapid");
+ for(const depth of plan.depths)for(const line of plan.paths){
+  const start=at(line[0],-depth);
+  add([last[0],last[1],approach],rapid,"rapid");add([start[0],start[1],approach],rapid,"rapid");
   add(start,Math.min(plan.feed,300),"plunge");
-  for(const xy of plan.path.slice(1))add(at(xy,-depth),plan.feed,"cut");
-  add([last[0],last[1],300],rapid,"retract");
+  for(const xy of line.slice(1))add(at(xy,-depth),plan.feed,"cut");
+  add([last[0],last[1],approach],rapid,"retract");
  }
- check(segments.length&&finite(time)&&time<=72000,"加工時間上限20時間");
+ add([last[0],last[1],300],rapid,"retract");
+ check(segments.length&&segments.length<=30000&&finite(time)&&time<=72000,"加工時間上限20時間");
  return {...plan,segments,duration:time,origin};
 }
 // All operations are preflighted before the first spindle motion.
@@ -100,15 +103,15 @@ export function prepareNC(m,o){
  if(o?.kind==="gcode")return prepareCode(m,o.source);
  if(o?.kind!=="program")return prepareContour(m,o);
  check(Array.isArray(o.operations)&&o.operations.length>=1&&o.operations.length<=32,"NC連結は1～32工程");
- const segments=[],path=[],nominal=[],depths=[];let duration=0,length=0,position=[...m.position];
+ const segments=[],path=[],nominal=[],paths=[],nominalPaths=[],depths=[];let duration=0,length=0,position=[...m.position];
  for(const op of o.operations){
   check(op&&op.kind!=="program","NC連結の入れ子は不可");
   const virtual=Object.create(m);virtual.position=position;
-  const p=prepareNC(virtual,op);segments.push(...p.segments);path.push(...p.path);nominal.push(...p.nominal);depths.push(...p.depths);duration+=p.duration;length+=p.length;
+  const p=prepareNC(virtual,op);segments.push(...p.segments);path.push(...p.path);nominal.push(...p.nominal);paths.push(...(p.paths??[p.path]));nominalPaths.push(...(p.nominalPaths??[p.nominal]));depths.push(...p.depths);duration+=p.duration;length+=p.length;
   position=p.segments.at(-1).to.slice(0,3);
   check(segments.length<=30000&&duration<=72000,"NC連結点数・時間上限");
  }
- return {kind:"program",segments,path,nominal,depths,duration,length,diameter:m.diameter,origin:datumTarget(m,[0,0,0])};
+ return {kind:"program",segments,path,nominal,paths,nominalPaths,depths,duration,length,diameter:m.diameter,origin:datumTarget(m,[0,0,0])};
 }
 export function beginNC(m,o){
  const plan=prepareNC(m,o),id=m.individualId,tool=m.tool,diam=m.diameter,datum=m.workDatum;let expectedB=m.bAngle,expectedC=m.cAngle;
