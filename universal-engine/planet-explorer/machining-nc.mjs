@@ -2,17 +2,19 @@ import {compoundStockPoint,physicalBAngle,COMPOUND_TRAVEL} from "./manual-machin
 import {datumTarget} from "./machining-datum.mjs?v=20261207-probe-buttons";
 import {parseGCode,expandGCode,pocketPath} from "./machining-nc-program.mjs";
 import {sketchPaths} from "./machining-nc-sketch.mjs";
+import {qrPaths} from "./machining-nc-qr.mjs";
 const rad=Math.PI/180,mod=(x,n)=>((x%n)+n)%n,finite=(x)=>typeof x==="number"&&Number.isFinite(x);
 const check=(ok,msg)=>{if(!ok)throw Error(msg);};
 const range=(x,min,max,msg)=>{check(finite(x)&&x>=min&&x<=max,msg);return x;};
 const dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
-export const NC_KINDS=Object.freeze({arc:"円・円弧",rectCenter:"中心原点矩形",rectCorner:"端点原点矩形",line:"X/Y直線",pocketRect:"矩形ポケット",pocketCircle:"円形ポケット",sketchGroove:"CAD・手描き溝",sketchRelief:"CAD・手描き浮彫り"});
+export const NC_KINDS=Object.freeze({arc:"円・円弧",rectCenter:"中心原点矩形",rectCorner:"端点原点矩形",line:"X/Y直線",pocketRect:"矩形ポケット",pocketCircle:"円形ポケット",sketchGroove:"CAD・手描き溝",sketchRelief:"CAD・手描き浮彫り",qr:"QRコード加工"});
 export function planNC(o,diameter){
  check(o&&Object.hasOwn(NC_KINDS,o.kind),"加工形状を確認");
  const toolRadius=range(diameter,.5,40,"工具径0.5～40 mm")/2;
  const depth=range(o.depth,.001,25,"深さ0.001～25 mm"),step=range(o.step,.001,25,"切込み0.001～25 mm"),feed=range(o.feed,1,6000,"送り1～6000 mm/min");
  const comp=o.comp??"center",path=[],nominal=[];let paths=null,nominalPaths=null;
- if(o.kind==="sketchGroove"||o.kind==="sketchRelief"){({paths,nominalPaths}=sketchPaths(o,toolRadius));path.push(...paths.flat());nominal.push(...nominalPaths.flat());}
+ if(o.kind==="qr"){({paths,nominalPaths}=qrPaths(o,toolRadius));path.push(...paths.flat());nominal.push(...nominalPaths.flat());}
+ else if(o.kind==="sketchGroove"||o.kind==="sketchRelief"){({paths,nominalPaths}=sketchPaths(o,toolRadius));path.push(...paths.flat());nominal.push(...nominalPaths.flat());}
  else if(o.kind==="pocketRect"||o.kind==="pocketCircle"){const p=pocketPath(o,toolRadius);path.push(...p.path);nominal.push(...p.nominal);}
  else if(o.kind==="arc"){
   check(["center","inside","outside"].includes(comp),"円弧の工具径補正を確認");

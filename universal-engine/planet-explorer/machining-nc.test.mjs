@@ -1,7 +1,11 @@
+import {makeTemplate,involuteGear,TEMPLATE_NAMES} from "./machining-nc-templates.mjs";
+import {qrMatrix,qrPaths} from "./machining-nc-qr.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {FiveAxisMachine,compoundStockPoint,compoundTablePoint,physicalBAngle} from "./manual-machining.mjs";
-import {applyDatum} from "./machining-datum.mjs";
+import {applyDatum,beginZDatum,beginCurrentHeightCenter} from "./machining-datum.mjs";
+import {cubeStock100} from "./workshop-starter-stock.mjs";
+import {coordinateValue} from "./machining-coordinates.mjs?v=20261207-probe-buttons";
 import {parseGCode,expandGCode} from "./machining-nc-program.mjs";
 import {planNC,prepareNC,beginNC,stopNC} from "./machining-nc.mjs";
 import {machineButtonPoints} from "./workshop-view-hud.mjs";
@@ -110,4 +114,55 @@ test("relief milling removes actual background and retains the original raised s
  };
  assert.ok(contains(0,0,-.25));assert.ok(contains(3,0,-.25));
  beginNC(m,o);finish(m);assert.equal(m.ncResult.ok,true);assert.ok(contains(0,0,-.25));assert.equal(contains(3,0,-.25),false);
+});
+
+test("involute presets preserve nominal tooth-tip/root diameters and bores",()=>{
+ for(const module of [1,2,3])for(const teeth of [12,20,30,40]){
+  const [outline,hole]=involuteGear({module,teeth,bore:2});
+  near(Math.max(...outline.map(p=>Math.hypot(...p))),module*(teeth/2+1));
+  near(Math.min(...outline.map(p=>Math.hypot(...p))),module*(teeth/2-1.25));
+  assert.deepEqual(outline[0],outline.at(-1));near(Math.hypot(...hole[0]),1);
+ }
+ const [inside,outside]=involuteGear({module:1,teeth:40,internal:true});near(Math.min(...inside.map(p=>Math.hypot(...p))),19);near(Math.hypot(...outside[0]),23.25);
+});
+test("all CAD templates provide bounded coordinates accepted by NC sketch planner",()=>{
+ for(const kind of Object.keys(TEMPLATE_NAMES)){
+  const strokes=makeTemplate({kind,size:30,teeth:30,module:1,bore:2,x:2,y:-3,angle:30});
+  assert.ok(strokes.length);assert.ok(strokes.flat().every(p=>p.every(Number.isFinite)));
+  const plan=planNC({...base,kind:"sketchGroove",strokes,depth:.2,step:.2},1);
+  assert.ok(plan.length>0);
+ }
+});
+test("QR byte encoder matches independent version 1-L mask 0 reference",()=>{
+ const expected=[
+ "111111100010101111111","100000100000101000001","101110101010001011101","101110100000101011101","101110100101101011101","100000100111001000001","111111101010101111111","000000001010000000000","111011111010111000100","111110001011010100010","001010101111011101111","011010000011110111000","011101100001011100111","000000001010001000100","111111101010100010011","100000101000001000111","101110101000101010101","101110100011010101010","101110101111011101101","100000101001110111010","111111101001011101111"];
+ assert.deepEqual(qrMatrix("UE").map(row=>row.map(Number).join("")),expected);
+ assert.equal(qrMatrix("https://example.com").length,25);assert.equal(qrMatrix("日本語").length,21);
+ assert.throws(()=>qrMatrix("a".repeat(79)),/バイト/);
+});
+test("QR black-cell paths maintain quiet zone and tool fit",()=>{
+ const o={...base,kind:"qr",payload:"UE",size:58,stepover:.5,depth:.2,step:.2},p=qrPaths(o,.5);
+ near(p.cell,2);assert.ok(p.paths.every(line=>line.every(([x,y])=>Math.abs(x)<=20.5+1e-8&&Math.abs(y)<=20.5+1e-8)));
+ for(const [a,b] of p.paths){for(let i=0;i<=10;i++){const x=a[0]+(b[0]-a[0])*i/10,y=a[1];assert.ok(p.matrix[Math.floor((21-y)/2)][Math.floor((x+21)/2)]);}}
+ assert.throws(()=>planNC(o,2),/65%/);assert.ok(planNC(o,1).paths.length>100);
+});
+
+function mountedCube(){
+ const m=new FiveAxisMachine(.5);assert.ok(m.clearStock());assert.ok(m.mountStock(cubeStock100()).ok);assert.ok(m.setTool("probe"));assert.ok(m.clampStock());
+ const center=compoundStockPoint([0,0,0],m.stockSize,physicalBAngle(m),0);
+ assert.ok(m.moveFiveAxes({x:center[0]-m.position[0],y:center[1]-m.position[1],z:300-m.position[2]}));return {m,center};
+}
+test("standalone Z on mounted 100mm cube supplies renderer contacts throughout animation",()=>{
+ const {m,center}=mountedCube(),xy=m.position.slice(0,2),volume=m.volume(),result=beginZDatum(m);
+ assert.equal(m.automation.result.contacts.length,1);assert.equal(m.automation.result.contacts[0],result.topContact);
+ near(result.point[2],center[2]+50,.001);
+ for(let i=0;i<100&&m.automation;i++){assert.doesNotThrow(()=>m.automation.result.contacts.slice(0,1));const done=m.advanceAutomation(.1);if(done)assert.ok(done.ok,done.message);}
+ assert.equal(m.automation,null);assert.deepEqual(m.position.slice(0,2),xy);near(m.position[2],300);near(coordinateValue(m,7),300-result.point[2]);near(m.volume(),volume);assert.equal(m.workDatum??null,null);
+});
+test("cube center then standalone Z keeps G54 XY and misses safely outside material",()=>{
+ const {m,center}=mountedCube();m.moveFiveAxes({z:center[2]-m.position[2]});beginCurrentHeightCenter(m,{shape:"box",count:8});
+ for(let i=0;i<1000&&m.automation;i++){const done=m.advanceAutomation(.1);if(done)assert.ok(done.ok,done.message);}
+ const xy=m.workDatum.origin.slice(0,2),r=beginZDatum(m);for(let i=0;i<100&&m.automation;i++){const done=m.advanceAutomation(.1);if(done)assert.ok(done.ok,done.message);}
+ assert.deepEqual(m.workDatum.origin.slice(0,2),xy);near(m.workDatum.origin[2],r.point[2]);m.moveFiveAxes({y:80});const pos=[...m.position],datum=m.workDatum;
+ assert.throws(()=>beginZDatum(m),/触針未検出/);assert.deepEqual(m.position,pos);assert.equal(m.workDatum,datum);assert.equal(m.automation,null);
 });
