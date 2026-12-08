@@ -48,7 +48,7 @@ export function stockGrid(mode=PITCH){
  if(spec.analytic)return {...stockGrid(.5),mode:key,pitch:.001,analytic:true};
  const {pitch,local=false,cells=N}=spec,size=local?120:Math.round(N*pitch*100)/100,zone=cells*pitch;
  const edges=[],append=(start,step,count)=>{for(let i=0;i<count;i++)edges.push(Math.round((start+i*step)*1e9)/1e9);};
- if(local){const outer=Math.round((size-zone)/PITCH/2);append(-size/2,PITCH,outer);append(-zone/2,pitch,cells);append(zone/2,PITCH,outer);}else append(-size/2,pitch,N);
+ if(local){const shell=key==="local-0.025"?2:0,outer=Math.round((size-zone-2*shell)/PITCH/2);if(shell)append(-size/2,pitch,Math.round(shell/pitch));append(-size/2+shell,PITCH,outer);append(-zone/2,pitch,cells);append(zone/2,PITCH,outer);if(shell)append(size/2-shell,pitch,Math.round(shell/pitch));}else append(-size/2,pitch,N);
  edges.push(size/2);const n=edges.length-1,centers=edges.slice(0,-1).map((v,i)=>(v+edges[i+1])/2);
  const lower=(arr,v)=>{let a=0,b=arr.length;while(a<b){const m=(a+b)>>1;if(arr[m]<v)a=m+1;else b=m;}return a;};
  return {mode:key,pitch,size,local,zone:local?zone:null,n,center:i=>centers[i],edge:i=>edges[i],width:i=>edges[i+1]-edges[i],cell:v=>v<edges[0]||v>=edges[n]?-1:lower(edges,v+1e-10)-1,low:v=>lower(centers,v-1e-8),high:v=>lower(centers,v+1e-8),idx:(x,y)=>x+n*y,rangePitch:(a,b)=>local&&(a< -zone/2-1e-8||b>zone/2+1e-8)?PITCH:pitch};
@@ -105,7 +105,7 @@ export class ManualMachine{
   this.grid=g;this.columns=cols;this.volumeCells=count;this.volumeMM=vol;this.initialVolumeCells=count;this.revision++;this.preview=null;this.gauge=null;return true;
  }
  get stockMode(){return this.grid.mode;}
- get resolutionLabel(){if(this.precision)return this.precision.label;return this.grid.local?String(this.grid.pitch)+" mm（中央 "+this.grid.zone+" mm／外側 0.5 mm）":String(this.grid.pitch)+" mm";}
+ get resolutionLabel(){if(this.precision)return this.precision.label;if(this.grid.mode==="local-0.025")return "0.025 mm（中央12 mm・外周2 mm帯／他0.5 mm）";return this.grid.local?String(this.grid.pitch)+" mm（中央 "+this.grid.zone+" mm／外側 0.5 mm）":String(this.grid.pitch)+" mm";}
  get resolution(){return this.grid.pitch;}
  get stockSize(){return this.grid.size;}
  measureAt(){if(this.empty)return null;if(this.precision)return this.precision.measureAt(this.position);const {n:N,idx,cell,edge}=this.grid;const [x,y]=this.position,ix=cell(x),iy=cell(y);if(ix<0||ix>=N)return null;
