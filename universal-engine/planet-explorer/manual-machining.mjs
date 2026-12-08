@@ -42,13 +42,13 @@ export function profileRadius(tool,radial,offset,radius){
 export const PITCH=.5,N=240,SIZE=N*PITCH;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const STOCK_PITCHES=Object.freeze([.5,.1,.05]);
-export const STOCK_MODES=Object.freeze({"0.5":{pitch:.5},"0.1":{pitch:.1},"0.05":{pitch:.05},"local-0.1":{pitch:.1,local:true},"local-0.05":{pitch:.05,local:true},"micron":{pitch:.001,analytic:true}});
+export const STOCK_MODES=Object.freeze({"0.5":{pitch:.5},"0.1":{pitch:.1},"0.05":{pitch:.05},"local-0.1":{pitch:.1,local:true},"local-0.05":{pitch:.05,local:true},"local-0.025":{pitch:.025,local:true,cells:480},"micron":{pitch:.001,analytic:true}});
 export function stockGrid(mode=PITCH){
  const key=String(mode),spec=STOCK_MODES[key];if(!spec)throw Error("unsupported stock resolution");
  if(spec.analytic)return {...stockGrid(.5),mode:key,pitch:.001,analytic:true};
- const {pitch,local=false}=spec,size=local?120:Math.round(N*pitch*100)/100,zone=N*pitch;
+ const {pitch,local=false,cells=N}=spec,size=local?120:Math.round(N*pitch*100)/100,zone=cells*pitch;
  const edges=[],append=(start,step,count)=>{for(let i=0;i<count;i++)edges.push(Math.round((start+i*step)*1e9)/1e9);};
- if(local){const outer=Math.round((size-zone)/PITCH/2);append(-size/2,PITCH,outer);append(-zone/2,pitch,N);append(zone/2,PITCH,outer);}else append(-size/2,pitch,N);
+ if(local){const outer=Math.round((size-zone)/PITCH/2);append(-size/2,PITCH,outer);append(-zone/2,pitch,cells);append(zone/2,PITCH,outer);}else append(-size/2,pitch,N);
  edges.push(size/2);const n=edges.length-1,centers=edges.slice(0,-1).map((v,i)=>(v+edges[i+1])/2);
  const lower=(arr,v)=>{let a=0,b=arr.length;while(a<b){const m=(a+b)>>1;if(arr[m]<v)a=m+1;else b=m;}return a;};
  return {mode:key,pitch,size,local,zone:local?zone:null,n,center:i=>centers[i],edge:i=>edges[i],width:i=>edges[i+1]-edges[i],cell:v=>v<edges[0]||v>=edges[n]?-1:lower(edges,v+1e-10)-1,low:v=>lower(centers,v-1e-8),high:v=>lower(centers,v+1e-8),idx:(x,y)=>x+n*y,rangePitch:(a,b)=>local&&(a< -zone/2-1e-8||b>zone/2+1e-8)?PITCH:pitch};
@@ -85,6 +85,25 @@ export class ManualMachine{
  count(){if(this.empty)return 0;return this.precision?this.precision.count:this.volumeCells;}
  runLength(runs){let v=0;for(let i=0;i<runs.length;i+=2)v+=this.grid.edge(runs[i+1])-this.grid.edge(runs[i]);return v;}
  volume(){if(this.empty)return 0;if(this.precision)return this.precision.volume();return this.grid.local?Math.max(0,this.volumeMM):this.volumeCells*this.grid.pitch**3;}
+ // Exact nested-grid conversion: old material is neither added nor removed.
+ // Only subsequent cuts can improve the pre-existing stair-step boundary.
+ refineFinishGrid(){
+  if(this.empty||this.running||this.cRunning||this.automation||this.pendingHolder||this.inspectionGrip||this.precision)throw Error("停止・格子素材を確認");
+  if(this.grid.mode==="local-0.025")return true;
+  const old=this.grid,g=stockGrid("local-0.025");
+  if(old.size!==g.size)throw Error("120mm素材のみ細分化できます");
+  const boundaries=new Map(Array.from({length:g.n+1},(_,i)=>[Math.round(g.edge(i)*1e9),i]));
+  const map=Array.from({length:old.n+1},(_,i)=>boundaries.get(Math.round(old.edge(i)*1e9)));
+  if(map.some(v=>v===undefined))throw Error("既存の精度を失うため細分化できません");
+  const index=Array.from({length:g.n},(_,i)=>old.cell(g.center(i))),cols=new Array(g.n*g.n),memo=new Map();
+  let count=0,vol=0;
+  for(let y=0;y<g.n;y++)for(let x=0;x<g.n;x++){
+   const row=this.columns[old.idx(index[x],index[y])];let r=memo.get(row);
+   if(!r){r=row.map(v=>map[v]);memo.set(row,r);}
+   cols[g.idx(x,y)]=r;count+=length(r);let h=0;for(let i=0;i<r.length;i+=2)h+=g.edge(r[i+1])-g.edge(r[i]);vol+=g.width(x)*g.width(y)*h;
+  }
+  this.grid=g;this.columns=cols;this.volumeCells=count;this.volumeMM=vol;this.initialVolumeCells=count;this.revision++;this.preview=null;this.gauge=null;return true;
+ }
  get stockMode(){return this.grid.mode;}
  get resolutionLabel(){if(this.precision)return this.precision.label;return this.grid.local?String(this.grid.pitch)+" mm（中央 "+this.grid.zone+" mm／外側 0.5 mm）":String(this.grid.pitch)+" mm";}
  get resolution(){return this.grid.pitch;}
@@ -272,7 +291,7 @@ export class FiveAxisMachine extends ManualMachine{
     // A continuous linear sweep for a single axis; multi-axis moves use bounded pose samples.
     const rotary=!!(b1-b0||dc),multi=[dx,dy,dz].filter(Boolean).length>1;
     if(!rotary&&!multi)n=this.cutTiltedLiveSweep(a,end);
-    else{const step=Math.max(.25,this.grid.pitch/2),steps=Math.max(1,Math.ceil((linear+arc)/step));if(steps>160)return false;
+    else{const step=this.ncAdvancing?Math.max(.025,this.grid.pitch/2):Math.max(.25,this.grid.pitch/2),steps=Math.max(1,Math.ceil((linear+arc)/step));if(steps>160)return false;
      for(let j=0;j<=steps;j++){const q=a.map((v,k)=>v+(end[k]-v)*j/steps);this.bAngle=b0+(b1-b0)*j/steps;this.cAngle=normalizeC(c0+dc*j/steps);n+=this.cutTiltedLiveSweep(q,q);}
     }
    }else if(isTurning(this.tool)){
