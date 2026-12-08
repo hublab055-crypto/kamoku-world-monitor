@@ -114,7 +114,7 @@ export function beginZDatum(m){
  if(inside(m,m.position))throw Error("プローブを材料外へ退避してください");
  const contact=touchRay(m,safe,end),revision=m.revision,id=m.individualId,b=m.bAngle,angle=m.cAngle,old=m.workDatum;
  const valid=old&&old.individualId===id&&old.b===b&&old.c===angle;
- const result={point:contact.point,individualId:id,b,c:angle,topContact:contact};
+ const result={point:contact.point,individualId:id,b,c:angle,topContact:contact,contacts:[contact]};
  const points=[[x,y,z],safe,contact.point,safe];
  m.automation={kind:"probe",operation:"z",elapsed:0,duration:(points.length-1)*.32,points,result,finish:()=>{
   if(m.revision!==revision||m.individualId!==id||m.bAngle!==b||m.cAngle!==angle||m.running||m.cRunning||!m.clamped||m.tool!=="probe")throw Error("測定中にワーク状態が変更されました");
