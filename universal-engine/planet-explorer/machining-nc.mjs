@@ -103,15 +103,15 @@ export function prepareNC(m,o){
  if(o?.kind==="gcode")return prepareCode(m,o.source);
  if(o?.kind!=="program")return prepareContour(m,o);
  check(Array.isArray(o.operations)&&o.operations.length>=1&&o.operations.length<=32,"NC連結は1～32工程");
- const segments=[],path=[],nominal=[],depths=[];let duration=0,length=0,position=[...m.position];
+ const segments=[],path=[],nominal=[],paths=[],nominalPaths=[],depths=[];let duration=0,length=0,position=[...m.position];
  for(const op of o.operations){
   check(op&&op.kind!=="program","NC連結の入れ子は不可");
   const virtual=Object.create(m);virtual.position=position;
-  const p=prepareNC(virtual,op);segments.push(...p.segments);path.push(...p.path);nominal.push(...p.nominal);depths.push(...p.depths);duration+=p.duration;length+=p.length;
+  const p=prepareNC(virtual,op);segments.push(...p.segments);path.push(...p.path);nominal.push(...p.nominal);paths.push(...(p.paths??[p.path]));nominalPaths.push(...(p.nominalPaths??[p.nominal]));depths.push(...p.depths);duration+=p.duration;length+=p.length;
   position=p.segments.at(-1).to.slice(0,3);
   check(segments.length<=30000&&duration<=72000,"NC連結点数・時間上限");
  }
- return {kind:"program",segments,path,nominal,depths,duration,length,diameter:m.diameter,origin:datumTarget(m,[0,0,0])};
+ return {kind:"program",segments,path,nominal,paths,nominalPaths,depths,duration,length,diameter:m.diameter,origin:datumTarget(m,[0,0,0])};
 }
 export function beginNC(m,o){
  const plan=prepareNC(m,o),id=m.individualId,tool=m.tool,diam=m.diameter,datum=m.workDatum;let expectedB=m.bAngle,expectedC=m.cAngle;
