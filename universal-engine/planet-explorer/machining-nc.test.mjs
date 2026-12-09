@@ -199,3 +199,15 @@ test("escapement alternates pallet locks and advances one tooth per complete osc
  const o={teeth:20,beats:2},a=escapementState(0,o),b=escapementState(.2,o),c=escapementState(.45,o),d=escapementState(.5,o),e=escapementState(1,o);
  assert.equal(a.phase,"入口爪ロック");assert.equal(b.wheelAngle,0);assert.equal(c.locked,false);assert.ok(c.wheelAngle>0&&c.wheelAngle<9);assert.equal(d.phase,"出口爪ロック");near(d.wheelAngle,9);near(e.wheelAngle,18);near(e.rate,3);
 });
+
+ test("NC live zoom is display-only and never releases machine interlocks",()=>{
+ const m=ready(),o={...base,kind:"line",axis:"x",length:3,depth:1,step:1,feed:1200};
+ beginNC(m,o);const operation=m.automation,position=[...m.position],revision=m.revision;
+ assert.ok(machineButtonPoints("lathe",m).some(p=>p.id==="zoom"));
+ assert.equal(canLocalAction(m,"zoom"),true);m.zoomWorkpiece=true;
+ assert.equal(canLocalAction(m,"zoom"),true);m.zoomWorkpiece=false;
+ for(const id of ["clamp","unclamp","tool","store","load","mount","preview","start","nc-menu"])assert.equal(canLocalAction(m,id,{}),false,id);
+ assert.equal(m.moveFiveAxes({x:1}),false);assert.deepEqual(m.position,position);assert.equal(m.revision,revision);assert.equal(m.automation,operation);assert.equal(m.running,true);
+ finish(m);assert.equal(m.ncResult.ok,true);assert.equal(m.running,false);
+ assert.equal(canLocalAction({...m,automation:{kind:"atc"}},"zoom"),false);
+ });

@@ -1,6 +1,6 @@
 import {coordinateState,setCoordinateMode,resetAbsolute,coordinateValue,axisCaption,isDoubleTap} from "./machining-coordinates.mjs?v=20261207-probe-buttons";
 import {MACHINES,handwheelPoints,spindleHandwheelPoints,TOOL_NAMES,machineAxisValue,machineAxisLimits} from "./manual-machining.mjs?v=20261208-nc-v2";
-import {LOCAL_BUTTONS,canLocalAction,canLocalDial} from "./workshop-local-controls.mjs?v=20261208-nc-v2";
+import {LOCAL_BUTTONS,canLocalAction,canLocalDial} from "./workshop-local-controls.mjs?v=20261209-nc-zoom";
 import {dialAngle,dialFeed,DIAL_RATES} from "./manual-machining-dials.mjs?v=20261207-probe-buttons";
 export const BUTTON_IDS=LOCAL_BUTTONS;
 export function machineButtonPoints(kind,machine){const s=MACHINES[kind];const ids=kind==="lathe"?BUTTON_IDS.flatMap(id=>id==="start"?["lathe-start","mill-start","c-start"]:id==="stop"?["lathe-stop","mill-stop","c-stop"]:[id]):BUTTON_IDS,cols=kind==="lathe"?8:6;const points=ids.map((id,i)=>({id,x:s.x-.78,y:i<cols?.70:.80,z:s.z+((i%cols)-(cols-1)/2)*.105}));if(kind==="lathe"&&(machine?.pendingHolder?.tool??machine?.tool)==="probe"){points.push({id:"probe-menu",x:s.x-.78,y:.56,z:s.z-.315});if(machine.probeMenuOpen&&machine.tool==="probe"&&!machine.automation)for(const [i,id] of ["probe-center","probe-z","probe-parallel"].entries())points.push({id,x:s.x-.78,y:.56,z:s.z-.105+i*.21});}if(kind==="lathe"&&(machine?.pendingHolder?.tool??machine?.tool)==="live-mill")points.push({id:machine.automation?.kind==="nc"?"nc-stop":"nc-menu",x:s.x-.78,y:.56,z:s.z-.315});return points;}
