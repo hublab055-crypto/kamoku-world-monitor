@@ -19,7 +19,7 @@ export function qrMatrix(text){
  if(eci){push(7,4);push(26,8);}push(4,4);push(bytes.length,8);for(const b of bytes)push(b,8);push(0,Math.min(4,cap*8-bits.length));while(bits.length%8)bits.push(0);
  const data=[];for(let i=0;i<bits.length;i+=8)data.push(bits.slice(i,i+8).reduce((a,b)=>a*2+b,0));for(let i=0;data.length<cap;i++)data.push(i%2?0x11:0xec);
  const all=[...data,...ecc(data,ec)],A=qrLayout(v),n=A.length;
- let idx=0,up=true;for(let right=n-1;right>=1;right-=2){if(right===6)right--;for(let k=0;k<n;k++){const y=up?n-1-k:k;for(let j=0;j<2;j++){const x=right-j;if(A[y][x]!==null)continue;const b=idx<all.length*8?((all[idx>>>3]>>>(7-(idx&7)))&1):0;set(x,y,b^((x+y)%2===0));idx++;}}up=!up;}
+ let idx=0,up=true;for(let right=n-1;right>=1;right-=2){if(right===6)right--;for(let k=0;k<n;k++){const y=up?n-1-k:k;for(let j=0;j<2;j++){const x=right-j;if(A[y][x]!==null)continue;const b=idx<all.length*8?((all[idx>>>3]>>>(7-(idx&7)))&1):0;A[y][x]=Boolean(b^((x+y)%2===0));idx++;}}up=!up;}
  return A;
 }
 // Mill only black runs. Four-module quiet zone stays uncut. Round corner
