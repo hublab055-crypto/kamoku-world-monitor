@@ -1,4 +1,4 @@
-import {isTurning,isLive,compoundBPivotX,compoundStockPoint,physicalBAngle} from "./manual-machining.mjs?v=20261206-shared-atc";
+import {isTurning,isLive,compoundBPivotX,compoundStockPoint,physicalBAngle} from "./manual-machining.mjs?v=20261209-fourjaw";
 // One machine coordinate transform for geometry, moving slides and cut effects.
 // CAD mill: X/Y on table, Z up. Lathe: X axial, Y cross-feed, Z tool height.
 const MM=.001;
@@ -16,7 +16,7 @@ export function machinePose(kind,station,position,stockSize=120,tool,banks){
 }
 export function stockPoint(kind,pose,p,phase=0){
  const [x,y,z]=p.map(v=>v*MM);
- if(kind==="lathe"){const [u,v,w]=compoundStockPoint(p,pose.stockSize??120,pose.bAngle??0,phase).map(q=>q*MM);return [pose.stock[0]+v,pose.stock[1]+w,pose.stock[2]+u];}
+ if(kind==="lathe"){const [u,v,w]=compoundStockPoint([p[0],p[1]+(pose.stockOffset?.[0]??0),p[2]+(pose.stockOffset?.[1]??0)],pose.stockSize??120,pose.bAngle??0,phase).map(q=>q*MM);return [pose.stock[0]+v,pose.stock[1]+w,pose.stock[2]+u];}
  return [pose.stock[0]+x,pose.stock[1]+z,pose.stock[2]-y];
 }
 export function spindleState(state,machine,now){
@@ -32,4 +32,4 @@ export function chipParticles(event,origin,age){
  return Array.from({length:count},(_,i)=>{const a=i*2.399963+event.id*.39,t=age*(.75+(i%4)*.09),speed=.12+(i%5)*.045;return {x:origin[0]+Math.cos(a)*speed*t,y:origin[1]+(.24+(i%3)*.08)*t-.75*t*t,z:origin[2]+Math.sin(a)*speed*t,angle:a+t*12,color:event.zeroCut?[.13,.55,1]:[1,.16,.10],size:.0025+(i%3)*.001};});
 }
 
-export function machinePoseFor(machine,station,kind=machine?.kind){const live=isLive(machine?.tool),position=machine?.position??(kind==="lathe"?[0,-65,0]:[0,0,65]);const banks=kind==="lathe"&&machine?.lathePosition&&machine?.millPosition?{lathe:live?machine.lathePosition:position,mill:live?position:machine.millPosition}:undefined;const pose=machinePose(kind,station,position,machine?.stockSize??120,machine?.tool,banks);pose.bAngle=physicalBAngle(machine);pose.stockSize=machine?.stockSize??120;if(kind==="lathe"&&(machine?.fiveAxisMode||machine?.toolPostAttached===false&&isTurning(machine.tool))){const [x,y,z]=position.map(v=>v*MM);pose.table=[-y,0,-x];pose.stock=pose.origin.map((v,i)=>v+pose.table[i]);pose.tip=pose.millTip=[pose.origin[0],pose.origin[1]+z,pose.origin[2]];if(!machine.fiveAxisMode)pose.latheTip=pose.millTip;else{const l=machine.lathePosition.map(v=>v*MM);pose.latheTip=[pose.stock[0]+l[1],pose.stock[1]+l[2],pose.stock[2]+l[0]];}}pose.bPivot=kind==="lathe"?[pose.stock[0],pose.stock[1],pose.stock[2]+compoundBPivotX(pose.stockSize)*MM]:null;return pose;}
+export function machinePoseFor(machine,station,kind=machine?.kind){const live=isLive(machine?.tool),position=machine?.position??(kind==="lathe"?[0,-65,0]:[0,0,65]);const banks=kind==="lathe"&&machine?.lathePosition&&machine?.millPosition?{lathe:live?machine.lathePosition:position,mill:live?position:machine.millPosition}:undefined;const pose=machinePose(kind,station,position,machine?.stockSize??120,machine?.tool,banks);pose.stockOffset=machine?.stockOffset??[0,0];pose.bAngle=physicalBAngle(machine);pose.stockSize=machine?.stockSize??120;if(kind==="lathe"&&(machine?.fiveAxisMode||machine?.toolPostAttached===false&&isTurning(machine.tool))){const [x,y,z]=position.map(v=>v*MM);pose.table=[-y,0,-x];pose.stock=pose.origin.map((v,i)=>v+pose.table[i]);pose.tip=pose.millTip=[pose.origin[0],pose.origin[1]+z,pose.origin[2]];if(!machine.fiveAxisMode)pose.latheTip=pose.millTip;else{const l=machine.lathePosition.map(v=>v*MM);pose.latheTip=[pose.stock[0]+l[1],pose.stock[1]+l[2],pose.stock[2]+l[0]];}}pose.bPivot=kind==="lathe"?[pose.stock[0],pose.stock[1],pose.stock[2]+compoundBPivotX(pose.stockSize)*MM]:null;return pose;}
