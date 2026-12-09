@@ -1,19 +1,22 @@
-import {compoundStockPoint,physicalBAngle,COMPOUND_TRAVEL} from "./manual-machining.mjs?v=20261208-nc-v2";
+import {compoundTablePoint,compoundStockPoint,physicalBAngle,COMPOUND_TRAVEL} from "./manual-machining.mjs?v=20261208-nc-v2";
 import {datumTarget} from "./machining-datum.mjs?v=20261207-probe-buttons";
 import {parseGCode,expandGCode,pocketPath} from "./machining-nc-program.mjs";
 import {sketchPaths} from "./machining-nc-sketch.mjs";
-import {qrPaths} from "./machining-nc-qr.mjs";
+import {compensatedProfiles} from "./machining-nc-profile.mjs";
+import {sketchStrokes} from "./machining-nc-sketch.mjs";
+import {qrPaths,verifyMachinedQR} from "./machining-nc-qr.mjs";
 const rad=Math.PI/180,mod=(x,n)=>((x%n)+n)%n,finite=(x)=>typeof x==="number"&&Number.isFinite(x);
 const check=(ok,msg)=>{if(!ok)throw Error(msg);};
 const range=(x,min,max,msg)=>{check(finite(x)&&x>=min&&x<=max,msg);return x;};
 const dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
-export const NC_KINDS=Object.freeze({arc:"円・円弧",rectCenter:"中心原点矩形",rectCorner:"端点原点矩形",line:"X/Y直線",pocketRect:"矩形ポケット",pocketCircle:"円形ポケット",sketchGroove:"CAD・手描き溝",sketchRelief:"CAD・手描き浮彫り",qr:"QRコード加工"});
+export const NC_KINDS=Object.freeze({arc:"円・円弧",rectCenter:"中心原点矩形",rectCorner:"端点原点矩形",line:"X/Y直線",pocketRect:"矩形ポケット",pocketCircle:"円形ポケット",sketchProfile:"CAD閉輪郭・工具径補正",sketchGroove:"CAD・手描き溝",sketchRelief:"CAD・手描き浮彫り",qr:"QRコード加工"});
 export function planNC(o,diameter){
  check(o&&Object.hasOwn(NC_KINDS,o.kind),"加工形状を確認");
  const toolRadius=range(diameter,.5,40,"工具径0.5～40 mm")/2;
  const depth=range(o.depth,.001,25,"深さ0.001～25 mm"),step=range(o.step,.001,25,"切込み0.001～25 mm"),feed=range(o.feed,1,6000,"送り1～6000 mm/min");
  const comp=o.comp??"center",path=[],nominal=[];let paths=null,nominalPaths=null;
- if(o.kind==="qr"){({paths,nominalPaths}=qrPaths(o,toolRadius));path.push(...paths.flat());nominal.push(...nominalPaths.flat());}
+ if(o.kind==="sketchProfile"){({paths,nominalPaths}=compensatedProfiles(sketchStrokes(o.strokes),toolRadius,o.comp??"auto"));path.push(...paths.flat());nominal.push(...nominalPaths.flat());}
+ else if(o.kind==="qr"){({paths,nominalPaths}=qrPaths(o,toolRadius));path.push(...paths.flat());nominal.push(...nominalPaths.flat());}
  else if(o.kind==="sketchGroove"||o.kind==="sketchRelief"){({paths,nominalPaths}=sketchPaths(o,toolRadius));path.push(...paths.flat());nominal.push(...nominalPaths.flat());}
  else if(o.kind==="pocketRect"||o.kind==="pocketCircle"){const p=pocketPath(o,toolRadius);path.push(...p.path);nominal.push(...p.nominal);}
  else if(o.kind==="arc"){
@@ -67,7 +70,7 @@ function prepareContour(m,o){
  }
  add([last[0],last[1],300],rapid,"retract");
  check(segments.length&&segments.length<=30000&&finite(time)&&time<=72000,"加工時間上限20時間");
- return {...plan,segments,duration:time,origin};
+ return {...plan,segments,duration:time,origin,qrChecks:o.kind==="qr"?[{...o}]:[]};
 }
 // All operations are preflighted before the first spindle motion.
 function prepareCode(m,source){
@@ -105,15 +108,19 @@ export function prepareNC(m,o){
  if(o?.kind==="gcode")return prepareCode(m,o.source);
  if(o?.kind!=="program")return prepareContour(m,o);
  check(Array.isArray(o.operations)&&o.operations.length>=1&&o.operations.length<=32,"NC連結は1～32工程");
- const segments=[],path=[],nominal=[],paths=[],nominalPaths=[],depths=[];let duration=0,length=0,position=[...m.position];
+ const segments=[],path=[],nominal=[],paths=[],nominalPaths=[],depths=[];let duration=0,length=0,position=[...m.position];const qrChecks=[];
  for(const op of o.operations){
   check(op&&op.kind!=="program","NC連結の入れ子は不可");
   const virtual=Object.create(m);virtual.position=position;
-  const p=prepareNC(virtual,op);segments.push(...p.segments);path.push(...p.path);nominal.push(...p.nominal);paths.push(...(p.paths??[p.path]));nominalPaths.push(...(p.nominalPaths??[p.nominal]));depths.push(...p.depths);duration+=p.duration;length+=p.length;
+  const p=prepareNC(virtual,op);qrChecks.push(...(p.qrChecks??[]));segments.push(...p.segments);path.push(...p.path);nominal.push(...p.nominal);paths.push(...(p.paths??[p.path]));nominalPaths.push(...(p.nominalPaths??[p.nominal]));depths.push(...p.depths);duration+=p.duration;length+=p.length;
   position=p.segments.at(-1).to.slice(0,3);
   check(segments.length<=30000&&duration<=72000,"NC連結点数・時間上限");
  }
- return {kind:"program",segments,path,nominal,paths,nominalPaths,depths,duration,length,diameter:m.diameter,origin:datumTarget(m,[0,0,0])};
+ return {kind:"program",segments,path,nominal,paths,nominalPaths,depths,duration,length,qrChecks,diameter:m.diameter,origin:datumTarget(m,[0,0,0])};
+}
+export function verifyQRStock(m,o){
+ check(!m.precision&&!m.empty&&m.workDatum?.topMeasured,"QR検証には格子素材とG54が必要");
+ return verifyMachinedQR(o,xyz=>{const p=datumTarget(m,xyz),q=compoundTablePoint(p,m.stockSize,physicalBAngle(m),m.cAngle*rad),g=m.grid,ijk=q.map(v=>g.cell(v));if(ijk.some(v=>v<0||v>=g.n))return false;const row=m.columns[g.idx(ijk[0],ijk[1])];return !!row?.some((v,i)=>i%2===0&&ijk[2]>=v&&ijk[2]<row[i+1]);});
 }
 export function beginNC(m,o){
  const plan=prepareNC(m,o),id=m.individualId,tool=m.tool,diam=m.diameter,datum=m.workDatum;let expectedB=m.bAngle,expectedC=m.cAngle;
@@ -129,7 +136,7 @@ export function beginNC(m,o){
     check(ok,"NC送り不可");this.segmentTime=next;this.elapsed+=t;budget-=t;
     if(next>=s.duration-1e-9){this.index++;this.segmentTime=0;}
    }
-   if(this.index===plan.segments.length){m.automation=null;m.stop();m.ncResult={ok:true,message:"NC加工完了",plan};return {kind:"nc",...m.ncResult};}
+   if(this.index===plan.segments.length){m.automation=null;m.stop();const qrResults=(plan.qrChecks??[]).map(o=>{try{return verifyQRStock(m,o);}catch(e){return {ok:false,error:e.message};}});const msg=qrResults.length?" / QR格子検証 "+qrResults.filter(q=>q.ok).length+"/"+qrResults.length+"件一致":"";m.ncResult={ok:true,message:"NC加工完了"+msg,plan,qrResults};return {kind:"nc",...m.ncResult};}
    return null;
   }catch(e){m.automation=null;m.stop();m.ncResult={ok:false,message:e.message,plan};return {kind:"nc",...m.ncResult};}
  }};
