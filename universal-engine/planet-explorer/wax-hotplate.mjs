@@ -5,8 +5,8 @@ export const nearHotplate=i=>!!i&&!i.seated&&Math.hypot(i.x-HOTPLATE.x,i.z-HOTPL
 export const hotplateButton=()=>({x:HOTPLATE.x-.435,y:.96,z:HOTPLATE.z});
 export class WaxHotplate{
  constructor(machine){this.machine=machine;this.stage="idle";this.temperature=HOTPLATE_AMBIENT;this.operation=null;this.cancelled=false;this.stockId=null;}
- canPlace(){const m=this.machine;return this.stage==="idle"&&m.kind==="mill"&&!m.running&&!m.inspectionGrip&&!m.waxHotplate&&!m.precision&&m.count()>0&&(m.waxBond?true:m.canBondWax()&&m.waxContactArea()>0);}
- place(){if(!this.canPlace())return false;const m=this.machine;this.operation=m.waxBond?"release":"bond";this.stockId=m.individualId;this.cancelled=false;this.stage="placed";m.waxHotplate=true;m.zoomWorkpiece=false;m.gauge=null;m.cutEvent=null;return true;}
+ canPlace(){const m=this.machine;return this.stage==="idle"&&m.kind==="mill"&&!m.running&&!m.inspectionGrip&&!m.waxHotplate&&!m.precision&&m.count()>0&&(m.waxBond?true:m.canBondWax());}
+ place(){if(!this.canPlace())return false;const m=this.machine;if(!m.waxBond&&!(m.waxContactArea()>0))return false;this.operation=m.waxBond?"release":"bond";this.stockId=m.individualId;this.cancelled=false;this.stage="placed";m.waxHotplate=true;m.zoomWorkpiece=false;m.gauge=null;m.cutEvent=null;return true;}
  next(){const m=this.machine;if(this.stage==="idle")return this.place();if(m.individualId!==this.stockId)return false;
   if(this.stage==="placed"){this.stage="heating";return true;}
   if(this.stage==="ready"){this.stage="cooling";return true;}
