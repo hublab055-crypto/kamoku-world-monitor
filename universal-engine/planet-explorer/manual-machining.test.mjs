@@ -118,3 +118,25 @@ test("wax fixture rejects unsupported and non-contact stock",()=>{
  m.columns=m.columns.map(()=>[1,m.grid.n]);assert.equal(m.waxContactArea(),0);assert.equal(m.bondWax(),false);
  assert.equal(new ManualMachine("lathe").bondWax(),false);assert.equal(new ManualMachine("mill","micron").bondWax(),false);
 });
+
+import {WaxHotplate,HOTPLATE_TARGET,HOTPLATE_SAFE,HOTPLATE,nearHotplate} from "./wax-hotplate.mjs";
+test("hotplate requires heat and cooling before bonding or release; stock identity and geometry retained",()=>{
+ const m=new ManualMachine("mill",.05),h=new WaxHotplate(m),id=m.individualId,mesh=m.previewPart().cadMesh;
+ const advance=stage=>{for(let n=0;n<40&&h.stage!==stage;n++)h.tick(.5);assert.equal(h.stage,stage);};
+ assert.ok(nearHotplate({x:HOTPLATE.x-1,z:HOTPLATE.z}));
+ assert.equal(nearHotplate({x:0,z:0}),false);
+ assert.ok(h.place());assert.equal(m.waxHotplate,true);assert.equal(m.bondWax(),false);assert.equal(m.load(),false);
+ assert.equal(m.clearStock(),false);assert.equal(m.clampStock(),false);assert.equal(m.move(2,-5),false);
+ assert.equal(canLocalAction(m,"mount",{}),false);assert.equal(canLocalAction(m,"store"),false);assert.throws(()=>m.exportStock());
+ assert.ok(h.next());assert.equal(h.next(),false);advance("ready");assert.equal(h.temperature,HOTPLATE_TARGET);
+ assert.ok(h.next());assert.equal(h.next(),false);advance("done");assert.ok(h.temperature<=HOTPLATE_SAFE);assert.equal(m.clamped,false);
+ assert.ok(h.next());assert.equal(m.waxHotplate,false);assert.ok(m.waxBond);assert.ok(m.start());assert.equal(h.place(),false);m.stop();
+ assert.ok(h.place());assert.equal(h.operation,"release");assert.equal(m.start(),false);assert.equal(m.releaseWax(),false);assert.ok(h.next());advance("ready");assert.ok(h.next());advance("done");assert.ok(h.next());
+ assert.equal(m.waxBond,null);assert.equal(m.clamped,false);assert.equal(m.individualId,id);assert.equal(m.previewPart().cadMesh,mesh);
+});
+test("hotplate cancel returns original clamp state, and refuses unsupported stock",()=>{
+ const m=new ManualMachine("mill",.05),h=new WaxHotplate(m);
+ m.clampStock();assert.equal(h.place(),false);m.clampStock();assert.ok(h.place());assert.ok(h.next());h.tick(.5);assert.ok(h.cancel());h.tick(.5);assert.equal(h.stage,"done");assert.ok(h.next());assert.equal(m.clamped,false);
+ assert.ok(m.bondWax());assert.ok(h.place());assert.ok(h.cancel());h.tick(.5);assert.ok(h.next());assert.ok(m.waxBond);assert.ok(m.clamped);
+ assert.equal(new WaxHotplate(new ManualMachine("lathe")).place(),false);assert.equal(new WaxHotplate(new ManualMachine("mill","micron")).place(),false);
+});
