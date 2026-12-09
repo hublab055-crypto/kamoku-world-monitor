@@ -1,8 +1,8 @@
 import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261208-nc-v2";
 import {GAUGES,rackPoint} from "./machining-metrology.mjs?v=20261206-shared-atc";
 import {zoomWorkpiecePose} from "./workshop-local-controls.mjs?v=20261208-nc-v2";
-import {machinePoseFor,stockPoint,spindleState,chipParticles} from "./manual-machining-visual.mjs?v=20261206-shared-atc";
-import {MACHINES,handwheelPoints,nearMachine,isTurning,isLive,spindleHandwheelPoints,machineDialAngle,FIVE_AXIS_HOLDERS} from "./manual-machining.mjs?v=20261208-nc-v2";
+import {machinePoseFor,stockPoint,spindleState,chipParticles} from "./manual-machining-visual.mjs?v=20261209-fourjaw";
+import {MACHINES,handwheelPoints,nearMachine,isTurning,isLive,spindleHandwheelPoints,machineDialAngle,FIVE_AXIS_HOLDERS} from "./manual-machining.mjs?v=20261209-fourjaw";
 import {ownerMechanismPoseOverrides} from "./cad-world-motion.mjs?v=20261124";
 import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
@@ -1962,14 +1962,14 @@ export class ExplorerRenderer{
      if(!machine?.fiveAxisMode){draw("cube",sx,.98,sz-.47,.54,.38,.29,body);draw("cube",sx,.98,sz+.47,.46,.19,.26,body);}
      for(const dx of [-.18,.18])draw("cube",sx+dx,.98,sz,.045,.035,.82,metal);
      const tilt=rotX((pose.bAngle??0)*Math.PI/180),chuckR=mul(tilt,mul(rz(phase.stock),rotX(Math.PI/2))),chuckShift=(120-(machine?.stockSize??120))*.0005;
-     const tiltPoint=(dx,dy,dz)=>stockPoint(kind,pose,[dz*1000,dx*1000,dy*1000],0);
+     const tiltPoint=(dx,dy,dz)=>stockPoint(kind,{...pose,stockOffset:[0,0]},[dz*1000,dx*1000,dy*1000],0);
      const pivot=pose.bPivot??[sx,sy,sz-.1575+chuckShift];
      // The B bearing is fixed to the XY carriage; its shaft is parallel to machine Y (world X).
      solid("cube",[pivot[0],(pivot[1]+.98)/2,pivot[2]],[.28,Math.max(.04,pivot[1]-.98),.19],body,I,true);
      solid("cylinder",pivot,[.19,.26,.19],dark,rz(Math.PI/2),true);
      solid("cylinder",[pivot[0]-.135,pivot[1],pivot[2]],[.12,.012,.12],gold,rz(Math.PI/2),true);
      solid("cylinder",tiltPoint(0,0,-.125+chuckShift),[.20,.065,.20],metal,chuckR,true);
-     for(let j=0;j<3;j++){const a=phase.stock+j*2*Math.PI/3,rad=(machine?.stockSize??120)*.0005+((machine?.clamped&&!(work&&u>.35&&u<.90)||work&&u>=.90) ? .011 : .032);
+     const independent=machine?.chuckMode==="independent4",jawCount=independent?4:3,jawOrder=[0,2,1,3];for(let j=0;j<jawCount;j++){const a=phase.stock+j*2*Math.PI/jawCount,rad=independent?((machine.chuckJaws?.[jawOrder[j]]??machine.stockSize/2)*.001+.0225):((machine?.stockSize??120)*.0005+((machine?.clamped&&!(work&&u>.35&&u<.90)||work&&u>=.90) ? .011 : .032));
       solid("cube",tiltPoint(rad*Math.cos(a),rad*Math.sin(a),-.086+chuckShift),[.045,.028,.052],dark,mul(tilt,rz(a)),true);}
      {
       const [tx,ty,tz]=pose.millTip??[ox,oy+.065,oz],tool=machine?.fiveAxisMode?machine.tool:machine?.millTool??"live-mill",len=machine?.fiveAxisMode?.08:isTurning(tool)?.05:tool==="live-face"?.003:tool==="live-drill"?.06:.025,d=(machine?.diameter??20)*.001,r=rotateY(live?phase.tool:0);
