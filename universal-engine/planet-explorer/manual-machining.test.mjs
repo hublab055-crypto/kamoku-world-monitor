@@ -83,3 +83,38 @@ test("tool picker supports direct selection and restricts analytic tools",()=>{
  const m=new ManualMachine("lathe");assert.ok(selectableTools(m).includes("live-drill"));assert.ok(m.setTool("live-drill"));assert.equal(m.tool,"live-drill");
  const fine=new ManualMachine("lathe","micron");assert.deepEqual(selectableTools(fine),["turn"]);
 });
+
+test("custom rotary bands use their actual diameter and axial length; standard restored on ATC",async()=>{
+ const {FiveAxisMachine}=await import("./manual-machining.mjs");
+ const {normalizeCustomTool}=await import("./machining-custom-tool.mjs");
+ const m=new FiveAxisMachine();
+ assert.throws(()=>normalizeCustomTool({name:"bad",bands:[[3,8],[2,4]]}));
+ assert.equal(m.setTool("live-mill"),true);
+ assert.equal(m.setCustomTool({name:"T",bands:[[3,16],[20,6]]}),false);
+ m.position[2]=300;
+ assert.equal(m.setCustomTool({name:"T",bands:[[3,16],[20,6]]}),true);
+ assert.equal(m.diameter,16);
+ const hits=[];const orig=m.cutTiltedLiveSweep;
+ m.cutTiltedLiveSweep=function(a,b,part){if(part){hits.push(part);return 1;}return orig.call(this,a,b);};
+ assert.equal(m.cutTiltedLiveSweep([0,0,0],[1,0,0]),2);
+ assert.deepEqual(hits.map(b=>[b.start,b.end,b.diameter]),[[0,3,16],[3,20,6]]);
+ assert.equal(m.setTool("probe"),true);
+ assert.equal(m.customTool,null);assert.equal(m.diameter,20);
+});
+
+test("wax flat fixture holds the same workpiece while cutting and requires explicit release",()=>{
+ const m=new ManualMachine("mill"),id=m.individualId,inv=new WorkshopParts();
+ assert.equal(m.start(),false);assert.ok(m.bondWax());assert.equal(m.waxBond.area,14400);assert.equal(m.individualId,id);
+ assert.equal(m.clampStock(),false);assert.equal(m.load(),false);assert.equal(m.clearStock(),false);
+ assert.equal(canLocalAction(m,"store"),false);assert.equal(detachMountedWorkpiece(m,"bonded",(s,n)=>inv.add(s,n)).ok,false);
+ const other=new ManualMachine("mill"),item=inv.add(other.exportStock(),"other");
+ assert.equal(exchangeMountedWorkpiece(m,item,inv,()=>{}).ok,false);
+ assert.ok(m.start());assert.equal(m.releaseWax(),false);const before=m.volume();m.move(2,-10);assert.ok(m.volume()<before);m.stop();
+ const mesh=m.previewPart().cadMesh;assert.ok(m.releaseWax());assert.equal(m.clamped,false);assert.equal(m.individualId,id);assert.equal(m.previewPart().cadMesh,mesh);
+ assert.ok(detachMountedWorkpiece(m,"bonded",(s,n)=>inv.add(s,n)).ok);
+});
+test("wax fixture rejects unsupported and non-contact stock",()=>{
+ const m=new ManualMachine("mill",.05);m.clampStock();assert.equal(m.bondWax(),false);m.clampStock();
+ m.columns=m.columns.map(()=>[1,m.grid.n]);assert.equal(m.waxContactArea(),0);assert.equal(m.bondWax(),false);
+ assert.equal(new ManualMachine("lathe").bondWax(),false);assert.equal(new ManualMachine("mill","micron").bondWax(),false);
+});
