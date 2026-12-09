@@ -101,3 +101,20 @@ test("custom rotary bands use their actual diameter and axial length; standard r
  assert.equal(m.setTool("probe"),true);
  assert.equal(m.customTool,null);assert.equal(m.diameter,20);
 });
+
+test("wax flat fixture holds the same workpiece while cutting and requires explicit release",()=>{
+ const m=new ManualMachine("mill"),id=m.individualId,inv=new WorkshopParts();
+ assert.equal(m.start(),false);assert.ok(m.bondWax());assert.equal(m.waxBond.area,14400);assert.equal(m.individualId,id);
+ assert.equal(m.clampStock(),false);assert.equal(m.load(),false);assert.equal(m.clearStock(),false);
+ assert.equal(canLocalAction(m,"store"),false);assert.equal(detachMountedWorkpiece(m,"bonded",(s,n)=>inv.add(s,n)).ok,false);
+ const other=new ManualMachine("mill"),item=inv.add(other.exportStock(),"other");
+ assert.equal(exchangeMountedWorkpiece(m,item,inv,()=>{}).ok,false);
+ assert.ok(m.start());assert.equal(m.releaseWax(),false);const before=m.volume();m.move(2,-10);assert.ok(m.volume()<before);m.stop();
+ const mesh=m.previewPart().cadMesh;assert.ok(m.releaseWax());assert.equal(m.clamped,false);assert.equal(m.individualId,id);assert.equal(m.previewPart().cadMesh,mesh);
+ assert.ok(detachMountedWorkpiece(m,"bonded",(s,n)=>inv.add(s,n)).ok);
+});
+test("wax fixture rejects unsupported and non-contact stock",()=>{
+ const m=new ManualMachine("mill",.05);m.clampStock();assert.equal(m.bondWax(),false);m.clampStock();
+ m.columns=m.columns.map(()=>[1,m.grid.n]);assert.equal(m.waxContactArea(),0);assert.equal(m.bondWax(),false);
+ assert.equal(new ManualMachine("lathe").bondWax(),false);assert.equal(new ManualMachine("mill","micron").bondWax(),false);
+});
