@@ -150,8 +150,8 @@ export class ManualMachine{
   const xmin=Math.min(a[0],b[0]),xmax=Math.max(a[0],b[0]);
   const radial=Math.hypot(clamp(0,Math.min(a[1],b[1]),Math.max(a[1],b[1])),clamp(0,Math.min(a[2],b[2]),Math.max(a[2],b[2])));
   let n=0;for(let x=low(xmin-r);x<high(xmax+r);x++){const X=center(x),near=Math.abs(X-clamp(X,xmin,xmax)),far=Math.min(r,Math.max(Math.abs(X-xmin),Math.abs(X-xmax))),d=this.tool==="sphere"?far:near;
-   const target=profileRadius(this.tool,radial,d,this.profileSize),target2=target*target;
-   for(let y=0;y<N;y++){const z2=target2-center(y)**2;if(z2<=0)n+=this.remove(x,y,0,N);else{const z=Math.sqrt(z2);n+=this.remove(x,y,0,low(-z));n+=this.remove(x,y,high(z),N);}}
+   const target=profileRadius(this.tool,radial,d,this.profileSize),target2=target*target,[oy,oz]=this.stockOffset??[0,0];
+   for(let y=0;y<N;y++){const z2=target2-(center(y)+oy)**2;if(z2<=0)n+=this.remove(x,y,0,N);else{const z=Math.sqrt(z2);n+=this.remove(x,y,0,low(-z-oz));n+=this.remove(x,y,high(z-oz),N);}}
   }return n;
  }
  // A vertical cutter sweeps in the table frame; stock remains in chuck-local coordinates.
@@ -192,7 +192,7 @@ export class ManualMachine{
  }
  // Continuous swept volume for ordinary turning and vertical mill/drill feeds.
  cutSweep(a,b,axis){const {n:N,pitch,center,low,high}=this.grid,r=this.diameter/2;let n=0;
-  if(this.tool==="turn"){const q=[...b];if(axis!==0)q[axis]=clamp(0,Math.min(a[axis],b[axis]),Math.max(a[axis],b[axis]));const target2=q[1]**2+q[2]**2;for(let y=0;y<N;y++){const z2=target2-center(y)**2,l=z2>0?low(-Math.sqrt(z2)):N,h=z2>0?high(Math.sqrt(z2)):N;for(let x=low(Math.min(a[0],b[0])-r);x<high(Math.max(a[0],b[0])+r);x++){n+=this.remove(x,y,0,l);n+=this.remove(x,y,h,N);}}return n;}
+  if(this.tool==="turn"){const q=[...b];if(axis!==0)q[axis]=clamp(0,Math.min(a[axis],b[axis]),Math.max(a[axis],b[axis]));const target2=q[1]**2+q[2]**2,[oy,oz]=this.stockOffset??[0,0];for(let y=0;y<N;y++){const z2=target2-(center(y)+oy)**2,l=z2>0?low(-Math.sqrt(z2)-oz):N,h=z2>0?high(Math.sqrt(z2)-oz):N;for(let x=low(Math.min(a[0],b[0])-r);x<high(Math.max(a[0],b[0])+r);x++){n+=this.remove(x,y,0,l);n+=this.remove(x,y,h,N);}}return n;}
   const depth=this.tool==="face"?3:this.tool==="mill"?25:60,tip=pitch/2,l=low(Math.min(a[2],b[2])-tip),h=high(Math.max(a[2],b[2])+depth);if(l>=h)return 0;
   for(let y=low(Math.min(a[1],b[1])-r);y<high(Math.max(a[1],b[1])+r);y++){const Y=center(y),dy=Y-clamp(Y,Math.min(a[1],b[1]),Math.max(a[1],b[1]));for(let x=low(Math.min(a[0],b[0])-r);x<high(Math.max(a[0],b[0])+r);x++){const X=center(x),dx=X-clamp(X,Math.min(a[0],b[0]),Math.max(a[0],b[0]));if(dx*dx+dy*dy<=r*r+1e-10)n+=this.remove(x,y,l,h);}}return n;
  }
@@ -255,8 +255,8 @@ export class ManualMachine{
 export function nearMachine(interior,kind){const m=MACHINES[kind];return !!m&&!!interior&&!interior.seated&&Math.hypot(interior.x-m.x,interior.z-m.z)<1.75&&interior.z>-4.6&&interior.z<4.3;}
 // Production machine: one physical XYZ carriage, B=0 upward. Legacy ManualMachine remains available for archived/test fixtures.
 export class FiveAxisMachine extends ManualMachine{
- constructor(mode=PITCH){super("lathe",mode);this.fiveAxisMode=true;this.toolPostAttached=false;this.pendingHolder=null;this.holder=FIVE_AXIS_HOLDERS[0];this.atcPhase="locked";this.automation=null;this.cRunning=false;this.cRPM=30;this.position=[compoundBPivotX(this.stockSize),-this.stockSize/2-5,280];this.millPosition=this.position;}
- load(mode=this.grid.mode){if(this.automation||this.cRunning||!super.load(mode))return false;if(this.fiveAxisMode){if(this.precision&&this.customTool){this.diameter=this.standardToolDiameter??20;this.customTool=null;}this.workDatum=null;this.position=[compoundBPivotX(this.stockSize),-this.stockSize/2-5,280];this.millPosition=this.position;this.pendingHolder=null;this.holder=FIVE_AXIS_HOLDERS.find(h=>h.tool===this.tool)??FIVE_AXIS_HOLDERS[0];this.atcPhase="locked";}return true;}
+ constructor(mode=PITCH){super("lathe",mode);this.fiveAxisMode=true;this.toolPostAttached=false;this.pendingHolder=null;this.holder=FIVE_AXIS_HOLDERS[0];this.atcPhase="locked";this.automation=null;this.cRunning=false;this.cRPM=30;this.chuckMode="scroll3";this.chuckJaws=null;this.stockOffset=[0,0];this.position=[compoundBPivotX(this.stockSize),-this.stockSize/2-5,280];this.millPosition=this.position;}
+ load(mode=this.grid.mode){if(this.automation||this.cRunning||!super.load(mode))return false;if(this.fiveAxisMode){this.stockOffset=[0,0];this.chuckJaws=null;if(this.precision)this.chuckMode="scroll3";else if(this.chuckMode==="independent4")this.centerChuckJaws();if(this.precision&&this.customTool){this.diameter=this.standardToolDiameter??20;this.customTool=null;}this.workDatum=null;this.position=[compoundBPivotX(this.stockSize),-this.stockSize/2-5,280];this.millPosition=this.position;this.pendingHolder=null;this.holder=FIVE_AXIS_HOLDERS.find(h=>h.tool===this.tool)??FIVE_AXIS_HOLDERS[0];this.atcPhase="locked";}return true;}
  setCustomTool(definition){
   if(this.running||this.cRunning||this.automation||this.pendingHolder||this.inspectionGrip||this.precision||this.tool!=="live-mill"||this.position[2]<299.999)return false;
   if(definition===null){if(this.customTool)this.diameter=this.standardToolDiameter??20;this.customTool=null;return true;}
@@ -276,17 +276,26 @@ export class FiveAxisMachine extends ManualMachine{
   return null;
  }
  setCRPM(value){if(this.automation||this.cRunning||!Number.isFinite(value)||value<1||value>60)return false;this.cRPM=value;return true;}
- canStartC(){return !this.automation&&!this.pendingHolder&&!this.cRunning&&!this.inspectionGrip&&this.clamped&&this.count()>0&&(isLive(this.tool)||this.canStartSpindle("lathe"));}
+ canStartC(){return !(this.eccentricity>1e-8&&!TURN_TOOLS.includes(this.tool))&&!this.automation&&!this.pendingHolder&&!this.cRunning&&!this.inspectionGrip&&this.clamped&&this.count()>0&&(isLive(this.tool)||this.canStartSpindle("lathe"));}
  startC(){if(!this.canStartC())return false;if(isTurning(this.tool))return this.startSpindle("lathe");this.cRunning=true;return true;}
  canStopC(){return this.cRunning||this.canStopSpindle("lathe");}
  stopC(){if(this.cRunning){this.cRunning=false;return true;}return this.stopSpindle("lathe");}
  stop(){if(this.automation?.kind==="nc"){const plan=this.automation.plan;this.automation=null;this.ncResult={ok:false,message:"NC停止：現在位置で停止。手動退避してください",plan};}super.stop();this.cRunning=false;}
  stopSpindle(which){if(!this.canStopSpindle(which))return false;if(which==="mill"&&this.cRunning){this.running=false;return true;}return super.stopSpindle(which);}
  advanceC(dt){if(!this.cRunning||!Number.isFinite(dt)||dt<=0)return false;const delta=Math.min(.05,dt)*this.cRPM*6;this.cAdvancing=true;try{return this.moveFiveAxes({c:delta});}finally{this.cAdvancing=false;}}
- clampStock(){return !this.automation&&!this.cRunning&&!this.pendingHolder&&super.clampStock();}
- clearStock(){if(this.automation||this.cRunning||this.pendingHolder||!super.clearStock())return false;this.workDatum=null;return true;}
+ // The four jaws are radial faces at +Y,-Y,+Z,-Z in the C-local frame (X axial).
+ canEditChuck(){return !this.running&&!this.cRunning&&!this.automation&&!this.pendingHolder&&!this.inspectionGrip&&!this.clamped;}
+ get eccentricity(){return Math.hypot(...(this.stockOffset??[0,0]));}
+ gripBounds(){if(this.empty||this.precision||!this.count())return null;const g=this.grid;let ymin=Infinity,ymax=-Infinity,zmin=Infinity,zmax=-Infinity;for(let y=0;y<g.n;y++){const row=this.columns[g.idx(0,y)];if(!row?.length)continue;ymin=Math.min(ymin,g.edge(y));ymax=Math.max(ymax,g.edge(y+1));zmin=Math.min(zmin,g.edge(row[0]));zmax=Math.max(zmax,g.edge(row.at(-1)));}return Number.isFinite(ymin)?[ymin,ymax,zmin,zmax]:null;}
+ setChuckMode(mode){if(!this.canEditChuck()||!["scroll3","independent4"].includes(mode)||mode==="independent4"&&this.precision)return false;if(mode==="independent4"&&!this.gripBounds())return false;this.chuckMode=mode;this.stockOffset=[0,0];this.chuckJaws=null;this.workDatum=null;if(mode==="independent4")return this.centerChuckJaws();return true;}
+ centerChuckJaws(){if(!this.canEditChuck()||this.chuckMode!=="independent4")return false;const b=this.gripBounds();if(!b)return false;const y=(b[1]-b[0])/2,z=(b[3]-b[2])/2;return this.setChuckJaws([y,y,z,z]);}
+ setChuckJaws(values){if(!this.canEditChuck()||this.chuckMode!=="independent4"||!Array.isArray(values)||values.length!==4||!values.every(v=>Number.isFinite(v)&&v>=.01&&v<=85))return false;const b=this.gripBounds();if(!b)return false;this.chuckJaws=[...values];this.stockOffset=[(values[0]-values[1]-b[0]-b[1])/2,(values[2]-values[3]-b[2]-b[3])/2];this.workDatum=null;this.gauge=null;return true;}
+ chuckContact(){const b=this.gripBounds(),j=this.chuckJaws;if(!b||!j)return false;const tol=1e-5;return Math.abs(j[0]+j[1]-(b[1]-b[0]))<=tol&&Math.abs(j[2]+j[3]-(b[3]-b[2]))<=tol;}
+ clampStock(){if(this.automation||this.cRunning||this.pendingHolder)return false;if(!this.clamped&&this.chuckMode==="independent4"&&!this.chuckContact())return false;return super.clampStock();}
+ mountStock(data){const r=super.mountStock(data);if(r.ok&&this.chuckMode==="independent4"){this.stockOffset=[0,0];this.chuckJaws=null;this.centerChuckJaws();}return r;}
+ clearStock(){if(this.automation||this.cRunning||this.pendingHolder||!super.clearStock())return false;this.workDatum=null;this.stockOffset=[0,0];this.chuckJaws=null;return true;}
  setToolPostAttached(attached){return !this.automation&&!this.cRunning&&super.setToolPostAttached(attached);}
- canStartSpindle(which){return !this.automation&&!this.running&&!this.inspectionGrip&&this.clamped&&this.count()>0&&!this.pendingHolder&&this.holder?.tool===this.tool&&(which==="mill"?isLive(this.tool)&&!this.precision:which==="lathe"&&isTurning(this.tool)&&this.rpm>0&&this.bAngle===0);}
+ canStartSpindle(which){return !(this.eccentricity>1e-8&&!TURN_TOOLS.includes(this.tool))&&!this.automation&&!this.running&&!this.inspectionGrip&&this.clamped&&this.count()>0&&!this.pendingHolder&&this.holder?.tool===this.tool&&(which==="mill"?isLive(this.tool)&&!this.precision:which==="lathe"&&isTurning(this.tool)&&this.rpm>0&&this.bAngle===0);}
  startSpindle(which){if(!this.canStartSpindle(which))return false;this.running=true;return true;}
  start(){return this.startSpindle(isLive(this.tool)?"mill":"lathe");}
  setBAngle(value){if(!Number.isFinite(value)||this.inspectionGrip||this.precision||this.running&&!isLive(this.tool))return false;return this.moveFiveAxes({b:clamp(value,-90,90)-this.bAngle});}
@@ -294,7 +303,7 @@ export class FiveAxisMachine extends ManualMachine{
  move(axis,delta){if(!Number.isInteger(axis)||axis<0||axis>2)return false;return this.moveFiveAxes({[["x","y","z"][axis]]:delta});}
  moveFiveAxes(delta={}){
   const [dx,dy,dz,db,dc]=["x","y","z","b","c"].map(k=>delta[k]??0);
-  if(this.inspectionGrip||this.automation&&!(this.automation.kind==="nc"&&this.ncAdvancing)||this.pendingHolder||this.cRunning&&dc&&!this.cAdvancing||![dx,dy,dz,db,dc].every(Number.isFinite)||[dx,dy,dz].some((v,i)=>Math.abs(v)>2*COMPOUND_TRAVEL[i])||Math.abs(db)>180||Math.abs(dc)>360||db&&this.precision||this.running&&!isLive(this.tool)&&(db||dc))return false;
+  if(this.running&&this.eccentricity>1e-8&&!TURN_TOOLS.includes(this.tool)||this.inspectionGrip||this.automation&&!(this.automation.kind==="nc"&&this.ncAdvancing)||this.pendingHolder||this.cRunning&&dc&&!this.cAdvancing||![dx,dy,dz,db,dc].every(Number.isFinite)||[dx,dy,dz].some((v,i)=>Math.abs(v)>2*COMPOUND_TRAVEL[i])||Math.abs(db)>180||Math.abs(dc)>360||db&&this.precision||this.running&&!isLive(this.tool)&&(db||dc))return false;
   const a=[...this.position],end=a.map((v,i)=>clamp(v+[dx,dy,dz][i],-COMPOUND_TRAVEL[i],COMPOUND_TRAVEL[i])),b0=this.bAngle,c0=this.cAngle,b1=clamp(b0+db,-90,90),linear=Math.hypot(...end.map((v,i)=>v-a[i]));
   if(!linear&&b1===b0&&!dc)return true;
   let n=0;const before=this.volume();
@@ -325,7 +334,7 @@ export class FiveAxisMachine extends ManualMachine{
    for(let y=low(-radius);y<high(radius);y++){const h=radius*radius-center(y)**2;if(h<=0)continue;const z=Math.sqrt(h);n+=this.remove(x,y,high(-z),low(z));}if(n)this.lastCutPoint=p;
   }return n;
  }
- measureAt(){const current=this.position;try{this.position=compoundTablePoint(current,this.stockSize,physicalBAngle(this),isLive(this.tool)?this.cAngle*Math.PI/180:0);return super.measureAt();}finally{this.position=current;}}
+ measureAt(){const current=this.position;try{this.position=compoundTablePoint(current,this.stockSize,physicalBAngle(this),(isLive(this.tool)||this.eccentricity>1e-8)?this.cAngle*Math.PI/180:0);this.position[1]-=this.stockOffset?.[0]??0;this.position[2]-=this.stockOffset?.[1]??0;return super.measureAt();}finally{this.position=current;}}
 }
 // Compound machine: lathe Z is axial (internal 0), X radial (internal 1).
 // Mill X/Y/Z have their own positions and stable handwheel IDs 5/6/7.
