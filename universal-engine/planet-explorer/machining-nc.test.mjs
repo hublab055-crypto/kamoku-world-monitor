@@ -166,3 +166,15 @@ test("cube center then standalone Z keeps G54 XY and misses safely outside mater
  assert.deepEqual(m.workDatum.origin.slice(0,2),xy);near(m.workDatum.origin[2],r.point[2]);m.moveFiveAxes({y:80});const pos=[...m.position],datum=m.workDatum;
  assert.throws(()=>beginZDatum(m),/触針未検出/);assert.deepEqual(m.position,pos);assert.equal(m.workDatum,datum);assert.equal(m.automation,null);
 });
+
+ test("NC live zoom is display-only and never releases machine interlocks",()=>{
+ const m=ready(),o={...base,kind:"line",axis:"x",length:3,depth:1,step:1,feed:1200};
+ beginNC(m,o);const operation=m.automation,position=[...m.position],revision=m.revision;
+ assert.ok(machineButtonPoints("lathe",m).some(p=>p.id==="zoom"));
+ assert.equal(canLocalAction(m,"zoom"),true);m.zoomWorkpiece=true;
+ assert.equal(canLocalAction(m,"zoom"),true);m.zoomWorkpiece=false;
+ for(const id of ["clamp","unclamp","tool","store","load","mount","preview","start","nc-menu"])assert.equal(canLocalAction(m,id,{}),false,id);
+ assert.equal(m.moveFiveAxes({x:1}),false);assert.deepEqual(m.position,position);assert.equal(m.revision,revision);assert.equal(m.automation,operation);assert.equal(m.running,true);
+ finish(m);assert.equal(m.ncResult.ok,true);assert.equal(m.running,false);
+ assert.equal(canLocalAction({...m,automation:{kind:"atc"}},"zoom"),false);
+ });
