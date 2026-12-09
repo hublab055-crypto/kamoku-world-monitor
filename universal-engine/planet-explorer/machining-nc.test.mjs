@@ -1,5 +1,6 @@
+import {escapementState} from "./machining-escapement.mjs";
 import {makeTemplate,involuteGear,TEMPLATE_NAMES} from "./machining-nc-templates.mjs";
-import {qrMatrix,qrPaths} from "./machining-nc-qr.mjs";
+import {qrMatrix,qrPaths,decodeQRMatrix,verifyMachinedQR} from "./machining-nc-qr.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {FiveAxisMachine,compoundStockPoint,compoundTablePoint,physicalBAngle} from "./manual-machining.mjs";
@@ -7,7 +8,7 @@ import {applyDatum,beginZDatum,beginCurrentHeightCenter} from "./machining-datum
 import {cubeStock100} from "./workshop-starter-stock.mjs";
 import {coordinateValue} from "./machining-coordinates.mjs?v=20261207-probe-buttons";
 import {parseGCode,expandGCode} from "./machining-nc-program.mjs";
-import {planNC,prepareNC,beginNC,stopNC} from "./machining-nc.mjs";
+import {planNC,prepareNC,beginNC,stopNC,verifyQRStock} from "./machining-nc.mjs";
 import {machineButtonPoints} from "./workshop-view-hud.mjs";
 import {canLocalAction} from "./workshop-local-controls.mjs";
 const near=(a,b,t=1e-6)=>assert.ok(Math.abs(a-b)<=t,a+" != "+b);
@@ -165,4 +166,36 @@ test("cube center then standalone Z keeps G54 XY and misses safely outside mater
  const xy=m.workDatum.origin.slice(0,2),r=beginZDatum(m);for(let i=0;i<100&&m.automation;i++){const done=m.advanceAutomation(.1);if(done)assert.ok(done.ok,done.message);}
  assert.deepEqual(m.workDatum.origin.slice(0,2),xy);near(m.workDatum.origin[2],r.point[2]);m.moveFiveAxes({y:80});const pos=[...m.position],datum=m.workDatum;
  assert.throws(()=>beginZDatum(m),/触針未検出/);assert.deepEqual(m.position,pos);assert.equal(m.workDatum,datum);assert.equal(m.automation,null);
+});
+
+test("closed profile automatically offsets outer contour outward and bore inward, cutting hole first",()=>{
+ const square=[[-10,-10],[10,-10],[10,10],[-10,10],[-10,-10]],hole=[[-3,-3],[3,-3],[3,3],[-3,3],[-3,-3]],o={...base,kind:"sketchProfile",strokes:[square,hole],comp:"auto",depth:1,step:1};
+ const p=planNC(o,2);near(Math.max(...p.paths[0].map(q=>q[0])),2);near(Math.max(...p.paths[1].map(q=>q[0])),11);
+ assert.throws(()=>planNC({...o,strokes:[square,hole.slice(0,-1)]},2),/閉じた/);
+ assert.throws(()=>planNC(o,8),/工具|輪郭/);
+ const reversed=planNC({...o,strokes:[square.slice().reverse(),hole.slice().reverse()]},2);near(Math.max(...reversed.paths[0].map(q=>q[0])),2);
+});
+test("gear profile accepts small tool and rejects oversized cutter",()=>{
+ const strokes=involuteGear({module:2,teeth:20,bore:8}),o={...base,kind:"sketchProfile",strokes,comp:"auto",depth:.5,step:.5};
+ const p=planNC(o,.5);assert.equal(p.paths.length,2);assert.ok(p.length>100);
+ assert.throws(()=>planNC(o,8),/工具|輪郭|鋭角/);
+});
+test("QR decoder independently recovers UTF-8, detects fixed-pattern and data damage",()=>{
+ for(const t of ["UE","日本語","https://example.com/UniversalEngine","x".repeat(78)])assert.equal(decodeQRMatrix(qrMatrix(t)),t);
+ const a=qrMatrix("UE");a[0][0]=!a[0][0];assert.throws(()=>decodeQRMatrix(a),/固定/);
+ const b=qrMatrix("UE"),n=b.length;b[n-1][n-1]=!b[n-1][n-1];assert.throws(()=>decodeQRMatrix(b),/符号/);
+});
+test("QR verification reads actual cube voxel material after raster cutting, rejects uncut stock",()=>{
+ const {m,center}=mountedCube();assert.ok(m.setTool("live-mill"));m.diameter=1;
+ const origin=[center[0],center[1],center[2]+50];applyDatum(m,{origin,center:center.slice(0,2),angle:0,b:0,c:0,individualId:m.individualId,topMeasured:true,contacts:[]});
+ const o={...base,kind:"qr",payload:"UE",size:58,stepover:.5,depth:1,step:1},p=qrPaths(o,.5);
+ assert.equal(verifyQRStock(m,o).ok,false);
+ for(const [a,b] of p.paths)m.cutTiltedLiveSweep([origin[0]+a[0],origin[1]+a[1],origin[2]-1],[origin[0]+b[0],origin[1]+b[1],origin[2]-1]);
+ const q=verifyQRStock(m,o);assert.equal(q.ok,true,JSON.stringify({error:q.error,mismatch:q.mismatches,quiet:q.quietErrors}));assert.equal(q.decoded,"UE");
+ // Damage the quiet zone independently.
+ m.cutTiltedLiveSweep([origin[0]+25,origin[1],origin[2]-1],[origin[0]+27,origin[1],origin[2]-1]);assert.equal(verifyQRStock(m,o).ok,false);
+});
+test("escapement alternates pallet locks and advances one tooth per complete oscillation",()=>{
+ const o={teeth:20,beats:2},a=escapementState(0,o),b=escapementState(.2,o),c=escapementState(.45,o),d=escapementState(.5,o),e=escapementState(1,o);
+ assert.equal(a.phase,"入口爪ロック");assert.equal(b.wheelAngle,0);assert.equal(c.locked,false);assert.ok(c.wheelAngle>0&&c.wheelAngle<9);assert.equal(d.phase,"出口爪ロック");near(d.wheelAngle,9);near(e.wheelAngle,18);near(e.rate,3);
 });
