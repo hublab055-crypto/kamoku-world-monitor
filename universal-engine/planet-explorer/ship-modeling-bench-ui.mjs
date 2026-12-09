@@ -6,7 +6,7 @@ import {THREADS} from "./workshop-threads.mjs?v=20261205-fasteners";
 import {screwDepth} from "./workshop-joints.mjs?v=20261203-drive";
 import {faceMate} from "./workshop-parts.mjs?v=20261205-fasteners";
 import {ManualMachine} from "./manual-machining.mjs?v=20261208-nc-v2";
-import {installManualMachining} from "./manual-machining-ui.mjs?v=20261209-profile";
+import {installManualMachining} from "./manual-machining-ui.mjs?v=20261209-hotplate";
 import {ShipModelingBench,MODELING_BENCH,ASSEMBLY_BENCH,nearBench,nearestWorkshopBench,assemblyDropPoint,freeBenchPosition} from "./ship-modeling-bench.mjs?v=20261205-fasteners";
 const key="ue-ship-modeling-bench-v1";
 export function installShipModelingBench({getVoyage,getWorld,onCommit,log}){
@@ -15,7 +15,7 @@ export function installShipModelingBench({getVoyage,getWorld,onCommit,log}){
  const restore=(data,station)=>{try{return new ShipModelingBench(data,station);}catch{return new ShipModelingBench(undefined,station);}};
  const design=restore(saved,MODELING_BENCH),assembly=restore(saved?.assembly,ASSEMBLY_BENCH);let model=design;
  design.assembly=assembly;
- const workshop=installManualMachining({getVoyage,getWorld,onCommit,log,onAssemblyDrop:addWorkpiece});design.machines=workshop.machines;
+ const workshop=installManualMachining({getVoyage,getWorld,onCommit,log,onAssemblyDrop:addWorkpiece});design.machines=workshop.machines;design.hotplate=workshop.hotplate;
  const near=()=>{const v=getVoyage();return Boolean(v?.active&&!v.seated&&nearBench(v.interior,model.station));};
  const close=()=>{panel.hidden=true;};
  const dock=document.createElement("section");dock.id="ship-cad-dock";dock.hidden=true;dock.setAttribute("aria-label","船内CAD");
