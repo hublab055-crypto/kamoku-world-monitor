@@ -48,7 +48,7 @@ export function planNC(o,diameter){
  return {kind:o.kind,path,nominal,paths,nominalPaths,depths,feed,diameter,comp,length,depth,clockwise:!o.ccw};
 }
 function prepareContour(m,o){
- check(m.fiveAxisMode&&m.tool==="live-mill"&&m.holder?.tool===m.tool&&!m.precision,"ライブエンドミルを装着してください");
+ check(m.fiveAxisMode&&m.tool==="live-mill"&&m.holder?.tool===m.tool&&!m.precision&&!m.customTool,"ライブエンドミルを装着してください");
  check(!m.automation&&!m.pendingHolder&&!m.running&&!m.cRunning&&!m.inspectionGrip&&m.clamped&&m.count()&&m.bAngle===0,"主軸・C軸停止、B=0、固定、ATC完了を確認");
  check(m.workDatum?.topMeasured,"G54のXY原点と上面Z原点を測定してください");
  const plan=planNC(o,m.diameter),origin=datumTarget(m,[0,0,0]),stock=compoundStockPoint([0,0,0],m.stockSize,physicalBAngle(m),m.cAngle*rad);
@@ -71,7 +71,7 @@ function prepareContour(m,o){
 }
 // All operations are preflighted before the first spindle motion.
 function prepareCode(m,source){
- check(m.fiveAxisMode&&m.tool==="live-mill"&&m.holder?.tool===m.tool&&!m.precision,"ライブエンドミルを装着してください");
+ check(m.fiveAxisMode&&m.tool==="live-mill"&&m.holder?.tool===m.tool&&!m.precision&&!m.customTool,"ライブエンドミルを装着してください");
  check(!m.automation&&!m.pendingHolder&&!m.running&&!m.cRunning&&!m.inspectionGrip&&m.clamped&&m.count(),"停止・固定・ATC完了を確認");
  check(m.workDatum?.topMeasured,"G54のXY原点と上面Z原点を測定してください");
  const d=m.workDatum,origin=datumTarget(m,[0,0,0]),a=d.angle*rad,co=Math.cos(a),si=Math.sin(a),safe=300;

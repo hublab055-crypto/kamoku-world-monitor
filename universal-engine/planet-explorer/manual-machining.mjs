@@ -1,3 +1,4 @@
+import {normalizeCustomTool} from "./machining-custom-tool.mjs";
 import {threadSpec,recordCenteredTap,threadFitsStock} from "./workshop-threads.mjs?v=20261205-fasteners";
 import {encodeStock,newWorkpieceId,decodeStock} from "./workshop-parts.mjs?v=20261205-fasteners";
 import {MicronStock} from "./micron-machining.mjs?v=20261201-micron";
@@ -164,10 +165,15 @@ export class ManualMachine{
   }return n;
  }
  // Tilted indexed work: B around CAD Y after C around CAD X.
- cutTiltedLiveSweep(a,b){
-  const {n:N,center,low,high,pitch}=this.grid,r=this.diameter/2,depth=this.tool==="live-face"?3:this.tool==="live-drill"?60:25;
+ cutTiltedLiveSweep(a,b,band=null){
+  if(!band&&this.customTool&&this.tool==="live-mill"){
+   let removed=0;
+   for(const part of this.customTool.bands)removed+=this.cutTiltedLiveSweep(a,b,part);
+   return removed;
+  }
+  const {n:N,center,low,high,pitch}=this.grid,r=(band?.diameter??this.diameter)/2,depth=band?.end??(this.tool==="live-face"?3:this.tool==="live-drill"?60:25);
   const C=this.cAngle*Math.PI/180,B=physicalBAngle(this)*Math.PI/180,c=Math.cos(C),s=Math.sin(C),cb=Math.cos(B),sb=Math.sin(B);
-  const pivot=compoundBPivotX(this.stockSize),vx=sb*c,vy=-s,vz=cb*c,zlo=Math.min(a[2],b[2])-pitch/2,zhi=Math.max(a[2],b[2])+depth;
+  const pivot=compoundBPivotX(this.stockSize),vx=sb*c,vy=-s,vz=cb*c,zlo=Math.min(a[2],b[2])+(band?band.start: -pitch/2),zhi=Math.max(a[2],b[2])+depth;
   let n=0;const corners=[];for(const X of [Math.min(a[0],b[0])-r,Math.max(a[0],b[0])+r])for(const Y of [Math.min(a[1],b[1])-r,Math.max(a[1],b[1])+r])for(const Z of [zlo,zhi])corners.push(compoundTablePoint([X,Y,Z],this.stockSize,physicalBAngle(this),C));const x0=low(Math.min(...corners.map(q=>q[0]))),x1=high(Math.max(...corners.map(q=>q[0]))),y0=low(Math.min(...corners.map(q=>q[1]))),y1=high(Math.max(...corners.map(q=>q[1])));
   for(let x=x0;x<x1;x++)for(let y=y0;y<y1;y++){
    const X=center(x),Y=center(y),ox=pivot+cb*(X-pivot)+sb*s*Y,oy=c*Y,oz=-sb*(X-pivot)+cb*s*Y;
@@ -250,8 +256,15 @@ export function nearMachine(interior,kind){const m=MACHINES[kind];return !!m&&!!
 // Production machine: one physical XYZ carriage, B=0 upward. Legacy ManualMachine remains available for archived/test fixtures.
 export class FiveAxisMachine extends ManualMachine{
  constructor(mode=PITCH){super("lathe",mode);this.fiveAxisMode=true;this.toolPostAttached=false;this.pendingHolder=null;this.holder=FIVE_AXIS_HOLDERS[0];this.atcPhase="locked";this.automation=null;this.cRunning=false;this.cRPM=30;this.position=[compoundBPivotX(this.stockSize),-this.stockSize/2-5,280];this.millPosition=this.position;}
- load(mode=this.grid.mode){if(this.automation||this.cRunning||!super.load(mode))return false;if(this.fiveAxisMode){this.workDatum=null;this.position=[compoundBPivotX(this.stockSize),-this.stockSize/2-5,280];this.millPosition=this.position;this.pendingHolder=null;this.holder=FIVE_AXIS_HOLDERS.find(h=>h.tool===this.tool)??FIVE_AXIS_HOLDERS[0];this.atcPhase="locked";}return true;}
- setTool(tool){const holder=FIVE_AXIS_HOLDERS.find(h=>h.tool===tool);if(!holder||this.automation||this.cRunning||this.running||this.inspectionGrip||this.precision&&tool!=="turn")return false;this.tool=tool;this.holder=holder;this.atcPhase="locked";this.pendingHolder=null;this.rpm=holder.rotary||tool==="probe"?0:(this.rpm||180);this.angle=0;if(holder.rotary)this.millTool=tool;else this.latheTool=tool;return true;}
+ load(mode=this.grid.mode){if(this.automation||this.cRunning||!super.load(mode))return false;if(this.fiveAxisMode){if(this.precision&&this.customTool){this.diameter=this.standardToolDiameter??20;this.customTool=null;}this.workDatum=null;this.position=[compoundBPivotX(this.stockSize),-this.stockSize/2-5,280];this.millPosition=this.position;this.pendingHolder=null;this.holder=FIVE_AXIS_HOLDERS.find(h=>h.tool===this.tool)??FIVE_AXIS_HOLDERS[0];this.atcPhase="locked";}return true;}
+ setCustomTool(definition){
+  if(this.running||this.cRunning||this.automation||this.pendingHolder||this.inspectionGrip||this.precision||this.tool!=="live-mill"||this.position[2]<299.999)return false;
+  if(definition===null){if(this.customTool)this.diameter=this.standardToolDiameter??20;this.customTool=null;return true;}
+  const p=normalizeCustomTool(definition);
+  if(!this.customTool)this.standardToolDiameter=this.diameter;
+  this.customTool=p;this.diameter=p.diameter;return true;
+ }
+ setTool(tool){const holder=FIVE_AXIS_HOLDERS.find(h=>h.tool===tool);if(!holder||this.automation||this.cRunning||this.running||this.inspectionGrip||this.precision&&tool!=="turn")return false;if(this.customTool&&tool!==this.tool){this.diameter=this.standardToolDiameter??20;this.customTool=null;}this.tool=tool;this.holder=holder;this.atcPhase="locked";this.pendingHolder=null;this.rpm=holder.rotary||tool==="probe"?0:(this.rpm||180);this.angle=0;if(holder.rotary)this.millTool=tool;else this.latheTool=tool;return true;}
  selectHolder(tool){const holder=FIVE_AXIS_HOLDERS.find(h=>h.tool===tool);if(!holder||this.automation||this.cRunning||this.running||this.inspectionGrip||this.precision&&tool!=="turn")return false;this.pendingHolder=holder;return true;}
  executeATC(){if(this.automation||this.cRunning||!this.pendingHolder||this.running||this.inspectionGrip)return false;const target=this.pendingHolder.tool;this.position=[this.position[0],this.position[1],300];this.millPosition=this.position;return this.setTool(target);}
  // Tool selection in the UI starts this frame-driven cycle; legacy executeATC is retained for direct tests.
