@@ -1,10 +1,12 @@
-import {compoundTablePoint,compoundStockPoint,physicalBAngle,COMPOUND_TRAVEL} from "./manual-machining.mjs?v=20261206-shared-atc";
+import {compoundTablePoint,compoundStockPoint,physicalBAngle,COMPOUND_TRAVEL} from "./manual-machining.mjs?v=20261209-fourjaw-runout";
 import {coordinateState} from "./machining-coordinates.mjs?v=20261207-probe-buttons";
 export const GAUGE_LENGTH=80; // mm from common holder gauge plane to tool/probe tip
 const add=(a,b,t=1)=>a.map((v,i)=>v+b[i]*t),sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0);
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 function inside(m,p){const q=compoundTablePoint(p,m.stockSize,physicalBAngle(m),m.cAngle*Math.PI/180),g=m.grid,ijk=q.map(v=>g.cell(v));if(ijk.some(v=>v<0||v>=g.n))return false;const row=m.columns[g.idx(ijk[0],ijk[1])];return !!row?.some((v,i)=>i%2===0&&ijk[2]>=v&&ijk[2]<row[i+1]);}
 export function touchRay(m,start,end){
+ if(m.runoutGauge)throw Error("ダイヤルゲージを退避してください");
+ if(m.eccentricity>1e-8)throw Error("偏心固定中の自動触針は未対応：同心に戻してください");
  if(m.precision)throw Error("解析1μm素材の触針は未対応");
  const d=sub(end,start),len=Math.hypot(...d);if(!len||inside(m,start))throw Error("プローブ開始点は材料外にしてください");
  const count=Math.ceil(len/Math.min(.25,m.grid.pitch/2));let prev=0;

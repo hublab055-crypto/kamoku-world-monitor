@@ -119,6 +119,33 @@ test("wax fixture rejects unsupported and non-contact stock",()=>{
  assert.equal(new ManualMachine("lathe").bondWax(),false);assert.equal(new ManualMachine("mill","micron").bondWax(),false);
 });
 
+import {splitComponents,harvestComponents} from "./machining-multi-part.mjs";
+test("through-cut strips produce three separately recoverable parts with conserved material",()=>{
+ const m=new ManualMachine("mill",.05),inv=new WorkshopParts(),g=m.grid,id=m.individualId;
+ for(let y=0;y<g.n;y++)for(const x of [79,80,159,160])m.remove(x,y,0,g.n);
+ const before=m.volume(),parts=splitComponents(m);assert.equal(parts.length,3);
+ assert.ok(Math.abs(parts.reduce((a,c)=>a+c.volume,0)-before)<1e-6);
+ m.clampStock();assert.throws(()=>splitComponents(m));m.clampStock();
+ const failed=harvestComponents(m,[1,3],inv,()=>{throw Error("disk full")},"lot");assert.equal(failed.ok,false);assert.equal(inv.items.length,0);assert.equal(m.volume(),before);assert.equal(m.individualId,id);
+ const r=harvestComponents(m,[1,3],inv,()=>{},"lot");assert.ok(r.ok);assert.equal(r.remaining,1);assert.equal(inv.items.length,2);assert.equal(m.individualId,id);assert.equal(splitComponents(m).length,1);
+ let total=m.volume();for(const item of inv.items){const t=new ManualMachine("mill",.05);t.clearStock();assert.ok(t.mountStock(item.stock).ok);assert.notEqual(t.individualId,id);assert.equal(splitComponents(t).length,1);total+=t.volume();}
+ assert.ok(Math.abs(total-before)<1e-6);assert.notEqual(inv.items[0].id,inv.items[1].id);
+});
+test("all separated parts are removed from original stock; stale selection and wax bond block harvesting",()=>{
+ const m=new ManualMachine("mill",.05),g=m.grid,inv=new WorkshopParts(),id=m.individualId;
+ assert.equal(harvestComponents(m,[1],inv,()=>{}).ok,false);
+ for(let y=0;y<g.n;y++)m.remove(120,y,0,g.n);
+ assert.equal(splitComponents(m).length,2);
+ assert.equal(harvestComponents(m,[1,2],inv,()=>{},"lot",m.revision-1,id).ok,false);
+ assert.ok(m.bondWax());assert.throws(()=>splitComponents(m));assert.ok(m.releaseWax());
+ assert.ok(harvestComponents(m,[1,2],inv,()=>{},"lot").ok);assert.equal(m.count(),0);assert.ok(m.empty);assert.equal(inv.items.length,2);assert.ok(inv.items.every(i=>i.stock.sourceIndividualId===id));
+});
+test("components use face adjacency rather than diagonal or edge contact",()=>{
+ const m=new ManualMachine("mill",.05),g=m.grid;m.columns=Array.from({length:g.n*g.n},()=>[]);m.columns[g.idx(1,1)]=[0,2,4,6];m.columns[g.idx(2,1)]=[2,4];m.columns[g.idx(2,2)]=[2,4];m.volumeCells=8;m.volumeMM=8*g.pitch**3;
+ const parts=splitComponents(m);assert.equal(parts.length,3);assert.deepEqual(parts.map(c=>c.count).sort((a,b)=>a-b),[2,2,4]);
+});
+
+
 import {WaxHotplate,HOTPLATE_TARGET,HOTPLATE_SAFE,HOTPLATE,nearHotplate} from "./wax-hotplate.mjs";
 test("hotplate requires heat and cooling before bonding or release; stock identity and geometry retained",()=>{
  const m=new ManualMachine("mill",.05),h=new WaxHotplate(m),id=m.individualId,mesh=m.previewPart().cadMesh;
@@ -132,7 +159,7 @@ test("hotplate requires heat and cooling before bonding or release; stock identi
  assert.ok(h.next());assert.equal(h.next(),false);advance("done");assert.ok(h.temperature<=HOTPLATE_SAFE);assert.equal(m.clamped,false);
  assert.ok(h.next());assert.equal(m.waxHotplate,false);assert.ok(m.waxBond);assert.ok(m.start());assert.equal(h.place(),false);m.stop();
  assert.ok(h.place());assert.equal(h.operation,"release");assert.equal(m.start(),false);assert.equal(m.releaseWax(),false);assert.ok(h.next());advance("ready");assert.ok(h.next());advance("done");assert.ok(h.next());
- assert.equal(m.waxBond,null);assert.equal(m.clamped,false);assert.equal(m.individualId,id);assert.equal(m.previewPart().cadMesh,mesh);
+ assert.equal(m.waxBond,null);assert.equal(m.clamped,false);assert.equal(m.individualId,id);assert.deepEqual(m.previewPart().cadMesh,mesh);
 });
 test("hotplate cancel returns original clamp state, and refuses unsupported stock",()=>{
  const m=new ManualMachine("mill",.05),h=new WaxHotplate(m);
