@@ -233,5 +233,6 @@ test("uniform 25 micron stock enables 0.1 mm NC tool and preserves stock seriali
  const m=new FiveAxisMachine(.025);assert.equal(m.grid.size,6);assert.equal(m.grid.n,240);near(m.grid.pitch,.025);
  m.setTool("live-mill");m.diameter=.1;m.clampStock();const c=compoundStockPoint([0,0,0],m.stockSize,physicalBAngle(m),0);applyDatum(m,{origin:[c[0],c[1],c[2]+3],center:c.slice(0,2),angle:0,b:0,c:0,individualId:m.individualId,topMeasured:true,contacts:[]});
  const p=prepareNC(m,{...base,kind:"line",axis:"x",length:1,depth:.1,step:.1});assert.ok(p.segments.length);
+ assert.throws(()=>m.exportStock(),/固定解除/);assert.ok(m.clampStock());
  const saved=m.exportStock(),restored=new FiveAxisMachine(.5);restored.clearStock();assert.ok(restored.mountStock(saved).ok);near(restored.grid.pitch,.025);
 });
