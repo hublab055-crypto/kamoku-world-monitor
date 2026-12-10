@@ -1,4 +1,4 @@
-import {compoundTablePoint,compoundStockPoint,physicalBAngle,COMPOUND_TRAVEL} from "./manual-machining.mjs?v=20261209-custom-tool";
+import {compoundTablePoint,compoundStockPoint,physicalBAngle,COMPOUND_TRAVEL} from "./manual-machining.mjs?v=20261210-micro";
 import {datumTarget} from "./machining-datum.mjs?v=20261207-probe-buttons";
 import {parseGCode,expandGCode,pocketPath} from "./machining-nc-program.mjs";
 import {sketchPaths} from "./machining-nc-sketch.mjs";
@@ -12,7 +12,7 @@ const dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
 export const NC_KINDS=Object.freeze({arc:"円・円弧",rectCenter:"中心原点矩形",rectCorner:"端点原点矩形",line:"X/Y直線",pocketRect:"矩形ポケット",pocketCircle:"円形ポケット",sketchProfile:"CAD閉輪郭・工具径補正",sketchGroove:"CAD・手描き溝",sketchRelief:"CAD・手描き浮彫り",qr:"QRコード加工"});
 export function planNC(o,diameter){
  check(o&&Object.hasOwn(NC_KINDS,o.kind),"加工形状を確認");
- const toolRadius=range(diameter,.5,40,"工具径0.5～40 mm")/2;
+ const toolRadius=range(diameter,.1,40,"工具径0.1～40 mm")/2;
  const depth=range(o.depth,.001,25,"深さ0.001～25 mm"),step=range(o.step,.001,25,"切込み0.001～25 mm"),feed=range(o.feed,1,6000,"送り1～6000 mm/min");
  const comp=o.comp??"center",path=[],nominal=[];let paths=null,nominalPaths=null;
  if(o.kind==="sketchProfile"){({paths,nominalPaths}=compensatedProfiles(sketchStrokes(o.strokes),toolRadius,o.comp??"auto"));path.push(...paths.flat());nominal.push(...nominalPaths.flat());}
@@ -105,6 +105,8 @@ function prepareCode(m,source){
  return {kind:"gcode",segments,duration:time,origin,path:path.length?path:[[0,0]],nominal,diameter:m.diameter,depths:[0],length};
 }
 export function prepareNC(m,o){
+ // Small cutters must not silently disappear into a coarse simulation grid.
+ if(m.diameter<.5){check(m.tool==="live-mill"&&m.diameter>=.1&&!m.precision&&!m.grid.local&&m.grid.pitch<=m.diameter/4+1e-9,"微細工具：工具径の1/4以下の均一素材格子が必要（解析・局所格子は未対応）");}
  if(o?.kind==="gcode")return prepareCode(m,o.source);
  if(o?.kind!=="program")return prepareContour(m,o);
  check(Array.isArray(o.operations)&&o.operations.length>=1&&o.operations.length<=32,"NC連結は1～32工程");

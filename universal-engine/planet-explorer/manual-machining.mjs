@@ -43,8 +43,8 @@ export function profileRadius(tool,radial,offset,radius){
 }
 export const PITCH=.5,N=240,SIZE=N*PITCH;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-export const STOCK_PITCHES=Object.freeze([.5,.1,.05]);
-export const STOCK_MODES=Object.freeze({"0.5":{pitch:.5},"0.1":{pitch:.1},"0.05":{pitch:.05},"local-0.1":{pitch:.1,local:true},"local-0.05":{pitch:.05,local:true},"local-0.025":{pitch:.025,local:true,cells:480},"micron":{pitch:.001,analytic:true}});
+export const STOCK_PITCHES=Object.freeze([.5,.1,.05,.025]);
+export const STOCK_MODES=Object.freeze({"0.5":{pitch:.5},"0.1":{pitch:.1},"0.05":{pitch:.05},"0.025":{pitch:.025},"local-0.1":{pitch:.1,local:true},"local-0.05":{pitch:.05,local:true},"local-0.025":{pitch:.025,local:true,cells:480},"micron":{pitch:.001,analytic:true}});
 export function stockGrid(mode=PITCH){
  const key=String(mode),spec=STOCK_MODES[key];if(!spec)throw Error("unsupported stock resolution");
  if(spec.analytic)return {...stockGrid(.5),mode:key,pitch:.001,analytic:true};
