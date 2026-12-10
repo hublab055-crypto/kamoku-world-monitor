@@ -211,3 +211,20 @@ test("escapement alternates pallet locks and advances one tooth per complete osc
  finish(m);assert.equal(m.ncResult.ok,true);assert.equal(m.running,false);
  assert.equal(canLocalAction({...m,automation:{kind:"atc"}},"zoom"),false);
  });
+
+test("micro gear adaptive tolerance keeps exact nominal radii and refines the outline",()=>{
+ const opts={module:.5,teeth:30,bore:2},coarse=involuteGear({...opts,tolerance:.02}),fine=involuteGear({...opts,tolerance:.001});
+ assert.ok(fine[0].length>coarse[0].length);
+ near(Math.max(...fine[0].map(p=>Math.hypot(...p))),8);
+ near(Math.min(...fine[0].map(p=>Math.hypot(...p))),6.875);
+ for(const line of fine){assert.deepEqual(line[0],line.at(-1));for(let i=1;i<line.length;i++)assert.ok(Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1])>1e-8);}
+ assert.throws(()=>involuteGear({...opts,tolerance:0}),/許容差/);
+ const tiny=planNC({...base,kind:"sketchProfile",strokes:involuteGear({module:.2,teeth:20,bore:1,tolerance:.001}),comp:"auto",depth:.1,step:.1},.1);
+ assert.ok(tiny.length>0);
+});
+test("micro NC refuses unresolved stock before spindle starts",()=>{
+ const m=ready();m.diameter=.1;
+ assert.throws(()=>prepareNC(m,{...base,kind:"line",axis:"x",length:1}),/均一素材格子/);
+ assert.equal(m.running,false);
+ m.diameter=.2;assert.ok(prepareNC(m,{...base,kind:"line",axis:"x",length:1}).segments.length);
+});
