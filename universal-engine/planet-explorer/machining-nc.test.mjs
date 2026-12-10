@@ -3,7 +3,7 @@ import {makeTemplate,involuteGear,TEMPLATE_NAMES} from "./machining-nc-templates
 import {qrMatrix,qrPaths,decodeQRMatrix,verifyMachinedQR} from "./machining-nc-qr.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {FiveAxisMachine,compoundStockPoint,compoundTablePoint,physicalBAngle} from "./manual-machining.mjs";
+import {ManualMachine,FiveAxisMachine,compoundStockPoint,compoundTablePoint,physicalBAngle} from "./manual-machining.mjs";
 import {applyDatum,beginZDatum,beginCurrentHeightCenter} from "./machining-datum.mjs";
 import {cubeStock100} from "./workshop-starter-stock.mjs";
 import {coordinateValue} from "./machining-coordinates.mjs?v=20261207-probe-buttons";
@@ -235,4 +235,16 @@ test("uniform 25 micron stock enables 0.1 mm NC tool and preserves stock seriali
  const p=prepareNC(m,{...base,kind:"line",axis:"x",length:1,depth:.1,step:.1});assert.ok(p.segments.length);
  assert.throws(()=>m.exportStock(),/固定解除/);assert.ok(m.clampStock());
  const saved=m.exportStock(),restored=new FiveAxisMachine(.5);restored.clearStock();assert.ok(restored.mountStock(saved).ok);near(restored.grid.pitch,.025);
+});
+
+test("surface run optimization preserves exact faces of fine stock with shared columns",()=>{
+ const m=new ManualMachine("mill",.025),g=m.grid;
+ // A stepped blind cut and a through slot, with untouched shared columns.
+ for(let y=110;y<119;y++)for(let x=98;x<105;x++)m.remove(x,y,200,g.n);
+ for(let y=120;y<126;y++)for(let x=125;x<129;x++)m.remove(x,y,0,g.n);
+ const volume=m.volume(),faces=m.faces();
+ assert.ok(faces.length>6);
+ m.columns=m.columns.map(r=>[...r]);
+ assert.deepEqual(m.faces(),faces);
+ assert.equal(m.volume(),volume);
 });
