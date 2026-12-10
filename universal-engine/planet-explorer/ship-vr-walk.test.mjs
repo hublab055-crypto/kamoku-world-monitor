@@ -24,9 +24,9 @@ test("Quest strafe is applied to the ship-local actor rather than vessel",()=>{
  assert.equal(ship.interior.z,0);
 });
 test("Ship walls block XR movement and expose the blocked diagnostic",()=>{
- // The old z=2 spawn is now inside the assembly desk and is correctly relocated.
- const ship=newShip({x:3.4,z:4});
- assert.equal(ship.interior.x,3.4);assert.equal(ship.interior.z,4);
+ // Clear starboard wall segment, beyond the workshop equipment and cargo banks.
+ const ship=newShip({x:3.4,z:4.65});
+ assert.equal(ship.interior.x,3.4);assert.equal(ship.interior.z,4.65);
  const result=applyShipVRWalk(ship,.1,{forward:0,strafe:1,turn:0});
  assert.equal(result.traveledM,0);
  assert.equal(result.blocked,true);
@@ -58,4 +58,11 @@ test("Assembly desk blocks XR movement but allows its front access and main aisl
  assert.equal(result.traveledM,0);assert.equal(result.blocked,true);
  assert.equal(ship.interior.canOccupy(0,2.15),true);
  const relocated=newShip({x:3.4,z:2});assert.equal(relocated.interior.x,0);assert.equal(relocated.interior.z,-8.2);
+});
+
+test("Wax hotplate blocks walking while its front and center aisle stay accessible",()=>{
+ const ship=newShip({x:2,z:3.75});assert.equal(ship.interior.x,2);
+ assert.equal(ship.interior.canOccupy(3.05,3.75),false);
+ assert.equal(ship.interior.canOccupy(0,3.75),true);
+ const relocated=newShip({x:3.4,z:4});assert.equal(relocated.interior.x,0);assert.equal(relocated.interior.z,-8.2);
 });
