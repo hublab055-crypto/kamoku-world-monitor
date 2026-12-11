@@ -43,8 +43,8 @@ export function profileRadius(tool,radial,offset,radius){
 }
 export const PITCH=.5,N=240,SIZE=N*PITCH;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-export const STOCK_PITCHES=Object.freeze([.5,.1,.05]);
-export const STOCK_MODES=Object.freeze({"0.5":{pitch:.5},"0.1":{pitch:.1},"0.05":{pitch:.05},"local-0.1":{pitch:.1,local:true},"local-0.05":{pitch:.05,local:true},"local-0.025":{pitch:.025,local:true,cells:480},"micron":{pitch:.001,analytic:true}});
+export const STOCK_PITCHES=Object.freeze([.5,.1,.05,.025]);
+export const STOCK_MODES=Object.freeze({"0.5":{pitch:.5},"0.1":{pitch:.1},"0.05":{pitch:.05},"0.025":{pitch:.025},"local-0.1":{pitch:.1,local:true},"local-0.05":{pitch:.05,local:true},"local-0.025":{pitch:.025,local:true,cells:480},"micron":{pitch:.001,analytic:true}});
 export function stockGrid(mode=PITCH){
  const key=String(mode),spec=STOCK_MODES[key];if(!spec)throw Error("unsupported stock resolution");
  if(spec.analytic)return {...stockGrid(.5),mode:key,pitch:.001,analytic:true};
@@ -62,7 +62,7 @@ function subtract(runs,a,b){
   if(!result)result=runs.slice(0,i);if(l<a)result.push(l,a);if(h>b)result.push(b,h);}
  return result??runs;
 }
-function difference(a,b){let out=a;for(let i=0;i<b.length&&out.length;i+=2)out=subtract(out,b[i],b[i+1]);return out;}
+function difference(a,b){if(a===b||!a.length)return EMPTY;let out=a;for(let i=0;i<b.length&&out.length;i+=2)out=subtract(out,b[i],b[i+1]);return out;}
 function length(a){let n=0;for(let i=0;i<a.length;i+=2)n+=a[i+1]-a[i];return n;}
 function interval(lo,hi,slope,offset,min,max){
  if(Math.abs(slope)<1e-10)return offset>=min&&offset<=max?[lo,hi]:null;
@@ -239,7 +239,7 @@ export class ManualMachine{
   // intervals on neighboring rows, so a planar wall need not contain tiny quads.
   for(let k=0;k<2;k++)for(const sign of [-1,1])for(let i=0;i<N;i++){
    let open=new Map();for(let j=0;j<=N;j++){
-    const r=j===N?EMPTY:k===0?difference(get(i,j),get(i+sign,j)):difference(get(j,i),get(j,i+sign));const next=new Map();
+    const r=j===N?EMPTY:k===0?difference(get(i,j),get(i+sign,j)):difference(get(j,i),get(j,i+sign));if(!r.length&&!open.size)continue;const next=new Map();
     for(let t=0;t<r.length;t+=2){const key=r[t]+":"+r[t+1];next.set(key,open.get(key)??{j,z0:r[t],z1:r[t+1]});}
     for(const [key,a] of open)if(!next.has(key)){const plane=i+(sign>0?1:0);if(k===0)emit(k,sign,plane,a.j,j,a.z0,a.z1);else emit(k,sign,plane,a.z0,a.z1,a.j,j);}
     open=next;
@@ -247,7 +247,7 @@ export class ManualMachine{
   }
   // Z-facing surfaces: group run ends by plane; compress X runs and merge Y rows.
   const planes=new Map();
-  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const a=get(x,y);for(let i=0;i<a.length;i++){const sign=i%2?1:-1,key=2*a[i]+(sign>0?1:0);let rows=planes.get(key);if(!rows){rows=new Map();planes.set(key,rows);}let spans=rows.get(y);if(!spans){spans=[];rows.set(y,spans);}if(spans.length&&spans[spans.length-1]===x)spans[spans.length-1]=x+1;else spans.push(x,x+1);}}
+  for(let y=0;y<N;y++)for(let x=0;x<N;){const a=get(x,y);let end=x+1;while(end<N&&get(end,y)===a)end++;for(let i=0;i<a.length;i++){const sign=i%2?1:-1,key=2*a[i]+(sign>0?1:0);let rows=planes.get(key);if(!rows){rows=new Map();planes.set(key,rows);}let spans=rows.get(y);if(!spans){spans=[];rows.set(y,spans);}if(spans.length&&spans[spans.length-1]===x)spans[spans.length-1]=end;else spans.push(x,end);}x=end;}
   for(const [key,rows] of planes){const sign=key%2?1:-1,plane=Math.floor(key/2);let open=new Map();for(let y=0;y<=N;y++){const r=rows.get(y)??EMPTY,next=new Map();for(let i=0;i<r.length;i+=2){const id=r[i]+":"+r[i+1];next.set(id,open.get(id)??{x0:r[i],x1:r[i+1],y});}for(const [id,a] of open)if(!next.has(id))emit(2,sign,plane,a.x0,a.x1,a.y,y);open=next;}}
   return faces;
  }

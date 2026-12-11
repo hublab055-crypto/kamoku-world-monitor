@@ -8,6 +8,13 @@ const newShip=(options={})=>({
  seated:Boolean(options.seated)
 });
 
+test("Wax hotplate blocks walking while its front and center aisle stay accessible",()=>{
+ const ship=newShip({x:2,z:3.75});assert.equal(ship.interior.x,2);
+ assert.equal(ship.interior.canOccupy(3.05,3.75),false);
+ assert.equal(ship.interior.canOccupy(0,3.75),true);
+ const relocated=newShip({x:3.4,z:4});assert.equal(relocated.interior.x,0);assert.equal(relocated.interior.z,-8.2);
+});
+
 test("Quest immersive stick moves player inside ship coordinates",()=>{
  const ship=newShip();
  const result=applyShipVRWalk(ship,0.1,{forward:1,strafe:0,turn:0});
@@ -58,11 +65,4 @@ test("Assembly desk blocks XR movement but allows its front access and main aisl
  assert.equal(result.traveledM,0);assert.equal(result.blocked,true);
  assert.equal(ship.interior.canOccupy(0,2.15),true);
  const relocated=newShip({x:3.4,z:2});assert.equal(relocated.interior.x,0);assert.equal(relocated.interior.z,-8.2);
-});
-
-test("Wax hotplate blocks walking while its front and center aisle stay accessible",()=>{
- const ship=newShip({x:2,z:3.75});assert.equal(ship.interior.x,2);
- assert.equal(ship.interior.canOccupy(3.05,3.75),false);
- assert.equal(ship.interior.canOccupy(0,3.75),true);
- const relocated=newShip({x:3.4,z:4});assert.equal(relocated.interior.x,0);assert.equal(relocated.interior.z,-8.2);
 });

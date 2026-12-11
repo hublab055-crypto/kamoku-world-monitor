@@ -146,6 +146,7 @@ test("components use face adjacency rather than diagonal or edge contact",()=>{
 });
 
 
+
 import {WaxHotplate,HOTPLATE_TARGET,HOTPLATE_SAFE,HOTPLATE,nearHotplate} from "./wax-hotplate.mjs";
 test("hotplate requires heat and cooling before bonding or release; stock identity and geometry retained",()=>{
  const m=new ManualMachine("mill",.05),h=new WaxHotplate(m),id=m.individualId,mesh=m.previewPart().cadMesh;
