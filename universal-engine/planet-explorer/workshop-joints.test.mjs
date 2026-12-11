@@ -155,3 +155,21 @@ test("motor speed is measured at selected physical gear and propagates in both d
  assert.ok(b.stepMotor(2,-60,.25).ok);b.parts.slice(0,3).forEach(p=>closeAngle(p.rotation,0));
  assert.ok(b.stepMotor(3,120,.25).ok);closeAngle(b.parts[2].rotation,Math.PI);closeAngle(b.parts[1].rotation,-Math.PI/4);
 });
+
+test("fixed envelope faces support multiple parts, locking and snapshot restore",()=>{
+ const b=new ShipModelingBench(undefined,ASSEMBLY_BENCH);
+ for(const x of [0,.2,-.2])assert.ok(b.add({shape:"cube",width:.04,depth:.04,height:.04,x,y:.1,z:0,rotation:0}).ok);
+ assert.ok(b.fixFaces(1,2,"y",0).ok);assert.ok(Math.abs(b.parts[1].y-.14)<1e-12);
+ assert.ok(b.fixFaces(1,3,"-x",1).ok);assert.ok(Math.abs(b.parts[2].x+.041)<1e-12);
+ assert.equal(b.fixFaces(2,1,"x",0).ok,false);assert.equal(b.driveJoint(2,1).ok,false);
+ b.select(2);assert.equal(b.update({x:.3}).ok,false);
+ const saved=b.snapshot(),restored=new ShipModelingBench(saved,ASSEMBLY_BENCH);
+ assert.equal(restored.joints.length,2);assert.deepEqual(restored.snapshot(),saved);
+ assert.ok(restored.releaseJoint(2).ok);restored.select(2);assert.ok(restored.update({x:.2}).ok);
+ assert.equal(restored.joints.length,1);
+});
+test("fixed faces reject third-part overlap and out-of-bench position without mutation",()=>{
+ const b=new ShipModelingBench(undefined,ASSEMBLY_BENCH);
+ for(const [x,y] of [[0,0],[.2,0],[0,.04]])assert.ok(b.add({shape:"cube",width:.04,depth:.04,height:.04,x,y,z:0,rotation:0}).ok);
+ const before=b.snapshot();assert.equal(b.fixFaces(1,2,"y",0).ok,false);assert.equal(b.fixFaces(1,2,"-y",0).ok,false);assert.deepEqual(b.snapshot(),before);
+});
