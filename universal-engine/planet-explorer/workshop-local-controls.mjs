@@ -1,10 +1,10 @@
 import {encodeStock} from "./workshop-parts.mjs?v=20261205-fasteners";
-import {toolsFor,isTurning,isLive,ManualMachine,FiveAxisMachine,FIVE_AXIS_HOLDERS,canMachineAxis} from "./manual-machining.mjs?v=20261208-nc-v2";
+import {toolsFor,isTurning,isLive,ManualMachine,FiveAxisMachine,FIVE_AXIS_HOLDERS,canMachineAxis} from "./manual-machining.mjs?v=20261213-cell";
 export const LOCAL_BUTTONS=Object.freeze(["clamp","unclamp","start","stop","tool","angle","load","store","inv-next","mount","preview","zoom"]);
 export function nextItem(items,id){if(!items.length)return null;const index=items.findIndex(i=>i.id===id);return items[(index+1)%items.length];}
 export function selectedItem(items,id){return items.find(i=>i.id===id)??null;}
 export function canLocalDial(m,axis){return canMachineAxis(m,axis);}
-export function canLocalAction(m,id,item){if(id==="nc-stop")return m?.automation?.kind==="nc";if(id==="zoom"&&m?.automation?.kind==="nc")return !m.inspectionGrip&&!m.pendingHolder&&(m.count()>0||!!m.zoomWorkpiece);if(!m||m.waxHotplate||m.inspectionGrip||m.automation||m.pendingHolder)return false;if(m.cRunning&&!["c-stop","mill-start","mill-stop","zoom"].includes(id))return false;switch(id){
+export function canLocalAction(m,id,item){if(id==="nc-stop")return m?.automation?.kind==="nc";if(id==="zoom"&&m?.automation?.kind==="nc")return !m.inspectionGrip&&!m.pendingHolder&&(m.count()>0||!!m.zoomWorkpiece);if(!m||m.manualGripper||m.waxHotplate||m.inspectionGrip||m.automation||m.pendingHolder)return false;if(m.cRunning&&!["c-stop","mill-start","mill-stop","zoom"].includes(id))return false;switch(id){
  case "nc-menu":return !!m.fiveAxisMode&&m.tool==="live-mill"&&!m.running&&!m.cRunning&&!m.precision;
  case "probe-menu":case "probe-center":case "probe-z":case "probe-parallel":return !!m.fiveAxisMode&&m.tool==="probe"&&!m.running&&!m.cRunning&&m.clamped&&m.count()>0&&m.bAngle===0&&!m.precision;
  case "clamp":return !m.running&&!m.clamped&&m.count()>0;
@@ -46,8 +46,8 @@ export function exchangeMountedWorkpiece(m,item,inventory,persist){
   if(!inventory.remove(item.id))throw Error("収納品が見つかりません");
   const returned=old?inventory.add(old,m.workpieceName||"取り外したワーク"):null;
   persist();
-  const revision=m.revision+1,keep=m.fiveAxisMode?{tool:m.tool,holder:m.holder,latheTool:m.latheTool,millTool:m.millTool,rpm:m.rpm,cRPM:m.cRPM,diameter:m.diameter,angle:m.angle,profileSize:m.profileSize,position:[...m.position],vrFeed:m.vrFeed}:{};
-  if(staged.precision&&keep.tool!=="turn"){keep.tool="turn";keep.holder=FIVE_AXIS_HOLDERS[0];keep.rpm=180;}
+  const revision=m.revision+1,keep=m.fiveAxisMode?{tool:m.tool,holder:m.holder,latheTool:m.latheTool,millTool:m.millTool,rpm:m.rpm,cRPM:m.cRPM,diameter:m.diameter,angle:m.angle,profileSize:m.profileSize,position:[...m.position],vrFeed:m.vrFeed,chain:m.chain,chainRack:m.chainRack,chainIndex:m.chainIndex}:{};
+  if(staged.precision&&keep.tool!=="turn"){keep.tool="turn";keep.holder=FIVE_AXIS_HOLDERS[0];keep.rpm=180;delete keep.chain;delete keep.chainIndex;}
   Object.assign(m,staged,keep,{toolPostAttached:m.toolPostAttached,revision,preview:null,cachedRevision:-1,gauge:null,inspectionGrip:null,zoomWorkpiece:false});
   if(m.fiveAxisMode)m.millPosition=m.position;
   return {ok:true,returned};

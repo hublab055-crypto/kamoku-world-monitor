@@ -1,3 +1,4 @@
+import {WORKPIECE_SHELF,shelfSlot,chainTravel,GRIPPER} from "./workshop-cell.mjs";
 import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261208-nc-v2";
 import {HOTPLATE,hotplateButton,HOTPLATE_TARGET} from "./wax-hotplate.mjs";
 import {GAUGES,rackPoint} from "./machining-metrology.mjs?v=20261206-shared-atc";
@@ -70,7 +71,7 @@ import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT
 import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20261128-vr-flight-controls";
 import {windshieldTelemetry,windshieldBodyId,compassLabel,pitchLadderOffset} from "./ship-windshield-hud.mjs?v=20261116-pitch-ladder";
 import {starshipDescentHeight} from "./surface-starship-landing.mjs?v=2";
-import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261117-crew-life";
+import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261213-cell";
 import {shipCameraPose} from "./ship-view-controls.mjs?v=20261107-wide-fov";
 import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261112-warp";
 import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261117-mining";
@@ -1963,7 +1964,7 @@ export class ExplorerRenderer{
     const phase=spindleState(anim.get(kind),machine,now);anim.set(kind,phase);if(machine)machine.visualStockPhase=phase.stock;
     draw("cube",x,0,z,width,.78,depth,body);draw("cube",x,.78,z,width,.10,depth,metal);
     if(kind==="lathe"){
-     const [sx,sy,sz]=pose.stock,live=isLive(machine?.tool),auto=machine?.automation,u=auto?auto.elapsed/auto.duration:0,atc=auto?.kind==="atc",work=auto?.kind==="work",exchange=work&&auto.style==="spindle"?auto.pose:null,chain=!!machine?.chainRack,moving=atc&&u>=.4;
+     const [sx,sy,sz]=pose.stock,live=isLive(machine?.tool),auto=machine?.automation,u=auto?auto.elapsed/auto.duration:0,atc=auto?.kind==="atc",work=auto?.kind==="work",exchange=work&&auto.style==="spindle"?auto.pose:null,chain=!!machine?.chainRack,armMounted=!!(machine?.manualGripper||exchange?.gripper),moving=atc&&u>=.4;
      draw("cube",x,.88,z,1.20,.045,1.34,dark);
      draw("cube",sx,.925,sz,.72,.055,1.04,metal);
      for(const dx of [-.25,0,.25])draw("cube",sx+dx,.981,sz,.008,.005,.95,dark);
@@ -1985,22 +1986,24 @@ export class ExplorerRenderer{
      if(machine?.runoutGauge){const g=machine.runoutGauge,rad=(g.reading??machine.stockSize/2)*.001,ax=g.axial*.001,baseRad=(machine.stockSize/2+95)*.001,stemEnd=baseRad-.028,stemLength=Math.max(.005,stemEnd-rad);solid("cube",tiltPoint(baseRad,0,ax),[.045,.06,.045],dark,tilt,true);solid("cylinder",tiltPoint(baseRad-.025,0,ax),[.048,.024,.048],metal,tilt,true);solid("cube",tiltPoint(rad+stemLength/2,0,ax),[stemLength,.006,.006],metal,tilt,true);if(g.reading!==null)solid("sphere",tiltPoint(rad,0,ax),[.006,.006,.006],gold,tilt,true);}
      {
       const [tx,ty,tz]=pose.millTip??[ox,oy+.065,oz],tool=machine?.fiveAxisMode?machine.tool:machine?.millTool??"live-mill",len=machine?.fiveAxisMode?.08:isTurning(tool)?.05:tool==="live-face"?.003:tool==="live-drill"?.06:.025,d=(machine?.diameter??20)*.001,r=rotateY(live?phase.tool:0);
-      if(!moving&&!exchange?.gripper){if(tool==="probe"){solid("cylinder",[tx,ty+.043,tz],[.008,.074,.008],metal,I,true);solid("sphere",[tx,ty+.0025,tz],[.005,.005,.005],[.95,.28,.35],I,true);}else if(tool==="bore"){solid("cylinder",[tx,ty+.04,tz],[.012,.08,.012],metal,I,true);solid("cube",[tx,ty+.004,tz],[.016,.008,.009],gold,I,true);}else if((machine?.fiveAxisMode||machine?.toolPostAttached===false)&&isTurning(machine.tool)){solid("cube",[tx,ty+len/2,tz],[.024,len,.033],dark,I,true);solid("cube",[tx,ty,tz],[.014,.014,.019],gold,I,true);}else{solid("cylinder",[tx,ty+len/2,tz],[d,len,d],metal,r,true);solid("cube",[tx,ty+len/2,tz],[d*.20,len,d*.9],dark,r,true);}
+      if(!moving&&!armMounted){if(tool==="probe"){solid("cylinder",[tx,ty+.043,tz],[.008,.074,.008],metal,I,true);solid("sphere",[tx,ty+.0025,tz],[.005,.005,.005],[.95,.28,.35],I,true);}else if(tool==="bore"){solid("cylinder",[tx,ty+.04,tz],[.012,.08,.012],metal,I,true);solid("cube",[tx,ty+.004,tz],[.016,.008,.009],gold,I,true);}else if((machine?.fiveAxisMode||machine?.toolPostAttached===false)&&isTurning(machine.tool)){solid("cube",[tx,ty+len/2,tz],[.024,len,.033],dark,I,true);solid("cube",[tx,ty,tz],[.014,.014,.019],gold,I,true);}else{solid("cylinder",[tx,ty+len/2,tz],[d,len,d],metal,r,true);solid("cube",[tx,ty+len/2,tz],[d*.20,len,d*.9],dark,r,true);}
       if(machine?.fiveAxisMode){const hy=ty+len+.023;solid("cylinder",[tx,hy,tz],[.064,.046,.064],metal,r,true);solid("cylinder",[tx,hy+.017,tz],[.082,.012,.082],dark,r,true);for(const sign of [-1,1]){const a=live?phase.tool:0;solid("cube",[tx+sign*.037*Math.cos(a),hy+.017,tz-sign*.037*Math.sin(a)],[.017,.014,.019],gold,r,true);}}
       }solid("cylinder",[tx,ty+len+.07,tz],[.062,.14,.062],metal,I,true);
       draw("cube",tx,ty+len+.14,tz,.20,.14,.20,body);
      }
      if(machine?.fiveAxisMode){
-      const rackX=chain?x+.15:x+.43,rackZ=chain?z:z-.46,nSlots=FIVE_AXIS_HOLDERS.length,chainShift=atc&&auto.style==="chain"?auto.chainFrom+(((auto.chainTo-auto.chainFrom+nSlots*1.5)%nSlots)-nSlots/2)*Math.max(0,Math.min(1,(u-.2)/.2)):machine.chainIndex??0,slot=h=>{const i=FIVE_AXIS_HOLDERS.indexOf(h),a=Math.PI+2*Math.PI*(i-chainShift)/nSlots;return chain?[rackX+.16*Math.cos(a),1.64,rackZ+.24*Math.sin(a)]:[rackX,1.48,rackZ+(i-(nSlots-1)/2)*.085];},lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*Math.max(0,Math.min(1,t)));
+      const rackX=chain?x+.15:x+.43,rackZ=chain?z:z-.46,pockets=machine.chain?.pockets??FIVE_AXIS_HOLDERS.map(h=>h.tool),nSlots=pockets.length,chainShift=atc&&auto.style==="chain"?auto.chainFrom+chainTravel(auto.chainFrom,auto.chainTo,nSlots)*Math.max(0,Math.min(1,(u-.2)/.2)):machine.chain?.index??0,slotIndex=i=>{const a=Math.PI+2*Math.PI*(i-chainShift)/nSlots;return [rackX+.16*Math.cos(a),1.64,rackZ+.24*Math.sin(a)];},slot=h=>chain?slotIndex(Math.max(0,pockets.indexOf(h.tool))):[rackX,1.48,rackZ+(FIVE_AXIS_HOLDERS.indexOf(h)-(FIVE_AXIS_HOLDERS.length-1)/2)*.085],lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*Math.max(0,Math.min(1,t)));
       const holderDraw=(h,p)=>{solid("cylinder",p,[.064,.046,.064],metal,I,true);solid("cylinder",[p[0],p[1]+.017,p[2]],[.082,.012,.082],dark,I,true);solid("cube",[p[0]+.035,p[1]+.017,p[2]],[.012,.014,.017],gold,I,true);solid(h.rotary||h.tool==="probe"||h.tool==="bore"?"cylinder":"cube",[p[0],p[1]-.063,p[2]],[h.tool==="probe"?.008:.018,.08,h.tool==="probe"?.008:.018],h.rotary||h.tool==="probe"||h.tool==="bore"?metal:gold,I,true);if(h.tool==="probe")solid("sphere",[p[0],p[1]-.100,p[2]],[.005,.005,.005],[.95,.28,.35],I,true);};
       const link=(a,b,w,color)=>{const d=b.map((v,i)=>v-a[i]),l=Math.hypot(...d);if(l<.00001)return;const yaw=Math.atan2(d[0],d[2]),pitch=Math.atan2(Math.hypot(d[0],d[2]),d[1]);solid("cube",lerp(a,b,.5),[w,l,w],color,mul(rotateY(yaw),rotX(pitch)),true);};
       const grip=(p,closed)=>{solid("cube",[p[0],p[1]+.022,p[2]],[.065,.03,.065],gold,I,true);for(const sign of [-1,1])solid("cube",[p[0]+sign*(closed ? .041 : .065),p[1]-.004,p[2]],[.018,.045,.027],metal,I,true);};
+      const drawFour=(p,closed,q)=>{const wx=(q?.depth??.12)/2+(closed?.006:.026),wz=(q?.height??.12)/2+(closed?.006:.026);solid("cylinder",[p[0],p[1]+.047,p[2]],[.072,.055,.072],metal,I,true);solid("cube",[p[0],p[1]+.014,p[2]],[Math.max(.07,2*wx+.018),.018,Math.max(.07,2*wz+.018)],gold,I,true);for(const sign of [-1,1]){solid("cube",[p[0]+sign*wx,p[1]-.009,p[2]],[.012,.042,.018],metal,I,true);solid("cube",[p[0],p[1]-.009,p[2]+sign*wz],[.018,.042,.012],metal,I,true);}};
       if(chain){for(let i=0;i<32;i++){const a=i*Math.PI/16,b=(i+1)*Math.PI/16;link([rackX+.16*Math.cos(a),1.70,rackZ+.24*Math.sin(a)],[rackX+.16*Math.cos(b),1.70,rackZ+.24*Math.sin(b)],.024,dark);}}else draw("cube",rackX,1.34,rackZ,.18,.07,FIVE_AXIS_HOLDERS.length*.085+.03,dark);
-      for(const h of FIVE_AXIS_HOLDERS){const p=slot(h);if(h.id===machine.holder?.id&&!exchange?.gripper||moving&&h.id===auto.to.id){solid("cylinder",[p[0],1.47,p[2]],[.057,.012,.057],dark,I,true);continue;}holderDraw(h,p);}
+      if(chain){for(let i=0;i<nSlots;i++){const p=slotIndex(i),tool=pockets[i];solid("cylinder",[p[0],p[1]+.043,p[2]],[.066,.015,.066],dark,I,true);if(!tool||moving&&i===auto.chainTo)continue;if(tool===GRIPPER)drawFour([p[0],p[1]-.105,p[2]],false,{depth:.065,height:.065});else{const h=FIVE_AXIS_HOLDERS.find(h=>h.tool===tool);if(h)holderDraw(h,p);}}}else{for(const h of FIVE_AXIS_HOLDERS){const p=slot(h);if(h.id===machine.holder?.id&&!armMounted||moving&&h.id===auto.to.id)continue;holderDraw(h,p);}if(!armMounted)drawFour([rackX-.1,1.48,rackZ-.33],false,{depth:.065,height:.065});}
+      if(machine.manualGripper)drawFour(pose.millTip,machine.gripperClosed,machine.preview);
       const idle=[x+.35,1.65,z-.64];
       if(atc&&auto.style==="chain"){
-       const tip=pose.millTip,sp=[tip[0],tip[1]+.104,tip[2]],oldSlot=slot(auto.from),nextSlot=slot(auto.to);
-       if(moving){const t=(u-.4)/.25,v=(u-.65)/.21;holderDraw(auto.from,lerp(sp,oldSlot,t));holderDraw(auto.to,lerp(nextSlot,sp,v));}
+       const tip=pose.millTip,sp=[tip[0],tip[1]+.104,tip[2]],oldSlot=slotIndex(auto.chainTo),nextSlot=oldSlot;
+       if(moving){const t=Math.max(0,Math.min(1,(u-.4)/.46)),v=t,side=.055*Math.sin(Math.PI*t),p=lerp(sp,oldSlot,t),q=lerp(nextSlot,sp,v);p[2]+=side;q[2]-=side;const pivot=[(p[0]+q[0])/2,Math.max(p[1],q[1])+.04,(p[2]+q[2])/2];link([rackX,1.78,rackZ],pivot,.03,body);link(pivot,p,.025,gold);link(pivot,q,.025,gold);grip(p,t<.95);grip(q,t<.95);holderDraw(auto.from,p);holderDraw(auto.to,q);}
       }else if(atc){
        const tip=pose.millTip,oldLen=.08,sp=[tip[0],tip[1]+oldLen+.024,tip[2]],rp=slot(auto.to),mid=lerp(sp,rp,.5),t=Math.max(0,Math.min(1,(u-.46)/.22)),a=Math.PI*t,dx=sp[0]-mid[0],dz=sp[2]-mid[2],dy=sp[1]-mid[1];
        let p=[mid[0]+dx*Math.cos(a)+dz*Math.sin(a),mid[1]+dy*Math.cos(a)-.07*Math.sin(a),mid[2]+dz*Math.cos(a)-dx*Math.sin(a)],q=[2*mid[0]-p[0],2*mid[1]-p[1],2*mid[2]-p[2]];
@@ -2008,13 +2011,14 @@ export class ExplorerRenderer{
        const pivot=[(p[0]+q[0])/2,Math.max(p[1],q[1])+.055,(p[2]+q[2])/2];link([rackX,1.78,rackZ],pivot,.045,body);link(pivot,p,.032,metal);link(pivot,q,.032,metal);grip(p,u>=.4&&u<.86);grip(q,u>=.4&&u<.86);
        if(moving){holderDraw(auto.from,p);holderDraw(auto.to,q);}
       }else if(!chain){link([rackX,1.78,rackZ],idle,.042,body);grip(idle,false);}
+      if(!exchange){for(const dy of [-140,140])draw("cube",pose.stock[0]+dy*.001,.982,pose.stock[2]+(97.5+machine.stockSize/2)*.001,.135,.025,.135,dark);}
       if(auto?.kind==="probe"){const completed=auto.operation==="z"?Math.floor(auto.elapsed/.32)>=2?1:0:Math.max(0,Math.floor((auto.elapsed/.32-2)/5));const contacts=Array.isArray(auto.result?.contacts)?auto.result.contacts:[];for(const q of contacts.slice(0,completed).filter(q=>Array.isArray(q?.point)&&q.point.length===3&&q.point.every(Number.isFinite))){const pt=[pose.stock[0]+q.point[1]*.001,pose.stock[1]+q.point[2]*.001,pose.stock[2]+q.point[0]*.001];solid("sphere",pt,[.008,.008,.008],[.25,.95,.85],I,true);}}if(exchange){
        const world=p=>p.map((v,i)=>pose.origin[i]+v*.001),rotation=mul(rotX(-Math.PI/2),rotateY(-Math.PI/2)),put=(q,c)=>{if(q&&c){const pt=world(c);machineParts.push({q,point:pt.map((v,i)=>v-rotation[4+i]*q.height/2),rotation});}};
        const nest=(q,c)=>{const pt=world(c);draw("cube",pt[0],pose.origin[1]-.101,pt[2],.135,.025,.135,dark);};nest(auto.incoming,exchange.inNest);nest(auto.old,exchange.outNest);
        if(exchange.oldOwner!=="chuck")put(auto.old,exchange.oldCenter);put(auto.incoming,exchange.newCenter);
        const q=exchange.oldOwner==="chuck"||exchange.oldOwner==="gripper"?auto.old:auto.incoming;
-       const drawFour=(p,closed,q)=>{const wx=(q?.depth??.12)/2+(closed?.006:.026),wz=(q?.height??.12)/2+(closed?.006:.026);solid("cylinder",[p[0],p[1]+.047,p[2]],[.072,.055,.072],metal,I,true);solid("cube",[p[0],p[1]+.014,p[2]],[Math.max(.07,2*wx+.018),.018,Math.max(.07,2*wz+.018)],gold,I,true);for(const sign of [-1,1]){solid("cube",[p[0]+sign*wx,p[1]-.009,p[2]],[.012,.042,.018],metal,I,true);solid("cube",[p[0],p[1]-.009,p[2]+sign*wz],[.018,.042,.012],metal,I,true);}};
-       if(exchange.gripper)drawFour(pose.millTip,exchange.closed,q);else drawFour([rackX+.16,1.52,rackZ],false,q);
+
+       if(exchange.gripper)drawFour(pose.millTip,exchange.closed,q);
       }else if(work){const home=[x+.48,1.05,z+.58],table=stockPoint(kind,pose,[0,0,0],0),tray=[x+.40,1.10,z+.66],out=[x+.40,1.10,z+.86],lift=p=>[p[0],p[1]+.19,p[2]],route=(a,b,t)=>t<.25?lerp(a,lift(a),t*4):t<.75?lerp(lift(a),lift(b),(t-.25)*2):lerp(lift(b),b,(t-.75)*4);let hand;
        if(u<.35)hand=lerp(home,table,(u-.2)/.15);else if(u<.52&&auto.hasOld)hand=route(table,out,(u-.35)/.17);else if(u<.63)hand=auto.hasOld?lerp(out,tray,(u-.52)/.11):lerp(table,tray,(u-.35)/.28);else if(u<.9)hand=route(tray,table,(u-.63)/.27);else hand=lerp(table,home,(u-.9)/.1);
        const elbow=[home[0]-.10,Math.max(1.49,hand[1]+.12), (home[2]+hand[2])/2],shoulder=[home[0],1.28,home[2]];solid("cylinder",home,[.18,.13,.18],dark,I,true);link(home,shoulder,.09,body);link(shoulder,elbow,.065,gold);link(elbow,hand,.055,gold);solid("sphere",elbow,[.085,.085,.085],metal,I,true);grip(hand,u>=.35&&u<.52||u>=.63&&u<.90);
@@ -2096,6 +2100,7 @@ export class ExplorerRenderer{
     else if(chips.get(kind)?.id!==event.id){const point=kind==="lathe"&&isTurning(machine.tool)?pose.tip:stockPoint(kind,pose,event.point,phase.stock);chips.set(kind,{id:event.id,event,point,at:now});}
     const batch=chips.get(kind);if(batch)for(const c of chipParticles(batch.event,batch.point,(now-batch.at)*.001))solid("cube",[c.x,c.y,c.z],[c.size,c.size*.6,c.size*2.8],c.color,rz(c.angle),true);
    }
+   const shelf=WORKPIECE_SHELF;for(const dx of [-shelf.width/2,shelf.width/2])for(const dz of [-shelf.depth/2,shelf.depth/2])draw("cube",shelf.x+dx,0,shelf.z+dz,.04,1.54,.04,[.34,.43,.46]);for(const y of shelf.levels)draw("cube",shelf.x,y,shelf.z,shelf.width,.035,shelf.depth,[.45,.52,.55]);for(const [i,q] of (m?.shelfParts??[]).entries())if(q)machineParts.push({q,point:shelfSlot(i),rotation:I});
    const activeBench=assembly?.showDatums?assembly:m,labelBench=activeBench?.station??b,j=activeBench?.jointFor?.(activeBench.selected),oldLabel=this.assemblyJointLabel;if(j&&activeBench.showDatums){const a=activeBench.parts.find(p=>p.id===j.a),lines=j.type==="fixed"?[j.feature==="bore"?"BORE FIXED":"FACE FIXED",j.axis.toUpperCase(),"GAP "+j.gapMM.toFixed(3)+" MM"]:j.type==="gear"?["GEAR "+j.teethA+":"+j.teethB,"R "+j.ratio.toFixed(3)]:["HOLE "+j.hole.diameter.toFixed(3),"SHAFT "+j.shaft.diameter.toFixed(3),"GAP "+j.fit.clearance.toFixed(3),"DEPTH "+(j.type==="screw"?screwDepth(j,j.value):j.type==="slider"?j.value:j.depth).toFixed(3)],key=lines.join("|");if(oldLabel?.key!==key){oldLabel?.mesh.destroy();const label=builder();lines.forEach((line,i)=>holoLetters(label,line,0,.054-i*.025,.006,{size:.0037,color:[.68,.95,1]}));this.assemblyJointLabel={key,mesh:new Mesh(this.gl,label)};}if(a){const p=[labelBench.x-.23,labelBench.top+.32,labelBench.z+a.z+.16];this.drawMesh(this.assemblyJointLabel.mesh,mul(vp,mul(translate(...p),rotateY(-Math.PI/2))),[1,1,1],1,1);}}else if(oldLabel){oldLabel.mesh.destroy();this.assemblyJointLabel=null;}
    const active=new Set([...parts,...assemblyParts].filter(p=>p.cadMesh).map(p=>p.cadMesh).concat(machineParts.map(p=>p.q.cadMesh)));
    for(const {q,point,rotation,factor=1} of machineParts){
@@ -2301,7 +2306,7 @@ export class ExplorerRenderer{
     multiply4(perspective(camera.fovDeg*DEG,asp,.12,42000),
      lookAt(camera.eye,camera.target));
    const workshopControls=!chase&&!remote&&!v.seated&&!crewCamera?visibleWorkshopControls(xr?.mode==="vr"?[person.x,1.62,person.z]:camera.eye,p=>projectScreen(vp,p),k=>nearMachine(person,k)):[];
-   this.shipModelingControl?.()?.updateHUD?.(xr?.mode==="vr"?[]:workshopControls);
+   this.shipModelingControl?.()?.updateHUD?.(xr?.mode==="vr"?[]:workshopControls);this.shipModelingControl?.()?.updateSpatial?.(!chase&&!remote&&!v.seated&&!crewCamera&&xr?.mode!=="vr"?p=>projectScreen(vp,p):null);
    this.pickVP=null;this.orbitVP=null;this.actorMarker=null;
    // Inertial sky moves in the opposite direction to the ship's manual
    // yaw/pitch. This same frame is used by the contact-marker overlay.
