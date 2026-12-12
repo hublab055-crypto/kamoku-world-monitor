@@ -1,3 +1,4 @@
+import {spindleExchangePlan,exchangeSample} from "./spindle-work-exchange.mjs";
 import {radialContact,recordRunout,runoutSummary} from "./machining-runout.mjs";
 import {normalizeCustomTool} from "./machining-custom-tool.mjs";
 import {threadSpec,recordCenteredTap,threadFitsStock} from "./workshop-threads.mjs?v=20261205-fasteners";
@@ -274,10 +275,28 @@ export class FiveAxisMachine extends ManualMachine{
  selectHolder(tool){const holder=FIVE_AXIS_HOLDERS.find(h=>h.tool===tool);if(!holder||this.runoutGauge||this.automation||this.cRunning||this.running||this.inspectionGrip||this.precision&&tool!=="turn")return false;this.pendingHolder=holder;return true;}
  executeATC(){if(this.automation||this.cRunning||!this.pendingHolder||this.running||this.inspectionGrip)return false;const target=this.pendingHolder.tool;this.position=[this.position[0],this.position[1],300];this.millPosition=this.position;return this.setTool(target);}
  // Tool selection in the UI starts this frame-driven cycle; legacy executeATC is retained for direct tests.
- beginATC(tool){if(!this.selectHolder(tool))return false;if(this.holder.tool===tool){this.pendingHolder=null;return true;}this.automation={kind:"atc",elapsed:0,duration:5.4,from:this.holder,to:this.pendingHolder,z:this.position[2]};this.atcPhase="retract";return true;}
+ beginATC(tool){if(!this.selectHolder(tool))return false;if(this.holder.tool===tool){this.pendingHolder=null;return true;}this.automation={kind:"atc",elapsed:0,duration:this.chainRack?2.4:5.4,style:this.chainRack?"chain":"legacy",chainFrom:this.chainIndex??0,chainTo:FIVE_AXIS_HOLDERS.indexOf(this.pendingHolder),from:this.holder,to:this.pendingHolder,z:this.position[2]};this.atcPhase="retract";return true;}
  beginWorkExchange(item,finish,incoming){if(this.runoutGauge||this.automation||this.pendingHolder||this.running||this.cRunning||this.inspectionGrip||!item||typeof finish!=="function")return false;this.automation={kind:"work",elapsed:0,duration:7.2,z:this.position[2],b:this.bAngle,c:this.cAngle,hasOld:!!this.count(),incoming,finish};return true;}
- advanceAutomation(dt){const a=this.automation;if(!a||!Number.isFinite(dt)||dt<=0)return null;if(a.kind==="nc")return a.advance(dt);a.elapsed=Math.min(a.duration,a.elapsed+Math.min(dt,.1));if(a.kind==="probe"){const i=Math.min(a.points.length-2,Math.floor(a.elapsed/.32)),t=Math.min(1,a.elapsed/.32-i);this.position=a.points[i].map((v,j)=>v+(a.points[i+1][j]-v)*t);this.millPosition=this.position;if(a.elapsed>=a.duration){this.automation=null;try{a.finish();return {kind:"probe",ok:true};}catch(e){return {kind:"probe",ok:false,message:e.message};}}return null;}const u=a.elapsed/a.duration,ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};this.position[2]=a.z+(300-a.z)*ease(u/.20);this.millPosition=this.position;
-  if(a.kind==="atc"){this.atcPhase=u<.2?"retract":u<.4?"grip":u<.68?"swap":u<.86?"insert":"return";if(u>=1){this.automation=null;return {kind:"atc",ok:this.executeATC()};}}
+ beginSpindleExchange(item,finish,incoming,newSize){
+  if(this.precision||item?.stock?.mode==="micron"||this.runoutGauge||this.automation||this.pendingHolder||this.running||this.cRunning||this.inspectionGrip||!item||typeof finish!=="function")return false;
+  const old=this.count()?this.previewPart():null;
+  const plan=spindleExchangePlan({position:this.position,b:this.bAngle,c:this.cAngle,old,incoming,oldSize:this.stockSize,newSize,offset:this.stockOffset});
+  this.preview=old;this.cachedRevision=this.revision;
+  this.chainRack=true;
+  this.automation={kind:"work",style:"spindle",elapsed:0,duration:plan.duration,plan,old,incoming,hasOld:!!old,finish,original:{position:[...this.position],b:this.bAngle,c:this.cAngle}};
+  this.automation.pose=exchangeSample(plan,0);return true;
+ }
+ advanceAutomation(dt){const a=this.automation;if(!a||!Number.isFinite(dt)||dt<=0)return null;if(a.kind==="nc")return a.advance(dt);
+ if(a.kind==="work"&&a.style==="spindle"){
+  a.elapsed=Math.min(a.duration,a.elapsed+Math.min(dt,.1));const q=a.pose=exchangeSample(a.plan,a.elapsed);
+  this.position=q.position;this.millPosition=this.position;this.bAngle=q.b;this.cAngle=q.c;this.visualStockPhase=q.c*Math.PI/180;
+  if(a.elapsed<a.duration)return null;
+  this.automation=null;let ok=false,message;try{ok=!!a.finish();}catch(e){message=e.message;}
+  if(!ok){this.position=a.original.position;this.millPosition=this.position;this.bAngle=a.original.b;this.cAngle=a.original.c;}
+  return {kind:"work",style:"spindle",ok,message};
+ }
+ a.elapsed=Math.min(a.duration,a.elapsed+Math.min(dt,.1));if(a.kind==="probe"){const i=Math.min(a.points.length-2,Math.floor(a.elapsed/.32)),t=Math.min(1,a.elapsed/.32-i);this.position=a.points[i].map((v,j)=>v+(a.points[i+1][j]-v)*t);this.millPosition=this.position;if(a.elapsed>=a.duration){this.automation=null;try{a.finish();return {kind:"probe",ok:true};}catch(e){return {kind:"probe",ok:false,message:e.message};}}return null;}const u=a.elapsed/a.duration,ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};this.position[2]=a.z+(300-a.z)*ease(u/.20);this.millPosition=this.position;
+  if(a.kind==="atc"){this.atcPhase=u<.2?"retract":u<.4?"grip":u<.68?"swap":u<.86?"insert":"return";if(u>=1){this.automation=null;const ok=this.executeATC();if(ok&&a.style==="chain")this.chainIndex=a.chainTo;return {kind:"atc",ok};}}
   else {this.bAngle=a.b*(1-ease((u-.2)/.15));this.cAngle=normalizeC(a.c*(1-ease((u-.2)/.15)));this.visualStockPhase=this.cAngle*Math.PI/180;if(u>=1){this.automation=null;return {kind:"work",ok:!!a.finish()};}}
   return null;
  }
