@@ -70,5 +70,5 @@ export function installAssemblyDrag(container,{getModel,enabled,save,refresh,rep
   }catch(err){m.parts=before.parts;m.joints=before.joints;m.selected=sel;m.next=next;report(err.message);}refresh();
  });
  for(const ev of ["pointerdown","pointermove","pointerup","touchstart","touchmove","touchend","wheel"])section.addEventListener(ev,e=>e.stopPropagation());
- return {draw};
+ return {draw,section};
 }
