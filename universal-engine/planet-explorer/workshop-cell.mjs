@@ -21,5 +21,5 @@ export function reverseStockRows(columns,n,kind){
  }
  return out;
 }
-export const WORKPIECE_SHELF=Object.freeze({x:-3.05,z:1.45,width:.68,depth:1.55,levels:[.47,.92,1.37]});
+export const WORKPIECE_SHELF=Object.freeze({x:-3.05,z:-3.05,width:.68,depth:1.55,levels:[.47,.92,1.37]});
 export function shelfSlot(index){const s=WORKPIECE_SHELF;return [s.x,s.levels[Math.floor(index/5)%3]+.035,s.z+(index%5-2)*.27];}
