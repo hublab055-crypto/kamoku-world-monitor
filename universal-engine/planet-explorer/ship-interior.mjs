@@ -22,7 +22,9 @@ export const SHIP_STATIONS=Object.freeze([
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261202-assembly";
 import {MACHINES} from "./manual-machining.mjs";
 import {HOTPLATE} from "./wax-hotplate.mjs";
+import {WORKPIECE_SHELF} from "./workshop-cell.mjs";
 const blockers=[
+ {x1:WORKPIECE_SHELF.x-WORKPIECE_SHELF.width/2,x2:WORKPIECE_SHELF.x+WORKPIECE_SHELF.width/2,z1:WORKPIECE_SHELF.z-WORKPIECE_SHELF.depth/2,z2:WORKPIECE_SHELF.z+WORKPIECE_SHELF.depth/2},
  ...Object.values(MACHINES).map(m=>({x1:m.x-m.width/2,x2:m.x+m.width/2,z1:m.z-m.depth/2,z2:m.z+m.depth/2})),
  ...[MODELING_BENCH,ASSEMBLY_BENCH,HOTPLATE].map(b=>({x1:b.x-b.width/2,x2:b.x+b.width/2,z1:b.z-b.depth/2,z2:b.z+b.depth/2})),
  {x1:-3.95,x2:-2.35,z1:5,z2:11.0}, // cargo storage banks
