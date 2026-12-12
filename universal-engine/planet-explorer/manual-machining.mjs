@@ -323,7 +323,7 @@ export class FiveAxisMachine extends ManualMachine{
  stopSpindle(which){if(!this.canStopSpindle(which))return false;if(which==="mill"&&this.cRunning){this.running=false;return true;}return super.stopSpindle(which);}
  advanceC(dt){if(!this.cRunning||!Number.isFinite(dt)||dt<=0)return false;const delta=Math.min(.05,dt)*this.cRPM*6;this.cAdvancing=true;try{return this.moveFiveAxes({c:delta});}finally{this.cAdvancing=false;}}
  // Four jaws: inner faces at +Y,-Y,+Z,-Z in the C-local frame (X axial).
- canEditChuck(){return !this.running&&!this.cRunning&&!this.automation&&!this.pendingHolder&&!this.inspectionGrip&&!this.clamped;}
+ canEditChuck(){return !this.manualGripper&&!this.running&&!this.cRunning&&!this.automation&&!this.pendingHolder&&!this.inspectionGrip&&!this.clamped;}
  get eccentricity(){return Math.hypot(...(this.stockOffset??[0,0]));}
  gripBounds(){if(this.empty||this.precision||!this.count())return null;const g=this.grid;let ymin=Infinity,ymax=-Infinity,zmin=Infinity,zmax=-Infinity;for(let y=0;y<g.n;y++){const row=this.columns[g.idx(0,y)];if(!row?.length)continue;ymin=Math.min(ymin,g.edge(y));ymax=Math.max(ymax,g.edge(y+1));zmin=Math.min(zmin,g.edge(row[0]));zmax=Math.max(zmax,g.edge(row.at(-1)));}return Number.isFinite(ymin)?[ymin,ymax,zmin,zmax]:null;}
  setChuckMode(mode){if(this.runoutGauge||!this.canEditChuck()||!["scroll3","independent4"].includes(mode)||mode==="independent4"&&this.precision)return false;if(mode==="independent4"&&!this.gripBounds())return false;const prev=[this.chuckMode,this.stockOffset,this.chuckJaws];this.chuckMode=mode;this.stockOffset=[0,0];this.chuckJaws=null;if(mode==="independent4"&&!this.centerChuckJaws()){[this.chuckMode,this.stockOffset,this.chuckJaws]=prev;return false;}this.workDatum=null;this.gauge=null;return true;}
@@ -337,11 +337,11 @@ export class FiveAxisMachine extends ManualMachine{
  sampleRunout(angle=this.cAngle){const g=this.runoutGauge;if(!g)return null;g.reading=this.chuckContact()?radialContact(this,g.axial,angle):null;if(g.reading!==null)recordRunout(g,angle,g.reading);return g.reading;}
  zeroRunout(){const g=this.runoutGauge;if(!g||g.reading===null)return false;g.zero=g.reading;g.samples={};this.sampleRunout();return true;}
  runoutReadout(){return this.runoutGauge?runoutSummary(this.runoutGauge):null;}
- clampStock(){if(this.automation||this.cRunning||this.pendingHolder)return false;if(!this.clamped&&this.chuckMode==="independent4"&&!this.chuckContact())return false;return super.clampStock();}
+ clampStock(){if(this.manualGripper||this.automation||this.cRunning||this.pendingHolder)return false;if(!this.clamped&&this.chuckMode==="independent4"&&!this.chuckContact())return false;return super.clampStock();}
  mountStock(data){if(this.runoutGauge)return {ok:false,message:"ダイヤルゲージを退避してください"};const r=super.mountStock(data);if(r.ok&&this.chuckMode==="independent4"){this.stockOffset=[0,0];this.chuckJaws=null;if(!this.centerChuckJaws())this.chuckMode="scroll3";}return r;}
- clearStock(){if(this.runoutGauge||this.automation||this.cRunning||this.pendingHolder||!super.clearStock())return false;this.workDatum=null;this.stockOffset=[0,0];this.chuckJaws=null;return true;}
+ clearStock(){if(this.manualGripper||this.runoutGauge||this.automation||this.cRunning||this.pendingHolder||!super.clearStock())return false;this.workDatum=null;this.stockOffset=[0,0];this.chuckJaws=null;return true;}
  setToolPostAttached(attached){return !this.automation&&!this.cRunning&&super.setToolPostAttached(attached);}
- canStartSpindle(which){return !this.runoutGauge&&!(this.eccentricity>1e-8&&!TURN_TOOLS.includes(this.tool))&&!this.automation&&!this.running&&!this.inspectionGrip&&this.clamped&&this.count()>0&&!this.pendingHolder&&this.holder?.tool===this.tool&&(which==="mill"?isLive(this.tool)&&!this.precision:which==="lathe"&&isTurning(this.tool)&&this.rpm>0&&this.bAngle===0);}
+ canStartSpindle(which){return !this.manualGripper&&!this.runoutGauge&&!(this.eccentricity>1e-8&&!TURN_TOOLS.includes(this.tool))&&!this.automation&&!this.running&&!this.inspectionGrip&&this.clamped&&this.count()>0&&!this.pendingHolder&&this.holder?.tool===this.tool&&(which==="mill"?isLive(this.tool)&&!this.precision:which==="lathe"&&isTurning(this.tool)&&this.rpm>0&&this.bAngle===0);}
  startSpindle(which){if(!this.canStartSpindle(which))return false;this.running=true;return true;}
  start(){return this.startSpindle(isLive(this.tool)?"mill":"lathe");}
  setBAngle(value){if(!Number.isFinite(value)||this.inspectionGrip||this.precision||this.running&&!isLive(this.tool))return false;return this.moveFiveAxes({b:clamp(value,-90,90)-this.bAngle});}
