@@ -120,7 +120,8 @@ export function createShipGeometry(open=false,standIns=true){
  // Thin cyan combiner marks on the front window; target HUD is drawn through it.
  for(const x of [-1.4,1.4])box(a,x,1.75,-13.05,.035,.30,.025,"line");
  // Crew bunks in the corridor and separate utilities.
- for(const x of [-3.2,3.2]){
+ // Right-hand corridor is now occupied by the machining cell; retain left bunk only.
+ for(const x of [-3.2]){
   box(a,x,.36,-.5,1.33,.45,2.25,"seat");
   box(a,x,1.02,-.5,1.33,.08,2.25,"frame");
   box(a,x,1.9,1.85,.95,1.75,.50,"dark");
