@@ -83,6 +83,7 @@ export function nearModelingBench(interior){
  return nearBench(interior,MODELING_BENCH);
 }
 export function validBenchPart(p,station=MODELING_BENCH){
+ if(!station||!Number.isFinite(station.width)||!Number.isFinite(station.depth))station=MODELING_BENCH;
  if(!p||!MODELING_SHAPES.includes(p.shape)||(p.cadMesh!==undefined&&(p.shape!=="cube"||!validCadMesh(p.cadMesh)))||![p.x,p.y,p.z,p.width,p.height,p.depth,p.rotation].every(finite)||![p.width,p.height,p.depth].every(v=>v>=.001&&v<=(station.warehouse?3:1.2))||p.y<0||p.y+p.height>(station.warehouse?3:1.5)+1e-9)return false;
  const c=Math.abs(Math.cos(p.rotation)),s=Math.abs(Math.sin(p.rotation));
  return Math.abs(p.x)+(c*p.width+s*p.depth)/2<=station.width/2-.025+1e-9&&Math.abs(p.z)+(s*p.width+c*p.depth)/2<=station.depth/2-.025+1e-9;
@@ -105,7 +106,7 @@ export class ShipModelingBench{
   for(let i=0;i<queue.length;i++)for(const j of this.joints){if(j.type!=="gear")continue;const other=j.a===queue[i]?j.b:j.b===queue[i]?j.a:null;if(other!==null&&!visited.has(other)){visited.add(other);queue.push(other);}}
   return visited.size;
  }
- releaseJoint(id=this.selected){if(this.grip)return fail("グリップを離してください");const j=this.jointFor(id);if(!j)return fail("拘束部品を選択");this.joints=this.joints.filter(q=>q!==j);if(j.fastenerId){this.parts=this.parts.filter(p=>p.id!==j.fastenerId);if(this.selected===j.fastenerId)this.selected=j.b;}return {ok:true};}
+ releaseJoint(id=this.selected){if(this.grip)return fail("グリップを離してください");const j=this.jointFor(id);if(!j)return fail("拘束部品を選択");this.joints=this.joints.filter(q=>q!==j);if(j.fastenerId){const oldId=this.parts.find(p=>p.id===j.a)?.assemblyGroupId??this.parts.find(p=>p.id===j.b)?.assemblyGroupId;for(const p of this.parts)if(oldId&&p.assemblyGroupId===oldId)delete p.assemblyGroupId;this.assemblyIndividualId=null;this.parts=this.parts.filter(p=>p.id!==j.fastenerId);if(this.selected===j.fastenerId)this.selected=j.b;}return {ok:true};}
  // Physical handling is separate from kinematic test constraints. Only an actual
  // generated fastener connects parts into a rigid transport group.
  boltedGroup(id=this.selected){
