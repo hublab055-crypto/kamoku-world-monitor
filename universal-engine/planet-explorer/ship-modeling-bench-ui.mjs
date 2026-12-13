@@ -1,4 +1,4 @@
-import {installSpatialAssembly} from "./assembly-spatial-ui.mjs?v=20261213-wide";
+import {installSpatialAssembly} from "./assembly-spatial-ui.mjs?v=20261213-mate-markers";
 import {shelfSlot,WORKPIECE_SHELF} from "./workshop-cell.mjs";
 import {changeAssembly} from "./workshop-assembly-stock.mjs?v=20261212-assembly-board";
 import {installCraftMarket} from "./workshop-craft-ui.mjs?v=20261206-craft";
@@ -66,7 +66,7 @@ export function installShipModelingBench({getVoyage,getWorld,onCommit,log}){
  const placement=installAssemblyDrag(shortcuts,{getModel:()=>model,enabled:()=>model===assembly&&near()&&!workshop.held,save:persist,refresh:()=>refresh(true),report:say});shortcuts.insertBefore(placement.section,assemblyPanel);
  assemblyPanel.addEventListener("toggle",refreshAssembly);
  function addWorkpiece(stock,part,point,staged=false){if(assembly.grip||design.grip)return {ok:false,message:"グリップを離してください"};if(point&&!assemblyDropPoint(point))return {ok:false,message:"組み立て机の上で離してください"};
- const candidate={...part,rotation:0,workpiece:stock};let slot=freeBenchPosition(assembly.parts,candidate);
+ const displayName=workshop.inventory.items.find(i=>i.id===stock.individualId)?.name??part.displayName;const candidate={...part,...(displayName?{displayName}:{}),rotation:0,workpiece:stock};let slot=freeBenchPosition(assembly.parts,candidate);
  if(point){const s=assembly.station,x=Math.max(-s.width/2+.025+candidate.width/2,Math.min(s.width/2-.025-candidate.width/2,point.x-s.x)),z=Math.max(-s.depth/2+.025+candidate.depth/2,Math.min(s.depth/2-.025-candidate.depth/2,point.z-s.z));if(candidate.width<=s.width-.05&&candidate.depth<=s.depth-.05&&assembly.parts.every(p=>{const c=Math.abs(Math.cos(p.rotation)),sn=Math.abs(Math.sin(p.rotation));return Math.abs(x-p.x)>=(candidate.width+c*p.width+sn*p.depth)/2+.01||Math.abs(z-p.z)>=(candidate.depth+sn*p.width+c*p.depth)/2+.01;}))slot={x,z,y:0};else return {ok:false,message:"机上の空いた位置へ移動してください"};}
  if(!slot)return {ok:false,message:"組み立て机の空きがありません"};
  const old=assembly.selected,next=assembly.next,r=assembly.add({...candidate,...slot,y:0});
