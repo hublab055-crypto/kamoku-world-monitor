@@ -1,3 +1,5 @@
+import {WORKPIECE_SHELF} from "./ship-workshop-layout.mjs";
+export {WORKPIECE_SHELF};
 // A single empty pocket follows the selected tool: the old tool is
 // deposited in the pocket vacated by the new tool, without cloning either.
 export const GRIPPER="gripper";
@@ -21,5 +23,4 @@ export function reverseStockRows(columns,n,kind){
  }
  return out;
 }
-export const WORKPIECE_SHELF=Object.freeze({x:-3.05,z:2.90,width:.68,depth:1.55,levels:[.47,.92,1.37]});
-export function shelfSlot(index){const s=WORKPIECE_SHELF;return [s.x,s.levels[Math.floor(index/5)%3]+.035,s.z+(index%5-2)*.27];}
+export function shelfSlot(index){const s=WORKPIECE_SHELF;return [s.x+(index%5-2)*.27,s.levels[Math.floor(index/5)%3]+.035,s.z];}
