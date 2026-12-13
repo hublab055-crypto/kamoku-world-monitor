@@ -1,3 +1,4 @@
+import {openCarrierWalk} from "./carrier-walk-ui.mjs?v=20261214-1";
 import {CELL_METRES,DECK_METRES,cityReport,route} from "./carrier-city.mjs";
 import {ROOM_NAMES,newYard,restoreYard,fabricate,install,recover,changeOccupancy,commitYard} from "./carrier-yard.mjs";
 const KEY="ue.carrier-yard.v1", anchor=document.getElementById("viewport-design");
@@ -24,7 +25,7 @@ function mount(anchor){
  #carrier-yard-dialog .cy-grid [aria-pressed=true]{outline:2px solid #ffd77b;outline-offset:-2px}
  #carrier-yard-dialog output{display:block;overflow-wrap:anywhere}
  </style>
- <div class="cy-row"><h2 id="carrier-yard-title">母艦造船所</h2><button type="button" data-act="close">閉じる</button></div>
+ <div class="cy-row"><h2 id="carrier-yard-title">母艦造船所</h2><button type="button" data-act="walk">3D艦内を歩く</button><button type="button" data-act="close">閉じる</button></div>
  <p>独立した建造試験モード。試験部品のみ使用し、既存の工作品・宇宙船には影響しません。8m区画・階高4.6m。端末内に自動保存します。</p>
  <div class="cy-row"><label>甲板<input data-field="deck" type="number" min="1" max="65" value="1"></label><label>X<input data-field="x" type="number" min="-128" max="128" value="0"></label><label>Z<input data-field="z" type="number" min="-128" max="128" value="0"></label><button data-act="center">座標へ</button></div>
  <small>選択座標を中心に9×9区画を表示。タップで選択。茶色はドックからの経路。</small>
@@ -80,6 +81,7 @@ function mount(anchor){
    if(action==="close"){dialog.close();return;}
    if(action==="center"){const x=f("x").valueAsNumber,z=f("z").valueAsNumber,deck=f("deck").valueAsNumber-1;if(![x,z,deck].every(Number.isSafeInteger)||Math.abs(x)>128||Math.abs(z)>128||deck<0||deck>64)throw Error("整数座標・階を確認");center={x,z};choose({x,z,deck});return;}
    if(blocked)throw Error("保存データのエラーを解消してください");
+   if(action==="walk"){openCarrierWalk(yard.city,pos,dialog);return;}
    if(action==="fabricate"){if(!globalThis.crypto?.randomUUID)throw Error("安全なID生成が利用できません");commit(fabricate(yard,f("kind").value,crypto.randomUUID()));}
    else if(action==="install")commit(install(yard,pos,f("inventory").value));
    else if(action==="recover")commit(recover(yard,pos));
