@@ -8,7 +8,7 @@ import {MACHINES,handwheelPoints,nearMachine,isTurning,isLive,spindleHandwheelPo
 import {ownerMechanismPoseOverrides} from "./cad-world-motion.mjs?v=20261124";
 import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
-import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261213-bolted-handling";
+import {MODELING_BENCH,ASSEMBLY_BENCH,WAREHOUSE_BENCH} from "./ship-modeling-bench.mjs?v=20261213-warehouse";
 import {screwDepth} from "./workshop-joints.mjs?v=20261205-fasteners";
 import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261213-aft-bench";
 import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261123-mr-living";
@@ -1918,8 +1918,10 @@ export class ExplorerRenderer{
    for(const dx of [-.53,.53])for(const dz of [-.59,.59])draw("cube",b.x+dx,0,b.z+dz,.10,b.top-.10,.10,[.36,.48,.54]);
    for(let i=-6;i<=6;i++)draw("cube",b.x+i*.10,b.top+.001,b.z,.003,.004,b.depth-.06,[.22,.76,.78]);
    for(let i=-7;i<=7;i++)draw("cube",b.x,b.top+.001,b.z+i*.10,b.width-.06,.004,.003,[.22,.76,.78]);
-   const m=this.shipModeling?.(),assembly=m?.assembly,parts=m?.parts||[],assemblyParts=assembly?.parts||[],cache=this.benchCadMeshes??=new Map();
-   const ab=ASSEMBLY_BENCH;
+   const m=this.shipModeling?.(),assembly=m?.assembly,parts=m?.parts||[],assemblyParts=assembly?.parts||[],warehouse=m?.warehouse,warehouseParts=warehouse?.parts||[],cache=this.benchCadMeshes??=new Map();
+   const ab=ASSEMBLY_BENCH,wb=WAREHOUSE_BENCH;
+   for(const dx of [-wb.width/2,wb.width/2])draw("cube",wb.x+dx,.009,wb.z,.025,.005,wb.depth,[.9,.7,.26]);for(const dz of [-wb.depth/2,wb.depth/2])draw("cube",wb.x,.009,wb.z+dz,wb.width,.005,.025,[.9,.7,.26]);
+   for(let z=-1.5;z<1.6;z+=.3)draw("cube",wb.x,.007,wb.z+z,wb.width-.05,.003,.006,[.32,.48,.49]);
    draw("cube",ab.x,ab.top-.10,ab.z,ab.width,.10,ab.depth,[.45,.36,.24]);
    for(const dx of [-.53,.53])for(const dz of [-.59,.59])draw("cube",ab.x+dx,0,ab.z+dz,.10,ab.top-.10,.10,[.38,.43,.47]);
    for(let i=-6;i<=6;i++)draw("cube",ab.x+i*.10,ab.top+.001,ab.z,.003,.003,ab.depth-.06,[.85,.70,.36]);
@@ -2101,14 +2103,14 @@ export class ExplorerRenderer{
     const batch=chips.get(kind);if(batch)for(const c of chipParticles(batch.event,batch.point,(now-batch.at)*.001))solid("cube",[c.x,c.y,c.z],[c.size,c.size*.6,c.size*2.8],c.color,rz(c.angle),true);
    }
    const shelf=WORKPIECE_SHELF;for(const dx of [-shelf.width/2,shelf.width/2])for(const dz of [-shelf.depth/2,shelf.depth/2])draw("cube",shelf.x+dx,0,shelf.z+dz,.04,1.54,.04,[.34,.43,.46]);for(const y of shelf.levels)draw("cube",shelf.x,y,shelf.z,shelf.width,.035,shelf.depth,[.45,.52,.55]);for(const [i,q] of (m?.shelfParts??[]).entries())if(q){const origin=shelfSlot(i);if(q.assemblyParts){const f=q.factor;for(const p of q.assemblyParts){const point=[origin[0]+p.x*f,origin[1]+p.y*f,origin[2]+p.z*f];if(p.cadMesh)machineParts.push({q:p,point,rotation:rotateY(p.rotation),factor:f});else draw(p.shape,...point,p.width*f,p.height*f,p.depth*f,p.color,p.rotation);}}else machineParts.push({q,point:origin,rotation:I});}
-   const activeBench=assembly?.showDatums?assembly:m,labelBench=activeBench?.station??b,j=activeBench?.jointFor?.(activeBench.selected),oldLabel=this.assemblyJointLabel;if(j&&activeBench.showDatums){const a=activeBench.parts.find(p=>p.id===j.a),lines=j.type==="fixed"?[j.feature==="bore"?"BORE FIXED":"FACE FIXED",j.axis.toUpperCase(),"GAP "+j.gapMM.toFixed(3)+" MM"]:j.type==="gear"?["GEAR "+j.teethA+":"+j.teethB,"R "+j.ratio.toFixed(3)]:["HOLE "+j.hole.diameter.toFixed(3),"SHAFT "+j.shaft.diameter.toFixed(3),"GAP "+j.fit.clearance.toFixed(3),"DEPTH "+(j.type==="screw"?screwDepth(j,j.value):j.type==="slider"?j.value:j.depth).toFixed(3)],key=lines.join("|");if(oldLabel?.key!==key){oldLabel?.mesh.destroy();const label=builder();lines.forEach((line,i)=>holoLetters(label,line,0,.054-i*.025,.006,{size:.0037,color:[.68,.95,1]}));this.assemblyJointLabel={key,mesh:new Mesh(this.gl,label)};}if(a){const p=[labelBench.x-.23,labelBench.top+.32,labelBench.z+a.z+.16];this.drawMesh(this.assemblyJointLabel.mesh,mul(vp,mul(translate(...p),rotateY(-Math.PI/2))),[1,1,1],1,1);}}else if(oldLabel){oldLabel.mesh.destroy();this.assemblyJointLabel=null;}
-   const active=new Set([...parts,...assemblyParts].filter(p=>p.cadMesh).map(p=>p.cadMesh).concat(machineParts.map(p=>p.q.cadMesh)));
+   const activeBench=warehouse?.showDatums?warehouse:assembly?.showDatums?assembly:m,labelBench=activeBench?.station??b,j=activeBench?.jointFor?.(activeBench.selected),oldLabel=this.assemblyJointLabel;if(j&&activeBench.showDatums){const a=activeBench.parts.find(p=>p.id===j.a),lines=j.type==="fixed"?[j.feature==="bore"?"BORE FIXED":"FACE FIXED",j.axis.toUpperCase(),"GAP "+j.gapMM.toFixed(3)+" MM"]:j.type==="gear"?["GEAR "+j.teethA+":"+j.teethB,"R "+j.ratio.toFixed(3)]:["HOLE "+j.hole.diameter.toFixed(3),"SHAFT "+j.shaft.diameter.toFixed(3),"GAP "+j.fit.clearance.toFixed(3),"DEPTH "+(j.type==="screw"?screwDepth(j,j.value):j.type==="slider"?j.value:j.depth).toFixed(3)],key=lines.join("|");if(oldLabel?.key!==key){oldLabel?.mesh.destroy();const label=builder();lines.forEach((line,i)=>holoLetters(label,line,0,.054-i*.025,.006,{size:.0037,color:[.68,.95,1]}));this.assemblyJointLabel={key,mesh:new Mesh(this.gl,label)};}if(a){const p=[labelBench.x-.23,labelBench.top+.32,labelBench.z+a.z+.16];this.drawMesh(this.assemblyJointLabel.mesh,mul(vp,mul(translate(...p),rotateY(-Math.PI/2))),[1,1,1],1,1);}}else if(oldLabel){oldLabel.mesh.destroy();this.assemblyJointLabel=null;}
+   const active=new Set([...parts,...assemblyParts,...warehouseParts].filter(p=>p.cadMesh).map(p=>p.cadMesh).concat(machineParts.map(p=>p.q.cadMesh)));
    for(const {q,point,rotation,factor=1} of machineParts){
     if(!cache.has(q.cadMesh)){try{cache.set(q.cadMesh,new Mesh(this.gl,cadMeshGeometry(q.cadMesh)));}catch{cache.set(q.cadMesh,null);}}
     const mesh=cache.get(q.cadMesh);if(mesh)this.drawMesh(mesh,mul(vp,mul(translate(...point),mul(rotation,scale3(q.width*factor,q.height*factor,q.depth*factor)))),light,1,.86,q.color);
    }
    for(const [key,mesh] of cache)if(!active.has(key)){mesh?.destroy();cache.delete(key);}
-   for(const [desk,model,deskParts] of [[b,m,parts],[ab,assembly,assemblyParts]])for(const p of deskParts){
+   for(const [desk,model,deskParts] of [[b,m,parts],[ab,assembly,assemblyParts],[wb,warehouse,warehouseParts]])for(const p of deskParts){
     const tint=p.id===model.selected?[.28,.9,1]:p.color;
     if(!p.cadMesh){draw(p.shape,desk.x+p.x,desk.top+.005+p.y,desk.z+p.z,p.width,p.height,p.depth,tint,p.rotation);continue;}
     if(!cache.has(p.cadMesh)){try{cache.set(p.cadMesh,new Mesh(this.gl,cadMeshGeometry(p.cadMesh)));}catch{cache.set(p.cadMesh,null);}}
