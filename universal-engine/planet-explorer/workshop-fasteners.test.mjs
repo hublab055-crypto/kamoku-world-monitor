@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {ManualMachine} from "./manual-machining.mjs";
-import {ShipModelingBench,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs";
+import {ShipModelingBench,ASSEMBLY_BENCH,WAREHOUSE_BENCH,nearestWorkshopBench} from "./ship-modeling-bench.mjs";
 import {faceDistance,selectedDiameter} from "./machining-metrology.mjs";
 import {THREADS,threadFitsStock} from "./workshop-threads.mjs";
-import {storePhysical,physicalAssemblyPreview,changeAssembly} from "./workshop-assembly-stock.mjs";
+import {storePhysical,physicalAssemblyPreview,changeAssembly,transferPhysical,placePhysicalStock} from "./workshop-assembly-stock.mjs";
 import {WorkshopParts} from "./workshop-parts.mjs";
 import {fastenerPlan} from "./workshop-fasteners.mjs";
 function stock(tool,d,feed){
@@ -58,4 +58,23 @@ test("physical handling separates temporary mates and bolts retain the group acr
  assert.ok(changeAssembly(b,inv,"restore",item.id,()=>{}).ok);
  assert.equal(inv.items.length,0);assert.equal(b.boltedGroup(2).length,3);
  assert.ok(b.releaseJoint(3).ok);assert.equal(b.boltedGroup(2).length,1);
+});
+
+test("warehouse stores full-size parts without shrinking and supports persistent bolt disassembly",()=>{
+ const cargo=new ShipModelingBench(undefined,WAREHOUSE_BENCH),{b}=fixtures();
+ const large={shape:"cube",x:0,y:0,z:0,width:.4,height:.2,depth:.5,rotation:0};
+ const preview=physicalAssemblyPreview({snapshot:{parts:[large]}});
+ assert.equal(preview.fitsShelf,false);assert.equal(preview.factor,1);assert.equal(preview.width,.4);
+ assert.ok(b.add({...large,x:.3,z:.4}).ok);const id=b.selected;
+ const original=b.snapshot();assert.equal(transferPhysical(b,cargo,id,()=>{throw Error("disk");}).ok,false);
+ assert.deepEqual(b.snapshot(),original);assert.equal(cargo.parts.length,0);
+ assert.ok(transferPhysical(b,cargo,id,()=>{}).ok);assert.equal(cargo.parts[0].width,.4);assert.equal(cargo.parts[0].depth,.5);
+ assert.ok(b.fastenParts(1,2,6,27,"bolt").ok);
+ assert.ok(transferPhysical(b,cargo,2,()=>{}).ok);assert.equal(b.parts.length,0);
+ const selected=cargo.selected;assert.equal(cargo.boltedGroup(selected).length,3);
+ assert.ok(cargo.movePhysical(selected,{z:1}).ok);
+ const re=new ShipModelingBench(cargo.snapshot(),WAREHOUSE_BENCH);
+ assert.equal(re.parts.length,4);assert.equal(re.joints.length,1);
+ assert.ok(re.releaseJoint(re.joints[0].fastenerId).ok);assert.equal(re.parts.length,3);assert.equal(re.joints.length,0);
+ assert.equal(nearestWorkshopBench({x:6.2,z:8}),WAREHOUSE_BENCH);
 });
