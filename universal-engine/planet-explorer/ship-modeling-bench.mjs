@@ -4,7 +4,7 @@ import {boreFeature,shaftFeature,fitResult,uprightShaft,jointPose,gearPair,screw
 import {ManualMachine} from "./manual-machining.mjs?v=20261205-fasteners";
 import {packCadMesh,validCadMesh} from "./cad-mesh-geometry.mjs";
 // Ship-local modeling bench: metres, +Y up, independent of planet coordinates.
-export const MODELING_BENCH=Object.freeze({x:3.05,z:-3.05,width:1.4,depth:1.5,top:.94,reach:1.9,datumHeight:.2});
+export const MODELING_BENCH=Object.freeze({x:5.8,z:3.35,width:1.4,depth:1.5,top:.94,reach:1.9,datumHeight:.2});
 // Separate physical desks share local dimensions, never part IDs or selections.
 export const ASSEMBLY_BENCH=Object.freeze({...MODELING_BENCH,...ASSEMBLY_LOCATION});
 export function nearBench(interior,station){
