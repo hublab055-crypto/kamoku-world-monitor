@@ -10,7 +10,25 @@ export function restoreYard(raw){
  if(y?.version!==1||y.city?.version!==1||!Array.isArray(y.city.cells)||!Array.isArray(y.inventory)||y.city.cells.length>20000||y.inventory.length>20000)throw Error("保存形式が不正です");
  let c=city.createCity(y.city.id);const ids=new Set();
  const item=(id,kind)=>{if(!validId(id)||!validKind(kind)||ids.has(id))throw Error("部品IDが不正または重複");ids.add(id);return {id,kind};};
- for(const cell of y.city.cells)c=city.buildCell(c,cell,item(cell.structureId,"structure"));
+ // A valid dismantle can change connectivity relative to historical insertion order.
+ // Rebuild the ground deck by breadth-first traversal, then supported upper decks.
+ const ground=new Map(),upper=[];
+ for(const cell of y.city.cells){
+  if(!cell||![cell.x,cell.z,cell.deck].every(Number.isSafeInteger))throw Error("座標が不正");
+  if(cell.deck===0){const k=cell.x+","+cell.z;if(ground.has(k))throw Error("重複座標");ground.set(k,cell);}
+  else upper.push(cell);
+ }
+ const queue=ground.size?[ground.get("0,0")]:[];
+ if(queue.length&&!queue[0])throw Error("原点構造がありません");
+ if(queue.length)ground.delete("0,0");
+ for(let i=0;i<queue.length;i++){
+  const cell=queue[i];c=city.buildCell(c,cell,item(cell.structureId,"structure"));
+  for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+   const k=(cell.x+dx)+","+(cell.z+dz);if(ground.has(k)){queue.push(ground.get(k));ground.delete(k);}
+  }
+ }
+ if(ground.size)throw Error("構造体が分離しています");
+ for(const cell of upper.sort((a,b)=>a.deck-b.deck))c=city.buildCell(c,cell,item(cell.structureId,"structure"));
  for(const cell of y.city.cells){
   if(cell.room)c=city.fitRoom(c,cell,cell.room,item(cell.fitoutId,cell.room));
   else if(cell.fitoutId!==null)throw Error("内装データが不正");
@@ -20,6 +38,8 @@ export function restoreYard(raw){
   if(cell.tenant)c=city.leaseRoom(c,cell,cell.tenant);
   for(const id of cell.residents)c=city.moveIn(c,cell,id);
  }
+ const restored=new Map(c.cells.map(cell=>[[cell.x,cell.z,cell.deck].join(","),cell]));
+ c={...c,cells:y.city.cells.map(cell=>restored.get([cell.x,cell.z,cell.deck].join(",")))};
  return {version:1,city:c,inventory:y.inventory.map(i=>item(i.id,i.kind))};
 }
 export function fabricate(y,kind,id){
