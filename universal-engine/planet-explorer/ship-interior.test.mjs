@@ -1,3 +1,4 @@
+import {SHIP_WALK_LIMIT} from "./ship-workshop-layout.mjs";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {ShipInterior,SHIP_CREW,SHIP_STATIONS} from "./ship-interior.mjs";
@@ -15,7 +16,8 @@ test("walls and cargo crates physically restrict walking",()=>{
  const s=new ShipInterior();
  s.turn(Math.PI/2);
  for(let i=0;i<80;i++)s.walk(1,0,.08);
- assert.ok(s.x<=3.48);
+ assert.ok(s.x<=SHIP_WALK_LIMIT);
+ assert.ok(s.x>6,"new starboard deck is reachable");
  assert.ok(s.x>0);
  const p=new ShipInterior({x:0,z:7});
  for(let i=0;i<50;i++)p.walk(0,1,.08);
@@ -46,7 +48,7 @@ test("3D camera heading and ship location roundtrip in voyage saves",()=>{
 });
 test("invalid or legacy ship location is bounded safely",()=>{
  const s=ShipInterior.fromSnapshot({schemaVersion:1,x:900,z:-999,pitch:100});
- assert.ok(Math.abs(s.x)<=3.48);
+ assert.ok(Math.abs(s.x)<=SHIP_WALK_LIMIT);
  assert.ok(s.z>=-12.75);
  assert.ok(Math.abs(s.pitch)<=.8);
  const legacy=ShipInterior.fromSnapshot(null);
