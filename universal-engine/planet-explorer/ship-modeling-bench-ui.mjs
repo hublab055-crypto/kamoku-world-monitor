@@ -1,15 +1,15 @@
-import {installSpatialAssembly} from "./assembly-spatial-ui.mjs?v=20261213-bolted-handling";
+import {installSpatialAssembly} from "./assembly-spatial-ui.mjs?v=20261214-local-face-mate";
 import {shelfSlot,WORKPIECE_SHELF} from "./workshop-cell.mjs";
-import {changeAssembly,storePhysical,physicalAssemblyPreview} from "./workshop-assembly-stock.mjs?v=20261213-bolted-handling";
+import {changeAssembly,storePhysical,physicalAssemblyPreview} from "./workshop-assembly-stock.mjs?v=20261214-local-face-mate";
 import {installCraftMarket} from "./workshop-craft-ui.mjs?v=20261206-craft";
 import {marketPrice,marketStock,partBase} from "./workshop-market.mjs?v=20261205-starter";
-import {installAssemblyDrag} from "./assembly-drag-ui.mjs?v=20261212-assembly-board";
+import {installAssemblyDrag} from "./assembly-drag-ui.mjs?v=20261214-local-face-mate";
 import {THREADS} from "./workshop-threads.mjs?v=20261205-fasteners";
 import {screwDepth} from "./workshop-joints.mjs?v=20261203-drive";
 import {faceMate} from "./workshop-parts.mjs?v=20261205-fasteners";
 import {ManualMachine} from "./manual-machining.mjs?v=20261210-micro";
 import {installManualMachining} from "./manual-machining-ui.mjs?v=20261213-cell";
-import {ShipModelingBench,MODELING_BENCH,ASSEMBLY_BENCH,nearBench,nearestWorkshopBench,assemblyDropPoint,freeBenchPosition} from "./ship-modeling-bench.mjs?v=20261213-bolted-handling";
+import {ShipModelingBench,MODELING_BENCH,ASSEMBLY_BENCH,nearBench,nearestWorkshopBench,assemblyDropPoint,freeBenchPosition} from "./ship-modeling-bench.mjs?v=20261214-local-face-mate";
 const key="ue-ship-modeling-bench-v1";
 export function installShipModelingBench({getVoyage,getWorld,onCommit,log}){
  const $=id=>document.getElementById(id),open=$("ship-modeling-open"),panel=$("ship-modeling-panel"),status=$("ship-modeling-status"),select=$("ship-modeling-parts");
