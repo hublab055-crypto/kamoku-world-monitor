@@ -4,6 +4,8 @@ import {ManualMachine} from "./manual-machining.mjs";
 import {ShipModelingBench,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs";
 import {faceDistance,selectedDiameter} from "./machining-metrology.mjs";
 import {THREADS,threadFitsStock} from "./workshop-threads.mjs";
+import {storePhysical,physicalAssemblyPreview,changeAssembly} from "./workshop-assembly-stock.mjs";
+import {WorkshopParts} from "./workshop-parts.mjs";
 import {fastenerPlan} from "./workshop-fasteners.mjs";
 function stock(tool,d,feed){
  const m=new ManualMachine("mill",.1);m.setTool(tool);m.diameter=d;m.clampStock();assert.ok(m.start());m.move(2,feed);m.stop();m.clampStock();return m;
@@ -32,4 +34,28 @@ test("selected parallel face distance and nonparallel angle; lathe diameter is a
  assert.deepEqual(faceDistance({point:[0,0,0],normal:[0,0,1]},{point:[7,3,20.55],normal:[0,0,-1]}),{ok:true,value:20.55});
  const a=faceDistance({point:[0,0,0],normal:[1,0,0]},{point:[0,0,0],normal:[0,1,0]});assert.equal(a.angle,90);
  const l=new ManualMachine("lathe","micron");l.clampStock();l.start();l.move(1,54.725);l.stop();const r=selectedDiameter(l,{point:[0,10.275,0],normal:[0,1,0]});assert.ok(r.ok);assert.ok(Math.abs(r.value-20.55)<1e-9);
+});
+
+test("physical handling separates temporary mates and bolts retain the group across movement and storage",()=>{
+ const {b}=fixtures();
+ assert.ok(b.fixFaces(1,2,"y",0).ok);
+ assert.equal(b.boltedGroup(2).length,1);
+ assert.ok(b.movePhysical(2,{x:.20}).ok);
+ assert.equal(b.joints.length,0);
+ assert.ok(b.fixFaces(1,2,"y",0).ok);
+ assert.ok(b.fastenParts(1,2,6,27,"bolt").ok);
+ assert.equal(b.boltedGroup(2).length,3);
+ const before=b.parts.map(p=>p.x);
+ assert.ok(b.movePhysical(2,{x:.1,rotation:.2}).ok);
+ b.parts.forEach((p,i)=>assert.ok(Math.abs(p.x-before[i]-.1)<1e-8));
+ assert.equal(new ShipModelingBench(b.snapshot(),ASSEMBLY_BENCH).joints.length,1);
+ const inv=new WorkshopParts();
+ const snapshot=b.snapshot();
+ assert.equal(storePhysical(b,inv,2,"製品",()=>{throw Error("test");}).ok,false);
+ assert.deepEqual(b.snapshot(),snapshot);assert.equal(inv.items.length,0);
+ assert.ok(storePhysical(b,inv,2,"製品",()=>{}).ok);assert.equal(b.parts.length,0);
+ const item=inv.items[0];assert.equal(item.stock.kind,"assembly");assert.equal(physicalAssemblyPreview(item.stock).assemblyParts.length,3);
+ assert.ok(changeAssembly(b,inv,"restore",item.id,()=>{}).ok);
+ assert.equal(inv.items.length,0);assert.equal(b.boltedGroup(2).length,3);
+ assert.ok(b.releaseJoint(3).ok);assert.equal(b.boltedGroup(2).length,1);
 });
