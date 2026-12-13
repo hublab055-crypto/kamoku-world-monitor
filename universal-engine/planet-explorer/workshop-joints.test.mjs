@@ -21,7 +21,7 @@ test("external gear pair calculates center distance and opposite angular motion"
  const b=new ShipModelingBench();for(const [x,d] of [[0,.022],[.2,.042]])assert.ok(b.add({shape:"cylinder",width:d,depth:d,height:.01,x,y:0,z:0,rotation:0}).ok);assert.ok(b.createJoint(1,2,"gear",{teethA:20,teethB:40,module:1}).ok);assert.ok(Math.abs(b.parts[1].x-.03)<1e-12);assert.ok(b.driveJoint(2,Math.PI).ok);assert.equal(b.parts[0].rotation,Math.PI);assert.equal(b.parts[1].rotation,-Math.PI/2);
 });
 test("VR grip drives slider without scaling the shaft",()=>{
- const b=new ShipModelingBench(),i=add(hole(),b,0);b.add({shape:"cylinder",width:.004,depth:.004,height:.02,x:.2,y:0,z:0,rotation:0});const j=b.selected;assert.ok(b.createJoint(i,j,"slider",{depth:3}).ok);const p=b.parts[1],point={x:3.05,y:.945+p.y+p.height-.001,z:-3.05,yaw:0};assert.ok(b.grab("right",point));assert.ok(b.moveGrip("right",{...point,y:point.y-.002}));assert.ok(Math.abs(b.joints[0].value-5)<1e-8);assert.equal(p.height,.02);assert.ok(b.releaseGrip("right"));
+ const b=new ShipModelingBench(),i=add(hole(),b,0);b.add({shape:"cylinder",width:.004,depth:.004,height:.02,x:.2,y:0,z:0,rotation:0});const j=b.selected;assert.ok(b.createJoint(i,j,"slider",{depth:3}).ok);const p=b.parts[1],point={x:MODELING_BENCH.x,y:MODELING_BENCH.top+.005+p.y+p.height-.001,z:MODELING_BENCH.z,yaw:0};assert.ok(b.grab("right",point));assert.ok(b.moveGrip("right",{...point,y:point.y-.002}));assert.ok(Math.abs(b.joints[0].value-5)<1e-8);assert.equal(p.height,.02);assert.ok(b.releaseGrip("right"));
 });
 
 function train(root=0,lastWidth=.012){
@@ -79,7 +79,7 @@ test("extending a rotated train preserves the current phase",()=>{
 const deskPart={shape:"cylinder",width:.04,depth:.04,height:.02,x:0,y:0,z:0,rotation:0};
 test("separate assembly desk uses its own proximity, collision and physical drop area",()=>{
  const {x,z}=ASSEMBLY_BENCH,front=x-1.2;
- assert.equal(nearestWorkshopBench({x:1.8,z:-3.05}),MODELING_BENCH);
+ assert.equal(nearestWorkshopBench({x:MODELING_BENCH.x-1.25,z:MODELING_BENCH.z}),MODELING_BENCH);
  assert.equal(nearestWorkshopBench({x:front,z}),ASSEMBLY_BENCH);
  assert.equal(nearestWorkshopBench({x:0,z:0}),null);
  assert.equal(nearestWorkshopBench({x,z,seated:true}),null);
