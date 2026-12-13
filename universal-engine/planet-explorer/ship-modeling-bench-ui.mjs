@@ -1,4 +1,4 @@
-import {installSpatialAssembly} from "./assembly-spatial-ui.mjs?v=20261213-mate-markers";
+import {installSpatialAssembly} from "./assembly-spatial-ui.mjs?v=20261213-clear-workpieces";
 import {shelfSlot,WORKPIECE_SHELF} from "./workshop-cell.mjs";
 import {changeAssembly} from "./workshop-assembly-stock.mjs?v=20261212-assembly-board";
 import {installCraftMarket} from "./workshop-craft-ui.mjs?v=20261206-craft";
@@ -9,7 +9,7 @@ import {screwDepth} from "./workshop-joints.mjs?v=20261203-drive";
 import {faceMate} from "./workshop-parts.mjs?v=20261205-fasteners";
 import {ManualMachine} from "./manual-machining.mjs?v=20261210-micro";
 import {installManualMachining} from "./manual-machining-ui.mjs?v=20261213-cell";
-import {ShipModelingBench,MODELING_BENCH,ASSEMBLY_BENCH,nearBench,nearestWorkshopBench,assemblyDropPoint,freeBenchPosition} from "./ship-modeling-bench.mjs?v=20261213-wide";
+import {ShipModelingBench,MODELING_BENCH,ASSEMBLY_BENCH,nearBench,nearestWorkshopBench,assemblyDropPoint,freeBenchPosition} from "./ship-modeling-bench.mjs?v=20261213-aft-bench";
 const key="ue-ship-modeling-bench-v1";
 export function installShipModelingBench({getVoyage,getWorld,onCommit,log}){
  const $=id=>document.getElementById(id),open=$("ship-modeling-open"),panel=$("ship-modeling-panel"),status=$("ship-modeling-status"),select=$("ship-modeling-parts");
@@ -85,7 +85,7 @@ export function installShipModelingBench({getVoyage,getWorld,onCommit,log}){
   const before=assembly.snapshot(),sel=assembly.selected,next=assembly.next,items=workshop.inventory.items.slice();
   try{const m=new ManualMachine(item.stock.kind,item.stock.mode);m.clearStock();const r=m.mountStock(item.stock);if(!r.ok)throw Error(r.message);const added=addWorkpiece(item.stock,m.part(),point,true);if(!added.ok)throw Error(added.message);workshop.inventory.remove(id);if(!persist())throw Error("保存失敗");workshop.refreshInventory();updateShelf();refresh(true);say("収納棚から組立台へ移載しました");return true;}catch(e){assembly.parts=before.parts;assembly.joints=before.joints;assembly.selected=sel;assembly.next=next;workshop.inventory.items.splice(0,workshop.inventory.items.length,...items);say(e.message);return false;}
  }
- const wrap=document.querySelector(".canvas-wrap"),spatial=installSpatialAssembly({container:wrap,canvas:wrap.querySelector("canvas")??wrap,model:()=>assembly,enabled:()=>model===assembly&&near()&&panel.hidden&&dock.hidden&&!workshop.held,persist,refresh:()=>refresh(true),report:say,shelf:()=>shelfItems.map((i,index)=>({id:i.id,name:i.name,point:shelfSlot(index).map((v,k)=>k===1?v+.07:v)})),importPart:shelfToAssembly,openPopup:()=>{if(near()){panel.hidden=false;placement.section.open=true;refresh(true);}}});
+ const wrap=document.querySelector(".canvas-wrap"),spatial=installSpatialAssembly({container:wrap,canvas:wrap.querySelector("canvas")??wrap,model:()=>assembly,enabled:()=>model===assembly&&near()&&panel.hidden&&dock.hidden&&!workshop.held,persist,refresh:()=>refresh(true),report:say,shelf:()=>shelfItems.map((i,index)=>({id:i.id,name:i.name,point:shelfSlot(index).map((v,k)=>k===1?v+(design.shelfParts[index]?.height??.14)/2:v)})),importPart:shelfToAssembly,openPopup:()=>{if(near()){panel.hidden=false;placement.section.open=true;refresh(true);}}});
  const note=document.createElement("small");note.textContent="CADは同じゲーム画面内。機構試験は別画面、精密B-repはローカル演算サーバーが必要です。";shortcuts.append(note);panel.insertBefore(shortcuts,label.nextSibling);
  const fields=["x","y","z","width","height","depth","rotation"];
  function values(){return {shape:$("ship-modeling-shape").value,...Object.fromEntries(fields.map(k=>[k,$("ship-modeling-"+k).value.trim()===""?NaN:Number($("ship-modeling-"+k).value)*(k==="rotation"?Math.PI/180:.001)]))};}

@@ -6,8 +6,8 @@ const station={x:0,z:0,top:0};
 const p={id:2,x:0,y:0,z:0,width:.1,height:.2,depth:.3,rotation:0};
 const close=(a,b)=>a.forEach((v,i)=>assert.ok(Math.abs(v-b[i])<1e-10));
 test("name visibility is opt-in for desk and shelf",()=>{
- assert.equal(assemblyHandleLabel(p,0,"加工品A"),"#2");
- assert.equal(assemblyHandleLabel(null,1,"加工品A"),"棚2");
+ assert.equal(assemblyHandleLabel(p,0,"加工品A"),"");
+ assert.equal(assemblyHandleLabel(null,1,"加工品A"),"");
  assert.equal(assemblyHandleLabel(p,0,"加工品A",true),"#2 加工品A");
  assert.equal(assemblyHandleLabel(null,1,"加工品A",true),"棚2 加工品A");
 });

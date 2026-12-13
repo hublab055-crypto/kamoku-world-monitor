@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {ShipModelingBench,validBenchPart} from "../planet-explorer/ship-modeling-bench.mjs";
+import {ShipModelingBench,validBenchPart,MODELING_BENCH} from "../planet-explorer/ship-modeling-bench.mjs";
 import {cadMeshGeometry} from "../planet-explorer/cad-mesh-geometry.mjs";
 const box=(w=80,d=50,h=20)=>{
  const v=[[0,0,0],[w,0,0],[w,d,0],[0,d,0],[0,0,h],[w,0,h],[w,d,h],[0,d,h]];
@@ -27,7 +27,7 @@ test("inline ship CAD does not replace primitive or enable fake face editing",()
  assert.ok(m.importCAD(box()).ok);assert.equal(m.parts.length,2);assert.equal(m.parts[0].cadMesh,undefined);
  m.remove();assert.ok(m.importCAD(box()).ok);m.remove();m.remove();
  const n=new ShipModelingBench();assert.ok(n.importCAD(box()).ok);
- assert.equal(n.grab("right",{x:3.05,y:.965,z:-3.05},"face"),false);
+ assert.equal(n.grab("right",{x:MODELING_BENCH.x,y:MODELING_BENCH.top+.025,z:MODELING_BENCH.z},"face"),false);
 });
 test("inline ship CAD routes same-origin frame output to local workbench and leaves ground CAD independent",()=>{
  const ui=readFileSync(new URL("../planet-explorer/ship-modeling-bench-ui.mjs",import.meta.url),"utf8");

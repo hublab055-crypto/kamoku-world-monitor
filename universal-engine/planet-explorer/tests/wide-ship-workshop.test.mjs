@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {SHIP_WIDTH,SHIP_WALK_LIMIT,WORKPIECE_SHELF,LIVING_FURNITURE,footprint} from "../ship-workshop-layout.mjs";
 import {ShipInterior} from "../ship-interior.mjs";
 import {ASSEMBLY_BENCH,MODELING_BENCH,assemblyDropPoint} from "../ship-modeling-bench.mjs";
+import {HOTPLATE} from "../wax-hotplate.mjs";
 import {MACHINES} from "../manual-machining.mjs";
 import {shelfSlot} from "../workshop-cell.mjs";
 import {benchScreenPoint} from "../assembly-spatial-ui.mjs";
@@ -25,4 +26,14 @@ test("shelf swipe resolves exact on-table perspective target and rejects off-tab
  const q=project([s.x+.25,s.top+.005,s.z-.2]),p=benchScreenPoint(project,s,q.u,q.v);assert.ok(p);assert.ok(Math.abs(p.x-s.x-.25)<.005);assert.ok(Math.abs(p.z-s.z+.2)<.005);assert.ok(assemblyDropPoint(p));
  const outside=project([s.x+2,s.top,s.z]);assert.equal(benchScreenPoint(project,s,outside.u,outside.v),null);
  for(let i=0;i<15;i++){const [x,y,z]=shelfSlot(i);assert.ok(Math.abs(x-WORKPIECE_SHELF.x)<WORKPIECE_SHELF.width/2);assert.equal(z,WORKPIECE_SHELF.z);}
+});
+
+test("modeling desk occupies the aft starboard corner and leaves the old bay and approach clear",()=>{
+ const b=MODELING_BENCH,p=new ShipInterior(),f=footprint(b);
+ assert.ok(b.x>5&&b.z>3);assert.ok(f.x2<SHIP_WIDTH/2&&f.z2<4.37);
+ for(const other of [...Object.values(MACHINES),ASSEMBLY_BENCH,WORKPIECE_SHELF,HOTPLATE,...LIVING_FURNITURE])assert.ok(!overlaps(f,footprint(other)));
+ assert.ok(!p.canOccupy(b.x,b.z,{ignoreCrew:true}));
+ assert.ok(p.canOccupy(b.x-1.25,b.z,{ignoreCrew:true}));
+ assert.ok(p.canOccupy(b.x,b.z-1.25,{ignoreCrew:true}));
+ assert.ok(p.canOccupy(3.05,-3.05,{ignoreCrew:true}));
 });
