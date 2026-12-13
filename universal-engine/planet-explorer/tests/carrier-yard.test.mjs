@@ -35,3 +35,10 @@ test("yard save errors do not mutate the prior inventory or city",()=>{
  assert.equal(commitYard({setItem:(k,v)=>storage.set(k,v)},"key",next),next);
  assert.deepEqual(restoreYard(storage.get("key")),next);
 });
+
+test("restore remains valid after removing an early block with an alternative connection",()=>{
+ let y=newYard();
+ for(const [pos,id] of [[p(0),"a"],[p(1),"b"],[p(2),"c"],[p(2,1),"d"],[p(1,1),"e"],[p(0,1),"f"]])y=make(y,pos,"structure",id);
+ y=recover(y,p(1));
+ assert.deepEqual(restoreYard(JSON.stringify(y)),y);
+});
