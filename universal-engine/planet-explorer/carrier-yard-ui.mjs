@@ -76,6 +76,7 @@ function mount(anchor){
  }
  open.addEventListener("click",()=>{if(dialog.open)return;load();sync();render();dialog.showModal();});
  dialog.addEventListener("click",e=>{
+  if(e.target.closest("dialog")!==dialog)return;
   const action=e.target.closest("[data-act]")?.dataset.act;if(!action)return;
   try{
    if(action==="close"){dialog.close();return;}
