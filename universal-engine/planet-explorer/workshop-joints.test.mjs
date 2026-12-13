@@ -78,17 +78,18 @@ test("extending a rotated train preserves the current phase",()=>{
 
 const deskPart={shape:"cylinder",width:.04,depth:.04,height:.02,x:0,y:0,z:0,rotation:0};
 test("separate assembly desk uses its own proximity, collision and physical drop area",()=>{
+ const {x,z}=ASSEMBLY_BENCH,front=x-1.2;
  assert.equal(nearestWorkshopBench({x:1.8,z:-3.05}),MODELING_BENCH);
- assert.equal(nearestWorkshopBench({x:1.8,z:2.15}),ASSEMBLY_BENCH);
+ assert.equal(nearestWorkshopBench({x:front,z}),ASSEMBLY_BENCH);
  assert.equal(nearestWorkshopBench({x:0,z:0}),null);
- assert.equal(nearestWorkshopBench({x:3.05,z:2.15,seated:true}),null);
- assert.ok(assemblyDropPoint({x:3.05,y:1,z:2.15}));
- assert.equal(assemblyDropPoint({x:3.05,y:1,z:-3.05}),false);
- assert.equal(assemblyDropPoint({x:3.05,y:2,z:2.15}),false);
+ assert.equal(nearestWorkshopBench({x,z,seated:true}),null);
+ assert.ok(assemblyDropPoint({x,y:1,z}));
+ assert.equal(assemblyDropPoint({x:MODELING_BENCH.x,y:1,z:MODELING_BENCH.z}),false);
+ assert.equal(assemblyDropPoint({x,y:2,z}),false);
  const interior=new ShipInterior();
- assert.equal(interior.canOccupy(3.05,2.15,{ignoreCrew:true}),false);
- assert.ok(interior.canOccupy(1.8,2.15,{ignoreCrew:true}));
- assert.ok(interior.canOccupy(0,2.15,{ignoreCrew:true}));
+ assert.equal(interior.canOccupy(x,z,{ignoreCrew:true}),false);
+ assert.ok(interior.canOccupy(front,z,{ignoreCrew:true}));
+ assert.ok(interior.canOccupy(0,z,{ignoreCrew:true}));
 });
 test("desk transfer moves exactly one part without changing shape or duplicating it",()=>{
  const design=new ShipModelingBench(),assembly=new ShipModelingBench(undefined,ASSEMBLY_BENCH);
