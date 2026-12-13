@@ -1,3 +1,4 @@
+import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs";
 /** Procedural reusable exterior mesh; forward is local -Z and rear hatch is at +13m. */
 const unit=v=>{const l=Math.hypot(...v)||1;return v.map(n=>n/l);};
 const sub=(a,b)=>a.map((v,i)=>v-b[i]);
@@ -19,19 +20,19 @@ export function spacecraftGroundGeometry(open=false,gearDown=true){
  const g=builder(),hull=[.44,.56,.63],dark=[.075,.12,.17],frame=[.20,.32,.42],
   light=[.21,.86,.90],yellow=[.98,.72,.23],glass=[.07,.29,.46],ramp=[.27,.35,.42];
  // Flight deck, tapered nose and broad engine block
- box(g,0,2.0,0,3.55,3.1,11.7,hull);
+ box(g,0,2.0,0,SHIP_HALF_WIDTH+.12,3.1,11.7,hull);
  box(g,0,2.3,-9.9,2.85,2.6,3.6,hull);
  for(let side of [-1,1]){
   box(g,side*2.7,4.2,-9.6,.31,1.10,2.9,glass);
   box(g,side*2.2,2.6,-13.4,.32,1.2,.22,frame);
-  box(g,side*3.55,3.6,0,.14,1.2,9.5,frame);
+  box(g,side*(SHIP_HALF_WIDTH+.12),3.6,0,.14,1.2,9.5,frame);
   // Delta wing in plan (triangular aerodynamic profile).
   const s=side;
-  tri(g,[s*3.2,3.2,-4],[s*8.0,3.0,4],[s*3.1,3.0,9],hull);
-  tri(g,[s*3.1,3.0,9],[s*8.0,3.0,4],[s*3.2,3.2,-4],hull);
+  tri(g,[s*(SHIP_HALF_WIDTH-.3),3.2,-4],[s*(SHIP_HALF_WIDTH+3.4),3.0,4],[s*(SHIP_HALF_WIDTH-.4),3.0,9],hull);
+  tri(g,[s*(SHIP_HALF_WIDTH-.4),3.0,9],[s*(SHIP_HALF_WIDTH+3.4),3.0,4],[s*(SHIP_HALF_WIDTH-.3),3.2,-4],hull);
   if(gearDown)for(const z of [-9.0,8.0]){
-   box(g,side*2.65,0,z,.45,2.3,.43,frame);
-   box(g,side*3.3,.12,z,1.15,.22,1.0,dark);
+   box(g,side*(SHIP_HALF_WIDTH-2.5),0,z,.45,2.3,.43,frame);
+   box(g,side*(SHIP_HALF_WIDTH-1.85),.12,z,1.15,.22,1.0,dark);
   }
   box(g,side*2.4,3.9,-11.1,.20,.20,1.55,light);
  }

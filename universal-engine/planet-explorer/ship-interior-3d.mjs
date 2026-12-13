@@ -1,4 +1,5 @@
-import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261117-crew-life";
+import {SHIP_WIDTH,SHIP_HALF_WIDTH,LIVING_FURNITURE} from "./ship-workshop-layout.mjs";
+import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261213-wide";
 import {XR_HOTAS} from "./ship-hotas-vr.mjs?v=20261128-vr-flight-controls";
 import {shipCelestialPosition} from "./ship-view-controls.mjs?v=3-chase-orbit";
 import {starDirections,inertialToShip,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261112-warp";
@@ -56,25 +57,25 @@ export function createShipCrewStandIn(crew){
 }
 export function createShipGeometry(open=false,standIns=true){
  const a=[];
- // Main pressure hull: 26m long, 8m wide, 3.5m ceiling
- box(a,0,-.17,0,8,.36,26.2,"floor");
+ // Main pressure hull: 26m long, 14m wide, 3.5m ceiling
+ box(a,0,-.17,0,SHIP_WIDTH,.36,26.2,"floor");
  // Panoramic flight deck: side glazing and two skylights are genuinely open.
  // Keeping solid pressure-hull sections aft avoids fake painted-on windows.
- box(a,0,3.67,3.15,8,.26,19.9,"roof");
+ box(a,0,3.67,3.15,SHIP_WIDTH,.26,19.9,"roof");
  for(const side of [-1,1]){
-  box(a,side*3.18,3.67,-10,1.7,.26,6.15,"roof");
-  box(a,side*4.08,1.71,3.15,.23,3.5,19.9,"wall");
-  box(a,side*4.08,.045,-10,.23,.09,6.15,"frame");
-  box(a,side*4.08,3.24,-10,.23,.91,6.15,"wall");
+  box(a,side*(SHIP_HALF_WIDTH-2.32),3.67,-10,4.7,.26,6.15,"roof");
+  box(a,side*(SHIP_HALF_WIDTH+.08),1.71,3.15,.23,3.5,19.9,"wall");
+  box(a,side*(SHIP_HALF_WIDTH+.08),.045,-10,.23,.09,6.15,"frame");
+  box(a,side*(SHIP_HALF_WIDTH+.08),3.24,-10,.23,.91,6.15,"wall");
   for(const z of [-12.90,-10.15,-7.18])
-   box(a,side*4.08,1.49,z,.27,2.98,.20,"frame");
-  for(const z of [-12.8,-10,-7.2])box(a,side*2.35,3.58,z,1.8,.12,.12,"frame");
+   box(a,side*(SHIP_HALF_WIDTH+.08),1.49,z,.27,2.98,.20,"frame");
+  for(const z of [-12.8,-10,-7.2])box(a,side*(SHIP_HALF_WIDTH-2.65),3.58,z,4.8,.12,.12,"frame");
  }
- box(a,0,3.66,-12.95,8,.27,.38,"roof");
- box(a,0,3.66,-7.08,8,.27,.38,"roof");
+ box(a,0,3.66,-12.95,SHIP_WIDTH,.27,.38,"roof");
+ box(a,0,3.66,-7.08,SHIP_WIDTH,.27,.38,"roof");
  box(a,0,3.63,-10,.09,.13,5.9,"frame");
  // Genuine rear opening and airlock ramp in the same cabin mesh.
- for(const side of [-1,1])box(a,side*2.65,1.7,13.08,2.68,3.5,.27,"wall");
+ for(const side of [-1,1])box(a,side*(SHIP_HALF_WIDTH+1.31)/2,1.7,13.08,SHIP_HALF_WIDTH-1.31,3.5,.27,"wall");
  box(a,0,3.13,13.08,2.65,.62,.28,"wall");
  for(const side of [-1,1])box(a,side*1.31,1.71,13.1,.08,2.78,.24,"frame");
  if(open){
@@ -82,14 +83,14 @@ export function createShipGeometry(open=false,standIns=true){
   for(const side of [-1,1])box(a,side*1.24,-.65,15.9,.09,.15,5.6,"line");
  }else box(a,0,1.47,13.17,2.42,2.83,.28,"dark");
  // Front observation glazing is open to the view of the approaching world.
- box(a,-3.6,1.7,-13.08,.85,3.5,.32,"wall");
- box(a,3.6,1.7,-13.08,.85,3.5,.32,"wall");
+ box(a,-(SHIP_HALF_WIDTH+3.2)/2,1.7,-13.08,SHIP_HALF_WIDTH-3.2,3.5,.32,"wall");
+ box(a,(SHIP_HALF_WIDTH+3.2)/2,1.7,-13.08,SHIP_HALF_WIDTH-3.2,3.5,.32,"wall");
  box(a,0,.045,-13.08,6.4,.09,.32,"frame");
  box(a,0,3.30,-13.08,6.4,.70,.32,"wall");
  // Cockpit/corridor and cargo partitions have a central 2.6m doorway.
  for(const z of [-4.8,4.5]){
-  box(a,-2.7,1.72,z,2.55,3.48,.26,"wall");
-  box(a,2.7,1.72,z,2.55,3.48,.26,"wall");
+  box(a,-(SHIP_HALF_WIDTH+1.425)/2,1.72,z,SHIP_HALF_WIDTH-1.425,3.48,.26,"wall");
+  box(a,(SHIP_HALF_WIDTH+1.425)/2,1.72,z,SHIP_HALF_WIDTH-1.425,3.48,.26,"wall");
   box(a,0,3.23,z,2.85,.50,.32,"frame");
   box(a,-1.37,1.75,z,.13,2.75,.20,"frame");
   box(a,1.37,1.75,z,.13,2.75,.20,"frame");
@@ -127,6 +128,13 @@ export function createShipGeometry(open=false,standIns=true){
   box(a,x,1.9,1.85,.95,1.75,.50,"dark");
   box(a,x,1.9,1.56,.80,1.05,.08,"screen");
  }
+ // Expanded port-side living area; dimensions shared with walk collision.
+ for(const f of LIVING_FURNITURE){
+  if(f.kind==="bed"){box(a,f.x,.23,f.z,f.width,.46,f.depth,"frame");box(a,f.x,.52,f.z,f.width-.08,.13,f.depth-.08,"seat");box(a,f.x,.62,f.z-.76,f.width-.28,.15,.42,"light");}
+  if(f.kind==="sofa"){box(a,f.x,.35,f.z,f.width,.56,f.depth,"seat");box(a,f.x-f.width/2+.12,.73,f.z,.23,.72,f.depth,"seat");}
+  if(f.kind==="table"){box(a,f.x,.64,f.z,f.width,.10,f.depth,"frame");for(const x of [-.22,.22])for(const z of [-.4,.4])box(a,f.x+x,.29,f.z+z,.08,.58,.08,"dark");}
+  if(f.kind==="storage"){box(a,f.x,.9,f.z,f.width,1.8,f.depth,"frame");for(const y of [.5,1,1.5])box(a,f.x,y,f.z+.23,f.width-.12,.035,.035,"line");}
+ }
  // Cargo bay: crate rows and manifest station.
  for(const x of [-3.06,3.06])for(const z of [6.0,8.45,10.7]){
   box(a,x,.45,z,1.45,.9,1.55,"crate");
@@ -149,8 +157,8 @@ export function createShipGeometry(open=false,standIns=true){
  for(let j=0;j<4;j++)box(a,2.75,1.0+j*.35,11.83,.65,.09,.08,j%2?"line":"light");
  for(let j=0;j<9;j++){
   const z=-11.1+j*2.7;
-  box(a,-3.98,3.05,z,.1,.18,1.5,"line");
-  box(a,3.98,3.05,z,.1,.18,1.5,"line");
+  box(a,-SHIP_HALF_WIDTH+.02,3.05,z,.1,.18,1.5,"line");
+  box(a,SHIP_HALF_WIDTH-.02,3.05,z,.1,.18,1.5,"line");
  }
  // Starfield is rendered in the external inertial layer, never welded to
  // the cabin mesh: changing the ship's yaw/pitch rotates the visible stars.

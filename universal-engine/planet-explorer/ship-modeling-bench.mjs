@@ -1,3 +1,4 @@
+import {ASSEMBLY_LOCATION} from "./ship-workshop-layout.mjs";
 import {fastenerPlan} from "./workshop-fasteners.mjs?v=20261205-fasteners";
 import {boreFeature,shaftFeature,fitResult,uprightShaft,jointPose,gearPair,screwDepth,clampScrewAngle,motorStep} from "./workshop-joints.mjs?v=20261205-fasteners";
 import {ManualMachine} from "./manual-machining.mjs?v=20261205-fasteners";
@@ -5,7 +6,7 @@ import {packCadMesh,validCadMesh} from "./cad-mesh-geometry.mjs";
 // Ship-local modeling bench: metres, +Y up, independent of planet coordinates.
 export const MODELING_BENCH=Object.freeze({x:3.05,z:-3.05,width:1.4,depth:1.5,top:.94,reach:1.9,datumHeight:.2});
 // Separate physical desks share local dimensions, never part IDs or selections.
-export const ASSEMBLY_BENCH=Object.freeze({...MODELING_BENCH,z:2.15});
+export const ASSEMBLY_BENCH=Object.freeze({...MODELING_BENCH,...ASSEMBLY_LOCATION});
 export function nearBench(interior,station){
  return !!interior&&!interior.seated&&Math.hypot(interior.x-station.x,interior.z-station.z)<=station.reach;
 }
