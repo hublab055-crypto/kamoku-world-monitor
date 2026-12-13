@@ -20,7 +20,7 @@ export const SHIP_STATIONS=Object.freeze([
  {id:"engine",name:"エンジン監視盤",x:2.8,z:10.8,radius:1.7},
  {id:"hatch",name:"船尾ハッチ",x:0,z:12.0,radius:3.0}
 ]);
-import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261213-bolted-handling";
+import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261213-warehouse";
 import {MACHINES} from "./manual-machining.mjs";
 import {HOTPLATE} from "./wax-hotplate.mjs";
 import {WORKPIECE_SHELF} from "./workshop-cell.mjs";
