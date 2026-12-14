@@ -13,7 +13,7 @@ export function worldPartPoint(p,v){const c=partCenter(p),r=rotateVec(partQuat(p
 export function partHalfExtents(p){const q=partQuat(p),axes=[[p.width/2,0,0],[0,p.height/2,0],[0,0,p.depth/2]].map(v=>rotateVec(q,v));return [0,1,2].map(i=>axes.reduce((s,v)=>s+Math.abs(v[i]),0));}
 export function partBounds(p){const c=partCenter(p),h=partHalfExtents(p);return {lo:c.map((v,i)=>v-h[i]),hi:c.map((v,i)=>v+h[i])};}
 export function boundsOverlap(a,b){const A=partBounds(a),B=partBounds(b);return A.lo.every((v,i)=>v<B.hi[i]-1e-8&&B.lo[i]<A.hi[i]-1e-8);}
-export function withOrientation(p,q){return {...p,orientation:q,rotation:Math.atan2(rotateVec(q,[0,0,1])[0],rotateVec(q,[0,0,1])[2])};}
+export function withOrientation(p,q){const next={...p,orientation:q,rotation:Math.atan2(rotateVec(q,[0,0,1])[0],rotateVec(q,[0,0,1])[2])};if(rotateVec(q,[0,1,0])[1]>1-1e-12)delete next.orientation;return next;}
 export function rotatePartSwipe(p,dx,dy,right=[1,0,0],up=[0,1,0]){
  if(![dx,dy].every(Number.isFinite))throw Error("回転量不正");
  const q=quatMul(axisQuat(up,dx*Math.PI/180),quatMul(axisQuat(right,dy*Math.PI/180),partQuat(p)));
