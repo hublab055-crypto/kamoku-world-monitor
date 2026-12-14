@@ -1,3 +1,4 @@
+import {partQuat,quaternionMatrix} from "./assembly-pose.mjs";
 import {WORKPIECE_SHELF,shelfSlot,chainTravel,GRIPPER} from "./workshop-cell.mjs";
 import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261208-nc-v2";
 import {HOTPLATE,hotplateButton,HOTPLATE_TARGET} from "./wax-hotplate.mjs";
@@ -8,7 +9,7 @@ import {MACHINES,handwheelPoints,nearMachine,isTurning,isLive,spindleHandwheelPo
 import {ownerMechanismPoseOverrides} from "./cad-world-motion.mjs?v=20261124";
 import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
-import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261213-bolted-handling";
+import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261214-trackball";
 import {screwDepth} from "./workshop-joints.mjs?v=20261205-fasteners";
 import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261213-aft-bench";
 import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261123-mr-living";
@@ -90,7 +91,7 @@ export function projectScreen(vp,p){
  if(!(w>.00001)||!Number.isFinite(w))return null;
  const u=.5+x/w*.5,v=.5-y/w*.5;
  if(!Number.isFinite(u)||!Number.isFinite(v))return null;
- return {u,v,onScreen:u>=0&&u<=1&&v>=0&&v<=1};
+ return {u,v,depth:w,onScreen:u>=0&&u<=1&&v>=0&&v<=1};
 }
 export function perspective(fov,aspect,near,far){
  const f=1/Math.tan(fov/2),q=1/(near-far);
@@ -2109,7 +2110,8 @@ export class ExplorerRenderer{
    }
    for(const [key,mesh] of cache)if(!active.has(key)){mesh?.destroy();cache.delete(key);}
    for(const [desk,model,deskParts] of [[b,m,parts],[ab,assembly,assemblyParts]])for(const p of deskParts){
-    const tint=p.id===model.selected?[.28,.9,1]:p.color;
+    const tint=desk===ab?p.color:p.id===model.selected?[.28,.9,1]:p.color;
+    if(p.orientation){let mesh=this.ownerPrimitiveMeshes[p.shape];if(p.cadMesh){if(!cache.has(p.cadMesh)){try{cache.set(p.cadMesh,new Mesh(this.gl,cadMeshGeometry(p.cadMesh)));}catch{cache.set(p.cadMesh,null);}}mesh=cache.get(p.cadMesh);}if(mesh){const matrix=mul(translate(desk.x+p.x,desk.top+.005+p.y+p.height/2,desk.z+p.z),mul(quaternionMatrix(partQuat(p)),mul(translate(0,-p.height/2,0),scale3(p.width,p.height,p.depth))));this.drawMesh(mesh,mul(vp,matrix),light,1,.86,tint);}continue;}
     if(!p.cadMesh){draw(p.shape,desk.x+p.x,desk.top+.005+p.y,desk.z+p.z,p.width,p.height,p.depth,tint,p.rotation);continue;}
     if(!cache.has(p.cadMesh)){try{cache.set(p.cadMesh,new Mesh(this.gl,cadMeshGeometry(p.cadMesh)));}catch{cache.set(p.cadMesh,null);}}
     const mesh=cache.get(p.cadMesh);if(!mesh)continue;
@@ -2306,7 +2308,7 @@ export class ExplorerRenderer{
     multiply4(perspective(camera.fovDeg*DEG,asp,.12,42000),
      lookAt(camera.eye,camera.target));
    const workshopControls=!chase&&!remote&&!v.seated&&!crewCamera?visibleWorkshopControls(xr?.mode==="vr"?[person.x,1.62,person.z]:camera.eye,p=>projectScreen(vp,p),k=>nearMachine(person,k)):[];
-   this.shipModelingControl?.()?.updateHUD?.(xr?.mode==="vr"?[]:workshopControls);this.shipModelingControl?.()?.updateSpatial?.(!chase&&!remote&&!v.seated&&!crewCamera&&xr?.mode!=="vr"?p=>projectScreen(vp,p):null);
+   this.shipModelingControl?.()?.updateHUD?.(xr?.mode==="vr"?[]:workshopControls);this.shipModelingControl?.()?.updateSpatial?.(!chase&&!remote&&!v.seated&&!crewCamera&&xr?.mode!=="vr"?Object.assign(p=>projectScreen(vp,p),{right:[vp[0],vp[4],vp[8]],up:[vp[1],vp[5],vp[9]]}):null);
    this.pickVP=null;this.orbitVP=null;this.actorMarker=null;
    // Inertial sky moves in the opposite direction to the ship's manual
    // yaw/pitch. This same frame is used by the contact-marker overlay.
