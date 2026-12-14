@@ -19,7 +19,7 @@ export function assemblyDropPoint(point){
  return !!point&&[point.x,point.y,point.z].every(Number.isFinite)&&Math.abs(point.x-ASSEMBLY_BENCH.x)<=ASSEMBLY_BENCH.width/2&&Math.abs(point.z-ASSEMBLY_BENCH.z)<=ASSEMBLY_BENCH.depth/2&&point.y>=ASSEMBLY_BENCH.top-.14&&point.y<=ASSEMBLY_BENCH.top+.56;
 }
 export function freeBenchPosition(parts,part){
- const extent=p=>{const c=Math.abs(Math.cos(p.rotation)),s=Math.abs(Math.sin(p.rotation));return [(c*p.width+s*p.depth)/2,(s*p.width+c*p.depth)/2];};
+ const extent=p=>{const h=partHalfExtents(p);return [h[0],h[2]];};
  const [w,d]=extent(part);
  for(const z of [-.45,0,.45])for(const x of [-.45,0,.45]){
   if(!validBenchPart({...part,x,y:0,z}))continue;
@@ -141,9 +141,9 @@ export class ShipModelingBench{
   return this.parts.filter(p=>ids.has(p.id));
  }
  rotateSpatial(id,dx,dy,right,up){
-  if(this.grip)return fail("グリップを離してください");const p=this.parts.find(q=>q.id===id);if(!p||this.boltedGroup(id).length!==1)return fail("未締結の部品を選択（締結品は水平回転のみ）");
+  if(this.grip)return fail("グリップを離してください");if(!dx&&!dy)return {ok:true};const p=this.parts.find(q=>q.id===id);if(!p||this.boltedGroup(id).length!==1)return fail("未締結の部品を選択（締結品は水平回転のみ）");
   try{const next=rotatePartSwipe(p,dx,dy,right,up),bounds=partBounds(next);if(bounds.lo[1]<0)next.y-=bounds.lo[1];if(!validBenchPart(next)||this.parts.some(q=>q!==p&&boundsOverlap(next,q)))return fail("作業台範囲外または他部品と干渉");
-   this.joints=this.joints.filter(j=>j.fastenerId||![j.a,j.b].includes(id));Object.assign(p,next);return {ok:true};
+   this.joints=this.joints.filter(j=>j.fastenerId||![j.a,j.b].includes(id));if(!next.orientation)delete p.orientation;Object.assign(p,next);return {ok:true};
   }catch(e){return fail(e.message);}
  }
  movePhysical(id,delta={}){
@@ -158,7 +158,7 @@ export class ShipModelingBench{
   if(poses.some(q=>this.parts.some(p=>{if(ids.has(p.id))return false;return boundsOverlap(q,p);})))return fail("別部品と干渉");
   // A temporary face/bore or simulation joint does not survive handling.
   this.joints=this.joints.filter(j=>j.fastenerId||![j.a,j.b].some(k=>ids.has(k)));
-  poses.forEach((p,i)=>Object.assign(group[i],p));
+  poses.forEach((p,i)=>{if(!p.orientation)delete group[i].orientation;Object.assign(group[i],p);});
   for(const j of this.joints)if(j.fastenerId&&ids.has(j.a)){j.a0+=angle;j.b0+=angle;}
   return {ok:true};
  }
@@ -178,8 +178,7 @@ export class ShipModelingBench{
   try{
    if(!["y","-y"].includes(axis)||a?.workpiece?.kind!=="mill"||b?.workpiece?.kind!=="mill"||a.shaftUpright||b.shaftUpright)throw Error("上下面向きの中心貫通穴を持つフライス品を選択");
    boreFeature(a.workpiece);boreFeature(b.workpiece);
-   if(a.orientation||b.orientation)throw Error("穴合わせ前に姿勢を水平へ戻してください");
-   const r=this.fixFaces(baseId,movingId,axis,gapMM,alignRotation?(axis==="y"?"-y":"y"):null);if(r.ok)r.joint.feature="bore";return r;
+   const r=this.fixFaces(baseId,movingId,axis,gapMM,alignRotation?(axis==="y"?"-y":"y"):null,alignRotation&&(!!a.orientation||!!b.orientation));if(r.ok)r.joint.feature="bore";return r;
   }catch(e){return fail(e.message);}
  }
  fixFaces(baseId,movingId,axis="y",gapMM=0,movingAxis=null,pose3d=false){
@@ -191,7 +190,7 @@ export class ShipModelingBench{
    const [wx,wz]=ext(q);
    if(this.parts.some(p=>{if(p===a||p===b)return false;return boundsOverlap(q,p);}))return fail("他の部品と干渉：配置・方向を変更してください");
    const j={id:b.id,a:a.id,b:b.id,type:"fixed",axis,gapMM,...(movingAxis!==null?{movingAxis}:{}),...(pose3d?{pose3d:true}:{}),value:0,a0:a.rotation,b0:q.rotation};
-   Object.assign(b,copy(q));this.joints.push(j);this.selected=b.id;return {ok:true,joint:j};
+   if(!q.orientation)delete b.orientation;Object.assign(b,copy(q));this.joints.push(j);this.selected=b.id;return {ok:true,joint:j};
   }catch(e){return fail(e.message);}
  }
  createJoint(baseId,movingId,type,options={}){if(this.grip)return fail("グリップを離してください");const a=this.parts.find(p=>p.id===baseId),b=this.parts.find(p=>p.id===movingId);if(!a||!b||!jointSlotAvailable(this.joints,baseId,movingId,type,options.teethA,options.module))return fail("未拘束の部品、または同じ歯数・モジュールの歯車列末端を選択（分岐・閉ループ不可）");try{if(a.orientation||b.orientation)throw Error("軸拘束前に姿勢を水平へ戻してください");let next={...b},j={id:b.id,a:a.id,b:b.id,type,value:0,a0:a.rotation,b0:b.rotation};if(type==="gear"){const g=gearPair(a,b,options.teethA,options.teethB,options.module);if(Math.abs(a.height-b.height)>1.2)throw Error("歯車の高さを確認");next=g.b;Object.assign(j,{teethA:options.teethA,teethB:options.teethB,module:options.module,ratio:g.ratio,distance:g.distance});}else if(["bolt","revolute","slider","screw"].includes(type)){const hole=boreFeature(a.workpiece),shaft=shaftFeature(b),fit=fitResult(hole,shaft);if(fit.clearance<=0)throw Error("挿入不可：安全側の直径差 "+fit.clearance.toFixed(3)+" mm");if(b.workpiece&&!b.shaftUpright){const m=new ManualMachine(b.workpiece.kind);m.clearStock();const r=m.mountStock(b.workpiece);if(!r.ok)throw Error(r.message);next={...next,...uprightShaft(m)};}const maxDepth=Math.min(hole.length,shaft.length),depth=Number(options.depth);if(!Number.isFinite(depth)||depth<0||depth>maxDepth)throw Error("挿入深さ 0～"+maxDepth.toFixed(3)+" mm を指定");if(options.alignRotation)j.b0=a.rotation;Object.assign(j,{depth,maxDepth,hole,shaft,fit,value:type==="slider"?depth:0});if(type==="screw"){j.lead=Number(options.lead);screwDepth(j,0);}next=jointPose(j,a,next,j.value)[1];}else throw Error("拘束種別不正");if(!validBenchPart(next)||meshBytes(this.parts.filter(p=>p!==b))+meshBytes([next])>MAX_BENCH_CAD_BYTES)throw Error("組立台範囲またはCAD容量上限");Object.assign(b,copy(next));this.joints.push(j);return {ok:true,joint:j};}catch(e){return fail(e.message);}}
@@ -297,7 +296,7 @@ export class ShipModelingBench{
  }
  releaseAll(){if(!this.grip)return false;this.grip=null;return true;}
  storeOutput(world,name){
-  if(!this.parts.length)return fail("部品を作成してください");
+  if(!this.parts.length)return fail("部品を作成してください");if(this.parts.some(p=>p.orientation))return fail("傾斜部品の設計出力は未対応です");
   return world.storeCAD({name,parts:this.prefabParts()});
  }
  prefabParts(){return this.parts.map(({shape,x,y,z,width,height,depth,rotation,color,cadMesh})=>({shape,x,z,width,height,depth,offsetY:y,rotation,rx:0,ry:0,rz:rotation,color:[...color],...(cadMesh?{cadMesh}:{})}));}
