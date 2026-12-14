@@ -1,15 +1,15 @@
-import {installSpatialAssembly} from "./assembly-spatial-ui.mjs?v=20261214-local-face-mate";
+import {installSpatialAssembly} from "./assembly-spatial-ui.mjs?v=20261214-trackball";
 import {shelfSlot,WORKPIECE_SHELF} from "./workshop-cell.mjs";
-import {changeAssembly,storePhysical,physicalAssemblyPreview} from "./workshop-assembly-stock.mjs?v=20261214-local-face-mate";
+import {changeAssembly,storePhysical,physicalAssemblyPreview} from "./workshop-assembly-stock.mjs?v=20261214-trackball";
 import {installCraftMarket} from "./workshop-craft-ui.mjs?v=20261206-craft";
 import {marketPrice,marketStock,partBase} from "./workshop-market.mjs?v=20261205-starter";
-import {installAssemblyDrag} from "./assembly-drag-ui.mjs?v=20261214-local-face-mate";
+import {installAssemblyDrag} from "./assembly-drag-ui.mjs?v=20261214-trackball";
 import {THREADS} from "./workshop-threads.mjs?v=20261205-fasteners";
 import {screwDepth} from "./workshop-joints.mjs?v=20261203-drive";
 import {faceMate} from "./workshop-parts.mjs?v=20261205-fasteners";
 import {ManualMachine} from "./manual-machining.mjs?v=20261210-micro";
 import {installManualMachining} from "./manual-machining-ui.mjs?v=20261213-cell";
-import {ShipModelingBench,MODELING_BENCH,ASSEMBLY_BENCH,nearBench,nearestWorkshopBench,assemblyDropPoint,freeBenchPosition} from "./ship-modeling-bench.mjs?v=20261214-local-face-mate";
+import {ShipModelingBench,MODELING_BENCH,ASSEMBLY_BENCH,nearBench,nearestWorkshopBench,assemblyDropPoint,freeBenchPosition} from "./ship-modeling-bench.mjs?v=20261214-trackball";
 const key="ue-ship-modeling-bench-v1";
 export function installShipModelingBench({getVoyage,getWorld,onCommit,log}){
  const $=id=>document.getElementById(id),open=$("ship-modeling-open"),panel=$("ship-modeling-panel"),status=$("ship-modeling-status"),select=$("ship-modeling-parts");
@@ -26,7 +26,7 @@ export function installShipModelingBench({getVoyage,getWorld,onCommit,log}){
  function openCAD(){if(!near()||model.grip||model===assembly)return;if(!frame.getAttribute("src"))frame.src="../model-lab/cad/?embedded=1&bench=1&v=20261128-datum";close();dock.hidden=false;}
  function closeCAD(){dock.hidden=true;}
  $("bench-cad-close").addEventListener("click",closeCAD);
- $("bench-cad-register").addEventListener("click",()=>{if(!near()||model.grip)return;const index=model.parts.findIndex(p=>p.id===model.selected&&p.cadMesh);if(index<0){dockStatus.textContent="先にCAD形状を作業台に反映してください";return;}const name=window.prompt("パーツ名",$("ship-modeling-name").value.trim()||"CADパーツ")?.trim();if(!name)return;const world=getWorld();if(!world)return;const result=world.savePrefabParts(name,[model.prefabParts()[index]]);dockStatus.textContent=result.message;if(result.ok)onCommit();});
+ $("bench-cad-register").addEventListener("click",()=>{if(!near()||model.grip)return;const index=model.parts.findIndex(p=>p.id===model.selected&&p.cadMesh);if(index<0){dockStatus.textContent="先にCAD形状を作業台に反映してください";return;}if(model.parts[index].orientation){dockStatus.textContent="傾斜した部品の設計出力は未対応です";return;}const name=window.prompt("パーツ名",$("ship-modeling-name").value.trim()||"CADパーツ")?.trim();if(!name)return;const world=getWorld();if(!world)return;const result=world.savePrefabParts(name,[model.prefabParts()[index]]);dockStatus.textContent=result.message;if(result.ok)onCommit();});
  $("bench-cad-controls").addEventListener("click",()=>{closeCAD();if(near()){panel.hidden=false;refresh(true);}});
  $("bench-cad-new").addEventListener("click",()=>{if(!near()||model.grip)return;model.select(null);refresh();dockStatus.textContent="次の反映は新規部品として追加します。";});
  dock.querySelectorAll("[data-cad-tab]").forEach(button=>button.addEventListener("click",()=>frame.contentWindow?.postMessage({type:"ue-bench-cad-tab",tab:button.dataset.cadTab},location.origin)));
@@ -97,7 +97,7 @@ export function installShipModelingBench({getVoyage,getWorld,onCommit,log}){
  panel.addEventListener("click",e=>{const act=e.target.closest("button[data-bench]")?.dataset.bench;if(!act||!near())return;
   if(model.grip){say("グリップを離してから操作してください");return;}
   if(act==="store"){const world=getWorld(),name=$("ship-modeling-name").value.trim();if(!world||!name){say("名前を入力してください");return;}const result=model.storeOutput(world,name);say(result.ok?"🎒 "+result.item.name+" を持ち物に収納しました（設計モデルは作業台に保持）":result.message);if(result.ok)onCommit();return;}
-  if(act==="save"){const name=$("ship-modeling-name").value.trim(),world=getWorld();if(!world||!name||!model.parts.length){say("名前を入力して部品を作成してください");return;}const result=world.savePrefabParts(name,model.prefabParts());say(result.message);if(result.ok)onCommit();return;}
+  if(act==="save"){if(model.parts.some(p=>p.orientation)){say("傾斜した部品の設計出力は未対応です");return;}const name=$("ship-modeling-name").value.trim(),world=getWorld();if(!world||!name||!model.parts.length){say("名前を入力して部品を作成してください");return;}const result=world.savePrefabParts(name,model.prefabParts());say(result.message);if(result.ok)onCommit();return;}
   const selected=model.parts.find(p=>p.id===model.selected);if(selected?.workpiece&&act==="remove"){say("工作品は収納ボタンで取り外してください");return;}const v=values();if(selected&&(selected.workpiece||model===assembly)&&act==="edit"){v.shape=selected.shape;v.width=selected.width;v.height=selected.height;v.depth=selected.depth;}const result=act==="add"?model.add(v):act==="edit"?model.update(v):model.remove();if(!result.ok){say(result.message);return;}persist();refresh(true);say("作業台に反映・端末に保存しました");
  });
  panel.addEventListener("keydown",e=>{e.stopPropagation();if(e.key==="Escape")close();});
