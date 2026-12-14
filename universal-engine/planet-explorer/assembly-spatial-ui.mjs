@@ -1,6 +1,6 @@
 import {worldPartPoint,partBounds} from "./assembly-pose.mjs";
 import {boreFeature,shaftFeature} from "./workshop-joints.mjs?v=20261205-fasteners";
-import {localFaceFrame} from "./ship-modeling-bench.mjs?v=20261214-local-face-mate";
+import {localFaceFrame} from "./ship-modeling-bench.mjs?v=20261214-trackball";
 // Coplanar exterior mesh facets only; never fill a bore opening or a curved side.
 const faceCache=new Map();
 export function assemblyFaceFacets(p,axis){
@@ -111,10 +111,10 @@ export function installSpatialAssembly({container,canvas,model,enabled,persist,r
  }
  const baseMark=marker("基準","#ffd36c"),movingMark=marker("移動","#65efff");
  const pickLayer=document.createElement("div");pickLayer.style.cssText="position:absolute;inset:0;pointer-events:auto;touch-action:none;z-index:1";pickLayer.hidden=true;layer.append(pickLayer);
- function syncPick(){const kind=$("[data-kind]").value,label=kind==="face"?"面":kind==="bore"||kind==="fasten"?"穴":"箇所";$("[data-pick]").textContent=picking?(picks.length===1?"2"+label+"目指示中":"1"+label+"目指示中"):picks.length===1?"2"+label+"目指示":picks.length===2?"再指示":"1"+label+"目指示";$("[data-pick]").setAttribute("aria-pressed",String(picking)); $("[data-match]").disabled=picks.length!==2;$("[data-bolt]").disabled=picks.length!==2||kind!=="fasten";pickLayer.hidden=!picking;}
+ function syncPick(){const kind=$("[data-kind]").value,label=kind==="face"?"面":kind==="bore"||kind==="fasten"?"穴":"箇所";$("[data-pick]").textContent=picking?(picks.length===1?"2"+label+"目指示中（停止）":"1"+label+"目指示中（停止）"):picks.length===1?"2"+label+"目指示":picks.length===2?"再指示":"1"+label+"目指示";$("[data-pick]").setAttribute("aria-pressed",String(picking)); $("[data-match]").disabled=picks.length!==2;$("[data-bolt]").disabled=picks.length!==2||kind!=="fasten";pickLayer.hidden=!picking;}
  function clearPick(){picks=[];picking=false;base=null;syncPick();}
  pickLayer.addEventListener("pointerdown",e=>{e.stopPropagation();e.preventDefault();if(e.button!==0)return;pickDown=[e.clientX,e.clientY,e.pointerId];pickLayer.setPointerCapture(e.pointerId);});
- pickLayer.addEventListener("pointercancel",()=>{pickDown=null;});
+ pickLayer.addEventListener("pointermove",e=>e.stopPropagation());pickLayer.addEventListener("pointercancel",()=>{pickDown=null;});
  pickLayer.addEventListener("pointerup",e=>{e.stopPropagation();e.preventDefault();const down=pickDown;pickDown=null;if(!down||down[2]!==e.pointerId||Math.hypot(e.clientX-down[0],e.clientY-down[1])>9||!project)return;
   const m=model(),r=canvas.getBoundingClientRect(),kind=$("[data-kind]").value,hit=pickAssemblyFeature(m.station,m.parts,project,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height,kind,picks.length?"moving":"base",picks[0]?.id,[r.width,r.height]);
   if(!hit){report(kind==="face"?"平面をタップしてください":"穴または軸の中心をタップしてください");return;}
