@@ -1,3 +1,4 @@
+import {partQuat,quatMul,axisQuat,withOrientation,faceFrame3d} from "./assembly-pose.mjs";
 import {stockGrid} from "./manual-machining.mjs?v=20261205-fasteners";
 import {decodeStock} from "./workshop-parts.mjs?v=20261205-fasteners";
 import {packCadMesh} from "./cad-mesh-geometry.mjs";
@@ -57,6 +58,12 @@ export function jointPose(j,a,b,value){
  if(j.type==="gear"){return [{...a,rotation:j.a0+value},{...b,rotation:j.b0-value*j.teethA/j.teethB}];}
  if(j.type==="bolt"||j.type==="revolute"||j.type==="slider"||j.type==="screw"){
   const depth=j.type==="screw"?Math.max(0,Math.min(j.maxDepth,screwDepth(j,value))):j.type==="slider"?Math.max(0,Math.min(j.maxDepth,value)):j.depth;
+  if(j.pose3d){
+   const angle=["revolute","screw"].includes(j.type)?value:0;
+   const q=quatMul(partQuat(a),axisQuat([0,1,0],angle)),next=withOrientation(b,q),A=faceFrame3d(a,"y"),B=faceFrame3d(next,"-y");
+   for(const [i,k] of ["x","y","z"].entries())next[k]+=A.point[i]-A.normal[i]*depth/1000-B.point[i];
+   return [a,next];
+  }
   return [a,{...b,x:a.x,z:a.z,y:a.y+a.height-depth/1000,rotation:["revolute","screw"].includes(j.type)?j.b0+value:j.b0}];
  }
  throw Error("拘束種別不正");
