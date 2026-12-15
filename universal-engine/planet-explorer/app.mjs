@@ -1,4 +1,4 @@
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261216-drive";
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261216-custom-buggy";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261122-v05-natural";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
@@ -31,7 +31,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261216-drive";
+import {ExplorerRenderer} from "./render.mjs?v=20261216-custom-buggy";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -46,7 +46,7 @@ import {FactionStrategy} from "./faction-strategy.mjs?v=0.9g-strategy";
 import {installStrategyUI} from "./faction-strategy-ui.mjs?v=0.9g-strategy";
 import {installTerritoryUI} from "./territory-ui.mjs?v=0.9o-public-bonds";
 import {installOwnerEditor} from "./owner-editor-ui.mjs?v=0.9c-asset-v2";
-import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261215-hangar";
+import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261216-custom-buggy";
 import {installDesignStudio} from "./design-studio-ui.mjs?v=20261127-carry";
 import {installAssetStudio} from "./asset-studio-ui.mjs?v=0.9c-asset-v2";
 import {BattleTest} from "./battle-test.mjs?v=0.9g-defense";
@@ -3187,7 +3187,7 @@ designStudio=installDesignStudio({getWorld:()=>ownerWorld,canPlace:designCanPlac
  getDefaultGround:parts=>{if(!designCanPlace())return null;const d=Math.max(5,...parts.map(p=>Math.hypot(p.x,p.z)+Math.max(p.width,p.depth)/2+3));const g=controller.locationAt(controller.x+Math.sin(controller.yaw)*d,controller.z+Math.cos(controller.yaw)*d);return {...g,surface:terrainSurface(terrain,g.lat,g.lon)};},
  onCommit:()=>{ownerUI?.reset();if(renderer)renderer.patchKey=null;saveOwnerJournal();},log});
 shipModeling=installShipModelingBench({getVoyage:()=>voyage,getWorld:()=>ownerWorld,onCommit:saveOwnerJournal,log});
-hangarBuggy=installHangarBuggy({getVoyage:()=>voyage,container:document.querySelector(".canvas-wrap"),log,getGround:(x,z)=>{
+hangarBuggy=installHangarBuggy({ledger:shipModeling.buggyLedger,getVoyage:()=>voyage,container:document.querySelector(".canvas-wrap"),log,getGround:(x,z)=>{
  if(!terrain||!surfaceShip?.present(solarSystem?.currentId))return null;
  const local=shipLocalToWorld(0,0,surfaceShip.yaw||0,x,z),r=planet.radiusM;
  const lat=surfaceShip.lat+local.z/r*180/Math.PI,lon=surfaceShip.lon+local.x/(r*Math.max(.05,Math.cos(surfaceShip.lat*Math.PI/180)))*180/Math.PI;
