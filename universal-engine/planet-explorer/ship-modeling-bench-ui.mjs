@@ -1,4 +1,4 @@
-import {installSpatialAssembly} from "./assembly-spatial-ui.mjs?v=20261214-trackball";
+import {installSpatialAssembly,assemblyBenchInView} from "./assembly-spatial-ui.mjs?v=20261215-view-hud";
 import {shelfSlot,WORKPIECE_SHELF} from "./workshop-cell.mjs";
 import {changeAssembly,storePhysical,physicalAssemblyPreview} from "./workshop-assembly-stock.mjs?v=20261214-trackball";
 import {installCraftMarket} from "./workshop-craft-ui.mjs?v=20261206-craft";
@@ -15,7 +15,7 @@ export function installShipModelingBench({getVoyage,getWorld,onCommit,log}){
  const $=id=>document.getElementById(id),open=$("ship-modeling-open"),panel=$("ship-modeling-panel"),status=$("ship-modeling-status"),select=$("ship-modeling-parts");
  let saved;try{const ledger=JSON.parse(localStorage.getItem("ue-workshop-parts-v1")||"null");saved=ledger?.bench??JSON.parse(localStorage.getItem(key)||"null");}catch{}
  const restore=(data,station)=>{try{return new ShipModelingBench(data,station);}catch{return new ShipModelingBench(undefined,station);}};
- const design=restore(saved,MODELING_BENCH),assembly=restore(saved?.assembly,ASSEMBLY_BENCH);let model=design;
+ const design=restore(saved,MODELING_BENCH),assembly=restore(saved?.assembly,ASSEMBLY_BENCH);let model=design,assemblyView=null;
  design.assembly=assembly;
  const workshop=installManualMachining({getVoyage,getWorld,onCommit,log,onAssemblyDrop:addWorkpiece});design.machines=workshop.machines;design.hotplate=workshop.hotplate;design.shelfParts=[];let shelfItems=[],shelfStamp="",shelfCursor=0;
  const near=()=>{const v=getVoyage();return Boolean(v?.active&&!v.seated&&nearBench(v.interior,model.station));};
@@ -41,7 +41,7 @@ export function installShipModelingBench({getVoyage,getWorld,onCommit,log}){
  function update(){workshop.update();craftBoard.tick();updateShelf();const v=getVoyage(),station=v?.active&&!v.seated?nearestWorkshopBench(v.interior):null;
  const next=station===ASSEMBLY_BENCH?assembly:design;
  if(station&&next!==model){playing=null;model.releaseAll();model.showDatums=false;persist();close();closeCAD();model=next;mode.value="transform";refresh(true);}
- const allowed=!!station&&near();open.textContent=model===assembly?"⚙ 組立詳細盤（任意）":"⚙ モデリング台";panel.querySelector("strong").textContent=model===assembly?"船内組み立て机":"船内モデリング台";mode.querySelector('[value="face"]').disabled=model===assembly;if(playing!==null){const j=model.jointFor(playing),now=performance.now();if(!allowed||!j||model.selected!==playing||panel.hidden||model.grip||workshop.held){playing=null;persist();refreshAssembly();}else if(now-lastMotion>=40){const dt=Math.min(.1,(now-lastMotion)/1000);lastMotion=now;const r=model.stepMotor(playing,motorRPM,dt);if(!r.ok||r.limit){playing=null;persist();refreshAssembly();say(r.limit?"送り限界に到達・モーター停止":r.message);}else{aq("[data-motion]").value=(j.value*180/Math.PI).toFixed(3);aq("[data-joint-info]").textContent=jointInfo();}}}model.showDatums=allowed&&(!panel.hidden||!dock.hidden||model===assembly);open.hidden=!allowed;if(!allowed){close();closeCAD();if(model.grip)releaseAll();}}
+ const allowed=!!station&&near();open.textContent=model===assembly?"⚙ 組立詳細盤（任意）":"⚙ モデリング台";panel.querySelector("strong").textContent=model===assembly?"船内組み立て机":"船内モデリング台";mode.querySelector('[value="face"]').disabled=model===assembly;if(playing!==null){const j=model.jointFor(playing),now=performance.now();if(!allowed||!j||model.selected!==playing||panel.hidden||model.grip||workshop.held){playing=null;persist();refreshAssembly();}else if(now-lastMotion>=40){const dt=Math.min(.1,(now-lastMotion)/1000);lastMotion=now;const r=model.stepMotor(playing,motorRPM,dt);if(!r.ok||r.limit){playing=null;persist();refreshAssembly();say(r.limit?"送り限界に到達・モーター停止":r.message);}else{aq("[data-motion]").value=(j.value*180/Math.PI).toFixed(3);aq("[data-joint-info]").textContent=jointInfo();}}}model.showDatums=allowed&&(!panel.hidden||!dock.hidden||model===assembly);open.hidden=!allowed||model===assembly&&assemblyView===false;if(!allowed||model!==assembly){assemblyView=null;spatial.hide();}if(!allowed){close();closeCAD();if(model.grip)releaseAll();}}
  function say(msg){status.textContent=msg;log(msg);}
  function persist(){try{workshop.saveBench({...design.snapshot(),assembly:assembly.snapshot()});return true;}catch{say("端末への保存に失敗しました");return false;}}
  const mode=document.createElement("select");mode.innerHTML='<option value="transform">移動・回転・両手拡縮</option><option value="face">上面押出／引き込み（直方体・円柱）</option>';const label=document.createElement("label");label.textContent="VRグリップ操作";label.append(mode);panel.insertBefore(label,panel.querySelector("label"));
@@ -91,7 +91,7 @@ export function installShipModelingBench({getVoyage,getWorld,onCommit,log}){
  const fields=["x","y","z","width","height","depth","rotation"];
  function values(){return {shape:$("ship-modeling-shape").value,...Object.fromEntries(fields.map(k=>[k,$("ship-modeling-"+k).value.trim()===""?NaN:Number($("ship-modeling-"+k).value)*(k==="rotation"?Math.PI/180:.001)]))};}
  function refresh(fill=false){placement.draw();refreshMarket();refreshAssy();craftBoard.refresh();starterPanel.querySelector("output").textContent=workshop.starter.stacks.map(s=>s.name+"： "+s.count+" 個").join("\n");select.replaceChildren();const option=(v,t)=>{const o=document.createElement("option");o.value=v;o.textContent=t;select.append(o);};option("","新規部品");for(const p of model.parts)option(String(p.id),"#"+p.id+" "+(p.fastener?p.fastener.name+" "+(p.fastener.style==="bolt"?"ボルト":"ねじ"):p.cadMesh?"CAD形状":p.shape));select.value=model.selected===null?"":String(model.selected);const p=model.parts.find(p=>p.id===model.selected);refreshAssembly();if(fill&&p){$("ship-modeling-shape").value=p.shape;for(const k of fields)$("ship-modeling-"+k).value=String(Math.round(p[k]*(k==="rotation"?180/Math.PI:1000)*1000)/1000);}}
- open.addEventListener("click",()=>{if(!near())return;closeCAD();panel.hidden=false;if(model===assembly){placement.section.open=true;assemblyPanel.open=true;}refresh();});
+ open.addEventListener("click",()=>{if(!near()||model===assembly&&assemblyView===false)return;closeCAD();panel.hidden=false;if(model===assembly){placement.section.open=true;assemblyPanel.open=true;}refresh();});
  $("ship-modeling-close").addEventListener("click",close);
  select.addEventListener("change",()=>{if(playing!==null){playing=null;persist();}model.select(Number(select.value));refresh(true);});
  panel.addEventListener("click",e=>{const act=e.target.closest("button[data-bench]")?.dataset.bench;if(!act||!near())return;
@@ -106,5 +106,5 @@ export function installShipModelingBench({getVoyage,getWorld,onCommit,log}){
  function release(hand){if(workshop.release(hand))return true;if(!model.releaseGrip(hand))return false;persist();if(!panel.hidden)refresh(true);return true;}
  function releaseAll(){const w=workshop.releaseAll();if(!model.releaseAll())return w;persist();if(!panel.hidden)refresh(true);return true;}
  function moveGrips(points){if(workshop.held){const hand=workshop.held.hand;return points[hand]?workshop.move(hand,points[hand]):false;}return near()&&model.moveGrips(points);}
- return {model:design,assembly,update,updateSpatial:p=>spatial.update(p),close,grab,move,moveGrips,release,releaseAll,updateHUD:points=>workshop.updateHUD(!panel.hidden||!dock.hidden?[]:points),get workshopGrip(){return workshop.held;}};
+ return {model:design,assembly,update,updateSpatial:p=>{if(model===assembly&&near()&&p){assemblyView=assemblyBenchInView(p,assembly.station);open.hidden=!assemblyView;if(!assemblyView&&!panel.hidden){close();if(panel.contains(document.activeElement))document.activeElement.blur();}}else if(!p)assemblyView=null;spatial.update(p);},close,grab,move,moveGrips,release,releaseAll,updateHUD:points=>workshop.updateHUD(!panel.hidden||!dock.hidden?[]:points),get workshopGrip(){return workshop.held;}};
 }
