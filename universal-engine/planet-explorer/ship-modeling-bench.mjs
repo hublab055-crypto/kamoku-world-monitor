@@ -10,7 +10,7 @@ export const MODELING_BENCH=Object.freeze({x:5.8,z:3.35,width:1.4,depth:1.5,top:
 // Separate physical desks share local dimensions, never part IDs or selections.
 export const ASSEMBLY_BENCH=Object.freeze({...MODELING_BENCH,...ASSEMBLY_LOCATION});
 export function nearBench(interior,station){
- return !!interior&&!interior.seated&&Math.hypot(interior.x-station.x,interior.z-station.z)<=station.reach;
+ return !!interior&&!interior.seated&&(interior.deck===undefined||interior.deck==="lower")&&Math.hypot(interior.x-station.x,interior.z-station.z)<=station.reach;
 }
 export function nearestWorkshopBench(interior){
  const stations=[MODELING_BENCH,ASSEMBLY_BENCH].filter(s=>nearBench(interior,s));
