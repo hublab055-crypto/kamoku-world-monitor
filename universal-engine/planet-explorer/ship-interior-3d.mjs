@@ -1,3 +1,4 @@
+import {UPPER_Y,DECK_RAMP,SERVICE_BAY,PARKING,deckHeight} from "./ship-hangar-layout.mjs";
 import {SHIP_WIDTH,SHIP_HALF_WIDTH,LIVING_FURNITURE} from "./ship-workshop-layout.mjs";
 import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261213-wide";
 import {XR_HOTAS} from "./ship-hotas-vr.mjs?v=20261128-vr-flight-controls";
@@ -58,7 +59,8 @@ export function createShipCrewStandIn(crew){
 export function createShipGeometry(open=false,standIns=true){
  const a=[];
  // Main pressure hull: 26m long, 14m wide, 3.5m ceiling
- box(a,0,-.17,0,SHIP_WIDTH,.36,26.2,"floor");
+ box(a,0,-.17,-4,SHIP_WIDTH,.36,18.2,"floor");
+ for(const [lo,hi] of [[-SHIP_HALF_WIDTH,DECK_RAMP.x-DECK_RAMP.halfWidth],[DECK_RAMP.x+DECK_RAMP.halfWidth,SHIP_HALF_WIDTH]])box(a,(lo+hi)/2,-.17,9.1,hi-lo,.36,8,"floor");
  // Panoramic flight deck: side glazing and two skylights are genuinely open.
  // Keeping solid pressure-hull sections aft avoids fake painted-on windows.
  box(a,0,3.67,3.15,SHIP_WIDTH,.26,19.9,"roof");
@@ -74,14 +76,8 @@ export function createShipGeometry(open=false,standIns=true){
  box(a,0,3.66,-12.95,SHIP_WIDTH,.27,.38,"roof");
  box(a,0,3.66,-7.08,SHIP_WIDTH,.27,.38,"roof");
  box(a,0,3.63,-10,.09,.13,5.9,"frame");
- // Genuine rear opening and airlock ramp in the same cabin mesh.
- for(const side of [-1,1])box(a,side*(SHIP_HALF_WIDTH+1.31)/2,1.7,13.08,SHIP_HALF_WIDTH-1.31,3.5,.27,"wall");
- box(a,0,3.13,13.08,2.65,.62,.28,"wall");
- for(const side of [-1,1])box(a,side*1.31,1.71,13.1,.08,2.78,.24,"frame");
- if(open){
-  for(let j=0;j<7;j++)box(a,0,-.15-j*.25,13.1+j*.85,2.46,.12,.87,"frame");
-  for(const side of [-1,1])box(a,side*1.24,-.65,15.9,.09,.15,5.6,"line");
- }else box(a,0,1.47,13.17,2.42,2.83,.28,"dark");
+ // The upper deck has no exterior hatch.
+ box(a,0,1.7,13.08,SHIP_WIDTH,3.5,.27,"wall");
  // Front observation glazing is open to the view of the approaching world.
  box(a,-(SHIP_HALF_WIDTH+3.2)/2,1.7,-13.08,SHIP_HALF_WIDTH-3.2,3.5,.32,"wall");
  box(a,(SHIP_HALF_WIDTH+3.2)/2,1.7,-13.08,SHIP_HALF_WIDTH-3.2,3.5,.32,"wall");
@@ -136,7 +132,7 @@ export function createShipGeometry(open=false,standIns=true){
   if(f.kind==="storage"){box(a,f.x,.9,f.z,f.width,1.8,f.depth,"frame");for(const y of [.5,1,1.5])box(a,f.x,y,f.z+.23,f.width-.12,.035,.035,"line");}
  }
  // Cargo bay: crate rows and manifest station.
- for(const x of [-3.06,3.06])for(const z of [6.0,8.45,10.7]){
+ for(const x of [-3.06])for(const z of [6.0,8.45,10.7]){
   box(a,x,.45,z,1.45,.9,1.55,"crate");
   box(a,x,.92,z,1.48,.09,1.60,"frame");
   box(a,x,.46,z,.11,.87,1.61,"line");
@@ -169,6 +165,33 @@ export function createShipGeometry(open=false,standIns=true){
    for(let j=0;j<9;j++)a.push(geometry[i+j]);
   }
  }
+ // Raise the existing cockpit and living deck; leave the workshop at Y=0.
+ for(let i=1;i<a.length;i+=9)a[i]+=UPPER_Y;
+ box(a,0,-.17,0,SHIP_WIDTH,.36,26.2,"floor");
+ for(const side of [-1,1]){
+  box(a,side*(SHIP_HALF_WIDTH+.08),1.5,0,.23,3.2,26.2,"wall");
+  box(a,side*(SHIP_HALF_WIDTH+1.31)/2,1.5,13.08,SHIP_HALF_WIDTH-1.31,3.2,.27,"wall");
+ }
+ box(a,0,1.5,-13.08,SHIP_WIDTH,3.2,.27,"wall");
+ box(a,0,2.97,13.08,2.65,.46,.28,"wall");
+ if(!open)box(a,0,1.39,13.17,2.42,2.78,.28,"dark");
+ const slope=(x1,x2,z1,z2,y1,y2)=>{
+  const n=[0,1,(y1-y2)/(z2-z1)],len=Math.hypot(...n),normal=n.map(v=>v/len);
+  const col=palette.frame,points=[[x1,y1,z1],[x1,y2,z2],[x2,y2,z2],[x2,y1,z1]];
+  for(const i of [0,1,2,0,2,3])a.push(...points[i],...normal,...col);
+  for(let k=0;k<=12;k++){const t=k/12;box(a,(x1+x2)/2,y1+(y2-y1)*t+.012,z1+(z2-z1)*t,x2-x1,.025,.045,"line");}
+ };
+ slope(DECK_RAMP.x-DECK_RAMP.halfWidth,DECK_RAMP.x+DECK_RAMP.halfWidth,DECK_RAMP.start,DECK_RAMP.end,UPPER_Y,0);
+ for(const side of [-1,1])for(let k=0;k<=10;k++){const t=k/10;box(a,DECK_RAMP.x+side*DECK_RAMP.halfWidth,UPPER_Y*(1-t)+.43,DECK_RAMP.start+(DECK_RAMP.end-DECK_RAMP.start)*t,.09,.85,.09,"frame");}
+ if(open)slope(-1.23,1.23,13,18.7,0,-2);
+ // Lower workshop and large component service area markings.
+ for(const b of [SERVICE_BAY,{...PARKING,width:2.4,depth:3.2}]){
+  for(const side of [-1,1]){
+   box(a,b.x+side*b.width/2,.012,b.z,.055,.025,b.depth,"line");
+   box(a,b.x,.012,b.z+side*b.depth/2,b.width,.025,.055,"line");
+  }
+ }
+ for(const x of [-5.9,0,5.9])for(const z of [-10,-4,2,8])box(a,x,3.0,z,.52,.055,1.3,"light");
  return new Float32Array(a);
 }
 const vs=`attribute vec3 aPos;attribute vec3 aNormal;attribute vec3 aColor;
@@ -248,7 +271,7 @@ export function installShipInterior3D(canvas,{get}){
   gl.viewport(0,0,width,height);
   gl.clearColor(.018+.29*skyIntensity,.04+.49*skyIntensity,.071+.60*skyIntensity,1);
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);
-  const vp=multiply(perspective(88*rad,width/height,.08,180),view(interior.x,1.62,interior.z,interior.yaw,interior.pitch));
+  const vp=multiply(perspective(88*rad,width/height,.08,180),view(interior.x,1.62+deckHeight(interior.deck??"upper",interior.z,interior.hatchPassable),interior.z,interior.yaw,interior.pitch));
   gl.uniformMatrix4fv(loc.vp,false,vp);
   // The target and origin are actual perspective spheres behind the forward observation pane.
   // Their visible angular size changes as the voyage progresses.

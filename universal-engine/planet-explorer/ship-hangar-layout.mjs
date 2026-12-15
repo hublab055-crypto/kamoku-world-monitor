@@ -1,0 +1,34 @@
+// Ship-local metres, floor of the lower deck at Y=0.
+export const UPPER_Y=3.2;
+export const DECK_RAMP=Object.freeze({x:4.5,halfWidth:1.30,start:5.1,end:12.0});
+export const EXIT_RAMP=Object.freeze({start:13,end:18.7,halfWidth:1.05});
+export const SERVICE_BAY=Object.freeze({x:-3.8,z:-1.0,width:4.4,depth:5.6});
+export const PARKING=Object.freeze({x:-3.8,z:7.5});
+export const lowerDeck=i=>!!i&&(i.deck===undefined||i.deck==="lower");
+export function deckHeight(deck,z,hatch=true){
+ if(deck==="upper")return UPPER_Y;
+ if(deck==="ramp")return UPPER_Y*Math.max(0,Math.min(1,(DECK_RAMP.end-z)/(DECK_RAMP.end-DECK_RAMP.start)));
+ return hatch&&z>EXIT_RAMP.start?-2*(z-EXIT_RAMP.start)/(EXIT_RAMP.end-EXIT_RAMP.start):0;
+}
+// Direction-sensitive transitions avoid teleporting between overlapping floors.
+export function deckTransition(deck,x,z,nx,nz){
+ const r=DECK_RAMP,inside=Math.abs(nx-r.x)<=r.halfWidth-.27;
+ if(deck==="upper"){
+  if(nz>r.start&&inside&&z<=r.start)return "ramp";
+  if(nz>r.start&&Math.abs(nx-r.x)<r.halfWidth+.27)return null;
+  if(nz>12.7)return null;
+ }else if(deck==="ramp"){
+  if(!inside)return null;
+  if(nz<=r.start)return "upper";
+  if(nz>=r.end)return "lower";
+ }else if(deck==="lower"){
+  if(inside&&z>=r.end&&nz<r.end)return "ramp";
+  if(nz>r.start&&nz<r.end&&Math.abs(nx-r.x)<r.halfWidth+.27)return null;
+ }
+ return deck;
+}
+export function restoredDeck(data){
+ if(data.seated)return "upper";
+ if(data.deck==="lower"||data.deck==="upper"||data.deck==="ramp")return data.deck;
+ return data.z>12.7?"lower":"upper";
+}

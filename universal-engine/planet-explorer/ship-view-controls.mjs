@@ -1,3 +1,4 @@
+import {deckHeight} from "./ship-hangar-layout.mjs";
 /** Touch control & wide/third-person camera geometry for the existing ship renderer.
  * The ship always faces local -Z. Camera changes never mutate the ship or its save.
  */
@@ -54,9 +55,8 @@ export function shipCameraPose({
    center[2]+Math.cos(orbitAz)*cp*dist],target:center,
    fovDeg:wide?96:79,drawExterior:true};
  }
- const eyeY=interior.seated?1.25:interior.z>13&&interior.hatchPassable?
-  1.62-.25*(interior.z-13):1.62;
- const eye=[finite(interior.x)?interior.x:0,eyeY,finite(interior.z)?interior.z:0];
+ const eyeY=interior.deck===undefined?(interior.seated?1.25:interior.z>13&&interior.hatchPassable?1.62-.25*(interior.z-13):1.62):(interior.seated?1.25:1.62)+deckHeight(interior.deck,interior.z,interior.hatchPassable);
+ const eye=[finite(interior.x)?interior.x:0,finite(interior.buggyEyeY)?interior.buggyEyeY:eyeY,finite(interior.z)?interior.z:0];
  const sight=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)];
  return {eye,target:eye.map((n,i)=>n+sight[i]),
   fovDeg:wide?clamp(finite(fovDeg)?fovDeg:108,85,116):85,drawExterior:false};

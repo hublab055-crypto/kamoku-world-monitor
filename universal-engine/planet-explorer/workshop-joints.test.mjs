@@ -86,7 +86,7 @@ test("separate assembly desk uses its own proximity, collision and physical drop
  assert.ok(assemblyDropPoint({x,y:1,z}));
  assert.equal(assemblyDropPoint({x:MODELING_BENCH.x,y:1,z:MODELING_BENCH.z}),false);
  assert.equal(assemblyDropPoint({x,y:2,z}),false);
- const interior=new ShipInterior();
+ const interior=new ShipInterior({deck:"lower"});
  assert.equal(interior.canOccupy(x,z,{ignoreCrew:true}),false);
  assert.ok(interior.canOccupy(front,z,{ignoreCrew:true}));
  assert.ok(interior.canOccupy(0,z,{ignoreCrew:true}));
