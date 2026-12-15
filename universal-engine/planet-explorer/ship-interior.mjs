@@ -1,4 +1,4 @@
-import {deckHeight,deckTransition,restoredDeck,SERVICE_BAY,PARKING} from "./ship-hangar-layout.mjs";
+import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,SERVICE_BAY,PARKING} from "./ship-hangar-layout.mjs";
 import {SHIP_WIDTH,SHIP_WALK_LIMIT,LIVING_FURNITURE,footprint} from "./ship-workshop-layout.mjs";
 import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20261117-family-gestures";
 import {ShipCrewSocial} from "./ship-crew-social.mjs?v=20261117-oasis-consent";
@@ -37,7 +37,6 @@ const lowerBlockers=[
 ];
 upperBlockers.push(
  {x1:-3.95,x2:-2.35,z1:5,z2:11.0}, // cargo storage banks
- {x1:2.35,x2:3.95,z1:5,z2:11.0},
  {x1:-1.0,x2:1.0,z1:PILOT_SEAT_Z-.65,z2:PILOT_SEAT_Z+.8}, // captain chair
  {x1:1.18,x2:2.08,z1:10.9,z2:12.2}
 );
@@ -73,15 +72,15 @@ export class ShipInterior{
  canOccupy(x,z,{ignoreCrew=false,deck=this.deck}={}){
   if(!valid(x)||!valid(z)||Math.abs(x)>SHIP_WALK_LIMIT||z< -12.75||z>18.7)return false;
   if(z>12.7&&(deck!=="lower"||!this.hatchPassable||Math.abs(x)>1.05))return false;
-  if(deck==="ramp")return Math.abs(x)<=1.03&&z>=5.1&&z<=12.0;
-  if(deck==="upper"&&z>5.1&&Math.abs(x)<1.57)return false;
-  if(deck==="lower"&&z>5.1&&z<12&&Math.abs(x)<1.57)return false;
+  if(deck==="ramp")return Math.abs(x-DECK_RAMP.x)<=1.03&&z>=5.1&&z<=12.0;
+  if(deck==="upper"&&z>5.1&&Math.abs(x-DECK_RAMP.x)<1.57)return false;
+  if(deck==="lower"&&z>5.1&&z<12&&Math.abs(x-DECK_RAMP.x)<1.57)return false;
   if(deck==="upper"&&!ignoreCrew&&this.crew.some(c=>Math.hypot(x-c.x,z-c.z)<.48))return false;
   const r=.27;
   return !(deck==="upper"?upperBlockers:lowerBlockers).some(b=>x+r>b.x1&&x-r<b.x2&&z+r>b.z1&&z-r<b.z2);
  }
  walk(forward=0,sideways=0,dt=1){
-  if(this.seated||this.greetings.pair||!valid(forward)||!valid(sideways)||!valid(dt)||dt<=0)return false;
+  if(this.buggyMounted||this.seated||this.greetings.pair||!valid(forward)||!valid(sideways)||!valid(dt)||dt<=0)return false;
   const magnitude=Math.hypot(forward,sideways);
   if(magnitude===0)return false;
   const speed=2.6*Math.min(dt,.16)/Math.max(1,magnitude);
@@ -94,7 +93,7 @@ export class ShipInterior{
   return moved;
  }
  turn(dx,dy=0){
-  if(!valid(dx)||!valid(dy))return;
+  if(this.buggyMounted||!valid(dx)||!valid(dy))return;
   this.yaw=((this.yaw+dx+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;
   this.pitch=clamp(this.pitch+dy,-.78,.78);
  }
@@ -102,7 +101,7 @@ export class ShipInterior{
  get nearHatch(){return this.deck==="lower"&&Math.hypot(this.x,this.z-11.55)<2.0;}
  get nearHelm(){return this.deck==="upper"&&Math.min(Math.hypot(this.x,this.z-PILOT_ACCESS_Z),Math.hypot(this.x,this.z-PILOT_SEAT_Z))<=2.3;}
  sit(){
-  if(this.seated)return {ok:false,message:"すでに操縦席に着席中です"};
+  if(this.buggyMounted||this.seated)return {ok:false,message:"すでに操縦席に着席中です"};
   if(this.greetings.pair)return {ok:false,message:"乗員とのモーションが終わってから着席してください"};
   if(!this.nearHelm)return {ok:false,message:"操縦席の前後か横まで近づいてください"};
   this.seated=true;this.deck="upper";this.x=0;this.z=PILOT_SEAT_Z;this.yaw=0;this.pitch=0;this.mode="interior";
