@@ -1,7 +1,7 @@
 import {partQuat,quatValid,partHalfExtents,partBounds,boundsOverlap,rotatePartSwipe,quatMul,axisQuat,withOrientation,alignFace3d,faceFrame3d,isUpright,rotateVec} from "./assembly-pose.mjs";
 import {ASSEMBLY_LOCATION} from "./ship-workshop-layout.mjs";
 import {fastenerPlan} from "./workshop-fasteners.mjs?v=20261205-fasteners";
-import {boreFeature,shaftFeature,fitResult,uprightShaft,jointPose,gearPair,screwDepth,clampScrewAngle,motorStep} from "./workshop-joints.mjs?v=20261214-trackball";
+import {boreFeature,shaftFeature,fitResult,uprightShaft,jointPose,gearPair,screwDepth,clampScrewAngle,motorStep} from "./workshop-joints.mjs?v=20261215-axis-compact";
 import {ManualMachine} from "./manual-machining.mjs?v=20261205-fasteners";
 import {packCadMesh,validCadMesh} from "./cad-mesh-geometry.mjs";
 // Ship-local modeling bench: metres, +Y up, independent of planet coordinates.
