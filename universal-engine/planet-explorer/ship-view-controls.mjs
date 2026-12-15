@@ -56,7 +56,7 @@ export function shipCameraPose({
    fovDeg:wide?96:79,drawExterior:true};
  }
  const eyeY=interior.deck===undefined?(interior.seated?1.25:interior.z>13&&interior.hatchPassable?1.62-.25*(interior.z-13):1.62):(interior.seated?1.25:1.62)+deckHeight(interior.deck,interior.z,interior.hatchPassable);
- const eye=[finite(interior.x)?interior.x:0,eyeY,finite(interior.z)?interior.z:0];
+ const eye=[finite(interior.x)?interior.x:0,finite(interior.buggyEyeY)?interior.buggyEyeY:eyeY,finite(interior.z)?interior.z:0];
  const sight=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)];
  return {eye,target:eye.map((n,i)=>n+sight[i]),
   fovDeg:wide?clamp(finite(fovDeg)?fovDeg:108,85,116):85,drawExterior:false};
