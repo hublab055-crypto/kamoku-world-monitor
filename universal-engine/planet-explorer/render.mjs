@@ -9,7 +9,7 @@ import {MACHINES,handwheelPoints,nearMachine,isTurning,isLive,spindleHandwheelPo
 import {ownerMechanismPoseOverrides} from "./cad-world-motion.mjs?v=20261124";
 import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
-import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261214-trackball";
+import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261215-axis-compact";
 import {screwDepth} from "./workshop-joints.mjs?v=20261205-fasteners";
 import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261213-aft-bench";
 import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261123-mr-living";
@@ -2304,11 +2304,12 @@ export class ExplorerRenderer{
     }
     this.shipCrewCamera={eye:camera.eye,target:camera.target,interaction};
    }
-   const vp=xr?.mode==="vr"?multiply4(xr.projection,multiply4(xr.view,xr.stage)):
-    multiply4(perspective(camera.fovDeg*DEG,asp,.12,42000),
-     lookAt(camera.eye,camera.target));
+   const view=lookAt(camera.eye,camera.target),baseVP=multiply4(perspective(camera.fovDeg*DEG,asp,.12,42000),view);
+   const zoom=!chase&&!remote&&!v.seated&&!crewCamera&&xr?.mode!=="vr"?(this.shipModelingControl?.()?.assemblyZoom??1):1;
+   const fov=2*Math.atan(Math.tan(camera.fovDeg*DEG/2)/zoom);
+   const vp=xr?.mode==="vr"?multiply4(xr.projection,multiply4(xr.view,xr.stage)):zoom===1?baseVP:multiply4(perspective(fov,asp,.12,42000),view);
    const workshopControls=!chase&&!remote&&!v.seated&&!crewCamera?visibleWorkshopControls(xr?.mode==="vr"?[person.x,1.62,person.z]:camera.eye,p=>projectScreen(vp,p),k=>nearMachine(person,k)):[];
-   this.shipModelingControl?.()?.updateHUD?.(xr?.mode==="vr"?[]:workshopControls);this.shipModelingControl?.()?.updateSpatial?.(!chase&&!remote&&!v.seated&&!crewCamera&&xr?.mode!=="vr"?Object.assign(p=>projectScreen(vp,p),{right:[vp[0],vp[4],vp[8]],up:[vp[1],vp[5],vp[9]]}):null);
+   this.shipModelingControl?.()?.updateHUD?.(xr?.mode==="vr"?[]:workshopControls);this.shipModelingControl?.()?.updateSpatial?.(!chase&&!remote&&!v.seated&&!crewCamera&&xr?.mode!=="vr"?Object.assign(p=>projectScreen(vp,p),{right:[vp[0],vp[4],vp[8]],up:[vp[1],vp[5],vp[9]],baseProject:p=>projectScreen(baseVP,p)}):null);
    this.pickVP=null;this.orbitVP=null;this.actorMarker=null;
    // Inertial sky moves in the opposite direction to the ship's manual
    // yaw/pitch. This same frame is used by the contact-marker overlay.
