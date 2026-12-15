@@ -1,7 +1,8 @@
 import {partQuat,quatValid,partHalfExtents,partBounds,boundsOverlap,rotatePartSwipe,quatMul,axisQuat,withOrientation,alignFace3d,faceFrame3d,isUpright,rotateVec} from "./assembly-pose.mjs";
+import {closedLoopPoses} from "./assembly-closed-loop.mjs?v=20261215-closed-loop";
 import {ASSEMBLY_LOCATION} from "./ship-workshop-layout.mjs";
 import {fastenerPlan} from "./workshop-fasteners.mjs?v=20261205-fasteners";
-import {boreFeature,shaftFeature,fitResult,uprightShaft,jointPose,gearPair,screwDepth,clampScrewAngle,motorStep} from "./workshop-joints.mjs?v=20261215-linkage";
+import {boreFeature,shaftFeature,fitResult,uprightShaft,jointPose,gearPair,screwDepth,clampScrewAngle,motorStep} from "./workshop-joints.mjs?v=20261215-closed-loop";
 import {ManualMachine} from "./manual-machining.mjs?v=20261205-fasteners";
 import {packCadMesh,validCadMesh} from "./cad-mesh-geometry.mjs";
 // Ship-local modeling bench: metres, +Y up, independent of planet coordinates.
@@ -82,6 +83,7 @@ function limitDepth(l,v){return Math.max(l.minDepth,Math.min(l.maxDepth,v));}
 function jointSlotAvailable(joints,a,b,type,teethA,module,chain=false){
  if(a===b||joints.length>=24||joints.some(j=>j.a===b||j.b===b||j.fastenerId===b||j.fastenerId===a))return false;
  const existing=joints.filter(j=>j.a===a||j.b===a);
+ if(existing.some(j=>j.type==="loop"||j.type==="loop-member"))return false;
  if(chain)return ["fixed","bolt","revolute","slider","screw","cylindrical"].includes(type)&&existing.every(j=>j.type!=="gear"&&!j.fastenerId);
  // A serial attachment may not be extended using the legacy, non-local solver.
  if(existing.some(j=>j.chain))return false;
@@ -153,7 +155,17 @@ export class ShipModelingBench{
   if(saved?.version===1&&Array.isArray(saved.parts)&&saved.parts.length<=48){
    if(meshBytes(saved.parts)>MAX_BENCH_CAD_BYTES)throw Error("CAD保存容量超過");
    const ids=new Set();for(const p of saved.parts){if(!validBenchPart(p)||!Number.isSafeInteger(p.id)||p.id<1||ids.has(p.id))throw Error("モデリング台保存データ不正");ids.add(p.id);this.parts.push({...copy(p),color:[...colors[p.shape]]});}this.next=Math.max(0,...ids)+1;
-   if(Array.isArray(saved.joints)){for(const j of saved.joints.slice(0,24)){if(!j||!["bolt","revolute","slider","gear","screw","fixed","cylindrical"].includes(j.type)||!ids.has(j.a)||!ids.has(j.b)||!jointSlotAvailable(this.joints,j.a,j.b,j.type,j.teethA,j.module,j.chain===true)||j.chain===true&&(!j.pose3d||j.fastenerId||j.type==="gear")||!Number.isFinite(j.value)||!Number.isFinite(j.a0)||!Number.isFinite(j.b0))continue;const a=this.parts.find(p=>p.id===j.a),b=this.parts.find(p=>p.id===j.b);if(j.type==="fixed"){try{if(j.feature==="bore"){if(a.workpiece?.kind!=="mill"||b.workpiece?.kind!=="mill"||!["y","-y"].includes(j.axis)||a.shaftUpright||b.shaftUpright)continue;boreFeature(a.workpiece);boreFeature(b.workpiece);}const q=j.pose3d?alignFace3d(a,b,j.axis,j.movingAxis,j.gapMM):fixedFacePose(a,b,j.axis,j.gapMM,j.movingAxis??null);if(validBenchPart(q)&&["x","y","z"].every(k=>Math.abs(q[k]-b[k])<1e-8)&&(j.pose3d?Math.abs(Math.abs(partQuat(q).reduce((s,v,i)=>s+v*partQuat(b)[i],0))-1)<1e-8:!j.movingAxis||Math.abs(Math.sin((q.rotation-b.rotation)/2))<1e-8))this.joints.push(copy(j));}catch{}continue;}if(j.fastenerId){try{const bolt=this.parts.find(p=>p.id===j.fastenerId);if(!bolt?.fastener||!Number.isSafeInteger(j.fastenerId)||j.fastenerId===j.a||j.fastenerId===j.b||this.jointFor(j.fastenerId))continue;const q=fastenerPlan(a,b,bolt.fastener.diameter,bolt.fastener.length,bolt.fastener.style);if(!validBenchPart(q.plate)||!validBenchPart(q.bolt)||bolt.cadMesh!==q.bolt.cadMesh)continue;Object.assign(b,q.plate);Object.assign(bolt,q.bolt,{rotation:bolt.rotation});this.joints.push({...copy(j),depth:q.engagement,maxDepth:q.thread.depth,hole:q.hole,shaft:q.shaft,fit:q.fit});}catch{}continue;}if(j.type==="gear"?!validGear(j):(!Number.isFinite(j.depth)||!Number.isFinite(j.maxDepth)||j.depth<0||j.maxDepth<j.depth))continue;try{if(j.type==="screw"&&(Math.abs(clampScrewAngle(j,j.value)-j.value)>1e-8))continue;if(j.limits){const l=axisLimits(j,j.limits),d=j.type==="slider"?j.value:j.depth;if(d<l.minDepth||d>l.maxDepth||j.type!=="slider"&&limitAngle(l,j.value)!==j.value)continue;j.limits=l;}if(jointPose(j,a,b,j.value).every(validBenchPart)){this.joints.push(copy(j));}}catch{}}}
+   if(Array.isArray(saved.joints)){for(const j of saved.joints.slice(0,24)){
+    if(j?.type==="loop-member")continue;
+    if(j?.type==="loop"){
+     try{const ids=[j.a,j.b,j.rodId,j.outputId],members=saved.joints.slice(0,24).filter(k=>k?.type==="loop-member"&&k.loopId===j.b);
+      if(this.joints.length>21||members.length!==2||!members.some(k=>k.b===j.rodId&&k.a===j.a)||!members.some(k=>k.b===j.outputId&&k.a===j.a)||ids.some(id=>this.jointFor(id)))continue;
+      const plan=closedLoopPoses(this.parts,j,j.value);if(!plan.poses.every(validBenchPart))continue;
+      if(!plan.poses.every(q=>{const p=this.parts.find(p=>p.id===q.id);return ["x","y","z"].every(k=>Math.abs(p[k]-q[k])<1e-8)&&Math.abs(Math.sin((p.rotation-q.rotation)/2))<1e-8;}))continue;
+      this.joints.push(copy(j),...[j.rodId,j.outputId].map(id=>({id,a:j.a,b:id,type:"loop-member",loopId:j.b,value:0,a0:0,b0:0})));
+     }catch{}continue;
+    }
+    if(!j||!["bolt","revolute","slider","gear","screw","fixed","cylindrical"].includes(j.type)||!ids.has(j.a)||!ids.has(j.b)||!jointSlotAvailable(this.joints,j.a,j.b,j.type,j.teethA,j.module,j.chain===true)||j.chain===true&&(!j.pose3d||j.fastenerId||j.type==="gear")||!Number.isFinite(j.value)||!Number.isFinite(j.a0)||!Number.isFinite(j.b0))continue;const a=this.parts.find(p=>p.id===j.a),b=this.parts.find(p=>p.id===j.b);if(j.type==="fixed"){try{if(j.feature==="bore"){if(a.workpiece?.kind!=="mill"||b.workpiece?.kind!=="mill"||!["y","-y"].includes(j.axis)||a.shaftUpright||b.shaftUpright)continue;boreFeature(a.workpiece);boreFeature(b.workpiece);}const q=j.pose3d?alignFace3d(a,b,j.axis,j.movingAxis,j.gapMM):fixedFacePose(a,b,j.axis,j.gapMM,j.movingAxis??null);if(validBenchPart(q)&&["x","y","z"].every(k=>Math.abs(q[k]-b[k])<1e-8)&&(j.pose3d?Math.abs(Math.abs(partQuat(q).reduce((s,v,i)=>s+v*partQuat(b)[i],0))-1)<1e-8:!j.movingAxis||Math.abs(Math.sin((q.rotation-b.rotation)/2))<1e-8))this.joints.push(copy(j));}catch{}continue;}if(j.fastenerId){try{const bolt=this.parts.find(p=>p.id===j.fastenerId);if(!bolt?.fastener||!Number.isSafeInteger(j.fastenerId)||j.fastenerId===j.a||j.fastenerId===j.b||this.jointFor(j.fastenerId))continue;const q=fastenerPlan(a,b,bolt.fastener.diameter,bolt.fastener.length,bolt.fastener.style);if(!validBenchPart(q.plate)||!validBenchPart(q.bolt)||bolt.cadMesh!==q.bolt.cadMesh)continue;Object.assign(b,q.plate);Object.assign(bolt,q.bolt,{rotation:bolt.rotation});this.joints.push({...copy(j),depth:q.engagement,maxDepth:q.thread.depth,hole:q.hole,shaft:q.shaft,fit:q.fit});}catch{}continue;}if(j.type==="gear"?!validGear(j):(!Number.isFinite(j.depth)||!Number.isFinite(j.maxDepth)||j.depth<0||j.maxDepth<j.depth))continue;try{if(j.type==="screw"&&(Math.abs(clampScrewAngle(j,j.value)-j.value)>1e-8))continue;if(j.limits){const l=axisLimits(j,j.limits),d=j.type==="slider"?j.value:j.depth;if(d<l.minDepth||d>l.maxDepth||j.type!=="slider"&&limitAngle(l,j.value)!==j.value)continue;j.limits=l;}if(jointPose(j,a,b,j.value).every(validBenchPart)){this.joints.push(copy(j));}}catch{}}}
   }
  }
  snapshot(){return {version:1,...(this.parts.length&&this.assemblyIndividualId?{individualId:this.assemblyIndividualId}:{}),parts:copy(this.parts),joints:copy(this.joints)};}
@@ -171,7 +183,7 @@ export class ShipModelingBench{
   return visited.size;
  }
  disassembleBolt(id){if(this.grip)return fail("グリップを離してください");const j=this.joints.find(q=>q.fastenerId===id);if(!j||!this.parts.some(p=>p.id===id&&p.fastener))return fail("締結済みボルトを選択してください");this.joints=this.joints.filter(q=>q!==j);this.parts=this.parts.filter(p=>p.id!==id);this.selected=j.b;return {ok:true};}
- releaseJoint(id=this.selected){if(this.grip)return fail("グリップを離してください");const j=this.jointFor(id);if(!j)return fail("拘束部品を選択");this.joints=this.joints.filter(q=>q!==j);if(j.fastenerId){this.parts=this.parts.filter(p=>p.id!==j.fastenerId);if(this.selected===j.fastenerId)this.selected=j.b;}return {ok:true};}
+ releaseJoint(id=this.selected){if(this.grip)return fail("グリップを離してください");const j=this.jointFor(id);if(!j)return fail("拘束部品を選択");if(j.type==="loop"||j.type==="loop-member"){const key=j.type==="loop"?j.b:j.loopId;this.joints=this.joints.filter(q=>!(q.type==="loop"&&q.b===key)&&!(q.type==="loop-member"&&q.loopId===key));return {ok:true};}this.joints=this.joints.filter(q=>q!==j);if(j.fastenerId){this.parts=this.parts.filter(p=>p.id!==j.fastenerId);if(this.selected===j.fastenerId)this.selected=j.b;}return {ok:true};}
  // Physical handling is separate from kinematic test constraints. Only an actual
  // generated fastener connects parts into a rigid transport group.
  boltedGroup(id=this.selected){
@@ -183,14 +195,14 @@ export class ShipModelingBench{
   return this.parts.filter(p=>ids.has(p.id));
  }
  rotateSpatial(id,dx,dy,right,up){
-  if(this.joints.some(j=>j.chain&&(j.a===id||j.b===id)))return fail("連鎖拘束を解除してから移動してください");
+  if(this.joints.some(j=>(j.chain||j.type==="loop"||j.type==="loop-member")&&(j.a===id||j.b===id)))return fail("連鎖拘束を解除してから移動してください");
   if(this.grip)return fail("グリップを離してください");if(!dx&&!dy)return {ok:true};const p=this.parts.find(q=>q.id===id);if(!p||this.boltedGroup(id).length!==1)return fail("未締結の部品を選択（締結品は水平回転のみ）");
   try{const next=rotatePartSwipe(p,dx,dy,right,up),bounds=partBounds(next);if(bounds.lo[1]<0)next.y-=bounds.lo[1];if(!validBenchPart(next)||this.parts.some(q=>q!==p&&boundsOverlap(next,q)))return fail("作業台範囲外または他部品と干渉");
    this.joints=this.joints.filter(j=>j.fastenerId||![j.a,j.b].includes(id));if(!next.orientation)delete p.orientation;Object.assign(p,next);return {ok:true};
   }catch(e){return fail(e.message);}
  }
  movePhysical(id,delta={}){
-  if(this.joints.some(j=>j.chain&&(j.a===id||j.b===id)))return fail("連鎖拘束を解除してから移動してください");
+  if(this.joints.some(j=>(j.chain||j.type==="loop"||j.type==="loop-member")&&(j.a===id||j.b===id)))return fail("連鎖拘束を解除してから移動してください");
   if(this.grip)return fail("グリップを離してください");
   const pivot=this.parts.find(p=>p.id===id),group=this.boltedGroup(id);if(!pivot||!group.length)return fail("部品を選択");
   const dx=delta.x??0,dy=delta.y??0,dz=delta.z??0,angle=delta.rotation??0;if(![dx,dy,dz,angle].every(finite))return fail("移動値不正");
@@ -238,6 +250,23 @@ export class ShipModelingBench{
    if(!q.orientation)delete b.orientation;Object.assign(b,copy(q));this.joints.push(j);this.selected=b.id;return {ok:true,joint:j};
   }catch(e){return fail(e.message);}
  }
+ createClosedLoop(baseId,crankId,rodId,outputId,spec,theta=0){
+  if(this.station!==ASSEMBLY_BENCH||this.grip||this.joints.length>21)return fail("組立台・拘束数・グリップを確認");
+  const ids=[baseId,crankId,rodId,outputId];if(ids.some(id=>this.jointFor(id)))return fail("未拘束の4部品を選択");
+  try{const j={id:crankId,a:baseId,b:crankId,rodId,outputId,type:"loop",value:theta,a0:0,b0:0,spec:copy(spec)};
+   const plan=closedLoopPoses(this.parts,j,theta);if(!plan.poses.every(validBenchPart))return fail("機構が作業台範囲外");
+   for(const q of plan.poses)Object.assign(this.parts.find(p=>p.id===q.id),q);
+   this.joints.push(j,...[rodId,outputId].map(id=>({id,a:baseId,b:id,type:"loop-member",loopId:crankId,value:0,a0:0,b0:0})));
+   this.selected=crankId;return {ok:true,joint:j,solution:plan.solution};
+  }catch(e){return fail(e.message);}
+ }
+ driveClosedLoop(id,theta,fromGrip=false){
+  if(this.grip&&!fromGrip)return fail("グリップを離してください");
+  const j=this.jointFor(id);if(j?.type!=="loop"||j.b!==id)return fail("クランク部品を選択");
+  try{const plan=closedLoopPoses(this.parts,j,theta);if(!plan.poses.every(validBenchPart))return fail("機構が作業台範囲外");
+   for(const q of plan.poses)Object.assign(this.parts.find(p=>p.id===q.id),q);j.value=theta;return {ok:true,joint:j,solution:plan.solution};
+  }catch(e){return fail(e.message);}
+ }
  createJoint(baseId,movingId,type,options={}){if(this.grip)return fail("グリップを離してください");const a=this.parts.find(p=>p.id===baseId),b=this.parts.find(p=>p.id===movingId);if(!a||!b||!jointSlotAvailable(this.joints,baseId,movingId,type,options.teethA,options.module,options.chain===true&&type!=="gear"))return fail("未拘束の移動部品を選択（開いた連鎖または適合する歯車列、閉ループ不可）");try{if(options.chain===true&&type!=="gear")options={...options,pose3d:true};if((a.orientation||b.orientation)&&!options.pose3d)throw Error("軸拘束前に姿勢を水平へ戻してください");if(options.pose3d&&type==="gear")throw Error("歯車は水平配置に対応");let next={...b},j={id:b.id,a:a.id,b:b.id,type,value:0,a0:a.rotation,b0:b.rotation};if(type==="gear"){const g=gearPair(a,b,options.teethA,options.teethB,options.module);if(Math.abs(a.height-b.height)>1.2)throw Error("歯車の高さを確認");next=g.b;Object.assign(j,{teethA:options.teethA,teethB:options.teethB,module:options.module,ratio:g.ratio,distance:g.distance});}else if(["bolt","revolute","slider","screw","cylindrical"].includes(type)){const hole=boreFeature(a.workpiece),shaft=shaftFeature(b),fit=fitResult(hole,shaft);if(fit.clearance<=0)throw Error("挿入不可：安全側の直径差 "+fit.clearance.toFixed(3)+" mm");if(b.workpiece&&!b.shaftUpright){const m=new ManualMachine(b.workpiece.kind);m.clearStock();const r=m.mountStock(b.workpiece);if(!r.ok)throw Error(r.message);next={...next,...uprightShaft(m)};}const maxDepth=Math.min(hole.length,shaft.length),depth=Number(options.depth);if(!Number.isFinite(depth)||depth<0||depth>maxDepth)throw Error("挿入深さ 0～"+maxDepth.toFixed(3)+" mm を指定");if(options.alignRotation)j.b0=a.rotation;if(options.pose3d||type==="cylindrical")j.pose3d=true;if(options.chain===true)j.chain=true;Object.assign(j,{depth,maxDepth,hole,shaft,fit,value:type==="slider"?depth:0});if(type==="screw"){j.lead=Number(options.lead);screwDepth(j,0);}next=jointPose(j,a,next,j.value)[1];}else throw Error("拘束種別不正");if(!validBenchPart(next)||meshBytes(this.parts.filter(p=>p!==b))+meshBytes([next])>MAX_BENCH_CAD_BYTES)throw Error("組立台範囲またはCAD容量上限");if(!next.orientation)delete b.orientation;Object.assign(b,copy(next));this.joints.push(j);this.selected=b.id;return {ok:true,joint:j};}catch(e){return fail(e.message);}}
  // Set stops without teleporting the part; move into the interval before narrowing it.
  setJointLimits(id,limits={}){
@@ -255,12 +284,12 @@ export class ShipModelingBench{
   const a=this.parts.find(p=>p.id===j.a),b=this.parts.find(p=>p.id===j.b),next={...j};
   try{const l=axisLimits(j,j.limits);next.depth=limitDepth(l,depth);next.value=limitAngle(l,angle);const q=jointPose(next,a,b,next.value)[1];const poses=linkagePlan(this.joints,this.parts,b.id,q);applyLinkage(poses,this.parts);Object.assign(j,next);return {ok:true,joint:j};}catch(e){return fail(e.message);}
  }
- driveJoint(id,value,fromGrip=false){if(this.grip&&!fromGrip)return fail("グリップを離してください");const j=this.jointFor(id);if(!j||["bolt","fixed"].includes(j.type)||!Number.isFinite(value))return fail("可動拘束を選択");const a=this.parts.find(p=>p.id===j.a),b=this.parts.find(p=>p.id===j.b);if((j.chain||["cylindrical","revolute","slider"].includes(j.type))&&id!==j.b)return fail("基準側は固定");if(j.type==="cylindrical")return this.driveAxis(id,j.depth,value,fromGrip);try{if(j.type==="slider")value=limitDepth(axisLimits(j,j.limits),value);if(j.type==="revolute")value=limitAngle(axisLimits(j,j.limits),value);if(j.type==="screw")value=clampScrewAngle(j,value);if(j.type==="gear"){const plan=gearTrainPlan(this.joints,this.parts,j,value);for(const [p,next] of plan.poses)Object.assign(p,next);for(const [edge,v] of plan.values)edge.value=v;return {ok:true,joint:j};}const poses=jointPose(j,a,b,value);if(!poses.every(validBenchPart))return fail("作業台範囲外");const followers=linkagePlan(this.joints,this.parts,b.id,poses[1]);applyLinkage(followers,this.parts);j.value=value;return {ok:true,joint:j};}catch(e){return fail(e.message);}}
+ driveJoint(id,value,fromGrip=false){if(this.grip&&!fromGrip)return fail("グリップを離してください");const j=this.jointFor(id);if(!j||["bolt","fixed","loop-member"].includes(j.type)||!Number.isFinite(value))return fail("可動拘束を選択");if(j.type==="loop")return this.driveClosedLoop(id,value,fromGrip);const a=this.parts.find(p=>p.id===j.a),b=this.parts.find(p=>p.id===j.b);if((j.chain||["cylindrical","revolute","slider"].includes(j.type))&&id!==j.b)return fail("基準側は固定");if(j.type==="cylindrical")return this.driveAxis(id,j.depth,value,fromGrip);try{if(j.type==="slider")value=limitDepth(axisLimits(j,j.limits),value);if(j.type==="revolute")value=limitAngle(axisLimits(j,j.limits),value);if(j.type==="screw")value=clampScrewAngle(j,value);if(j.type==="gear"){const plan=gearTrainPlan(this.joints,this.parts,j,value);for(const [p,next] of plan.poses)Object.assign(p,next);for(const [edge,v] of plan.values)edge.value=v;return {ok:true,joint:j};}const poses=jointPose(j,a,b,value);if(!poses.every(validBenchPart))return fail("作業台範囲外");const followers=linkagePlan(this.joints,this.parts,b.id,poses[1]);applyLinkage(followers,this.parts);j.value=value;return {ok:true,joint:j};}catch(e){return fail(e.message);}}
  // Motor input is the selected physical gear (or moving shaft), not the edge reference.
  stepMotor(id,rpm,dt){
   const j=this.jointFor(id);
   if(!j||this.grip||j.type!=="gear"&&id!==j.b)return fail("駆動する歯車または可動軸を選択");
-  try{const wanted=motorStep(j,id,rpm,dt),limited=j.type==="screw"?clampScrewAngle(j,wanted):wanted;
+  try{if(j.type==="loop"){if(!finite(rpm)||Math.abs(rpm)>600||!finite(dt)||dt<=0||dt>.25)return fail("回転数・時間刻みを確認");const delta=rpm*2*Math.PI/60*dt,n=Math.max(1,Math.ceil(Math.abs(delta)/(Math.PI/36)));for(let i=1;i<=n;i++){const plan=closedLoopPoses(this.parts,j,j.value+delta*i/n);if(!plan.poses.every(validBenchPart))return fail("機構が作業台範囲外");}return this.driveClosedLoop(id,j.value+delta);}const wanted=motorStep(j,id,rpm,dt),limited=j.type==="screw"?clampScrewAngle(j,wanted):wanted;
    const r=this.driveJoint(id,limited);return r.ok?{...r,limit:["screw","revolute","cylindrical"].includes(j.type)&&Math.abs(wanted-r.joint.value)>1e-10}:r;
   }catch(e){return fail(e.message);}
  }
@@ -308,7 +337,7 @@ export class ShipModelingBench{
  }
  grab(hand,point,mode="transform"){
   if(!["left","right"].includes(hand)||!this._validPoint(point))return false;
-  const p=this._hit(point);if(!p||p.orientation)return false;const joint=this.jointFor(p.id);if(joint){if(this.grip||mode!=="transform"||["bolt","fixed"].includes(joint.type)||joint.type!=="gear"&&p.id!==joint.b)return false;this.selected=p.id;this.grip={hand,id:p.id,mode:"joint",points:{[hand]:{...point}},start:{[hand]:{...point}},value:joint.value};return true;}
+  const p=this._hit(point);if(!p||p.orientation)return false;const joint=this.jointFor(p.id);if(joint){if(this.grip||mode!=="transform"||["bolt","fixed","loop-member"].includes(joint.type)||joint.type!=="gear"&&p.id!==joint.b)return false;this.selected=p.id;this.grip={hand,id:p.id,mode:"joint",points:{[hand]:{...point}},start:{[hand]:{...point}},value:joint.value};return true;}
   if(this.grip){
    const g=this.grip;if(g.mode!=="transform"||mode!=="transform"||g.points[hand]||g.id!==p.id)return false;
    const a=g.points[g.hand];if(Math.hypot(point.x-a.x,point.y-a.y,point.z-a.z)<.035)return false;
