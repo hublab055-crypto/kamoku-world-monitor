@@ -1,3 +1,4 @@
+import {measuredLoopSpec} from "./assembly-machined-pivots.mjs?v=20261215-machined-pivots";
 // Analytic planar closed-loop solver, dimensions in mm, angles in radians.
 // Local XZ plane, positive input angle from +X towards +Z. No contact physics.
 const finite=Number.isFinite,eps=1e-8;
@@ -28,7 +29,17 @@ export function closedLoopPoses(parts,j,theta){
  if(new Set(ids).size!==4||!ids.every(Number.isSafeInteger))throw Error("異なる4部品を選択");
  const [base,crank,rod,out]=ids.map(id=>parts.find(p=>p.id===id));
  if([base,crank,rod,out].some(p=>!p||p.orientation||p.fastener))throw Error("水平な未締結部品を選択");
- const spec=j.spec,sol=solveClosedLoop(spec,theta);
+ const spec=measuredLoopSpec(parts,j,j.spec),sol=solveClosedLoop(spec,theta);
+ if(spec.pivotIds){
+  const {A,D,B0,B1,C0,C1,O0,O1}=spec.anchors;
+  const phi=D?Math.atan2(D[1]-A[1],D[0]-A[0]):0,cp=Math.cos(phi),sp=Math.sin(phi);
+  const c=Math.cos(base.rotation),s=Math.sin(base.rotation);
+  const world=([x,z])=>{const u=A[0]+cp*x-sp*z,v=A[1]+sp*x+cp*z;return [base.x+(c*u+s*v)/1000,base.z+(-s*u+c*v)/1000];};
+  const at=(part,p,anchor,rotation)=>{const c=Math.cos(rotation),s=Math.sin(rotation);return {...part,x:p[0]-(c*anchor[0]+s*anchor[1])/1000,z:p[1]-(-s*anchor[0]+c*anchor[1])/1000,rotation};};
+  const link=(part,P,Q,L0,L1)=>{const p=world(P),q=world(Q),yaw=Math.atan2(q[0]-p[0],q[1]-p[1])-Math.atan2(L1[0]-L0[0],L1[1]-L0[1]);return at(part,p,L0,yaw);};
+  const output=spec.kind==="fourbar"?link(out,sol.D,sol.C,O0,O1):at(out,world(sol.C),O1,base.rotation);
+  return {poses:[link(crank,sol.A,sol.B,B0,B1),link(rod,sol.B,sol.C,C0,C1),output],solution:sol};
+ }
  for(const [part,len] of [[crank,spec.crank],[rod,spec.rod],...(spec.kind==="fourbar"?[[out,spec.rocker]]:[])]){
   if(part.depth*1000+eps<len)throw Error("リンクのZ方向寸法が軸間距離より短いです");
  }

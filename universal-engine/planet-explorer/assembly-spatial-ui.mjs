@@ -1,7 +1,7 @@
 import {boltCandidates,boltGhostAxis,disassemblyTargets,verticalSwipe,zoomFactor,iconButton,assemblyIcon} from "./assembly-palette.mjs";
 import {worldPartPoint,partBounds} from "./assembly-pose.mjs";
 import {boreFeature,shaftFeature} from "./workshop-joints.mjs?v=20261205-fasteners";
-import {localFaceFrame} from "./ship-modeling-bench.mjs?v=20261215-closed-loop";
+import {localFaceFrame} from "./ship-modeling-bench.mjs?v=20261215-machined-pivots";
 // Coplanar exterior mesh facets only; never fill a bore opening or a curved side.
 const faceCache=new Map();
 export function assemblyFaceFacets(p,axis){
