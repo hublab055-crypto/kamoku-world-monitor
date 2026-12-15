@@ -1,0 +1,35 @@
+import {DECK_RAMP,EXIT_RAMP,PARKING,SERVICE_BAY} from "./ship-hangar-layout.mjs";
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+export const DRIVE=Object.freeze({wheelRadius:.32,wheelbase:1.52,primaryRatio:3,chainRatio:3,mass:260,maxRPM:6000,idleRPM:900,maxSteer:.55,range:100});
+export function drivePose(position){const p=position==="service"?SERVICE_BAY:PARKING;return {x:p.x,z:p.z,y:0,yaw:Math.PI/2,speed:0,rpm:0,wheelAngle:0,steer:0,engine:false};}
+export function footprint(p){const c=Math.cos(p.yaw),s=Math.sin(p.yaw);return [[-.87,-1.10],[.87,-1.10],[-.87,1.10],[.87,1.10]].map(([x,z])=>[p.x+c*x+s*z,p.z-s*x+c*z]);}
+export function drivingSurface(p,{hatch=false,ground=null}={}){
+ const corners=footprint(p);
+ for(const [x,z] of corners){
+  if(z<=13){if(Math.abs(x)>6.7||z< -12.6)return null;
+   if(z>DECK_RAMP.start&&z<DECK_RAMP.end&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth)return null;
+   if(x>2&&z<4.5&&z>-3.0)return null;
+  }else if(z<=EXIT_RAMP.end){if(!hatch||Math.abs(x)>1.22)return null;}
+  else if(!hatch||!ground||Math.hypot(x,z)>DRIVE.range||!Number.isFinite(ground(x,z)))return null;
+ }
+ if(p.z<=13)return 0;
+ if(p.z<=EXIT_RAMP.end)return -2*(p.z-13)/(EXIT_RAMP.end-13);
+ const y=ground?.(p.x,p.z);return Number.isFinite(y)?y:null;
+}
+export function stepDrive(p,input,dt,world){
+ if(!Number.isFinite(dt)||dt<=0)return p;
+ dt=Math.min(dt,.05);
+ const throttle=clamp(Number(input.throttle)||0,0,1),brake=clamp(Number(input.brake)||0,0,1),steer=clamp(Number(input.steer)||0,-1,1)*DRIVE.maxSteer,dir=input.reverse?-1:1;
+ const ratio=DRIVE.primaryRatio*DRIVE.chainRatio;
+ const rpm=p.engine?Math.min(DRIVE.maxRPM,Math.max(DRIVE.idleRPM,Math.abs(p.speed)/DRIVE.wheelRadius*ratio*60/(2*Math.PI),DRIVE.idleRPM+throttle*1400)):0;
+ const torque=p.engine?throttle*18*ratio*.85:0;
+ let speed=p.speed+dir*torque/DRIVE.wheelRadius/DRIVE.mass*dt;
+ const drag=(.25+brake*7)*dt;speed=Math.sign(speed)*Math.max(0,Math.abs(speed)-drag);
+ const limit=p.z<20?2.3:Math.min(12,DRIVE.maxRPM/ratio*2*Math.PI/60*DRIVE.wheelRadius);
+ speed=clamp(speed,-Math.min(2,limit),limit);
+ const yaw=p.yaw+speed*Math.tan(steer)/DRIVE.wheelbase*dt;
+ const q={...p,x:p.x+Math.sin(yaw)*speed*dt,z:p.z-Math.cos(yaw)*speed*dt,yaw,speed,rpm,steer,wheelAngle:(p.wheelAngle+speed/DRIVE.wheelRadius*dt)%(2*Math.PI)};
+ const y=drivingSurface(q,world);
+ if(y===null||Math.abs(y-p.y)>.45)return {...p,speed:0,rpm,steer};
+ return {...q,y};
+}
