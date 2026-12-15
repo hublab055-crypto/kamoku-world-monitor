@@ -2597,10 +2597,11 @@ export class ExplorerRenderer{
     this.drawHangarBuggy(vp);
     const xrBody=xr?.mode==="vr",playerV10Ready=this.avatarV10Assets.get(this.avatarV10.player.model);
    this.drawShipAvatars(vp,person,dt,!person.buggyMounted&&(xrBody?Boolean(xr.showAvatar||playerV10Ready):Boolean(crewCamera)));
+    const cockpitVP=multiply4(vp,translate(0,UPPER_Y,0));
     // Quest stereoscopic holograms share the same ship-local space and cockpit
     // state as physical controls. The 2D overlays remain desktop-only.
     if(xr?.mode==="vr"&&v.seated){
-     this.drawMesh(this.shipHoloPlate,vp,[.72,.92,1],.75,1);
+     this.drawMesh(this.shipHoloPlate,cockpitVP,[.72,.92,1],.75,1);
      const gravBody=bodyById(v.flightBodyId||v.originId);
      const height=phase.lift;
      const gravity=gravBody?gravBody.gravity*Math.pow(gravBody.radiusM/(gravBody.radiusM+height),2):null;
@@ -2613,13 +2614,13 @@ export class ExplorerRenderer{
         {size:.0055,color:[.91,1,.94]}));
       this.shipHoloReadout=new Mesh(gl,digits);this.shipHoloReadoutKey=key;
      }
-     if(this.shipHoloReadout)this.drawMesh(this.shipHoloReadout,vp,[1,1,1],1,1);
+     if(this.shipHoloReadout)this.drawMesh(this.shipHoloReadout,cockpitVP,[1,1,1],1,1);
      for(const lever of XR_HOLO_SLIDERS){
       const raw=lever.vol?(v.volThrottle||0)*100:v.warpEngaged?125:(v.throttle||0)*100;
       const frac=Math.max(0,Math.min(1,(raw+100)/(lever.vol?200:225)));
       const transform=multiply4(translate(lever.x,lever.minY+frac*(lever.maxY-lever.minY),lever.z+.057),
        scale3(.086,.055,.04));
-      this.drawMesh(this.shipCockpitButtons,multiply4(vp,transform),[.95,.95,1],.96,1,
+      this.drawMesh(this.shipCockpitButtons,multiply4(cockpitVP,transform),[.95,.95,1],.96,1,
        lever.vol?[.52,.66,1]:[.43,1,.81]);
      }
      for(const button of XR_HOLO_BUTTONS){
@@ -2633,7 +2634,7 @@ export class ExplorerRenderer{
        button.id.startsWith("repair")?[.31,.77,1]:
        button.id==="autoFire"?[1,.30,.31]:[.27,.80,.98];
       const tr=multiply4(translate(button.x,button.y,button.z+.08),scale3(.085,.047,.04));
-      this.drawMesh(this.shipCockpitButtons,multiply4(vp,tr),[1,1,1],.95,1,color);
+      this.drawMesh(this.shipCockpitButtons,multiply4(cockpitVP,tr),[1,1,1],.95,1,color);
      }
     }
     // Pitch ladder and navigation tape live on the transparent forward glass,
@@ -2650,7 +2651,7 @@ export class ExplorerRenderer{
       this.shipWindshieldHUD=new Mesh(gl,shipWindshieldMesh(glass));
       this.shipWindshieldHUDKey=key;
      }
-     this.drawMesh(this.shipWindshieldHUD,vp,[.75,1,.94],.91,1);
+     this.drawMesh(this.shipWindshieldHUD,cockpitVP,[.75,1,.94],.91,1);
     }
     // Reachable physical HOTAS in the existing ship-local coordinate system.
      if(v.seated){
@@ -2659,26 +2660,26 @@ export class ExplorerRenderer{
        const base=XR_HOTAS[side];
        const value=side==="left"?(v.throttle||0):(commands.pitch||0);
        const yaw=side==="right"?(commands.yaw||0):0;
-       this.drawMesh(this.shipHotasBase,multiply4(vp,translate(base.x,.79,base.z)),[.8,.89,1],1,.93);
+       this.drawMesh(this.shipHotasBase,multiply4(cockpitVP,translate(base.x,.79,base.z)),[.8,.89,1],1,.93);
        const lever=side==="left"?
         translate(base.x,.88,base.z+(commands.leverTravel??value*XR_HOTAS_TRAVEL_M)):
         multiply4(translate(base.x,.88,base.z),multiply4(rotZ(-yaw*.29),rotX(value*.32)));
-       this.drawMesh(this.shipHotasLevers[side],multiply4(vp,lever),[.9,.92,1],1,.96);
+       this.drawMesh(this.shipHotasLevers[side],multiply4(cockpitVP,lever),[.9,.92,1],1,.96);
       }
      }
      // Physical switch caps share one set of positions with Quest ray picking.
     this.shipCockpitControls=[];
     if(!v.seated&&v.isNearSeat?.()){
-     const seat=projectScreen(vp,[0,1.1,PILOT_SEAT_Z+.55]);
+     const seat=projectScreen(cockpitVP,[0,1.1,PILOT_SEAT_Z+.55]);
      if(seat)this.shipCockpitControls.push({...seat,id:"seat"});
     }
     if(v.seated||person.mode==="cockpit"){
-     const leverProjection=projectScreen(vp,COCKPIT_LEVER);
+     const leverProjection=projectScreen(cockpitVP,COCKPIT_LEVER);
      if(leverProjection)this.shipCockpitControls.push({...leverProjection,id:"throttle"});
      // Windshield combiner bars replace the large central instrument panel.
      for(const [y,amount,color] of [[1.8,this.shipCombat?.player.shield??100,[.2,.8,1]],[1.65,this.shipCombat?.player.hp??100,[.3,1,.4]]]){
       const bar=multiply4(translate(-.9+amount*.009,y,-13.04),scale3(Math.max(.001,amount*.009),.025,.006));
-      this.drawMesh(this.shipCockpitButtons,multiply4(vp,bar),[1,1,1],.8,1,color);
+      this.drawMesh(this.shipCockpitButtons,multiply4(cockpitVP,bar),[1,1,1],.8,1,color);
      }
      for(const {id,position} of COCKPIT_SWITCHES){
       const mapped=this.shipControlLayout?.[COCKPIT_SWITCHES.findIndex(s=>s.id===id)]||"none";
@@ -2687,8 +2688,8 @@ export class ExplorerRenderer{
        mapped==="auto"?[.65,.75,1]:mapped==="camera"?[.70,.70,1]:
        mapped==="wide"?[.85,.95,1]:[.20,.23,.27];
       const transform=multiply4(translate(...position),scale3(.085,.04,.085));
-      this.drawMesh(this.shipCockpitButtons,multiply4(vp,transform),[.9,.9,1],1,.98,color);
-      const projected=projectScreen(vp,position);
+      this.drawMesh(this.shipCockpitButtons,multiply4(cockpitVP,transform),[.9,.9,1],1,.98,color);
+      const projected=projectScreen(cockpitVP,position);
       if(projected)this.shipCockpitControls.push({...projected,id});
      }
     }
