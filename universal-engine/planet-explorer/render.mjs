@@ -74,7 +74,7 @@ import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20261128-vr-flig
 import {windshieldTelemetry,windshieldBodyId,compassLabel,pitchLadderOffset} from "./ship-windshield-hud.mjs?v=20261116-pitch-ladder";
 import {starshipDescentHeight} from "./surface-starship-landing.mjs?v=2";
 import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261215-hangar";
-import {shipCameraPose} from "./ship-view-controls.mjs?v=20261215-hangar";
+import {shipCameraPose} from "./ship-view-controls.mjs?v=20261216-drive";
 import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261112-warp";
 import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261117-mining";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
@@ -1918,7 +1918,7 @@ export class ExplorerRenderer{
    const buggy=this.hangarBuggy?.();if(!buggy)return;
    for(const p of buggy.visualParts()){
     const mesh=this.ownerPrimitiveMeshes[p.shape];if(!mesh)continue;
-    const rotation=p.axis==="x"?rotZ(-Math.PI/2):rotateY(0);
+    const rotation=multiply4(rotateY((p.yaw??0)+(p.steer??0)),p.axis==="x"?multiply4(rotX(p.wheelAngle??0),rotZ(-Math.PI/2)):rotateY(0));
     const m=multiply4(translate(p.x,p.y,p.z),multiply4(rotation,scale3(p.w,p.h,p.d)));
     this.drawMesh(mesh,multiply4(vp,m),[.72,.9,1],1,.86,p.color);
    }
@@ -2286,7 +2286,7 @@ export class ExplorerRenderer{
      seated:remote?true:person.seated},landingAttitude});
    const xr=this.xrView;
    const interaction=person.greetings.pair;
-   const crewCamera=!xr&&!chase&&!remote&&!person.seated&&Boolean(this.shipCrewView||interaction);
+   const crewCamera=!person.buggyMounted&&!xr&&!chase&&!remote&&!person.seated&&Boolean(this.shipCrewView||interaction);
    if(!crewCamera)this.shipCrewCamera=null;
    if(crewCamera){
     const yaw=person.greetings.playerYaw??(Math.PI-person.yaw);
@@ -2318,7 +2318,7 @@ export class ExplorerRenderer{
    const zoom=!chase&&!remote&&!v.seated&&!crewCamera&&xr?.mode!=="vr"?(this.shipModelingControl?.()?.assemblyZoom??1):1;
    const fov=2*Math.atan(Math.tan(camera.fovDeg*DEG/2)/zoom);
    const vp=xr?.mode==="vr"?multiply4(xr.projection,multiply4(xr.view,xr.stage)):zoom===1?baseVP:multiply4(perspective(fov,asp,.12,42000),view);
-   const workshopControls=lowerDeck(person)&&!chase&&!remote&&!v.seated&&!crewCamera?visibleWorkshopControls(xr?.mode==="vr"?[person.x,1.62,person.z]:camera.eye,p=>projectScreen(vp,p),k=>nearMachine(person,k)):[];
+   const workshopControls=!person.buggyMounted&&lowerDeck(person)&&!chase&&!remote&&!v.seated&&!crewCamera?visibleWorkshopControls(xr?.mode==="vr"?[person.x,1.62,person.z]:camera.eye,p=>projectScreen(vp,p),k=>nearMachine(person,k)):[];
    this.shipModelingControl?.()?.updateHUD?.(xr?.mode==="vr"?[]:workshopControls);this.shipModelingControl?.()?.updateSpatial?.(!chase&&!remote&&!v.seated&&!crewCamera&&xr?.mode!=="vr"?Object.assign(p=>projectScreen(vp,p),{right:[vp[0],vp[4],vp[8]],up:[vp[1],vp[5],vp[9]],baseProject:p=>projectScreen(baseVP,p)}):null);
    this.pickVP=null;this.orbitVP=null;this.actorMarker=null;
    // Inertial sky moves in the opposite direction to the ship's manual
@@ -2596,7 +2596,7 @@ export class ExplorerRenderer{
     this.drawShipModelingBench(vp,xr?.mode==="vr"?workshopControls:[]);
     this.drawHangarBuggy(vp);
     const xrBody=xr?.mode==="vr",playerV10Ready=this.avatarV10Assets.get(this.avatarV10.player.model);
-   this.drawShipAvatars(vp,person,dt,xrBody?Boolean(xr.showAvatar||playerV10Ready):Boolean(crewCamera));
+   this.drawShipAvatars(vp,person,dt,!person.buggyMounted&&(xrBody?Boolean(xr.showAvatar||playerV10Ready):Boolean(crewCamera)));
     // Quest stereoscopic holograms share the same ship-local space and cockpit
     // state as physical controls. The 2D overlays remain desktop-only.
     if(xr?.mode==="vr"&&v.seated){
