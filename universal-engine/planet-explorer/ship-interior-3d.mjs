@@ -60,7 +60,7 @@ export function createShipGeometry(open=false,standIns=true){
  const a=[];
  // Main pressure hull: 26m long, 14m wide, 3.5m ceiling
  box(a,0,-.17,-4,SHIP_WIDTH,.36,18.2,"floor");
- for(const side of [-1,1])box(a,side*(SHIP_HALF_WIDTH+DECK_RAMP.halfWidth)/2,-.17,9.1,SHIP_HALF_WIDTH-DECK_RAMP.halfWidth,.36,8,"floor");
+ for(const [lo,hi] of [[-SHIP_HALF_WIDTH,DECK_RAMP.x-DECK_RAMP.halfWidth],[DECK_RAMP.x+DECK_RAMP.halfWidth,SHIP_HALF_WIDTH]])box(a,(lo+hi)/2,-.17,9.1,hi-lo,.36,8,"floor");
  // Panoramic flight deck: side glazing and two skylights are genuinely open.
  // Keeping solid pressure-hull sections aft avoids fake painted-on windows.
  box(a,0,3.67,3.15,SHIP_WIDTH,.26,19.9,"roof");
@@ -132,7 +132,7 @@ export function createShipGeometry(open=false,standIns=true){
   if(f.kind==="storage"){box(a,f.x,.9,f.z,f.width,1.8,f.depth,"frame");for(const y of [.5,1,1.5])box(a,f.x,y,f.z+.23,f.width-.12,.035,.035,"line");}
  }
  // Cargo bay: crate rows and manifest station.
- for(const x of [-3.06,3.06])for(const z of [6.0,8.45,10.7]){
+ for(const x of [-3.06])for(const z of [6.0,8.45,10.7]){
   box(a,x,.45,z,1.45,.9,1.55,"crate");
   box(a,x,.92,z,1.48,.09,1.60,"frame");
   box(a,x,.46,z,.11,.87,1.61,"line");
@@ -181,8 +181,8 @@ export function createShipGeometry(open=false,standIns=true){
   for(const i of [0,1,2,0,2,3])a.push(...points[i],...normal,...col);
   for(let k=0;k<=12;k++){const t=k/12;box(a,(x1+x2)/2,y1+(y2-y1)*t+.012,z1+(z2-z1)*t,x2-x1,.025,.045,"line");}
  };
- slope(-DECK_RAMP.halfWidth,DECK_RAMP.halfWidth,DECK_RAMP.start,DECK_RAMP.end,UPPER_Y,0);
- for(const side of [-1,1])for(let k=0;k<=10;k++){const t=k/10;box(a,side*DECK_RAMP.halfWidth,UPPER_Y*(1-t)+.43,DECK_RAMP.start+(DECK_RAMP.end-DECK_RAMP.start)*t,.09,.85,.09,"frame");}
+ slope(DECK_RAMP.x-DECK_RAMP.halfWidth,DECK_RAMP.x+DECK_RAMP.halfWidth,DECK_RAMP.start,DECK_RAMP.end,UPPER_Y,0);
+ for(const side of [-1,1])for(let k=0;k<=10;k++){const t=k/10;box(a,DECK_RAMP.x+side*DECK_RAMP.halfWidth,UPPER_Y*(1-t)+.43,DECK_RAMP.start+(DECK_RAMP.end-DECK_RAMP.start)*t,.09,.85,.09,"frame");}
  if(open)slope(-1.23,1.23,13,18.7,0,-1.425);
  // Lower workshop and large component service area markings.
  for(const b of [SERVICE_BAY,{...PARKING,width:2.4,depth:3.2}]){
