@@ -260,7 +260,7 @@ export class ManualMachine{
  part(){const q=this.previewPart(),m={mesh:q.cadMesh,width:q.width,height:q.height,depth:q.depth};return {shape:"cube",cadMesh:m.mesh,width:m.width,height:m.height,depth:m.depth,x:0,z:0,offsetY:0,rotation:0,rx:0,ry:0,rz:0,color:[.66,.70,.75]};}
  store(world,name){if(this.waxHotplate||this.running||this.clamped||this.inspectionGrip||!this.count()||!name?.trim())return {ok:false,message:"停止・固定解除し、部品名を入力してください"};try{return world.storeCAD({name:name.trim(),parts:[this.part()]});}catch(e){return {ok:false,message:e.message};}}
 }
-export function nearMachine(interior,kind){const m=MACHINES[kind];return !!m&&!!interior&&!interior.seated&&Math.hypot(interior.x-m.x,interior.z-m.z)<1.75&&interior.z>-4.6&&interior.z<4.3;}
+export function nearMachine(interior,kind){const m=MACHINES[kind];return !!m&&!!interior&&!interior.seated&&(interior.deck===undefined||interior.deck==="lower")&&Math.hypot(interior.x-m.x,interior.z-m.z)<1.75&&interior.z>-4.6&&interior.z<4.3;}
 // Production machine: one physical XYZ carriage, B=0 upward. Legacy ManualMachine remains available for archived/test fixtures.
 export class FiveAxisMachine extends ManualMachine{
  constructor(mode=PITCH){super("lathe",mode);this.fiveAxisMode=true;this.chainRack=true;this.chain=initChain(FIVE_AXIS_HOLDERS.map(h=>h.tool),this.tool);this.manualGripper=false;this.toolPostAttached=false;this.pendingHolder=null;this.holder=FIVE_AXIS_HOLDERS[0];this.atcPhase="locked";this.automation=null;this.cRunning=false;this.cRPM=30;this.chuckMode="scroll3";this.chuckJaws=null;this.stockOffset=[0,0];this.runoutGauge=null;this.position=[compoundBPivotX(this.stockSize),-this.stockSize/2-5,280];this.millPosition=this.position;}
