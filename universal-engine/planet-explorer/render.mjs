@@ -1916,8 +1916,9 @@ export class ExplorerRenderer{
   }
   drawHangarBuggy(vp){
    const buggy=this.hangarBuggy?.();if(!buggy)return;
-   for(const p of buggy.visualParts()){
-    const mesh=this.ownerPrimitiveMeshes[p.shape];if(!mesh)continue;
+   const parts=buggy.visualParts(),plate=parts.find(p=>p.cadMesh);if(this.buggyPlateMesh?.data!==plate?.cadMesh){this.buggyPlateMesh?.mesh?.destroy();this.buggyPlateMesh=plate?{data:plate.cadMesh,mesh:new Mesh(this.gl,cadMeshGeometry(plate.cadMesh))}:null;}
+   for(const p of parts){
+    const mesh=p.cadMesh?this.buggyPlateMesh?.mesh:this.ownerPrimitiveMeshes[p.shape];if(!mesh)continue;
     const rotation=multiply4(rotateY((p.yaw??0)+(p.steer??0)),p.axis==="x"?multiply4(rotX(p.wheelAngle??0),rotZ(-Math.PI/2)):rotateY(0));
     const m=multiply4(translate(p.x,p.y,p.z),multiply4(rotation,scale3(p.w,p.h,p.d)));
     this.drawMesh(mesh,multiply4(vp,m),[.72,.9,1],1,.86,p.color);
