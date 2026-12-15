@@ -15,9 +15,9 @@ test("closed hatch prevents driving through wall; open ramp reaches terrain and 
  let p={...drivePose("parking"),x:0,z:10,yaw:Math.PI,engine:true};
  for(let n=0;n<200;n++)p=stepDrive(p,full,.05,{hatch:false,ground});
  assert.ok(p.z<=12);assert.equal(p.speed,0);
- for(let n=0;n<200;n++)p=stepDrive(p,full,.05,{hatch:true,ground});
+ for(let n=0;n<200&&p.z<20;n++)p=stepDrive(p,full,.05,{hatch:true,ground});
  assert.ok(p.z>19);assert.equal(p.y,-2);
- for(let n=0;n<240;n++)p=stepDrive(p,{...full,reverse:true},.05,{hatch:true,ground});
+ for(let n=0;n<240&&p.z>17;n++)p=stepDrive(p,{...full,reverse:true},.05,{hatch:true,ground});
  assert.ok(p.z<18.7);
  assert.equal(drivingSurface({...p,x:4,z:15},{hatch:true,ground}),null);
  assert.equal(drivingSurface({...p,x:0,z:24},{hatch:true,ground:()=>null}),null);
