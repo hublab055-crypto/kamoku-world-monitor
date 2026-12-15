@@ -18,8 +18,8 @@ function annulus(outer,inner,length,{axis="y",start=0,end=tau,steps=64}={}){
   quad(A,B,C,D);quad(H,G,F,E);quad(E,F,B,A);quad(D,C,G,H);
   if(end-start<tau-1e-8){if(i===0)quad(E,A,D,H);if(i===steps-1)quad(B,F,G,C);}
  }
- // In the X-axis mapping handedness is reversed.
- if(axis==="y")for(const f of faces)f.vertices.reverse();
+ // Both mappings reverse the radial coordinate handedness.
+ for(const f of faces)f.vertices.reverse();
  return faces;
 }
 function box(x0,x1,y0,y1,z0,z1){
@@ -38,7 +38,7 @@ function engine(){
  mesh(2,"クランクシャフト／クランクアーム",box(-10,10,0,13,-25,25),x,.042,0),
  mesh(3,"コンロッド",box(-6,6,0,12,-55,55),x,.056,0),
  mesh(4,"ピストン",annulus(24,0,30,{axis:"x"}),x+r+l,.038,0),
- mesh(5,"シリンダー（上側切欠き）",annulus(31,25,110,{axis:"x",start:Math.PI/4,end:7*Math.PI/4,steps:72}),-.025,.031,0),
+ mesh(5,"シリンダー（上側切欠き）",annulus(31,25,110,{axis:"x",start:3*Math.PI/4,end:9*Math.PI/4,steps:72}),-.025,.031,0),
  mesh(6,"エンジンヘッド",annulus(34,0,12,{axis:"x"}),.036,.028,0),
  cylinder(7,"フライホイール",.080,.013,x,.021,0)
  ];
