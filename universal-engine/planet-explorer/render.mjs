@@ -9,7 +9,7 @@ import {MACHINES,handwheelPoints,nearMachine,isTurning,isLive,spindleHandwheelPo
 import {ownerMechanismPoseOverrides} from "./cad-world-motion.mjs?v=20261124";
 import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
-import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261215-assembly-icons";
+import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261215-axis-compact";
 import {screwDepth} from "./workshop-joints.mjs?v=20261205-fasteners";
 import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261213-aft-bench";
 import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261123-mr-living";
