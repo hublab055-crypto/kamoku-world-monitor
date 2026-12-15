@@ -9,7 +9,7 @@ import {THREADS} from "./workshop-threads.mjs?v=20261205-fasteners";
 import {screwDepth} from "./workshop-joints.mjs?v=20261203-drive";
 import {faceMate} from "./workshop-parts.mjs?v=20261205-fasteners";
 import {ManualMachine} from "./manual-machining.mjs?v=20261215-hangar";
-import {installManualMachining} from "./manual-machining-ui.mjs?v=20261213-cell";
+import {installManualMachining} from "./manual-machining-ui.mjs?v=20261216-custom-buggy";
 import {ShipModelingBench,MODELING_BENCH,ASSEMBLY_BENCH,nearBench,nearestWorkshopBench,assemblyDropPoint,freeBenchPosition} from "./ship-modeling-bench.mjs?v=20261215-hangar";
 const key="ue-ship-modeling-bench-v1";
 export function installShipModelingBench({getVoyage,getWorld,onCommit,log}){
