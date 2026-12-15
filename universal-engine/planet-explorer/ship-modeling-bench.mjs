@@ -129,6 +129,7 @@ export class ShipModelingBench{
   for(let i=0;i<queue.length;i++)for(const j of this.joints){if(j.type!=="gear")continue;const other=j.a===queue[i]?j.b:j.b===queue[i]?j.a:null;if(other!==null&&!visited.has(other)){visited.add(other);queue.push(other);}}
   return visited.size;
  }
+ disassembleBolt(id){if(this.grip)return fail("グリップを離してください");const j=this.joints.find(q=>q.fastenerId===id);if(!j||!this.parts.some(p=>p.id===id&&p.fastener))return fail("締結済みボルトを選択してください");this.joints=this.joints.filter(q=>q!==j);this.parts=this.parts.filter(p=>p.id!==id);this.selected=j.b;return {ok:true};}
  releaseJoint(id=this.selected){if(this.grip)return fail("グリップを離してください");const j=this.jointFor(id);if(!j)return fail("拘束部品を選択");this.joints=this.joints.filter(q=>q!==j);if(j.fastenerId){this.parts=this.parts.filter(p=>p.id!==j.fastenerId);if(this.selected===j.fastenerId)this.selected=j.b;}return {ok:true};}
  // Physical handling is separate from kinematic test constraints. Only an actual
  // generated fastener connects parts into a rigid transport group.
