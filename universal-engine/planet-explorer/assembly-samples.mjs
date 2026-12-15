@@ -71,7 +71,7 @@ export function buildAssemblySample(id){
  m.assemblyIndividualId=newWorkpieceId();return m;
 }
 export function loadAssemblySample(bench,id,persist){
- if(bench.station!==ASSEMBLY_BENCH||bench.grip||bench.parts.length)return {ok:false,message:"空の組立台でグリップを離してください"};
+ if(!bench.station||["x","z","top"].some(k=>bench.station[k]!==ASSEMBLY_BENCH[k])||bench.grip||bench.parts.length)return {ok:false,message:"空の組立台でグリップを離してください"};
  const before=bench.snapshot(),sel=bench.selected,next=bench.next;
  try{
   const sample=buildAssemblySample(id),snap=sample.snapshot(),checked=new ShipModelingBench(snap,ASSEMBLY_BENCH);
