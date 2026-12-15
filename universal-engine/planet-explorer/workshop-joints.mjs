@@ -56,15 +56,15 @@ export function motorStep(j,id,rpm,dt){
 export function jointPose(j,a,b,value){
  if(![value,a.x,a.y,a.z,b.height].every(Number.isFinite))throw Error("拘束値不正");
  if(j.type==="gear"){return [{...a,rotation:j.a0+value},{...b,rotation:j.b0-value*j.teethA/j.teethB}];}
- if(j.type==="bolt"||j.type==="revolute"||j.type==="slider"||j.type==="screw"){
-  const depth=j.type==="screw"?Math.max(0,Math.min(j.maxDepth,screwDepth(j,value))):j.type==="slider"?Math.max(0,Math.min(j.maxDepth,value)):j.depth;
+ if(j.type==="bolt"||j.type==="revolute"||j.type==="slider"||j.type==="screw"||j.type==="cylindrical"){
+  const depth=j.type==="cylindrical"?Math.max(0,Math.min(j.maxDepth,j.depth)):j.type==="screw"?Math.max(0,Math.min(j.maxDepth,screwDepth(j,value))):j.type==="slider"?Math.max(0,Math.min(j.maxDepth,value)):j.depth;
   if(j.pose3d){
-   const angle=["revolute","screw"].includes(j.type)?value:0;
+   const angle=["revolute","screw","cylindrical"].includes(j.type)?value:0;
    const q=quatMul(partQuat(a),axisQuat([0,1,0],angle)),next=withOrientation(b,q),A=faceFrame3d(a,"y"),B=faceFrame3d(next,"-y");
    for(const [i,k] of ["x","y","z"].entries())next[k]+=A.point[i]-A.normal[i]*depth/1000-B.point[i];
    return [a,next];
   }
-  return [a,{...b,x:a.x,z:a.z,y:a.y+a.height-depth/1000,rotation:["revolute","screw"].includes(j.type)?j.b0+value:j.b0}];
+  return [a,{...b,x:a.x,z:a.z,y:a.y+a.height-depth/1000,rotation:["revolute","screw","cylindrical"].includes(j.type)?j.b0+value:j.b0}];
  }
  throw Error("拘束種別不正");
 }
