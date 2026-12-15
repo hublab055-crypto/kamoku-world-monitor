@@ -65,3 +65,49 @@ test("cylindrical motor stops at the angular limit without changing insertion",(
  const r=m.stepMotor(2,60,.1);assert.ok(r.ok);assert.equal(r.limit,true);near(m.joints[0].value,.2);near(m.joints[0].depth,5);
  const back=m.stepMotor(2,-60,.1);assert.ok(back.ok);assert.equal(back.limit,true);near(m.joints[0].value,-.2);
 });
+
+function serialModel(x=0,armDepth=.08){
+ const base={...a,x};delete base.orientation;
+ const shaft={...b,x:-.3};
+ const arm={id:3,shape:"cube",x:-.3,y:.1,z:.2,width:.04,height:.02,depth:armDepth,rotation:0};
+ const m=new ShipModelingBench({version:1,parts:[base,shaft,arm],joints:[]},ASSEMBLY_BENCH);
+ const j={...joint,type:"revolute",chain:true};
+ Object.assign(m.parts[1],jointPose(j,base,shaft,0)[1]);m.joints=[j];
+ const result=m.fixFaces(2,3,"z",0,"-z",true,true);assert.ok(result.ok,result.message);return m;
+}
+test("serial fixed link follows rotation while parent and local mate remain fixed",()=>{
+ const m=serialModel(),base=JSON.stringify(m.parts[0]);
+ const c=m.parts[2];assert.ok(c.z>0);
+ assert.ok(m.driveJoint(2,Math.PI/2).ok);
+ near(c.z,0);assert.ok(c.x>0);
+ assert.equal(JSON.stringify(m.parts[0]),base);
+ const A=faceFrame3d(m.parts[1],"z"),B=faceFrame3d(c,"-z");A.point.forEach((v,i)=>near(v,B.point[i]));
+ assert.equal(m.linkageSize(3),3);
+ const restored=new ShipModelingBench(m.snapshot(),ASSEMBLY_BENCH);
+ assert.equal(restored.joints.length,2);
+ assert.ok(restored.driveJoint(2,0).ok);near(restored.parts[2].x,0);
+});
+test("serial joint retains downstream local angle and limit through upstream drive",()=>{
+ const m=serialModel();
+ const p={...b,id:4,x:0,y:.1,z:.2,width:.01,depth:.01,height:.03};
+ const next={...joint,id:4,a:3,b:4,type:"slider",chain:true,depth:5,value:5,maxDepth:10,limits:{minDepth:2,maxDepth:8,minAngle:null,maxAngle:null}};
+ m.parts.push(jointPose(next,m.parts[2],p,5)[1]);m.joints.push(next);
+ const restored=new ShipModelingBench(m.snapshot(),ASSEMBLY_BENCH);
+ assert.equal(restored.joints.length,3);
+ assert.ok(restored.driveJoint(4,9).ok);near(restored.joints[2].value,8);
+ assert.ok(restored.driveJoint(2,.9).ok);near(restored.joints[2].value,8);checkAxis(restored.parts[2],restored.parts[3],8);
+ assert.ok(restored.driveJoint(4,2).ok);near(restored.joints[0].value,.9);checkAxis(restored.parts[2],restored.parts[3],2);
+});
+test("serial descendant bounds failure leaves entire linkage unchanged",()=>{
+ const m=serialModel(.53,.5),before=JSON.stringify(m.snapshot());
+ const result=m.driveJoint(2,Math.PI/2);assert.equal(result.ok,false);
+ assert.equal(JSON.stringify(m.snapshot()),before);
+});
+test("serial mechanism rejects closed loops and requires release before physical move",()=>{
+ const m=serialModel(),before=JSON.stringify(m.snapshot());
+ assert.equal(m.fixFaces(3,1,"y",0,"-y",true,true).ok,false);
+ assert.equal(m.movePhysical(2,{x:.01}).ok,false);
+ assert.equal(JSON.stringify(m.snapshot()),before);
+ assert.ok(m.releaseJoint(3).ok);const detached=JSON.stringify(m.parts[2]);
+ assert.ok(m.driveJoint(2,.5).ok);assert.equal(JSON.stringify(m.parts[2]),detached);
+});

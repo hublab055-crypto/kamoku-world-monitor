@@ -1,5 +1,5 @@
 import {newWorkpieceId} from "./workshop-parts.mjs?v=20261206-identity";
-import {ShipModelingBench,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261215-axis-limits";
+import {ShipModelingBench,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261215-linkage";
 const clone=v=>JSON.parse(JSON.stringify(v));
 export function assemblyStock(bench){
  if(bench.grip||!bench.parts.length)throw Error("組立台の部品を配置し、グリップを離してください");
@@ -31,6 +31,7 @@ export function storePhysical(bench,inventory,id,name,persist){
  const before=bench.snapshot(),sel=bench.selected,next=bench.next,items=inventory.items.slice();
  try{
   if(bench.grip)throw Error("グリップを離してください");
+  if(bench.joints.some(j=>j.chain&&(j.a===id||j.b===id)))throw Error("連鎖機構は一括保存、または拘束解除してください");
   const group=bench.boltedGroup(id),ids=new Set(group.map(p=>p.id));if(!group.length)throw Error("部品を選択");
   if(group.length===1){
    const p=group[0];if(!p.workpiece)throw Error("収納可能な加工品を選択してください");
