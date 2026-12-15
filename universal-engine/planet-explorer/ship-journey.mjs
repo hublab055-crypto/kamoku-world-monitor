@@ -211,7 +211,7 @@ export class ShipJourney{
   this.interior.deck="upper";this.interior.x=0;this.interior.z=PILOT_ACCESS_Z;
   return {ok:true,message:"🚶 操縦席から立ち上がりました"};
  }
- canDisembark(){return this.isGrounded()&&!this.seated&&this.hatchOpen&&
+ canDisembark(){return !this.interior.buggyMounted&&this.isGrounded()&&!this.seated&&this.hatchOpen&&
   (this.isNearHatch()||this.interior.z>=17.8);}
  launch(){
   if(!this.powerOn||!this.engineRunning)return {ok:false,message:"主電源とエンジンを起動してください"};
