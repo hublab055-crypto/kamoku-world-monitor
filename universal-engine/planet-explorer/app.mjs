@@ -1,3 +1,4 @@
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261215-hangar";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261122-v05-natural";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
@@ -15,8 +16,8 @@ import {SolarSystem,BODIES,STAR_SYSTEMS,bodyById,createCelestialPlanet,applyCele
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
-import {ShipJourney} from "./ship-journey.mjs?v=20261213-bolted-handling";
-import {SHIP_CREW} from "./ship-interior.mjs?v=20261213-bolted-handling";
+import {ShipJourney} from "./ship-journey.mjs?v=20261215-hangar";
+import {SHIP_CREW} from "./ship-interior.mjs?v=20261215-hangar";
 import {SurfaceStarship} from "./surface-starship.mjs?v=20261116-crew-recall-v1";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=2";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261112-warp";
@@ -30,7 +31,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261215-machined-pivots";
+import {ExplorerRenderer} from "./render.mjs?v=20261215-hangar";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -164,6 +165,7 @@ function saveAvatarV10(next){
  try{localStorage.setItem(AVATAR_V10_STORAGE,JSON.stringify(next));return true;}
  catch(_){return false;}
 }
+let hangarBuggy=null;
 let ownerWorld=null,ownerUI=null,assetStudio=null,designStudio=null,shipModeling=null,ferry=null;
 let constructionUI=null,fauna=null,faunaUI=null,farm=null,farmUI=null,mapDirectoryUI=null,routeMapUI=null,settlementTravelUI=null,railwayUI=null,settlementLocations=null,activeSettlementId="pioneer",vitalsSaveElapsed=0,marine=null,railway=null,railwaySecurity=null;
 let books=new BookCollection(),activeBookId=null,life=new Lifestyle(),lifeUI=null;
@@ -491,6 +493,7 @@ function init(saved=null){
    renderer.ownerWorld=ownerWorld;
    renderer.designPreview=()=>designStudio?.preview;
    renderer.shipModeling=()=>shipModeling?.model;
+   renderer.hangarBuggy=()=>hangarBuggy?.model;
    renderer.shipModelingControl=()=>shipModeling;
    if(constructionUI)constructionUI.system=constructions;
   avatarStyle=["pioneer","scout","artisan"].includes(saved?.avatarStyle)?saved.avatarStyle:avatarStyle;
@@ -785,7 +788,7 @@ function doFrame(t,source="window",xrFrameInput=null){
  mobileStarshipHUD?.update();
   const socialButton=document.getElementById("ship-crew-social-open");
   if(socialButton){socialButton.style.display=voyage?.active&&!voyage.seated?"block":"none";if(!voyage?.active)document.getElementById("ship-crew-social").style.display="none";}
- shipModeling?.update();
+ shipModeling?.update();hangarBuggy?.update();
  pilotPanel?.update(Boolean(voyage?.seated&&!xrUI?.active));
  updateAvatarDaily(dt);
  if(!voyage?.active)crewVoice?.observe(null);
@@ -1802,7 +1805,7 @@ function boardSurfaceStarship(){
   const local=shipWorldToLocal(hatch.x,hatch.z,surfaceShip.yaw,controller.x,controller.z);
   voyage=new ShipJourney({originId:solarSystem.currentId,shipSystems:surfaceShip.shipSystems,fuel:surfaceShip.fuel,
    launchDay:planet.timeDays,launchSite:surfaceShip.snapshot(),hatchOpen:true,status:"docked",
-   interior:{schemaVersion:1,x:Math.max(-.85,Math.min(.85,local.x)),
+   interior:{schemaVersion:1,deck:"lower",x:Math.max(-.85,Math.min(.85,local.x)),
     z:Math.max(16.0,Math.min(18.1,local.z)),yaw:controller.yaw-(surfaceShip.yaw||0),mode:"interior"}});
   running=false;simWorld.clock.paused=true;lastTime=0;
   for(const fit of Object.values(avatarV10))renderer.avatarV10Assets.prefetch(fit.model);
@@ -3183,6 +3186,7 @@ designStudio=installDesignStudio({getWorld:()=>ownerWorld,canPlace:designCanPlac
  getDefaultGround:parts=>{if(!designCanPlace())return null;const d=Math.max(5,...parts.map(p=>Math.hypot(p.x,p.z)+Math.max(p.width,p.depth)/2+3));const g=controller.locationAt(controller.x+Math.sin(controller.yaw)*d,controller.z+Math.cos(controller.yaw)*d);return {...g,surface:terrainSurface(terrain,g.lat,g.lon)};},
  onCommit:()=>{ownerUI?.reset();if(renderer)renderer.patchKey=null;saveOwnerJournal();},log});
 shipModeling=installShipModelingBench({getVoyage:()=>voyage,getWorld:()=>ownerWorld,onCommit:saveOwnerJournal,log});
+hangarBuggy=installHangarBuggy({getVoyage:()=>voyage,container:document.querySelector(".canvas-wrap"),log});hangarBuggy.update();
 function vitalsActor(){
  return rtsMode?(squad.selectedAgents()?.[0]||squad.get("player")):squad.get("player");
 }
