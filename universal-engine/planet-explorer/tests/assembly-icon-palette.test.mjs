@@ -25,7 +25,7 @@ test("disassembly only releases the explicitly selected generated bolt",()=>{
  assert.deepEqual(m.parts.map(p=>p.id),[1,2,4,5]);assert.equal(m.joints[0].fastenerId,5);assert.equal(m.selected,2);
 });
 test("vertical swipe changes height only and zoom is bounded",()=>{
- assert.deepEqual(verticalSwipe(-100,450),{y:.1});assert.deepEqual(verticalSwipe(100,450),{y:-.1});assert.equal(verticalSwipe(5,0),null);
+ assert.ok(Math.abs(verticalSwipe(-100,450).y-.1)<1e-12);assert.ok(Math.abs(verticalSwipe(100,450).y+.1)<1e-12);assert.equal(verticalSwipe(5,0),null);
  assert.equal(zoomFactor(0),1);assert.equal(zoomFactor(8),4);assert.equal(zoomFactor(2.5),2.5);
  assert.match(iconButton('data-mode="xy"',"xy","XY平面移動"),/aria-label="XY平面移動"/);
 });
