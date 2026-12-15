@@ -21,6 +21,9 @@ export function disassemblyTargets(parts,joints){return parts.filter(p=>p.fasten
 export function verticalSwipe(dy,height){return Number.isFinite(dy)&&height>0?{y:-dy/height*.45}:null;}
 export function zoomFactor(value){return Math.max(1,Math.min(4,Number.isFinite(value)?value:1));}
 const paths={
+ revolute:'<ellipse cx="12" cy="12" rx="4" ry="8"/><path d="M1 12h22M5 5a9 9 0 0 1 13 0m-4 0h4V1"/>',
+ cylindrical:'<ellipse cx="12" cy="12" rx="4" ry="8"/><path d="M1 12h22M5 9l-4 3 4 3m14-6 4 3-4 3M8 4a7 7 0 0 1 8 0"/>',
+ pick:'<circle cx="12" cy="12" r="6"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/>',
  xy:'<path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/>',
  z:'<path d="M12 2v20M8 6l4-4 4 4M8 18l4 4 4-4"/><path d="M3 12h3m12 0h3"/>',
  spin:'<path d="M20 9a8 8 0 1 0 0 6M20 3v6h-6"/>',
@@ -40,5 +43,5 @@ const paths={
  detail:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/>',
  names:'<path d="M3 6h18v12H3zM7 15l3-6 3 6m-5-2h4m3-2h3"/>'
 };
-export function assemblyIcon(name){return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[name]??paths.detail)+'</svg>';}
-export function iconButton(attr,icon,label,extra=""){return '<button type="button" '+attr+' title="'+label+'" aria-label="'+label+'" '+extra+' style="min-width:34px;min-height:34px;display:inline-flex;align-items:center;justify-content:center;padding:3px">'+assemblyIcon(icon)+'</button>';}
+export function assemblyIcon(name){return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[name]??paths.detail)+'</svg>';}
+export function iconButton(attr,icon,label,extra=""){return '<button type="button" '+attr+' title="'+label+'" aria-label="'+label+'" '+extra+' style="min-width:32px;min-height:32px;display:inline-flex;align-items:center;justify-content:center;padding:3px">'+assemblyIcon(icon)+'</button>';}
