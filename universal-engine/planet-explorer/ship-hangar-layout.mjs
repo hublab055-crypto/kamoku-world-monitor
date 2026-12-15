@@ -8,7 +8,7 @@ export const lowerDeck=i=>!!i&&(i.deck===undefined||i.deck==="lower");
 export function deckHeight(deck,z,hatch=true){
  if(deck==="upper")return UPPER_Y;
  if(deck==="ramp")return UPPER_Y*Math.max(0,Math.min(1,(DECK_RAMP.end-z)/(DECK_RAMP.end-DECK_RAMP.start)));
- return hatch&&z>EXIT_RAMP.start?-.25*(z-EXIT_RAMP.start):0;
+ return hatch&&z>EXIT_RAMP.start?-2*(z-EXIT_RAMP.start)/(EXIT_RAMP.end-EXIT_RAMP.start):0;
 }
 // Direction-sensitive transitions avoid teleporting between overlapping floors.
 export function deckTransition(deck,x,z,nx,nz){
