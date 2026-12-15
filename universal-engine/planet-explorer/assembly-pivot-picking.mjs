@@ -1,4 +1,4 @@
-import {machinedPivots} from "./assembly-machined-pivots.mjs?v=20261215-machined-pivots";
+import {machinedPivots} from "./assembly-machined-pivots.mjs?v=20261215-pivot-ghost";
 import {worldPartPoint} from "./assembly-pose.mjs";
 const roles={baseA:["base","固定・入力軸"],baseD:["base","固定・従動軸"],crankA:["crank","クランク・入力側"],crankB:["crank","クランク・連接側"],rodB:["rod","連接棒・入力側"],rodC:["rod","連接棒・出力側"],outputD:["output","従動・固定側"],outputC:["output","従動・連接側"]};
 export function pivotSteps(kind){return (kind==="fourbar"?["baseA","baseD","crankA","crankB","rodB","rodC","outputD","outputC"]:["baseA","crankA","crankB","rodB","rodC","outputC"]).map(key=>({key,role:roles[key][0],label:roles[key][1]}));}
