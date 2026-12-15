@@ -51,3 +51,41 @@ test("duplicate or missing hole selection rejects assembly without mutation",()=
  assert.equal(m.createClosedLoop(1,2,3,4,{...spec,pivotIds:{...ids,rodC:9}}).ok,false);
  assert.equal(JSON.stringify(m.snapshot()),before);
 });
+
+import {pivotSteps,pivotCandidates,pivotGhostAxis,pickPivotGhost,pivotSelection} from "../assembly-pivot-picking.mjs";
+test("guided pivot picking keeps each role on its original part and rejects repeated holes",()=>{
+ const m=model(),kind="fourbar";
+ const first=pivotCandidates(m.parts,m.joints,kind,[]);assert.equal(first.length,8);
+ const next=pivotCandidates(m.parts,m.joints,kind,[{id:1,holeId:1}]);
+ assert.deepEqual(next.map(c=>[c.id,c.holeId]),[[1,2]]);
+ const third=pivotCandidates(m.parts,m.joints,kind,[{id:1,holeId:1},{id:1,holeId:2}]);
+ assert.equal(third.length,6);assert.ok(third.every(c=>c.id!==1));
+ const locked=pivotCandidates(m.parts,[{a:2,b:3}],kind,[]);assert.ok(locked.every(c=>c.id!==2&&c.id!==3));
+});
+test("ghost axis tracks eccentric hole in rotated part and is picked by projected axis",()=>{
+ const m=model(),p=m.parts[0],hole=machinedPivots(p.workpiece)[0],s=m.station,g=pivotGhostAxis(s,p,hole);
+ const [x,z]=world(p,1);near(g.point[0],s.x+x);near(g.point[2],s.z+z);near(g.point[1],s.top+.005+p.y+p.height);
+ assert.ok(g.line[0][1]<g.point[1]&&g.line[1][1]>g.point[1]);
+ const project=([x,y,z])=>({u:.5+(x-s.x),v:.5+(z-s.z),depth:2-y,onScreen:true});
+ const q=project(g.point),c=pivotCandidates(m.parts,[],"fourbar",[]),hit=pickPivotGhost(s,c,project,q.u,q.v,[1000,1000]);
+ assert.equal(hit.id,1);assert.equal(hit.holeId,1);
+ assert.equal(pickPivotGhost(s,c,project,0,0,[1000,1000]),null);
+});
+test("validated eight-step ghost selection creates a measured four-bar",()=>{
+ const m=model(),picks=[{id:1,holeId:1},{id:1,holeId:2},{id:2,holeId:1},{id:2,holeId:2},{id:3,holeId:1},{id:3,holeId:2},{id:4,holeId:1},{id:4,holeId:2}];
+ assert.equal(pivotSteps("fourbar").length,8);assert.equal(pivotSteps("slidercrank").length,6);
+ const sel=pivotSelection(m.parts,[],"fourbar",picks);assert.deepEqual(sel.pivotIds,ids);
+ assert.throws(()=>pivotSelection(m.parts,[],"fourbar",picks.slice(0,7)));
+ assert.throws(()=>pivotSelection(m.parts,[],"fourbar",picks.map((p,i)=>i===1?picks[0]:p)));
+ const r=m.createClosedLoop(sel.base,sel.crank,sel.rod,sel.output,{kind:"fourbar",branch:1,pivotIds:sel.pivotIds},0);assert.ok(r.ok,r.message);check(m);
+ assert.ok(m.driveJoint(2,1.7).ok);check(m);
+});
+test("six-step slider selection permits a single hole base and output",()=>{
+ const m=model();m.parts[0].workpiece=stock([[0,0]]);m.parts[3].workpiece=stock([[0,0]]);
+ const picks=[{id:1,holeId:1},{id:2,holeId:1},{id:2,holeId:2},{id:3,holeId:1},{id:3,holeId:2},{id:4,holeId:1}];
+ assert.ok(pivotCandidates(m.parts,[],"slidercrank",[]).some(c=>c.id===1));
+ assert.ok(!pivotCandidates(m.parts,[],"fourbar",[]).some(c=>c.id===1));
+ const sel=pivotSelection(m.parts,[],"slidercrank",picks);
+ assert.equal(sel.pivotIds.outputC,1);assert.equal(sel.pivotIds.baseD,undefined);
+ assert.ok(m.createClosedLoop(sel.base,sel.crank,sel.rod,sel.output,{kind:"slidercrank",branch:1,offset:0,pivotIds:sel.pivotIds}).ok);
+});

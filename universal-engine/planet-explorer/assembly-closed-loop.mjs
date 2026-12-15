@@ -1,4 +1,4 @@
-import {measuredLoopSpec} from "./assembly-machined-pivots.mjs?v=20261215-machined-pivots";
+import {measuredLoopSpec} from "./assembly-machined-pivots.mjs?v=20261215-pivot-ghost";
 // Analytic planar closed-loop solver, dimensions in mm, angles in radians.
 // Local XZ plane, positive input angle from +X towards +Z. No contact physics.
 const finite=Number.isFinite,eps=1e-8;
