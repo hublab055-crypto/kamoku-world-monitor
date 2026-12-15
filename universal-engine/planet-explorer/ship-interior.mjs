@@ -1,3 +1,4 @@
+import {deckHeight,deckTransition,restoredDeck,SERVICE_BAY,PARKING} from "./ship-hangar-layout.mjs";
 import {SHIP_WIDTH,SHIP_WALK_LIMIT,LIVING_FURNITURE,footprint} from "./ship-workshop-layout.mjs";
 import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20261117-family-gestures";
 import {ShipCrewSocial} from "./ship-crew-social.mjs?v=20261117-oasis-consent";
@@ -24,17 +25,22 @@ import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=2026121
 import {MACHINES} from "./manual-machining.mjs";
 import {HOTPLATE} from "./wax-hotplate.mjs";
 import {WORKPIECE_SHELF} from "./workshop-cell.mjs";
-const blockers=[
+const upperBlockers=[
  ...LIVING_FURNITURE.map(footprint),
  ...[-4.8,4.5].flatMap(z=>[-1,1].map(side=>({x1:side<0?-SHIP_WIDTH/2:1.425,x2:side<0?-1.425:SHIP_WIDTH/2,z1:z-.13,z2:z+.13}))),
+];
+const lowerBlockers=[
  {x1:WORKPIECE_SHELF.x-WORKPIECE_SHELF.width/2,x2:WORKPIECE_SHELF.x+WORKPIECE_SHELF.width/2,z1:WORKPIECE_SHELF.z-WORKPIECE_SHELF.depth/2,z2:WORKPIECE_SHELF.z+WORKPIECE_SHELF.depth/2},
  ...Object.values(MACHINES).map(m=>({x1:m.x-m.width/2,x2:m.x+m.width/2,z1:m.z-m.depth/2,z2:m.z+m.depth/2})),
  ...[MODELING_BENCH,ASSEMBLY_BENCH,HOTPLATE].map(b=>({x1:b.x-b.width/2,x2:b.x+b.width/2,z1:b.z-b.depth/2,z2:b.z+b.depth/2})),
+ {x1:PARKING.x-.95,x2:PARKING.x+.95,z1:PARKING.z-1.2,z2:PARKING.z+1.2}
+];
+upperBlockers.push(
  {x1:-3.95,x2:-2.35,z1:5,z2:11.0}, // cargo storage banks
  {x1:2.35,x2:3.95,z1:5,z2:11.0},
  {x1:-1.0,x2:1.0,z1:PILOT_SEAT_Z-.65,z2:PILOT_SEAT_Z+.8}, // captain chair
  {x1:1.18,x2:2.08,z1:10.9,z2:12.2}
-];
+);
 export class ShipInterior{
  constructor(data={}){
   this.x=valid(data.x)?clamp(data.x,-SHIP_WALK_LIMIT,SHIP_WALK_LIMIT):0;
@@ -43,7 +49,7 @@ export class ShipInterior{
   this.pitch=valid(data.pitch)?clamp(data.pitch,-.8,.8):0;
   this.mode=["interior","cockpit"].includes(data.mode)?data.mode:"interior";
   this.lastCrewId=typeof data.lastCrewId==="string"?data.lastCrewId:null;
-  this.seated=Boolean(data.seated);
+  this.seated=Boolean(data.seated);this.deck=restoredDeck(data);
   this.hatchPassable=Boolean(data.hatchPassable);
   this.suitOn=Boolean(data.suitOn);
   this.crew=SHIP_CREW.map(c=>{
@@ -61,14 +67,18 @@ export class ShipInterior{
    this.social=new ShipCrewSocial(data.social);
    this.routine=new ShipCrewAutonomy(data.routine);
    this.greetings=new ShipCrewGreetings(this.crew);
-  if(!this.canOccupy(this.x,this.z,{ignoreCrew:true})){this.x=0;this.z=-8.2;}
+  if(!this.canOccupy(this.x,this.z,{ignoreCrew:true})){this.x=0;this.z=-8.2;this.deck="upper";}
  }
- canOccupy(x,z,{ignoreCrew=false}={}){
+ get floorY(){return deckHeight(this.deck,this.z,this.hatchPassable);}
+ canOccupy(x,z,{ignoreCrew=false,deck=this.deck}={}){
   if(!valid(x)||!valid(z)||Math.abs(x)>SHIP_WALK_LIMIT||z< -12.75||z>18.7)return false;
-  if(z>12.7&&(!this.hatchPassable||Math.abs(x)>1.05))return false;
-  if(!ignoreCrew&&this.crew.some(c=>Math.hypot(x-c.x,z-c.z)<.48))return false;
+  if(z>12.7&&(deck!=="lower"||!this.hatchPassable||Math.abs(x)>1.05))return false;
+  if(deck==="ramp")return Math.abs(x)<=1.03&&z>=5.1&&z<=12.0;
+  if(deck==="upper"&&z>5.1&&Math.abs(x)<1.57)return false;
+  if(deck==="lower"&&z>5.1&&z<12&&Math.abs(x)<1.57)return false;
+  if(deck==="upper"&&!ignoreCrew&&this.crew.some(c=>Math.hypot(x-c.x,z-c.z)<.48))return false;
   const r=.27;
-  return !blockers.some(b=>x+r>b.x1&&x-r<b.x2&&z+r>b.z1&&z-r<b.z2);
+  return !(deck==="upper"?upperBlockers:lowerBlockers).some(b=>x+r>b.x1&&x-r<b.x2&&z+r>b.z1&&z-r<b.z2);
  }
  walk(forward=0,sideways=0,dt=1){
   if(this.seated||this.greetings.pair||!valid(forward)||!valid(sideways)||!valid(dt)||dt<=0)return false;
@@ -79,8 +89,8 @@ export class ShipInterior{
   const dx=(Math.sin(this.yaw)*forward+Math.cos(this.yaw)*sideways)*speed;
   const dz=(-Math.cos(this.yaw)*forward+Math.sin(this.yaw)*sideways)*speed;
   let moved=false;
-  if(this.canOccupy(this.x+dx,this.z)){this.x+=dx;moved=true;}
-  if(this.canOccupy(this.x,this.z+dz)){this.z+=dz;moved=true;}
+  const move=(x,z)=>{const deck=deckTransition(this.deck,this.x,this.z,x,z);if(deck&&this.canOccupy(x,z,{deck})){this.x=x;this.z=z;this.deck=deck;moved=true;}};
+  move(this.x+dx,this.z);move(this.x,this.z+dz);
   return moved;
  }
  turn(dx,dy=0){
@@ -89,21 +99,22 @@ export class ShipInterior{
   this.pitch=clamp(this.pitch+dy,-.78,.78);
  }
  distance(point){return Math.hypot(this.x-point.x,this.z-point.z);}
- get nearHatch(){return Math.hypot(this.x,this.z-11.55)<2.0;}
- get nearHelm(){return Math.min(Math.hypot(this.x,this.z-PILOT_ACCESS_Z),Math.hypot(this.x,this.z-PILOT_SEAT_Z))<=2.3;}
+ get nearHatch(){return this.deck==="lower"&&Math.hypot(this.x,this.z-11.55)<2.0;}
+ get nearHelm(){return this.deck==="upper"&&Math.min(Math.hypot(this.x,this.z-PILOT_ACCESS_Z),Math.hypot(this.x,this.z-PILOT_SEAT_Z))<=2.3;}
  sit(){
   if(this.seated)return {ok:false,message:"すでに操縦席に着席中です"};
   if(this.greetings.pair)return {ok:false,message:"乗員とのモーションが終わってから着席してください"};
   if(!this.nearHelm)return {ok:false,message:"操縦席の前後か横まで近づいてください"};
-  this.seated=true;this.x=0;this.z=PILOT_SEAT_Z;this.yaw=0;this.pitch=0;this.mode="interior";
+  this.seated=true;this.deck="upper";this.x=0;this.z=PILOT_SEAT_Z;this.yaw=0;this.pitch=0;this.mode="interior";
   return {ok:true,message:"🪑 操縦席に着席しました。航行操作が使用できます"};
  }
  stand(){
   if(!this.seated)return {ok:false,message:"操縦席に座っていません"};
-  this.seated=false;this.x=0;this.z=PILOT_ACCESS_Z;this.mode="interior";
+  this.seated=false;this.deck="upper";this.x=0;this.z=PILOT_ACCESS_Z;this.mode="interior";
   return {ok:true,message:"🚶 操縦席から立ち上がりました"};
  }
  canReachCrew(crew){
+  if(this.deck!=="upper")return false;
   return [-4.8,4.5].every(wall=>{
    if((this.z-wall)*(crew.z-wall)>=0)return true;
    const x=this.x+(crew.x-this.x)*(wall-this.z)/(crew.z-this.z);
@@ -156,11 +167,11 @@ export class ShipInterior{
    const nextX=member.x+dx,nextZ=member.z+dz;
    const clearCrew=(x,z)=>this.crew.every(other=>other===member||
     Math.hypot(x-other.x,z-other.z)>.59);
-   if(this.canOccupy(nextX,nextZ,{ignoreCrew:true})&&clearCrew(nextX,nextZ)&&Math.hypot(nextX-this.x,nextZ-this.z)>.60){
+   if(this.canOccupy(nextX,nextZ,{ignoreCrew:true,deck:"upper"})&&clearCrew(nextX,nextZ)&&Math.hypot(nextX-this.x,nextZ-this.z)>.60){
     member.x=nextX;member.z=nextZ;member.moving=true;member.yaw=Math.atan2(dx,dz);
    }else{
-    if(this.canOccupy(nextX,member.z,{ignoreCrew:true})&&clearCrew(nextX,member.z)&&Math.hypot(nextX-this.x,member.z-this.z)>.60){member.x=nextX;member.moving=true;}
-    if(this.canOccupy(member.x,nextZ,{ignoreCrew:true})&&clearCrew(member.x,nextZ)&&Math.hypot(member.x-this.x,nextZ-this.z)>.60){member.z=nextZ;member.moving=true;}
+    if(this.canOccupy(nextX,member.z,{ignoreCrew:true,deck:"upper"})&&clearCrew(nextX,member.z)&&Math.hypot(nextX-this.x,member.z-this.z)>.60){member.x=nextX;member.moving=true;}
+    if(this.canOccupy(member.x,nextZ,{ignoreCrew:true,deck:"upper"})&&clearCrew(member.x,nextZ)&&Math.hypot(member.x-this.x,nextZ-this.z)>.60){member.z=nextZ;member.moving=true;}
    }
   }
  }
@@ -210,7 +221,7 @@ export class ShipInterior{
    return {ok:false,message:"乗員に近づいてください"};
   return this.social.deepen(id,kind);
  }
- snapshot(){return {schemaVersion:2,x:this.x,z:this.z,yaw:this.yaw,pitch:this.pitch,mode:this.mode,
+ snapshot(){return {schemaVersion:2,deck:this.deck,x:this.x,z:this.z,yaw:this.yaw,pitch:this.pitch,mode:this.mode,
    lastCrewId:this.lastCrewId,seated:this.seated,suitOn:this.suitOn,hatchPassable:this.hatchPassable,
    crew:this.crew.map(c=>({id:c.id,x:c.x,z:c.z,yaw:c.yaw,following:c.following,seated:c.seated,returning:c.returning,seatLocked:c.seatLocked,
     routineTarget:c.routineTarget?{...c.routineTarget}:null})),social:this.social.snapshot(),routine:this.routine.snapshot()};}
