@@ -49,7 +49,7 @@ export function clampScrewAngle(j,angle){
  return Math.max(Math.min(a,b),Math.min(Math.max(a,b),angle));
 }
 export function motorStep(j,id,rpm,dt){
- if(!j||!["gear","revolute","screw"].includes(j.type)||![j.a,j.b].includes(id)||!Number.isFinite(rpm)||Math.abs(rpm)>600||!Number.isFinite(dt)||dt<=0||dt>.25)throw Error("回転数 −600～600 rpm・駆動部品を確認");
+ if(!j||!["gear","revolute","screw","cylindrical"].includes(j.type)||![j.a,j.b].includes(id)||!Number.isFinite(rpm)||Math.abs(rpm)>600||!Number.isFinite(dt)||dt<=0||dt>.25)throw Error("回転数 −600～600 rpm・駆動部品を確認");
  const delta=rpm*2*Math.PI/60*dt;
  return j.value+delta*(j.type==="gear"&&id===j.b?-j.teethB/j.teethA:1);
 }
