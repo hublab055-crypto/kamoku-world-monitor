@@ -1,5 +1,5 @@
 import {worldPartPoint} from "./assembly-pose.mjs";
-import {assemblyFaceFacets,oppositeAssemblyAxis,pickAssemblyFeature} from "./assembly-spatial-ui.mjs?v=20261215-axis-limits";
+import {assemblyFaceFacets,oppositeAssemblyAxis,pickAssemblyFeature} from "./assembly-spatial-ui.mjs?v=20261215-linkage";
 // In-place assembly editor. All edits go through the existing bench model;
 // camera transforms never change physical part poses. Coordinates are metres.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -76,7 +76,7 @@ export function installAssemblyDrag(container,{getModel,enabled,save,refresh,rep
   const before=m.snapshot(),sel=m.selected,next=m.next;let r;
   try{if(b.hasAttribute("data-transform")){const y=Number(height.value)/1000,a=Number(rotation.value)*Math.PI/180;if(!height.value.trim()||!rotation.value.trim()||!Number.isFinite(y)||!Number.isFinite(a))throw Error("高さ・角度を指定");r=m.update({y,rotation:a});}
    else if(b.hasAttribute("data-release"))r=m.releaseJoint();
-   else if(b.hasAttribute("data-mate")){const a=Number(base.value),kind=$("[data-match]").value,axis=$("[data-face]").value,depth=Number($("[data-depth]").value);if(!a||a===p.id||!$("[data-depth]").value.trim()||!Number.isFinite(depth)||depth<0)throw Error("別の基準部品・隙間または深さを指定");const other=$("[data-moving-face]").value;if(kind==="face"&&(!assemblyFaceFacets(m.parts.find(q=>q.id===a),axis).length||!assemblyFaceFacets(p,other).length))throw Error("指定方向に平面がありません");r=kind==="face"?m.fixFaces(a,p.id,axis,depth,other,true):kind==="bore"?m.alignHoles(a,p.id,axis,depth,true,other):m.createJoint(a,p.id,kind==="shaft"?"bolt":kind,{depth,alignRotation:true,pose3d:true});}
+   else if(b.hasAttribute("data-mate")){const a=Number(base.value),kind=$("[data-match]").value,axis=$("[data-face]").value,depth=Number($("[data-depth]").value);if(!a||a===p.id||!$("[data-depth]").value.trim()||!Number.isFinite(depth)||depth<0)throw Error("別の基準部品・隙間または深さを指定");const other=$("[data-moving-face]").value;if(kind==="face"&&(!assemblyFaceFacets(m.parts.find(q=>q.id===a),axis).length||!assemblyFaceFacets(p,other).length))throw Error("指定方向に平面がありません");r=kind==="face"?m.fixFaces(a,p.id,axis,depth,other,true,true):kind==="bore"?m.alignHoles(a,p.id,axis,depth,true,other,true):m.createJoint(a,p.id,kind==="shaft"?"bolt":kind,{depth,alignRotation:true,pose3d:true,chain:true});}
    else return;
    if(!r.ok)throw Error(r.message);if(!save())throw Error("保存失敗：操作を取り消しました");report("組立作業盤に反映しました");
   }catch(err){m.parts=before.parts;m.joints=before.joints;m.selected=sel;m.next=next;report(err.message);}refresh();
