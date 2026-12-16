@@ -20,10 +20,10 @@ export function spacecraftGroundGeometry(open=false,gearDown=true){
  const g=builder(),hull=[.44,.56,.63],dark=[.075,.12,.17],frame=[.20,.32,.42],
   light=[.21,.86,.90],yellow=[.98,.72,.23],glass=[.07,.29,.46],ramp=[.27,.35,.42];
  // Flight deck, tapered nose and broad engine block
- box(g,0,2.0,0,SHIP_HALF_WIDTH+.12,3.1,11.7,hull);
- box(g,0,2.3,-9.9,2.85,2.6,3.6,hull);
+ box(g,0,2.0,0,SHIP_HALF_WIDTH+.12,6.5,11.7,hull);
+ box(g,0,5.5,-9.9,2.85,2.6,3.6,hull);
  for(let side of [-1,1]){
-  box(g,side*2.7,4.2,-9.6,.31,1.10,2.9,glass);
+  box(g,side*2.7,7.4,-9.6,.31,1.10,2.9,glass);
   box(g,side*2.2,2.6,-13.4,.32,1.2,.22,frame);
   box(g,side*(SHIP_HALF_WIDTH+.12),3.6,0,.14,1.2,9.5,frame);
   // Delta wing in plan (triangular aerodynamic profile).
@@ -36,13 +36,13 @@ export function spacecraftGroundGeometry(open=false,gearDown=true){
   }
   box(g,side*2.4,3.9,-11.1,.20,.20,1.55,light);
  }
- box(g,0,4.0,-13.5,4.3,1.7,.6,hull);
- box(g,0,5.17,-10.9,4.0,.24,3.0,glass);
- box(g,0,5.25,0,1.2,.26,8.5,frame);
+ box(g,0,7.2,-13.5,4.3,1.7,.6,hull);
+ box(g,0,8.37,-10.9,4.0,.24,3.0,glass);
+ box(g,0,8.45,0,1.2,.26,8.5,frame);
  // Rear engines
  for(const x of [-2.15,0,2.15]){
-  box(g,x,2.8,11.93,.88,1.6,1.5,dark);
-  box(g,x,3.28,13.45,.62,.65,.17,light);
+  box(g,x,6.0,11.93,.88,1.6,1.5,dark);
+  box(g,x,6.48,13.45,.62,.65,.17,light);
  }
  // Hatch frame and interior passage (closed/open geometry variants).
  box(g,-1.42,2.05,12.08,.18,2.25,.17,frame);
@@ -59,8 +59,8 @@ export function spacecraftGroundGeometry(open=false,gearDown=true){
  }else{
   box(g,0,2.12,12.3,1.15,.16,.25,frame);
   // Docking ramp slopes down to ground approximately at +17 metres.
-  tri(g,[-1.25,2.15,12.3],[1.25,2.15,12.3],[1.25,.12,17.6],ramp);
-  tri(g,[-1.25,2.15,12.3],[1.25,.12,17.6],[-1.25,.12,17.6],ramp);
+  tri(g,[-1.25,2.15,13.0],[1.25,2.15,13.0],[1.25,.12,18.7],ramp);
+  tri(g,[-1.25,2.15,13.0],[1.25,.12,18.7],[-1.25,.12,18.7],ramp);
   for(const x of [-1.2,1.2])box(g,x,.28,15.4,.05,.19,2.7,yellow);
  }
  return g;

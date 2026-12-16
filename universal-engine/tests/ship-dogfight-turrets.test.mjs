@@ -66,6 +66,8 @@ test('manual approach enters atmosphere and reaches ground with the pilot still 
  for(let i=0;i<500&&v.status!=='landed';i++)v.tick(.1);
  assert.equal(v.status,'landed');assert.equal(v.seated,true);assert.equal(v.hatchOpen,false);
  v.stand();v.interior.x=0;v.interior.z=12;
+ assert.equal(v.toggleHatch().ok,false); // the upper deck has no exterior hatch
+ v.interior.deck='lower';
  assert.equal(v.toggleHatch().ok,true);assert.equal(v.canDisembark(),true);
 });
 test('off-axis flyby cannot trigger direct entry and old saves default to safe weapon settings',()=>{

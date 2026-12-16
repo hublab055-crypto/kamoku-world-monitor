@@ -14,8 +14,8 @@ test("expanded assembly is starboard of compound machine, shelf aft, clear of fi
  assert.equal(SHIP_WIDTH,14);assert.ok(ASSEMBLY_BENCH.x>MACHINES.lathe.x);assert.equal(ASSEMBLY_BENCH.z,MACHINES.lathe.z);assert.ok(WORKPIECE_SHELF.z>ASSEMBLY_BENCH.z);
  for(const b of [...Object.values(MACHINES),MODELING_BENCH,WORKPIECE_SHELF])assert.ok(!overlaps(footprint(ASSEMBLY_BENCH),footprint(b)));
  assert.ok(ASSEMBLY_BENCH.x+ASSEMBLY_BENCH.width/2<SHIP_WIDTH/2);
- const p=new ShipInterior();assert.ok(p.canOccupy(4.25,-1.35,{ignoreCrew:true}));assert.ok(!p.canOccupy(ASSEMBLY_BENCH.x,ASSEMBLY_BENCH.z,{ignoreCrew:true}));assert.ok(!p.canOccupy(WORKPIECE_SHELF.x,WORKPIECE_SHELF.z,{ignoreCrew:true}));assert.ok(!p.canOccupy(SHIP_WALK_LIMIT+.05,0,{ignoreCrew:true}));
- for(const f of LIVING_FURNITURE)assert.ok(!p.canOccupy(f.x,f.z,{ignoreCrew:true}));
+ const p=new ShipInterior({deck:"lower"});assert.ok(p.canOccupy(4.25,-1.35,{ignoreCrew:true}));assert.ok(!p.canOccupy(ASSEMBLY_BENCH.x,ASSEMBLY_BENCH.z,{ignoreCrew:true}));assert.ok(!p.canOccupy(WORKPIECE_SHELF.x,WORKPIECE_SHELF.z,{ignoreCrew:true}));assert.ok(!p.canOccupy(SHIP_WALK_LIMIT+.05,0,{ignoreCrew:true}));
+ for(const f of LIVING_FURNITURE)assert.ok(!p.canOccupy(f.x,f.z,{ignoreCrew:true,deck:"upper"}));
 });
 test("new hull geometry spans widened deck and exterior",()=>{
  const soup=createShipGeometry(false,false);let max=0;for(let i=0;i<soup.length;i+=9)max=Math.max(max,Math.abs(soup[i]));assert.ok(max>=SHIP_WIDTH/2);
@@ -29,7 +29,7 @@ test("shelf swipe resolves exact on-table perspective target and rejects off-tab
 });
 
 test("modeling desk occupies the aft starboard corner and leaves the old bay and approach clear",()=>{
- const b=MODELING_BENCH,p=new ShipInterior(),f=footprint(b);
+ const b=MODELING_BENCH,p=new ShipInterior({deck:"lower"}),f=footprint(b);
  assert.ok(b.x>5&&b.z>3);assert.ok(f.x2<SHIP_WIDTH/2&&f.z2<4.37);
  for(const other of [...Object.values(MACHINES),ASSEMBLY_BENCH,WORKPIECE_SHELF,HOTPLATE,...LIVING_FURNITURE])assert.ok(!overlaps(f,footprint(other)));
  assert.ok(!p.canOccupy(b.x,b.z,{ignoreCrew:true}));

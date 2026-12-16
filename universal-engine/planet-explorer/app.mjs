@@ -1,3 +1,4 @@
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261216-custom-buggy";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261122-v05-natural";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
@@ -15,8 +16,8 @@ import {SolarSystem,BODIES,STAR_SYSTEMS,bodyById,createCelestialPlanet,applyCele
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
-import {ShipJourney} from "./ship-journey.mjs?v=20261213-bolted-handling";
-import {SHIP_CREW} from "./ship-interior.mjs?v=20261213-bolted-handling";
+import {ShipJourney} from "./ship-journey.mjs?v=20261216-drive";
+import {SHIP_CREW} from "./ship-interior.mjs?v=20261215-hangar";
 import {SurfaceStarship} from "./surface-starship.mjs?v=20261116-crew-recall-v1";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=2";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261112-warp";
@@ -30,7 +31,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261215-machined-pivots";
+import {ExplorerRenderer} from "./render.mjs?v=20261216-custom-buggy";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -45,7 +46,7 @@ import {FactionStrategy} from "./faction-strategy.mjs?v=0.9g-strategy";
 import {installStrategyUI} from "./faction-strategy-ui.mjs?v=0.9g-strategy";
 import {installTerritoryUI} from "./territory-ui.mjs?v=0.9o-public-bonds";
 import {installOwnerEditor} from "./owner-editor-ui.mjs?v=0.9c-asset-v2";
-import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261215-assembly-samples";
+import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261216-hangar-release";
 import {installDesignStudio} from "./design-studio-ui.mjs?v=20261127-carry";
 import {installAssetStudio} from "./asset-studio-ui.mjs?v=0.9c-asset-v2";
 import {BattleTest} from "./battle-test.mjs?v=0.9g-defense";
@@ -99,7 +100,7 @@ import {PassengerFerry,ferryLocation,ferryDepartures,ferryDockArrival} from "./p
 import {WHARVES} from "./harbor-geometry.mjs?v=0.8y-harbor";
 import {LawSystem,GUARD_POSTS} from "./law-system.mjs?v=0.9l-release-wanted";
 import {installLawUI} from "./law-ui.mjs?v=0.9h-dialogue";
-import {installXRUI} from "./xr-ui.mjs?v=20261202-transfer";
+import {installXRUI} from "./xr-ui.mjs?v=20261216-hangar-release";
 import {applyShipVRWalk} from "./ship-vr-walk.mjs?v=20261114-social-2";
 import {FW_WEIGHTS} from "./frontier-bridge.mjs";
 import {vrLoadSpeedFactor,vrCanCarry} from "./xr-backpack.mjs?v=0.9t-bag";
@@ -164,6 +165,7 @@ function saveAvatarV10(next){
  try{localStorage.setItem(AVATAR_V10_STORAGE,JSON.stringify(next));return true;}
  catch(_){return false;}
 }
+let hangarBuggy=null;
 let ownerWorld=null,ownerUI=null,assetStudio=null,designStudio=null,shipModeling=null,ferry=null;
 let constructionUI=null,fauna=null,faunaUI=null,farm=null,farmUI=null,mapDirectoryUI=null,routeMapUI=null,settlementTravelUI=null,railwayUI=null,settlementLocations=null,activeSettlementId="pioneer",vitalsSaveElapsed=0,marine=null,railway=null,railwaySecurity=null;
 let books=new BookCollection(),activeBookId=null,life=new Lifestyle(),lifeUI=null;
@@ -491,6 +493,7 @@ function init(saved=null){
    renderer.ownerWorld=ownerWorld;
    renderer.designPreview=()=>designStudio?.preview;
    renderer.shipModeling=()=>shipModeling?.model;
+   renderer.hangarBuggy=()=>hangarBuggy?.model;
    renderer.shipModelingControl=()=>shipModeling;
    if(constructionUI)constructionUI.system=constructions;
   avatarStyle=["pioneer","scout","artisan"].includes(saved?.avatarStyle)?saved.avatarStyle:avatarStyle;
@@ -785,7 +788,7 @@ function doFrame(t,source="window",xrFrameInput=null){
  mobileStarshipHUD?.update();
   const socialButton=document.getElementById("ship-crew-social-open");
   if(socialButton){socialButton.style.display=voyage?.active&&!voyage.seated?"block":"none";if(!voyage?.active)document.getElementById("ship-crew-social").style.display="none";}
- shipModeling?.update();
+ shipModeling?.update();hangarBuggy?.update(dt);
  pilotPanel?.update(Boolean(voyage?.seated&&!xrUI?.active));
  updateAvatarDaily(dt);
  if(!voyage?.active)crewVoice?.observe(null);
@@ -856,7 +859,7 @@ function doFrame(t,source="window",xrFrameInput=null){
     voyageUI?.render(dt);shipInteractionUI?.update();
     shipCombatUI?.update(shipWorldDt,{vr:false});
    }
-   if(voyage?.kind==="surface-to-surface"&&voyage.canDisembark()&&voyage.interior.z>18.3){
+   if(voyage?.kind==="surface-to-surface"&&voyage.canDisembark()&&!voyage.interior.buggyMounted&&voyage.interior.z>18.3){
     const leave=shipEgress();if(leave?.message)log(leave.message);
     if(source==="window")requestAnimationFrame(doFrame);
     return {forward:0,strafe:0,turn:0,traveledM:0,altitudeM:2.5,blocked:false};
@@ -1802,7 +1805,7 @@ function boardSurfaceStarship(){
   const local=shipWorldToLocal(hatch.x,hatch.z,surfaceShip.yaw,controller.x,controller.z);
   voyage=new ShipJourney({originId:solarSystem.currentId,shipSystems:surfaceShip.shipSystems,fuel:surfaceShip.fuel,
    launchDay:planet.timeDays,launchSite:surfaceShip.snapshot(),hatchOpen:true,status:"docked",
-   interior:{schemaVersion:1,x:Math.max(-.85,Math.min(.85,local.x)),
+   interior:{schemaVersion:1,deck:"lower",x:Math.max(-.85,Math.min(.85,local.x)),
     z:Math.max(16.0,Math.min(18.1,local.z)),yaw:controller.yaw-(surfaceShip.yaw||0),mode:"interior"}});
   running=false;simWorld.clock.paused=true;lastTime=0;
   for(const fit of Object.values(avatarV10))renderer.avatarV10Assets.prefetch(fit.model);
@@ -1845,6 +1848,7 @@ function setShipDestination(id,options){
 function startShipTransfer(){return voyage?.kind==="surface-to-surface"?
  voyage.startTransfer():{ok:false,message:"軌道上で航路を設定してください"};}
 function shipEgress(){
+ if(voyage?.interior?.buggyMounted)return {ok:false,message:"バギーを格納・降車してから下船してください"};
  if(crewTestState||voyage?.kind!=="surface-to-surface"||!voyage.canDisembark())
   return {ok:false,message:"地表に着陸し、立ち上がってハッチを開け、船尾へ近づいてください"};
  if(!surfaceShip?.present(solarSystem.currentId))return {ok:false,message:"地表の着陸地点が未確定です"};
@@ -3183,6 +3187,13 @@ designStudio=installDesignStudio({getWorld:()=>ownerWorld,canPlace:designCanPlac
  getDefaultGround:parts=>{if(!designCanPlace())return null;const d=Math.max(5,...parts.map(p=>Math.hypot(p.x,p.z)+Math.max(p.width,p.depth)/2+3));const g=controller.locationAt(controller.x+Math.sin(controller.yaw)*d,controller.z+Math.cos(controller.yaw)*d);return {...g,surface:terrainSurface(terrain,g.lat,g.lon)};},
  onCommit:()=>{ownerUI?.reset();if(renderer)renderer.patchKey=null;saveOwnerJournal();},log});
 shipModeling=installShipModelingBench({getVoyage:()=>voyage,getWorld:()=>ownerWorld,onCommit:saveOwnerJournal,log});
+hangarBuggy=installHangarBuggy({ledger:shipModeling.buggyLedger,getVoyage:()=>voyage,container:document.querySelector(".canvas-wrap"),log,getGround:(x,z)=>{
+ if(!terrain||!surfaceShip?.present(solarSystem?.currentId))return null;
+ const local=shipLocalToWorld(0,0,surfaceShip.yaw||0,x,z),r=planet.radiusM;
+ const lat=surfaceShip.lat+local.z/r*180/Math.PI,lon=surfaceShip.lon+local.x/(r*Math.max(.05,Math.cos(surfaceShip.lat*Math.PI/180)))*180/Math.PI;
+ const g=terrainSurface(terrain,lat,lon),pad=surfaceShip.padElevationM??terrainSurface(terrain,surfaceShip.lat,surfaceShip.lon).elevationM;
+ return g.water||g.river?null:g.elevationM-pad-2;
+}});hangarBuggy.update();
 function vitalsActor(){
  return rtsMode?(squad.selectedAgents()?.[0]||squad.get("player")):squad.get("player");
 }

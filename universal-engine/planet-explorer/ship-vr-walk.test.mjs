@@ -11,10 +11,10 @@ const newShip=(options={})=>({
 });
 
 test("Wax hotplate blocks walking while its front and center aisle stay accessible",()=>{
- const ship=newShip({x:2,z:3.75});assert.equal(ship.interior.x,2);
+ const ship=newShip({deck:"lower",x:2,z:3.75});assert.equal(ship.interior.x,2);
  assert.equal(ship.interior.canOccupy(3.05,3.75),false);
  assert.equal(ship.interior.canOccupy(0,3.75),true);
- const relocated=newShip({x:3.4,z:4});assert.equal(relocated.interior.x,0);assert.equal(relocated.interior.z,-8.2);
+ const relocated=newShip({deck:"lower",x:3.4,z:4});assert.equal(relocated.interior.x,0);assert.equal(relocated.interior.z,-8.2);
 });
 
 test("Quest immersive stick moves player inside ship coordinates",()=>{
@@ -58,13 +58,13 @@ test("Ship-local turn and input validation prevent NaN propagation",()=>{
  assert.ok(Number.isFinite(ship.interior.z));
 });
 
-test("Workshop machine cabinets block walking without blocking center aisle",()=>{const ship=newShip({x:1.9,z:.30});assert.equal(ship.interior.canOccupy(3,.30),false);assert.equal(ship.interior.canOccupy(0,.30),true);assert.equal(ship.interior.canOccupy(3,-1.35),false);const result=applyShipVRWalk(ship,.1,{forward:0,strafe:1,turn:0});assert.ok(ship.interior.x<2.1);});
+test("Workshop machine cabinets block walking without blocking center aisle",()=>{const ship=newShip({deck:"lower",x:1.9,z:.30});assert.equal(ship.interior.canOccupy(3,.30),false);assert.equal(ship.interior.canOccupy(0,.30),true);assert.equal(ship.interior.canOccupy(3,-1.35),false);const result=applyShipVRWalk(ship,.1,{forward:0,strafe:1,turn:0});assert.ok(ship.interior.x<2.1);});
 
 test("Assembly desk blocks XR movement but allows its front access and main aisle",()=>{
- const {x,z,width}=ASSEMBLY_BENCH,front=x-width/2-.32,ship=newShip({x:front,z});
+ const {x,z,width}=ASSEMBLY_BENCH,front=x-width/2-.32,ship=newShip({deck:"lower",x:front,z});
  assert.equal(ship.interior.x,front);assert.equal(ship.interior.z,z);
  const result=applyShipVRWalk(ship,.1,{forward:0,strafe:1,turn:0});
  assert.equal(result.traveledM,0);assert.equal(result.blocked,true);
  assert.equal(ship.interior.canOccupy(0,z),true);
- const relocated=newShip({x,z});assert.equal(relocated.interior.x,0);assert.equal(relocated.interior.z,-8.2);
+ const relocated=newShip({deck:"lower",x,z});assert.equal(relocated.interior.x,0);assert.equal(relocated.interior.z,-8.2);
 });
