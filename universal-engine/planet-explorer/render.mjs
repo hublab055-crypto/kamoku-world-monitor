@@ -1916,11 +1916,17 @@ export class ExplorerRenderer{
   }
   drawHangarBuggy(vp){
    const buggy=this.hangarBuggy?.();if(!buggy)return;
-   const parts=buggy.visualParts(),plate=parts.find(p=>p.cadMesh);if(this.buggyPlateMesh?.data!==plate?.cadMesh){this.buggyPlateMesh?.mesh?.destroy();this.buggyPlateMesh=plate?{data:plate.cadMesh,mesh:new Mesh(this.gl,cadMeshGeometry(plate.cadMesh))}:null;}
+   const parts=buggy.visualParts(),cache=this.buggyCadMeshes??=new Map(),active=new Set(parts.filter(p=>p.cadMesh).map(p=>p.cadMesh));
+   for(const [key,mesh] of cache){if(!active.has(key)){mesh?.destroy();cache.delete(key);}}
    for(const p of parts){
-    const mesh=p.cadMesh?this.buggyPlateMesh?.mesh:this.ownerPrimitiveMeshes[p.shape];if(!mesh)continue;
-    const rotation=multiply4(rotateY((p.yaw??0)+(p.steer??0)),p.axis==="x"?multiply4(rotX(p.wheelAngle??0),rotZ(-Math.PI/2)):rotateY(0));
-    const m=multiply4(translate(p.x,p.y,p.z),multiply4(rotation,scale3(p.w,p.h,p.d)));
+    if(p.cadMesh&&!cache.has(p.cadMesh)){try{cache.set(p.cadMesh,new Mesh(this.gl,cadMeshGeometry(p.cadMesh)));}catch{cache.set(p.cadMesh,null);}}
+    const mesh=p.cadMesh?cache.get(p.cadMesh):this.ownerPrimitiveMeshes[p.shape];if(!mesh)continue;
+    const spin=rotX(p.wheelAngle??0),turn=rotateY((p.yaw??0)+(p.steer??0));
+    const rotation=p.cadAxis==="x"?multiply4(turn,spin):multiply4(turn,p.axis==="x"?multiply4(spin,rotZ(-Math.PI/2)):rotateY(0));
+    const shape=scale3(p.w,p.h,p.d);
+    // Lathe mesh is already X-axial; move its bottom-origin to the shaft centre.
+    const local=p.cadAxis==="x"&&!p.detached?multiply4(translate(p.w/2,-p.h/2,0),shape):shape;
+    const m=multiply4(translate(p.x,p.y,p.z),multiply4(rotation,local));
     this.drawMesh(mesh,multiply4(vp,m),[.72,.9,1],1,.86,p.color);
    }
   }

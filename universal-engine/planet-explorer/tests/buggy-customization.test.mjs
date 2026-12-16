@@ -8,7 +8,7 @@ import {WorkshopParts} from "../workshop-parts.mjs";
 function detach(m,id){while(m.parts[id].bolts)assert.ok(m.bolt(id,-1));assert.ok(m.detach(id));}
 test("spec changes require relevant disassembly, preserve identity and persist",()=>{
  const m=new HangarBuggy();assert.equal(m.configure({driveTeeth:20}).ok,false);assert.ok(m.moveTo("service"));
- assert.equal(m.configure({driveTeeth:20}).ok,false);detach(m,"chain");
+ assert.equal(m.configure({driveTeeth:20}).ok,false);detach(m,"chain");assert.equal(m.configure({driveTeeth:20}).ok,false);detach(m,"driveSprocket");detach(m,"drivenSprocket");
  assert.equal(m.configure({driveTeeth:20,drivenTeeth:50}).ok,true);
  assert.equal(driveSpec(m.spec).ratio,7.5);
  assert.equal(m.configure({driveTeeth:100}).ok,false);
