@@ -22,7 +22,8 @@ export function driveSpec(s){
 export function changedSlots(a,b){
  const out=new Set();
  if(["displacement","torque","maxRPM","primaryRatio"].some(k=>a[k]!==b[k]))out.add("engine");
- if(["driveTeeth","drivenTeeth"].some(k=>a[k]!==b[k]))out.add("chain");
+ if(a.driveTeeth!==b.driveTeeth){out.add("chain");out.add("driveSprocket");}
+ if(a.drivenTeeth!==b.drivenTeeth){out.add("chain");out.add("drivenSprocket");}
  if(a.track!==b.track){out.add("frontAxle");out.add("rearAxle");}
  if(a.track!==b.track||a.wheelDiameter!==b.wheelDiameter||a.suspensionTravel!==b.suspensionTravel)for(const i of ["wheel00","wheel01","wheel10","wheel11"])out.add(i);
  if(a.mass!==b.mass)out.add("engine");
