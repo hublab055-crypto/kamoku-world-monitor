@@ -1,4 +1,4 @@
-import {FloorFabrication,engineVisual} from "./floor-fabrication.mjs";
+import {FloorFabrication,engineVisual,frameVisual} from "./floor-fabrication.mjs";
 import {installFloorFabrication} from "./floor-fabrication-ui.mjs";
 import {platePreview,exchangeBuggyPlate,DRIVE_PART_SLOTS,drivePartPreview,exchangeBuggyDrivePart} from "./buggy-workpiece.mjs";
 import {restoreBuggySpec,validateBuggySpec,changedSlots,driveSpec,SPEC_LIMITS} from "./buggy-spec.mjs";
@@ -58,6 +58,7 @@ export class HangarBuggy{
    const yaw=this.drive?.yaw??0,c=Math.cos(yaw),sn=Math.sin(yaw);return {...p,x:pos.x+c*p.x+sn*p.z,y:p.y+(pos.y??0),z:pos.z-sn*p.x+c*p.z,yaw,wheelAngle:p.id==="driveSprocket"?(this.drive?.wheelAngle??0)*this.spec.drivenTeeth/this.spec.driveTeeth:(p.id.startsWith("wheel")||p.id==="rearAxle"||p.id==="drivenSprocket"||p.id==="shaftCoupling")?(this.drive?.wheelAngle??0):0,steer:p.id.endsWith("0")&&p.id.startsWith("wheel")?(this.drive?.steer??0):0,bolts:s?.bolts??0};
   });
   const engine=this.floor.engine,anchor=visual.find(p=>p.id==="engine");if(engine?.location==="mounted"&&anchor){const phase=anchor.detached?0:(this.drive?.wheelAngle??0)*driveSpec(this.spec).ratio;visual.splice(visual.indexOf(anchor),1,...engineVisual(engine,anchor,phase));}
+  const frame=visual.find(p=>p.id==="frame");if(this.floor.frame&&frame)visual.splice(visual.indexOf(frame),1,...frameVisual(this.floor.frame,frame));
   return [...visual,...this.floor.visualParts()];
  }
 }
