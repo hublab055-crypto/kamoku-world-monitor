@@ -1,7 +1,8 @@
 // Ship-local metres, floor of the lower deck at Y=0.
 export const UPPER_Y=3.2;
-export const DECK_RAMP=Object.freeze({x:4.5,halfWidth:1.30,start:5.1,end:12.0});
-export const EXIT_RAMP=Object.freeze({start:13,end:18.7,halfWidth:1.05});
+export const SHIP_STERN=21,SHIP_NOSE=-13.1,SHIP_LENGTH=SHIP_STERN-SHIP_NOSE;
+export const DECK_RAMP=Object.freeze({x:4.5,halfWidth:1.30,start:5.1,end:19.0});
+export const EXIT_RAMP=Object.freeze({start:SHIP_STERN,end:SHIP_STERN+8,halfWidth:1.05});
 export const SERVICE_BAY=Object.freeze({x:-3.8,z:-1.0,width:4.4,depth:5.6});
 export const PARKING=Object.freeze({x:-3.8,z:7.5});
 export const lowerDeck=i=>!!i&&(i.deck===undefined||i.deck==="lower");
@@ -15,8 +16,8 @@ export function deckTransition(deck,x,z,nx,nz){
  const r=DECK_RAMP,inside=Math.abs(nx-r.x)<=r.halfWidth-.27;
  if(deck==="upper"){
   if(nz>r.start&&inside&&z<=r.start)return "ramp";
-  if(nz>r.start&&Math.abs(nx-r.x)<r.halfWidth+.27)return null;
-  if(nz>12.7)return null;
+  if(nz>r.start&&nz<r.end&&Math.abs(nx-r.x)<r.halfWidth+.27)return null;
+  if(nz>SHIP_STERN-.3)return null;
  }else if(deck==="ramp"){
   if(!inside)return null;
   if(nz<=r.start)return "upper";
@@ -30,5 +31,5 @@ export function deckTransition(deck,x,z,nx,nz){
 export function restoredDeck(data){
  if(data.seated)return "upper";
  if(data.deck==="lower"||data.deck==="upper"||data.deck==="ramp")return data.deck;
- return data.z>12.7?"lower":"upper";
+ return data.z>SHIP_STERN-.3?"lower":"upper";
 }

@@ -1,3 +1,4 @@
+import {SHIP_STERN,EXIT_RAMP} from "../ship-hangar-layout.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {drivePose,stepDrive,drivingSurface,DRIVE} from "../buggy-drive.mjs";
@@ -12,15 +13,15 @@ test("engine to chain ratio drives actual wheel rotation and distance; brakes st
  assert.equal(p.speed,0);assert.ok(p.z>=z);
 });
 test("closed hatch prevents driving through wall; open ramp reaches terrain and returns",()=>{
- let p={...drivePose("parking"),x:0,z:10,yaw:Math.PI,engine:true};
+ let p={...drivePose("parking"),x:0,z:SHIP_STERN-3,yaw:Math.PI,engine:true};
  for(let n=0;n<200;n++)p=stepDrive(p,full,.05,{hatch:false,ground});
- assert.ok(p.z<=12);assert.equal(p.speed,0);
- for(let n=0;n<200&&p.z<20;n++)p=stepDrive(p,full,.05,{hatch:true,ground});
- assert.ok(p.z>19);assert.equal(p.y,-2);
- for(let n=0;n<240&&p.z>17;n++)p=stepDrive(p,{...full,reverse:true},.05,{hatch:true,ground});
- assert.ok(p.z<18.7);
- assert.equal(drivingSurface({...p,x:4,z:15},{hatch:true,ground}),null);
- assert.equal(drivingSurface({...p,x:0,z:24},{hatch:true,ground:()=>null}),null);
+ assert.ok(p.z<=SHIP_STERN-1);assert.equal(p.speed,0);
+ for(let n=0;n<250&&p.z<EXIT_RAMP.end+1;n++)p=stepDrive(p,full,.05,{hatch:true,ground});
+ assert.ok(p.z>EXIT_RAMP.end);assert.equal(p.y,-2);
+ for(let n=0;n<300&&p.z>EXIT_RAMP.end-2;n++)p=stepDrive(p,{...full,reverse:true},.05,{hatch:true,ground});
+ assert.ok(p.z<EXIT_RAMP.end);
+ assert.equal(drivingSurface({...p,x:4,z:SHIP_STERN+2},{hatch:true,ground}),null);
+ assert.equal(drivingSurface({...p,x:0,z:EXIT_RAMP.end+5},{hatch:true,ground:()=>null}),null);
 });
 test("incomplete vehicles cannot mount; mounted vehicles cannot enter maintenance",()=>{
  const m=new HangarBuggy();assert.ok(m.moveTo("service"));assert.ok(m.bolt("engine",-1));assert.equal(m.mount(),false);

@@ -1,6 +1,7 @@
+import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs";
 import {bodyById,systemIdFor} from "./solar-system.mjs?v=20261112-warp";
 import {SpaceVoyage} from "./space-voyage.mjs?v=20261117-oasis-consent";
-import {ShipInterior,PILOT_SEAT_Z,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=20261215-hangar";
+import {ShipInterior,PILOT_SEAT_Z,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=20261217-long-hangar";
 import {normalizeTurrets} from "./ship-turrets.mjs?v=20261108-vtol";
 import {advanceManualRoute,advanceRouteMotion,routeIntercept,remainingRouteFraction} from "./ship-route-motion.mjs?v=20261110-brake";
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -157,7 +158,7 @@ export class ShipJourney{
    cruise:"惑星間巡航",approach:"目的惑星へ接近",flyby:"目標軌道を通過・再接近中",orbit:"目的惑星の周回軌道",
    entry:"大気圏突入",atmosphere:"大気圏内航行",vtol:"VTOL垂直着陸",touchdown:"接地・エンジン停止",landed:"地表・着陸完了"}[this.status]||"航行中";
  }
- isNearHatch(){return this.interior.deck==="lower"&&this.interior.distance({x:0,z:12.0})<=2.9;}
+ isNearHatch(){return this.interior.deck==="lower"&&this.interior.distance({x:0,z:SHIP_STERN-1})<=2.9;}
  isNearSeat(){return this.interior.nearHelm;}
  isGrounded(){return ["docked","landed"].includes(this.status);}
  setPower(on){
@@ -188,7 +189,7 @@ export class ShipJourney{
    if(this.seated)return {ok:false,message:"立ち上がってハッチに近づいてください"};
    if(!this.isNearHatch())return {ok:false,message:"船尾のハッチまで歩いてください"};
   }
-  if(this.hatchOpen&&this.interior.z>12.8)return {ok:false,message:"ランプ上にいるためハッチを閉じられません"};
+  if(this.hatchOpen&&this.interior.z>SHIP_STERN-.2)return {ok:false,message:"ランプ上にいるためハッチを閉じられません"};
   this.hatchOpen=!this.hatchOpen;
   this.interior.hatchPassable=this.hatchOpen&&this.isGrounded();
   return {ok:true,message:(remote?"🕹️ 操縦席から遠隔操作：":"")+
@@ -212,7 +213,7 @@ export class ShipJourney{
   return {ok:true,message:"🚶 操縦席から立ち上がりました"};
  }
  canDisembark(){return !this.interior.buggyMounted&&this.isGrounded()&&!this.seated&&this.hatchOpen&&
-  (this.isNearHatch()||this.interior.z>=17.8);}
+  (this.isNearHatch()||this.interior.z>=EXIT_RAMP.end-.9);}
  launch(){
   if(!this.powerOn||!this.engineRunning)return {ok:false,message:"主電源とエンジンを起動してください"};
   if(!["docked","landed"].includes(this.status))return {ok:false,message:"現在は地表から離陸できません"};

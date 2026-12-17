@@ -1,3 +1,4 @@
+import {SHIP_STERN} from "./ship-hangar-layout.mjs";
 import {PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261110-flight-control";
 /** Shared physical ship controls and XR ray picking (column-major metres).
  * Does not depend on WebXR globals; safe to test in Node.
@@ -9,7 +10,7 @@ export const COCKPIT_SWITCHES=Object.freeze([
  {id:"hatch",position:Object.freeze([.65,1.05,PILOT_SEAT_Z+.15])}
 ]);
 export const COCKPIT_LEVER=Object.freeze([.65,1.3,PILOT_SEAT_Z+.45]);
-export const EXTERIOR_HATCH_SWITCH=Object.freeze([1.77,3.18,12.78]);
+export const EXTERIOR_HATCH_SWITCH=Object.freeze([1.77,3.18,SHIP_STERN-.22]);
 
 export function xrRayPointDistance(matrix,stage,point,{radius=.34,maxDistance=2.5}={}){
  if(!Array.isArray(matrix)||matrix.length!==16||

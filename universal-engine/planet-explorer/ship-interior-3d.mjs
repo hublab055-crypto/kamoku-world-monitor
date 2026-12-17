@@ -1,4 +1,4 @@
-import {UPPER_Y,DECK_RAMP,SERVICE_BAY,PARKING,deckHeight} from "./ship-hangar-layout.mjs";
+import {UPPER_Y,DECK_RAMP,SERVICE_BAY,PARKING,deckHeight,SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs";
 import {SHIP_WIDTH,SHIP_HALF_WIDTH,LIVING_FURNITURE} from "./ship-workshop-layout.mjs";
 import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261213-wide";
 import {XR_HOTAS} from "./ship-hotas-vr.mjs?v=20261128-vr-flight-controls";
@@ -58,15 +58,15 @@ export function createShipCrewStandIn(crew){
 }
 export function createShipGeometry(open=false,standIns=true){
  const a=[];
- // Main pressure hull: 26m long, 14m wide, 3.5m ceiling
+ // Main pressure hull: 34m long, 14m wide, 3.5m ceiling
  box(a,0,-.17,-4,SHIP_WIDTH,.36,18.2,"floor");
- for(const [lo,hi] of [[-SHIP_HALF_WIDTH,DECK_RAMP.x-DECK_RAMP.halfWidth],[DECK_RAMP.x+DECK_RAMP.halfWidth,SHIP_HALF_WIDTH]])box(a,(lo+hi)/2,-.17,9.1,hi-lo,.36,8,"floor");
+ for(const [lo,hi] of [[-SHIP_HALF_WIDTH,DECK_RAMP.x-DECK_RAMP.halfWidth],[DECK_RAMP.x+DECK_RAMP.halfWidth,SHIP_HALF_WIDTH]])box(a,(lo+hi)/2,-.17,(DECK_RAMP.start+SHIP_STERN)/2,hi-lo,.36,SHIP_STERN-DECK_RAMP.start,"floor");
  // Panoramic flight deck: side glazing and two skylights are genuinely open.
  // Keeping solid pressure-hull sections aft avoids fake painted-on windows.
- box(a,0,3.67,3.15,SHIP_WIDTH,.26,19.9,"roof");
+ box(a,0,3.67,7.15,SHIP_WIDTH,.26,27.9,"roof");
  for(const side of [-1,1]){
   box(a,side*(SHIP_HALF_WIDTH-2.32),3.67,-10,4.7,.26,6.15,"roof");
-  box(a,side*(SHIP_HALF_WIDTH+.08),1.71,3.15,.23,3.5,19.9,"wall");
+  box(a,side*(SHIP_HALF_WIDTH+.08),1.71,7.15,.23,3.5,27.9,"wall");
   box(a,side*(SHIP_HALF_WIDTH+.08),.045,-10,.23,.09,6.15,"frame");
   box(a,side*(SHIP_HALF_WIDTH+.08),3.24,-10,.23,.91,6.15,"wall");
   for(const z of [-12.90,-10.15,-7.18])
@@ -77,7 +77,7 @@ export function createShipGeometry(open=false,standIns=true){
  box(a,0,3.66,-7.08,SHIP_WIDTH,.27,.38,"roof");
  box(a,0,3.63,-10,.09,.13,5.9,"frame");
  // The upper deck has no exterior hatch.
- box(a,0,1.7,13.08,SHIP_WIDTH,3.5,.27,"wall");
+ box(a,0,1.7,SHIP_STERN+.08,SHIP_WIDTH,3.5,.27,"wall");
  // Front observation glazing is open to the view of the approaching world.
  box(a,-(SHIP_HALF_WIDTH+3.2)/2,1.7,-13.08,SHIP_HALF_WIDTH-3.2,3.5,.32,"wall");
  box(a,(SHIP_HALF_WIDTH+3.2)/2,1.7,-13.08,SHIP_HALF_WIDTH-3.2,3.5,.32,"wall");
@@ -167,14 +167,14 @@ export function createShipGeometry(open=false,standIns=true){
  }
  // Raise the existing cockpit and living deck; leave the workshop at Y=0.
  for(let i=1;i<a.length;i+=9)a[i]+=UPPER_Y;
- box(a,0,-.17,0,SHIP_WIDTH,.36,26.2,"floor");
+ box(a,0,-.17,4,SHIP_WIDTH,.36,34.2,"floor");
  for(const side of [-1,1]){
-  box(a,side*(SHIP_HALF_WIDTH+.08),1.5,0,.23,3.2,26.2,"wall");
-  box(a,side*(SHIP_HALF_WIDTH+1.31)/2,1.5,13.08,SHIP_HALF_WIDTH-1.31,3.2,.27,"wall");
+  box(a,side*(SHIP_HALF_WIDTH+.08),1.5,4,.23,3.2,34.2,"wall");
+  box(a,side*(SHIP_HALF_WIDTH+1.31)/2,1.5,SHIP_STERN+.08,SHIP_HALF_WIDTH-1.31,3.2,.27,"wall");
  }
  box(a,0,1.5,-13.08,SHIP_WIDTH,3.2,.27,"wall");
- box(a,0,2.97,13.08,2.65,.46,.28,"wall");
- if(!open)box(a,0,1.39,13.17,2.42,2.78,.28,"dark");
+ box(a,0,2.97,SHIP_STERN+.08,2.65,.46,.28,"wall");
+ if(!open)box(a,0,1.39,SHIP_STERN+.17,2.42,2.78,.28,"dark");
  const slope=(x1,x2,z1,z2,y1,y2)=>{
   const n=[0,1,(y1-y2)/(z2-z1)],len=Math.hypot(...n),normal=n.map(v=>v/len);
   const col=palette.frame,points=[[x1,y1,z1],[x1,y2,z2],[x2,y2,z2],[x2,y1,z1]];
@@ -183,15 +183,16 @@ export function createShipGeometry(open=false,standIns=true){
  };
  slope(DECK_RAMP.x-DECK_RAMP.halfWidth,DECK_RAMP.x+DECK_RAMP.halfWidth,DECK_RAMP.start,DECK_RAMP.end,UPPER_Y,0);
  for(const side of [-1,1])for(let k=0;k<=10;k++){const t=k/10;box(a,DECK_RAMP.x+side*DECK_RAMP.halfWidth,UPPER_Y*(1-t)+.43,DECK_RAMP.start+(DECK_RAMP.end-DECK_RAMP.start)*t,.09,.85,.09,"frame");}
- if(open)slope(-1.23,1.23,13,18.7,0,-2);
+ if(open)slope(-1.23,1.23,EXIT_RAMP.start,EXIT_RAMP.end,0,-2);
+ box(a,DECK_RAMP.x,UPPER_Y-.17,(DECK_RAMP.end+SHIP_STERN)/2,2*DECK_RAMP.halfWidth,.36,SHIP_STERN-DECK_RAMP.end,"floor");
  // Lower workshop and large component service area markings.
- for(const b of [SERVICE_BAY,{...PARKING,width:2.4,depth:3.2}]){
+ for(const b of [SERVICE_BAY,{...PARKING,width:2.4,depth:3.2},{x:-4.9,z:15.6,width:2.4,depth:3.2},{x:-2.25,z:15.6,width:2.4,depth:3.2}]){
   for(const side of [-1,1]){
    box(a,b.x+side*b.width/2,.012,b.z,.055,.025,b.depth,"line");
    box(a,b.x,.012,b.z+side*b.depth/2,b.width,.025,.055,"line");
   }
  }
- for(const x of [-5.9,0,5.9])for(const z of [-10,-4,2,8])box(a,x,3.0,z,.52,.055,1.3,"light");
+ for(const x of [-5.9,0,5.9])for(const z of [-10,-4,2,8,14,19])box(a,x,3.0,z,.52,.055,1.3,"light");
  return new Float32Array(a);
 }
 const vs=`attribute vec3 aPos;attribute vec3 aNormal;attribute vec3 aColor;
