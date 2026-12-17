@@ -1,5 +1,5 @@
 import {driveSpec} from "./buggy-spec.mjs";
-import {DECK_RAMP,EXIT_RAMP,PARKING,SERVICE_BAY} from "./ship-hangar-layout.mjs";
+import {DECK_RAMP,EXIT_RAMP,PARKING,SERVICE_BAY,SHIP_STERN} from "./ship-hangar-layout.mjs";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const DRIVE=Object.freeze({wheelRadius:.32,wheelbase:1.52,primaryRatio:3,chainRatio:3,mass:260,maxRPM:6000,idleRPM:900,maxSteer:.55,range:100});
 export function drivePose(position,spec){const p=position==="service"?SERVICE_BAY:PARKING;return {x:p.x,z:p.z,y:0,yaw:Math.PI/2,speed:0,rpm:0,wheelAngle:0,steer:0,engine:false,spec:driveSpec(spec)};}
@@ -7,14 +7,14 @@ export function footprint(p){const c=Math.cos(p.yaw),s=Math.sin(p.yaw),{halfWidt
 export function drivingSurface(p,{hatch=false,ground=null}={}){
  const corners=footprint(p);
  for(const [x,z] of corners){
-  if(z<=13){if(Math.abs(x)>6.7||z< -12.6)return null;
+  if(z<=SHIP_STERN){if(Math.abs(x)>6.7||z< -12.6)return null;
    if(z>DECK_RAMP.start&&z<DECK_RAMP.end&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth)return null;
    if(x>2&&z<4.5&&z>-3.0)return null;
   }else if(z<=EXIT_RAMP.end){if(!hatch||Math.abs(x)>1.22)return null;}
   else if(!hatch||!ground||Math.hypot(x,z)>DRIVE.range||!Number.isFinite(ground(x,z)))return null;
  }
- if(p.z<=13)return 0;
- if(p.z<=EXIT_RAMP.end)return -2*(p.z-13)/(EXIT_RAMP.end-13);
+ if(p.z<=SHIP_STERN)return 0;
+ if(p.z<=EXIT_RAMP.end)return -2*(p.z-SHIP_STERN)/(EXIT_RAMP.end-SHIP_STERN);
  const y=ground?.(p.x,p.z);return Number.isFinite(y)?y:null;
 }
 export function stepDrive(p,input,dt,world){
@@ -26,7 +26,7 @@ export function stepDrive(p,input,dt,world){
  const torque=p.engine?throttle*spec.torque*ratio*.85:0;
  let speed=p.speed+dir*torque*(1-brake)/spec.wheelRadius/spec.mass*dt;
  const drag=(.25+brake*7)*dt;speed=Math.sign(speed)*Math.max(0,Math.abs(speed)-drag);
- const limit=p.z<20?2.3:spec.maxSpeed;
+ const limit=p.z<EXIT_RAMP.end+1.3?2.3:spec.maxSpeed;
  speed=clamp(speed,-Math.min(2,limit),limit);
  const yaw=p.yaw+speed*Math.tan(steer)/spec.wheelbase*dt;
  const q={...p,x:p.x+Math.sin(yaw)*speed*dt,z:p.z-Math.cos(yaw)*speed*dt,yaw,speed,rpm,steer,wheelAngle:(p.wheelAngle+speed/spec.wheelRadius*dt)%(2*Math.PI)};
