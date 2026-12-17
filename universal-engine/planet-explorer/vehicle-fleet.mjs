@@ -3,7 +3,7 @@ import {newWorkpieceId} from "./workshop-parts.mjs?v=20261206-identity";
 import {stepDrive,footprint,drivingSurface} from "./buggy-drive.mjs";
 import {driveSpec} from "./buggy-spec.mjs";
 import {PARKING,SERVICE_BAY} from "./ship-hangar-layout.mjs";
-export const VEHICLE_BAYS=Object.freeze([{x:-4.9,z:11.1,y:0,yaw:0},{x:-2.25,z:11.1,y:0,yaw:0}]);
+export const VEHICLE_BAYS=Object.freeze([{x:-4.9,z:15.6,y:0,yaw:0},{x:-2.25,z:15.6,y:0,yaw:0}]);
 const copy=v=>JSON.parse(JSON.stringify(v)),fail=m=>{throw Error(m);},finite=Number.isFinite;
 const bounds=parts=>parts.reduce((b,p)=>{const c=Math.abs(Math.cos(p.yaw)),s=Math.abs(Math.sin(p.yaw)),w=(c*p.w+s*p.d)/2,d=(s*p.w+c*p.d)/2;return [Math.min(b[0],p.x-w),Math.max(b[1],p.x+w),Math.min(b[2],p.y),Math.max(b[3],p.y+p.h),Math.min(b[4],p.z-d),Math.max(b[5],p.z+d)];},[Infinity,-Infinity,Infinity,-Infinity,Infinity,-Infinity]);
 function cylinder(p){if(!p||p.shape!=="cylinder"||p.stock||Math.abs(p.w-p.d)>1e-7)fail("車輪・車軸には床で生成した円柱を指定");return p;}
