@@ -27,3 +27,24 @@ test("incomplete vehicles cannot mount; mounted vehicles cannot enter maintenanc
  const m=new HangarBuggy();assert.ok(m.moveTo("service"));assert.ok(m.bolt("engine",-1));assert.equal(m.mount(),false);
  assert.ok(m.bolt("engine",1));assert.ok(m.moveTo("parking"));assert.ok(m.mount());assert.equal(m.moveTo("service"),false);assert.ok(m.park());
 });
+
+test("sample buggy can stop and dismount in a safe hangar spot, retaining pose after reload",()=>{
+ const m=new HangarBuggy();assert.ok(m.mount());
+ m.drive={...m.drive,x:0,z:10,yaw:.3,speed:1};
+ assert.equal(m.dismount(()=>true),null);assert.ok(m.drive);
+ m.drive.speed=0;assert.equal(m.dismount(()=>false),null);assert.ok(m.drive);
+ const spot=m.dismount(()=>true);assert.ok(spot);assert.equal(m.drive,null);
+ assert.ok(Math.hypot(spot.x,spot.z-10)>1);
+ const restored=new HangarBuggy(m.snapshot());
+ assert.equal(restored.parkedLocation.x,0);assert.equal(restored.parkedLocation.z,10);
+ assert.equal(restored.visualParts().find(p=>p.id==="frame").yaw,.3);
+ assert.ok(restored.mount());assert.equal(restored.drive.yaw,.3);
+ restored.drive={...restored.drive,x:0,z:EXIT_RAMP.end+2,y:-2};
+ assert.equal(restored.dismount(()=>true),null);
+});
+test("left and right steering inputs turn a moving buggy in opposite directions",()=>{
+ const p={...drivePose("parking"),x:0,z:10,yaw:0,engine:true,speed:1};
+ const left=stepDrive(p,{...full,steer:-1},.05,{hatch:false});
+ const right=stepDrive(p,{...full,steer:1},.05,{hatch:false});
+ assert.ok(left.yaw<0&&right.yaw>0);
+});
