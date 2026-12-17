@@ -73,7 +73,7 @@ export class ShipInterior{
   if(!valid(x)||!valid(z)||Math.abs(x)>SHIP_WALK_LIMIT||z< -12.75||z>EXIT_RAMP.end)return false;
   if(z>SHIP_STERN-.3&&(deck!=="lower"||!this.hatchPassable||Math.abs(x)>1.05))return false;
   if(deck==="ramp")return Math.abs(x-DECK_RAMP.x)<=DECK_RAMP.halfWidth-.27&&z>=DECK_RAMP.start&&z<=DECK_RAMP.end;
-  if(deck==="upper"&&z>DECK_RAMP.start&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth+.27)return false;
+  if(deck==="upper"&&z>DECK_RAMP.start&&z<DECK_RAMP.end&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth+.27)return false;
   if(deck==="lower"&&z>DECK_RAMP.start&&z<DECK_RAMP.end&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth+.27)return false;
   if(deck==="upper"&&!ignoreCrew&&this.crew.some(c=>Math.hypot(x-c.x,z-c.z)<.48))return false;
   const r=.27;
