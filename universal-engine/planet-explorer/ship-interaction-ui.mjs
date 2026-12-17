@@ -36,7 +36,7 @@ export function installShipInteractionUI({get,getRoutes,onSit,onStand,onHatch,on
  function update(force=false){
   const v=get(),show=v?.kind==="surface-to-surface";
   root.hidden=!show;
-  seatQuick.hidden=!show||(!v.seated&&!v.isNearSeat());
+  seatQuick.hidden=!show||!!v.interior?.buggyMounted||(!v.seated&&(v.interior?.deck==="lower"||!v.isNearSeat()));
   if(!show){key="";return;}
   const label=v.seated?"🚶 操縦席から立つ":"🪑 操縦席に座る";
   if(!seatQuick.hidden&&seatQuick.textContent!==label)seatQuick.textContent=label;
