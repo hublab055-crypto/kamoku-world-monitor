@@ -13,9 +13,10 @@ import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261215-machined-pivots";
 import {screwDepth} from "./workshop-joints.mjs?v=20261205-fasteners";
 import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261215-hangar";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261123-mr-living";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261218-seat-alignment";
 import {normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261118-medical";
-import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261117-crew-life";
+import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261218-seat-alignment";
+import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs";
 import {geoNormal,geoOffset,geoLocal,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
 import {buildRiverWaterPatch} from "./landscape-relief.mjs";
 import {regionalLakeMesh} from "./regional-landforms.mjs";
@@ -73,7 +74,7 @@ import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT
 import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20261128-vr-flight-controls";
 import {windshieldTelemetry,windshieldBodyId,compassLabel,pitchLadderOffset} from "./ship-windshield-hud.mjs?v=20261116-pitch-ladder";
 import {starshipDescentHeight} from "./surface-starship-landing.mjs?v=2";
-import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261217-long-hangar";
+import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261218-seat-alignment";
 import {shipCameraPose} from "./ship-view-controls.mjs?v=20261216-drive";
 import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261112-warp";
 import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261117-mining";
@@ -1661,11 +1662,14 @@ export class ExplorerRenderer{
     if(screen?.onScreen&&sameRoom)this.shipCrewHitPoints.push({...screen,id:actor.id});
    }
    const y=player?deckHeight(person.deck??"upper",person.z,person.hatchPassable):UPPER_Y;
-   const transform=multiply4(translate(actor.x,y,actor.z),rotateY(actor.yaw));
-   const gesture=actor.time===null?null:actor;
+   const seated=actor.motion==="Seated";
+   const home=!player&&seated?SHIP_CREW.find(item=>item.id===actor.id):null;
+   const yaw=home?crewSeatYaw(home):actor.yaw;
+   const transform=multiply4(translate(home?.x??actor.x,y,home?.z??actor.z),rotateY(yaw));
+   const gesture=actor.time===null||seated?null:actor;
    const gaze=!player&&actor.talking?{yaw:0,pitch:.04+.035*Math.sin((person.routine?.clock||0)*2)}:
     !player&&distance<3.4?{
-    yaw:Math.max(-.45,Math.min(.45,Math.atan2(person.x-actor.x,person.z-actor.z)-actor.yaw)),
+    yaw:Math.max(-.45,Math.min(.45,Math.atan2(person.x-actor.x,person.z-actor.z)-yaw)),
     pitch:Math.max(-.30,Math.min(.22,Math.atan2((person.seated?1.19:1.59)-1.59,Math.max(.35,distance))))
    }:null;
    if(player&&this.henshin?.enabled){
@@ -1675,6 +1679,7 @@ export class ExplorerRenderer{
    const voiceSpeaking=!player&&this.shipVoiceSpeakerId===actor.id;
    const asset=this.drawAvatarV10(actor.id,vp,transform,light,dt,{motion:actor.motion,
     talking:Boolean(actor.speaking||voiceSpeaking),time:actor.time,gesture,lookAt:gaze,
+    shipSeatTop:seated?cushionTop(player?PILOT_CUSHION:CREW_CUSHION):undefined,
     firstPerson:player&&this.xrView?.mode==="vr"&&!this.xrView.showAvatar});
    if(!player&&(actor.speaking||this.shipVoiceSpeakerId===actor.id)){
     const floatY=UPPER_Y+2.18+.055*Math.sin((person.routine?.clock||0)*3);
@@ -1689,11 +1694,12 @@ export class ExplorerRenderer{
      light,dt,this.animator,this.expression,{action:person.seated?"sit":"idle",progress:0});
     continue;
    }
-   if(!this.shipCrewFallbacks.has(actor.id)){
+   const fallbackKey=actor.id+":"+(seated?"seat":"stand");
+   if(!this.shipCrewFallbacks.has(fallbackKey)){
     const member=SHIP_CREW.find(item=>item.id===actor.id);
-    this.shipCrewFallbacks.set(actor.id,new Mesh(this.gl,triangleSoupToIndexed(createShipCrewStandIn(member))));
+    this.shipCrewFallbacks.set(fallbackKey,new Mesh(this.gl,triangleSoupToIndexed(createShipCrewStandIn(member,seated))));
    }
-   this.drawMesh(this.shipCrewFallbacks.get(actor.id),multiply4(vp,transform),light,1,.83);
+   this.drawMesh(this.shipCrewFallbacks.get(fallbackKey),multiply4(vp,transform),light,1,.83);
   }
  }
  drawGroundAvatarV10(vp,transform,unit,light,dt,motion){
