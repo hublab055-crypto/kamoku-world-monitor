@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {ShipInterior} from "../ship-interior.mjs";
 import {deckHeight,deckTransition,UPPER_Y,DECK_RAMP,EXIT_RAMP} from "../ship-hangar-layout.mjs";
-import {HangarBuggy,BUGGY_PARTS} from "../hangar-buggy.mjs";
+import {HangarBuggy,BUGGY_PARTS,buggyDetails} from "../hangar-buggy.mjs";
 import {nearMachine,MACHINES} from "../manual-machining.mjs";
 import {createShipGeometry} from "../ship-interior-3d.mjs";
 test("ship has continuous upper-to-lower ramp with directional floor transitions",()=>{
@@ -40,4 +40,26 @@ test("shared hull has both floor levels and remains under index budget",()=>{
  for(const open of [false,true]){const g=createShipGeometry(open,false);assert.ok(g.length/9<65535);
  let min=Infinity,max=-Infinity;for(let i=1;i<g.length;i+=9){min=Math.min(min,g[i]);max=Math.max(max,g[i]);}
  assert.ok(max>6);assert.ok(min<0);}
+});
+
+test("sample ATV has four centered tires, hubs and an open modular chassis",()=>{
+ const m=new HangarBuggy(),parts=m.visualParts(),wheels=parts.filter(p=>/^wheel[01][01]$/.test(p.id));
+ assert.equal(wheels.length,4);
+ for(const p of wheels){
+  assert.ok(p.details.length>=4);assert.equal(p.y,p.w/2);
+  assert.ok(p.details.every(q=>[q.x,q.y,q.z,q.w,q.h,q.d].every(Number.isFinite)));
+  assert.ok(p.details.some(q=>q.axis==="x"&&q.h===p.h&&q.w<p.w));
+ }
+ const left=wheels.find(p=>p.id==="wheel00"),right=wheels.find(p=>p.id==="wheel10");
+ assert.ok(Math.abs(right.x-left.x-m.spec.track)<1e-9);assert.equal(left.z,right.z);
+ assert.equal(parts.find(p=>p.id==="frame").details.filter(q=>q.d>1.8).length,2);
+ assert.ok(parts.find(p=>p.id==="engine").details.length>5);
+ assert.equal(buggyDetails({id:"engine",cadMesh:{}}),null);
+ assert.ok(m.moveTo("service"));
+ for(let i=0;i<4;i++)assert.ok(m.bolt("wheel00",-1));
+ assert.ok(m.detach("wheel00"));
+ const restored=new HangarBuggy(m.snapshot()),detached=restored.visualParts().filter(p=>p.id==="wheel00");
+ assert.equal(detached.length,1);assert.ok(detached[0].detached);assert.equal(detached[0].y,detached[0].w/2);
+ assert.ok(restored.fit("wheel00"));for(let i=0;i<4;i++)assert.ok(restored.bolt("wheel00",1));
+ assert.ok(restored.complete);
 });

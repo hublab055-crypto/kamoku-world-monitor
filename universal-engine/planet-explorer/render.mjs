@@ -1919,6 +1919,18 @@ export class ExplorerRenderer{
    const parts=buggy.visualParts(),cache=this.buggyCadMeshes??=new Map(),active=new Set(parts.filter(p=>p.cadMesh).map(p=>p.cadMesh));
    for(const [key,mesh] of cache){if(!active.has(key)){mesh?.destroy();cache.delete(key);}}
    for(const p of parts){
+    if(p.details?.length&&!p.cadMesh){
+     // Root is the wheel centre (not its inner face), so front wheels steer in place.
+     const root=multiply4(translate(p.x,p.y,p.z),multiply4(rotateY((p.yaw??0)+(p.steer??0)),rotX(p.wheelAngle??0)));
+     for(const q of p.details){
+      const mesh=this.ownerPrimitiveMeshes[q.shape];if(!mesh)continue;
+      const rotation=q.axis==="x"?rotZ(-Math.PI/2):rotX(q.rx??0);
+      const scale=scale3(q.w,q.h,q.d),local=q.center?multiply4(translate(0,-q.h/2,0),scale):scale;
+      const m=multiply4(root,multiply4(translate(q.x,q.y,q.z),multiply4(rotation,local)));
+      this.drawMesh(mesh,multiply4(vp,m),[.72,.9,1],1,.86,q.color);
+     }
+     continue;
+    }
     if(p.cadMesh&&!cache.has(p.cadMesh)){try{cache.set(p.cadMesh,new Mesh(this.gl,cadMeshGeometry(p.cadMesh)));}catch{cache.set(p.cadMesh,null);}}
     const mesh=p.cadMesh?cache.get(p.cadMesh):this.ownerPrimitiveMeshes[p.shape];if(!mesh)continue;
     const spin=rotX(p.wheelAngle??0),turn=rotateY((p.yaw??0)+(p.steer??0));
