@@ -172,7 +172,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  quick("reverse").onclick=()=>{if(!model.drive||Math.abs(model.drive.speed)>.1){log("停止してから前進・後退を切り替えてください");return;}reverse.checked=!reverse.checked;halt();};
  quick("exit").onclick=exitQuick;
  hud.addEventListener("click",e=>e.stopPropagation());
- const enabled=()=>{const v=getVoyage(),i=v?.interior;return !!v?.active&&!v.seated&&i?.deck==="lower"&&!model.fleet.drive&&(model.drive||i.x<-.7&&i.z>-5&&i.z<SHIP_STERN-.2);};
+ const enabled=()=>{const v=getVoyage(),i=v?.interior;return !!v?.active&&!v.seated&&i?.deck==="lower"&&!model.fleet.drive&&(model.drive||nearBuggy(i)||i.x<-.7&&i.z>-5&&i.z<SHIP_STERN-.2);};
  const floorUI=installFloorFabrication(panel,model,ledger,enabled,log),fleetUI=installVehicleFleet(panel,model,ledger,getVoyage,getGround,log),handlingUI=installHandling(panel,model,ledger,enabled,log);
  panel.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!enabled())return;const v=getVoyage(),i=v.interior;
  if(b.hasAttribute("data-mount")){mountQuick();return;}
