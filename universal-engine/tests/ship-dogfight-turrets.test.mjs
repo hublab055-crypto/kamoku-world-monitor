@@ -1,3 +1,4 @@
+import {SHIP_STERN} from "../planet-explorer/ship-hangar-layout.mjs";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ShipJourney} from '../planet-explorer/ship-journey.mjs';
@@ -65,9 +66,11 @@ test('manual approach enters atmosphere and reaches ground with the pilot still 
  assert.equal(v.status,'atmosphere');assert.equal(v.beginVTOL().ok,true);
  for(let i=0;i<500&&v.status!=='landed';i++)v.tick(.1);
  assert.equal(v.status,'landed');assert.equal(v.seated,true);assert.equal(v.hatchOpen,false);
- v.stand();v.interior.x=0;v.interior.z=12;
+ v.stand();v.interior.x=0;v.interior.z=SHIP_STERN-1;
  assert.equal(v.toggleHatch().ok,false); // the upper deck has no exterior hatch
  v.interior.deck='lower';
+ v.interior.z=12;assert.equal(v.toggleHatch().ok,false); // former hatch position is now inside the ship
+ v.interior.z=SHIP_STERN-1;
  assert.equal(v.toggleHatch().ok,true);assert.equal(v.canDisembark(),true);
 });
 test('off-axis flyby cannot trigger direct entry and old saves default to safe weapon settings',()=>{
