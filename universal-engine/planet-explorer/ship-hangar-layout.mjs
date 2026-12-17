@@ -16,7 +16,7 @@ export function deckTransition(deck,x,z,nx,nz){
  const r=DECK_RAMP,inside=Math.abs(nx-r.x)<=r.halfWidth-.27;
  if(deck==="upper"){
   if(nz>r.start&&inside&&z<=r.start)return "ramp";
-  if(nz>r.start&&Math.abs(nx-r.x)<r.halfWidth+.27)return null;
+  if(nz>r.start&&nz<r.end&&Math.abs(nx-r.x)<r.halfWidth+.27)return null;
   if(nz>SHIP_STERN-.3)return null;
  }else if(deck==="ramp"){
   if(!inside)return null;
