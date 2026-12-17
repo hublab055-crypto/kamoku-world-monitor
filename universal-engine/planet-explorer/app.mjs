@@ -1,5 +1,5 @@
 import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs";
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261218-atv-geometry";
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261218-quick-drive";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261122-v05-natural";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
@@ -23,8 +23,8 @@ import {SurfaceStarship} from "./surface-starship.mjs?v=20261217-long-hangar";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=2";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261112-warp";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
-import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261114-seat";
-import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261205-fasteners";
+import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261218-quick-drive";
+import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261218-quick-drive";
 import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261201-mobile-hud";
 import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20261217-long-hangar";
 import {installCelestialSkyViewport} from "./celestial-sky-viewport.mjs?v=20261112-warp";
@@ -3188,7 +3188,7 @@ designStudio=installDesignStudio({getWorld:()=>ownerWorld,canPlace:designCanPlac
  getDefaultGround:parts=>{if(!designCanPlace())return null;const d=Math.max(5,...parts.map(p=>Math.hypot(p.x,p.z)+Math.max(p.width,p.depth)/2+3));const g=controller.locationAt(controller.x+Math.sin(controller.yaw)*d,controller.z+Math.cos(controller.yaw)*d);return {...g,surface:terrainSurface(terrain,g.lat,g.lon)};},
  onCommit:()=>{ownerUI?.reset();if(renderer)renderer.patchKey=null;saveOwnerJournal();},log});
 shipModeling=installShipModelingBench({getVoyage:()=>voyage,getWorld:()=>ownerWorld,onCommit:saveOwnerJournal,log});
-hangarBuggy=installHangarBuggy({ledger:shipModeling.buggyLedger,getVoyage:()=>voyage,container:document.querySelector(".canvas-wrap"),log,getGround:(x,z)=>{
+hangarBuggy=installHangarBuggy({getSteer:()=>voyageUI?.buggySteering?.()??0,resetSteer:()=>voyageUI?.resetBuggySteering?.(),ledger:shipModeling.buggyLedger,getVoyage:()=>voyage,container:document.querySelector(".canvas-wrap"),log,getGround:(x,z)=>{
  if(!terrain||!surfaceShip?.present(solarSystem?.currentId))return null;
  const local=shipLocalToWorld(0,0,surfaceShip.yaw||0,x,z),r=planet.radiusM;
  const lat=surfaceShip.lat+local.z/r*180/Math.PI,lon=surfaceShip.lon+local.x/(r*Math.max(.05,Math.cos(surfaceShip.lat*Math.PI/180)))*180/Math.PI;
