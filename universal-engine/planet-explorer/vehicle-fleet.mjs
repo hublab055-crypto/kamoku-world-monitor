@@ -1,0 +1,55 @@
+import {FloorFabrication,engineVisual} from "./floor-fabrication.mjs";
+import {newWorkpieceId} from "./workshop-parts.mjs?v=20261206-identity";
+import {stepDrive,footprint,drivingSurface} from "./buggy-drive.mjs";
+import {driveSpec} from "./buggy-spec.mjs";
+import {PARKING,SERVICE_BAY} from "./ship-hangar-layout.mjs";
+export const VEHICLE_BAYS=Object.freeze([{x:-4.9,z:11.1,y:0,yaw:0},{x:-2.25,z:11.1,y:0,yaw:0}]);
+const copy=v=>JSON.parse(JSON.stringify(v)),fail=m=>{throw Error(m);},finite=Number.isFinite;
+const bounds=parts=>parts.reduce((b,p)=>{const c=Math.abs(Math.cos(p.yaw)),s=Math.abs(Math.sin(p.yaw)),w=(c*p.w+s*p.d)/2,d=(s*p.w+c*p.d)/2;return [Math.min(b[0],p.x-w),Math.max(b[1],p.x+w),Math.min(b[2],p.y),Math.max(b[3],p.y+p.h),Math.min(b[4],p.z-d),Math.max(b[5],p.z+d)];},[Infinity,-Infinity,Infinity,-Infinity,Infinity,-Infinity]);
+function cylinder(p){if(!p||p.shape!=="cylinder"||p.stock||Math.abs(p.w-p.d)>1e-7)fail("車輪・車軸には床で生成した円柱を指定");return p;}
+function roleIds(r){return [...r.frame,...r.wheels,...r.axles,r.drive,r.seat,r.steering,r.brake,r.throttle];}
+export function vehicleDefinition(parts,roles,engine,values){
+ const {frame,wheels,axles}=roles,n=wheels.length;if(![2,4,6].includes(n)||!frame.length||axles.length!==(n===2?2:n/2))fail("2/4/6輪に対応する車軸数を選択");
+ const ids=roleIds(roles);if(new Set(ids).size!==ids.length||ids.length!==parts.length)fail("役割ごとに異なる部品を選択");const get=id=>parts.find(p=>p.id===id);if(ids.some(id=>!get(id)))fail("部品不足");
+ const [a,b,c,d,e,f]=bounds(frame.map(get)),width=b-a,height=d-c,length=f-e;if(width<.18||width>1.20||height>.35||length<.8||length>2.35)fail("フレーム外形: 幅180〜1200、長さ800〜2350、高さ350mm以下");
+ const tires=wheels.map(id=>cylinder(get(id))),shafts=axles.map(id=>cylinder(get(id))),diam=tires[0].w,thick=tires[0].h;
+ if(diam<.35||diam>.75||thick<.06||thick>.25||tires.some(p=>Math.abs(p.w-diam)>1e-6||Math.abs(p.h-thick)>1e-6))fail("車輪は同径・同幅（径350〜750、幅60〜250mm）");
+ const track=shafts[0].h-thick;if(shafts.some(p=>Math.abs(p.h-shafts[0].h)>1e-6||p.w<.025||p.w>.16)||n===2&&(shafts[0].h<thick||shafts[0].h>.50)||n!==2&&(track<.65||track>1.5||width>track-thick+.001))fail("車軸長・径またはフレーム幅が不適合");
+ const {name,axleZ,engineZ,driveMode,driveAxle,ratio,mass}=values;
+ if(typeof name!=="string"||!name.trim()||name.length>40||!Array.isArray(axleZ)||axleZ.length!==axles.length||!axleZ.every(finite)||axleZ.some((z,i)=>Math.abs(z)>length/2+.20||i&&z-axleZ[i-1]<diam+.02)||axleZ[0]>=0||axleZ.at(-1)<=0||!finite(engineZ)||Math.abs(engineZ)>.5*length||!["chain","gear","direct"].includes(driveMode)||!Number.isInteger(driveAxle)||driveAxle<0||driveAxle>=axles.length||!finite(ratio)||ratio<1||ratio>12||driveMode==="direct"&&ratio!==1||!finite(mass)||mass<60||mass>600)fail("車両仕様・車軸間隔・減速比を確認");
+ if(!engine?.spec||engine.location!=="floor")fail("床上で完成した自作エンジンが必要");
+ for(const k of ["drive","seat","steering","brake","throttle"]){const p=get(roles[k]);if(Math.max(p.w,p.h,p.d)>(k==="seat"?.65:.50))fail("操作部品・伝達部品の外形が大きすぎます");}
+ const radius=diam/2,halfWidth=Math.max(width/2,n===2?thick/2:track/2+thick/2,.44),halfLength=Math.max(length/2,...axleZ.map(z=>Math.abs(z)+radius));
+ if(halfWidth>.96||halfLength>1.48)fail("格納庫の車両外形上限を超過");
+ const spec={...engine.spec,name:name.trim(),ratio,mass,wheelRadius:radius,wheelbase:axleZ.at(-1)-axleZ[0],halfWidth,halfLength,primaryRatio:ratio,maxSpeed:Math.min(12,engine.spec.maxRPM/ratio*2*Math.PI/60*radius),idleRPM:900,maxSteer:.55,suspensionTravel:.12};
+ return {spec,track,n,frameBounds:[a,b,c,d,e,f]};
+}
+function encode(v){return {id:v.id,bay:v.bay,roles:copy(v.roles),values:copy(v.values),parts:v.parts.map(({cadMesh,...p})=>copy(p)),bolts:copy(v.bolts),engine:{...copy({...v.engine,parts:[]}),parts:v.engine.parts.map(({cadMesh,...p})=>copy(p))}};}
+function decode(v){if(typeof v.id!=="string"||!Number.isInteger(v.bay)||!VEHICLE_BAYS[v.bay])fail("車両台帳不正");const f=new FloorFabrication({parts:v.parts,bolts:v.bolts}),e=new FloorFabrication({engine:v.engine}).engine;const roles=copy(v.roles);if(!roles.frame.length||f.group(roles.frame[0]).length!==roles.frame.length||f.group(roles.frame[0]).some(p=>!roles.frame.includes(p.id))||roleIds(roles).filter(id=>!roles.frame.includes(id)).some(id=>f.group(id).length!==1))fail("フレーム締結状態不正");const def=vehicleDefinition(f.parts,roles,e,v.values);return {...v,roles,parts:f.parts,bolts:f.bolts,engine:e,...def};}
+const componentIds=v=>[v.id,v.engine.id,...v.parts.map(p=>p.id),...v.engine.parts.map(p=>p.id)];
+export class VehicleFleet{
+ constructor(saved=[]){if(!Array.isArray(saved)||saved.length>VEHICLE_BAYS.length)fail("車両台帳不正");this.vehicles=saved.map(decode);const ids=this.vehicles.flatMap(componentIds);if(new Set(ids).size!==ids.length||new Set(this.vehicles.map(v=>v.bay)).size!==this.vehicles.length)fail("車両の個体または駐車枠が重複");this.drive=null;this.activeId=null;}
+ snapshot(){return this.vehicles.map(encode);}
+ get(id){return this.vehicles.find(v=>v.id===id);}
+ build(floor,roles,values){if(this.drive)fail("走行中は製造不可");const bay=VEHICLE_BAYS.findIndex((_,i)=>!this.vehicles.some(v=>v.bay===i));if(bay<0)fail("駐車枠が満車です");const g=floor.group(roles.frame[0]);roles={...roles,frame:g.map(p=>p.id)};const ids=roleIds(roles),parts=ids.map(id=>floor.get(id));if(parts.some(p=>!p)||ids.some(id=>!roles.frame.includes(id)&&floor.group(id).length!==1))fail("付属部品は未締結の単品を指定");const e=floor.engine,def=vehicleDefinition(parts,roles,e,values),v={id:newWorkpieceId(),bay,roles:copy(roles),values:copy(values),parts,bolts:floor.bolts.filter(b=>ids.includes(b.a)&&ids.includes(b.b)),engine:e,...def};this.vehicles.push(v);floor.parts=floor.parts.filter(p=>!ids.includes(p.id));floor.bolts=floor.bolts.filter(b=>!ids.includes(b.a)&&!ids.includes(b.b));floor.engine=null;return v.id;}
+ dismantle(floor,id){const v=this.get(id);if(this.drive||!v||floor.engine)fail("停止中かつ床上エンジンが空の状態で分解");const snap=floor.snapshot(),data=encode(v);const restored=new FloorFabrication({...snap,parts:[...snap.parts,...data.parts],bolts:[...snap.bolts,...data.bolts],engine:data.engine});floor.parts=restored.parts;floor.bolts=restored.bolts;floor.engine=restored.engine;this.vehicles=this.vehicles.filter(q=>q!==v);}
+ mount(id,interior){const v=this.get(id);if(this.drive||!v||Math.hypot(interior.x-VEHICLE_BAYS[v.bay].x,interior.z-VEHICLE_BAYS[v.bay].z)>2.5)return false;this.activeId=id;this.drive={...VEHICLE_BAYS[v.bay],speed:0,rpm:0,wheelAngle:0,steer:0,engine:false,spec:v.spec};return true;}
+ park(){const v=this.get(this.activeId),p=this.drive;if(!v||!p||Math.abs(p.speed)>.1||Math.hypot(p.x-VEHICLE_BAYS[v.bay].x,p.z-VEHICLE_BAYS[v.bay].z)>.65)return false;this.abort();return true;}
+ abort(){this.drive=null;this.activeId=null;}
+ obstacles(exclude=this.activeId){return this.vehicles.filter(v=>v.id!==exclude).map(v=>({...VEHICLE_BAYS[v.bay],spec:v.spec}));}
+ tick(input,dt,world,obstacles=[]){if(!this.drive)return;const p=this.drive,q=stepDrive(p,input,dt,world);this.drive=collides(q,[...this.obstacles(),...obstacles])?{...p,speed:0,rpm:q.rpm,steer:q.steer}:q;}
+ visualParts(){return this.vehicles.flatMap(v=>vehicleVisual(v,v.id===this.activeId&&this.drive?this.drive:VEHICLE_BAYS[v.bay]));}
+}
+function rect(p){const pts=footprint(p);return [Math.min(...pts.map(q=>q[0])),Math.max(...pts.map(q=>q[0])),Math.min(...pts.map(q=>q[1])),Math.max(...pts.map(q=>q[1]))];}
+export function collides(p,obstacles){const a=rect(p);return obstacles.some(q=>{const b=rect(q);return a[0]<b[1]&&b[0]<a[1]&&a[2]<b[3]&&b[2]<a[3];});}
+export function workshopObstacles(model){const p=model.drive??(model.position==="service"?SERVICE_BAY:PARKING);return [{...p,yaw:p.yaw??0,spec:driveSpec(model.spec)},...model.floor.visualParts().map(q=>({x:q.x,z:q.z,yaw:q.yaw??0,spec:{halfWidth:q.w/2,halfLength:q.d/2}}))];}
+export function vehicleVisual(v,p){const {roles:r,values:val,spec:s}=v,[a,b,c,d,e,f]=v.frameBounds,cx=(a+b)/2,cz=(e+f)/2,rad=s.wheelRadius,baseY=rad+.07,co=Math.cos(p.yaw),si=Math.sin(p.yaw),get=id=>v.parts.find(q=>q.id===id);
+ const pose=(q,x,y,z,yaw=0,extra={})=>({...q,x:p.x+co*x+si*z,y:(p.y??0)+y,z:p.z-si*x+co*z,yaw:p.yaw+yaw,color:[.65,.72,.77],...extra});
+ const out=r.frame.map(id=>{const q=get(id);return pose(q,q.x-cx,baseY+q.y-c,q.z-cz,q.yaw,{color:[.82,.48,.20]});});
+ for(let i=0;i<r.axles.length;i++){const q=get(r.axles[i]),z=val.axleZ[i];out.push(pose(q,-q.h/2,rad,z,0,{axis:"x",wheelAngle:i===val.driveAxle?p.wheelAngle??0:0}));const wheelIds=v.n===2?[r.wheels[i]]:r.wheels.slice(i*2,i*2+2);
+ for(const [j,id] of wheelIds.entries()){const t=get(id),x=v.n===2?0:(j===0?-v.track/2:v.track/2);out.push(pose(t,x-t.h/2,rad,z,0,{axis:"x",wheelAngle:p.wheelAngle??0,steer:i===0?p.steer??0:0,color:[.10,.12,.14]}));}}
+ const anchor=pose({},0,baseY+d-c,val.engineZ);out.push(...engineVisual(v.engine,anchor,(p.wheelAngle??0)*s.ratio));
+ for(const [k,x,y,z] of [["drive",-.18,baseY,val.axleZ[val.driveAxle]],["seat",0,baseY+d-c+.18,0],["steering",0,baseY+d-c+.38,val.axleZ[0]*.7],["brake",-.17,baseY+d-c+.38,val.axleZ[0]*.7],["throttle",.17,baseY+d-c+.38,val.axleZ[0]*.7]])out.push(pose(get(r[k]),x,y,z));
+ return out;
+}
+export function transactFleet(model,ledger,action){if(!ledger||model.floorError||model.fleetError||model.drive||model.fleet.drive)return {ok:false,message:"製造不可：走行・台帳状態を確認"};const f=model.floor.snapshot(),v=model.fleet.snapshot();try{action(model.fleet,model.floor);ledger.save(model.snapshot());}catch(e){model.floor=new FloorFabrication(f);model.fleet=new VehicleFleet(v);return {ok:false,message:e.message};}ledger.refresh?.();return {ok:true,message:"車両台帳を保存しました"};}
