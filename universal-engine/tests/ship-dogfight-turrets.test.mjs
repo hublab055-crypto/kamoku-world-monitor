@@ -1,9 +1,10 @@
-import {SHIP_STERN} from "../planet-explorer/ship-hangar-layout.mjs";
+import {SHIP_STERN,SHIP_ROOF_Y} from "../planet-explorer/ship-hangar-layout.mjs";
+import {spacecraftGroundGeometry} from '../planet-explorer/spacecraft-ground-geometry.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ShipJourney} from '../planet-explorer/ship-journey.mjs';
 import {SpaceCombat,shipEncounterPosition,shipContactPosition,shipPointToEncounter,encounterPointToShip} from '../planet-explorer/space-combat.mjs';
-import {normalizeTurrets,aimTurret} from '../planet-explorer/ship-turrets.mjs';
+import {normalizeTurrets,aimTurret,TURRET_BASE_RADIUS_Y,TURRET_MOUNT_Y} from '../planet-explorer/ship-turrets.mjs';
 const journey=(data={})=>new ShipJourney({originId:'terra',destinationId:'cinder',status:'cruise',seated:true,autopilot:false,throttle:0,...data});
 const projection=id=>({id,u:.5,v:.5,onScreen:true});
 
@@ -54,7 +55,7 @@ test('hardpoint preferences are bounded and survive journey saves',()=>{
  const v=journey();v.turrets[0].x=-2.5;v.autoFire=true;
  const restored=ShipJourney.fromSnapshot(v.snapshot());
  assert.equal(restored.turrets[0].x,-2.5);assert.equal(restored.autoFire,true);
- assert.equal(normalizeTurrets([{x:Infinity,y:100,z:-100}])[0].y,5.6);
+ assert.equal(normalizeTurrets([{x:Infinity,y:100,z:-100}])[0].y,TURRET_MOUNT_Y);
  assert.equal(normalizeTurrets([{x:Infinity,y:100,z:-100}])[0].z,-8);
 });
 test('manual approach enters atmosphere and reaches ground with the pilot still aboard',()=>{
@@ -103,6 +104,30 @@ test('atmospheric pilot can cruise, turn, climb and save before choosing VTOL',(
 });
 test('every configured hardpoint stays on the hull roof',()=>{
  for(const m of normalizeTurrets([{x:100,y:100,z:100},{x:-100,y:-100,z:-100}])){
-  assert.ok(Math.abs(m.x)<=2.8);assert.equal(m.y,5.6);assert.ok(m.z>=-8&&m.z<=9);
+  assert.ok(Math.abs(m.x)<=2.8);assert.equal(m.y,TURRET_MOUNT_Y);assert.ok(m.z>=-8&&m.z<=9);
  }
 });
+
+ test('two-deck roof supports all hardpoints and migrates old Y coordinates',()=>{
+  const v=journey({turrets:[{x:-2.5,y:5.6,z:-3,enabled:false},{x:2.4,y:5.6,z:-2},{x:0,y:5.6,z:5}]});
+  const restored=ShipJourney.fromSnapshot(v.snapshot());
+  const c=new SpaceCombat();
+  for(const m of [...v.turrets,...restored.turrets,...c.turrets]){
+   assert.equal(m.y-TURRET_BASE_RADIUS_Y,SHIP_ROOF_Y);
+   assert.ok(m.y-TURRET_BASE_RADIUS_Y>5.6);
+  }
+  assert.equal(restored.turrets[0].enabled,false);
+  assert.equal(restored.turrets[0].x,-2.5);
+  for(const open of [false,true])for(const gear of [false,true]){
+   const g=spacecraftGroundGeometry(open,gear);
+   const roofVertices=[];
+   for(let i=0;i<g.positions.length;i+=3)if(Math.abs(g.positions[i+1]-SHIP_ROOF_Y)<1e-8)roofVertices.push(g.positions.slice(i,i+3));
+   assert.ok(roofVertices.length>=4,'main hull mesh uses shared roof height');
+   for(const m of restored.turrets){
+    assert.ok(Math.min(...roofVertices.map(p=>p[0]))<=m.x-1.1);
+    assert.ok(Math.max(...roofVertices.map(p=>p[0]))>=m.x+1.1);
+    assert.ok(Math.min(...roofVertices.map(p=>p[2]))<=m.z-1.1);
+    assert.ok(Math.max(...roofVertices.map(p=>p[2]))>=m.z+1.1);
+   }
+  }
+ });
