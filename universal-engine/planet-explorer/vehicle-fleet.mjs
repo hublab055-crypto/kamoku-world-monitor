@@ -42,7 +42,7 @@ export class VehicleFleet{
 }
 function rect(p){const pts=footprint(p);return [Math.min(...pts.map(q=>q[0])),Math.max(...pts.map(q=>q[0])),Math.min(...pts.map(q=>q[1])),Math.max(...pts.map(q=>q[1]))];}
 export function collides(p,obstacles){const a=rect(p);return obstacles.some(q=>{const b=rect(q);return a[0]<b[1]&&b[0]<a[1]&&a[2]<b[3]&&b[2]<a[3];});}
-export function workshopObstacles(model){const p=model.drive??(model.position==="service"?SERVICE_BAY:PARKING);return [{...p,yaw:p.yaw??0,spec:driveSpec(model.spec)},...model.floor.visualParts().map(q=>({x:q.x,z:q.z,yaw:q.yaw??0,spec:{halfWidth:q.w/2,halfLength:q.d/2}}))];}
+export function workshopObstacles(model){const p=model.drive??model.parkedLocation??(model.position==="service"?SERVICE_BAY:PARKING);return [{...p,yaw:p.yaw??0,spec:driveSpec(model.spec)},...model.floor.visualParts().map(q=>({x:q.x,z:q.z,yaw:q.yaw??0,spec:{halfWidth:q.w/2,halfLength:q.d/2}}))];}
 export function vehicleVisual(v,p){const {roles:r,values:val,spec:s}=v,[a,b,c,d,e,f]=v.frameBounds,cx=(a+b)/2,cz=(e+f)/2,rad=s.wheelRadius,baseY=rad+.07,co=Math.cos(p.yaw),si=Math.sin(p.yaw),get=id=>v.parts.find(q=>q.id===id);
  const pose=(q,x,y,z,yaw=0,extra={})=>({...q,x:p.x+co*x+si*z,y:(p.y??0)+y,z:p.z-si*x+co*z,yaw:p.yaw+yaw,color:[.65,.72,.77],...extra});
  const out=r.frame.map(id=>{const q=get(id);return pose(q,q.x-cx,baseY+q.y-c,q.z-cz,q.yaw,{color:[.82,.48,.20]});});
