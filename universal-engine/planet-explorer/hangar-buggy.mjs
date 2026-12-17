@@ -102,7 +102,7 @@ export class HangarBuggy{
  tick(input,dt,world){if(this.drive){const p=this.drive,q=stepDrive(p,input,dt,world);this.drive=collides(q,this.fleet.obstacles(null))?{...p,speed:0,rpm:q.rpm,steer:q.steer}:q;}}
  visualParts(){
   const pos=this.drive??(this.position==="service"?SERVICE_BAY:PARKING);
-  const visual=BUGGY_PARTS.map(original=>{const p={...original,...(original.id==="mountPlate"&&this.plateMesh?this.plateMesh:this.drivePartMeshes[original.id]??{})},r=this.spec.wheelDiameter/2,dy=r-.32;if(p.id.startsWith("wheel")){p.w=p.d=2*r;p.x=(p.id[4]==="0"?-1:1)*this.spec.track/2;}else if(p.id.endsWith("Axle")){p.x=-this.spec.track/2;p.h=this.spec.track;}if(p.id==="driveSprocket"&&!p.cadMesh)p.w=p.d=.060*this.spec.driveTeeth/15;if(p.id==="drivenSprocket"&&!p.cadMesh)p.w=p.d=Math.min(.12,.115*this.spec.drivenTeeth/45);p.y+=dy;const details=buggyDetails(p);if(details)p.details=details;
+  const visual=BUGGY_PARTS.map(original=>{const p={...original,...(original.id==="mountPlate"&&this.plateMesh?this.plateMesh:this.drivePartMeshes[original.id]??{})},r=this.spec.wheelDiameter/2,dy=r-.32;if(p.id.startsWith("wheel")){p.w=p.d=2*r;p.x=(p.id[5]==="0"?-1:1)*this.spec.track/2;}else if(p.id.endsWith("Axle")){p.x=-this.spec.track/2;p.h=this.spec.track;}if(p.id==="driveSprocket"&&!p.cadMesh)p.w=p.d=.060*this.spec.driveTeeth/15;if(p.id==="drivenSprocket"&&!p.cadMesh)p.w=p.d=Math.min(.12,.115*this.spec.drivenTeeth/45);p.y+=dy;const details=buggyDetails(p);if(details)p.details=details;
    const s=this.parts[p.id],i=ids.indexOf(p.id);
    // Detached parts are laid on the adjacent floor, never duplicated.
    if(s?.detached)return {...p,x:-5.85+(i%2)*.90,y:p.cadAxis==="x"?0:p.axis==="x"?p.w/2:0,z:-3.65+Math.floor(i/2)*.82,detached:true};
