@@ -272,7 +272,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
   translationButton.textContent=translationMode?"操舵に戻す":"平行移動";
   translationButton.setAttribute("aria-pressed",String(Boolean(translationMode)));
   touchPad.querySelector(".flight-touch-caption").textContent=piloting?
-   (translationMode?"↔ 横移動 / ↑上昇 ↓下降":"↔ 旋回 / ↑機首上げ ↓機首下げ"):(v?.interior?.buggyMounted?"↔ ステアリング":"船内歩行");
+   (translationMode?"↔ 横移動 / ↑上昇 ↓下降":"↔ 旋回 / ↑機首上げ ↓機首下げ"):(v?.interior?.buggyQuickDrive?"↔ ステアリング":"船内歩行");
   touchPad.style.left=piloting?"calc(125px + env(safe-area-inset-left,0px))":"";
   touchPad.style.transform="";
  }
