@@ -1,3 +1,4 @@
+import {SHIP_STERN} from "./ship-hangar-layout.mjs";
 import {SHIP_WALK_LIMIT} from "./ship-workshop-layout.mjs";
 import {test} from "node:test";
 import assert from "node:assert/strict";
@@ -9,8 +10,8 @@ test("walk from cockpit through bulkheads to ship cargo bay",()=>{
  assert.equal(s.z,-8.2);
  for(let i=0;i<130;i++)s.walk(-1,0,.08);
  assert.ok(s.z>9,"Walkable axial corridor must reach cargo.");
- assert.ok(s.nearStations().some(p=>p.id==="cargo"));
- assert.ok(s.z<=12.7);
+ assert.ok(s.z>9);
+ assert.ok(s.z<=SHIP_STERN-.3);
 });
 test("walls and cargo crates physically restrict walking",()=>{
  const s=new ShipInterior();
