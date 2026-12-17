@@ -38,5 +38,5 @@ export function installFloorFabrication(panel,model,ledger,enabled,log){
   else{const d=num("step")/1000;if(!Number.isFinite(d)||d<=0||d>1)throw Error("移動量1〜1000mm");const sign=a.endsWith("-")?-1:1;f.move(id,a[0]==="x"?sign*d:0,a[0]==="y"?sign*d:0,a[0]==="z"?sign*d:0,a.startsWith("rot")?sign*Math.PI/2:0);}
  });log(r.message);refresh();});
  q("part").addEventListener("change",refresh);q("base").addEventListener("change",refresh);q("phase").addEventListener("input",()=>{if(enabled()&&!model.drive&&model.floor.engine?.location==="floor")model.floor.phase=num("phase")*Math.PI/180;});
- panel.append(section);refresh();return {update(){section.hidden=!!model.drive;if(section.hidden)section.open=false;if(section.open)refresh();}};
+ panel.append(section);refresh();return {update(){section.hidden=!!model.drive||!!model.fleet?.drive;if(section.hidden)section.open=false;if(section.open)refresh();}};
 }

@@ -1,3 +1,5 @@
+import {VehicleFleet,collides} from "./vehicle-fleet.mjs";
+import {installVehicleFleet} from "./vehicle-fleet-ui.mjs";
 import {FloorFabrication,engineVisual,frameVisual} from "./floor-fabrication.mjs";
 import {installFloorFabrication} from "./floor-fabrication-ui.mjs";
 import {platePreview,exchangeBuggyPlate,DRIVE_PART_SLOTS,drivePartPreview,exchangeBuggyDrivePart} from "./buggy-workpiece.mjs";
@@ -28,6 +30,7 @@ const copy=v=>JSON.parse(JSON.stringify(v));
 export class HangarBuggy{
  constructor(saved={}){
   try{this.floor=new FloorFabrication(saved.floor??{});}catch(e){this.floor=new FloorFabrication();this.floorError=e.message;this.rawFloor=copy(saved.floor);}
+  try{this.fleet=new VehicleFleet(saved.fleet??[]);const owned=new Set([...this.floor.parts,...(this.floor.frame?.parts??[]),...(this.floor.engine?.parts??[])].map(p=>p.id));if(this.fleet.vehicles.some(v=>[...v.parts,...v.engine.parts].some(p=>owned.has(p.id))))throw Error("床上と車両の個体重複");}catch(e){this.fleet=new VehicleFleet();this.fleetError=e.message;this.rawFleet=copy(saved.fleet);}
   this.position=saved.position==="service"?"service":"parking";this.drive=null;this.spec=restoreBuggySpec(saved.spec);this.customPlate=saved.customPlate?.stock?.individualId?copy(saved.customPlate):null;this.plateMesh=null;if(this.customPlate){try{this.plateMesh=platePreview(this.customPlate.stock);}catch{}}
   this.customDriveParts={};this.drivePartMeshes={};for(const slot of Object.keys(DRIVE_PART_SLOTS)){const item=saved.customDriveParts?.[slot];if(item?.stock?.individualId){this.customDriveParts[slot]=copy(item);try{this.drivePartMeshes[slot]=drivePartPreview(slot,item.stock);}catch{}}}
   this.parts=Object.fromEntries(ids.map(id=>{
@@ -35,9 +38,9 @@ export class HangarBuggy{
    return [id,{bolts:count,detached:count===0&&s?.detached===true}];
   }));
  }
- snapshot(){return {version:4,floor:this.floorError?copy(this.rawFloor):this.floor.snapshot(),position:this.position,parts:copy(this.parts),spec:copy(this.spec),customPlate:copy(this.customPlate),customDriveParts:copy(this.customDriveParts)};}
+ snapshot(){return {version:5,fleet:this.fleetError?copy(this.rawFleet):this.fleet.snapshot(),floor:this.floorError?copy(this.rawFloor):this.floor.snapshot(),position:this.position,parts:copy(this.parts),spec:copy(this.spec),customPlate:copy(this.customPlate),customDriveParts:copy(this.customDriveParts)};}
  configure(values){if(this.drive||this.position!=="service")return {ok:false,message:"整備床で変更してください"};try{const next=validateBuggySpec({...this.spec,...values}),slots=changedSlots(this.spec,next);if(this.floor.engine?.location==="mounted"&&["displacement","torque","maxRPM"].some(k=>next[k]!==this.spec[k]))return {ok:false,message:"自作エンジンの仕様は床上で再製造してください"};if(slots.some(id=>!this.parts[id]?.detached))return {ok:false,message:"対象部品をボルト分解してから変更: "+slots.filter(id=>!this.parts[id]?.detached).map(id=>BUGGY_PARTS.find(p=>p.id===id)?.name).join("・")};this.spec=next;return {ok:true};}catch(e){return {ok:false,message:e.message};}}
- get complete(){return !this.floorError&&(!this.customPlate||!!this.plateMesh)&&Object.keys(this.customDriveParts).every(slot=>!!this.drivePartMeshes[slot])&&ids.every(id=>{const p=BUGGY_PARTS.find(p=>p.id===id),s=this.parts[id];return s.bolts===p.boltCount&&!s.detached;});}
+ get complete(){return !this.fleetError&&!this.floorError&&(!this.customPlate||!!this.plateMesh)&&Object.keys(this.customDriveParts).every(slot=>!!this.drivePartMeshes[slot])&&ids.every(id=>{const p=BUGGY_PARTS.find(p=>p.id===id),s=this.parts[id];return s.bolts===p.boltCount&&!s.detached;});}
  moveTo(position){if(this.drive||!["service","parking"].includes(position)||!this.complete)return false;this.position=position;return true;}
  bolt(id,direction){
   if(this.drive||this.position!=="service"||![1,-1].includes(direction)||!this.parts[id])return false;
@@ -46,9 +49,9 @@ export class HangarBuggy{
  }
  detach(id){const s=this.parts[id];if(this.drive||this.position!=="service"||!s||s.bolts!==0||s.detached)return false;s.detached=true;return true;}
  fit(id){const s=this.parts[id];if(this.drive||this.position!=="service"||!s?.detached)return false;s.detached=false;return true;}
- mount(){if(this.drive||!this.complete||this.position!=="parking")return false;this.drive=drivePose(this.position,this.spec);return true;}
+ mount(){if(this.fleet.drive||this.drive||!this.complete||this.position!=="parking")return false;this.drive=drivePose(this.position,this.spec);return true;}
  park(){if(!this.drive||Math.abs(this.drive.speed)>.1||Math.hypot(this.drive.x-PARKING.x,this.drive.z-PARKING.z)>.85)return false;this.drive=null;return true;}
- tick(input,dt,world){if(this.drive)this.drive=stepDrive(this.drive,input,dt,world);}
+ tick(input,dt,world){if(this.drive){const p=this.drive,q=stepDrive(p,input,dt,world);this.drive=collides(q,this.fleet.obstacles(null))?{...p,speed:0,rpm:q.rpm,steer:q.steer}:q;}}
  visualParts(){
   const pos=this.drive??(this.position==="service"?SERVICE_BAY:PARKING);
   const visual=BUGGY_PARTS.map(original=>{const p={...original,...(original.id==="mountPlate"&&this.plateMesh?this.plateMesh:this.drivePartMeshes[original.id]??{})},r=this.spec.wheelDiameter/2,dy=r-.32;if(p.id.startsWith("wheel")){p.w=p.d=2*r;p.x=(p.id[4]==="0"?-1:1)*this.spec.track/2-.15;}else if(p.id.endsWith("Axle")){p.x=-this.spec.track/2;p.h=this.spec.track;}if(p.id==="driveSprocket"&&!p.cadMesh)p.w=p.d=.060*this.spec.driveTeeth/15;if(p.id==="drivenSprocket"&&!p.cadMesh)p.w=p.d=Math.min(.12,.115*this.spec.drivenTeeth/45);p.y+=dy;
@@ -59,7 +62,7 @@ export class HangarBuggy{
   });
   const engine=this.floor.engine,anchor=visual.find(p=>p.id==="engine");if(engine?.location==="mounted"&&anchor){const phase=anchor.detached?0:(this.drive?.wheelAngle??0)*driveSpec(this.spec).ratio;visual.splice(visual.indexOf(anchor),1,...engineVisual(engine,anchor,phase));}
   const frame=visual.find(p=>p.id==="frame");if(this.floor.frame&&frame)visual.splice(visual.indexOf(frame),1,...frameVisual(this.floor.frame,frame));
-  return [...visual,...this.floor.visualParts()];
+  return [...visual,...this.floor.visualParts(),...this.fleet.visualParts()];
  }
 }
 export function restoreHangarBuggy(storage){
@@ -77,8 +80,8 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  const refresh=()=>{refreshPlate();refreshDrive();const s=model.parts[select.value],p=BUGGY_PARTS.find(p=>p.id===select.value);output.textContent=(model.position==="service"?"整備床":"駐車位置")+"｜"+(s.detached?"取外し済":s.bolts+"/"+p.boltCount+" 本締結")+"｜"+(model.complete?"組立完了":"整備中");};
  const controls=panel.querySelector("[data-drive]"),throttle=panel.querySelector("[data-throttle]"),brake=panel.querySelector("[data-brake]"),steer=panel.querySelector("[data-steer]"),reverse=panel.querySelector("[data-reverse]"),readout=panel.querySelector("[data-drive-status]");
  const stop=()=>{throttle.value=0;brake.value=1;steer.value=0;};
- const enabled=()=>{const v=getVoyage(),i=v?.interior;return !!v?.active&&!v.seated&&i?.deck==="lower"&&(model.drive||i.x<-.7&&i.z>-5&&i.z<10);};
- const floorUI=installFloorFabrication(panel,model,ledger,enabled,log);
+ const enabled=()=>{const v=getVoyage(),i=v?.interior;return !!v?.active&&!v.seated&&i?.deck==="lower"&&!model.fleet.drive&&(model.drive||i.x<-.7&&i.z>-5&&i.z<12.8);};
+ const floorUI=installFloorFabrication(panel,model,ledger,enabled,log),fleetUI=installVehicleFleet(panel,model,ledger,getVoyage,getGround,log);
  panel.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!enabled())return;const v=getVoyage(),i=v.interior;
  if(b.hasAttribute("data-mount")){if(!v.isGrounded?.()||Math.hypot(i.x-PARKING.x,i.z-PARKING.z)>2.8||!model.mount()){log("着陸中に完成車両へ近づいてください");return;}stop();i.buggyMounted=true;controls.hidden=false;return;}
  if(model.drive){
@@ -96,7 +99,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  panel.addEventListener("keydown",e=>e.stopPropagation());select.addEventListener("change",refresh);container.append(panel);refresh();
  return {model,update(dt=0){
  const v=getVoyage(),i=v?.interior;
- floorUI.update();panel.hidden=!enabled();if(panel.hidden)panel.open=false;else if(panel.open){refreshPlate();refreshDrive();}
+ fleetUI.update(dt);floorUI.update();panel.hidden=!enabled()&&!model.fleet.drive;if(panel.hidden)panel.open=false;else if(panel.open){refreshPlate();refreshDrive();}
  if(!model.drive)return;
  if(!v?.active||!i||!v.isGrounded?.()){model.drive=null;if(i){i.buggyMounted=false;delete i.buggyEyeY;}controls.hidden=true;stop();return;}
  if(!panel.open)stop();
