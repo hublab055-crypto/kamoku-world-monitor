@@ -1,3 +1,4 @@
+import {TURRET_BASE_RADIUS_Y} from "./ship-turrets.mjs?v=20261218-roof-hardpoints";
 import {UPPER_Y,deckHeight,lowerDeck} from "./ship-hangar-layout.mjs";
 import {partQuat,quaternionMatrix} from "./assembly-pose.mjs";
 import {WORKPIECE_SHELF,shelfSlot,chainTravel,GRIPPER} from "./workshop-cell.mjs";
@@ -67,7 +68,7 @@ import {custodyFacilityGeometry,custodyFacilityDoorGeometry,custodyAtriumGuardra
 import {railwayJourneyPose,railwayTrackSamples,railwayStationCoordinates} from "./railway-world.mjs?v=0.8x-rail-safety";
 import {trackGeometry,trackFenceGeometry,trackCrossingGeometry,wheelSpokesGeometry,connectingRodGeometry,steamPuffGeometry,locomotiveMotion} from "./railway-animated-geometry.mjs?v=0.8z-crossing";
 import {guardGeometry,guardPostGeometry} from "./guard-geometry.mjs?v=0.9e-guard";
-import {spacecraftGroundGeometry,spacecraftCockpitCrewWindowGeometry} from "./spacecraft-ground-geometry.mjs?v=20261217-long-hangar";
+import {spacecraftGroundGeometry,spacecraftCockpitCrewWindowGeometry} from "./spacecraft-ground-geometry.mjs?v=20261218-roof-hardpoints";
 import {COCKPIT_SWITCHES,COCKPIT_LEVER} from "./ship-control-hit.mjs?v=20261109-pilot-access";
 import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT_X,XR_HOLO_READOUT_Y,xrHologramReadouts} from "./ship-hologram-vr.mjs?v=20261118-clear-view";
 import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20261128-vr-flight-controls";
@@ -76,7 +77,7 @@ import {starshipDescentHeight} from "./surface-starship-landing.mjs?v=2";
 import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261217-long-hangar";
 import {shipCameraPose} from "./ship-view-controls.mjs?v=20261216-drive";
 import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261112-warp";
-import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261117-mining";
+import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261218-roof-hardpoints";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {CAPTURE_DURATION_SECONDS,capturePose,captureStars,captureStarGeometry} from "./custody-effects.mjs?v=0.9i-capture";
 import {GUARD_POSTS} from "./law-system.mjs?v=0.9e-guard";
@@ -2427,12 +2428,13 @@ export class ExplorerRenderer{
    }
    if(this.shipCombat){
     // Independent hardpoint bases and barrels share the same aim as fire control.
+    const mountVP=chase?multiply4(vp,rotZ((v.status==="atmosphere"?(v.rollDeg||0):0)*DEG)):vp;
     for(const mount of this.shipCombat.turrets.filter(m=>m.enabled)){
-     const base=multiply4(translate(mount.x,mount.y,mount.z),scale3(1.1,.5,1.1));
-     this.drawMesh(this.shipPlanetSphere,multiply4(vp,base),[.8,.9,1],1,.9,[.4,.55,.65]);
+     const base=multiply4(translate(mount.x,mount.y,mount.z),scale3(1.1,TURRET_BASE_RADIUS_Y,1.1));
+     this.drawMesh(this.shipPlanetSphere,multiply4(mountVP,base),[.8,.9,1],1,.9,[.4,.55,.65]);
      const aim=multiply4(translate(mount.x,mount.y,mount.z),multiply4(rotateY(mount.yaw||0),rotX(mount.pitch||0)));
      const barrel=multiply4(aim,multiply4(translate(0,0,-1.8),scale3(.35,.35,2.2)));
-     this.drawMesh(this.shipPlanetSphere,multiply4(vp,barrel),[.8,.9,1],1,.9,mount.aligned?[.3,.9,1]:[.7,.7,.75]);
+     this.drawMesh(this.shipPlanetSphere,multiply4(mountVP,barrel),[.8,.9,1],1,.9,mount.aligned?[.3,.9,1]:[.7,.7,.75]);
     }
     for(const contact of combatEligible(v)?this.shipCombat.allContacts:[]){
      const pos=shipContactPosition(contact,v);
