@@ -19,7 +19,7 @@ export const BUGGY_PARTS=Object.freeze([
  part("chain","チェーン駆動","cube",-.30,.41,.46,.065,.16,.72,2,black),
  part("frontAxle","前車軸","cylinder",-.70,.32,-.76,.095,1.40,.095,4,steel,"x"),
  part("rearAxle","後車軸","cylinder",-.70,.32,.76,.095,1.40,.095,4,steel,"x"),
- ...[-1,1].flatMap((s,i)=>[-.76,.76].map((z,j)=>part("wheel"+i+j,["左","右"][i]+["前","後"][j]+"車輪","cylinder",s*.70-.15,.32,z,.64,.30,.64,4,black,"x"))),
+ ...[-1,1].flatMap((s,i)=>[-.76,.76].map((z,j)=>part("wheel"+i+j,["左","右"][i]+["前","後"][j]+"車輪","cylinder",s*.70,.32,z,.64,.30,.64,4,black,"x"))),
  part("steering","ハンドル／ステアリング","cube",0,1.07,-.53,.85,.085,.12,2,steel),
  part("column","ステアリングコラム","cube",0,.52,-.53,.09,.55,.09,2,steel),
  part("seat","シート","cube",0,.94,.35,.49,.14,.63,4,black),
@@ -43,8 +43,8 @@ export function buggyDetails(p){
   for(const side of [-1,1]){
    box(side*.28,0,0,.075,.12,1.90,orange);
    box(side*.35,.035,-.06,.20,.035,.58,dark);
-   box(side*.24,.12,.38,.07,.37,.08,steel);
-   box(side*.24,.12,.70,.07,.37,.08,steel);
+   box(side*.24,.12,.38,.07,.46,.08,steel);
+   box(side*.24,.12,.70,.07,.46,.08,steel);
   }
   for(const z of [-.86,0,.86])box(0,0,z,.63,.12,.075,steel);
   box(0,.12,-.22,.48,.055,.55,orange);
