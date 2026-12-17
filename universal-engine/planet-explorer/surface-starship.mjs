@@ -1,3 +1,4 @@
+import {EXIT_RAMP} from "./ship-hangar-layout.mjs";
 /** Single mobile spacecraft: a parked geodetic footprint; only one planet can own it. */
 const finite=n=>Number.isFinite(n);
 const radians=Math.PI/180;
@@ -120,8 +121,8 @@ export class SurfaceStarship{
   const eastM=(this.lon-origin.lon)*radians*radiusM*Math.cos(origin.lat*radians);
   const dx=eastM-x,dz=northM-z;
   // Hatch is aft of the landed fuselage, where the ramp meets the terrain.
-  const hx=eastM+Math.sin(this.yaw)*17.2;
-  const hz=northM+Math.cos(this.yaw)*17.2;
+  const hx=eastM+Math.sin(this.yaw)*(EXIT_RAMP.end-1.5);
+  const hz=northM+Math.cos(this.yaw)*(EXIT_RAMP.end-1.5);
   return {x:eastM,z:northM,hatchX:hx,hatchZ:hz,distanceM:Math.hypot(hx-x,hz-z),hullDistanceM:Math.hypot(dx,dz)};
  }
  snapshot(){return {schemaVersion:2,shipSystems:this.shipSystems,fuel:this.fuel,bodyId:this.bodyId,lat:this.lat,lon:this.lon,yaw:this.yaw,hatchOpen:this.hatchOpen,flight:this.flight,landingProgress:this.landingProgress,padElevationM:this.padElevationM,recallProgress:this.recallProgress,recallFrom:this.recallFrom,recallTo:this.recallTo,recallDuration:this.recallDuration,remotePilotId:this.remotePilotId};}
