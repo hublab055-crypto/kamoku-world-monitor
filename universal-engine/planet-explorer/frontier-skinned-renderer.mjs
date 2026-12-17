@@ -1,3 +1,4 @@
+import {shipSeatOffset} from "./ship-seat-alignment.mjs";
 import {deformAvatarV10Face} from "./avatar-v10-face.mjs?v=1";
 import {deformAvatarReviewFace} from "./avatar-review-face.mjs?v=20261114-original";
 import {reviewShaderParams,reviewHairPreset} from "./avatar-review-adapter.mjs?v=20261114-original";
@@ -290,17 +291,17 @@ export class SkinnedFrontierAsset{
   }
   return this.inspectionMeshes;
  }
- pose(id,dt,{moving=false,motion="idle",talking=false,giving=false,motionProgress=null,variant="overhead",hand="right",time=null,gesture=null,lookAt=null}={}){
+ pose(id,dt,{moving=false,motion="idle",talking=false,giving=false,motionProgress=null,variant="overhead",hand="right",time=null,gesture=null,lookAt=null,shipSeatTop}={}){
   let state=this.instances.get(id);
   if(!state){state={elapsed:0,face:0,kind:"idle",previous:null,fade:0};this.instances.set(id,state);}
-  const kind=giving?"gift":talking?"talk":motion!=="idle"?motion:moving?"walk":"idle";
+  const kind=Number.isFinite(shipSeatTop)?"Seated":giving?"gift":talking?"talk":motion!=="idle"?motion:moving?"walk":"idle";
   if(kind!==state.kind){state.kind=kind;state.elapsed=0;state.fade=.12;}
   const step=Math.min(.12,Math.max(0,dt));state.elapsed+=step;state.face+=step;
   const body=gesture?"idle":kind;
   const options={motionProgress,variant,hand,moving};
   if(lookAt)options.lookAt=lookAt;
   if(gesture)options.gesture=gesture;
-  if(id==="player"||id==="editor"){
+  if(!Number.isFinite(shipSeatTop)&&(id==="player"||id==="editor")){
    const actor=currentXRMotionActorPose(typeof performance!=="undefined"?performance.now():Date.now());
    if(actor)options.motionActor=actor;
   }
@@ -350,6 +351,11 @@ export class SkinnedFrontierAsset{
   const gl=this.gl,rig=this.rig,pose=this.pose(id,dt,opts);
   gl.useProgram(this.program);
   gl.uniformMatrix4fv(this.u.uVP,false,asFloat(vp));
+  if(Number.isFinite(opts.shipSeatTop)){
+   const offset=shipSeatOffset(rig,pose,opts.shipSeatTop),t=matIdentity();
+   t[12]=offset[0];t[13]=offset[1];t[14]=offset[2];
+   avatar=matMultiply(avatar,t);
+  }
   gl.uniformMatrix4fv(this.u.uAvatar,false,asFloat(avatar));
   gl.uniform1f(this.u.uScale,rig.scale);
   gl.uniform3fv(this.u.uCenter,asFloat(rig.center));
