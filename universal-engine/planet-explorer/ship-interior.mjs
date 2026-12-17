@@ -1,6 +1,6 @@
 import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,SERVICE_BAY,PARKING,SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs";
 import {SHIP_WIDTH,SHIP_WALK_LIMIT,LIVING_FURNITURE,footprint} from "./ship-workshop-layout.mjs";
-import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20261117-family-gestures";
+import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20261218-seat-alignment";
 import {ShipCrewSocial} from "./ship-crew-social.mjs?v=20261117-oasis-consent";
 import {ShipCrewAutonomy} from "./ship-crew-autonomy.mjs?v=20261117-crew-life";
 
@@ -158,7 +158,7 @@ export class ShipInterior{
    if(crossing!==undefined)target={x:0,z:crossing+(member.z<crossing?1:-1)};
    const distance=Math.hypot(target.x-member.x,target.z-member.z);
    if(distance<.35){
-    if(member.returning){member.returning=false;member.seated=true;member.yaw=home.yaw;}
+    if(member.returning){member.x=home.x;member.z=home.z;member.returning=false;member.seated=true;member.yaw=home.yaw;}
     continue;
    }
    const step=Math.min(distance,Math.min(.16,dt)*1.9);
