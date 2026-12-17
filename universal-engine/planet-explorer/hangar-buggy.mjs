@@ -162,9 +162,9 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  }
  const halt=()=>{stop();safetyBrake=true;};window.addEventListener("blur",halt);document.addEventListener("visibilitychange",()=>{if(document.hidden)halt();});
  const save=()=>{if(ledger)ledger.save(model.snapshot());else storage.setItem("ue-hangar-buggy-v1",JSON.stringify(model.snapshot()));};
- const closeDrive=i=>{halt();i.buggyMounted=false;delete i.buggyEyeY;controls.hidden=true;panel.open=false;refresh();};
+ const closeDrive=i=>{halt();i.buggyMounted=false;delete i.buggyQuickDrive;delete i.buggyEyeY;controls.hidden=true;panel.open=false;refresh();};
  const nearBuggy=i=>!!i&&Math.hypot(i.x-model.parkedLocation.x,i.z-model.parkedLocation.z)<=2.8;
- function mountQuick(){const v=getVoyage(),i=v?.interior;if(!enabled()||!v.isGrounded?.()||!nearBuggy(i)||!model.mount()){log("着陸中に完成車両へ近づいてください");return;}halt();model.drive.engine=true;i.buggyMounted=true;i.x=model.drive.x;i.z=model.drive.z;i.yaw=model.drive.yaw;i.pitch=0;i.buggyEyeY=model.drive.y+1.35;panel.open=false;controls.hidden=true;}
+ function mountQuick(){const v=getVoyage(),i=v?.interior;if(!enabled()||!v.isGrounded?.()||!nearBuggy(i)||!model.mount()){log("着陸中に完成車両へ近づいてください");return;}halt();model.drive.engine=true;reverse.checked=false;i.buggyMounted=true;i.buggyQuickDrive=true;i.x=model.drive.x;i.z=model.drive.z;i.yaw=model.drive.yaw;i.pitch=0;i.buggyEyeY=model.drive.y+1.35;panel.open=false;controls.hidden=true;}
  function exitQuick(){const v=getVoyage(),i=v?.interior,p=model.drive;if(!i||!p)return;if(Math.abs(p.speed)>.1){log("ブレーキで停止してから降りてください");return;}const previous=model.parkedPose,spot=model.dismount((x,z)=>i.canOccupy(x,z,{deck:"lower"}));if(!spot){log("船内の平坦で降車できる場所に停車してください");return;}try{save();}catch{model.parkedPose=previous;model.drive=p;log("車両の保存に失敗しました");return;}i.x=spot.x;i.z=spot.z;closeDrive(i);}
  quick("mount").onclick=mountQuick;quick("service").onclick=()=>{if(!enabled()||model.drive||!nearBuggy(getVoyage()?.interior))return;panel.hidden=false;panel.open=!panel.open;};
  quick("engine").onclick=()=>{if(model.drive){model.drive.engine=!model.drive.engine;halt();}};
@@ -195,13 +195,13 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  const driving=!!model.drive,near=enabled()&&nearBuggy(i);
  hud.hidden=!driving&&!near;quick("approach").hidden=driving;quick("driving").hidden=!driving;quick("mount").disabled=!model.complete||model.position!=="parking"||!v?.isGrounded?.();
  if(!model.drive)return;
- if(!v?.active||!i||!v.isGrounded?.()){model.drive=null;if(i){i.buggyMounted=false;delete i.buggyEyeY;}controls.hidden=true;hud.hidden=true;halt();return;}
+ if(!v?.active||!i||!v.isGrounded?.()){model.drive=null;if(i){i.buggyMounted=false;delete i.buggyQuickDrive;delete i.buggyEyeY;}controls.hidden=true;hud.hidden=true;halt();return;}
  const braking=safetyBrake||pedals.brake||document.hidden;
  model.tick({throttle:pedals.accel&&!braking?1:0,brake:braking?1:0,steer:getSteer(),reverse:reverse.checked},dt,{hatch:v.hatchOpen,ground:getGround});
  quick("engine").textContent=model.drive.engine?"エンジン ON":"エンジン OFF";quick("reverse").textContent=reverse.checked?"後退":"前進";
  quick("speed").textContent=(Math.abs(model.drive.speed)*3.6).toFixed(1)+" km/h ｜ "+Math.round(model.drive.rpm)+" rpm";
  quick("exit").disabled=Math.abs(model.drive.speed)>.1;
- const p=model.drive;i.buggyMounted=true;i.deck="lower";i.x=p.x;i.z=p.z;i.yaw=p.yaw;i.buggyEyeY=p.y+1.35;
+ const p=model.drive;i.buggyMounted=true;i.buggyQuickDrive=true;i.deck="lower";i.x=p.x;i.z=p.z;i.yaw=p.yaw;i.buggyEyeY=p.y+1.35;
  readout.textContent=" "+(p.engine?"ON":"OFF")+" ｜"+(Math.abs(p.speed)*3.6).toFixed(1)+" km/h ｜"+Math.round(p.rpm)+" rpm ｜減速比 "+p.spec.ratio.toFixed(2)+":1";
  }};
 }
