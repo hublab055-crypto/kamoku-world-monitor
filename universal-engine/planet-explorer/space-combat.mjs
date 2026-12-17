@@ -1,4 +1,4 @@
-import {normalizeTurrets,aimTurret} from "./ship-turrets.mjs?v=20261108-vtol";
+import {normalizeTurrets,aimTurret} from "./ship-turrets.mjs?v=20261218-roof-hardpoints";
 import {ASTEROID_CONTACTS,SpaceIndustry} from "./space-resource-industry.mjs?v=20261116";
 /** Shipboard targeting core. No DOM/WebXR dependency; one combat session per voyage.
  * Contacts share the integrated voyage route frame; this is a local encounter
