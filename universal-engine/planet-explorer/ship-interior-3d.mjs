@@ -186,7 +186,7 @@ export function createShipGeometry(open=false,standIns=true){
  if(open)slope(-1.23,1.23,EXIT_RAMP.start,EXIT_RAMP.end,0,-2);
  box(a,DECK_RAMP.x,UPPER_Y-.17,(DECK_RAMP.end+SHIP_STERN)/2,2*DECK_RAMP.halfWidth,.36,SHIP_STERN-DECK_RAMP.end,"floor");
  // Lower workshop and large component service area markings.
- for(const b of [SERVICE_BAY,{...PARKING,width:2.4,depth:3.2}]){
+ for(const b of [SERVICE_BAY,{...PARKING,width:2.4,depth:3.2},{x:-4.9,z:15.6,width:2.4,depth:3.2},{x:-2.25,z:15.6,width:2.4,depth:3.2}]){
   for(const side of [-1,1]){
    box(a,b.x+side*b.width/2,.012,b.z,.055,.025,b.depth,"line");
    box(a,b.x,.012,b.z+side*b.depth/2,b.width,.025,.055,"line");
