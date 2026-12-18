@@ -1,6 +1,6 @@
 import {normalizeTurrets,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261218-roof-turrets";
 import {shipTurretGeometry,TURRET_TRUNNION_Y} from "./ship-turret-geometry.mjs?v=20261218-roof-turrets";
-import {UPPER_Y,deckHeight,lowerDeck} from "./ship-hangar-layout.mjs";
+import {UPPER_Y,deckHeight,lowerDeck,BUGGY_TURNTABLE} from "./ship-hangar-layout.mjs?v=20261218-turntable";
 import {partQuat,quaternionMatrix} from "./assembly-pose.mjs";
 import {WORKPIECE_SHELF,shelfSlot,chainTravel,GRIPPER} from "./workshop-cell.mjs";
 import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261208-nc-v2";
@@ -1938,6 +1938,29 @@ export class ExplorerRenderer{
   }
   drawHangarBuggy(vp){
    const buggy=this.hangarBuggy?.();if(!buggy)return;
+   const t=BUGGY_TURNTABLE,light=[.72,.9,1],radius=t.radius;
+   const draw=(shape,root,x,y,z,w,h,d,color,yaw=0)=>{
+    const mesh=this.ownerPrimitiveMeshes[shape];if(!mesh)return;
+    const model=multiply4(root,multiply4(translate(x,y,z),multiply4(rotateY(yaw),scale3(w,h,d))));
+    this.drawMesh(mesh,multiply4(vp,model),light,1,.86,color);
+   };
+   const fixed=translate(t.x,0,t.z),disk=multiply4(fixed,rotateY(buggy.turntableAngle));
+   // Recessed-looking flush annulus, moving steel disk and fixed warning markings.
+   draw("cylinder",fixed,0,.002,0,2*radius,.014,2*radius,[.48,.33,.12]);
+   draw("cylinder",disk,0,.005,0,2*radius-.16,.018,2*radius-.16,[.22,.29,.33]);
+   for(let n=0;n<16;n++){
+    const a=n*Math.PI/8,x=Math.sin(a)*(radius-.045),z=-Math.cos(a)*(radius-.045);
+    draw("cube",fixed,x,.019,z,.12,.008,.065,n%2?[.12,.15,.17]:[.95,.65,.17],a);
+   }
+   for(let n=0;n<8;n++){
+    const a=n*Math.PI/4,x=Math.sin(a)*.98,z=-Math.cos(a)*.98;
+    draw("cube",disk,x,.025,z,.025,.006,1.45,[.37,.49,.54],a);
+   }
+   draw("cube",disk,0,.027,0,.065,.009,1.85,[.46,.78,.82]);
+   // Stationary exit chevron points at the centre of the stern hatch.
+   const exitMark=multiply4(fixed,rotateY(t.yaw));
+   draw("cube",exitMark,0,.017,-radius-.23,.065,.010,.35,[.31,.88,.74]);
+   for(const side of [-1,1])draw("cube",exitMark,side*.13,.017,-radius-.36,.055,.010,.25,[.31,.88,.74],side*.8);
    const parts=buggy.visualParts(),cache=this.buggyCadMeshes??=new Map(),active=new Set(parts.filter(p=>p.cadMesh).map(p=>p.cadMesh));
    for(const [key,mesh] of cache){if(!active.has(key)){mesh?.destroy();cache.delete(key);}}
    const selected=this.hangarBuggyControl?.()?.maintenanceSelection;
