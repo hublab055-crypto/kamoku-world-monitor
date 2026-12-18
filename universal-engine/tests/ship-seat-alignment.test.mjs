@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw,shipSeatOffset} from "./ship-seat-alignment.mjs";
+import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw,shipSeatOffset} from "../planet-explorer/ship-seat-alignment.mjs";
 test("seat top is the actual top of the cushion",()=>{
  assert.equal(cushionTop(CREW_CUSHION),.62);
  assert.equal(cushionTop(PILOT_CUSHION),.66);

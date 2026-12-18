@@ -12,7 +12,7 @@ import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261215-machined-pivots";
 import {screwDepth} from "./workshop-joints.mjs?v=20261205-fasteners";
-import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261215-hangar";
+import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261218-seat-alignment";
 import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261218-seat-alignment";
 import {normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261118-medical";
 import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261218-seat-alignment";
@@ -54,7 +54,7 @@ import {ExpressionController,makeFaceParts,expressionPoseValues} from "./express
 import {rotZ} from "./rig.mjs?v=0.8p-fishing-motion";
 import {CameraController} from "./camera-controller.mjs";
 import {fogForGround,normalizeFogMode,sceneryRadiusForQuality,AdaptiveTerrainLOD} from "./atmosphere-lod.mjs";
-import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20261123-mr-living";
+import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20261218-seat-alignment";
 import {CATALOG} from "./lifestyle.mjs";
 import {enemyMotion,HUMANOID_MONSTERS} from "./enemy-motion.mjs";
 import {furnitureGeometry,campGeometry,flameGeometry,dishGeometry} from "./lifestyle-geometry.mjs";
@@ -1662,11 +1662,11 @@ export class ExplorerRenderer{
     if(screen?.onScreen&&sameRoom)this.shipCrewHitPoints.push({...screen,id:actor.id});
    }
    const y=player?deckHeight(person.deck??"upper",person.z,person.hatchPassable):UPPER_Y;
-   const seated=actor.motion==="Seated";
+   const seated=actor.motion==="Seated"||actor.seated===true;
    const home=!player&&seated?SHIP_CREW.find(item=>item.id===actor.id):null;
-   const yaw=home?crewSeatYaw(home):actor.yaw;
+   const yaw=home?crewSeatYaw(home):player&&seated?Math.PI:actor.yaw;
    const transform=multiply4(translate(home?.x??actor.x,y,home?.z??actor.z),rotateY(yaw));
-   const gesture=actor.time===null||seated?null:actor;
+   const gesture=actor.time===null?null:actor;
    const gaze=!player&&actor.talking?{yaw:0,pitch:.04+.035*Math.sin((person.routine?.clock||0)*2)}:
     !player&&distance<3.4?{
     yaw:Math.max(-.45,Math.min(.45,Math.atan2(person.x-actor.x,person.z-actor.z)-yaw)),

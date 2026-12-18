@@ -114,7 +114,8 @@ export class ShipCrewGreetings {
    yaw:interior.routine?.phase==="talk"&&interior.routine.pair.includes(member.id)?
     face(member,this.crew.find(c=>c.id!==member.id&&interior.routine.pair.includes(c.id))):
     interior.distance(member)<3.4?face(member,interior):member.yaw,
-   motion:member.seated?"Seated":this.formal?.member===member?"salute":member.moving?"walk":"idle",
+   seated:member.seated&&pair?.member!==member,
+   motion:this.formal?.member===member?"salute":member.moving?"walk":member.seated?"Seated":"idle",
    talking:interior.routine?.phase==="talk"&&interior.routine.pair.includes(member.id),
    speaking:interior.routine?.speech?.speakerId===member.id,
    time:this.formal?.member===member?this.formal.time:null

@@ -1,5 +1,5 @@
 /** Shared WebGL2 geometry: the cabin is drawn on the same framebuffer and view matrix as the world. */
-import {ESCAPE_ALTITUDE_M} from "./ship-journey.mjs?v=20261117-crew-life";
+import {ESCAPE_ALTITUDE_M} from "./ship-journey.mjs?v=20261218-seat-alignment";
 import {createShipGeometry} from "./ship-interior-3d.mjs?v=20261218-seat-alignment";
 export function triangleSoupToIndexed(soup){
  if(!soup||soup.length%9!==0)throw Error("Ship mesh data must have position/normal/color stride 9");

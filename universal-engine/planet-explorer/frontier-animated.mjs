@@ -322,7 +322,8 @@ export function applyAvatarDailyRigPose(rig,poses,kind,time,{progress=0,hand="ri
 export function poseFrontierRig(rig,bodyKind,time,faceKind="faceIdle",faceTime=time,opts={}){
  const pose=rig.nodes.map(n=>({translation:[...n.translation],rotation:[...n.rotation],scale:[...n.scale],
   weights:[...(n.weights||[0,0])]}));
- const body=chooseFrontierClip(rig.clips,bodyKind);
+ const seatedClip=opts.shipSeatPose?rig.clips.find(c=>/^(seated|sit)$/i.test(c.name)):null;
+ const body=seatedClip??chooseFrontierClip(rig.clips,bodyKind);
  const face=chooseFrontierClip(rig.clips,faceKind);
  for(const [clip,t,faceOnly] of [[body,time,false],[face,faceTime,true]]){
   if(!clip)continue;
@@ -338,6 +339,7 @@ export function poseFrontierRig(rig,bodyKind,time,faceKind="faceIdle",faceTime=t
  if(Number.isFinite(opts.motionProgress))
   applyWeaponRigPose(rig,pose,bodyKind,opts.motionProgress,opts.variant||"overhead",opts.hand||"right");
  applyAvatarDailyRigPose(rig,pose,bodyKind,time,{progress:opts.motionProgress??0,hand:opts.hand||"right"});
+ if(rig.isV10&&opts.shipSeatPose&&!seatedClip)poseAvatarV10Gesture(rig,pose,{motion:"chair_upright",time});
  if(rig.isV10&&opts.gesture)poseAvatarV10Gesture(rig,pose,opts.gesture);
  if(rig.isV10&&opts.motionActor)poseAvatarV10MotionActor(rig,pose,opts.motionActor);
  // Live neck/head tracking: the officer lowers her gaze when the player
