@@ -1,3 +1,5 @@
+import {normalizeTurrets,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261218-roof-turrets";
+import {shipTurretGeometry,TURRET_TRUNNION_Y} from "./ship-turret-geometry.mjs?v=20261218-roof-turrets";
 import {UPPER_Y,deckHeight,lowerDeck} from "./ship-hangar-layout.mjs";
 import {partQuat,quaternionMatrix} from "./assembly-pose.mjs";
 import {WORKPIECE_SHELF,shelfSlot,chainTravel,GRIPPER} from "./workshop-cell.mjs";
@@ -68,7 +70,7 @@ import {custodyFacilityGeometry,custodyFacilityDoorGeometry,custodyAtriumGuardra
 import {railwayJourneyPose,railwayTrackSamples,railwayStationCoordinates} from "./railway-world.mjs?v=0.8x-rail-safety";
 import {trackGeometry,trackFenceGeometry,trackCrossingGeometry,wheelSpokesGeometry,connectingRodGeometry,steamPuffGeometry,locomotiveMotion} from "./railway-animated-geometry.mjs?v=0.8z-crossing";
 import {guardGeometry,guardPostGeometry} from "./guard-geometry.mjs?v=0.9e-guard";
-import {spacecraftGroundGeometry,spacecraftCockpitCrewWindowGeometry} from "./spacecraft-ground-geometry.mjs?v=20261217-long-hangar";
+import {spacecraftGroundGeometry,spacecraftCockpitCrewWindowGeometry} from "./spacecraft-ground-geometry.mjs?v=20261218-roof-turrets";
 import {COCKPIT_SWITCHES,COCKPIT_LEVER} from "./ship-control-hit.mjs?v=20261109-pilot-access";
 import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT_X,XR_HOLO_READOUT_Y,xrHologramReadouts} from "./ship-hologram-vr.mjs?v=20261118-clear-view";
 import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20261128-vr-flight-controls";
@@ -77,7 +79,7 @@ import {starshipDescentHeight} from "./surface-starship-landing.mjs?v=2";
 import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261218-seat-alignment";
 import {shipCameraPose} from "./ship-view-controls.mjs?v=20261216-drive";
 import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261112-warp";
-import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261117-mining";
+import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261218-roof-turrets";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {CAPTURE_DURATION_SECONDS,capturePose,captureStars,captureStarGeometry} from "./custody-effects.mjs?v=0.9i-capture";
 import {GUARD_POSTS} from "./law-system.mjs?v=0.9e-guard";
@@ -942,6 +944,9 @@ export class ExplorerRenderer{
     new Mesh(gl,sharedShipInteriorGeometry(true))
    ];
    this.shipPlanetSphere=new Mesh(gl,celestialBallGeometry([1,1,1]));
+   this.shipTurretMeshes=Object.fromEntries(["pulse","missile","ciws"].map(kind=>
+    [kind,Object.fromEntries(Object.entries(shipTurretGeometry(kind)).map(([part,g])=>[part,new Mesh(gl,g)]))]));
+   this.defaultGroundTurrets=normalizeTurrets();
    this.shipCrewWindow=new Mesh(gl,spacecraftCockpitCrewWindowGeometry());
    this.shipCrewWindowFrame=new Mesh(gl,spacecraftCockpitCrewWindowGeometry({standIns:false}));
    // Small luminous three-dot radio bubbles stay in the same world-space
@@ -1625,6 +1630,17 @@ export class ExplorerRenderer{
  /** Render the same edited V10 crew models in the exterior cockpit panes.
   * When models cannot load, the external window retains its seated stand-ins.
   */
+ drawShipTurret(vp,mount,light=[.8,.9,1]){
+  if(!mount.enabled)return;
+  const parts=this.shipTurretMeshes[mount.weapon]||this.shipTurretMeshes.pulse;
+  const base=multiply4(vp,translate(mount.x,mount.y,mount.z));
+  const yaw=multiply4(base,rotateY(mount.yaw||0));
+  const pitch=multiply4(yaw,multiply4(translate(0,TURRET_TRUNNION_Y,0),rotX(mount.pitch||0)));
+  this.drawMesh(parts.base,base,light,1,.9);
+  this.drawMesh(parts.housing,yaw,light,1,.9);
+  this.drawMesh(parts.emitter,pitch,light,1,.9);
+  this.drawMesh(parts.indicator,yaw,light,1,mount.aligned?1:.62);
+ }
  drawShipWindowCrew(vp,hull,light,dt){
   const occupants=[["navigator",-1],["companion",1]];
   const ready=occupants.every(([id])=>{
@@ -2447,15 +2463,13 @@ export class ExplorerRenderer{
       Math.min(.52,impact.seconds*1.4),1,[1,.77,.33]);
     }
    }
+   // Match the hull bank; fixed and rotating parts use separate transforms.
+   const mountVP=chase?multiply4(vp,rotZ((v.status==="atmosphere"?(v.rollDeg||0):0)*DEG)):vp;
+   if(chase||this.shipCombat){
+    for(const mount of this.shipCombat?.turrets||v.turrets||this.defaultGroundTurrets)this.drawShipTurret(mountVP,mount);
+    if(!this.shipCombat)this.drawShipTurret(mountVP,CIWS_MOUNT);
+   }
    if(this.shipCombat){
-    // Independent hardpoint bases and barrels share the same aim as fire control.
-    for(const mount of this.shipCombat.turrets.filter(m=>m.enabled)){
-     const base=multiply4(translate(mount.x,mount.y,mount.z),scale3(1.1,.5,1.1));
-     this.drawMesh(this.shipPlanetSphere,multiply4(vp,base),[.8,.9,1],1,.9,[.4,.55,.65]);
-     const aim=multiply4(translate(mount.x,mount.y,mount.z),multiply4(rotateY(mount.yaw||0),rotX(mount.pitch||0)));
-     const barrel=multiply4(aim,multiply4(translate(0,0,-1.8),scale3(.35,.35,2.2)));
-     this.drawMesh(this.shipPlanetSphere,multiply4(vp,barrel),[.8,.9,1],1,.9,mount.aligned?[.3,.9,1]:[.7,.7,.75]);
-    }
     for(const contact of combatEligible(v)?this.shipCombat.allContacts:[]){
      const pos=shipContactPosition(contact,v);
      const category=contact.faction||"hostile";
@@ -2528,10 +2542,9 @@ export class ExplorerRenderer{
     };
     // Roof-mounted close-in defense gun tracks its latest incoming threat.
     const trace=this.shipCombat.defenseTraces.at(-1);
-    const end=trace?defensePoint(trace.end):[0,5.6,-20];
-    const dx=end[0],dy=end[1]-5.6,dz=end[2]+2;
-    const gun=multiply4(translate(0,5.6,-2),multiply4(rotateY(Math.atan2(-dx,-dz)),rotX(Math.atan2(dy,Math.hypot(dx,dz)))));
-    this.drawMesh(this.shipPlanetSphere,multiply4(vp,multiply4(gun,multiply4(translate(0,0,-1.2),scale3(.3,.3,1.8)))),[1,1,1],1,.9,[.55,.65,.7]);
+    const end=trace?defensePoint(trace.end):[CIWS_MOUNT.x,CIWS_MOUNT.y,-20];
+    const dx=end[0]-CIWS_MOUNT.x,dy=end[1]-CIWS_MOUNT.y,dz=end[2]-CIWS_MOUNT.z;
+    this.drawShipTurret(mountVP,{...CIWS_MOUNT,yaw:Math.atan2(-dx,-dz),pitch:Math.atan2(dy,Math.hypot(dx,dz)),aligned:Boolean(trace)});
     for(const burst of this.shipCombat.defenseBursts){
      const age=1-burst.seconds/burst.total;
      defenseDot(defensePoint(burst.position),1+age*6,[1,.55,.15],1-age);
@@ -4018,7 +4031,10 @@ export class ExplorerRenderer{
       }
      }
      this.drawMesh(this.surfaceShipMeshes[starship.hatchOpen?1:0],multiply4(vp,matrix),light,1,.88);
-     this.drawShipWindowCrew(vp,matrix,light,dt);
+     const deckVP=multiply4(vp,matrix);
+    for(const mount of this.shipVoyage?.turrets||this.defaultGroundTurrets)this.drawShipTurret(deckVP,mount,light);
+    this.drawShipTurret(deckVP,CIWS_MOUNT,light);
+    this.drawShipWindowCrew(vp,matrix,light,dt);
     }
    }
    const railStation=this.railway?.station(this.settlementId);
@@ -4267,7 +4283,7 @@ export class ExplorerRenderer{
   return "ground";
  }
  destroy(){
-   for(const m of [this.globe,this.globeIslands,this.cloud,this.orbitDetail,this.patch,this.ownerRoadMesh,this.distantLandscape,this.lakeWater,this.riverWater,this.oceanWave,this.groundClouds,...this.trees,...this.meadow,...this.settlement,...this.settlementDecor,...this.residentMeshes,...this.townRoomMeshes.values(),...this.trainRoomMeshes.values(),this.townIndoorAvatarMesh,this.railwayStationMesh,this.railwayConcourseMesh,this.railwayJailMesh,this.custodyFacilityMesh,this.custodyRailMesh,this.custodyDoorMesh,this.harborMesh,this.passengerSteamerMesh,this.ferryCabinMesh,this.railGuardMesh,...Object.values(this.lawPostMeshes),...Object.values(this.lawGuardMeshes).flatMap(x=>[...x.calm,...x.fighting]),this.railwayTrainMesh,this.railWheelSpokes,this.railConnectingRod,this.railSmokePuff,this.stationTrackMesh,this.stationFenceMesh,this.railJourneyPatch,this.railJourneyHorizon,this.railJourneyTrack,this.trainWindowPatch,this.trainWindowHorizon,this.trainPersonMesh,...this.railJourneyTrees,...this.railJourneyGrass,this.selectionRing,this.vrBodySegment,this.vrTabletMesh,this.custodyStarMesh,this.practiceTargetMesh,...this.rigParts.map(x=>x.mesh),...Object.values(this.tools),this.typedArrows.iron,this.typedArrows.fire,...this.bowStrings,...Object.values(this.enemyMeshes),...Object.values(this.animatedEnemies).flatMap(parts=>Object.values(parts)),this.enemyHealthTrack,this.enemyHealthFill,...Object.values(this.buildingMeshes),...Object.values(this.ownerPrimitiveMeshes),...Object.values(this.placedMeshes),...Object.values(this.roomMeshes),...Object.values(this.lifeMeshes),...Object.values(this.campMeshes),...Object.values(this.dishMeshes),...Object.values(this.fwResourceMeshes),...Object.values(this.animalMeshes),...Object.values(this.boatMeshes),...this.sailingShipMeshes,this.fishMesh,this.shipCabinShell,this.shipDoorMesh,...this.surfaceShipMeshes,this.shipGearUpMesh,...this.shipUnifiedMeshes,this.shipPlanetSphere,this.shipStars,...Object.values(this.shipExhaustMeshes),this.shipTerrainPatch,this.fishingRod,this.fishingFloat,this.seabedMesh,this.deepFishMesh,...Object.values(this.divingEquipmentModels),...Object.values(this.underseaModels),...this.horseTackMeshes.values(),...this.animalGrazeMeshes.values(),...this.farmMeshes.values(),...Object.values(this.glbMeshes).flat()])m?.destroy();
+   for(const m of [this.globe,this.globeIslands,this.cloud,this.orbitDetail,this.patch,this.ownerRoadMesh,this.distantLandscape,this.lakeWater,this.riverWater,this.oceanWave,this.groundClouds,...this.trees,...this.meadow,...this.settlement,...this.settlementDecor,...this.residentMeshes,...this.townRoomMeshes.values(),...this.trainRoomMeshes.values(),this.townIndoorAvatarMesh,this.railwayStationMesh,this.railwayConcourseMesh,this.railwayJailMesh,this.custodyFacilityMesh,this.custodyRailMesh,this.custodyDoorMesh,this.harborMesh,this.passengerSteamerMesh,this.ferryCabinMesh,this.railGuardMesh,...Object.values(this.lawPostMeshes),...Object.values(this.lawGuardMeshes).flatMap(x=>[...x.calm,...x.fighting]),this.railwayTrainMesh,this.railWheelSpokes,this.railConnectingRod,this.railSmokePuff,this.stationTrackMesh,this.stationFenceMesh,this.railJourneyPatch,this.railJourneyHorizon,this.railJourneyTrack,this.trainWindowPatch,this.trainWindowHorizon,this.trainPersonMesh,...this.railJourneyTrees,...this.railJourneyGrass,this.selectionRing,this.vrBodySegment,this.vrTabletMesh,this.custodyStarMesh,this.practiceTargetMesh,...this.rigParts.map(x=>x.mesh),...Object.values(this.tools),this.typedArrows.iron,this.typedArrows.fire,...this.bowStrings,...Object.values(this.enemyMeshes),...Object.values(this.animatedEnemies).flatMap(parts=>Object.values(parts)),this.enemyHealthTrack,this.enemyHealthFill,...Object.values(this.buildingMeshes),...Object.values(this.ownerPrimitiveMeshes),...Object.values(this.placedMeshes),...Object.values(this.roomMeshes),...Object.values(this.lifeMeshes),...Object.values(this.campMeshes),...Object.values(this.dishMeshes),...Object.values(this.fwResourceMeshes),...Object.values(this.animalMeshes),...Object.values(this.boatMeshes),...this.sailingShipMeshes,this.fishMesh,this.shipCabinShell,this.shipDoorMesh,...this.surfaceShipMeshes,this.shipGearUpMesh,...this.shipUnifiedMeshes,this.shipPlanetSphere,...Object.values(this.shipTurretMeshes).flatMap(parts=>Object.values(parts)),this.shipStars,...Object.values(this.shipExhaustMeshes),this.shipTerrainPatch,this.fishingRod,this.fishingFloat,this.seabedMesh,this.deepFishMesh,...Object.values(this.divingEquipmentModels),...Object.values(this.underseaModels),...this.horseTackMeshes.values(),...this.animalGrazeMeshes.values(),...this.farmMeshes.values(),...Object.values(this.glbMeshes).flat()])m?.destroy();
     for(const mesh of this.designGhostMeshes?.values()||[])mesh?.destroy();this.designGhostMeshes?.clear();
     for(const entry of this.ownerCadMeshes.values())entry.mesh?.destroy();this.ownerCadMeshes.clear();
     for(const mesh of this.benchCadMeshes?.values()||[])mesh?.destroy();this.benchCadMeshes?.clear();

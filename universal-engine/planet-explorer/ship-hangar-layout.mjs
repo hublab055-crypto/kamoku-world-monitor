@@ -1,5 +1,8 @@
 // Ship-local metres, floor of the lower deck at Y=0.
 export const UPPER_Y=3.2;
+// Exterior main hull roof, in the chase/combat ship-local frame.
+// Keep roof geometry and roof-mounted equipment on the same datum.
+export const SHIP_ROOF_Y=UPPER_Y+5.3;
 export const SHIP_STERN=21,SHIP_NOSE=-13.1,SHIP_LENGTH=SHIP_STERN-SHIP_NOSE;
 export const DECK_RAMP=Object.freeze({x:4.5,halfWidth:1.30,start:5.1,end:19.0});
 export const EXIT_RAMP=Object.freeze({start:SHIP_STERN,end:SHIP_STERN+8,halfWidth:1.05});

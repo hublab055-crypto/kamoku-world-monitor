@@ -1,4 +1,4 @@
-import {normalizeTurrets,aimTurret} from "./ship-turrets.mjs?v=20261108-vtol";
+import {normalizeTurrets,aimTurret,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261218-roof-turrets";
 import {ASTEROID_CONTACTS,SpaceIndustry} from "./space-resource-industry.mjs?v=20261116";
 /** Shipboard targeting core. No DOM/WebXR dependency; one combat session per voyage.
  * Contacts share the integrated voyage route frame; this is a local encounter
@@ -291,7 +291,7 @@ export class SpaceCombat{
    .sort((a,b)=>Math.hypot(...a.position.map((n,i)=>n-ship[i]))-Math.hypot(...b.position.map((n,i)=>n-ship[i])))[0];
   if(incoming&&this.ciwsEnabled&&this.ciwsAmmo>=3&&this.parts.weapons>0&&this.ciwsCooldown<=0&&!this.playerSurrendered){
    this.ciwsAmmo-=3;this.ciwsCooldown=.1;incoming.hp-=6;
-   this.defenseTraces.push({start:shipPointToEncounter([0,5.6,-2],voyage),end:[...incoming.position],seconds:.12});
+   this.defenseTraces.push({start:shipPointToEncounter([CIWS_MOUNT.x,CIWS_MOUNT.y,CIWS_MOUNT.z],voyage),end:[...incoming.position],seconds:.12});
    if(incoming.hp<=0){incoming.seconds=0;burst(incoming.position);}
   }
  }
