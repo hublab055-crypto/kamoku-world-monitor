@@ -1,5 +1,6 @@
 /** Original low-poly fictional turret visual meshes. Forward = -Z.
- * Base is hull-fixed, housing follows yaw, emitter follows yaw and pitch.
+ * Base is hull-fixed, housing follows yaw, cradle follows pitch,
+ * and the cylindrical emitter slides along its own axis.
  */
 import {TURRET_BASE_RADIUS_Y} from "./ship-turrets.mjs?v=20261218-roof-turrets";
 const mesh=()=>({positions:[],normals:[],colors:[],indices:[]});
@@ -17,9 +18,17 @@ function rings(g,r0,r1,col){
 const oct=(y,rx,rz)=>Array.from({length:8},(_,i)=>{const a=(i+.5)*Math.PI/4;return [Math.cos(a)*rx,y,Math.sin(a)*rz];});
 const rect=(y,x,z,rx,rz)=>[[x-rx,y,z-rz],[x+rx,y,z-rz],[x+rx,y,z+rz],[x-rx,y,z+rz]];
 function box(g,x,y,z,rx,h,rz,c){rings(g,rect(y,x,z,rx,rz),rect(y+h,x,z,rx,rz),c);}
+// Round visual shells in the XY plane along Z. 24 facets give a circular silhouette.
+function roundZ(g,x,y,z0,z1,r0,r1,col){
+ const circle=(z,r)=>Array.from({length:24},(_,i)=>{
+  const a=i*Math.PI/12;return [x+r*Math.cos(a),y-r*Math.sin(a),z];
+ });
+ // Reverse ring order to preserve outward face normals for the Z axis.
+ rings(g,circle(z0,r0),circle(z1,r1),col);
+}
 const armor=[.51,.62,.70],dark=[.13,.20,.27],metal=[.31,.42,.51],edge=[.68,.76,.80],glow=[.13,.80,.91],amber=[.95,.68,.22];
 export function shipTurretGeometry(kind="pulse"){
- const base=mesh(),housing=mesh(),emitter=mesh(),indicator=mesh();
+ const base=mesh(),housing=mesh(),cradle=mesh(),emitter=mesh(),indicator=mesh();
  const small=kind==="ciws",pod=kind==="missile",w=small?.56:pod?1.12:1.06;
  const bottom=-TURRET_BASE_RADIUS_Y;
  rings(base,oct(bottom,w,w),oct(bottom+.16,w,w),dark);
@@ -39,12 +48,22 @@ export function shipTurretGeometry(kind="pulse"){
  }else{
   for(const x of small?[0]:[-.39,.39]){
    const r=small?.17:.20;
-   box(emitter,x,-r,-.45,r,r*2,.44,metal);
-   box(emitter,x,-r*.64,-1.50,r*.68,r*1.28,1.1,armor);
-   box(emitter,x,-r,-2.40,r,r*2,.21,dark);
-   box(emitter,x,-r*.55,-2.63,r*.60,r*1.1,.035,glow);
+   // The stationary pitch collar and sliding cylindrical emitter overlap visually.
+   roundZ(cradle,x,0,-.83,-.10,r*1.30,r*1.30,metal);
+   roundZ(cradle,x,0,-.91,-.80,r*1.39,r*1.39,edge);
+   roundZ(cradle,x,0,-.22,-.09,r*1.38,r*1.38,dark);
+   roundZ(emitter,x,0,-2.62,-.33,r*.74,r*.74,armor);
+   roundZ(emitter,x,0,-2.67,-2.44,r*.98,r*.98,dark);
+   roundZ(emitter,x,0,-2.68,-2.66,r*.64,r*.64,glow);
+   roundZ(emitter,x,0,-1.44,-1.31,r*.89,r*.89,edge);
+   roundZ(emitter,x,0,-1.11,-.94,r*.90,r*.90,metal);
+   // Decorative telescoping damper: a fixed outer shell and bright sliding rod.
+   // This is a stylised animation prop, not a physical hydraulic simulation.
+   const side=x<0?-1:1,actX=x+side*r*1.65;
+   roundZ(cradle,actX,0,-.78,-.18,r*.35,r*.35,dark);
+   roundZ(emitter,actX,0,-1.04,-.48,r*.17,r*.17,edge);
   }
  }
- return {base,housing,emitter,indicator};
+ return {base,housing,cradle,emitter,indicator};
 }
 export const TURRET_TRUNNION_Y=.63;

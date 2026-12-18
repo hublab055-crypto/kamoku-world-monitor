@@ -1,3 +1,4 @@
+import {recoilAmount,restartRecoil} from "./ship-turret-recoil.mjs?v=20261219-turret-recoil";
 import {normalizeTurrets,aimTurret,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261218-roof-turrets";
 import {ASTEROID_CONTACTS,SpaceIndustry} from "./space-resource-industry.mjs?v=20261116";
 /** Shipboard targeting core. No DOM/WebXR dependency; one combat session per voyage.
@@ -97,7 +98,7 @@ export class SpaceCombat{
   this.ciwsEnabled=saved?.ciwsEnabled!==false;this.ciwsAmmo=saved?.ciwsAmmo??600;
   this.flareAmmo=saved?.flareAmmo??8;this.flareCooldown=0;this.ciwsCooldown=0;
   this.defenseBursts=[];this.defenseTraces=[];this.flares=[];this.missileSequence=0;
-  this.turrets=normalizeTurrets();this.autoFire=false;this.fireControl=saved?.fireControl===true;this.voyage=null;
+  this.turrets=normalizeTurrets();this.turretRecoil=new Map();this.ciwsAimPoint=null;this.autoFire=false;this.fireControl=saved?.fireControl===true;this.voyage=null;
   this.weapon=Object.hasOwn(SHIP_WEAPONS,saved?.weapon)?saved.weapon:"pulse";this.missiles=SHIP_WEAPONS.missile.ammo;
   this.locked=[];this.visible=new Set();this.dwellId=null;this.dwellSeconds=0;
   this.cooldown=0;this.flashes=[];this.projectiles=[];this.explosions=[];this.player={hp:100,maxHp:100,shield:100,maxShield:100,shieldFlash:0};this.enemyCooldown=3;this.lastMessage="";this.elapsed=0;
@@ -110,6 +111,8 @@ export class SpaceCombat{
   this.radioEvents=[];this.radioSequence=0;this.playerSurrendered=false;
   this.ceasefireUntil=0;this.warningSent=false;
  }
+ kickTurret(id){this.turretRecoil.set(id,restartRecoil(this.turretRecoil.get(id),this.elapsed));}
+ turretRecoilAmount(id){return recoilAmount(this.turretRecoil.get(id),this.elapsed);}
  /** Local enemy maneuver prototype: independent targets weave, pass and re-engage.
   * This is deliberately not yet a network-authoritative physics simulation. */
  advance(dt,voyage=null){
@@ -291,6 +294,7 @@ export class SpaceCombat{
    .sort((a,b)=>Math.hypot(...a.position.map((n,i)=>n-ship[i]))-Math.hypot(...b.position.map((n,i)=>n-ship[i])))[0];
   if(incoming&&this.ciwsEnabled&&this.ciwsAmmo>=3&&this.parts.weapons>0&&this.ciwsCooldown<=0&&!this.playerSurrendered){
    this.ciwsAmmo-=3;this.ciwsCooldown=.1;incoming.hp-=6;
+   this.kickTurret('ciws');this.ciwsAimPoint=[...incoming.position];
    this.defenseTraces.push({start:shipPointToEncounter([CIWS_MOUNT.x,CIWS_MOUNT.y,CIWS_MOUNT.z],voyage),end:[...incoming.position],seconds:.12});
    if(incoming.hp<=0){incoming.seconds=0;burst(incoming.position);}
   }
@@ -489,6 +493,7 @@ export class SpaceCombat{
    this.projectiles.push({id,weapon:this.weapon,seconds,total:seconds,damage:this.config.damage,enemy:false,muzzle:mount?[mount.x,mount.y,mount.z]:[0,2,-7],
     origin:this.voyage?shipPointToEncounter(mount?[mount.x,mount.y,mount.z]:[0,2,-7],this.voyage):null,
     impact:this.voyage&&this.weapon!=="missile"?target.position.map((n,i)=>n+target.velocity[i]*seconds):null});
+   if(mount?.weapon==='pulse')this.kickTurret(mount.id);
    hits.push({id,name:target.name,pending:true,hp:target.hp});
   }
   if(!hits.length)return {ok:false,message:"砲塔旋回中、または対応する兵装が無効です"};

@@ -1,5 +1,6 @@
+import {recoilOffset} from "./ship-turret-recoil.mjs?v=20261219-turret-recoil";
 import {normalizeTurrets,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261218-roof-turrets";
-import {shipTurretGeometry,TURRET_TRUNNION_Y} from "./ship-turret-geometry.mjs?v=20261218-roof-turrets";
+import {shipTurretGeometry,TURRET_TRUNNION_Y} from "./ship-turret-geometry.mjs?v=20261219-turret-recoil";
 import {UPPER_Y,deckHeight,lowerDeck,BUGGY_TURNTABLE} from "./ship-hangar-layout.mjs?v=20261218-hatch-drive";
 import {partQuat,quaternionMatrix} from "./assembly-pose.mjs";
 import {WORKPIECE_SHELF,shelfSlot,chainTravel,GRIPPER} from "./workshop-cell.mjs";
@@ -79,7 +80,7 @@ import {starshipDescentHeight} from "./surface-starship-landing.mjs?v=2";
 import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261218-cockpit-hatch-detail";
 import {shipCameraPose} from "./ship-view-controls.mjs?v=20261216-drive";
 import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261112-warp";
-import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261218-roof-turrets";
+import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261219-turret-recoil";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {CAPTURE_DURATION_SECONDS,capturePose,captureStars,captureStarGeometry} from "./custody-effects.mjs?v=0.9i-capture";
 import {GUARD_POSTS} from "./law-system.mjs?v=0.9e-guard";
@@ -1638,7 +1639,9 @@ export class ExplorerRenderer{
   const pitch=multiply4(yaw,multiply4(translate(0,TURRET_TRUNNION_Y,0),rotX(mount.pitch||0)));
   this.drawMesh(parts.base,base,light,1,.9);
   this.drawMesh(parts.housing,yaw,light,1,.9);
-  this.drawMesh(parts.emitter,pitch,light,1,.9);
+  if(parts.cradle.count)this.drawMesh(parts.cradle,pitch,light,1,.9);
+  const rearward=recoilOffset(mount.weapon,mount.recoil);
+  this.drawMesh(parts.emitter,multiply4(pitch,translate(0,0,rearward)),light,1,.9);
   this.drawMesh(parts.indicator,yaw,light,1,mount.aligned?1:.62);
  }
  drawShipWindowCrew(vp,hull,light,dt){
@@ -2489,7 +2492,9 @@ export class ExplorerRenderer{
    // Match the hull bank; fixed and rotating parts use separate transforms.
    const mountVP=chase?multiply4(vp,rotZ((v.status==="atmosphere"?(v.rollDeg||0):0)*DEG)):vp;
    if(chase||this.shipCombat){
-    for(const mount of this.shipCombat?.turrets||v.turrets||this.defaultGroundTurrets)this.drawShipTurret(mountVP,mount);
+    for(const mount of this.shipCombat?.turrets||v.turrets||this.defaultGroundTurrets){
+     this.drawShipTurret(mountVP,{...mount,recoil:this.shipCombat?.turretRecoilAmount?.(mount.id)||0});
+    }
     if(!this.shipCombat)this.drawShipTurret(mountVP,CIWS_MOUNT);
    }
    if(this.shipCombat){
@@ -2564,10 +2569,10 @@ export class ExplorerRenderer{
      this.drawMesh(this.shipPlanetSphere,multiply4(vp,model),[1,1,1],alpha,1,color);
     };
     // Roof-mounted close-in defense gun tracks its latest incoming threat.
-    const trace=this.shipCombat.defenseTraces.at(-1);
-    const end=trace?defensePoint(trace.end):[CIWS_MOUNT.x,CIWS_MOUNT.y,-20];
+    const ciwsRecoil=this.shipCombat.turretRecoilAmount?.('ciws')||0;
+    const end=this.shipCombat.ciwsAimPoint?defensePoint(this.shipCombat.ciwsAimPoint):[CIWS_MOUNT.x,CIWS_MOUNT.y,-20];
     const dx=end[0]-CIWS_MOUNT.x,dy=end[1]-CIWS_MOUNT.y,dz=end[2]-CIWS_MOUNT.z;
-    this.drawShipTurret(mountVP,{...CIWS_MOUNT,yaw:Math.atan2(-dx,-dz),pitch:Math.atan2(dy,Math.hypot(dx,dz)),aligned:Boolean(trace)});
+    this.drawShipTurret(mountVP,{...CIWS_MOUNT,yaw:Math.atan2(-dx,-dz),pitch:Math.atan2(dy,Math.hypot(dx,dz)),aligned:ciwsRecoil>0,recoil:ciwsRecoil});
     for(const burst of this.shipCombat.defenseBursts){
      const age=1-burst.seconds/burst.total;
      defenseDot(defensePoint(burst.position),1+age*6,[1,.55,.15],1-age);
