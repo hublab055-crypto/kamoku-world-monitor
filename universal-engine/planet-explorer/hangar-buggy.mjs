@@ -12,20 +12,66 @@ const steel=[.46,.52,.56],black=[.09,.12,.14],orange=[.87,.46,.13];
 export const BUGGY_PARTS=Object.freeze([
  part("frame","躯体・フレーム","cube",0,.36,0,1.14,.16,1.95,0,orange),
  part("mountPlate","エンジン取付プレート","cube",0,.51,.20,.10,.025,.10,4,steel),
- part("engine","単気筒エンジン","cube",0,.54,.20,.43,.47,.46,4,steel),
+ part("engine","単気筒エンジン","cube",0,.54,.20,.43,.36,.46,4,steel),
  part("driveSprocket","駆動スプロケット","cylinder",-.30,.41,.18,.060,.012,.060,2,steel,"x"),
  part("drivenSprocket","従動スプロケット","cylinder",-.30,.32,.76,.115,.014,.115,4,steel,"x"),
  part("shaftCoupling","軸継手","cylinder",-.27,.32,.76,.050,.055,.050,2,steel,"x"),
  part("chain","チェーン駆動","cube",-.30,.41,.46,.065,.16,.72,2,black),
  part("frontAxle","前車軸","cylinder",-.70,.32,-.76,.095,1.40,.095,4,steel,"x"),
  part("rearAxle","後車軸","cylinder",-.70,.32,.76,.095,1.40,.095,4,steel,"x"),
- ...[-1,1].flatMap((s,i)=>[-.76,.76].map((z,j)=>part("wheel"+i+j,["左","右"][i]+["前","後"][j]+"車輪","cylinder",s*.70-.15,.32,z,.64,.30,.64,4,black,"x"))),
+ ...[-1,1].flatMap((s,i)=>[-.76,.76].map((z,j)=>part("wheel"+i+j,["左","右"][i]+["前","後"][j]+"車輪","cylinder",s*.70,.32,z,.64,.30,.64,4,black,"x"))),
  part("steering","ハンドル／ステアリング","cube",0,1.07,-.53,.85,.085,.12,2,steel),
  part("column","ステアリングコラム","cube",0,.52,-.53,.09,.55,.09,2,steel),
- part("seat","シート","cube",0,.84,.31,.49,.14,.63,4,black),
+ part("seat","シート","cube",0,.94,.35,.49,.14,.63,4,black),
  part("brake","ブレーキレバー","cube",-.30,1.14,-.53,.18,.045,.085,2,steel),
  part("throttle","アクセルグリップ","cylinder",.30,1.10,-.53,.10,.17,.10,2,black,"x")
 ]);
+// Compound visual meshes belong to the original logical part, not separate inventory items.
+// Local coordinates are metres relative to the part anchor; horizontal cylinders start at x.
+export function buggyDetails(p){
+ const list=[],dark=[.13,.16,.18],rubber=[.065,.078,.085],rim=[.65,.70,.73],silver=[.57,.63,.67];
+ const box=(x,y,z,w,h,d,color,extra={})=>list.push({shape:"cube",x,y,z,w,h,d,color,...extra});
+ const tube=(x,y,z,w,h,d,color,extra={})=>list.push({shape:"cylinder",x,y,z,w,h,d,color,...extra});
+ if(p.cadMesh)return null;
+ if(p.id.startsWith("wheel")){
+  const r=p.w/2,t=p.h;
+  tube(-t*.43,0,0,p.w*.96,t*.86,p.d*.96,rubber,{axis:"x"});
+  tube(-t/2,0,0,p.w*.54,t,p.d*.54,rim,{axis:"x"});
+  for(const side of [-1,1])tube(side<0?-t/2:t*.42,0,0,p.w*.25,t*.08,p.d*.25,dark,{axis:"x"});
+  for(let i=0;i<10;i++){const a=i*Math.PI/5,rr=r*.95;box(0,rr*Math.cos(a),rr*Math.sin(a),t*.88,r*.09,r*.23,dark,{rx:a,center:true});}
+ }else if(p.id==="frame"){
+  for(const side of [-1,1]){
+   box(side*.28,0,0,.075,.12,1.90,orange);
+   box(side*.35,.035,-.06,.20,.035,.58,dark);
+   box(side*.24,.12,.38,.07,.46,.08,steel);
+   box(side*.24,.12,.70,.07,.46,.08,steel);
+  }
+  for(const z of [-.86,0,.86])box(0,0,z,.63,.12,.075,steel);
+  box(0,.12,-.22,.48,.055,.55,orange);
+  box(0,.12,.53,.53,.045,.68,orange);
+  box(0,.12,-.77,.60,.13,.22,orange);
+ }else if(p.id==="engine"){
+  box(0,0,0,.38,.14,.42,dark);
+  tube(-.235,.085,.05,.17,.10,.17,silver,{axis:"x"});
+  box(0,.13,-.045,.25,.17,.24,steel);
+  for(let i=0;i<5;i++)box(0,.14+i*.032,-.045,.36,.014,.31,silver);
+  box(0,.305,-.045,.31,.055,.28,dark);
+ }else if(p.id==="steering"){
+  tube(-.425,.052,0,.045,.85,.045,silver,{axis:"x"});
+  box(0,0,0,.15,.09,.13,dark);
+  for(const side of [-1,1])tube(side<0?-.425:.255,.052,0,.085,.17,.085,rubber,{axis:"x"});
+ }else if(p.id==="column"){
+  tube(0,0,0,.065,.55,.065,steel);
+  tube(0,0,0,.12,.09,.12,dark);
+ }else if(p.id==="seat"){
+  box(0,0,0,.43,.055,.56,dark);
+  box(0,.055,0,.49,.085,.63,rubber);
+  box(0,.10,.245,.49,.09,.14,dark);
+ }else if(p.id==="chain"){
+  for(const y of [-.085,.035])box(0,y,0,.045,.035,.62,dark,{rx:.15,center:true});
+ }else return null;
+ return list;
+}
 const ids=BUGGY_PARTS.filter(p=>p.boltCount).map(p=>p.id);
 const copy=v=>JSON.parse(JSON.stringify(v));
 export class HangarBuggy{
@@ -56,7 +102,7 @@ export class HangarBuggy{
  tick(input,dt,world){if(this.drive){const p=this.drive,q=stepDrive(p,input,dt,world);this.drive=collides(q,this.fleet.obstacles(null))?{...p,speed:0,rpm:q.rpm,steer:q.steer}:q;}}
  visualParts(){
   const pos=this.drive??(this.position==="service"?SERVICE_BAY:PARKING);
-  const visual=BUGGY_PARTS.map(original=>{const p={...original,...(original.id==="mountPlate"&&this.plateMesh?this.plateMesh:this.drivePartMeshes[original.id]??{})},r=this.spec.wheelDiameter/2,dy=r-.32;if(p.id.startsWith("wheel")){p.w=p.d=2*r;p.x=(p.id[4]==="0"?-1:1)*this.spec.track/2-.15;}else if(p.id.endsWith("Axle")){p.x=-this.spec.track/2;p.h=this.spec.track;}if(p.id==="driveSprocket"&&!p.cadMesh)p.w=p.d=.060*this.spec.driveTeeth/15;if(p.id==="drivenSprocket"&&!p.cadMesh)p.w=p.d=Math.min(.12,.115*this.spec.drivenTeeth/45);p.y+=dy;
+  const visual=BUGGY_PARTS.map(original=>{const p={...original,...(original.id==="mountPlate"&&this.plateMesh?this.plateMesh:this.drivePartMeshes[original.id]??{})},r=this.spec.wheelDiameter/2,dy=r-.32;if(p.id.startsWith("wheel")){p.w=p.d=2*r;p.x=(p.id[5]==="0"?-1:1)*this.spec.track/2;}else if(p.id.endsWith("Axle")){p.x=-this.spec.track/2;p.h=this.spec.track;}if(p.id==="driveSprocket"&&!p.cadMesh)p.w=p.d=.060*this.spec.driveTeeth/15;if(p.id==="drivenSprocket"&&!p.cadMesh)p.w=p.d=Math.min(.12,.115*this.spec.drivenTeeth/45);p.y+=dy;const details=buggyDetails(p);if(details)p.details=details;
    const s=this.parts[p.id],i=ids.indexOf(p.id);
    // Detached parts are laid on the adjacent floor, never duplicated.
    if(s?.detached)return {...p,x:-5.85+(i%2)*.90,y:p.cadAxis==="x"?0:p.axis==="x"?p.w/2:0,z:-3.65+Math.floor(i/2)*.82,detached:true};

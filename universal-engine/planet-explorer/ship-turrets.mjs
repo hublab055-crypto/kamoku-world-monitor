@@ -1,8 +1,9 @@
 /** Editable ship-local hardpoints (metres); -Z is the bow. */
 import {SHIP_ROOF_Y} from "./ship-hangar-layout.mjs";
-// The rendered base has a vertical radius of 0.5m; its bottom sits on the roof.
+// The fixed base extends down from this datum to the roof.
 export const TURRET_BASE_RADIUS_Y=.5;
 export const TURRET_MOUNT_Y=SHIP_ROOF_Y+TURRET_BASE_RADIUS_Y;
+export const CIWS_MOUNT=Object.freeze({weapon:'ciws',x:0,y:TURRET_MOUNT_Y,z:-2,enabled:true});
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const DEFAULT_TURRETS=Object.freeze([
  {id:"port",weapon:"pulse",x:-2.7,y:TURRET_MOUNT_Y,z:-3,enabled:true},
