@@ -22,6 +22,7 @@ test("automatic attention and salute rearm only after leaving the crew's vicinit
  passTime(interior,.2);
  assert.equal(greetings.formal.member.id,"navigator");
  assert.equal(greetings.actors(interior)[1].motion,"salute");
+ assert.equal(greetings.actors(interior)[1].seated,true,"automatic salute keeps the crew anchored to the chair");
  passTime(interior,8);
  assert.equal(greetings.formal,null);
  interior.x=0;interior.z=-6.5;
