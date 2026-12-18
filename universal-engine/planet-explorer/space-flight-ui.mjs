@@ -17,6 +17,7 @@ function disk(ctx,x,y,r,color){
  ctx.fillStyle=gradient;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
  ctx.strokeStyle="#b3c8e08a";ctx.lineWidth=1;ctx.stroke();
 }
+import {steeringInput} from "./buggy-drive.mjs?v=20261218-hatch-drive";
 export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,onSave,getCargo,getCompanions,getWorldCanvas,getWorldRenderer,notify,onEditAvatar,onExitCrewTest,crewAvatarReady=()=>true,getCombat=()=>null,switchWeapon=()=>{},onHatch=()=>{},onCrewSpeech=()=>{}}){
  const style=document.createElement("style");
  style.textContent=`
@@ -237,7 +238,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
   if(viewer){
    viewer.shipCameraMode=chase?"chase":remotePilot&&!seated?"remote":"cockpit";
    viewer.shipHUDMode=viewSettings.hudMode;
-   viewer.shipRemotePilot=remotePilot&&!seated;
+   viewer.shipRemotePilot=remotePilot&&!seated&&!v?.interior?.buggyMounted;
    viewer.shipWideView=wide;
    viewer.shipCrewView=crewView;
     viewer.shipCockpitFov=viewSettings.fov;
@@ -265,7 +266,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
   remoteButton.hidden=Boolean(v?.isCrewTest);
   remoteButton.textContent=remotePilot?"📡 リモコン ON":"📡 リモコン";
   remoteButton.setAttribute("aria-pressed",String(remotePilot));
-   lookPad.hidden=!viewSettings.rightStick;
+   lookPad.hidden=!viewSettings.rightStick&&!v?.interior?.buggyMounted;
   const translationMode=translating&&v?.canTranslate;
   const translationButton=$("flight-translate");
   translationButton.hidden=!piloting||!v?.canTranslate;
@@ -434,7 +435,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
   event.preventDefault();held.add(keys.get(event.key.toLowerCase()));
  });
  document.addEventListener("keyup",event=>{const key=keys.get(event.key.toLowerCase());if(key)held.delete(key);});
- window.addEventListener("blur",()=>{held.clear();resetShipStick();});
+ window.addEventListener("blur",()=>{held.clear();resetShipStick();resetLookStick();});
  const dragTarget=unified?worldCanvas:shipCanvas;
  installShipViewGestures(dragTarget,{
   isActive:()=>!root.hidden,isRoaming:()=>chase&&seatedPilot(get()),getInterior:()=>get()?.interior,
@@ -462,6 +463,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
    }else state.turn(d.yaw,d.pitch);
   }
   const n=key=>Number(held.has(key));
+  if(state.buggyMounted){state.turn((n("rightTurn")-n("leftTurn"))*dt*1.7);return;}
   if(state.mode==="interior"&&!state.seated&&!remotePilot){
    state.turn((n("rightTurn")-n("leftTurn"))*dt*1.7);
    const axis=shipPointer===null?{forward:0,sideways:0}:shipTouchAxes(shipStick);
@@ -697,7 +699,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
    target.name+"  接近"+Math.round(p*100)+"%\n航路速度 "+courseSpeed.toFixed(2)+"%/秒"+
    (v.status==="flyby"?"\n⚠ 目標軌道を高速通過。逆噴射で減速":"");
  }
- return {render,translationInput,getViewSettings,setViewSettings,showCrew,buggySteering:()=>root.hidden?0:Math.max(-1,Math.min(1,(shipPointer===null?0:shipStick.x)+Number(held.has("right"))-Number(held.has("left")))),resetBuggySteering:()=>{held.clear();resetShipStick();},
+ return {render,translationInput,getViewSettings,setViewSettings,showCrew,buggySteering:()=>root.hidden?0:steeringInput((shipPointer===null?0:shipStick.x)+Number(held.has("right"))-Number(held.has("left"))),resetBuggySteering:()=>{held.clear();resetShipStick();},
   toggleCamera:()=>{if(!canPilot(get()))return {ok:false,message:"操縦席かリモコン操縦を有効にしてください"};chase=!chase;syncShipCamera();return {ok:true,message:chase?"🎥 船外追従視点":"👁 操縦席視点"};},
   toggleWide:()=>{setViewSettings({wide:!wide});return {ok:true,message:wide?"⛶ 広画面ON":"▣ 詳細UI表示"};},
   close:()=>{held.clear();resetShipStick();resetLookStick();root.hidden=true;},
