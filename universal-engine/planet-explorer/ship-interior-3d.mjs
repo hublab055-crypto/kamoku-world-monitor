@@ -34,6 +34,69 @@ function box(data,x,y,z,w,h,d,c){
   }
  }
 }
+// Low-poly structural rib between two points in the transverse plane.
+function rib(data,x1,y1,x2,y2,z,width,depth,col){
+ const dx=x2-x1,dy=y2-y1,length=Math.hypot(dx,dy),cos=dx/length,sin=dy/length,start=data.length;
+ box(data,0,0,z,length,width,depth,col);
+ for(let i=start;i<data.length;i+=9){
+  const x=data[i],y=data[i+1],nx=data[i+3],ny=data[i+4];
+  data[i]=(x1+x2)/2+x*cos-y*sin;data[i+1]=(y1+y2)/2+x*sin+y*cos;
+  data[i+3]=nx*cos-ny*sin;data[i+4]=nx*sin+ny*cos;
+ }
+}
+// All fittings are upper-deck-local, outside the walk envelope or on existing furniture.
+function bridgeDetail(a){
+ const alloy=[.36,.41,.46],gunmetal=[.095,.13,.18],warm=[.54,.32,.14],
+  pale=[.74,.85,.88],cyan=[.16,.64,.78],rubber=[.075,.09,.11];
+ // Transverse canopy frames: leave the panoramic opening between ribs.
+ for(const z of [-12.83,-10.15,-7.25]){
+  for(const s of [-1,1]){
+   rib(a,s*6.91,2.39,s*5.20,3.48,z,.13,.17,alloy);
+   rib(a,s*5.20,3.48,s*2.30,3.53,z,.10,.17,alloy);
+   rib(a,s*2.30,3.53,0,3.56,z,.085,.15,alloy);
+   rib(a,s*6.94,2.51,s*5.20,3.48,z,.035,.20,pale);
+   box(a,s*6.84,.16,z,.18,.27,.23,gunmetal);
+  }
+ }
+ // Sill instruments hug the existing front wall; no freestanding console.
+ for(const s of [-1,1]){
+  for(const x of [3.46,4.18,4.90,5.62,6.34]){
+   box(a,s*x,1.12,-12.88,.59,.62,.14,gunmetal);
+   box(a,s*x,1.21,-12.795,.48,.30,.028,cyan);
+   for(const dx of [-.15,0,.15])box(a,s*x+dx,.98,-12.795,.055,.045,.033,dx===0?warm:pale);
+  }
+  for(const z of [-11.8,-9.0,-6.1,-3.8,-1.2,1.4,3.7]){
+   box(a,s*6.94,.56,z,.12,.74,1.08,gunmetal);
+   box(a,s*6.86,.58,z,.045,.055,.84,alloy);
+   box(a,s*6.86,.94,z,.045,.035,.84,cyan);
+  }
+ }
+ // Existing passage openings stay 2.85m wide; trim is outside the opening.
+ for(const z of [-4.8,4.5]){
+  for(const s of [-1,1]){
+   box(a,s*1.56,1.52,z,.16,2.88,.38,alloy);
+   box(a,s*1.56,1.58,z-.205,.045,2.34,.035,cyan);
+   box(a,s*1.56,1.58,z+.205,.045,2.34,.035,cyan);
+   rib(a,s*1.54,2.98,s*1.95,3.28,z,.15,.40,alloy);
+   box(a,s*2.05,3.20,z-.17,.22,.11,.07,warm);
+  }
+  box(a,0,3.21,z,2.84,.12,.39,alloy);
+  box(a,0,3.13,z-.21,1.32,.035,.045,pale);
+  box(a,0,3.13,z+.21,1.32,.035,.045,pale);
+ }
+ // Recessed-looking deck seams (top surface only); no raised collision.
+ for(const z of [-12.0,-9.5,-7.0,-3.5,-1.0,1.5,4.0]){
+  box(a,0,.014,z,2.72,.008,.025,rubber);
+  for(const s of [-1,1])box(a,s*1.22,.015,z+.10,.22,.009,.045,warm);
+ }
+ // Ceiling utilities and light strips are kept above head height.
+ for(const s of [-1,1])for(const z of [-3.6,-.7,2.2]){
+  box(a,s*2.25,3.36,z,.20,.16,2.44,gunmetal);
+  box(a,s*2.25,3.255,z,.09,.035,2.22,pale);
+  box(a,s*2.47,3.41,z,.07,.07,2.44,alloy);
+ }
+}
+
 function sphere(data,x,y,z,r,c){
  const col=Array.isArray(c)?c:palette[c]||palette.wall;
  const rings=17,sectors=26;
@@ -126,6 +189,18 @@ export function createShipGeometry(open=false,standIns=true){
   box(a,grip.x,.79,grip.z,.29,.06,.29,"dark");
   box(a,grip.x,.85,grip.z,.21,.026,.22,"frame");
  }
+ // Captain seat shell, headrest, trim and pedestal: do not change cushion datum or HOTAS targets.
+ const seatZ=PILOT_SEAT_Z;
+ box(a,0,1.65,seatZ+.66,.56,.30,.18,[.30,.36,.40]);
+ box(a,0,1.65,seatZ+.535,.48,.23,.09,[.42,.28,.17]);
+ box(a,0,.22,seatZ,.67,.12,.70,"dark");
+ for(const side of [-1,1]){
+  box(a,side*.44,.45,seatZ+.03,.09,.22,.94,"frame");
+  box(a,side*.49,1.12,seatZ+.61,.10,.92,.12,"frame");
+  box(a,side*.65,.74,seatZ+.12,.19,.10,.81,"dark");
+  box(a,side*.65,.78,seatZ+.44,.22,.07,.10,"frame");
+ }
+ bridgeDetail(a);
  // Thin cyan combiner marks on the front window; target HUD is drawn through it.
  for(const x of [-1.4,1.4])box(a,x,1.75,-13.05,.035,.30,.025,"line");
  // Crew bunks in the corridor and separate utilities.
@@ -159,6 +234,14 @@ export function createShipGeometry(open=false,standIns=true){
   box(a,0,1.04,-.31,.75,.98,.15,"seat");
   box(a,0,.27,0,.17,.48,.17,"frame");
   for(const side of [-1,1])box(a,side*.42,.76,0,.105,.13,.62,"frame");
+  // Keep the cushion and avatar pose unchanged; detail only the rear and frame.
+  box(a,0,1.48,-.38,.48,.23,.12,"frame");
+  box(a,0,1.48,-.285,.41,.18,.07,[.42,.28,.17]);
+  box(a,0,.15,0,.55,.10,.54,"dark");
+  for(const side of [-1,1]){
+   box(a,side*.34,.43,0,.07,.16,.65,"frame");
+   box(a,side*.36,1.04,-.38,.07,.70,.08,"frame");
+  }
   for(let i=start;i<a.length;i+=9){
    const x=a[i],z=a[i+2],nx=a[i+3],nz=a[i+5];
    a[i]=cx+c*x+s*z;a[i+2]=cz-s*x+c*z;
