@@ -51,7 +51,12 @@ test("sample ATV has four centered tires, hubs and an open modular chassis",()=>
   assert.ok(p.details.some(q=>q.axis==="x"&&q.h===p.h&&q.w<p.w));
  }
  const left=wheels.find(p=>p.id==="wheel00"),right=wheels.find(p=>p.id==="wheel10");
- assert.ok(Math.abs(right.x-left.x-m.spec.track)<1e-9);assert.equal(left.z,right.z);
+ // Track width and axle alignment are measured in the vehicle's local frame,
+ // independent of the parking turntable's heading in the ship.
+ const yaw=m.parkedLocation.yaw,dx=right.x-left.x,dz=right.z-left.z;
+ assert.ok(Math.abs(Math.hypot(dx,dz)-m.spec.track)<1e-9);
+ assert.ok(Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw)-m.spec.track)<1e-9);
+ assert.ok(Math.abs(dx*Math.sin(yaw)+dz*Math.cos(yaw))<1e-9);
  assert.equal(parts.find(p=>p.id==="frame").details.filter(q=>q.d>1.8).length,2);
  assert.ok(parts.find(p=>p.id==="engine").details.length>5);
  assert.equal(buggyDetails({id:"engine",cadMesh:{}}),null);

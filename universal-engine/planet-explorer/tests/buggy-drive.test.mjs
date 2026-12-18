@@ -1,8 +1,8 @@
-import {SHIP_STERN,EXIT_RAMP} from "../ship-hangar-layout.mjs";
+import {SHIP_STERN,EXIT_RAMP,BUGGY_TURNTABLE} from "../ship-hangar-layout.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {drivePose,stepDrive,drivingSurface,DRIVE} from "../buggy-drive.mjs";
-import {HangarBuggy,buggyMaintenanceState} from "../hangar-buggy.mjs";
+import {HangarBuggy,buggyMaintenanceState,buggyOnTurntable} from "../hangar-buggy.mjs";
 const ground=()=>-2;
 const full={throttle:1,brake:0,steer:0};
 test("engine to chain ratio drives actual wheel rotation and distance; brakes stop it",()=>{
@@ -76,4 +76,43 @@ test("seamless maintenance command availability follows proximity, bay and bolt 
  assert.equal(state().parking,true);
  assert.ok(m.moveTo("parking"));assert.ok(m.mount());
  assert.equal(state().available,false);
+});
+
+const nearAngle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)))<1e-8;
+test("the parking turntable defaults to a heading aimed at the stern hatch",()=>{
+ const m=new HangarBuggy(),t=BUGGY_TURNTABLE;
+ assert.ok(nearAngle(m.parkedLocation.yaw,t.yaw));assert.ok(m.mount());
+ const distance=(SHIP_STERN-t.z)/(-Math.cos(m.drive.yaw));
+ assert.ok(distance>0);assert.ok(Math.abs(t.x+Math.sin(m.drive.yaw)*distance)<1e-8);
+});
+test("dismount on the turntable rotates the floor and actual buggy, pausing when occupied",()=>{
+ const m=new HangarBuggy(),t=BUGGY_TURNTABLE;assert.ok(m.mount());
+ m.drive={...m.drive,x:t.x+.2,z:t.z,yaw:0,speed:0};
+ assert.ok(buggyOnTurntable(m.drive));assert.equal(m.dismount(()=>false),null);
+ const spot=m.dismount(()=>true);assert.ok(spot);
+ assert.ok(Math.hypot(spot.x-t.x,spot.z-t.z)>t.radius+.25);
+ assert.ok(m.turntableMotion);assert.equal(m.mount(),false);assert.equal(m.moveTo("service"),false);
+ const start=m.parkedLocation,angle=m.turntableAngle;
+ m.tickTurntable(.1,true);assert.deepEqual(m.parkedLocation,start);assert.equal(m.turntableAngle,angle);
+ m.tickTurntable(.1);assert.notEqual(m.parkedLocation.yaw,start.yaw);assert.notEqual(m.turntableAngle,angle);
+ assert.ok(Math.abs(Math.hypot(m.parkedLocation.x-t.x,m.parkedLocation.z-t.z)-.2)<1e-8);
+ assert.equal(m.visualParts().filter(p=>p.id==="frame").length,1);
+ const restored=new HangarBuggy(m.snapshot());assert.ok(nearAngle(restored.parkedLocation.yaw,t.yaw));assert.equal(restored.turntableMotion,null);
+ for(let n=0;n<60;n++)m.tickTurntable(.1);
+ assert.equal(m.turntableMotion,null);assert.ok(nearAngle(m.parkedLocation.yaw,t.yaw));
+ assert.ok(nearAngle(m.visualParts().find(p=>p.id==="frame").yaw,t.yaw));
+ assert.ok(m.mount());assert.ok(nearAngle(m.drive.yaw,t.yaw));
+});
+test("a partially parked or moving vehicle cannot use the turntable",()=>{
+ const m=new HangarBuggy(),t=BUGGY_TURNTABLE;assert.ok(m.mount());
+ m.drive={...m.drive,x:t.x+.8,z:t.z,yaw:0,speed:0};
+ assert.equal(m.onTurntable,false);assert.equal(m.dismount(()=>true),null);assert.equal(m.park(),false);
+ m.drive={...m.drive,x:t.x,z:t.z,speed:1};
+ assert.equal(m.dismount(()=>true),null);assert.equal(m.park(),false);
+});
+test("older turntable parking saves align outward but other parking positions are preserved",()=>{
+ const t=BUGGY_TURNTABLE,m=new HangarBuggy({parkedPose:{x:t.x,z:t.z,yaw:0}});
+ assert.ok(nearAngle(m.parkedLocation.yaw,t.yaw));
+ const away=new HangarBuggy({parkedPose:{x:0,z:10,yaw:.3}});
+ assert.ok(nearAngle(away.parkedLocation.yaw,.3));assert.equal(away.parkedLocation.z,10);
 });

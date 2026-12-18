@@ -8,6 +8,8 @@ export const DECK_RAMP=Object.freeze({x:4.5,halfWidth:1.30,start:5.1,end:19.0});
 export const EXIT_RAMP=Object.freeze({start:SHIP_STERN,end:SHIP_STERN+8,halfWidth:1.05});
 export const SERVICE_BAY=Object.freeze({x:-3.8,z:-1.0,width:4.4,depth:5.6});
 export const PARKING=Object.freeze({x:-3.8,z:7.5});
+// Flush turntable in the sample buggy parking bay; forward is local -Z at yaw=0.
+export const BUGGY_TURNTABLE=Object.freeze({...PARKING,radius:1.90,captureRadius:.40,yaw:Math.atan2(-PARKING.x,PARKING.z-SHIP_STERN),angularSpeed:Math.PI/2});
 export const lowerDeck=i=>!!i&&(i.deck===undefined||i.deck==="lower");
 export function deckHeight(deck,z,hatch=true){
  if(deck==="upper")return UPPER_Y;
