@@ -1,5 +1,6 @@
-import {SHIP_STERN,EXIT_RAMP,BUGGY_TURNTABLE} from "../ship-hangar-layout.mjs";
+import {SHIP_STERN,EXIT_RAMP,BUGGY_TURNTABLE,HATCH_SWITCH} from "../ship-hangar-layout.mjs";
 import test from "node:test";
+import {ShipInterior} from "../ship-interior.mjs";
 import assert from "node:assert/strict";
 import {drivePose,stepDrive,drivingSurface,vehiclePoint,steeringInput,DRIVE} from "../buggy-drive.mjs";
 import {HangarBuggy,buggyMaintenanceState,buggyOnTurntable} from "../hangar-buggy.mjs";
@@ -138,4 +139,17 @@ test("wider hatch admits a vehicle off centre; reverse and higher speed are avai
  assert.ok(q.speed< -2&&q.z>10);
  q={...p,x:0,z:10,y:0,yaw:0};for(let n=0;n<65;n++)q=stepDrive(q,full,.05,{hatch:false});
  assert.ok(q.speed>3.5&&q.z<10);
+});
+
+test("mounted camera turns without changing vehicle heading or walking position",()=>{
+ const i=new ShipInterior({x:0,z:10,deck:"lower",yaw:.5});i.buggyMounted=true;i.buggyHeading=.5;i.buggyLookYaw=0;
+ i.turn(.45,.2);assert.ok(Math.abs(i.yaw-.95)<1e-9);assert.equal(i.pitch,.2);assert.equal(i.buggyHeading,.5);
+ assert.equal(i.walk(1,0,.1),false);assert.equal(i.x,0);assert.equal(i.z,10);
+});
+test("enlarged hatch collision admits pedestrians when open but not closed",()=>{
+ const i=new ShipInterior({x:0,z:SHIP_STERN-2,deck:"lower",hatchPassable:true});
+ assert.equal(i.canOccupy(1.8,SHIP_STERN+1,{deck:"lower"}),true);
+ assert.equal(i.canOccupy(2.5,SHIP_STERN+1,{deck:"lower"}),false);
+ i.hatchPassable=false;assert.equal(i.canOccupy(1.8,SHIP_STERN+1,{deck:"lower"}),false);
+ assert.ok(HATCH_SWITCH.x>EXIT_RAMP.halfWidth);
 });
