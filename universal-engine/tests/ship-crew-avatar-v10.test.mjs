@@ -21,10 +21,20 @@ test("automatic attention and salute rearm only after leaving the crew's vicinit
  assert.equal(greetings.formal,null);
  passTime(interior,.2);
  assert.equal(greetings.formal.member.id,"navigator");
- assert.equal(greetings.actors(interior)[1].motion,"salute");
- assert.equal(greetings.actors(interior)[1].seated,true,"automatic salute keeps the crew anchored to the chair");
+ const rising=greetings.actors(interior)[1];
+ assert.equal(rising.seated,false,"crew stand before the salute");
+ assert.equal(rising.motion,"idle");
+ const home=SHIP_CREW[0];
+ assert.ok(Math.hypot(rising.x-home.x,rising.z-home.z)>.75,"feet are clear of the chair");
+ assert.equal(interior.canOccupy(rising.x,rising.z),false,"standing space is occupied");
+ passTime(interior,.5);
+ const salute=greetings.actors(interior)[1];
+ assert.equal(salute.motion,"salute");assert.equal(salute.seated,false);
  passTime(interior,8);
  assert.equal(greetings.formal,null);
+ const reseated=greetings.actors(interior)[1];
+ assert.equal(reseated.motion,"Seated");assert.equal(reseated.seated,true);
+ assert.deepEqual([reseated.x,reseated.z],[home.x,home.z]);
  interior.x=0;interior.z=-6.5;
  passTime(interior,.25);
  interior.x=-1.32;interior.z=-9.85;
@@ -44,11 +54,13 @@ test("player and crew share a gesture clock, make contact and resume normal cont
   const [player,mate]=greetings.actors(interior);
   assert.equal(player.motion,id);
   assert.equal(mate.motion,id);
+  if(id==="salute"){assert.equal(mate.seated,false);assert.ok(Math.hypot(mate.x-SHIP_CREW[0].x,mate.z-SHIP_CREW[0].z)>.75);}
   assert.equal(player.time,mate.time);
   if(move.gap)assert.ok(Math.abs(Math.hypot(player.x-mate.x,player.z-mate.z)-move.gap)<.001);
   if(id==="handshake")assert.equal(player.grip,mate.grip);
   passTime(interior,move.seconds);
   assert.equal(greetings.pair,null);
+  if(id==="salute")assert.equal(greetings.actors(interior)[1].motion,"Seated");
   assert.equal(interior.walk(-1,0,.08),true);
   assert.equal(ShipInterior.fromSnapshot(interior.snapshot()).greetings.pair,null);
  }
