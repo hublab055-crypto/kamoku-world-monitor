@@ -1495,7 +1495,7 @@ export function installXRUI({getRenderer,getController,onRTSSelect=()=>{},onRTSM
   });
   // The unified ship meshes use vessel-local coordinates; align the real headset
   // with the occupied seat / walked-to position, not the ship's coordinate origin.
-  const stage=shipInterior?xrMul(baseStage,xrTranslate(-shipInterior.x,-(shipInterior.buggyMounted?shipInterior.buggyEyeY-1.62:deckHeight(shipInterior.deck??"upper",shipInterior.z,shipInterior.hatchPassable)),-shipInterior.z)):baseStage;
+  const stage=shipInterior?xrMul(baseStage,xrTranslate(-shipInterior.x,-(shipInterior.buggyMounted?shipInterior.buggyEyeY-1.62:deckHeight(shipInterior.deck??"upper",shipInterior.z,shipInterior.hatchPassable,shipInterior.rampEndY)),-shipInterior.z)):baseStage;
   if(mode==="vr"){
    vrCurrentStage=stage;
    // Legacy ship-local cockpit interaction points are measured from the upper deck.

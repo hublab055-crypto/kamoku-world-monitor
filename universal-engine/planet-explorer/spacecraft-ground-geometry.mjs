@@ -17,11 +17,14 @@ function box(g,x,y,z,rx,h,rz,col){
  for(const [a,b,c,d] of [[0,1,2,3],[4,7,6,5],[0,4,5,1],[3,2,6,7],[1,5,6,2],[4,0,3,7]])
   quad(g,p[a],p[b],p[c],p[d],col);
 }
-export function spacecraftGroundGeometry(open=false,gearDown=true){
+export function spacecraftGroundGeometry(open=false,gearDown=true,rampEndY=-2){
  const g=builder(),hull=[.44,.56,.63],dark=[.075,.12,.17],frame=[.20,.32,.42],
   light=[.21,.86,.90],yellow=[.98,.72,.23],glass=[.07,.29,.46],ramp=[.27,.35,.42];
  // Flight deck, tapered nose and broad engine block
- box(g,0,2.0,4,SHIP_HALF_WIDTH+.12,SHIP_ROOF_Y-2,15.7,hull);
+ box(g,0,2.0,4,SHIP_HALF_WIDTH+.12,.18,15.7,hull);
+ box(g,0,2+HATCH_HEIGHT,4,SHIP_HALF_WIDTH+.12,SHIP_ROOF_Y-2-HATCH_HEIGHT,15.7,hull);
+ for(const side of [-1,1])box(g,side*(SHIP_HALF_WIDTH+.05),2.18,4,.07,HATCH_HEIGHT-.18,15.7,hull);
+ box(g,0,2.18,-11.7,SHIP_HALF_WIDTH+.12,HATCH_HEIGHT-.18,.14,hull);
  box(g,0,5.5,-9.9,2.85,2.6,3.6,hull);
  for(let side of [-1,1]){
   box(g,side*2.7,7.4,-9.6,.31,1.10,2.9,glass);
@@ -61,9 +64,9 @@ export function spacecraftGroundGeometry(open=false,gearDown=true){
  }else{
   box(g,0,2.0,SHIP_STERN,w,.16,.25,frame);
   // Docking ramp slopes down to ground approximately at +17 metres.
-  tri(g,[-w,2.15,EXIT_RAMP.start],[w,2.15,EXIT_RAMP.start],[w,.12,EXIT_RAMP.end],ramp);
-  tri(g,[-w,2.15,EXIT_RAMP.start],[w,.12,EXIT_RAMP.end],[-w,.12,EXIT_RAMP.end],ramp);
-  for(const x of [-w+.08,w-.08])box(g,x,.28,25,.05,.19,3.8,yellow);
+  tri(g,[-w,2.02,EXIT_RAMP.start],[w,2.02,EXIT_RAMP.start],[w,2+rampEndY+.02,EXIT_RAMP.end],ramp);
+  tri(g,[-w,2.02,EXIT_RAMP.start],[w,2+rampEndY+.02,EXIT_RAMP.end],[-w,2+rampEndY+.02,EXIT_RAMP.end],ramp);
+  for(const x of [-w+.08,w-.08])quad(g,[x-.04,2.05,EXIT_RAMP.start],[x+.04,2.05,EXIT_RAMP.start],[x+.04,2+rampEndY+.05,EXIT_RAMP.end],[x-.04,2+rampEndY+.05,EXIT_RAMP.end],yellow);
  }
  return g;
 }

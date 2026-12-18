@@ -13,10 +13,10 @@ export const PARKING=Object.freeze({x:-3.8,z:7.5});
 // Flush turntable in the sample buggy parking bay; forward is local -Z at yaw=0.
 export const BUGGY_TURNTABLE=Object.freeze({...PARKING,radius:1.90,captureRadius:.40,yaw:Math.atan2(-PARKING.x,PARKING.z-SHIP_STERN),angularSpeed:Math.PI/2});
 export const lowerDeck=i=>!!i&&(i.deck===undefined||i.deck==="lower");
-export function deckHeight(deck,z,hatch=true){
+export function deckHeight(deck,z,hatch=true,rampEndY=-2){
  if(deck==="upper")return UPPER_Y;
  if(deck==="ramp")return UPPER_Y*Math.max(0,Math.min(1,(DECK_RAMP.end-z)/(DECK_RAMP.end-DECK_RAMP.start)));
- return hatch&&z>EXIT_RAMP.start?-2*(z-EXIT_RAMP.start)/(EXIT_RAMP.end-EXIT_RAMP.start):0;
+ return hatch&&z>EXIT_RAMP.start?rampEndY*Math.min(1,(z-EXIT_RAMP.start)/(EXIT_RAMP.end-EXIT_RAMP.start)):0;
 }
 // Direction-sensitive transitions avoid teleporting between overlapping floors.
 export function deckTransition(deck,x,z,nx,nz){

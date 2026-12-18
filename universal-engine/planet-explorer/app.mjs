@@ -1,6 +1,9 @@
-import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261218-hatch-drive";
-import {footprint as vehicleFootprint} from "./buggy-drive.mjs?v=20261218-hatch-drive";
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261218-hatch-drive";
+import {blockedByStoneWall} from "./construction-system.mjs";
+import {surfaceHeight} from "./buggy-surface-drive.mjs";
+import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs";
+import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261219-ramp-service";
+import {footprint as vehicleFootprint} from "./buggy-drive.mjs?v=20261219-ramp-service";
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261219-surface-drive";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261122-v05-natural";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
@@ -18,14 +21,14 @@ import {SolarSystem,BODIES,STAR_SYSTEMS,bodyById,createCelestialPlanet,applyCele
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
-import {ShipJourney} from "./ship-journey.mjs?v=20261218-hatch-drive";
-import {SHIP_CREW} from "./ship-interior.mjs?v=20261218-hatch-drive";
+import {ShipJourney} from "./ship-journey.mjs?v=20261219-ramp-service";
+import {SHIP_CREW} from "./ship-interior.mjs?v=20261219-ramp-service";
 import {SurfaceStarship} from "./surface-starship.mjs?v=20261217-long-hangar";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=2";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261112-warp";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
 import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261218-quick-drive-seat";
-import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261218-hatch-drive";
+import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261219-ramp-service";
 import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261218-roof-turrets";
 import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20261217-long-hangar";
 import {installCelestialSkyViewport} from "./celestial-sky-viewport.mjs?v=20261112-warp";
@@ -33,7 +36,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261218-cockpit-hatch-detail";
+import {ExplorerRenderer} from "./render.mjs?v=20261219-surface-drive";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -102,7 +105,7 @@ import {PassengerFerry,ferryLocation,ferryDepartures,ferryDockArrival} from "./p
 import {WHARVES} from "./harbor-geometry.mjs?v=0.8y-harbor";
 import {LawSystem,GUARD_POSTS} from "./law-system.mjs?v=0.9l-release-wanted";
 import {installLawUI} from "./law-ui.mjs?v=0.9h-dialogue";
-import {installXRUI} from "./xr-ui.mjs?v=20261216-hangar-release";
+import {installXRUI} from "./xr-ui.mjs?v=20261219-ramp-service";
 import {applyShipVRWalk} from "./ship-vr-walk.mjs?v=20261114-social-2";
 import {FW_WEIGHTS} from "./frontier-bridge.mjs";
 import {vrLoadSpeedFactor,vrCanCarry} from "./xr-backpack.mjs?v=0.9t-bag";
@@ -345,6 +348,7 @@ function guardGroundPassable(fx,fz,tx,tz){
 }
 let scenario=null,familyLife=null,familyLifeUI=null,lastFamilyUIEpoch=-1;
 function init(saved=null){
+ hangarBuggy?.parkSurface?.();
  designStudio?.cancel();
  try{
   crewVoice?.stop();
@@ -714,7 +718,7 @@ function inputVector(){
   turn:(on("e")||on("right")?1:0)-(on("q")||on("left")?1:0)};
 }
 function avatarDailyAvailable(){
- return Boolean(renderer&&controller?.nearGround&&!voyage?.active&&!xrUI?.active&&
+ return Boolean(renderer&&controller?.nearGround&&!hangarBuggy?.surfaceDriving&&!voyage?.active&&!xrUI?.active&&
   !law?.custody&&!railwaySecurity?.jailed&&!law?.pendingDeath&&!law?.gameOver);
 }
 /** The menu previews a pose. Real harvesting, inventory and nursing remain
@@ -791,6 +795,7 @@ function doFrame(t,source="window",xrFrameInput=null){
  mobileStarshipHUD?.update();
   const socialButton=document.getElementById("ship-crew-social-open");
   if(socialButton){socialButton.style.display=voyage?.active&&!voyage.seated?"block":"none";if(!voyage?.active)document.getElementById("ship-crew-social").style.display="none";}
+ if(voyage?.interior&&voyage.isGrounded?.())voyage.interior.rampEndY=rampEndHeight((x,z)=>shipGroundHeight(terrain,surfaceShip,x,z));
  shipModeling?.update();hangarBuggy?.update(dt);
  pilotPanel?.update(Boolean(voyage?.seated&&!xrUI?.active));
  updateAvatarDaily(dt);
@@ -862,7 +867,7 @@ function doFrame(t,source="window",xrFrameInput=null){
     voyageUI?.render(dt);shipInteractionUI?.update();
     shipCombatUI?.update(shipWorldDt,{vr:false});
    }
-   if(voyage?.kind==="surface-to-surface"&&voyage.canDisembark()&&!voyage.interior.buggyMounted&&voyage.interior.z>EXIT_RAMP.end-.4){
+   if(voyage?.kind==="surface-to-surface"&&voyage.canDisembark()&&!voyage.interior.buggyMounted&&voyage.interior.z>EXIT_RAMP.end-.08){
     const leave=shipEgress();if(leave?.message)log(leave.message);
     if(source==="window")requestAnimationFrame(doFrame);
     return {forward:0,strafe:0,turn:0,traveledM:0,altitudeM:2.5,blocked:false};
@@ -886,7 +891,8 @@ function doFrame(t,source="window",xrFrameInput=null){
    renderer.captureFX&&renderer.captureFX.elapsed<renderer.captureFX.duration);
   const jailCellActive=Boolean((law?.custody||railwaySecurity?.jailed)&&renderer.custodyCell&&!jailStunned);
   const acceptsWorldInput=(!detained||jailCellActive)&&$("asset-studio").hidden&&!designStudio?.active&&$("book-overlay").hidden&&$("life-overlay").hidden&&$("town-interaction-panel").hidden&&$("railway-panel").hidden&&$("harbor-panel").hidden;
-  const input=acceptsWorldInput?inputVector():{forward:0,strafe:0,turn:0};
+  const buggyDriving=!!hangarBuggy?.surfaceDriving;
+  const input=acceptsWorldInput&&!buggyDriving?inputVector():{forward:0,strafe:0,turn:0};
   // One load-based movement speed for VR stick, desktop and walk-to.
   if(squad?.frontier){
    const stance=avatarDailyAvailable()?avatarDailyState.action:null;
@@ -895,7 +901,7 @@ function doFrame(t,source="window",xrFrameInput=null){
   }
   // Never request Quest input from window RAF: deliver it directly with the
   // immersive XR animation frame, so there is no stale-polling race.
-  const xrAxes=source==="xr"?xrFrameInput:xrUI?.inputVector?.();
+  const xrAxes=buggyDriving?null:source==="xr"?xrFrameInput:xrUI?.inputVector?.();
   if(xrAxes&&(!detained||jailCellActive)){
    // The Quest stick owns VR movement; never mix desktop camera/touch axes.
    input.forward=xrAxes.forward;
@@ -908,7 +914,7 @@ function doFrame(t,source="window",xrFrameInput=null){
   if(townLife.inside&&!jailCellActive)townLife.walk(dt,input);
   // Only the physical on-screen stick is screen-relative. Preserve VR axes,
   // keyboard walking, vehicle steering and scripted/automatic destinations.
-  if(source!=="xr"&&acceptsWorldInput&&stickPointer!==null&&controlMode==="stick"&&
+  if(!buggyDriving&&source!=="xr"&&acceptsWorldInput&&stickPointer!==null&&controlMode==="stick"&&
      !detained&&!onTrain&&!onFerry&&!inConcourse&&!townLife.inside&&
      !marine?.boarded&&!marine?.cabinId&&!fauna?.mount&&
      controller.altitudeM<=12.01&&renderer.cameraController.mode!=="free"){
@@ -943,7 +949,7 @@ function doFrame(t,source="window",xrFrameInput=null){
     running&&ship?.kind==="sailing_ship"&&ship.cruise&&!ship.anchor&&
      ship.sailTrim>0&&Math.abs(input.forward)<.1?{...input,forward:1}:input;
    const previous={x:controller.x,z:controller.z,lat:controller.lat,lon:controller.lon};
-  const manualLead=!detained&&!onTrain&&!onFerry&&!inConcourse&&!townLife.inside&&!marine?.shipboard?.active&&!marine?.cabinId&&(Math.abs(input.forward)+Math.abs(input.strafe)+Math.abs(input.turn)>.1);
+  const manualLead=buggyDriving||!detained&&!onTrain&&!onFerry&&!inConcourse&&!townLife.inside&&!marine?.shipboard?.active&&!marine?.cabinId&&(Math.abs(input.forward)+Math.abs(input.strafe)+Math.abs(input.turn)>.1);
    if(manualLead)cancelHarvestOrder("player");
   const priorResources={...actions.resources};
    const hpBefore=new Map(squad.agents.map(a=>[a.id,a.id==="player"?battle.playerHp:a.hp]));
@@ -967,7 +973,8 @@ function doFrame(t,source="window",xrFrameInput=null){
   }
   frontierUI?.updateCamera();
   // VR locomotion moves the avatar even when desktop free-camera is selected.
-  if(jailCellActive){
+  if(buggyDriving){controller.clearMoveTarget();}
+  else if(jailCellActive){
    // Detention pauses the planet, not the cell. Do not update planet position.
    if(custodyFacility){
     const events=advanceCustodyFacility(custodyFacility,dt);
@@ -1010,7 +1017,7 @@ function doFrame(t,source="window",xrFrameInput=null){
   }
   // Fuselage collision while walking on a planetary surface. Hatch remains
   // accessible at the rear, just outside the impassable pressure hull.
-  if(surfaceShip?.present(planet.id)&&controller.altitudeM<=12.01&&
+  if(!buggyDriving&&surfaceShip?.present(planet.id)&&controller.altitudeM<=12.01&&
      !onShip&&!onTrain&&!onFerry&&!inConcourse&&!townLife.inside&&!detained){
    const position=surfaceShip.offsetFromCoords(controller.origin,controller.x,controller.z,planet.radiusM);
    if(position){
@@ -1023,7 +1030,7 @@ function doFrame(t,source="window",xrFrameInput=null){
     }
    }
   }
-  if(!jailCellActive&&controller.moving&&controller.altitudeM<=12&&controller.travelMode==="walk"&&
+  if(!buggyDriving&&!jailCellActive&&controller.moving&&controller.altitudeM<=12&&controller.travelMode==="walk"&&
       !onTrain&&!onFerry&&!inConcourse&&!onShip&&!marine?.cabinId&&!townLife.inside){
    if(footVoyage?.advance(controller.lat,controller.lon,terrain.planet.radiusM))
     log("🌍 徒歩で惑星を一周しました！ 周回記録をセーブできます");
@@ -1698,6 +1705,7 @@ function completeSuccession(id){
  saveLawJournal();saveLifeJournal();updateHUD();return result;
 }
 function captureGame(){
+ try{hangarBuggy?.saveSurface?.();}catch(error){log("車両位置の保存に失敗："+error.message);}
   const state={format:"ue/explorer-demo",version:1,
    avatarV10:{schemaVersion:1,roster:avatarV10},
    planet:planet.snapshot(),explorer:controller.snapshot(),universe:universe.snapshot(),actions:actions.snapshot(),avatarStyle,
@@ -1808,7 +1816,7 @@ function boardSurfaceStarship(){
   const local=shipWorldToLocal(hatch.x,hatch.z,surfaceShip.yaw,controller.x,controller.z);
   voyage=new ShipJourney({originId:solarSystem.currentId,shipSystems:surfaceShip.shipSystems,fuel:surfaceShip.fuel,
    launchDay:planet.timeDays,launchSite:surfaceShip.snapshot(),hatchOpen:true,status:"docked",
-   interior:{schemaVersion:1,deck:"lower",x:Math.max(-.85,Math.min(.85,local.x)),
+   interior:{schemaVersion:1,deck:"lower",x:Math.max(-EXIT_RAMP.halfWidth+.27,Math.min(EXIT_RAMP.halfWidth-.27,local.x)),
     z:Math.max(EXIT_RAMP.start+2,Math.min(EXIT_RAMP.end-.6,local.z)),yaw:controller.yaw-(surfaceShip.yaw||0),mode:"interior"}});
   running=false;simWorld.clock.paused=true;lastTime=0;
   for(const fit of Object.values(avatarV10))renderer.avatarV10Assets.prefetch(fit.model);
@@ -1858,7 +1866,7 @@ function shipEgress(){
   return {ok:false,message:"地表に着陸し、立ち上がってハッチを開け、船尾へ近づいてください"};
  if(!surfaceShip?.present(solarSystem.currentId))return {ok:false,message:"地表の着陸地点が未確定です"};
  try{
-  const cabinX=voyage.interior.x,cabinZ=Math.max(EXIT_RAMP.end-1.4,voyage.interior.z);
+  const cabinX=voyage.interior.x,cabinZ=Math.max(EXIT_RAMP.end+.05,voyage.interior.z);
   controller.setLanding(surfaceShip.lat,surfaceShip.lon);
   const ground=shipLocalToWorld(0,0,surfaceShip.yaw,cabinX,cabinZ);
   controller.x=ground.x;controller.z=ground.z;
@@ -1886,6 +1894,7 @@ function completeShipLanding(){
  return travelToCelestial(voyage.destinationId,0,true);
 }
 function canDepartCelestial(){
+ if(hangarBuggy?.surfaceDriving)return {ok:false,message:"先にバギーから降車してください"};
  if(xrUI?.active)return {ok:false,message:"VR/MRを終了してから航行してください"};
  if(law?.custody||railwaySecurity?.jailed||law?.pendingDeath||law?.gameOver)
   return {ok:false,message:"拘束・継承処理中は他天体に移動できません"};
@@ -1972,6 +1981,7 @@ function finishCelestialVoyage(){
  return travelToCelestial(id,0);
 }
 function travelToCelestial(id,flightDays,stayAboard=false){
+ if(hangarBuggy?.surfaceDriving)return {ok:false,message:"先にバギーから降車してください"};
  if(xrUI?.active)return {ok:false,message:"VR/MRを終了してから航行してください"};
  if(law?.custody||railwaySecurity?.jailed||law?.pendingDeath||law?.gameOver)
   return {ok:false,message:"拘束・継承処理中は他天体に移動できません"};
@@ -3045,6 +3055,7 @@ function interactOnShip(hit){
  updateHUD();return true;
 }
 function handleSceneTap({x,y,shiftKey=false}){
+ if(hangarBuggy?.surfaceDriving)return;
  if(!renderer)return;
  if(townLife.inside){townUI?.open();return;}
  if(controller?.altitudeM>ORBIT_GROUND_CUTOFF_M){
@@ -3130,6 +3141,7 @@ $("water-entry-accept").addEventListener("click",()=>{
  if(result.ok){renderer.patchKey=null;saveMarineJournal();updateHUD();}
 });
 function handleSceneDoubleTap({x,y,shiftKey=false}){
+ if(hangarBuggy?.surfaceDriving)return;
  if(!renderer)return;
  if(townLife.inside){townUI?.open();return;}
  if(marine?.boarded?.kind==="sailing_ship"&&marine.shipboard.shipId===marine.boardedId){
@@ -3192,12 +3204,45 @@ designStudio=installDesignStudio({getWorld:()=>ownerWorld,canPlace:designCanPlac
  getDefaultGround:parts=>{if(!designCanPlace())return null;const d=Math.max(5,...parts.map(p=>Math.hypot(p.x,p.z)+Math.max(p.width,p.depth)/2+3));const g=controller.locationAt(controller.x+Math.sin(controller.yaw)*d,controller.z+Math.cos(controller.yaw)*d);return {...g,surface:terrainSurface(terrain,g.lat,g.lon)};},
  onCommit:()=>{ownerUI?.reset();if(renderer)renderer.patchKey=null;saveOwnerJournal();},log});
 shipModeling=installShipModelingBench({getVoyage:()=>voyage,getWorld:()=>ownerWorld,onCommit:saveOwnerJournal,log});
-hangarBuggy=installHangarBuggy({onHatch:shipToggleHatch,getSteer:()=>voyageUI?.buggySteering?.()??0,resetSteer:()=>voyageUI?.resetBuggySteering?.(),ledger:shipModeling.buggyLedger,getVoyage:()=>voyage,container:document.querySelector(".canvas-wrap"),log,getGround:(x,z)=>{
+function placeBuggyPlayer(point,pose,look=0){
+ const previousX=controller.x,previousZ=controller.z;
+ const geo=controller.locationAt(point.x,point.z);
+ controller.x=point.x;controller.z=point.z;controller.lat=geo.lat;controller.lon=geo.lon;
+ controller.yaw=Math.atan2(Math.sin(Math.PI-pose.yaw+look),Math.cos(Math.PI-pose.yaw+look));
+ controller.altitudeM=2.5;controller.targetAltitude(2.5);controller.travelMode="walk";
+ controller.jumpY=0;controller.jumpV=0;controller.clearMoveTarget();
+ controller.moving=Math.abs(pose.speed??0)>.05;controller.blocked=false;
+ controller.totalDistanceM+=Math.hypot(point.x-previousX,point.z-previousZ);
+}
+function buggySurfaceContext(){
+ if(!controller||!terrain||!solarSystem)return null;
+ const site=surfaceShip?.present(solarSystem.currentId)?surfaceShip:null;
+ const canDrive=!law?.custody&&!railwaySecurity?.jailed&&!law?.pendingDeath&&!law?.gameOver&&
+  !railway?.boarded&&!ferry?.boarded&&!marine?.boarded&&!townLife?.inside&&!fauna?.mount;
+ const steer=Math.max(-1,Math.min(1,inputVector().strafe+Number(keys.has("arrowright"))-Number(keys.has("arrowleft"))));
+ return {controller,site,bodyId:solarSystem.currentId,canDrive,steer,placePlayer:placeBuggyPlayer,
+  blocked:(a,b)=>blockedByStoneWall(a,b,constructions?.structures??[],b.spec?.halfWidth??.85)};
+}
+function buggyExitToPlanet(p,look){
+ if(!voyage?.active||!voyage.isGrounded()||!surfaceShip?.present(solarSystem.currentId))return false;
+ surfaceShip.fuel=voyage.fuel;surfaceShip.shipSystems=voyage.shipSystems;surfaceShip.hatchOpen=true;
+ placeBuggyPlayer(p,p,look);squad.repositionAfterLanding();
+ voyage=null;renderer.shipVoyage=null;renderer.patchKey=null;
+ running=true;simWorld.clock.paused=false;voyageUI?.close();surfaceShipUI?.update(true);
+ log("🌍 バギーで地表へ。陸地をそのまま探索できます");return true;
+}
+function buggyReturnToHangar(p,look,pitch){
+ if(voyage?.active||!surfaceShip?.present(solarSystem.currentId)||!surfaceShip.hatchOpen)return false;
+ voyage=new ShipJourney({originId:solarSystem.currentId,shipSystems:surfaceShip.shipSystems,fuel:surfaceShip.fuel,
+  launchDay:planet.timeDays,launchSite:surfaceShip.snapshot(),hatchOpen:true,status:"docked",
+  interior:{schemaVersion:1,deck:"lower",x:p.x,z:EXIT_RAMP.end-.1,yaw:p.yaw,mode:"interior"}});
+ const i=voyage.interior;i.x=p.x;i.z=p.z;i.buggyMounted=true;i.buggyQuickDrive=true;i.buggyHeading=p.yaw;i.buggyLookYaw=-look;i.buggyEyeY=p.y+1.35;i.pitch=pitch;
+ running=false;simWorld.clock.paused=true;renderer.shipVoyage=voyage;surfaceShipUI?.hide();voyageUI?.show();shipInteractionUI?.update(true);
+ log("🚙 バギーで格納庫へ戻りました");return true;
+}
+hangarBuggy=installHangarBuggy({getSurfaceContext:buggySurfaceContext,onSurfaceExit:buggyExitToPlanet,onSurfaceReturn:buggyReturnToHangar,onHatch:shipToggleHatch,getSteer:()=>voyageUI?.buggySteering?.()??0,resetSteer:()=>voyageUI?.resetBuggySteering?.(),ledger:shipModeling.buggyLedger,getVoyage:()=>voyage,container:document.querySelector(".canvas-wrap"),log,getGround:(x,z)=>{
  if(!terrain||!surfaceShip?.present(solarSystem?.currentId))return null;
- const local=shipLocalToWorld(0,0,surfaceShip.yaw||0,x,z),r=planet.radiusM;
- const lat=surfaceShip.lat+local.z/r*180/Math.PI,lon=surfaceShip.lon+local.x/(r*Math.max(.05,Math.cos(surfaceShip.lat*Math.PI/180)))*180/Math.PI;
- const g=terrainSurface(terrain,lat,lon),pad=surfaceShip.padElevationM??terrainSurface(terrain,surfaceShip.lat,surfaceShip.lon).elevationM;
- return g.water||g.river?null:g.elevationM-pad-2;
+ return shipGroundHeight(terrain,surfaceShip,x,z);
 }});hangarBuggy.update();
 function vitalsActor(){
  return rtsMode?(squad.selectedAgents()?.[0]||squad.get("player")):squad.get("player");
@@ -3276,18 +3321,20 @@ viewportGestures=bindViewportGestures($("world"),{
  deferTap:true,onTap:handleSceneTap,onDoubleTap:handleSceneDoubleTap,
  onDrag:(dx,dy)=>{
   if(!renderer||!controller||voyage?.active)return;
+  if(hangarBuggy?.turnSurface(dx,dy))return;
   if(constructionUI?.dragging())return;
   if(controller.altitudeM>ORBIT_GROUND_CUTOFF_M)renderer.panOrbit(dx,dy);
   else if(renderer.cameraController.mode==="legacy")controller.turn(dx*.006);
   else renderer.cameraController.rotate(dx,dy);
  },
- onPinch:factor=>{if(renderer&&controller&&!voyage?.active){zoomScene(factor);syncCameraControls();}}
+ onPinch:factor=>{if(renderer&&controller&&!voyage?.active&&!hangarBuggy?.surfaceDriving){zoomScene(factor);syncCameraControls();}}
 });
 $("world").addEventListener("wheel",e=>{
- if(voyage?.active)return;
+ if(voyage?.active||hangarBuggy?.surfaceDriving)return;
  e.preventDefault();zoomScene(e.deltaY>0?1.3:.77);syncCameraControls();
 },{passive:false});
 $("landing-select").addEventListener("change",()=>{
+ if(hangarBuggy?.surfaceDriving){log("降車してから着陸地点を変更してください");return;}
  clearOrbitSelection();
  const p=$("landing-select").value.split(",").map(Number);
  try{

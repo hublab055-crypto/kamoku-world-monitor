@@ -1,5 +1,5 @@
 import {SHIP_STERN} from "./ship-hangar-layout.mjs";
-import {transactFleet,VEHICLE_BAYS,workshopObstacles} from "./vehicle-fleet.mjs";
+import {transactFleet,VEHICLE_BAYS,workshopObstacles} from "./vehicle-fleet.mjs?v=20261219-ramp-service";
 export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log){
  const section=document.createElement("details");section.innerHTML=`<summary>新造車両・車両台帳</summary><small>床上の実部品と完成エンジンを移載。既存バギーとは別の車両を2台まで製造。</small>
  <details data-v-build><summary>新規製造</summary><label>車名 <input data-v-name value="自作探査車" maxlength="40"></label>

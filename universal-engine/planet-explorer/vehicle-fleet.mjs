@@ -1,6 +1,6 @@
 import {FloorFabrication,engineVisual} from "./floor-fabrication.mjs";
 import {newWorkpieceId} from "./workshop-parts.mjs?v=20261206-identity";
-import {stepDrive,footprint,drivingSurface,vehiclePoint} from "./buggy-drive.mjs?v=20261218-hatch-drive";
+import {stepDrive,footprint,drivingSurface,vehiclePoint} from "./buggy-drive.mjs?v=20261219-ramp-service";
 import {driveSpec} from "./buggy-spec.mjs";
 import {PARKING,SERVICE_BAY} from "./ship-hangar-layout.mjs";
 export const VEHICLE_BAYS=Object.freeze([{x:-4.9,z:15.6,y:0,yaw:0},{x:-2.25,z:15.6,y:0,yaw:0}]);
@@ -52,4 +52,4 @@ export function vehicleVisual(v,p){const {roles:r,values:val,spec:s}=v,[a,b,c,d,
  for(const [k,x,y,z] of [["drive",-.18,baseY,val.axleZ[val.driveAxle]],["seat",0,baseY+d-c+.18,0],["steering",0,baseY+d-c+.38,val.axleZ[0]*.7],["brake",-.17,baseY+d-c+.38,val.axleZ[0]*.7],["throttle",.17,baseY+d-c+.38,val.axleZ[0]*.7]])out.push(pose(get(r[k]),x,y,z));
  return out;
 }
-export function transactFleet(model,ledger,action){if(!ledger||model.floorError||model.fleetError||model.drive||model.fleet.drive)return {ok:false,message:"製造不可：走行・台帳状態を確認"};const f=model.floor.snapshot(),v=model.fleet.snapshot();try{action(model.fleet,model.floor);ledger.save(model.snapshot());}catch(e){model.floor=new FloorFabrication(f);model.fleet=new VehicleFleet(v);return {ok:false,message:e.message};}ledger.refresh?.();return {ok:true,message:"車両台帳を保存しました"};}
+export function transactFleet(model,ledger,action){if(model.removalMotion||!ledger||model.floorError||model.fleetError||model.drive||model.fleet.drive)return {ok:false,message:"製造不可：走行・台帳状態を確認"};const f=model.floor.snapshot(),v=model.fleet.snapshot();try{action(model.fleet,model.floor);ledger.save(model.snapshot());}catch(e){model.floor=new FloorFabrication(f);model.fleet=new VehicleFleet(v);return {ok:false,message:e.message};}ledger.refresh?.();return {ok:true,message:"車両台帳を保存しました"};}

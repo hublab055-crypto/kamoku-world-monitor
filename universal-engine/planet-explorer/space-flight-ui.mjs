@@ -1,6 +1,6 @@
 import {CREW_GESTURES} from "./ship-crew-greetings.mjs?v=20261117-crew-life";
 import {shipEncounterPosition} from "./space-combat.mjs?v=20261112-warp";
-import {pickShipContact,installShipViewGestures} from "./ship-view-gestures.mjs?v=20261109-cabin-tap";
+import {pickShipContact,installShipViewGestures} from "./ship-view-gestures.mjs?v=20261219-buggy-service";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {installShipInterior3D} from "./ship-interior-3d.mjs?v=20261218-hatch-drive";
 import {groundScenePhase} from "./ship-shared-scene.mjs?v=20261117-crew-life";
@@ -439,6 +439,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
  const dragTarget=unified?worldCanvas:shipCanvas;
  installShipViewGestures(dragTarget,{
   isActive:()=>!root.hidden,isRoaming:()=>chase&&seatedPilot(get()),getInterior:()=>get()?.interior,
+  onMaintenanceStart:(x,y,rect)=>getWorldRenderer?.()?.hangarBuggyControl?.()?.beginMaintenanceGesture(x,y,rect),
   onOrbit:(dx,dy)=>{orbitYaw=(orbitYaw+dx*.008)%(2*Math.PI);orbitPitch=clamp(orbitPitch+dy*.005,-.42,1.37);syncShipCamera();},
   onZoom:delta=>{chaseDistance=clamp(chaseDistance+Math.sign(delta)*6,28,150);syncShipCamera();},
   onTap:(x,y)=>{
