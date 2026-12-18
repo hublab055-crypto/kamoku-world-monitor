@@ -1,6 +1,6 @@
 import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,SERVICE_BAY,PARKING,SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs";
 import {SHIP_WIDTH,SHIP_WALK_LIMIT,LIVING_FURNITURE,footprint} from "./ship-workshop-layout.mjs";
-import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20261218-seat-alignment";
+import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20261218-standing-salute";
 import {ShipCrewSocial} from "./ship-crew-social.mjs?v=20261117-oasis-consent";
 import {ShipCrewAutonomy} from "./ship-crew-autonomy.mjs?v=20261117-crew-life";
 
@@ -75,7 +75,10 @@ export class ShipInterior{
   if(deck==="ramp")return Math.abs(x-DECK_RAMP.x)<=DECK_RAMP.halfWidth-.27&&z>=DECK_RAMP.start&&z<=DECK_RAMP.end;
   if(deck==="upper"&&z>DECK_RAMP.start&&z<DECK_RAMP.end&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth+.27)return false;
   if(deck==="lower"&&z>DECK_RAMP.start&&z<DECK_RAMP.end&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth+.27)return false;
-  if(deck==="upper"&&!ignoreCrew&&this.crew.some(c=>Math.hypot(x-c.x,z-c.z)<.48))return false;
+  if(deck==="upper"&&!ignoreCrew&&this.crew.some(c=>{
+   const stand=this.greetings?.standingPosition(c);
+   return Math.hypot(x-c.x,z-c.z)<.48||Boolean(stand&&Math.hypot(x-stand.x,z-stand.z)<.48);
+  }))return false;
   const r=.27;
   return !(deck==="upper"?upperBlockers:lowerBlockers).some(b=>x+r>b.x1&&x-r<b.x2&&z+r>b.z1&&z-r<b.z2);
  }
@@ -166,8 +169,11 @@ export class ShipInterior{
    const step=Math.min(distance,maxStep);
    const dx=(target.x-member.x)/distance*step,dz=(target.z-member.z)/distance*step;
    const nextX=member.x+dx,nextZ=member.z+dz;
-   const clearCrew=(x,z)=>this.crew.every(other=>other===member||
-    Math.hypot(x-other.x,z-other.z)>.59);
+   const clearCrew=(x,z)=>this.crew.every(other=>{
+    if(other===member)return true;
+    const stand=this.greetings?.standingPosition(other);
+    return Math.hypot(x-other.x,z-other.z)>.59&&(!stand||Math.hypot(x-stand.x,z-stand.z)>.59);
+   });
    if(this.canOccupy(nextX,nextZ,{ignoreCrew:true,deck:"upper"})&&clearCrew(nextX,nextZ)&&Math.hypot(nextX-this.x,nextZ-this.z)>.60){
     member.x=nextX;member.z=nextZ;member.moving=true;member.yaw=Math.atan2(dx,dz);
    }else{
