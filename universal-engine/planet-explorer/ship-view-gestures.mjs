@@ -5,13 +5,14 @@ export function pickShipContact(projected,rect,x,y,radius=52){
   .map(p=>({...p,tapDistance:Math.hypot(rect.left+p.u*rect.width-x,rect.top+p.v*rect.height-y)}))
   .filter(p=>p.tapDistance<radius).sort((a,b)=>a.tapDistance-b.tapDistance)[0]||null;
 }
-export function installShipViewGestures(target,{isActive,isRoaming,getInterior,onOrbit,onZoom,onTap,ownerWindow=globalThis.window}){
+export function installShipViewGestures(target,{isActive,isRoaming,getInterior,onOrbit,onZoom,onTap,onMaintenanceStart,ownerWindow=globalThis.window}){
  let drag=null;
  const consume=e=>{e.preventDefault();e.stopImmediatePropagation();};
  target.addEventListener('pointerdown',e=>{
   if(!isActive()||e.isPrimary===false||e.button!==0||drag)return;
   const roaming=isRoaming();if(!roaming&&!getInterior())return;
-  drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY,time:e.timeStamp,roaming,moved:false};
+  const maintenance=!roaming?onMaintenanceStart?.(e.clientX,e.clientY,target.getBoundingClientRect()):null;
+  drag={maintenance,id:e.pointerId,startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY,time:e.timeStamp,roaming,moved:false};
   target.setPointerCapture?.(e.pointerId);
   consume(e);
  },true);
@@ -19,7 +20,8 @@ export function installShipViewGestures(target,{isActive,isRoaming,getInterior,o
   if(!drag||e.pointerId!==drag.id)return;
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>8)drag.moved=true;
-  if(drag.roaming){if(drag.moved)onOrbit(dx,dy);consume(e);}
+  if(drag.maintenance){consume(e);}
+  else if(drag.roaming){if(drag.moved)onOrbit(dx,dy);consume(e);}
   else{if(drag.moved)getInterior()?.turn(dx*.006,-dy*.004);consume(e);}
   drag.x=e.clientX;drag.y=e.clientY;
  },true);
@@ -28,6 +30,7 @@ export function installShipViewGestures(target,{isActive,isRoaming,getInterior,o
   const d=drag;drag=null;
   {
    consume(e);
+   if(d.maintenance){if(e.type==='pointerup'&&isActive())d.maintenance.finish(e.clientX-d.startX,e.clientY-d.startY);return;}
    if(e.type==='pointerup'&&isActive()&&!d.moved&&Math.hypot(e.clientX-d.startX,e.clientY-d.startY)<=8&&e.timeStamp-d.time<650)
     onTap(e.clientX,e.clientY);
   }

@@ -131,7 +131,7 @@ export function createShipCrewStandIn(crew,seated=false){
  }
  return new Float32Array(a);
 }
-export function createShipGeometry(open=false,standIns=true){
+export function createShipGeometry(open=false,standIns=true,rampEndY=-2){
  const a=[];
  // Main pressure hull: 34m long, 14m wide, 3.5m ceiling
  box(a,0,-.17,-4,SHIP_WIDTH,.36,18.2,"floor");
@@ -287,7 +287,7 @@ export function createShipGeometry(open=false,standIns=true){
  };
  slope(DECK_RAMP.x-DECK_RAMP.halfWidth,DECK_RAMP.x+DECK_RAMP.halfWidth,DECK_RAMP.start,DECK_RAMP.end,UPPER_Y,0);
  for(const side of [-1,1])for(let k=0;k<=10;k++){const t=k/10;box(a,DECK_RAMP.x+side*DECK_RAMP.halfWidth,UPPER_Y*(1-t)+.43,DECK_RAMP.start+(DECK_RAMP.end-DECK_RAMP.start)*t,.09,.85,.09,"frame");}
- if(open)slope(-EXIT_RAMP.halfWidth,EXIT_RAMP.halfWidth,EXIT_RAMP.start,EXIT_RAMP.end,0,-2);
+ if(open)slope(-EXIT_RAMP.halfWidth,EXIT_RAMP.halfWidth,EXIT_RAMP.start,EXIT_RAMP.end,0,rampEndY);
  box(a,DECK_RAMP.x,UPPER_Y-.17,(DECK_RAMP.end+SHIP_STERN)/2,2*DECK_RAMP.halfWidth,.36,SHIP_STERN-DECK_RAMP.end,"floor");
  // Lower workshop and large component service area markings.
  for(const b of [SERVICE_BAY,{...PARKING,width:2.4,depth:3.2},{x:-4.9,z:15.6,width:2.4,depth:3.2},{x:-2.25,z:15.6,width:2.4,depth:3.2}]){
@@ -376,7 +376,7 @@ export function installShipInterior3D(canvas,{get}){
   gl.viewport(0,0,width,height);
   gl.clearColor(.018+.29*skyIntensity,.04+.49*skyIntensity,.071+.60*skyIntensity,1);
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);
-  const vp=multiply(perspective(88*rad,width/height,.08,180),view(interior.x,1.62+deckHeight(interior.deck??"upper",interior.z,interior.hatchPassable),interior.z,interior.yaw,interior.pitch));
+  const vp=multiply(perspective(88*rad,width/height,.08,180),view(interior.x,1.62+deckHeight(interior.deck??"upper",interior.z,interior.hatchPassable,interior.rampEndY),interior.z,interior.yaw,interior.pitch));
   gl.uniformMatrix4fv(loc.vp,false,vp);
   // The target and origin are actual perspective spheres behind the forward observation pane.
   // Their visible angular size changes as the voyage progresses.

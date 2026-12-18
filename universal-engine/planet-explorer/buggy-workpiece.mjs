@@ -7,7 +7,7 @@ export function platePreview(stock){
 }
 // One ledger write commits ownership and vehicle state together.
 export function exchangeBuggyPlate(model,ledger,id,preview=platePreview){
- if(model.drive||model.position!=="service"||!model.parts.mountPlate?.detached)return {ok:false,message:"取付プレートのボルトを外して分解してください"};
+ if(model.removalMotion||model.drive||model.position!=="service"||!model.parts.mountPlate?.detached)return {ok:false,message:"取付プレートのボルトを外して分解してください"};
  const previous=model.customPlate,previousPreview=model.plateMesh,items=ledger.inventory.items.slice();
  try{
   const item=id?ledger.inventory.items.find(i=>i.id===id):null;
@@ -39,7 +39,7 @@ export function drivePartPreview(slot,stock){
 // Teeth, bore and keyway are not certified by a bounding-box check.
 export function exchangeBuggyDrivePart(model,ledger,slot,id,preview=drivePartPreview){
  const rule=DRIVE_PART_SLOTS[slot];
- if(!rule||model.drive||model.position!=="service"||!model.parts[slot]?.detached)return {ok:false,message:"対象部品のボルトを外して分解してください"};
+ if(!rule||model.removalMotion||model.drive||model.position!=="service"||!model.parts[slot]?.detached)return {ok:false,message:"対象部品のボルトを外して分解してください"};
  const previous=model.customDriveParts[slot],previousMesh=model.drivePartMeshes[slot],items=ledger.inventory.items.slice();
  try{
   const item=id?ledger.inventory.items.find(i=>i.id===id):null;

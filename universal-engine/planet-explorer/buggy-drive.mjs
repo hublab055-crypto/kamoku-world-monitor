@@ -1,3 +1,4 @@
+import {rampContactHeight} from "./ship-ramp-ground.mjs";
 import {driveSpec} from "./buggy-spec.mjs";
 import {DECK_RAMP,EXIT_RAMP,PARKING,SERVICE_BAY,SHIP_STERN} from "./ship-hangar-layout.mjs?v=20261218-hatch-drive";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -7,8 +8,12 @@ export function drivePose(position,spec){const p=position==="service"?SERVICE_BA
 export function vehiclePoint(p,x,z){const c=Math.cos(p.yaw),s=Math.sin(p.yaw);return [p.x+c*x-s*z,p.z+s*x+c*z];}
 export function footprint(p){const {halfWidth:w,halfLength:l}=p.spec??driveSpec();return [[-w,-l],[w,-l],[-w,l],[w,l]].map(([x,z])=>vehiclePoint(p,x,z));}
 export function steeringInput(x){x=clamp(Number(x)||0,-1,1);return Math.abs(x)<=.12?0:Math.sign(x)*(Math.abs(x)-.12)/.88;}
-export function drivingSurface(p,{hatch=false,ground=null}={}){
+export function drivingSurface(p,{hatch=false,ground=null,surface=false}={}){
  const corners=footprint(p);
+ if(surface){
+  if(!ground||corners.some(([x,z])=>!Number.isFinite(ground(x,z))))return null;
+  const y=ground(p.x,p.z);return Number.isFinite(y)?y:null;
+ }
  for(const [x,z] of corners){
   if(z<=SHIP_STERN){if(Math.abs(x)>6.7||z< -12.6)return null;
    if(z>DECK_RAMP.start&&z<DECK_RAMP.end&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth)return null;
@@ -16,9 +21,7 @@ export function drivingSurface(p,{hatch=false,ground=null}={}){
   }else if(z<=EXIT_RAMP.end){if(!hatch||Math.abs(x)>EXIT_RAMP.halfWidth-.08)return null;}
   else if(!hatch||!ground||Math.hypot(x,z)>DRIVE.range||!Number.isFinite(ground(x,z)))return null;
  }
- if(p.z<=SHIP_STERN)return 0;
- if(p.z<=EXIT_RAMP.end)return -2*(p.z-SHIP_STERN)/(EXIT_RAMP.end-SHIP_STERN);
- const y=ground?.(p.x,p.z);return Number.isFinite(y)?y:null;
+ return rampContactHeight(p.x,p.z,ground);
 }
 export function stepDrive(p,input,dt,world){
  if(!Number.isFinite(dt)||dt<=0)return p;
@@ -29,11 +32,17 @@ export function stepDrive(p,input,dt,world){
  const torque=p.engine?throttle*spec.torque*ratio*.85:0;
  let speed=p.speed+dir*torque*(1-brake)/spec.wheelRadius/spec.mass*dt;
  const drag=(.25+brake*7)*dt;speed=Math.sign(speed)*Math.max(0,Math.abs(speed)-drag);
- const limit=p.z<SHIP_STERN-2?4.5:p.z<EXIT_RAMP.end+1.3?3.6:spec.maxSpeed;
+ const limit=world?.surface?spec.maxSpeed:p.z<SHIP_STERN-2?4.5:p.z<EXIT_RAMP.end+1.3?3.6:spec.maxSpeed;
  speed=clamp(speed,-Math.min(3.2,limit,spec.maxSpeed),Math.min(limit,spec.maxSpeed));
  const yaw=p.yaw+speed*Math.tan(steer)/spec.wheelbase*dt;
  const q={...p,x:p.x+Math.sin(yaw)*speed*dt,z:p.z-Math.cos(yaw)*speed*dt,yaw,speed,rpm,steer,wheelAngle:(p.wheelAngle+speed/spec.wheelRadius*dt)%(2*Math.PI)};
  const y=drivingSurface(q,world);
- if(y===null||Math.abs(y-p.y)>Math.max(.08,spec.suspensionTravel))return {...p,speed:0,rpm,steer};
- return {...q,y};
+ // Two axle contact points derive the chassis attitude, instead of floating
+ // the level body above the ramp or burying its front wheels.
+ const [fx,fz]=vehiclePoint(q,0,-spec.wheelbase/2),[bx,bz]=vehiclePoint(q,0,spec.wheelbase/2);
+ const height=world?.surface?world.ground:(x,z)=>rampContactHeight(x,z,world?.ground);
+ const fy=height?.(fx,fz),by=height?.(bx,bz);
+ const pitch=Number.isFinite(fy)&&Number.isFinite(by)?Math.atan2(fy-by,spec.wheelbase):0;
+ if(y===null||Math.abs(y-p.y)>Math.max(.08,spec.suspensionTravel)||world?.surface&&Math.abs(pitch)>Math.PI/5)return {...p,speed:0,rpm,steer};
+ return {...q,y,pitch};
 }

@@ -68,7 +68,7 @@ export class ShipInterior{
    this.greetings=new ShipCrewGreetings(this.crew);
   if(!this.canOccupy(this.x,this.z,{ignoreCrew:true})){this.x=0;this.z=-8.2;this.deck="upper";}
  }
- get floorY(){return deckHeight(this.deck,this.z,this.hatchPassable);}
+ get floorY(){return deckHeight(this.deck,this.z,this.hatchPassable,this.rampEndY);}
  canOccupy(x,z,{ignoreCrew=false,deck=this.deck}={}){
   if(!valid(x)||!valid(z)||Math.abs(x)>SHIP_WALK_LIMIT||z< -12.75||z>EXIT_RAMP.end)return false;
   if(z>SHIP_STERN-.3&&(deck!=="lower"||!this.hatchPassable||Math.abs(x)>EXIT_RAMP.halfWidth-.27))return false;
@@ -92,7 +92,7 @@ export class ShipInterior{
   const dz=(-Math.cos(this.yaw)*forward+Math.sin(this.yaw)*sideways)*speed;
   let moved=false;
   const move=(x,z)=>{const deck=deckTransition(this.deck,this.x,this.z,x,z);if(deck&&this.canOccupy(x,z,{deck})){this.x=x;this.z=z;this.deck=deck;moved=true;}};
-  move(this.x+dx,this.z);move(this.x,this.z+dz);
+  move(this.x+dx,this.z);move(this.x,this.deck==="lower"&&this.hatchPassable?Math.min(EXIT_RAMP.end,this.z+dz):this.z+dz);
   return moved;
  }
  turn(dx,dy=0){
