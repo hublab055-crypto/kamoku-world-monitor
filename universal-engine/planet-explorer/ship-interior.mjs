@@ -1,4 +1,4 @@
-import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,SERVICE_BAY,PARKING,SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs";
+import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,SERVICE_BAY,PARKING,SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261218-hatch-drive";
 import {SHIP_WIDTH,SHIP_WALK_LIMIT,LIVING_FURNITURE,footprint} from "./ship-workshop-layout.mjs";
 import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20261218-standing-salute";
 import {ShipCrewSocial} from "./ship-crew-social.mjs?v=20261117-oasis-consent";
@@ -71,7 +71,7 @@ export class ShipInterior{
  get floorY(){return deckHeight(this.deck,this.z,this.hatchPassable);}
  canOccupy(x,z,{ignoreCrew=false,deck=this.deck}={}){
   if(!valid(x)||!valid(z)||Math.abs(x)>SHIP_WALK_LIMIT||z< -12.75||z>EXIT_RAMP.end)return false;
-  if(z>SHIP_STERN-.3&&(deck!=="lower"||!this.hatchPassable||Math.abs(x)>1.05))return false;
+  if(z>SHIP_STERN-.3&&(deck!=="lower"||!this.hatchPassable||Math.abs(x)>EXIT_RAMP.halfWidth-.27))return false;
   if(deck==="ramp")return Math.abs(x-DECK_RAMP.x)<=DECK_RAMP.halfWidth-.27&&z>=DECK_RAMP.start&&z<=DECK_RAMP.end;
   if(deck==="upper"&&z>DECK_RAMP.start&&z<DECK_RAMP.end&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth+.27)return false;
   if(deck==="lower"&&z>DECK_RAMP.start&&z<DECK_RAMP.end&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth+.27)return false;
@@ -96,7 +96,8 @@ export class ShipInterior{
   return moved;
  }
  turn(dx,dy=0){
-  if(this.buggyMounted||!valid(dx)||!valid(dy))return;
+  if(!valid(dx)||!valid(dy))return;
+  if(this.buggyMounted){this.buggyLookYaw=clamp((this.buggyLookYaw??0)+dx,-Math.PI,Math.PI);this.yaw=(this.buggyHeading??this.yaw)+this.buggyLookYaw;this.pitch=clamp(this.pitch+dy,-.78,.78);return;}
   this.yaw=((this.yaw+dx+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;
   this.pitch=clamp(this.pitch+dy,-.78,.78);
  }

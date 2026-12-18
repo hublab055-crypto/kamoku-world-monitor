@@ -1,16 +1,19 @@
 import {driveSpec} from "./buggy-spec.mjs";
-import {DECK_RAMP,EXIT_RAMP,PARKING,SERVICE_BAY,SHIP_STERN} from "./ship-hangar-layout.mjs";
+import {DECK_RAMP,EXIT_RAMP,PARKING,SERVICE_BAY,SHIP_STERN} from "./ship-hangar-layout.mjs?v=20261218-hatch-drive";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const DRIVE=Object.freeze({wheelRadius:.32,wheelbase:1.52,primaryRatio:3,chainRatio:3,mass:260,maxRPM:6000,idleRPM:900,maxSteer:.55,range:100});
 export function drivePose(position,spec){const p=position==="service"?SERVICE_BAY:PARKING;return {x:p.x,z:p.z,y:0,yaw:Math.PI/2,speed:0,rpm:0,wheelAngle:0,steer:0,engine:false,spec:driveSpec(spec)};}
-export function footprint(p){const c=Math.cos(p.yaw),s=Math.sin(p.yaw),{halfWidth:w,halfLength:l}=p.spec??driveSpec();return [[-w,-l],[w,-l],[-w,l],[w,l]].map(([x,z])=>[p.x+c*x+s*z,p.z-s*x+c*z]);}
+// Heading is clockwise from -Z, matching the avatar camera. Mesh yaw is its negative.
+export function vehiclePoint(p,x,z){const c=Math.cos(p.yaw),s=Math.sin(p.yaw);return [p.x+c*x-s*z,p.z+s*x+c*z];}
+export function footprint(p){const {halfWidth:w,halfLength:l}=p.spec??driveSpec();return [[-w,-l],[w,-l],[-w,l],[w,l]].map(([x,z])=>vehiclePoint(p,x,z));}
+export function steeringInput(x){x=clamp(Number(x)||0,-1,1);return Math.abs(x)<=.12?0:Math.sign(x)*(Math.abs(x)-.12)/.88;}
 export function drivingSurface(p,{hatch=false,ground=null}={}){
  const corners=footprint(p);
  for(const [x,z] of corners){
   if(z<=SHIP_STERN){if(Math.abs(x)>6.7||z< -12.6)return null;
    if(z>DECK_RAMP.start&&z<DECK_RAMP.end&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth)return null;
    if(x>2&&z<4.5&&z>-3.0)return null;
-  }else if(z<=EXIT_RAMP.end){if(!hatch||Math.abs(x)>1.22)return null;}
+  }else if(z<=EXIT_RAMP.end){if(!hatch||Math.abs(x)>EXIT_RAMP.halfWidth-.08)return null;}
   else if(!hatch||!ground||Math.hypot(x,z)>DRIVE.range||!Number.isFinite(ground(x,z)))return null;
  }
  if(p.z<=SHIP_STERN)return 0;
@@ -26,8 +29,8 @@ export function stepDrive(p,input,dt,world){
  const torque=p.engine?throttle*spec.torque*ratio*.85:0;
  let speed=p.speed+dir*torque*(1-brake)/spec.wheelRadius/spec.mass*dt;
  const drag=(.25+brake*7)*dt;speed=Math.sign(speed)*Math.max(0,Math.abs(speed)-drag);
- const limit=p.z<EXIT_RAMP.end+1.3?2.3:spec.maxSpeed;
- speed=clamp(speed,-Math.min(2,limit),limit);
+ const limit=p.z<SHIP_STERN-2?4.5:p.z<EXIT_RAMP.end+1.3?3.6:spec.maxSpeed;
+ speed=clamp(speed,-Math.min(3.2,limit,spec.maxSpeed),Math.min(limit,spec.maxSpeed));
  const yaw=p.yaw+speed*Math.tan(steer)/spec.wheelbase*dt;
  const q={...p,x:p.x+Math.sin(yaw)*speed*dt,z:p.z-Math.cos(yaw)*speed*dt,yaw,speed,rpm,steer,wheelAngle:(p.wheelAngle+speed/spec.wheelRadius*dt)%(2*Math.PI)};
  const y=drivingSurface(q,world);

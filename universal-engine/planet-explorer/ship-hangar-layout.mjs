@@ -5,7 +5,9 @@ export const UPPER_Y=3.2;
 export const SHIP_ROOF_Y=UPPER_Y+5.3;
 export const SHIP_STERN=21,SHIP_NOSE=-13.1,SHIP_LENGTH=SHIP_STERN-SHIP_NOSE;
 export const DECK_RAMP=Object.freeze({x:4.5,halfWidth:1.30,start:5.1,end:19.0});
-export const EXIT_RAMP=Object.freeze({start:SHIP_STERN,end:SHIP_STERN+8,halfWidth:1.05});
+export const EXIT_RAMP=Object.freeze({start:SHIP_STERN,end:SHIP_STERN+8,halfWidth:2.40});
+export const HATCH_HEIGHT=2.90;
+export const HATCH_SWITCH=Object.freeze({x:EXIT_RAMP.halfWidth+.42,y:1.35,z:SHIP_STERN-.18,reach:3.0});
 export const SERVICE_BAY=Object.freeze({x:-3.8,z:-1.0,width:4.4,depth:5.6});
 export const PARKING=Object.freeze({x:-3.8,z:7.5});
 // Flush turntable in the sample buggy parking bay; forward is local -Z at yaw=0.
