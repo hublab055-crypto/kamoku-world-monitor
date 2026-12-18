@@ -1,4 +1,4 @@
-import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs";
+import {SHIP_STERN,EXIT_RAMP,SHIP_ROOF_Y} from "./ship-hangar-layout.mjs?v=20261218-roof-turrets";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs";
 /** Procedural reusable exterior mesh; forward is local -Z and rear hatch follows SHIP_STERN. */
 const unit=v=>{const l=Math.hypot(...v)||1;return v.map(n=>n/l);};
@@ -21,7 +21,7 @@ export function spacecraftGroundGeometry(open=false,gearDown=true){
  const g=builder(),hull=[.44,.56,.63],dark=[.075,.12,.17],frame=[.20,.32,.42],
   light=[.21,.86,.90],yellow=[.98,.72,.23],glass=[.07,.29,.46],ramp=[.27,.35,.42];
  // Flight deck, tapered nose and broad engine block
- box(g,0,2.0,4,SHIP_HALF_WIDTH+.12,6.5,15.7,hull);
+ box(g,0,2.0,4,SHIP_HALF_WIDTH+.12,SHIP_ROOF_Y-2,15.7,hull);
  box(g,0,5.5,-9.9,2.85,2.6,3.6,hull);
  for(let side of [-1,1]){
   box(g,side*2.7,7.4,-9.6,.31,1.10,2.9,glass);
@@ -39,7 +39,7 @@ export function spacecraftGroundGeometry(open=false,gearDown=true){
  }
  box(g,0,7.2,-13.5,4.3,1.7,.6,hull);
  box(g,0,8.37,-10.9,4.0,.24,3.0,glass);
- box(g,0,8.45,4,1.2,.26,12.5,frame);
+ box(g,0,SHIP_ROOF_Y-.05,4,1.2,.26,12.5,frame);
  // Rear engines
  for(const x of [-2.15,0,2.15]){
   box(g,x,6.0,19.93,.88,1.6,1.5,dark);
