@@ -1,10 +1,11 @@
 import {UPPER_Y,DECK_RAMP,SERVICE_BAY,PARKING,deckHeight,SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs";
 import {SHIP_WIDTH,SHIP_HALF_WIDTH,LIVING_FURNITURE} from "./ship-workshop-layout.mjs";
-import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261213-wide";
+import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261218-seat-alignment";
 import {XR_HOTAS} from "./ship-hotas-vr.mjs?v=20261128-vr-flight-controls";
 import {shipCelestialPosition} from "./ship-view-controls.mjs?v=3-chase-orbit";
 import {starDirections,inertialToShip,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261112-warp";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
+import {CREW_CUSHION,PILOT_CUSHION,crewSeatYaw,cushionTop} from "./ship-seat-alignment.mjs";
 const rad=Math.PI/180;
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 function color(hex){const h=hex.replace("#","");return [parseInt(h.slice(0,2),16)/255,parseInt(h.slice(2,4),16)/255,parseInt(h.slice(4,6),16)/255];}
@@ -45,9 +46,20 @@ function sphere(data,x,y,z,r,c){
   for(const vtx of [v(a,b),v(a+1,b+1),v(a+1,b),v(a,b),v(a,b+1),v(a+1,b+1)])data.push(...vtx);
  }
 }
-export function createShipCrewStandIn(crew){
+export function createShipCrewStandIn(crew,seated=false){
  const a=[];
  const c=crew.id==="engineer"?"uniform2":"uniform";
+ if(seated){
+  const y=cushionTop(CREW_CUSHION);
+  box(a,0,y+.29,0,.49,.55,.32,c);
+  sphere(a,0,y+.79,0,.20,"skin");
+  for(const side of [-1,1]){
+   box(a,side*.14,y+.085,.18,.20,.17,.49,"dark");
+   box(a,side*.14,y-.20,.39,.18,.48,.19,"dark");
+   box(a,side*.32,y+.26,.09,.15,.43,.17,c);
+  }
+  return new Float32Array(a);
+ }
  box(a,0,.93,0,.49,.98,.32,c);
  sphere(a,0,1.65,0,.21,"skin");
  for(const side of [-1,1]){
@@ -97,7 +109,7 @@ export function createShipGeometry(open=false,standIns=true){
   box(a,x,3.48,0,.075,.09,25.5,"line");
  }
  // Captain chair: unobstructed front glazing and controls on the armrests.
- box(a,0,.53,PILOT_SEAT_Z,.95,.26,1.05,"seat");
+ box(a,0,PILOT_CUSHION.centerY,PILOT_SEAT_Z,.95,PILOT_CUSHION.height,1.05,"seat");
  box(a,0,1.12,PILOT_SEAT_Z+.55,1.0,1.35,.20,"seat");
  box(a,0,.29,PILOT_SEAT_Z,.28,.75,.28,"frame");
  for(const x of [-.65,.65]){
@@ -142,11 +154,16 @@ export function createShipGeometry(open=false,standIns=true){
  // Crew duty seats: navigator on the bridge, engineer at engines,
  // companion in the common area. The captain's helm stays independent.
  for(const crew of SHIP_CREW){
-  const cx=crew.x,cz=crew.z;
-  box(a,cx,.51,cz,.72,.22,.70,"seat");
-  box(a,cx,1.04,cz+.31,.75,.98,.15,"seat");
-  box(a,cx,.27,cz,.17,.48,.17,"frame");
-  for(const side of [-1,1])box(a,cx+side*.42,.76,cz,.105,.13,.62,"frame");
+  const cx=crew.x,cz=crew.z,yaw=crewSeatYaw(crew),c=Math.cos(yaw),s=Math.sin(yaw),start=a.length;
+  box(a,0,CREW_CUSHION.centerY,0,.72,CREW_CUSHION.height,.70,"seat");
+  box(a,0,1.04,-.31,.75,.98,.15,"seat");
+  box(a,0,.27,0,.17,.48,.17,"frame");
+  for(const side of [-1,1])box(a,side*.42,.76,0,.105,.13,.62,"frame");
+  for(let i=start;i<a.length;i+=9){
+   const x=a[i],z=a[i+2],nx=a[i+3],nz=a[i+5];
+   a[i]=cx+c*x+s*z;a[i+2]=cz-s*x+c*z;
+   a[i+3]=c*nx+s*nz;a[i+5]=-s*nx+c*nz;
+  }
  }
  // Engine room panels and reactor housing at aft wall.
  box(a,2.9,1.26,12.2,1.45,2.5,.65,"dark");
@@ -159,9 +176,11 @@ export function createShipGeometry(open=false,standIns=true){
  // Starfield is rendered in the external inertial layer, never welded to
  // the cabin mesh: changing the ship's yaw/pitch rotates the visible stars.
  if(standIns)for(const crew of SHIP_CREW){
-  const geometry=createShipCrewStandIn(crew);
+  const geometry=createShipCrewStandIn(crew,true),yaw=crewSeatYaw(crew),c=Math.cos(yaw),s=Math.sin(yaw);
   for(let i=0;i<geometry.length;i+=9){
-   geometry[i]+=crew.x;geometry[i+2]+=crew.z;
+   const x=geometry[i],z=geometry[i+2],nx=geometry[i+3],nz=geometry[i+5];
+   geometry[i]=crew.x+c*x+s*z;geometry[i+2]=crew.z-s*x+c*z;
+   geometry[i+3]=c*nx+s*nz;geometry[i+5]=-s*nx+c*nz;
    for(let j=0;j<9;j++)a.push(geometry[i+j]);
   }
  }

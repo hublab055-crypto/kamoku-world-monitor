@@ -6,7 +6,7 @@ import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
 import {installHenshinUI} from "./henshin-ui.mjs?v=20261121-native";
 import {AVATAR_V10_STORAGE,normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261118-medical";
 import {AVATAR_DAILY_ACTIONS} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
-import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=20261122-room-motions";
+import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=20261218-seat-alignment";
 import {shipContactDistance} from "./space-combat.mjs?v=20261218-roof-turrets";
 import {installShipPilotPanel} from "./ship-pilot-panel.mjs?v=20261201-mobile-hud";
 import {installMobileStarshipHUD} from "./mobile-starship-hud.mjs?v=20261201";
@@ -18,7 +18,7 @@ import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
 import {ShipJourney} from "./ship-journey.mjs?v=20261218-roof-turrets";
-import {SHIP_CREW} from "./ship-interior.mjs?v=20261215-hangar";
+import {SHIP_CREW} from "./ship-interior.mjs?v=20261218-seat-alignment";
 import {SurfaceStarship} from "./surface-starship.mjs?v=20261217-long-hangar";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=2";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261112-warp";
@@ -160,7 +160,7 @@ function applyAvatarV10(next){
  }
 }
 function crewAvatarReady({id}){
- return Boolean(renderer?.avatarV10Assets.get(avatarV10[id].model)||renderer?.shipCrewFallbacks.has(id));
+ return Boolean(renderer?.avatarV10Assets.get(avatarV10[id].model)||renderer?.shipCrewFallbacks.has(id+":stand")||renderer?.shipCrewFallbacks.has(id+":seat"));
 }
 function saveAvatarV10(next){
  try{localStorage.setItem(AVATAR_V10_STORAGE,JSON.stringify(next));return true;}

@@ -1,6 +1,6 @@
 import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,SERVICE_BAY,PARKING,SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs";
 import {SHIP_WIDTH,SHIP_WALK_LIMIT,LIVING_FURNITURE,footprint} from "./ship-workshop-layout.mjs";
-import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20261117-family-gestures";
+import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20261218-seat-alignment";
 import {ShipCrewSocial} from "./ship-crew-social.mjs?v=20261117-oasis-consent";
 import {ShipCrewAutonomy} from "./ship-crew-autonomy.mjs?v=20261117-crew-life";
 
@@ -157,11 +157,13 @@ export class ShipInterior{
    const crossing=[-4.8,4.5].find(w=>(member.z-w)*(target.z-w)<0);
    if(crossing!==undefined)target={x:0,z:crossing+(member.z<crossing?1:-1)};
    const distance=Math.hypot(target.x-member.x,target.z-member.z);
-   if(distance<.35){
-    if(member.returning){member.returning=false;member.seated=true;member.yaw=home.yaw;}
+   const maxStep=Math.min(.16,dt)*1.9;
+   if(member.returning&&crossing===undefined&&distance<=maxStep){
+    member.x=home.x;member.z=home.z;member.returning=false;member.seated=true;member.yaw=home.yaw;
     continue;
    }
-   const step=Math.min(distance,Math.min(.16,dt)*1.9);
+   if(!member.returning&&distance<.35)continue;
+   const step=Math.min(distance,maxStep);
    const dx=(target.x-member.x)/distance*step,dz=(target.z-member.z)/distance*step;
    const nextX=member.x+dx,nextZ=member.z+dz;
    const clearCrew=(x,z)=>this.crew.every(other=>other===member||
