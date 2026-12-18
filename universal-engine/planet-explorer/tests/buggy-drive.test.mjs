@@ -2,7 +2,7 @@ import {SHIP_STERN,EXIT_RAMP} from "../ship-hangar-layout.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {drivePose,stepDrive,drivingSurface,DRIVE} from "../buggy-drive.mjs";
-import {HangarBuggy} from "../hangar-buggy.mjs";
+import {HangarBuggy,buggyMaintenanceState} from "../hangar-buggy.mjs";
 const ground=()=>-2;
 const full={throttle:1,brake:0,steer:0};
 test("engine to chain ratio drives actual wheel rotation and distance; brakes stop it",()=>{
@@ -47,4 +47,33 @@ test("left and right steering inputs turn a moving buggy in opposite directions"
  const left=stepDrive(p,{...full,steer:-1},.05,{hatch:false});
  const right=stepDrive(p,{...full,steer:1},.05,{hatch:false});
  assert.ok(left.yaw<0&&right.yaw>0);
+});
+
+test("seamless maintenance command availability follows proximity, bay and bolt state",()=>{
+ const m=new HangarBuggy(),id="engine",state=(near=true)=>buggyMaintenanceState(m,id,near);
+ assert.equal(state(false).service,false);
+ assert.equal(state().service,true);
+ assert.equal(state().loosen,false);
+ assert.ok(m.moveTo("service"));
+ assert.equal(state().parking,true);
+ assert.equal(state().loosen,true);
+ assert.equal(state(false).loosen,false);
+ assert.equal(state().detach,false);
+ for(let n=0;n<4;n++)assert.ok(m.bolt(id,-1));
+ assert.equal(state().loosen,false);
+ assert.equal(state().detach,true);
+ assert.equal(state().parking,false);
+ assert.ok(m.detach(id));
+ assert.equal(state().fit,true);assert.equal(state().tighten,false);
+ const detached=m.visualParts().filter(p=>p.id===id);
+ assert.equal(detached.length,1);assert.equal(detached[0].detached,true);
+ const restored=new HangarBuggy(m.snapshot());
+ assert.equal(buggyMaintenanceState(restored,id,true).fit,true);
+ assert.ok(m.fit(id));
+ assert.equal(state().fit,false);
+ assert.equal(state().tighten,true);
+ for(let n=0;n<4;n++)assert.ok(m.bolt(id,1));
+ assert.equal(state().parking,true);
+ assert.ok(m.moveTo("parking"));assert.ok(m.mount());
+ assert.equal(state().available,false);
 });

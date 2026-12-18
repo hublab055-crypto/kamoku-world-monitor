@@ -1918,7 +1918,10 @@ export class ExplorerRenderer{
    const buggy=this.hangarBuggy?.();if(!buggy)return;
    const parts=buggy.visualParts(),cache=this.buggyCadMeshes??=new Map(),active=new Set(parts.filter(p=>p.cadMesh).map(p=>p.cadMesh));
    for(const [key,mesh] of cache){if(!active.has(key)){mesh?.destroy();cache.delete(key);}}
+   const selected=this.hangarBuggyControl?.()?.maintenanceSelection;
+   const highlight=[1,.79,.23];
    for(const p of parts){
+    const selectedPart=p.id===selected||(selected==="engine"&&buggy.floor.engine?.location==="mounted"&&buggy.floor.engine.parts.some(part=>part.id===p.id));
     if(p.details?.length&&!p.cadMesh){
      // Root is the wheel centre (not its inner face), so front wheels steer in place.
      const root=multiply4(translate(p.x,p.y,p.z),multiply4(rotateY((p.yaw??0)+(p.steer??0)),rotX(p.wheelAngle??0)));
@@ -1927,7 +1930,7 @@ export class ExplorerRenderer{
       const rotation=q.axis==="x"?rotZ(-Math.PI/2):rotX(q.rx??0);
       const scale=scale3(q.w,q.h,q.d),local=q.center?multiply4(translate(0,-q.h/2,0),scale):scale;
       const m=multiply4(root,multiply4(translate(q.x,q.y,q.z),multiply4(rotation,local)));
-      this.drawMesh(mesh,multiply4(vp,m),[.72,.9,1],1,.86,q.color);
+      this.drawMesh(mesh,multiply4(vp,m),[.72,.9,1],1,.86,selectedPart?highlight:q.color);
      }
      continue;
     }
@@ -1939,7 +1942,7 @@ export class ExplorerRenderer{
     // Lathe mesh is already X-axial; move its bottom-origin to the shaft centre.
     const local=p.cadAxis==="x"&&!p.detached?multiply4(translate(p.w/2,-p.h/2,0),shape):shape;
     const m=multiply4(translate(p.x,p.y,p.z),multiply4(rotation,local));
-    this.drawMesh(mesh,multiply4(vp,m),[.72,.9,1],1,.86,p.color);
+    this.drawMesh(mesh,multiply4(vp,m),[.72,.9,1],1,.86,selectedPart?highlight:p.color);
    }
   }
   drawShipModelingBench(vp,vrControls=[]){
@@ -2337,6 +2340,7 @@ export class ExplorerRenderer{
    const zoom=!chase&&!remote&&!v.seated&&!crewCamera&&xr?.mode!=="vr"?(this.shipModelingControl?.()?.assemblyZoom??1):1;
    const fov=2*Math.atan(Math.tan(camera.fovDeg*DEG/2)/zoom);
    const vp=xr?.mode==="vr"?multiply4(xr.projection,multiply4(xr.view,xr.stage)):zoom===1?baseVP:multiply4(perspective(fov,asp,.12,42000),view);
+   this.hangarBuggyControl?.()?.updateSpatial?.(!chase&&!remote&&!v.seated&&!crewCamera&&xr?.mode!=="vr"&&lowerDeck(person)?p=>projectScreen(vp,p):null);
    const workshopControls=!person.buggyMounted&&lowerDeck(person)&&!chase&&!remote&&!v.seated&&!crewCamera?visibleWorkshopControls(xr?.mode==="vr"?[person.x,1.62,person.z]:camera.eye,p=>projectScreen(vp,p),k=>nearMachine(person,k)):[];
    this.shipModelingControl?.()?.updateHUD?.(xr?.mode==="vr"?[]:workshopControls);this.shipModelingControl?.()?.updateSpatial?.(!chase&&!remote&&!v.seated&&!crewCamera&&xr?.mode!=="vr"?Object.assign(p=>projectScreen(vp,p),{right:[vp[0],vp[4],vp[8]],up:[vp[1],vp[5],vp[9]],baseProject:p=>projectScreen(baseVP,p)}):null);
    this.pickVP=null;this.orbitVP=null;this.actorMarker=null;
