@@ -1,3 +1,5 @@
+import {crewSeatYaw} from "./ship-seat-alignment.mjs";
+
 export const CREW_GESTURES = Object.freeze({
  salute:{label:"敬礼",seconds:2.2},
  handshake:{label:"握手",seconds:2.65,distance:1.85,gap:.84},
@@ -12,6 +14,27 @@ export const CREW_REACH = 2.6;
 export const CREW_GREET_RADIUS = 2.35;
 const REARM_RADIUS = 3.1;
 const REARM_SECONDS = 5;
+// Keep a short upright pause before and after the actual salute.
+const SALUTE_PREPARE=.35, SALUTE_SETTLE=.2;
+const greetingDuration=(action,stand)=>CREW_GESTURES[action].seconds+(stand?SALUTE_PREPARE+SALUTE_SETTLE:0);
+const saluteClock=(time,stand)=>stand?time-SALUTE_PREPARE:time;
+
+/** Stand clear of the cushion and armrests, preferring the front of the chair. */
+export function saluteStandPoint(interior,member){
+ const yaw=crewSeatYaw(member),c=Math.cos(yaw),s=Math.sin(yaw);
+ for(const [side,front] of [[0,.86],[.85,.5],[-.85,.5],[.94,0],[-.94,0]]){
+  const p={x:member.x+c*side+s*front,z:member.z-s*side+c*front};
+  if(!interior.canOccupy(p.x,p.z,{ignoreCrew:true,deck:"upper"})||!interior.canReachCrew(p))continue;
+  if(interior.distance(p)<.72||interior.crew.some(other=>other!==member&&Math.hypot(other.x-p.x,other.z-p.z)<.68))continue;
+  return p;
+ }
+ return null;
+}
+function showStandingSalute(actor,stand,time,viewer){
+ if(stand){actor.x=stand.x;actor.z=stand.z;actor.yaw=face(stand,viewer);actor.seated=false;}
+ const t=saluteClock(time,stand),active=t>=0&&t<CREW_GESTURES.salute.seconds;
+ actor.motion=active?"salute":"idle";actor.time=active?t:null;
+}
 
 export function smoothStep(value) {
  const t = Math.min(1,Math.max(0,value));
@@ -52,11 +75,13 @@ export class ShipCrewGreetings {
   }
   if(this.pair){
    this.pair.time+=dt;
-   if(this.pair.time>=CREW_GESTURES[this.pair.action].seconds)this.pair=null;
+   if(this.pair.time>=greetingDuration(this.pair.action,this.pair.stand)||
+    (this.pair.action==="salute"&&Boolean(this.pair.stand)!==Boolean(this.pair.member.seated)))this.pair=null;
   }
   if(this.formal){
    this.formal.time+=dt;
-   if(this.formal.time>=CREW_GESTURES.salute.seconds||interior.distance(this.formal.member)>REARM_RADIUS)
+   if(this.formal.time>=greetingDuration("salute",this.formal.stand)||interior.distance(this.formal.member)>REARM_RADIUS||
+    (Boolean(this.formal.stand)!==Boolean(this.formal.member.seated)))
     this.formal=null;
   }
   for(const member of this.crew){
@@ -73,8 +98,10 @@ export class ShipCrewGreetings {
    isReady(actor)&&!this.nearby.has(actor.id)&&
    !interior.routine?.pair.includes(actor.id));
   if(!member)return;
+  const stand=member.seated?saluteStandPoint(interior,member):null;
+  if(member.seated&&!stand)return;
   this.nearby.set(member.id,{cooldown:REARM_SECONDS,left:false});
-  this.formal={member,time:0};
+  this.formal={member,time:0,stand};
  }
 
  start(interior, id, action) {
@@ -98,11 +125,19 @@ export class ShipCrewGreetings {
    if(!interior.canOccupy(a.x,a.z,{ignoreCrew:true})||!interior.canOccupy(b.x,b.z,{ignoreCrew:true}))
     return {ok:false,message:"通路の広い側で乗員に近づいてください"};
   }
+  const stand=action==="salute"&&member.seated?saluteStandPoint(interior,member):null;
+  if(action==="salute"&&member.seated&&!stand)return {ok:false,message:"乗員が立てるように座席の前を空けてください"};
   this.formal=null;
   this.nearby.set(id,{cooldown:REARM_SECONDS,left:false});
   this.playerYaw=face(origin,member);
-  this.pair={member,action,time:0,origin,pad:{x:dx*step,z:dz*step}};
+  this.pair={member,action,time:0,origin,pad:{x:dx*step,z:dz*step},stand};
   return {ok:true,message:member.name+"と"+move.label};
+ }
+
+ // Keep the original seat reservation and saved duty position during the temporary greeting.
+ standingPosition(member){
+  if(!member.seated)return null;
+  return this.pair?.member===member?this.pair.stand??null:this.formal?.member===member?this.formal.stand??null:null;
  }
 
  actors(interior) {
@@ -120,9 +155,20 @@ export class ShipCrewGreetings {
    speaking:interior.routine?.speech?.speakerId===member.id,
    time:this.formal?.member===member?this.formal.time:null
   }));
+  if(this.formal){
+   const formal=this.formal,actor=crew.find(a=>a.id===formal.member.id);
+   if(actor)showStandingSalute(actor,this.standingPosition(formal.member),formal.time,interior);
+  }
   if(!pair)return [player,...crew];
   const mate=crew.find(actor=>actor.id===pair.member.id);
   const {action,time,pad,origin}=pair;
+  if(action==="salute"){
+   const stand=this.standingPosition(pair.member);
+   showStandingSalute(mate,stand,time,player);
+   showStandingSalute(player,null,time-(stand?SALUTE_PREPARE:0),mate);
+   player.yaw=face(player,mate);mate.yaw=face(mate,player);
+   return [player,...crew];
+  }
   const contact=CREW_GESTURES[action].gap;
   const blend=contact?crewPhase(time,0,.45)*(1-crewPhase(time,2.1,CREW_GESTURES[action].seconds)):0;
   for(const [actor,sign] of [[player,1],[mate,-1]]){

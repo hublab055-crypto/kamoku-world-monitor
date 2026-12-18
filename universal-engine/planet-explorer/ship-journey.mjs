@@ -1,7 +1,7 @@
-import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs";
+import {SHIP_STERN,EXIT_RAMP,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261218-hatch-drive";
 import {bodyById,systemIdFor} from "./solar-system.mjs?v=20261112-warp";
 import {SpaceVoyage} from "./space-voyage.mjs?v=20261117-oasis-consent";
-import {ShipInterior,PILOT_SEAT_Z,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=20261218-seat-alignment";
+import {ShipInterior,PILOT_SEAT_Z,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=20261218-hatch-drive";
 import {normalizeTurrets} from "./ship-turrets.mjs?v=20261218-roof-turrets";
 import {advanceManualRoute,advanceRouteMotion,routeIntercept,remainingRouteFraction} from "./ship-route-motion.mjs?v=20261110-brake";
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -158,7 +158,7 @@ export class ShipJourney{
    cruise:"惑星間巡航",approach:"目的惑星へ接近",flyby:"目標軌道を通過・再接近中",orbit:"目的惑星の周回軌道",
    entry:"大気圏突入",atmosphere:"大気圏内航行",vtol:"VTOL垂直着陸",touchdown:"接地・エンジン停止",landed:"地表・着陸完了"}[this.status]||"航行中";
  }
- isNearHatch(){return this.interior.deck==="lower"&&this.interior.distance({x:0,z:SHIP_STERN-1})<=2.9;}
+ isNearHatch(){return this.interior.deck==="lower"&&(this.interior.distance({x:0,z:SHIP_STERN-1})<=2.9||this.interior.distance(HATCH_SWITCH)<=HATCH_SWITCH.reach);}
  isNearSeat(){return this.interior.nearHelm;}
  isGrounded(){return ["docked","landed"].includes(this.status);}
  setPower(on){

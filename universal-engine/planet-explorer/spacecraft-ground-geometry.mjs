@@ -1,4 +1,4 @@
-import {SHIP_STERN,EXIT_RAMP,SHIP_ROOF_Y} from "./ship-hangar-layout.mjs?v=20261218-roof-turrets";
+import {SHIP_STERN,EXIT_RAMP,SHIP_ROOF_Y,HATCH_HEIGHT} from "./ship-hangar-layout.mjs?v=20261218-hatch-drive";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs";
 /** Procedural reusable exterior mesh; forward is local -Z and rear hatch follows SHIP_STERN. */
 const unit=v=>{const l=Math.hypot(...v)||1;return v.map(n=>n/l);};
@@ -46,23 +46,24 @@ export function spacecraftGroundGeometry(open=false,gearDown=true){
   box(g,x,6.48,21.45,.62,.65,.17,light);
  }
  // Hatch frame and interior passage (closed/open geometry variants).
- box(g,-1.42,2.05,20.08,.18,2.25,.17,frame);
- box(g,1.42,2.05,20.08,.18,2.25,.17,frame);
- box(g,0,4.11,20.08,1.38,.22,.17,frame);
+ const w=EXIT_RAMP.halfWidth;
+ for(const side of [-1,1]){box(g,side*(SHIP_HALF_WIDTH+w)/2,2.0,SHIP_STERN,(SHIP_HALF_WIDTH-w)/2,HATCH_HEIGHT,.15,hull);box(g,side*(w+.09),2.05,SHIP_STERN,.09,HATCH_HEIGHT,.17,frame);}
+ box(g,0,2+HATCH_HEIGHT,SHIP_STERN,SHIP_HALF_WIDTH,SHIP_ROOF_Y-2-HATCH_HEIGHT,.15,hull);
+ box(g,0,2+HATCH_HEIGHT,SHIP_STERN,w,.18,.17,frame);
  // Illuminated exterior airlock control, just right of the rear hatch.
  // Remains available whether the hatch is closed or the boarding ramp is open.
- box(g,1.77,2.89,20.78,.30,.58,.17,frame);
- box(g,1.77,3.03,20.98,.22,.28,.06,yellow);
- box(g,1.77,3.18,21.05,.12,.11,.055,light);
+ box(g,w+.42,2.89,SHIP_STERN+.18,.30,.58,.17,frame);
+ box(g,w+.42,3.03,SHIP_STERN+.28,.22,.28,.06,yellow);
+ box(g,w+.42,3.18,SHIP_STERN+.34,.12,.11,.055,light);
  if(!open){
-  box(g,0,2.16,20.29,1.24,2.02,.20,dark);
-  box(g,0,3.0,20.51,.34,.15,.045,yellow);
+  box(g,0,2.0,SHIP_STERN,w,HATCH_HEIGHT,.20,dark);
+  box(g,0,3.0,SHIP_STERN+.22,.34,.15,.045,yellow);
  }else{
-  box(g,0,2.12,20.3,1.15,.16,.25,frame);
+  box(g,0,2.0,SHIP_STERN,w,.16,.25,frame);
   // Docking ramp slopes down to ground approximately at +17 metres.
-  tri(g,[-1.25,2.15,EXIT_RAMP.start],[1.25,2.15,EXIT_RAMP.start],[1.25,.12,EXIT_RAMP.end],ramp);
-  tri(g,[-1.25,2.15,EXIT_RAMP.start],[1.25,.12,EXIT_RAMP.end],[-1.25,.12,EXIT_RAMP.end],ramp);
-  for(const x of [-1.2,1.2])box(g,x,.28,25,.05,.19,3.8,yellow);
+  tri(g,[-w,2.15,EXIT_RAMP.start],[w,2.15,EXIT_RAMP.start],[w,.12,EXIT_RAMP.end],ramp);
+  tri(g,[-w,2.15,EXIT_RAMP.start],[w,.12,EXIT_RAMP.end],[-w,.12,EXIT_RAMP.end],ramp);
+  for(const x of [-w+.08,w-.08])box(g,x,.28,25,.05,.19,3.8,yellow);
  }
  return g;
 }

@@ -1,6 +1,6 @@
-import {UPPER_Y,DECK_RAMP,SERVICE_BAY,PARKING,deckHeight,SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs";
+import {UPPER_Y,DECK_RAMP,SERVICE_BAY,PARKING,deckHeight,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261218-hatch-drive";
 import {SHIP_WIDTH,SHIP_HALF_WIDTH,LIVING_FURNITURE} from "./ship-workshop-layout.mjs";
-import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261218-seat-alignment";
+import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261218-standing-salute";
 import {XR_HOTAS} from "./ship-hotas-vr.mjs?v=20261128-vr-flight-controls";
 import {shipCelestialPosition} from "./ship-view-controls.mjs?v=3-chase-orbit";
 import {starDirections,inertialToShip,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261112-warp";
@@ -272,11 +272,13 @@ export function createShipGeometry(open=false,standIns=true){
  box(a,0,-.17,4,SHIP_WIDTH,.36,34.2,"floor");
  for(const side of [-1,1]){
   box(a,side*(SHIP_HALF_WIDTH+.08),1.5,4,.23,3.2,34.2,"wall");
-  box(a,side*(SHIP_HALF_WIDTH+1.31)/2,1.5,SHIP_STERN+.08,SHIP_HALF_WIDTH-1.31,3.2,.27,"wall");
+  box(a,side*(SHIP_HALF_WIDTH+EXIT_RAMP.halfWidth)/2,1.5,SHIP_STERN+.08,SHIP_HALF_WIDTH-EXIT_RAMP.halfWidth,3.2,.27,"wall");
  }
  box(a,0,1.5,-13.08,SHIP_WIDTH,3.2,.27,"wall");
- box(a,0,2.97,SHIP_STERN+.08,2.65,.46,.28,"wall");
- if(!open)box(a,0,1.39,SHIP_STERN+.17,2.42,2.78,.28,"dark");
+ box(a,0,(HATCH_HEIGHT+3.2)/2,SHIP_STERN+.08,EXIT_RAMP.halfWidth*2,3.2-HATCH_HEIGHT,.28,"wall");
+ if(!open)box(a,0,HATCH_HEIGHT/2,SHIP_STERN+.17,EXIT_RAMP.halfWidth*2,HATCH_HEIGHT,.28,"dark");
+ box(a,HATCH_SWITCH.x,HATCH_SWITCH.y,HATCH_SWITCH.z+.08,.38,.52,.14,"frame");
+ box(a,HATCH_SWITCH.x,HATCH_SWITCH.y,HATCH_SWITCH.z-.012,.24,.24,.06,open?[.16,.85,.48]:[.92,.56,.14]);
  const slope=(x1,x2,z1,z2,y1,y2)=>{
   const n=[0,1,(y1-y2)/(z2-z1)],len=Math.hypot(...n),normal=n.map(v=>v/len);
   const col=palette.frame,points=[[x1,y1,z1],[x1,y2,z2],[x2,y2,z2],[x2,y1,z1]];
@@ -285,7 +287,7 @@ export function createShipGeometry(open=false,standIns=true){
  };
  slope(DECK_RAMP.x-DECK_RAMP.halfWidth,DECK_RAMP.x+DECK_RAMP.halfWidth,DECK_RAMP.start,DECK_RAMP.end,UPPER_Y,0);
  for(const side of [-1,1])for(let k=0;k<=10;k++){const t=k/10;box(a,DECK_RAMP.x+side*DECK_RAMP.halfWidth,UPPER_Y*(1-t)+.43,DECK_RAMP.start+(DECK_RAMP.end-DECK_RAMP.start)*t,.09,.85,.09,"frame");}
- if(open)slope(-1.23,1.23,EXIT_RAMP.start,EXIT_RAMP.end,0,-2);
+ if(open)slope(-EXIT_RAMP.halfWidth,EXIT_RAMP.halfWidth,EXIT_RAMP.start,EXIT_RAMP.end,0,-2);
  box(a,DECK_RAMP.x,UPPER_Y-.17,(DECK_RAMP.end+SHIP_STERN)/2,2*DECK_RAMP.halfWidth,.36,SHIP_STERN-DECK_RAMP.end,"floor");
  // Lower workshop and large component service area markings.
  for(const b of [SERVICE_BAY,{...PARKING,width:2.4,depth:3.2},{x:-4.9,z:15.6,width:2.4,depth:3.2},{x:-2.25,z:15.6,width:2.4,depth:3.2}]){

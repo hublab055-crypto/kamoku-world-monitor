@@ -1,6 +1,6 @@
 import {FloorFabrication,engineVisual} from "./floor-fabrication.mjs";
 import {newWorkpieceId} from "./workshop-parts.mjs?v=20261206-identity";
-import {stepDrive,footprint,drivingSurface} from "./buggy-drive.mjs";
+import {stepDrive,footprint,drivingSurface,vehiclePoint} from "./buggy-drive.mjs?v=20261218-hatch-drive";
 import {driveSpec} from "./buggy-spec.mjs";
 import {PARKING,SERVICE_BAY} from "./ship-hangar-layout.mjs";
 export const VEHICLE_BAYS=Object.freeze([{x:-4.9,z:15.6,y:0,yaw:0},{x:-2.25,z:15.6,y:0,yaw:0}]);
@@ -43,11 +43,11 @@ export class VehicleFleet{
 function rect(p){const pts=footprint(p);return [Math.min(...pts.map(q=>q[0])),Math.max(...pts.map(q=>q[0])),Math.min(...pts.map(q=>q[1])),Math.max(...pts.map(q=>q[1]))];}
 export function collides(p,obstacles){const a=rect(p);return obstacles.some(q=>{const b=rect(q);return a[0]<b[1]&&b[0]<a[1]&&a[2]<b[3]&&b[2]<a[3];});}
 export function workshopObstacles(model){const p=model.drive??model.parkedLocation??(model.position==="service"?SERVICE_BAY:PARKING);return [{...p,yaw:p.yaw??0,spec:driveSpec(model.spec)},...model.floor.visualParts().map(q=>({x:q.x,z:q.z,yaw:q.yaw??0,spec:{halfWidth:q.w/2,halfLength:q.d/2}}))];}
-export function vehicleVisual(v,p){const {roles:r,values:val,spec:s}=v,[a,b,c,d,e,f]=v.frameBounds,cx=(a+b)/2,cz=(e+f)/2,rad=s.wheelRadius,baseY=rad+.07,co=Math.cos(p.yaw),si=Math.sin(p.yaw),get=id=>v.parts.find(q=>q.id===id);
- const pose=(q,x,y,z,yaw=0,extra={})=>({...q,x:p.x+co*x+si*z,y:(p.y??0)+y,z:p.z-si*x+co*z,yaw:p.yaw+yaw,color:[.65,.72,.77],...extra});
+export function vehicleVisual(v,p){const {roles:r,values:val,spec:s}=v,[a,b,c,d,e,f]=v.frameBounds,cx=(a+b)/2,cz=(e+f)/2,rad=s.wheelRadius,baseY=rad+.07,get=id=>v.parts.find(q=>q.id===id);
+ const pose=(q,x,y,z,yaw=0,extra={})=>{const [sx,sz]=vehiclePoint(p,x,z);return {...q,x:sx,y:(p.y??0)+y,z:sz,yaw:-p.yaw+yaw,color:[.65,.72,.77],...extra};};
  const out=r.frame.map(id=>{const q=get(id);return pose(q,q.x-cx,baseY+q.y-c,q.z-cz,q.yaw,{color:[.82,.48,.20]});});
  for(let i=0;i<r.axles.length;i++){const q=get(r.axles[i]),z=val.axleZ[i];out.push(pose(q,-q.h/2,rad,z,0,{axis:"x",wheelAngle:i===val.driveAxle?p.wheelAngle??0:0}));const wheelIds=v.n===2?[r.wheels[i]]:r.wheels.slice(i*2,i*2+2);
- for(const [j,id] of wheelIds.entries()){const t=get(id),x=v.n===2?0:(j===0?-v.track/2:v.track/2);out.push(pose(t,x-t.h/2,rad,z,0,{axis:"x",wheelAngle:p.wheelAngle??0,steer:i===0?p.steer??0:0,color:[.10,.12,.14]}));}}
+ for(const [j,id] of wheelIds.entries()){const t=get(id),x=v.n===2?0:(j===0?-v.track/2:v.track/2);out.push(pose(t,x-t.h/2,rad,z,0,{axis:"x",wheelAngle:p.wheelAngle??0,steer:i===0?-(p.steer??0):0,color:[.10,.12,.14]}));}}
  const anchor=pose({},0,baseY+d-c,val.engineZ);out.push(...engineVisual(v.engine,anchor,(p.wheelAngle??0)*s.ratio));
  for(const [k,x,y,z] of [["drive",-.18,baseY,val.axleZ[val.driveAxle]],["seat",0,baseY+d-c+.18,0],["steering",0,baseY+d-c+.38,val.axleZ[0]*.7],["brake",-.17,baseY+d-c+.38,val.axleZ[0]*.7],["throttle",.17,baseY+d-c+.38,val.axleZ[0]*.7]])out.push(pose(get(r[k]),x,y,z));
  return out;

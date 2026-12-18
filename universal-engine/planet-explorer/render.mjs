@@ -1,6 +1,6 @@
 import {normalizeTurrets,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261218-roof-turrets";
 import {shipTurretGeometry,TURRET_TRUNNION_Y} from "./ship-turret-geometry.mjs?v=20261218-roof-turrets";
-import {UPPER_Y,deckHeight,lowerDeck} from "./ship-hangar-layout.mjs";
+import {UPPER_Y,deckHeight,lowerDeck,BUGGY_TURNTABLE} from "./ship-hangar-layout.mjs?v=20261218-hatch-drive";
 import {partQuat,quaternionMatrix} from "./assembly-pose.mjs";
 import {WORKPIECE_SHELF,shelfSlot,chainTravel,GRIPPER} from "./workshop-cell.mjs";
 import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261208-nc-v2";
@@ -14,10 +14,10 @@ import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261215-machined-pivots";
 import {screwDepth} from "./workshop-joints.mjs?v=20261205-fasteners";
-import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261218-seat-alignment";
+import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261218-standing-salute";
 import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261218-seat-alignment";
 import {normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261118-medical";
-import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261218-cockpit-detail";
+import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261218-cockpit-hatch-detail";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs";
 import {geoNormal,geoOffset,geoLocal,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
 import {buildRiverWaterPatch} from "./landscape-relief.mjs";
@@ -70,13 +70,13 @@ import {custodyFacilityGeometry,custodyFacilityDoorGeometry,custodyAtriumGuardra
 import {railwayJourneyPose,railwayTrackSamples,railwayStationCoordinates} from "./railway-world.mjs?v=0.8x-rail-safety";
 import {trackGeometry,trackFenceGeometry,trackCrossingGeometry,wheelSpokesGeometry,connectingRodGeometry,steamPuffGeometry,locomotiveMotion} from "./railway-animated-geometry.mjs?v=0.8z-crossing";
 import {guardGeometry,guardPostGeometry} from "./guard-geometry.mjs?v=0.9e-guard";
-import {spacecraftGroundGeometry,spacecraftCockpitCrewWindowGeometry} from "./spacecraft-ground-geometry.mjs?v=20261218-roof-turrets";
+import {spacecraftGroundGeometry,spacecraftCockpitCrewWindowGeometry} from "./spacecraft-ground-geometry.mjs?v=20261218-hatch-drive";
 import {COCKPIT_SWITCHES,COCKPIT_LEVER} from "./ship-control-hit.mjs?v=20261109-pilot-access";
 import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT_X,XR_HOLO_READOUT_Y,xrHologramReadouts} from "./ship-hologram-vr.mjs?v=20261118-clear-view";
 import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20261128-vr-flight-controls";
 import {windshieldTelemetry,windshieldBodyId,compassLabel,pitchLadderOffset} from "./ship-windshield-hud.mjs?v=20261116-pitch-ladder";
 import {starshipDescentHeight} from "./surface-starship-landing.mjs?v=2";
-import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261218-cockpit-detail";
+import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261218-cockpit-hatch-detail";
 import {shipCameraPose} from "./ship-view-controls.mjs?v=20261216-drive";
 import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261112-warp";
 import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261218-roof-turrets";
@@ -1938,6 +1938,29 @@ export class ExplorerRenderer{
   }
   drawHangarBuggy(vp){
    const buggy=this.hangarBuggy?.();if(!buggy)return;
+   const t=BUGGY_TURNTABLE,light=[.72,.9,1],radius=t.radius;
+   const draw=(shape,root,x,y,z,w,h,d,color,yaw=0)=>{
+    const mesh=this.ownerPrimitiveMeshes[shape];if(!mesh)return;
+    const model=multiply4(root,multiply4(translate(x,y,z),multiply4(rotateY(yaw),scale3(w,h,d))));
+    this.drawMesh(mesh,multiply4(vp,model),light,1,.86,color);
+   };
+   const fixed=translate(t.x,0,t.z),disk=multiply4(fixed,rotateY(buggy.turntableAngle));
+   // Recessed-looking flush annulus, moving steel disk and fixed warning markings.
+   draw("cylinder",fixed,0,.002,0,2*radius,.014,2*radius,[.48,.33,.12]);
+   draw("cylinder",disk,0,.005,0,2*radius-.16,.018,2*radius-.16,[.22,.29,.33]);
+   for(let n=0;n<16;n++){
+    const a=n*Math.PI/8,x=Math.sin(a)*(radius-.045),z=-Math.cos(a)*(radius-.045);
+    draw("cube",fixed,x,.019,z,.12,.008,.065,n%2?[.12,.15,.17]:[.95,.65,.17],a);
+   }
+   for(let n=0;n<8;n++){
+    const a=n*Math.PI/4,x=Math.sin(a)*.98,z=-Math.cos(a)*.98;
+    draw("cube",disk,x,.025,z,.025,.006,1.45,[.37,.49,.54],a);
+   }
+   draw("cube",disk,0,.027,0,.065,.009,1.85,[.46,.78,.82]);
+   // Stationary exit chevron points at the centre of the stern hatch.
+   const exitMark=multiply4(fixed,rotateY(-t.yaw));
+   draw("cube",exitMark,0,.017,-radius-.23,.065,.010,.35,[.31,.88,.74]);
+   for(const side of [-1,1])draw("cube",exitMark,side*.13,.017,-radius-.36,.055,.010,.25,[.31,.88,.74],side*.8);
    const parts=buggy.visualParts(),cache=this.buggyCadMeshes??=new Map(),active=new Set(parts.filter(p=>p.cadMesh).map(p=>p.cadMesh));
    for(const [key,mesh] of cache){if(!active.has(key)){mesh?.destroy();cache.delete(key);}}
    const selected=this.hangarBuggyControl?.()?.maintenanceSelection;
@@ -2317,7 +2340,7 @@ export class ExplorerRenderer{
    gl.uniform1f(this.uXROcclusionEnabled,0);
    // Exterior follow camera is allowed only from the pilot seat. Neither
    // the camera nor the exterior hull is a second spacecraft simulation.
-   const remote=this.shipRemotePilot&&!v.seated;
+   const remote=this.shipRemotePilot&&!v.seated&&!person.buggyMounted;
    const chase=this.xrView?.mode!=="vr"&&this.shipCameraMode==="chase"&&Boolean(v.seated||remote||person.mode==="cockpit");
    const landingAttitude=v.status==="entry"&&v.seated?
     -.30*Math.sin(Math.PI*Math.min(1,Math.max(0,v.stageProgress||0))*.92):
