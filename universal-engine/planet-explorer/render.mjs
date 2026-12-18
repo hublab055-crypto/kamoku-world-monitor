@@ -946,7 +946,7 @@ export class ExplorerRenderer{
    ];
    this.shipPlanetSphere=new Mesh(gl,celestialBallGeometry([1,1,1]));
    this.shipTurretMeshes=Object.fromEntries(["pulse","missile","ciws"].map(kind=>
-    [kind,Object.fromEntries(Object.entries(shipTurretGeometry(kind)).map(([part,g])=>[part,new Mesh(gl,g)]))]));
+    [kind,Object.fromEntries(Object.entries(shipTurretGeometry(kind)).filter(([,g])=>g.indices.length>0).map(([part,g])=>[part,new Mesh(gl,g)]))]));
    this.defaultGroundTurrets=normalizeTurrets();
    this.shipCrewWindow=new Mesh(gl,spacecraftCockpitCrewWindowGeometry());
    this.shipCrewWindowFrame=new Mesh(gl,spacecraftCockpitCrewWindowGeometry({standIns:false}));
@@ -1639,7 +1639,7 @@ export class ExplorerRenderer{
   const pitch=multiply4(yaw,multiply4(translate(0,TURRET_TRUNNION_Y,0),rotX(mount.pitch||0)));
   this.drawMesh(parts.base,base,light,1,.9);
   this.drawMesh(parts.housing,yaw,light,1,.9);
-  if(parts.cradle.count)this.drawMesh(parts.cradle,pitch,light,1,.9);
+  if(parts.cradle?.count)this.drawMesh(parts.cradle,pitch,light,1,.9);
   const rearward=recoilOffset(mount.weapon,mount.recoil);
   this.drawMesh(parts.emitter,multiply4(pitch,translate(0,0,rearward)),light,1,.9);
   this.drawMesh(parts.indicator,yaw,light,1,mount.aligned?1:.62);
