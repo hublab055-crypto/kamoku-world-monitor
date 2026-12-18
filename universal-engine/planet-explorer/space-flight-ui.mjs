@@ -229,7 +229,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
  }
  function getViewSettings(){return {...viewSettings};}
  function seatedPilot(v){return Boolean(v&&(v.seated===true||v.kind!=="surface-to-surface"&&v.interior?.mode==="cockpit"));}
- function canPilot(v){return Boolean(v?.active&&(seatedPilot(v)||remotePilot)&&!v?.isCrewTest);}
+ function canPilot(v){return Boolean(v?.active&&!v.interior?.buggyMounted&&(seatedPilot(v)||remotePilot)&&!v?.isCrewTest);}
  function syncShipCamera(){
   const v=get(),seated=seatedPilot(v),piloting=canPilot(v);
   if(!piloting)chase=false;
@@ -272,7 +272,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
   translationButton.textContent=translationMode?"操舵に戻す":"平行移動";
   translationButton.setAttribute("aria-pressed",String(Boolean(translationMode)));
   touchPad.querySelector(".flight-touch-caption").textContent=piloting?
-   (translationMode?"↔ 横移動 / ↑上昇 ↓下降":"↔ 旋回 / ↑機首上げ ↓機首下げ"):"船内歩行";
+   (translationMode?"↔ 横移動 / ↑上昇 ↓下降":"↔ 旋回 / ↑機首上げ ↓機首下げ"):(v?.interior?.buggyQuickDrive?"↔ ステアリング":"船内歩行");
   touchPad.style.left=piloting?"calc(125px + env(safe-area-inset-left,0px))":"";
   touchPad.style.transform="";
  }
@@ -697,7 +697,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
    target.name+"  接近"+Math.round(p*100)+"%\n航路速度 "+courseSpeed.toFixed(2)+"%/秒"+
    (v.status==="flyby"?"\n⚠ 目標軌道を高速通過。逆噴射で減速":"");
  }
- return {render,translationInput,getViewSettings,setViewSettings,showCrew,
+ return {render,translationInput,getViewSettings,setViewSettings,showCrew,buggySteering:()=>root.hidden?0:Math.max(-1,Math.min(1,(shipPointer===null?0:shipStick.x)+Number(held.has("right"))-Number(held.has("left")))),resetBuggySteering:()=>{held.clear();resetShipStick();},
   toggleCamera:()=>{if(!canPilot(get()))return {ok:false,message:"操縦席かリモコン操縦を有効にしてください"};chase=!chase;syncShipCamera();return {ok:true,message:chase?"🎥 船外追従視点":"👁 操縦席視点"};},
   toggleWide:()=>{setViewSettings({wide:!wide});return {ok:true,message:wide?"⛶ 広画面ON":"▣ 詳細UI表示"};},
   close:()=>{held.clear();resetShipStick();resetLookStick();root.hidden=true;},
