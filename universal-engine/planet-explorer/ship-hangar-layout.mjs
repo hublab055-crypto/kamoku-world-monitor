@@ -12,6 +12,7 @@ export const HATCH_SWITCH=Object.freeze({x:EXIT_RAMP.halfWidth+.42,y:1.35,z:SHIP
 export const SERVICE_BAY=Object.freeze({x:-3.8,z:-1.0,width:4.4,depth:5.6});
 // Dedicated full-size service rack, immediately forward of the left-side service bay.
 export const BUGGY_PARTS_RACK=Object.freeze({x:-5.92,z:-5.18,width:1.35,depth:5.3,levels:Object.freeze([.075,.88,1.69])});
+export const ENGINE_SERVICE_BENCH=Object.freeze({x:-3.45,z:-6.05,width:1.62,depth:2.4,top:.88,reach:2.3});
 export const PARKING=Object.freeze({x:CAROUSEL_SLOTS[0].x,z:CAROUSEL_SLOTS[0].z});
 // Flush turntable in the sample buggy parking bay; forward is local -Z at yaw=0.
 export const BUGGY_TURNTABLE=Object.freeze({...PARKING,radius:1.90,captureRadius:.40,yaw:Math.atan2(-PARKING.x,PARKING.z-SHIP_STERN),angularSpeed:Math.PI/2});

@@ -1,6 +1,6 @@
 import {shipFrame,shipToSurfacePose,surfaceToShipPose,canExitRamp,approachingRamp,surfaceHeight,surfaceHullBlocked} from "./buggy-surface-drive.mjs?v=20261219-carousel-salvage";
-import {SHIP_STERN} from "./ship-hangar-layout.mjs?v=20261219-carousel-salvage";
-import {transactFleet,VEHICLE_BAYS,workshopObstacles} from "./vehicle-fleet.mjs?v=20261219-carousel-salvage";
+import {SHIP_STERN} from "./ship-hangar-layout.mjs?v=20261219-engine-service";
+import {transactFleet,VEHICLE_BAYS,workshopObstacles} from "./vehicle-fleet.mjs?v=20261219-engine-service";
 export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,onHatch,{container,getSurfaceContext=()=>null,onSurfaceExit=()=>false,onSurfaceReturn=()=>false}={}){
  const section=document.createElement("details");section.innerHTML=`<summary>購入・新造車両の運転</summary><small>床上の実部品と完成エンジンを移載。既存バギーとは別の車両を小型2台・大型1台まで保有。</small>
  <details data-v-build><summary>新規製造</summary><label>車名 <input data-v-name value="自作探査車" maxlength="40"></label>

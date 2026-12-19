@@ -1,6 +1,6 @@
 import {rampContactHeight} from "./ship-ramp-ground.mjs";
 import {driveSpec} from "./buggy-spec.mjs";
-import {DECK_RAMP,EXIT_RAMP,PARKING,SERVICE_BAY,SHIP_STERN,BUGGY_PARTS_RACK} from "./ship-hangar-layout.mjs?v=20261219-carousel-salvage";
+import {DECK_RAMP,EXIT_RAMP,PARKING,SERVICE_BAY,SHIP_STERN,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261219-engine-service";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const DRIVE=Object.freeze({wheelRadius:.32,wheelbase:1.52,primaryRatio:3,chainRatio:3,mass:260,maxRPM:6000,idleRPM:900,maxSteer:.55,range:100});
 export function drivePose(position,spec){const p=position==="service"?SERVICE_BAY:PARKING;return {x:p.x,z:p.z,y:0,yaw:Math.PI/2,speed:0,rpm:0,wheelAngle:0,steer:0,engine:false,spec:driveSpec(spec)};}
@@ -23,6 +23,8 @@ export function drivingSurface(p,{hatch=false,ground=null,surface=false}={}){
   if(!ground||corners.some(([x,z])=>!Number.isFinite(ground(x,z))))return null;
   const y=ground(p.x,p.z);return Number.isFinite(y)?y:null;
  }
+ const b=ENGINE_SERVICE_BENCH, xs=corners.map(q=>q[0]),zs=corners.map(q=>q[1]);
+ if(Math.min(...xs)<b.x+b.width/2&&Math.max(...xs)>b.x-b.width/2&&Math.min(...zs)<b.z+b.depth/2&&Math.max(...zs)>b.z-b.depth/2)return null;
  for(const [x,z] of corners){
   if(z<=SHIP_STERN){if(Math.abs(x)>6.7||z< -12.6)return null;
    const r=BUGGY_PARTS_RACK;if(Math.abs(x-r.x)<=r.width/2&&Math.abs(z-r.z)<=r.depth/2)return null;

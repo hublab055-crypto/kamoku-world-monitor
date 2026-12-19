@@ -1,4 +1,4 @@
-import {ROLES,transactFloor} from "./floor-fabrication.mjs";
+import {ROLES,transactFloor} from "./floor-fabrication.mjs?v=20261219-engine-service";
 const names=["ブロック","クランク","コンロッド","ピストン","シリンダー","ヘッド"];
 export function installFloorFabrication(panel,model,ledger,enabled,log){
  const section=document.createElement("details");section.innerHTML=`<summary>汎用床上組立・自作エンジン</summary>
