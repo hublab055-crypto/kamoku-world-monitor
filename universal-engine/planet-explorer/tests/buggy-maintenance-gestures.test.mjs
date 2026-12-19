@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {HangarBuggy,BUGGY_PARTS} from "../hangar-buggy.mjs";
-import {pickMaintenanceTarget} from "../buggy-maintenance-gestures.mjs";
+import {pickMaintenanceTarget,rackPose} from "../buggy-maintenance-gestures.mjs";
 import {installShipViewGestures} from "../ship-view-gestures.mjs";
 import {drivePose,stepDrive,drivingSurface} from "../buggy-drive.mjs";
 import {EXIT_RAMP,SHIP_STERN,deckHeight} from "../ship-hangar-layout.mjs";
@@ -17,9 +17,11 @@ test("individual bolts are visible, removable once, and restore the same identit
  assert.equal(r.visualParts().filter(p=>p.id==="wheel00:bolt:2"&&!p.installed).length,1);
  assert.equal(r.startRemoval("wheel00"),false);
  for(const i of [0,1,3])assert.ok(r.bolt("wheel00",-1,i));
+ assert.equal(r.startRemoval("wheel00"),false);
+ for(let i=0;i<12;i++)r.tickRemoval(.1);
  assert.ok(r.startRemoval("wheel00"));
  assert.equal(r.fit("wheel00"),false);assert.equal(r.mount(),false);
- for(let i=0;i<10;i++)r.tickRemoval(.1);
+ for(let i=0;i<15;i++)r.tickRemoval(.1);
  assert.equal(r.visualParts().filter(p=>p.id==="wheel00").length,1);assert.ok(r.fit("wheel00"));
  for(let i=0;i<4;i++)assert.ok(r.bolt("wheel00",1,i));
  assert.ok(r.complete);
@@ -30,13 +32,16 @@ test("engine requires cleared seat and chain and follows the crane without dupli
  assert.equal(m.startRemoval("engine"),false);
  for(const id of ["seat","chain"]){while(m.parts[id].bolts)m.bolt(id,-1);assert.ok(m.detach(id));}
  const initial=m.visualParts().find(p=>p.id==="engine");
+ for(let i=0;i<12;i++)m.tickRemoval(.1);
+ assert.equal(m.startRemoval("engine"),false); // crane must first be positioned above engine
+ assert.ok(m.handling.moveHead(initial.x,initial.z));
  assert.ok(m.startRemoval("engine"));assert.equal(m.removalMotion.crane,true);
  assert.equal(m.startRemoval("engine"),false);assert.equal(m.fit("engine"),false);
  for(let i=0;i<12;i++)m.tickRemoval(.1);
  let p=m.visualParts().find(p=>p.id==="engine"),hook=m.visualParts().find(p=>p.id==="crane-hook");
  assert.ok(p.y>initial.y+.5);assert.equal(p.x,initial.x);assert.equal(hook.x,p.x);assert.equal(hook.z,p.z);
  for(let i=0;i<50;i++)m.tickRemoval(.1);
- assert.equal(m.removalMotion,null);p=m.visualParts().find(p=>p.id==="engine");assert.equal(p.y,0);
+ assert.equal(m.removalMotion,null);p=m.visualParts().find(p=>p.id==="engine");assert.equal(p.y,rackPose(p).y);
  assert.equal(m.visualParts().filter(p=>p.id==="engine").length,1);
  assert.ok(new HangarBuggy(m.snapshot()).parts.engine.detached);
 });

@@ -1,6 +1,6 @@
 import {FloorFabrication,engineVisual} from "./floor-fabrication.mjs";
 import {newWorkpieceId} from "./workshop-parts.mjs?v=20261206-identity";
-import {stepDrive,footprint,drivingSurface,vehiclePoint} from "./buggy-drive.mjs?v=20261219-ramp-service";
+import {stepDrive,footprint,drivingSurface,vehiclePoint} from "./buggy-drive.mjs?v=20261219-screw-rack";
 import {driveSpec} from "./buggy-spec.mjs";
 import {PARKING,SERVICE_BAY} from "./ship-hangar-layout.mjs";
 export const VEHICLE_BAYS=Object.freeze([{x:-4.9,z:15.6,y:0,yaw:0},{x:-2.25,z:15.6,y:0,yaw:0}]);

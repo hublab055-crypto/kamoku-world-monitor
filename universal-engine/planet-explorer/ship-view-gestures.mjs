@@ -20,7 +20,7 @@ export function installShipViewGestures(target,{isActive,isRoaming,getInterior,o
   if(!drag||e.pointerId!==drag.id)return;
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>8)drag.moved=true;
-  if(drag.maintenance){consume(e);}
+  if(drag.maintenance){if(drag.moved)drag.maintenance.move?.(e.clientX-drag.startX,e.clientY-drag.startY);consume(e);}
   else if(drag.roaming){if(drag.moved)onOrbit(dx,dy);consume(e);}
   else{if(drag.moved)getInterior()?.turn(dx*.006,-dy*.004);consume(e);}
   drag.x=e.clientX;drag.y=e.clientY;
@@ -30,12 +30,12 @@ export function installShipViewGestures(target,{isActive,isRoaming,getInterior,o
   const d=drag;drag=null;
   {
    consume(e);
-   if(d.maintenance){if(e.type==='pointerup'&&isActive())d.maintenance.finish(e.clientX-d.startX,e.clientY-d.startY);return;}
+   if(d.maintenance){if(e.type==='pointerup'&&isActive())d.maintenance.finish(e.clientX-d.startX,e.clientY-d.startY);else d.maintenance.cancel?.();return;}
    if(e.type==='pointerup'&&isActive()&&!d.moved&&Math.hypot(e.clientX-d.startX,e.clientY-d.startY)<=8&&e.timeStamp-d.time<650)
     onTap(e.clientX,e.clientY);
   }
  };
  for(const name of ['pointerup','pointercancel','lostpointercapture'])target.addEventListener(name,finish,true);
  target.addEventListener('wheel',e=>{if(isActive()&&isRoaming()){consume(e);onZoom(e.deltaY);}},{capture:true,passive:false});
- ownerWindow?.addEventListener('blur',()=>{drag=null;});
+ ownerWindow?.addEventListener('blur',()=>{drag?.maintenance?.cancel?.();drag=null;});
 }

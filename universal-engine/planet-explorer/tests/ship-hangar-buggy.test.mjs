@@ -1,3 +1,4 @@
+import {BUGGY_PARTS_RACK} from "../ship-hangar-layout.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {ShipInterior} from "../ship-interior.mjs";
@@ -64,7 +65,7 @@ test("sample ATV has four centered tires, hubs and an open modular chassis",()=>
  for(let i=0;i<4;i++)assert.ok(m.bolt("wheel00",-1));
  assert.ok(m.detach("wheel00"));
  const restored=new HangarBuggy(m.snapshot()),detached=restored.visualParts().filter(p=>p.id==="wheel00");
- assert.equal(detached.length,1);assert.ok(detached[0].detached);assert.equal(detached[0].y,detached[0].w/2);
+ assert.equal(detached.length,1);assert.ok(detached[0].detached);assert.equal(detached[0].y,BUGGY_PARTS_RACK.levels[1]+detached[0].w/2);
  assert.ok(restored.fit("wheel00"));for(let i=0;i<4;i++)assert.ok(restored.bolt("wheel00",1));
  assert.ok(restored.complete);
 });

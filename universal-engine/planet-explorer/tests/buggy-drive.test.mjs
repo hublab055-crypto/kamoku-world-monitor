@@ -62,6 +62,8 @@ test("seamless maintenance command availability follows proximity, bay and bolt 
  assert.equal(state().detach,false);
  for(let n=0;n<4;n++)assert.ok(m.bolt(id,-1));
  assert.equal(state().loosen,false);
+ assert.equal(state().detach,false); // bolt extraction is visibly in progress
+ for(let n=0;n<12;n++)m.tickRemoval(.1);
  assert.equal(state().detach,true);
  assert.equal(state().parking,false);
  assert.ok(m.detach(id));
@@ -74,6 +76,8 @@ test("seamless maintenance command availability follows proximity, bay and bolt 
  assert.equal(state().fit,false);
  assert.equal(state().tighten,true);
  for(let n=0;n<4;n++)assert.ok(m.bolt(id,1));
+ assert.equal(state().parking,false);
+ for(let n=0;n<12;n++)m.tickRemoval(.1);
  assert.equal(state().parking,true);
  assert.ok(m.moveTo("parking"));assert.ok(m.mount());
  assert.equal(state().available,false);

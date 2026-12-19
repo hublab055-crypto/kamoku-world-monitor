@@ -1,6 +1,6 @@
 import {CREW_GESTURES} from "./ship-crew-greetings.mjs?v=20261117-crew-life";
 import {shipEncounterPosition} from "./space-combat.mjs?v=20261112-warp";
-import {pickShipContact,installShipViewGestures} from "./ship-view-gestures.mjs?v=20261219-buggy-service";
+import {pickShipContact,installShipViewGestures} from "./ship-view-gestures.mjs?v=20261219-screw-rack";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {installShipInterior3D} from "./ship-interior-3d.mjs?v=20261218-hatch-drive";
 import {groundScenePhase} from "./ship-shared-scene.mjs?v=20261117-crew-life";
@@ -17,7 +17,7 @@ function disk(ctx,x,y,r,color){
  ctx.fillStyle=gradient;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
  ctx.strokeStyle="#b3c8e08a";ctx.lineWidth=1;ctx.stroke();
 }
-import {steeringInput} from "./buggy-drive.mjs?v=20261218-hatch-drive";
+import {driverSteeringInput} from "./buggy-drive.mjs?v=20261219-screw-rack";
 export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,onSave,getCargo,getCompanions,getWorldCanvas,getWorldRenderer,notify,onEditAvatar,onExitCrewTest,crewAvatarReady=()=>true,getCombat=()=>null,switchWeapon=()=>{},onHatch=()=>{},onCrewSpeech=()=>{}}){
  const style=document.createElement("style");
  style.textContent=`
@@ -700,7 +700,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
    target.name+"  接近"+Math.round(p*100)+"%\n航路速度 "+courseSpeed.toFixed(2)+"%/秒"+
    (v.status==="flyby"?"\n⚠ 目標軌道を高速通過。逆噴射で減速":"");
  }
- return {render,translationInput,getViewSettings,setViewSettings,showCrew,buggySteering:()=>root.hidden?0:steeringInput((shipPointer===null?0:shipStick.x)+Number(held.has("right"))-Number(held.has("left"))),resetBuggySteering:()=>{held.clear();resetShipStick();},
+ return {render,translationInput,getViewSettings,setViewSettings,showCrew,buggySteering:()=>root.hidden?0:driverSteeringInput(shipPointer===null?0:shipStick.x,held.has("right"),held.has("left")),resetBuggySteering:()=>{held.clear();resetShipStick();},
   toggleCamera:()=>{if(!canPilot(get()))return {ok:false,message:"操縦席かリモコン操縦を有効にしてください"};chase=!chase;syncShipCamera();return {ok:true,message:chase?"🎥 船外追従視点":"👁 操縦席視点"};},
   toggleWide:()=>{setViewSettings({wide:!wide});return {ok:true,message:wide?"⛶ 広画面ON":"▣ 詳細UI表示"};},
   close:()=>{held.clear();resetShipStick();resetLookStick();root.hidden=true;},
