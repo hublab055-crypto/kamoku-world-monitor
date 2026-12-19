@@ -46,7 +46,7 @@ export function restoredDeck(data){
 
 export function hangarShutterPlacement(v,project){
  const i=v?.interior;
- if(!v?.active||v.seated||i?.deck!=="lower"||!v.isGrounded?.()||!v.isNearHatch?.())return null;
+ if(!v?.active||v.seated||i?.deck!=="lower"||!(v.canOpenHatch?.()||v.isGrounded?.())||!v.isNearHatch?.())return null;
  const q=project?.([HATCH_SWITCH.x,HATCH_SWITCH.y,HATCH_SWITCH.z]),visible=q?.onScreen&&[q.u,q.v].every(Number.isFinite);
  return {left:visible?Math.max(12,Math.min(88,q.u*100)):50,top:visible?Math.max(12,Math.min(84,q.v*100)):25,open:v.hatchOpen,locked:!!v.hatchLocked};
 }

@@ -1,5 +1,5 @@
-import {restoreCarrierDocking,carrierDockingLabel,tickCarrierDocking} from "./carrier-docking.mjs";
-import {SHIP_STERN,EXIT_RAMP,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261219-carousel-salvage";
+import {restoreCarrierDocking,carrierDockingLabel,tickCarrierDocking} from "./carrier-docking.mjs?v=20261219-carrier-port";
+import {SHIP_STERN,EXIT_RAMP,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261219-carrier-port";
 import {bodyById,systemIdFor} from "./solar-system.mjs?v=20261112-warp";
 import {SpaceVoyage} from "./space-voyage.mjs?v=20261117-oasis-consent";
 import {ShipInterior,PILOT_SEAT_Z,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=20261219-carousel-salvage";
@@ -78,11 +78,12 @@ export class ShipJourney{
   if(!this.engineRunning){this.throttle=0;this.volThrottle=0;this.autopilot=false;}
   this.seated=Boolean(data.seated);
   this.interior=ShipInterior.fromSnapshot({...data.interior,
-   schemaVersion:data.interior?.schemaVersion||1,hatchPassable:this.hatchOpen&&["docked","landed"].includes(this.status)});
+   schemaVersion:data.interior?.schemaVersion||1,hatchPassable:this.hatchOpen&&this.canOpenHatch()});
   this.interior.mode=this.seated?"cockpit":"interior";
   this.interior.seated=this.seated;
   if(this.seated){this.interior.z=PILOT_SEAT_Z;this.interior.deck="upper";}
-  if(!["docked","landed"].includes(this.status))this.hatchOpen=false;
+  if(!this.canOpenHatch())this.hatchOpen=false;
+  if(this.isCarrierDocked())this.interior.rampEndY=-2;
  }
  get active(){return true;}
  get flightBodyId(){return this.destinationId||this.originId;}
@@ -92,7 +93,7 @@ export class ShipJourney{
  }
  get canCancelDeparture(){return !this.carrierDocking&&!this.inWarp&&this.status==="origin-orbit"&&!this.launchSite;}
  get gearDown(){
-  if(this.carrierDocking&&["align","descend","docked","depart-rise","depart-exit"].includes(this.carrierDocking.stage))return true;
+  if(this.carrierDocking&&["align","berth","descend","docked","depart-rise","depart-align","depart-exit"].includes(this.carrierDocking.stage))return true;
   if(this.isGrounded()||["vtol","touchdown"].includes(this.status))return true;
   return this.gearMode==="down"||this.gearMode==="auto"&&this.status==="atmosphere"&&this.airAltitude<=25;
  }
@@ -163,8 +164,10 @@ export class ShipJourney{
    cruise:"惑星間巡航",approach:"目的惑星へ接近",flyby:"目標軌道を通過・再接近中",orbit:"目的惑星の周回軌道",
    entry:"大気圏突入",atmosphere:"大気圏内航行",vtol:"VTOL垂直着陸",touchdown:"接地・エンジン停止",landed:"地表・着陸完了"}[this.status]||"航行中";
  }
- isNearHatch(){return this.interior.deck==="lower"&&(this.interior.distance({x:0,z:SHIP_STERN-1})<=2.9||this.interior.distance(HATCH_SWITCH)<=HATCH_SWITCH.reach);}
- isNearSeat(){return this.interior.nearHelm;}
+ isNearHatch(){return !this.carrierDocking?.visitor&&this.interior.deck==="lower"&&(this.interior.distance({x:0,z:SHIP_STERN-1})<=2.9||this.interior.distance(HATCH_SWITCH)<=HATCH_SWITCH.reach);}
+ isNearSeat(){return !this.carrierDocking?.visitor&&this.interior.nearHelm;}
+ isCarrierDocked(){return this.carrierDocking?.stage==="docked";}
+ canOpenHatch(){return this.isGrounded()||this.isCarrierDocked();}
  isGrounded(){return ["docked","landed"].includes(this.status);}
  setPower(on){
   if(!this.isGrounded())return {ok:false,message:"飛行中の主電源切断はできません"};
@@ -180,14 +183,14 @@ export class ShipJourney{
   return {ok:true,message:"エンジン "+(this.engineRunning?"起動":"停止")};
  }
  setHatchLocked(on){
-  if(!this.isGrounded()||this.hatchOpen)return {ok:false,message:"着陸しハッチを閉じてください"};
+  if(!this.canOpenHatch()||this.hatchOpen||this.carrierDocking?.visitor)return {ok:false,message:"着陸・着艦しハッチを閉じてください"};
   this.hatchLocked=Boolean(on);
   return {ok:true,message:"ハッチロック "+(this.hatchLocked?"ON":"OFF")};
  }
  toggleHatch({remote=false}={}){
   if(this.hatchLocked)return {ok:false,message:"ハッチロックを解除してください"};
   // Landing and docking are the ONLY states in which the airlock can move.
-  if(!this.isGrounded())return {ok:false,message:"飛行中は気密ハッチを操作できません。着陸してから操作してください"};
+  if(!this.canOpenHatch()||this.carrierDocking?.visitor)return {ok:false,message:"着陸・着艦中の自艦内で操作してください"};
   if(remote){
    if(!this.seated)return {ok:false,message:"遠隔ハッチ操作は操縦席への着席が必要です"};
   }else{
@@ -196,7 +199,7 @@ export class ShipJourney{
   }
   if(this.hatchOpen&&this.interior.z>SHIP_STERN-.2)return {ok:false,message:"ランプ上にいるためハッチを閉じられません"};
   this.hatchOpen=!this.hatchOpen;
-  this.interior.hatchPassable=this.hatchOpen&&this.isGrounded();
+  this.interior.hatchPassable=this.hatchOpen&&this.canOpenHatch();
   return {ok:true,message:(remote?"🕹️ 操縦席から遠隔操作：":"")+
    (this.hatchOpen?"🚪 ハッチを開きランプを展開しました":"🔒 ハッチを閉じ気密を確認しました")};
  }
@@ -218,7 +221,7 @@ export class ShipJourney{
   this.interior.deck="upper";this.interior.x=0;this.interior.z=PILOT_ACCESS_Z;
   return {ok:true,message:"🚶 操縦席から立ち上がりました"};
  }
- canDisembark(){return !this.interior.buggyMounted&&this.isGrounded()&&!this.seated&&this.hatchOpen&&
+ canDisembark(){return !this.carrierDocking?.visitor&&!this.interior.buggyMounted&&this.canOpenHatch()&&!this.seated&&this.hatchOpen&&
   (this.isNearHatch()||this.interior.z>=EXIT_RAMP.end-.9);}
  launch(){
   if(!this.powerOn||!this.engineRunning)return {ok:false,message:"主電源とエンジンを起動してください"};

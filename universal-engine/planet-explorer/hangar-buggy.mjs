@@ -1,7 +1,7 @@
 import {installCarouselUI} from "./hangar-carousel-ui.mjs";
 import {HangarCarousel,carouselTransform,CAROUSEL,carouselClear,inCarousel} from "./hangar-carousel.mjs";
-import {hangarShutterPlacement} from "./ship-hangar-layout.mjs?v=20261219-carousel-salvage";
-import {installUCMarket} from "./uc-market-ui.mjs?v=20261219-carousel-salvage";
+import {hangarShutterPlacement} from "./ship-hangar-layout.mjs?v=20261219-carrier-port";
+import {installUCMarket} from "./uc-market-ui.mjs?v=20261219-conquest";
 import {restoreSurfacePose,parkedSurfacePose,surfacePoseSnapshot,surfaceHeight,stepSurfaceDrive,shipFrame,shipToSurfacePose,surfaceToShipPose,canExitRamp,approachingRamp,surfaceHullBlocked} from "./buggy-surface-drive.mjs?v=20261219-carousel-salvage";
 import {restoredFasteners,restoredFastenerTypes,FASTENER_TYPES,rackPose,partsRackVisuals,removalPose,boltRemovalPose,fastenerMeshes,pickMaintenanceTarget,craneDragPoint,snapCraneTarget} from "./buggy-maintenance-gestures.mjs?v=20261219-screw-rack";
 import {HangarHandling,installHandling,craneHeadPosition} from "./hangar-handling.mjs?v=20261219-screw-rack";
@@ -12,7 +12,7 @@ import {installFloorFabrication} from "./floor-fabrication-ui.mjs";
 import {platePreview,exchangeBuggyPlate,DRIVE_PART_SLOTS,drivePartPreview,exchangeBuggyDrivePart} from "./buggy-workpiece.mjs?v=20261219-ramp-service";
 import {restoreBuggySpec,validateBuggySpec,changedSlots,driveSpec,SPEC_LIMITS} from "./buggy-spec.mjs";
 import {drivePose,stepDrive,drivingSurface,footprint,vehiclePoint,DRIVE} from "./buggy-drive.mjs?v=20261219-uc-market";
-import {SERVICE_BAY,PARKING,SHIP_STERN,BUGGY_TURNTABLE,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261219-carousel-salvage";
+import {SERVICE_BAY,PARKING,SHIP_STERN,BUGGY_TURNTABLE,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261219-carrier-port";
 const part=(id,name,shape,x,y,z,w,h,d,boltCount,color,axis="y")=>({id,name,shape,x,y,z,w,h,d,boltCount,color,axis});
 const steel=[.46,.52,.56],black=[.09,.12,.14],orange=[.87,.46,.13];
 export const BUGGY_PARTS=Object.freeze([
@@ -263,7 +263,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  @media(max-height:500px){#buggy-quick-hud{bottom:calc(160px + env(safe-area-inset-bottom,0px))}#buggy-quick-hud .buggy-pedals button{min-height:44px}}
  `;document.head.append(css);container.append(hud);
  const wallHatch=document.createElement("button");wallHatch.id="buggy-wall-hatch";wallHatch.type="button";wallHatch.hidden=true;container.append(wallHatch);
- const wallAvailable=()=>{const v=getVoyage(),i=v?.interior;return !!v?.active&&!v.seated&&i?.deck==="lower"&&v.isGrounded?.()&&v.isNearHatch?.();};
+ const wallAvailable=()=>{const v=getVoyage(),i=v?.interior;return !!v?.active&&!v.carrierDocking?.visitor&&!v.seated&&i?.deck==="lower"&&(v.canOpenHatch?.()||v.isGrounded?.())&&v.isNearHatch?.();};
  function refreshWallHatch(project){const p=hangarShutterPlacement(getVoyage(),project);wallHatch.hidden=!p;if(!p)return;wallHatch.style.left=p.left+"%";wallHatch.style.top=p.top+"%";wallHatch.textContent=p.open?"格納庫シャッター 閉":"格納庫シャッター 開";wallHatch.disabled=p.locked;}
  wallHatch.onclick=e=>{e.stopPropagation();if(!wallAvailable())return;const v=getVoyage(),r=onHatch?onHatch():v.toggleHatch?.();if(r?.message)log(r.message);refreshWallHatch(craneProject);};
  const quick=k=>hud.querySelector("[data-b-"+k+"]"),pedals={accel:false,brake:false,back:false};
@@ -363,7 +363,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  quick("center").onclick=()=>{if(model.surfaceActive){surfaceLookYaw=surfaceLookPitch=0;return;}const i=getVoyage()?.interior;if(i&&model.drive){i.buggyLookYaw=0;i.yaw=model.drive.yaw;i.pitch=0;}};
  quick("exit").onclick=exitQuick;
  hud.addEventListener("click",e=>e.stopPropagation());
- const enabled=()=>{const v=getVoyage(),i=v?.interior;return !!v?.active&&!v.seated&&i?.deck==="lower"&&!model.fleet.drive&&(model.drive||nearBuggy(i)||i.z>-5&&i.z<SHIP_STERN-.2);};
+ const enabled=()=>{const v=getVoyage(),i=v?.interior;return !!v?.active&&!v.carrierDocking?.visitor&&!v.seated&&i?.deck==="lower"&&!model.fleet.drive&&(model.drive||nearBuggy(i)||i.z>-5&&i.z<SHIP_STERN-.2);};
  const marketUI=installUCMarket({container,getVoyage,model,ledger,log});
  const carouselUI=installCarouselUI({container,getVoyage,model,ledger,getBodyId:()=>getSurfaceContext()?.bodyId,log});
  const floorUI=installFloorFabrication(panel,model,ledger,()=>enabled()&&!model.removalMotion,log),fleetUI=installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,onHatch,{container,getSurfaceContext,onSurfaceExit,onSurfaceReturn}),handlingUI=installHandling(panel,model,ledger,()=>enabled()&&!model.removalMotion,log);

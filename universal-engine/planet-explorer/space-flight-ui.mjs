@@ -1,6 +1,6 @@
 import {CREW_GESTURES} from "./ship-crew-greetings.mjs?v=20261117-crew-life";
-import {shipEncounterPosition} from "./space-combat.mjs?v=20261112-warp";
-import {departCarrier,cancelCarrierDocking} from "./carrier-docking.mjs";
+import {shipEncounterPosition} from "./space-combat.mjs?v=20261219-carrier-port";
+import {departCarrier,cancelCarrierDocking} from "./carrier-docking.mjs?v=20261219-carrier-port";
 import {pickShipContact,installShipViewGestures} from "./ship-view-gestures.mjs?v=20261219-screw-rack";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {installShipInterior3D} from "./ship-interior-3d.mjs?v=20261219-carousel-salvage";
@@ -583,7 +583,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
    activeVoyage=v;remotePilot=false;crewTarget=null;crewView=false;nearKey="";lastView="";
    root.classList.toggle("is-crew-test",Boolean(v?.isCrewTest));
   }
-  root.hidden=!v?.active;if(root.hidden){remotePilot=false;crewChatBubble.hidden=true;holograms.update({visible:false});held.clear();resetShipStick();resetLookStick();shipSensors.hide();return;}
+  root.hidden=!v?.active||!!v.carrierDocking?.visitor;if(root.hidden){remotePilot=false;crewChatBubble.hidden=true;holograms.update({visible:false});held.clear();resetShipStick();resetLookStick();shipSensors.hide();return;}
   $("flight-crew-exit").hidden=!v.isCrewTest;
   $("flight-cancel").hidden=v.isCrewTest||!v.canCancelDeparture;
   $("flight-view").hidden=Boolean(v.isCrewTest);

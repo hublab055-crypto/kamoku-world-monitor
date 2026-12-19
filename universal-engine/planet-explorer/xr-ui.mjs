@@ -1,4 +1,4 @@
-import {UPPER_Y,deckHeight} from "./ship-hangar-layout.mjs?v=20261219-carousel-salvage";
+import {UPPER_Y,deckHeight} from "./ship-hangar-layout.mjs?v=20261219-carrier-port";
 import {installSocialUI} from "./xr-social-ui.mjs";
 import {sampleSocialPose} from "./xr-social.mjs";
 import {xrAnchor,xrStage,xrMul,xrTranslate,xrTableHit,xrPlacementFromHit,xrPlanetHit,xrPointerYaw,xrHeading} from "./xr-spatial.mjs?v=0.9r-vr-controls";
@@ -1484,8 +1484,9 @@ export function installXRUI({getRenderer,getController,onRTSSelect=()=>{},onRTSM
   // VR image facing must track the avatar that the sticks actually move.
   // In the detention facility its yaw is local and the outdoor controller
   // remains stationary while the planet clock is paused.
+  const visitor=renderer.shipVoyage?.carrierDocking?.visitor;
   const shipInterior=mode==="vr"&&!planetMode&&!vrRTS&&renderer.shipVoyage?.active?
-   renderer.shipVoyage.interior:null;
+   (visitor||renderer.shipVoyage.interior):null;
   const indoorYaw=shipInterior?.yaw??(mode==="vr"?xrVRActorYaw(renderer,controller):controller.yaw);
   const baseStage=xrStage({
    mode:mrRts?"mr-rts":planetMode?"mr-planet":mode,anchor:stageAnchor,
@@ -1495,7 +1496,7 @@ export function installXRUI({getRenderer,getController,onRTSSelect=()=>{},onRTSM
   });
   // The unified ship meshes use vessel-local coordinates; align the real headset
   // with the occupied seat / walked-to position, not the ship's coordinate origin.
-  const stage=shipInterior?xrMul(baseStage,xrTranslate(-shipInterior.x,-(shipInterior.buggyMounted?shipInterior.buggyEyeY-1.62:deckHeight(shipInterior.deck??"upper",shipInterior.z,shipInterior.hatchPassable,shipInterior.rampEndY)),-shipInterior.z)):baseStage;
+  const stage=shipInterior?xrMul(baseStage,xrTranslate(-shipInterior.x,-(visitor?12:shipInterior.buggyMounted?shipInterior.buggyEyeY-1.62:deckHeight(shipInterior.deck??"upper",shipInterior.z,shipInterior.hatchPassable,shipInterior.rampEndY)),-shipInterior.z)):baseStage;
   if(mode==="vr"){
    vrCurrentStage=stage;
    // Legacy ship-local cockpit interaction points are measured from the upper deck.

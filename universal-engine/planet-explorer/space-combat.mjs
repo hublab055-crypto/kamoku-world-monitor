@@ -1,4 +1,4 @@
-import {CARRIER_ID} from "./carrier-docking.mjs";
+import {CARRIER_ID} from "./carrier-docking.mjs?v=20261219-carrier-port";
 import {normalizeTurrets,aimTurret,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261218-roof-turrets";
 import {ASTEROID_CONTACTS,SpaceIndustry} from "./space-resource-industry.mjs?v=20261116";
 /** Shipboard targeting core. No DOM/WebXR dependency; one combat session per voyage.
@@ -15,6 +15,8 @@ const NON_HOSTILES=Object.freeze([
  {id:"fleet-carrier",name:"連邦空母",type:"ship",faction:"friendly",bearing:-48,pitch:12,distance:1150,phase:1.5,hull:"carrier"},
  {id:"ally-surveyor",hull:"fighter",name:"連邦測量艇",type:"ship",faction:"friendly",bearing:-28,pitch:7,distance:510,phase:1.0},
  {id:"trade-caravan",hull:"cargo",name:"貨物船オリオン",type:"ship",faction:"neutral",bearing:32,pitch:-4,distance:650,phase:2.1},
+ {id:"trade-wing-1",hull:"cargo",name:"貨物船ヴェガ",type:"ship",faction:"neutral",bearing:35,pitch:-4,distance:665,phase:2.1},
+ {id:"trade-wing-2",hull:"cargo",name:"貨物船ノヴァ",type:"ship",faction:"neutral",bearing:29,pitch:-4,distance:665,phase:2.1},
  ...ASTEROID_CONTACTS
 ]);
 const HOSTILES=Object.freeze([
@@ -216,6 +218,7 @@ export class SpaceCombat{
     Math.cos(c.bearing*Math.PI/180)*c.baseDistance+Math.sin(t*.4)*6].map((n,i)=>n+(this.encounterOrigin?.[i]||0));
    c.distance=shipContactDistance(c,voyage);
   }
+  this.onEscortTick?.(step,ship,this.nonHostiles);
   if(!this.warningSent&&voyage&&combatEligible(voyage)&&
     this.combatTargets.some(t=>t.distance<650)){
    this.warningSent=true;
@@ -229,6 +232,7 @@ export class SpaceCombat{
   }
  }
  applyDamage(target,damage,id){
+  const wasAlive=target.hp>0;
   const absorbed=Math.min(target.shield||0,damage);
   target.shield=Math.max(0,(target.shield||0)-absorbed);
   if(absorbed)target.shieldFlash=.35;
@@ -239,6 +243,7 @@ export class SpaceCombat{
    this.parts[key]=Math.max(0,this.parts[key]-(damage-absorbed)*1.5);
   }
   const destroyed=target.hp===0;
+  if(destroyed&&wasAlive&&id!=="player")this.onDefeat?.(target,id);
   this.flashes.push({id,seconds:destroyed?1.6:.5,shield:absorbed>0,destroyed});
   if(destroyed&&id!=="player"&&!this.explosions.some(x=>x.id===id)){
    this.explosions.push({id,seconds:2.4,total:2.4});

@@ -39,8 +39,8 @@ export function installMobileStarshipHUD({getVoyage,getCombat,isVR,onHatch,onLau
  const commands=[
  ["power","電源",v=>v.powerOn,v=>!v.isGrounded(),v=>v.setPower(!v.powerOn)],
  ["engine","エンジン",v=>v.engineRunning,v=>!v.isGrounded()||!v.powerOn,v=>v.setEngineRunning(!v.engineRunning)],
- ["hatch",v=>v.hatchOpen?"ハッチ 開":"ハッチ 閉",v=>v.hatchOpen,v=>!v.isGrounded()||v.hatchLocked,()=>onHatch()],
- ["lock","ハッチロック",v=>v.hatchLocked,v=>!v.isGrounded()||v.hatchOpen,v=>v.setHatchLocked(!v.hatchLocked)],
+ ["hatch",v=>v.hatchOpen?"ハッチ 開":"ハッチ 閉",v=>v.hatchOpen,v=>!v.canOpenHatch()||v.hatchLocked,()=>onHatch()],
+ ["lock","ハッチロック",v=>v.hatchLocked,v=>!v.canOpenHatch()||v.hatchOpen,v=>v.setHatchLocked(!v.hatchLocked)],
  ["gear",v=>"着陸脚 "+({auto:"AUTO",up:"格納",down:"展開"}[v.gearMode]),v=>v.gearDown,v=>!v.powerOn,v=>v.cycleGear()],
  ["horizon","ホライゾン",v=>v.horizon,v=>!v.powerOn||v.status!=="atmosphere",v=>{v.horizon=!v.horizon;}],
  ["fire","自動火器管制",(v,c)=>c?.autoFire, (v,c)=>!v.powerOn||!c,(v,c)=>{c.autoFire=!c.autoFire;v.autoFire=c.autoFire;}],

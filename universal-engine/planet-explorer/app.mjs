@@ -1,10 +1,15 @@
+import {CAPTURE_RADIUS,TAX_RADIUS} from "./conquest-system.mjs?v=20261219-conquest";
+import {installConquestUI} from "./conquest-ui.mjs?v=20261219-conquest";
+import {CarrierGuild} from "./carrier-guild.mjs?v=20261219-conquest";
+import {enterCarrierDeck,leaveCarrierDeck,portNearby,issueVisitPass} from "./carrier-port.mjs?v=20261219-carrier-port";
+import {installCarrierPortUI} from "./carrier-port-ui.mjs?v=20261219-conquest";
 import {pedestrianRampEntry,pedestrianRampExit,walkingShipYaw} from "./pedestrian-ship-ramp.mjs";
 import {blockedByStoneWall} from "./construction-system.mjs";
 import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261219-carousel-salvage";
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs";
-import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261219-carousel-salvage";
+import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261219-carrier-port";
 import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261219-uc-market";
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261219-carousel-salvage";
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261219-conquest";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261122-v05-natural";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
@@ -12,9 +17,9 @@ import {installHenshinUI} from "./henshin-ui.mjs?v=20261121-native";
 import {AVATAR_V10_STORAGE,normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261118-medical";
 import {AVATAR_DAILY_ACTIONS} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
 import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=20261218-seat-alignment";
-import {shipContactDistance} from "./space-combat.mjs?v=20261218-roof-turrets";
+import {shipContactDistance} from "./space-combat.mjs?v=20261219-carrier-port";
 import {installShipPilotPanel} from "./ship-pilot-panel.mjs?v=20261201-mobile-hud";
-import {installMobileStarshipHUD} from "./mobile-starship-hud.mjs?v=20261201";
+import {installMobileStarshipHUD} from "./mobile-starship-hud.mjs?v=20261219-carrier-port";
 import {installMobilePlayUI} from "./mobile-play-ui.mjs?v=20261205-fasteners";
 import {Multiverse} from "../core.mjs";
 import {Planet} from "../planet/planet-core.mjs";
@@ -22,22 +27,22 @@ import {SolarSystem,BODIES,STAR_SYSTEMS,bodyById,createCelestialPlanet,applyCele
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
-import {ShipJourney} from "./ship-journey.mjs?v=20261219-carrier-dock";
+import {ShipJourney} from "./ship-journey.mjs?v=20261219-carrier-port";
 import {SHIP_CREW} from "./ship-interior.mjs?v=20261219-carousel-salvage";
 import {SurfaceStarship} from "./surface-starship.mjs?v=20261217-long-hangar";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=2";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261112-warp";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
-import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261219-carousel-salvage";
-import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261219-carrier-dock";
-import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261219-carrier-dock";
+import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261219-carrier-port";
+import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261219-carrier-port";
+import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261219-carrier-port";
 import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20261217-long-hangar";
 import {installCelestialSkyViewport} from "./celestial-sky-viewport.mjs?v=20261112-warp";
 import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261219-carrier-dock";
+import {ExplorerRenderer} from "./render.mjs?v=20261219-conquest";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -52,10 +57,10 @@ import {FactionStrategy} from "./faction-strategy.mjs?v=0.9g-strategy";
 import {installStrategyUI} from "./faction-strategy-ui.mjs?v=0.9g-strategy";
 import {installTerritoryUI} from "./territory-ui.mjs?v=0.9o-public-bonds";
 import {installOwnerEditor} from "./owner-editor-ui.mjs?v=0.9c-asset-v2";
-import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261219-carousel-salvage";
+import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261219-conquest";
 import {installDesignStudio} from "./design-studio-ui.mjs?v=20261127-carry";
 import {installAssetStudio} from "./asset-studio-ui.mjs?v=0.9c-asset-v2";
-import {BattleTest} from "./battle-test.mjs?v=0.9g-defense";
+import {BattleTest} from "./battle-test.mjs?v=20261219-conquest";
 import {installWorldFeedbackUI} from "./world-feedback-ui.mjs?v=0.9g-guards";
 import {joystickMovement} from "./stick-input.mjs";
 import {screenStickFacing,screenHeadingForStick,keepStickCameraHeading} from "./screen-stick-motion.mjs?v=0.9ba";
@@ -72,11 +77,11 @@ import {installGroupUI} from "./groups-ui.mjs";
 import {installFrontierInteractions} from "./frontier-interaction-ui.mjs?v=0.9z-arrow-count";
 import {bindViewportGestures} from "./viewport-gestures.mjs?v=0.8j-map-gesture-r2";
 import {installMapDirectoryUI} from "./map-directory-ui.mjs?v=0.8j-map-ui";
-import {settlementDestinations,destinationById} from "./settlements.mjs?v=0.8y-harbor";
+import {settlementDestinations,destinationById,DESTINATIONS} from "./settlements.mjs?v=0.8y-harbor";
 import {installSettlementTravelUI} from "./settlement-travel-ui.mjs?v=0.8r-towns";
 import {installOrbitalCitiesUI} from "./orbital-cities-ui.mjs?v=0.8u-city-globe";
-import {TOWN_WARES,TownLife} from "./town-life.mjs?v=20261112-warp";
-import {installTownInteractionUI} from "./town-interaction-ui.mjs?v=0.8s-towns";
+import {TOWN_WARES,TownLife} from "./town-life.mjs?v=20261219-conquest";
+import {installTownInteractionUI} from "./town-interaction-ui.mjs?v=20261219-conquest";
 import {absoluteMinutes,RailwaySystem,stationById,nextDepartures,formatClock} from "./railway.mjs?v=0.8z-crossing";
 import {railwayJourneyPose,railwayNetworkDistanceKm} from "./railway-world.mjs?v=0.8x-rail-safety";
 import {installRailwayUI} from "./railway-ui.mjs?v=0.8y-station";
@@ -106,7 +111,7 @@ import {PassengerFerry,ferryLocation,ferryDepartures,ferryDockArrival} from "./p
 import {WHARVES} from "./harbor-geometry.mjs?v=0.8y-harbor";
 import {LawSystem,GUARD_POSTS} from "./law-system.mjs?v=0.9l-release-wanted";
 import {installLawUI} from "./law-ui.mjs?v=0.9h-dialogue";
-import {installXRUI} from "./xr-ui.mjs?v=20261219-ramp-service";
+import {installXRUI} from "./xr-ui.mjs?v=20261219-carrier-port";
 import {applyShipVRWalk} from "./ship-vr-walk.mjs?v=20261114-social-2";
 import {FW_WEIGHTS} from "./frontier-bridge.mjs";
 import {vrLoadSpeedFactor,vrCanCarry} from "./xr-backpack.mjs?v=0.9t-bag";
@@ -143,6 +148,7 @@ const PREVIOUS_SAVE_KEY="universal-engine:explorer:v0.7a";
 const LEGACY_SAVE_KEY="universal-engine:explorer:v1";
 let planet,terrain,weather,controller,renderer,universe,simWorld,actions,squad,access,battle,projectiles,harvest,earthworks,constructions;
 let mobileUI=null,pilotPanel=null,mobileStarshipHUD=null;
+let carrierGuild=new CarrierGuild(),carrierPortUI=null,conquestUI=null,conquestDirty=false,lastConquestSave=0;
 let solarSystem=null,solarUI=null,voyage=null,voyageUI=null,celestialSky=null,surfaceShip=null,surfaceShipUI=null,shipInteractionUI=null,shipArrivalPreview=null,shipCombatUI=null;
 let xrUI=null,mediaUI=null,footVoyage=null,wristTime=null,wristUI=null,crewVoice=null;
 const henshinAudio=new HenshinAudio({notify:message=>log(message)});
@@ -280,8 +286,81 @@ function emitHarvestEffect(node,result,agent=null){
   host.append(el);setTimeout(()=>el.remove(),700);
  }
 }
+// All tax and capture locations are resolved from the planet's real coordinates.
+function conquestPoints(body=solarSystem?.currentId,at=controller){
+ if(!body||!terrain||!at||!planet)return [];
+ return (settlementLocations||=settlementDestinations(terrain)).map(p=>({...p,
+  owner:carrierGuild.conquest.owner(body,p.id),distance:seaDistance({lat:at.lat,lon:at.lon},p,planet.radiusM)})).sort((a,b)=>a.distance-b.distance);
+}
+function conquestRegion(at=controller){
+ if(!planet||!at||!(Number.isFinite(at.lat)&&Number.isFinite(at.lon)))return null;
+ const p=conquestPoints(solarSystem.currentId,at)[0];return p?.distance<=TAX_RADIUS?p:null;
+}
+function conquestGround(){return Boolean(!voyage?.active&&controller?.nearGround&&controller.travelMode==="walk"&&!law?.custody&&!law?.pendingDeath&&!law?.gameOver&&!railwaySecurity?.jailed&&!railway?.boarded&&!ferry?.boarded&&!marine?.boarded&&!townLife?.inside);}
+function conquestContext(){
+ const ground=conquestGround(),points=ground?conquestPoints():[];
+ return {ground,body:solarSystem?.currentId,points,nearest:points[0]};
+}
+function taxMiningDrops(result,node,actor="player"){
+ if(!result?.ok||node?.kind!=="stone"||!result.drops)return result;
+ const at=controller.locationAt(node.x,node.z),p=conquestRegion(at);if(!p)return result;
+ const taxed=carrierGuild.conquest.taxMining(solarSystem.currentId,p.id,result.drops,actor);
+ conquestDirty=true;
+ if(Object.keys(taxed.duty).length)log("⚑ 採掘税："+Object.entries(taxed.duty).map(([k,v])=>(resourceNames[k]||k)+" "+v).join(" / "));
+ return {...result,drops:taxed.net};
+}
+function quoteConquestTrade(gross,unit){
+ if(!controller||!planet)return null;
+ // An on-planet parked ship is part of the surrounding tax jurisdiction.
+ let at=controller;
+ if(voyage?.active){if(!voyage.isGrounded()||!surfaceShip?.present(solarSystem.currentId))return null;at=surfaceShip;}
+ else if(!controller.nearGround||marine?.boarded||railway?.boarded||ferry?.boarded)return null;
+ const point=conquestRegion(at);return point?carrierGuild.conquest.quote(solarSystem.currentId,point.id,"trade",gross,unit,"player"):null;
+}
+function commitConquestTrade(q){if(q){carrierGuild.conquest.commit(q);conquestDirty=true;}}
+function conquestPayroll(){
+ if(!planet||!shipModeling?.buggyLedger)return;
+ const paid=carrierGuild.payroll(planet.timeDays,(key,through,rate)=>shipModeling.buggyLedger.payroll(key,through,rate));
+ if(paid){log("⚑ 勢力給与 +"+paid.toLocaleString()+" UC");conquestDirty=true;}
+ const day=Math.floor(planet.timeDays);
+ if(day!==conquestPayroll.lastDay||conquestPayroll.lastGuild!==carrierGuild){
+  conquestPayroll.lastDay=day;conquestPayroll.lastGuild=carrierGuild;
+  for(const b of BODIES.filter(b=>b.landable))carrierGuild.conquest.advanceNPC(b.id,DESTINATIONS.map(d=>d.id),planet.timeDays);
+  conquestDirty=true;
+ }
+ if(conquestDirty&&performance.now()-lastConquestSave>5000){lastConquestSave=performance.now();const r=saveCelestialVoyage();if(r.ok)conquestDirty=false;}
+}
+function conquestDefense(delta,worldActive){
+ const ctx=conquestContext(),member=carrierGuild.data.membership,c=carrierGuild.conquest;
+ const p=ctx.nearest,eligible=ctx.ground&&p?.distance<=CAPTURE_RADIUS&&battle?.playerHp>0;
+ // The current wave is stored in the campaign, so reload/clear cannot count as a kill.
+ const active=c.active;
+ if(active){
+  for(const e of battle.enemies.filter(e=>e.conquestAssault===active.id)){
+   const previous=active.units.find(u=>u.id===e.conquestUnit)?.hp;if(previous!==e.hp)conquestDirty=true;
+   c.updateUnit(e.conquestUnit,e.hp,member);
+  }
+ }
+ const oldHeld=active?.held;const event=worldActive||!eligible?c.advance({body:ctx.body,site:p?.id,member,eligible,delta,day:planet.timeDays}):null;
+ if(c.active&&c.active.held!==oldHeld)conquestDirty=true;
+ if(event){log("⚑ "+event.message);conquestDirty=true;}
+ const a=c.active;
+ battle.enemies=battle.enemies.filter(e=>!e.conquestAssault||e.conquestAssault===a?.id&&a.units.some(u=>u.id===e.conquestUnit));
+ if(a&&worldActive){
+  for(const unit of a.units.filter(u=>u.hp>0)){
+   if(battle.enemies.some(e=>e.conquestUnit===unit.id&&e.hp>0))continue;
+   const result=battle.spawn(controller,"bandit",{allowLarge:true});if(!result.ok)continue;
+   const enemy=result.enemy;enemy.conquestAssault=a.id;enemy.conquestUnit=unit.id;enemy.hp=unit.hp;enemy.maxHp=unit.maxHp;
+   enemy.name=(c.faction(a.defender)?.name||"旧勢力")+" 奪還兵";
+  }
+ }
+ renderer.conquestPoint=ctx.ground&&p?.distance<750?{...p,radius:CAPTURE_RADIUS,hostile:!!member&&p.owner!==member.id,active:!!a}:null;
+ if(event?.kind==="captured"){renderer.conquestPoint={...renderer.conquestPoint,hostile:false,active:false};const r=saveCelestialVoyage();if(r.ok)conquestDirty=false;}
+ conquestUI?.update();
+}
 function updateHarvestWorld(result,node,who="開拓者"){
  if(!result?.ok){log(result?.message||"資源を利用できません");return;}
+ result=taxMiningDrops(result,node);
  for(const [kind,amount] of Object.entries(result.drops||{})){
   actions.resources[kind]=(actions.resources[kind]||0)+amount;
  }
@@ -367,6 +446,7 @@ function init(saved=null){
   shipArrivalPreview=null;crewTestState=null;
   worldUI?.clear();lastNpcStatus.clear();$("world-hit-flash").style.opacity="0";
   solarSystem=SolarSystem.fromSnapshot(saved?.v0_aa?.solarSystem);
+  carrierGuild=new CarrierGuild(saved?.v0_carrierGuild);conquestDirty=false;lastConquestSave=performance.now();
   voyage=ShipJourney.fromSnapshot(saved?.v0_aa?.voyage);
   if(saved?.planet&&!saved?.v0_aa)solarSystem.sync(saved.planet.timeDays);
   planet=saved?Planet.fromSnapshot(saved.planet):createCelestialPlanet("terra",.24);
@@ -402,6 +482,7 @@ function init(saved=null){
   familyLife.advanceTo(planet.timeDays);lastFamilyUIEpoch=-1;
   familyLifeUI?.refresh();
   townLife=new TownLife(saved?.v0_8s||(!saved?loadTownJournal():null));
+  townLife.taxQuote=gross=>quoteConquestTrade(gross,"coin");townLife.taxCommit=commitConquestTrade;
    law=new LawSystem(saved?.v0_9d||(!saved?loadLawJournal():null));
   railway=new RailwaySystem(saved?.v0_8t||(!saved?loadRailwayJournal():null));
   railwaySecurity=new RailwaySecurity(saved?.v0_8x?.security||(!saved?loadRailwaySecurityJournal():null));
@@ -519,8 +600,9 @@ function init(saved=null){
     if(task.kind==="equipped_bow"){launchArrow(agent,task);return;}
      if(task.resourceNode){
       const node=harvest.visual(task.resourceNode),kind=task.kind==="equipped_mine"?"mine":"axe";
-      const result=node?harvest.hit(node,kind):{ok:false,message:"採集済み"};
+      let result=node?harvest.hit(node,kind):{ok:false,message:"採集済み"};
       if(result.ok){
+       result=taxMiningDrops(result,task.resourceNode,agent.id);
        for(const [k,n] of Object.entries(result.drops||{})){
         const bag=squad.frontier.person(agent.id).inventory;
         bag[k]=(bag[k]||0)+n;
@@ -589,8 +671,8 @@ function init(saved=null){
     hit:(node,kind,agent)=>{
      const current=harvest.visual(node);
      if(!current)return {ok:false,message:"採集済みです"};
-     const result=harvest.hit(current,kind);
-     if(result.ok){renderer.patchKey=null;saveWorldJournal();}
+     let result=harvest.hit(current,kind);
+     if(result.ok){result=taxMiningDrops(result,node,agent?.id||"npc");renderer.patchKey=null;saveWorldJournal();}
      return result;
     },
     effect:(node,result,agent)=>{
@@ -795,18 +877,35 @@ function doFrame(t,source="window",xrFrameInput=null){
  mobileUI?.update(dt);
  mobileStarshipHUD?.update();
   const socialButton=document.getElementById("ship-crew-social-open");
-  if(socialButton){socialButton.style.display=voyage?.active&&!voyage.seated?"block":"none";if(!voyage?.active)document.getElementById("ship-crew-social").style.display="none";}
+  if(socialButton){socialButton.style.display=voyage?.active&&!voyage.seated&&!voyage.carrierDocking?.visitor?"block":"none";if(!voyage?.active||voyage.carrierDocking?.visitor)document.getElementById("ship-crew-social").style.display="none";}
+ if(voyage?.isCarrierDocked?.())voyage.interior.rampEndY=-2;
  if(voyage?.interior&&voyage.isGrounded?.())voyage.interior.rampEndY=rampEndHeight((x,z)=>shipGroundHeight(terrain,surfaceShip,x,z));
  shipModeling?.update();hangarBuggy?.update(dt);
  pilotPanel?.update(Boolean(voyage?.seated&&!xrUI?.active));
  updateAvatarDaily(dt);
  if(!voyage?.active)crewVoice?.observe(null);
  if(voyage?.active){
+  if(carrierGuild.conquest.cancel()){conquestDirty=true;log("⚑ 攻略圏を離れたため滞在記録をリセットしました");}
+  conquestUI?.update();conquestPayroll();
   renderer.shipVoyage=voyage;
   renderer.shipCombat=shipCombatUI?.getCombat(voyage)||null;
   if(surfaceShip){surfaceShip.shipSystems=renderer.shipCombat?.systemSnapshot()||voyage.shipSystems;surfaceShip.fuel=voyage.fuel;}
   renderer.surfaceStarship=surfaceShip;
   renderer.shipGroundState=controller;
+  const combat=renderer.shipCombat;
+  if(combat){
+   const body=voyage.status==="origin-orbit"?voyage.originId:voyage.flightBodyId;
+   const localOrbit=["origin-orbit","orbit"].includes(voyage.status);
+   combat.onDefeat=(target,id)=>{carrierGuild.defeat(body,id);conquestDirty=true;};
+   combat.onEscortTick=(step,ship,contacts)=>{if(localOrbit)carrierGuild.escortTick(body,step,ship,contacts);};
+  }
+  if(voyage.carrierDocking?.visitor){
+   voyageUI?.render(0);shipInteractionUI?.update();shipCombatUI?.update(0,{vr:source==="xr"});
+   const traveledM=carrierPortUI?.update(dt,source==="xr"?xrFrameInput||{}:inputVector(),source==="xr")||0;
+   if(source==="window"){renderer.frame(controller,dt);requestAnimationFrame(doFrame);}
+   return {traveledM,altitudeM:1.62,blocked:false,indoor:true,onShip:true};
+  }
+  carrierPortUI?.update(0);
   // Apply ship-local Quest walking in the ordinary voyage AND crew-test scene.
   // The caller also receives the actual displacement for XR diagnostics.
   const shipMove=source==="xr"?applyShipVRWalk(voyage,dt,xrFrameInput):null;
@@ -863,7 +962,7 @@ function doFrame(t,source="window",xrFrameInput=null){
      }
     }
    }
-   if(advanced.days>0){planet.advance(advanced.days);solarSystem.sync(planet.timeDays);}
+   if(advanced.days>0){planet.advance(advanced.days);solarSystem.sync(planet.timeDays);conquestPayroll();}
    if(voyage?.kind==="surface-to-surface"&&before!=="landed"&&voyage.status==="landed"){
     const r=completeShipLanding();
     if(r?.message)log(r.message);
@@ -884,6 +983,7 @@ function doFrame(t,source="window",xrFrameInput=null){
   return shipMove||{forward:0,strafe:0,turn:0,traveledM:0,altitudeM:1.62,
    blocked:false,indoor:true,onShip:true};
  }
+ carrierPortUI?.update(0);
  if(controller&&renderer){
   const onTrain=Boolean(railway?.boarded),onFerry=Boolean(ferry?.boarded),
    inConcourse=Boolean(railway?.concourse===activeSettlementId&&!railway?.platform&&!onTrain);
@@ -1038,6 +1138,9 @@ function doFrame(t,source="window",xrFrameInput=null){
      controller.moving=false;controller.blocked=true;controller.clearMoveTarget();
     }
    }
+  }
+  if(worldActive&&!buggyDriving&&!jailCellActive&&controller.altitudeM<=12&&controller.travelMode==="walk"&&!onTrain&&!onFerry&&!inConcourse&&!onShip&&!townLife.inside){
+   carrierGuild.land(solarSystem.currentId);carrierGuild.survey(solarSystem.currentId,Math.hypot(controller.x-previous.x,controller.z-previous.z));
   }
   if(!buggyDriving&&!jailCellActive&&controller.moving&&controller.altitudeM<=12&&controller.travelMode==="walk"&&
       !onTrain&&!onFerry&&!inConcourse&&!onShip&&!marine?.cabinId&&!townLife.inside){
@@ -1294,7 +1397,7 @@ function doFrame(t,source="window",xrFrameInput=null){
      if(attackInProgress?.resourceNode){
       const node=harvest.visual(attackInProgress.resourceNode);
       const result=node?(completed==="saw"?harvest.cutLog(node,attackInProgress.cutLengthM||1):harvest.hit(node,completed)):{ok:false,message:"採集済み"};
-      if(result.ok)updateHarvestWorld(result,attackInProgress.resourceNode);
+      if(result.ok){updateHarvestWorld(result,attackInProgress.resourceNode);if(completed==="mine")carrierGuild.mine(solarSystem.currentId,Object.values(result.drops||{}).reduce((a,b)=>a+b,0));}
       if(!result.ok||result.stage==="collected")cancelHarvestOrder("player");
      }
      else log("採集対象がありません。木や石をタップするか、近づいて道具を使用してください。");
@@ -1304,6 +1407,7 @@ function doFrame(t,source="window",xrFrameInput=null){
    }
   const ferryTimeBefore=planet.timeDays*1440;
   if(worldActive)universe.advance(worldDt);
+  conquestDefense(worldActive?Math.max(0,planet.timeDays-ferryTimeBefore/1440):0,worldActive);conquestPayroll();
   if(onFerry&&worldActive){
    const target=ferry.boarded.destinationId,offset=target==="central"?0:60;
    const nextArrival=offset+120*Math.ceil((ferryTimeBefore+.001-offset)/120);
@@ -1715,7 +1819,7 @@ function completeSuccession(id){
 }
 function captureGame(){
  try{hangarBuggy?.saveSurface?.();}catch(error){log("車両位置の保存に失敗："+error.message);}
-  const state={format:"ue/explorer-demo",version:1,
+  const state={format:"ue/explorer-demo",version:1,v0_carrierGuild:carrierGuild.snapshot(),
    avatarV10:{schemaVersion:1,roster:avatarV10},
    planet:planet.snapshot(),explorer:controller.snapshot(),universe:universe.snapshot(),actions:actions.snapshot(),avatarStyle,
    v0_7b:{schemaVersion:1,appearance:{...appearance},expression:renderer.expression.snapshot()},
@@ -1838,7 +1942,7 @@ function shipToggleHatch(){
  const vehicle=hangarBuggy?.model?.drive??hangarBuggy?.model?.fleet?.drive;
  if(voyage.hatchOpen&&vehicle&&vehicleFootprint(vehicle).some(([,z])=>z>SHIP_STERN-.25))return {ok:false,message:"車両がハッチ・ランプ上にいるため閉じられません"};
  const result=voyage.toggleHatch();
- if(result.ok&&surfaceShip?.present(solarSystem.currentId)){
+ if(result.ok&&!voyage.isCarrierDocked?.()&&surfaceShip?.present(solarSystem.currentId)){
   surfaceShip.hatchOpen=voyage.hatchOpen;renderer.patchKey=null;
  }
  return result;
@@ -1846,7 +1950,7 @@ function shipToggleHatch(){
 function shipCockpitHatch(){
  if(voyage?.kind!=="surface-to-surface")return {ok:false,message:"宇宙船の操縦席にいません"};
  const result=voyage.toggleCockpitHatch();
- if(result.ok&&surfaceShip?.present(solarSystem.currentId)){
+ if(result.ok&&!voyage.isCarrierDocked?.()&&surfaceShip?.present(solarSystem.currentId)){
   surfaceShip.hatchOpen=voyage.hatchOpen;renderer.patchKey=null;
  }
  shipInteractionUI?.update(true);
@@ -1870,6 +1974,7 @@ function setShipDestination(id,options){
 function startShipTransfer(){return voyage?.kind==="surface-to-surface"?
  voyage.startTransfer():{ok:false,message:"軌道上で航路を設定してください"};}
 function shipEgress(){
+ if(voyage?.isCarrierDocked?.()){const r=enterCarrierDeck(voyage,EXIT_RAMP.end);if(r.ok){voyageUI?.close();shipInteractionUI?.update(true);shipModeling?.close();saveCelestialVoyage();}return r;}
  if(voyage?.interior?.buggyMounted)return {ok:false,message:"バギーを格納・降車してから下船してください"};
  if(crewTestState||voyage?.kind!=="surface-to-surface"||!voyage.canDisembark())
   return {ok:false,message:"地表に着陸し、立ち上がってハッチを開け、船尾へ近づいてください"};
@@ -1886,6 +1991,7 @@ function shipEgress(){
   controller.lat=geo.lat;controller.lon=geo.lon;
   controller.altitudeM=2.5;controller.targetAltitude(2.5);
   squad.repositionAfterLanding();
+  carrierGuild.land(solarSystem.currentId);
   renderer.patchKey=null;lastTime=0;
   voyage=null;renderer.shipVoyage=null;running=true;simWorld.clock.paused=false;
   voyageUI?.close();surfaceShipUI?.update(true);updateHUD();
@@ -1993,7 +2099,7 @@ function finishCelestialVoyage(){
 }
 function travelToCelestial(id,flightDays,stayAboard=false){
  if(hangarBuggy?.surfaceDriving)return {ok:false,message:"先にバギーから降車してください"};
- if(xrUI?.active&&!(boarding&&xrUI.mode==="vr"))return {ok:false,message:"VR/MRを終了してから航行してください"};
+ if(xrUI?.active&&!(stayAboard&&xrUI.mode==="vr"))return {ok:false,message:"VR/MRを終了してから航行してください"};
  if(law?.custody||railwaySecurity?.jailed||law?.pendingDeath||law?.gameOver)
   return {ok:false,message:"拘束・継承処理中は他天体に移動できません"};
  if(railway?.boarded||ferry?.boarded||marine?.boarded||townLife?.inside)
@@ -2005,6 +2111,7 @@ function travelToCelestial(id,flightDays,stayAboard=false){
   const previouslyVisited=solarSystem.load(id);
   const next=previouslyVisited||freshCelestialSave(current,id,solarSystem.days);
   carryCelestialInventory(next,current);
+  next.v0_carrierGuild=current.v0_carrierGuild;
   next.avatarV10=current.avatarV10;
   if(!next.v0_8s&&current.v0_8s)
    next.v0_8s={...new TownLife().snapshot(),coins:current.v0_8s.coins};
@@ -2039,6 +2146,7 @@ function travelToCelestial(id,flightDays,stayAboard=false){
    running=false;simWorld.clock.paused=true;
    voyageUI?.show();shipInteractionUI?.update(true);
   }
+  if(!previouslyVisited)carrierGuild.discover(id,planet.timeDays);
   lastTime=0;solarUI?.refresh();updateHUD();
   return {ok:true,message:stayAboard?
    "🛬 "+bodyById(id).name+"へ着陸しました。操縦席から立ち、船尾のハッチを開いて下船してください":
@@ -2219,6 +2327,7 @@ window.addEventListener("keydown",e=>{
  if(k==="f"){
   e.preventDefault();
   if(voyage?.active){
+   if(voyage.carrierDocking?.visitor)return;
    const result=voyage.seated?shipStand():voyage.isNearSeat()?shipSit():null;
    if(result?.message)log(result.message);
    else log("操縦席の近くでFキーを押すと着席できます");
@@ -3214,7 +3323,13 @@ designStudio=installDesignStudio({getWorld:()=>ownerWorld,canPlace:designCanPlac
  getGround:(x,y)=>{const p=renderer?.pickGround(x,y);if(!p)return null;const g=controller.locationAt(p.x,p.z);return {...g,surface:terrainSurface(terrain,g.lat,g.lon)};},
  getDefaultGround:parts=>{if(!designCanPlace())return null;const d=Math.max(5,...parts.map(p=>Math.hypot(p.x,p.z)+Math.max(p.width,p.depth)/2+3));const g=controller.locationAt(controller.x+Math.sin(controller.yaw)*d,controller.z+Math.cos(controller.yaw)*d);return {...g,surface:terrainSurface(terrain,g.lat,g.lon)};},
  onCommit:()=>{ownerUI?.reset();if(renderer)renderer.patchKey=null;saveOwnerJournal();},log});
-shipModeling=installShipModelingBench({getVoyage:()=>voyage,getWorld:()=>ownerWorld,onCommit:saveOwnerJournal,log});
+shipModeling=installShipModelingBench({getVoyage:()=>voyage,getWorld:()=>ownerWorld,onCommit:saveOwnerJournal,log,taxQuote:gross=>quoteConquestTrade(gross,"UC"),taxCommit:commitConquestTrade});
+carrierPortUI=installCarrierPortUI({getVoyage:()=>voyage,getGuild:()=>carrierGuild,getLedger:()=>shipModeling.buggyLedger,
+ getDay:()=>planet.timeDays,getBody:()=>voyage?.status==="origin-orbit"?voyage.originId:voyage?.flightBodyId||solarSystem.currentId,
+ getBodies:()=>BODIES.filter(b=>b.landable),getDestinations:()=>DESTINATIONS,getName:()=>squad?.get("player")?.name||"自分",
+ deliveryContext:()=>{const m=carrierGuild.activeDelivery;if(!m||voyage||!controller?.nearGround||solarSystem?.currentId!==m.body||townLife?.inside)return null;const place=(settlementLocations||=settlementDestinations(terrain)).find(d=>d.id===m.destination);return place?{body:m.body,destination:m.destination,distance:seaDistance({lat:controller.lat,lon:controller.lon},place,planet.radiusM)}:null;},
+ save:saveCelestialVoyage,notify:log,rampEnd:EXIT_RAMP.end});
+conquestUI=installConquestUI({getGuild:()=>carrierGuild,getContext:conquestContext,getLedger:()=>shipModeling.buggyLedger,visit:place=>visitSettlement(place),notify:log});
 function placeBuggyPlayer(point,pose,look=0){
  const previousX=controller.x,previousZ=controller.z;
  const geo=controller.locationAt(point.x,point.z);
@@ -3436,7 +3551,7 @@ function updateActorMarker(info){
  marker.hidden=false;
  marker.style.left=(info.u*100)+"%";
  marker.style.top=(info.v*100)+"%";
- marker.textContent="◆ アバター";
+ marker.textContent=carrierGuild.displayName(squad?.get("player")?.name||"アバター");
 }
 function syncCameraControls(){
  const camera=renderer.cameraController.config;
@@ -3975,7 +4090,7 @@ function updateRtsMarkers(projected){
   if(!point||node.hidden)continue;
   node.style.left=(point.u*100)+"%";node.style.top=(point.v*100)+"%";
   node.classList.toggle("selected",squad.selected.has(agent.id));
-  node.textContent=agent.name+(Number.isFinite(agent.hp)?" ♡"+Math.ceil(agent.hp):"")+(agent.auto?" ⚙":"");
+  node.textContent=(agent.id==="player"?carrierGuild.displayName(agent.name):agent.name)+(Number.isFinite(agent.hp)?" ♡"+Math.ceil(agent.hp):"")+(agent.auto?" ⚙":"");
  }
 }
 
@@ -4607,7 +4722,7 @@ xrUI=installXRUI({
   onVRShipCombatActive:()=>Boolean(shipCombatUI?.active()),
   onVRShipTrigger:()=>Boolean(shipCombatUI?.fire()),
   onVRShipWeapon:()=>shipCombatUI?.switchWeapon(),
-  onVRShipButton:ray=>Boolean(shipCombatUI?.pressVRButton(ray)),
+  onVRShipButton:ray=>{if(voyage?.carrierDocking?.visitor){const d=voyage.carrierDocking,near=portNearby(d,EXIT_RAMP.end).find(n=>n.available&&(n.id==="ship"||n.id==="officer"));if(near){const r=near.id==="ship"?leaveCarrierDeck(voyage,EXIT_RAMP.end):issueVisitPass(d);log(r.message);if(r.ok)saveCelestialVoyage();return true;}return true;}return Boolean(shipCombatUI?.pressVRButton(ray));},
   onVRShipLaunch:()=>launchCelestialVoyage(),
   onVRShipFrame:dt=>shipCombatUI?.update(dt,{vr:true}),
   onVRSurfaceHatch:vrExteriorHatchTrigger,
@@ -4618,7 +4733,7 @@ xrUI=installXRUI({
    return result;
   },
   onVRShipCrewGesture:(id,gesture)=>{
-   if(!voyage?.active||voyage.seated)return {ok:false};
+   if(!voyage?.active||voyage.seated||voyage.carrierDocking?.visitor)return {ok:false};
    const result=voyage.interior.greetings.start(voyage.interior,id,gesture);
    if(result.message)log("🥽 "+result.message);
    return result;
@@ -4884,6 +4999,7 @@ document.getElementById("new-adventure-start")?.addEventListener("click",()=>{
 
 function mobileInteract(){
  if(voyage){
+  if(voyage.carrierDocking?.visitor)return leaveCarrierDeck(voyage,EXIT_RAMP.end);
   if(voyage.seated){
    if(["docked","landed"].includes(voyage.status))return launchCelestialVoyage();
    if(voyage.status==="origin-orbit")return startShipTransfer();

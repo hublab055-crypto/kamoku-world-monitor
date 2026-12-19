@@ -1,16 +1,17 @@
+import {PORT_BERTHS,PORT_OCCUPIED,PORT_AISLE_Y,berthById,restoreVisitor} from "./carrier-port.mjs?v=20261219-carrier-port";
 /** Local encounter docking coordinates in metres. The carrier is stationary
  * in this encounter frame; ship +Z in the encounter points forward while
  * mesh-local +Z points aft. No planetary landing or scene replacement. */
 export const CARRIER_ID="fleet-carrier";
 export const CARRIER_DECK_Y=12;
-export const CARRIER_GATE=Object.freeze([0,55,-240]);
-export const CARRIER_OVERHEAD=Object.freeze([0,55,0]);
-export const CARRIER_BERTH=Object.freeze([0,CARRIER_DECK_Y+2,0]);
+export const CARRIER_GATE=Object.freeze([0,PORT_AISLE_Y,-240]);
+export const CARRIER_OVERHEAD=Object.freeze([0,PORT_AISLE_Y,90]);
+export const CARRIER_BERTH=Object.freeze([-40,CARRIER_DECK_Y+2,90]);
 export const CARRIER_RANGE=5000;
 export const CARRIER_CAPTURE_RADIUS=24;
 export const CARRIER_CAPTURE_SPEED=18;
 const UNIT=12000, COUNTDOWN=5;
-const stages=new Set(["countdown","approach","align","descend","docked","depart-rise","depart-exit"]);
+const stages=new Set(["countdown","approach","align","berth","descend","docked","depart-rise","depart-align","depart-exit"]);
 const vec=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite);
 const add=(a,b)=>a.map((n,i)=>n+b[i]);
 const sub=(a,b)=>a.map((n,i)=>n-b[i]);
@@ -20,17 +21,22 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const dockingPosition=v=>[v.crossTrack,v.routeVertical,v.routeAlong].map(n=>n*UNIT);
 export const dockingVelocity=v=>[v.routeVelocity.cross,v.verticalVelocity,v.routeVelocity.along].map(n=>n*UNIT);
 export const dockingPoint=(state,local)=>add(state.carrier,local);
+export const carrierBerth=d=>{const b=berthById(d.berthId);return [b.x,CARRIER_DECK_Y+2,-b.z];};
+export const carrierOverhead=d=>{const [x,,z]=carrierBerth(d);return [x,PORT_AISLE_Y,z];};
+export const carrierAisle=d=>[0,PORT_AISLE_Y,carrierBerth(d)[2]];
 export function restoreCarrierDocking(data){
  if(!data||!stages.has(data.stage)||!vec(data.carrier))return null;
- return {stage:data.stage,carrier:[...data.carrier],countdown:clamp(Number(data.countdown)||0,0,COUNTDOWN),assist:data.assist!==false};
+ const berthId=PORT_BERTHS.some(b=>b.id===data.berthId)?data.berthId:PORT_BERTHS[0].id;
+ const occupied=(Array.isArray(data.occupied)?data.occupied:PORT_OCCUPIED).filter(id=>id!==berthId&&PORT_BERTHS.some(b=>b.id===id));
+ return {stage:!data.berthId&&!["countdown","approach","docked"].includes(data.stage)?"approach":data.stage,carrier:[...data.carrier],countdown:clamp(Number(data.countdown)||0,0,COUNTDOWN),assist:data.assist!==false,berthId,occupied,visitor:data.stage==="docked"?restoreVisitor(data.visitor):null,visitElapsed:Math.max(0,Number(data.visitElapsed)||0),visitPass:data.visitPass||null};
 }
 export function carrierDockingLabel(v){
  const d=v?.carrierDocking;if(!d)return "";
  const distance=Math.round(len(sub(dockingPoint(d,CARRIER_GATE),dockingPosition(v))));
  return {countdown:"着艦許可・進入開始まで "+Math.ceil(d.countdown)+" 秒",
-  approach:"ドック A-01 進入点まで "+distance+" m / "+Math.round(len(dockingVelocity(v)))+" m/s"+(d.assist?"・誘導中":"・手動進入"),
-  align:"自動着艦・甲板上へ進入",descend:"自動着艦・垂直降下",
-  docked:"着艦完了・ドック A-01", "depart-rise":"発艦・上昇中","depart-exit":"発艦・離脱中"}[d.stage];
+  approach:"ドック "+d.berthId+" 進入点まで "+distance+" m / "+Math.round(len(dockingVelocity(v)))+" m/s"+(d.assist?"・誘導中":"・手動進入"),
+  align:"自動着艦・艦内中央通路",berth:"自動着艦・割当ドックへ",descend:"自動着艦・垂直降下",
+  docked:"着艦完了・ドック "+d.berthId, "depart-rise":"発艦・上昇中","depart-align":"発艦・中央通路へ","depart-exit":"発艦・離脱中"}[d.stage];
 }
 export function requestCarrierDocking(v,contact){
  if(v?.carrierDocking)return {ok:false,message:"着艦手続き中です"};
@@ -39,9 +45,11 @@ export function requestCarrierDocking(v,contact){
  if(len(dockingVelocity(v))>150)return {ok:false,message:"相対速度150m/s以下に減速して着艦申請してください"};
  if(contact?.id!==CARRIER_ID||contact.faction!=="friendly"||!vec(contact.position)||len(sub(contact.position,dockingPosition(v)))>CARRIER_RANGE)
   return {ok:false,message:"連邦空母との通信圏（5km）に入ってください"};
- v.carrierDocking={stage:"countdown",carrier:[...contact.position],countdown:COUNTDOWN,assist:true};
+ const occupied=(Array.isArray(contact.occupiedBerths)?contact.occupiedBerths:PORT_OCCUPIED).filter(id=>PORT_BERTHS.some(b=>b.id===id));
+ const berth=PORT_BERTHS.find(b=>!occupied.includes(b.id));if(!berth)return {ok:false,message:"全6ドックが使用中です。空きを待ってください"};
+ v.carrierDocking={stage:"countdown",carrier:[...contact.position],countdown:COUNTDOWN,assist:true,berthId:berth.id,occupied,visitor:null};
  v.navigationTarget=null;v.autopilot=false;v.throttle=0;v.volThrottle=0;
- return {ok:true,message:"連邦空母管制：着艦を許可。ドック A-01、5秒後に進入開始"};
+ return {ok:true,message:"連邦空母管制：着艦を許可。ドック "+berth.id+"、5秒後に進入開始"};
 }
 export function toggleCarrierAssist(v){
  const d=v?.carrierDocking;
@@ -52,9 +60,9 @@ export function toggleCarrierAssist(v){
 export function cancelCarrierDocking(v){
  const d=v?.carrierDocking;if(!d)return {ok:false,message:"着艦許可はありません"};
  if(d.stage==="docked")return {ok:false,message:"着艦中です。発艦を選択してください"};
- if(["align","descend"].includes(d.stage)){
+ if(["align","berth","descend"].includes(d.stage)){
   if(!v.seated||v.fuel<=0)return {ok:false,message:"着席・燃料を確認してください"};
-  d.stage="depart-rise";return {ok:true,message:"着艦中止。甲板上空へ離脱します"};
+  d.stage="depart-rise";return {ok:true,message:"着艦中止。艦内通路から離脱します"};
  }
  if(d.stage.startsWith("depart"))return {ok:false,message:"安全な離脱中です"};
  v.carrierDocking=null;v.autopilot=false;v.navigationTarget=null;v.throttle=0;v.volThrottle=0;
@@ -62,7 +70,7 @@ export function cancelCarrierDocking(v){
 }
 export function departCarrier(v){
  const d=v?.carrierDocking;
- if(d?.stage!=="docked"||!v.seated||v.hatchOpen||v.fuel<2||v.powerOn===false||v.engineRunning===false)
+ if(d?.stage!=="docked"||d.visitor||!v.seated||v.hatchOpen||v.fuel<2||v.powerOn===false||v.engineRunning===false)
   return {ok:false,message:"着席・ハッチ閉・燃料を確認して発艦してください"};
  d.stage="depart-rise";v.throttle=0;v.volThrottle=0;
  return {ok:true,message:"連邦空母管制：発艦許可。自動離脱開始"};
@@ -95,7 +103,7 @@ const held=(v,step)=>{v.throttle=0;v.volThrottle=0;v.autopilot=false;v.navigatio
 /** Return null for manual approach; all other stages own translation. */
 export function tickCarrierDocking(v,step){
  const d=v.carrierDocking;if(!d)return null;
- if(d.stage==="docked"){setPose(v,dockingPoint(d,CARRIER_BERTH),[0,0,0]);v.attitudeYawDeg=0;v.pitchDeg=0;v.rollDeg=0;v.gearMode="down";return held(v,step);}
+ if(d.stage==="docked"){setPose(v,dockingPoint(d,carrierBerth(d)),[0,0,0]);v.attitudeYawDeg=0;v.pitchDeg=0;v.rollDeg=0;v.gearMode="down";return held(v,step);}
  if(!v.seated||v.fuel<=0||v.engineRunning===false){
   if(["countdown","approach"].includes(d.stage)){cancelCarrierDocking(v);return null;}
   // An interrupted final approach holds its last safe position until the
@@ -108,26 +116,28 @@ export function tickCarrierDocking(v,step){
   if(d.countdown===0)d.stage="approach";return held(v,step);
  }
  if(d.stage==="approach"){
-  if(len(sub(gate,p))<=CARRIER_CAPTURE_RADIUS&&len(dockingVelocity(v))<=CARRIER_CAPTURE_SPEED){
+  if(len(sub(gate,p))<=CARRIER_CAPTURE_RADIUS&&Math.abs(local[0])<=8&&Math.abs(local[1]-PORT_AISLE_Y)<=3&&local[2]<-216&&len(dockingVelocity(v))<=CARRIER_CAPTURE_SPEED){
    d.stage="align";v.gearMode="down";
   }else if(!d.assist)return null;
   else {
    // Avoid driving directly through the carrier from its bow/side.
    // First climb above the hull, then approach the aft gate.
-   const target=local[2]>-205&&local[1]<55?[p[0],d.carrier[1]+55,p[2]]:gate;
+   const target=local[2]>-215?(local[1]<62?[p[0],d.carrier[1]+65,p[2]]:[d.carrier[0],d.carrier[1]+65,d.carrier[2]-240]):gate;
    move(v,target,step,Math.min(110,Math.max(8,len(sub(gate,p))*.5)));align(v,step);
    v.fuel=Math.max(0,v.fuel-step*.035);return held(v,step);
   }
  }
  align(v,step);v.gearMode="down";
- if(d.stage==="align"&&move(v,dockingPoint(d,CARRIER_OVERHEAD),step,25))d.stage="descend";
- else if(d.stage==="descend"&&move(v,dockingPoint(d,CARRIER_BERTH),step,6)){
+ if(d.stage==="align"&&move(v,dockingPoint(d,carrierAisle(d)),step,18))d.stage="berth";
+ else if(d.stage==="berth"&&move(v,dockingPoint(d,carrierOverhead(d)),step,8))d.stage="descend";
+ else if(d.stage==="descend"&&move(v,dockingPoint(d,carrierBerth(d)),step,6)){
   d.stage="docked";v.attitudeYawDeg=0;v.pitchDeg=0;v.rollDeg=0;
  }else if(d.stage==="depart-rise"){
   // Abort from anywhere in the final corridor without cutting through the hull.
-  const target=[p[0],d.carrier[1]+CARRIER_OVERHEAD[1],p[2]];
-  if(move(v,target,step,8))d.stage="depart-exit";
- }else if(d.stage==="depart-exit"&&move(v,gate,step,35)){
+  const target=[p[0],d.carrier[1]+PORT_AISLE_Y,p[2]];
+  if(move(v,target,step,8))d.stage="depart-align";
+ }else if(d.stage==="depart-align"&&move(v,[d.carrier[0],d.carrier[1]+PORT_AISLE_Y,p[2]],step,8))d.stage="depart-exit";
+ else if(d.stage==="depart-exit"&&move(v,gate,step,35)){
   v.carrierDocking=null;v.gearMode="auto";
  }
  v.fuel=Math.max(0,v.fuel-step*.025);return held(v,step);

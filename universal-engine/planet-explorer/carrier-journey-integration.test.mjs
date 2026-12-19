@@ -18,7 +18,7 @@ test("actual journey and combat share the dock world pose, keep space status and
  assert.deepEqual(carrier.position,stable);
  const target=dockingPoint(v.carrierDocking,CARRIER_BERTH);
  assert.ok(Math.hypot(...dockingPosition(v).map((n,i)=>n-target[i]))<1e-5);
- assert.ok(Math.abs(shipContactDistance(carrier,v)-CARRIER_BERTH[1])<1e-5);
+ assert.ok(Math.abs(shipContactDistance(carrier,v)-Math.hypot(...CARRIER_BERTH))<1e-5);
  assert.ok(Math.abs(shipContactPosition(carrier,v)[1]+12)<1e-5);
  const saved=v.snapshot();v=ShipJourney.fromSnapshot(saved);assert.equal(v.carrierDocking.stage,"docked");
  const resumed=new SpaceCombat();resumed.advance(.1,v);assert.deepEqual(carrierOf(resumed).position,stable);
