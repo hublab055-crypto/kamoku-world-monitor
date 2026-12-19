@@ -1,6 +1,6 @@
-import {UPPER_Y,DECK_RAMP,SERVICE_BAY,PARKING,deckHeight,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261218-hatch-drive";
+import {UPPER_Y,DECK_RAMP,SERVICE_BAY,PARKING,deckHeight,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261219-carousel-salvage";
 import {SHIP_WIDTH,SHIP_HALF_WIDTH,LIVING_FURNITURE} from "./ship-workshop-layout.mjs";
-import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261218-standing-salute";
+import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261219-carousel-salvage";
 import {XR_HOTAS} from "./ship-hotas-vr.mjs?v=20261128-vr-flight-controls";
 import {shipCelestialPosition} from "./ship-view-controls.mjs?v=3-chase-orbit";
 import {starDirections,inertialToShip,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261112-warp";
@@ -290,7 +290,7 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2){
  if(open)slope(-EXIT_RAMP.halfWidth,EXIT_RAMP.halfWidth,EXIT_RAMP.start,EXIT_RAMP.end,0,rampEndY);
  box(a,DECK_RAMP.x,UPPER_Y-.17,(DECK_RAMP.end+SHIP_STERN)/2,2*DECK_RAMP.halfWidth,.36,SHIP_STERN-DECK_RAMP.end,"floor");
  // Lower workshop and large component service area markings.
- for(const b of [SERVICE_BAY,{...PARKING,width:2.4,depth:3.2},{x:-4.9,z:15.6,width:2.4,depth:3.2},{x:-2.25,z:15.6,width:2.4,depth:3.2}]){
+ for(const b of [SERVICE_BAY]){
   for(const side of [-1,1]){
    box(a,b.x+side*b.width/2,.012,b.z,.055,.025,b.depth,"line");
    box(a,b.x,.012,b.z+side*b.depth/2,b.width,.025,.055,"line");

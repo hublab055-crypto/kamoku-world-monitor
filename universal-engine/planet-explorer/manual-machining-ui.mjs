@@ -1,3 +1,5 @@
+import {recoverVehicle} from "./vehicle-salvage.mjs";
+import {buyIndustrial} from "./uc-catalog.mjs";
 import {coordinateState} from "./machining-coordinates.mjs?v=20261207-probe-buttons";
 import {installHandFinishing} from "./hand-finishing-ui.mjs?v=20261211-hand";
 import {canHarvest,splitComponents,harvestComponents} from "./machining-multi-part.mjs";
@@ -8,8 +10,8 @@ import {installNCSketch} from "./machining-nc-sketch-ui.mjs?v=20261210-micro";
 import {NC_KINDS,prepareNC,beginNC,stopNC,verifyQRStock} from "./machining-nc.mjs?v=20261210-micro";
 import {beginDatum,beginCurrentHeightCenter,beginZDatum,beginParallelDatum,datumTarget,GAUGE_LENGTH} from "./machining-datum.mjs?v=20261210-fourjaw-runout";
 import {TeachProgram,TEACH_OPS,sampleMachineLoad,validateTeach} from "./machining-teach.mjs?v=20261209-custom-tool";
-import {restoreCraft,craftAction} from "./workshop-craft-orders.mjs?v=20261206-craft";
-import {restoreMarket,tradeWorkshop} from "./workshop-market.mjs?v=20261205-starter";
+import {restoreCraft,craftAction} from "./workshop-craft-orders.mjs?v=20261219-uc-market";
+import {restoreMarket,tradeWorkshop} from "./workshop-market.mjs?v=20261219-uc-market";
 import {THREADS} from "./workshop-threads.mjs?v=20261205-fasteners";
 import {assemblyDropPoint} from "./ship-modeling-bench.mjs?v=20261202-assembly";
 import {WorkshopParts} from "./workshop-parts.mjs?v=20261205-starter";
@@ -194,5 +196,11 @@ export function installManualMachining({getVoyage,getWorld,onCommit,log,onAssemb
  function release(hand){if(held?.hand!==hand)return false;if(held.part&&active){const m=machines[active],p=m.inspectionGrip?.point;releaseInspectionGrip(m,hand);held=null;if(p){const target=Object.keys(machines).find(k=>k!==active&&near(k)&&Math.hypot(p.x-MACHINES[k].x,p.y-1.12,p.z-MACHINES[k].z)<.23);if(target){if(transfer(m,machines[target])){active=target;panel.hidden=true;}}else if(assemblyDropPoint(p)){assembly(m,p);}}refresh(true);return true;}metrology.release(hand);held=null;refresh(true);return true;}
  function releaseAll(){const was=!!held;if(held?.part&&active)releaseInspectionGrip(machines[active],held.hand);if(held)metrology.release(held.hand);held=null;if(was)refresh(true);return was;}
  refreshInventory();for(const m of Object.values(machines)){m.preview=m.previewPart();m.cachedRevision=m.revision;}
- return {machines,hotplate,inventory,starter,saveBuggy(data){const old=starter.buggy;starter.buggy=data;try{persistInventory();}catch(e){starter.buggy=old;throw e;}},saveBench(data){const old=starter.bench;starter.bench=data;try{persistInventory();}catch(e){starter.bench=old;throw e;}},craft(actor,action,args){const r=craftAction(starter,inventory,actor,action,args,persistInventory);if(action!=="tick"||r.changed)refreshInventory();return r;},trade:(action,id)=>{const r=tradeWorkshop(starter,inventory,action,id,persistInventory);refreshInventory();return r;},putInventory,consumeInventory,refreshInventory,update,close,grab,move,release,releaseAll,updateHUD:points=>{const shown=points.filter(p=>near(p.kind));if(panel.hidden&&!inspection.visible&&picker.hidden)hud.update(shown);else hud.clear();const kinds=[...new Set(shown.map(p=>p.kind))];dimHUD.hidden=!kinds.length||inspection.visible||!panel.hidden;dimHUD.textContent=kinds.map(k=>{const m=machines[k],q=m.preview;if(!q)return names[k]+"：ワークなし";return names[k]+"\nX "+(q.width*1000).toFixed(3)+" Y "+(q.depth*1000).toFixed(3)+" Z "+(q.height*1000).toFixed(3)+" mm\n"+m.resolutionLabel;}).join("\n");},get held(){return held;}};
+ return {machines,hotplate,inventory,starter,salvage(id,bodyId,model,avatar){
+ const old=starter.buggy;const r=recoverVehicle(model,starter.market,id,bodyId,()=>{starter.buggy=model.snapshot();try{persistInventory();}catch(e){starter.buggy=old;throw e;}},{avatar});
+ refreshInventory();return r;
+ },buyIndustrial(id,qty,boltSize,model){
+ const old=starter.buggy,vehicles=model.fleet.snapshot();
+ const r=buyIndustrial(starter,id,qty,{boltSize,deliverVehicle:kind=>model.fleet.purchase(kind),rollbackVehicle:()=>{model.fleet.vehicles=model.fleet.vehicles.filter(v=>vehicles.some(q=>q.id===v.id));},persist:()=>{starter.buggy=model.snapshot();try{persistInventory();}catch(e){starter.buggy=old;throw e;}}});refreshInventory();return r;
+ },saveBuggy(data){const old=starter.buggy;starter.buggy=data;try{persistInventory();}catch(e){starter.buggy=old;throw e;}},saveBench(data){const old=starter.bench;starter.bench=data;try{persistInventory();}catch(e){starter.bench=old;throw e;}},craft(actor,action,args){const r=craftAction(starter,inventory,actor,action,args,persistInventory);if(action!=="tick"||r.changed)refreshInventory();return r;},trade:(action,id)=>{const r=tradeWorkshop(starter,inventory,action,id,persistInventory);refreshInventory();return r;},putInventory,consumeInventory,refreshInventory,update,close,grab,move,release,releaseAll,updateHUD:points=>{const shown=points.filter(p=>near(p.kind));if(panel.hidden&&!inspection.visible&&picker.hidden)hud.update(shown);else hud.clear();const kinds=[...new Set(shown.map(p=>p.kind))];dimHUD.hidden=!kinds.length||inspection.visible||!panel.hidden;dimHUD.textContent=kinds.map(k=>{const m=machines[k],q=m.preview;if(!q)return names[k]+"：ワークなし";return names[k]+"\nX "+(q.width*1000).toFixed(3)+" Y "+(q.depth*1000).toFixed(3)+" Z "+(q.height*1000).toFixed(3)+" mm\n"+m.resolutionLabel;}).join("\n");},get held(){return held;}};
 }

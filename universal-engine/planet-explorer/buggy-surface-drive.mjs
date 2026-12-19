@@ -1,8 +1,8 @@
 // Seam between the ship's -Z nose / metre frame and planetary east/north.
 import {geoLocal,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
 import {shipLocalToWorld,shipWorldToLocal} from "./shipboard.mjs?v=0.8n-crew-walking";
-import {footprint,drivePose,stepDrive} from "./buggy-drive.mjs?v=20261219-screw-rack";
-import {EXIT_RAMP,SHIP_STERN,SHIP_NOSE} from "./ship-hangar-layout.mjs";
+import {footprint,drivePose,stepDrive} from "./buggy-drive.mjs?v=20261219-uc-market";
+import {EXIT_RAMP,SHIP_STERN,SHIP_NOSE} from "./ship-hangar-layout.mjs?v=20261219-carousel-salvage";
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export const SURFACE_HANDOFF_Z=EXIT_RAMP.end+2;
 export function shipFrame(controller,site){
@@ -24,7 +24,7 @@ export function canExitRamp(p){return !!p&&p.z>=SURFACE_HANDOFF_Z&&footprint(p).
 export function canEnterRamp(p,frame,hatch){
  if(!hatch||!frame)return false;
  const local=shipWorldToLocal(frame.x,frame.z,frame.yaw,p.x,p.z);
- return local.z<=SURFACE_HANDOFF_Z&&local.z>=EXIT_RAMP.end&&footprint(p).every(([x,z])=>{
+ return local.z<=Math.max(SURFACE_HANDOFF_Z,EXIT_RAMP.end+(p.spec?.halfLength??1.1)+.18)&&local.z>=EXIT_RAMP.end&&footprint(p).every(([x,z])=>{
   const q=shipWorldToLocal(frame.x,frame.z,frame.yaw,x,z);return q.z>=EXIT_RAMP.end-.1&&Math.abs(q.x)<EXIT_RAMP.halfWidth-.08;
  });
 }

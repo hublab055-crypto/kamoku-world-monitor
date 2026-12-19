@@ -1,3 +1,4 @@
+import {CAROUSEL_SLOTS} from "./hangar-carousel.mjs";
 // Ship-local metres, floor of the lower deck at Y=0.
 export const UPPER_Y=3.2;
 // Exterior main hull roof, in the chase/combat ship-local frame.
@@ -11,7 +12,7 @@ export const HATCH_SWITCH=Object.freeze({x:EXIT_RAMP.halfWidth+.42,y:1.35,z:SHIP
 export const SERVICE_BAY=Object.freeze({x:-3.8,z:-1.0,width:4.4,depth:5.6});
 // Dedicated full-size service rack, immediately forward of the left-side service bay.
 export const BUGGY_PARTS_RACK=Object.freeze({x:-5.92,z:-5.18,width:1.35,depth:5.3,levels:Object.freeze([.075,.88,1.69])});
-export const PARKING=Object.freeze({x:-3.8,z:7.5});
+export const PARKING=Object.freeze({x:CAROUSEL_SLOTS[0].x,z:CAROUSEL_SLOTS[0].z});
 // Flush turntable in the sample buggy parking bay; forward is local -Z at yaw=0.
 export const BUGGY_TURNTABLE=Object.freeze({...PARKING,radius:1.90,captureRadius:.40,yaw:Math.atan2(-PARKING.x,PARKING.z-SHIP_STERN),angularSpeed:Math.PI/2});
 export const lowerDeck=i=>!!i&&(i.deck===undefined||i.deck==="lower");
@@ -41,4 +42,11 @@ export function restoredDeck(data){
  if(data.seated)return "upper";
  if(data.deck==="lower"||data.deck==="upper"||data.deck==="ramp")return data.deck;
  return data.z>SHIP_STERN-.3?"lower":"upper";
+}
+
+export function hangarShutterPlacement(v,project){
+ const i=v?.interior;
+ if(!v?.active||v.seated||i?.deck!=="lower"||!v.isGrounded?.()||!v.isNearHatch?.())return null;
+ const q=project?.([HATCH_SWITCH.x,HATCH_SWITCH.y,HATCH_SWITCH.z]),visible=q?.onScreen&&[q.u,q.v].every(Number.isFinite);
+ return {left:visible?Math.max(12,Math.min(88,q.u*100)):50,top:visible?Math.max(12,Math.min(84,q.v*100)):25,open:v.hatchOpen,locked:!!v.hatchLocked};
 }

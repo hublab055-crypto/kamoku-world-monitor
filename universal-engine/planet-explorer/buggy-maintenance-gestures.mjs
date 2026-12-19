@@ -1,5 +1,5 @@
 // Individual fastener identities are stable across save/load and reassembly.
-import {BUGGY_PARTS_RACK} from "./ship-hangar-layout.mjs?v=20261219-screw-rack";
+import {BUGGY_PARTS_RACK} from "./ship-hangar-layout.mjs?v=20261219-carousel-salvage";
 export const FASTENER_TYPES=Object.freeze({phillips:"十字",slotted:"スリ割り","hex-head":"六角頭","hex-socket":"六角穴"});
 const byPart={engine:"hex-head",mountPlate:"hex-socket",chain:"slotted",steering:"hex-socket",column:"hex-socket",seat:"phillips",brake:"slotted",throttle:"phillips",driveSprocket:"hex-socket",drivenSprocket:"hex-head",shaftCoupling:"hex-socket"};
 export function restoredFastenerTypes(saved,id,count){

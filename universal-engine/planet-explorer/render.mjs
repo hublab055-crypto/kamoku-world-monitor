@@ -1,8 +1,9 @@
+import {CAROUSEL,OVERSIZE_BERTH} from "./hangar-carousel.mjs";
 import {fastenerGeometry,FASTENER_SHAPES} from "./buggy-fastener-geometry.mjs";
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs";
 import {normalizeTurrets,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261218-roof-turrets";
 import {shipTurretGeometry,TURRET_TRUNNION_Y} from "./ship-turret-geometry.mjs?v=20261218-roof-turrets";
-import {UPPER_Y,deckHeight,lowerDeck,BUGGY_TURNTABLE} from "./ship-hangar-layout.mjs?v=20261219-ramp-service";
+import {UPPER_Y,deckHeight,lowerDeck,BUGGY_TURNTABLE} from "./ship-hangar-layout.mjs?v=20261219-carousel-salvage";
 import {partQuat,quaternionMatrix} from "./assembly-pose.mjs";
 import {WORKPIECE_SHELF,shelfSlot,chainTravel,GRIPPER} from "./workshop-cell.mjs";
 import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261208-nc-v2";
@@ -16,10 +17,10 @@ import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261215-machined-pivots";
 import {screwDepth} from "./workshop-joints.mjs?v=20261205-fasteners";
-import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261219-ramp-service";
+import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261219-carousel-salvage";
 import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261218-seat-alignment";
 import {normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261118-medical";
-import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261218-cockpit-hatch-detail";
+import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261219-carousel-salvage";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs";
 import {geoNormal,geoOffset,geoLocal,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
 import {buildRiverWaterPatch} from "./landscape-relief.mjs";
@@ -1945,13 +1946,25 @@ export class ExplorerRenderer{
   }
   drawHangarBuggy(vp){
    const buggy=this.hangarBuggy?.();if(!buggy)return;
-   const t=BUGGY_TURNTABLE,light=[.72,.9,1],radius=t.radius;
+   const t=buggy.turntable,light=[.72,.9,1],radius=t.radius;
    const draw=(shape,root,x,y,z,w,h,d,color,yaw=0)=>{
     const mesh=this.ownerPrimitiveMeshes[shape];if(!mesh)return;
     const model=multiply4(root,multiply4(translate(x,y,z),multiply4(rotateY(yaw),scale3(w,h,d))));
     this.drawMesh(mesh,multiply4(vp,model),light,1,.86,color);
    };
-   const fixed=translate(t.x,0,t.z),disk=multiply4(fixed,rotateY(buggy.turntableAngle));
+   const root=translate(CAROUSEL.x,0,CAROUSEL.z),parent=multiply4(root,rotateY(-buggy.carousel.currentAngle));
+   draw("cylinder",root,0,.001,0,CAROUSEL.radius*2,.012,CAROUSEL.radius*2,[.48,.33,.12]);
+   draw("cylinder",parent,0,.005,0,CAROUSEL.radius*2-.13,.016,CAROUSEL.radius*2-.13,[.16,.23,.28]);
+   for(let k=0;k<24;k++){const a=k*Math.PI/12,r=CAROUSEL.radius-.17;draw("cube",parent,Math.sin(a)*r,.023,Math.cos(a)*r,.08,.012,.29,k%2?[.18,.25,.28]:[.91,.66,.18],a);}
+   draw("cylinder",parent,0,.021,0,1.0,.018,1.0,[.42,.51,.55]);
+   for(const i of [1,2]){const p=buggy.carousel.slot(i),base=translate(p.x,0,p.z),child=multiply4(base,rotateY(-p.yaw));
+    draw("cylinder",base,0,.021,0,3.8,.015,3.8,[.59,.42,.13]);
+    draw("cylinder",child,0,.027,0,3.61,.018,3.61,[.29,.37,.40]);
+    draw("cube",child,0,.05,0,.07,.009,2.72,[.39,.8,.78]);draw("cube",child,0,.052,-1.28,.95,.012,.08,[.87,.7,.25]);}
+   const large=translate(OVERSIZE_BERTH.x,0,OVERSIZE_BERTH.z);
+   draw("cube",large,0,.008,0,2.1,.015,5.6,[.25,.32,.36]);
+   for(const sign of [-1,1])draw("cube",large,sign*1.02,.027,0,.07,.012,5.45,[.92,.64,.17]);
+   const fixed=translate(t.x,.022,t.z),disk=multiply4(fixed,rotateY(buggy.turntableAngle));
    // Recessed-looking flush annulus, moving steel disk and fixed warning markings.
    draw("cylinder",fixed,0,.002,0,2*radius,.014,2*radius,[.48,.33,.12]);
    draw("cylinder",disk,0,.005,0,2*radius-.16,.018,2*radius-.16,[.22,.29,.33]);
@@ -4213,9 +4226,8 @@ export class ExplorerRenderer{
   this.drawShipboardObjects(vp,light,s,waterY);
   this.drawFishingActivity(vp,light,s,waterY);
   this.drawFrontier(vp,light,s,radius);
-  if(buggyPose&&Math.hypot(buggyPose.x-s.x,buggyPose.z-s.z)<radius){
-   const buggy=this.hangarBuggy?.();if(buggy)this.drawBuggyParts(vp,buggy.sampleVisualParts(buggyPose).map(p=>({...p,x:p.x-this.cx,z:p.z-this.cz})),buggy);
-  }
+  const groundVehicles=this.hangarBuggyControl?.()?.surfaceParts?.()??[];
+  if(groundVehicles.length){const buggy=this.hangarBuggy?.();if(buggy)this.drawBuggyParts(vp,groundVehicles.filter(p=>Math.hypot(p.x-s.x,p.z-s.z)<radius).map(p=>({...p,x:p.x-this.cx,z:p.z-this.cz})),buggy);}
   this.drawTestEnemies(vp,light,s,radius);
   this.drawLawGuards(vp,light,s,radius);
   this.drawPhysicalArrows(vp,light);

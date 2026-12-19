@@ -5,7 +5,7 @@
 import {MediaLibrary} from "./media-library.mjs";
 import {createMediaBlobKey,storeMediaFile,readMediaFile} from "./media-storage.mjs";
 import {geoLocal,terrainSurface} from "./geo.mjs";
-import {projectScreen} from "./render.mjs";
+import {projectScreen} from "./render.mjs?v=20261219-carousel-salvage";
 const SAVE_KEY="universal-engine:explorer:media:v1";
 const $=(root,selector)=>root.querySelector(selector);
 const b=(label,action)=>{const x=document.createElement("button");x.type="button";x.textContent=label;x.addEventListener("click",action);return x;};
