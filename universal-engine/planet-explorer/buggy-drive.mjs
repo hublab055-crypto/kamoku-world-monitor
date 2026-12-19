@@ -1,6 +1,6 @@
 import {rampContactHeight} from "./ship-ramp-ground.mjs";
 import {driveSpec} from "./buggy-spec.mjs";
-import {DECK_RAMP,EXIT_RAMP,PARKING,SERVICE_BAY,SHIP_STERN} from "./ship-hangar-layout.mjs?v=20261218-hatch-drive";
+import {DECK_RAMP,EXIT_RAMP,PARKING,SERVICE_BAY,SHIP_STERN,BUGGY_PARTS_RACK} from "./ship-hangar-layout.mjs?v=20261219-screw-rack";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const DRIVE=Object.freeze({wheelRadius:.32,wheelbase:1.52,primaryRatio:3,chainRatio:3,mass:260,maxRPM:6000,idleRPM:900,maxSteer:.55,range:100});
 export function drivePose(position,spec){const p=position==="service"?SERVICE_BAY:PARKING;return {x:p.x,z:p.z,y:0,yaw:Math.PI/2,speed:0,rpm:0,wheelAngle:0,steer:0,engine:false,spec:driveSpec(spec)};}
@@ -8,6 +8,11 @@ export function drivePose(position,spec){const p=position==="service"?SERVICE_BA
 export function vehiclePoint(p,x,z){const c=Math.cos(p.yaw),s=Math.sin(p.yaw);return [p.x+c*x-s*z,p.z+s*x+c*z];}
 export function footprint(p){const {halfWidth:w,halfLength:l}=p.spec??driveSpec();return [[-w,-l],[w,-l],[-w,l],[w,l]].map(([x,z])=>vehiclePoint(p,x,z));}
 export function steeringInput(x){x=clamp(Number(x)||0,-1,1);return Math.abs(x)<=.12?0:Math.sign(x)*(Math.abs(x)-.12)/.88;}
+// Vehicle steering is screen-relative and does not use the deliberately
+// mirrored avatar strafe axis. Positive means the driver's right.
+export function driverSteeringInput(stickX=0,right=false,left=false){
+ return steeringInput((Number(stickX)||0)+Number(!!right)-Number(!!left));
+}
 export function drivingSurface(p,{hatch=false,ground=null,surface=false}={}){
  const corners=footprint(p);
  if(surface){
@@ -16,6 +21,7 @@ export function drivingSurface(p,{hatch=false,ground=null,surface=false}={}){
  }
  for(const [x,z] of corners){
   if(z<=SHIP_STERN){if(Math.abs(x)>6.7||z< -12.6)return null;
+   const r=BUGGY_PARTS_RACK;if(Math.abs(x-r.x)<=r.width/2&&Math.abs(z-r.z)<=r.depth/2)return null;
    if(z>DECK_RAMP.start&&z<DECK_RAMP.end&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth)return null;
    if(x>2&&z<4.5&&z>-3.0)return null;
   }else if(z<=EXIT_RAMP.end){if(!hatch||Math.abs(x)>EXIT_RAMP.halfWidth-.08)return null;}

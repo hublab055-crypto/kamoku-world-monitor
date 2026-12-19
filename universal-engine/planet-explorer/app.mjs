@@ -1,9 +1,9 @@
 import {blockedByStoneWall} from "./construction-system.mjs";
-import {surfaceHeight} from "./buggy-surface-drive.mjs";
+import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261219-screw-rack";
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs";
 import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261219-ramp-service";
-import {footprint as vehicleFootprint} from "./buggy-drive.mjs?v=20261219-ramp-service";
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261219-surface-drive";
+import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261219-screw-rack";
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261219-screw-rack";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261122-v05-natural";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
@@ -21,14 +21,14 @@ import {SolarSystem,BODIES,STAR_SYSTEMS,bodyById,createCelestialPlanet,applyCele
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
-import {ShipJourney} from "./ship-journey.mjs?v=20261219-ramp-service";
-import {SHIP_CREW} from "./ship-interior.mjs?v=20261219-ramp-service";
+import {ShipJourney} from "./ship-journey.mjs?v=20261219-screw-rack";
+import {SHIP_CREW} from "./ship-interior.mjs?v=20261219-screw-rack";
 import {SurfaceStarship} from "./surface-starship.mjs?v=20261217-long-hangar";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=2";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261112-warp";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
 import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261218-quick-drive-seat";
-import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261219-ramp-service";
+import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261219-screw-rack";
 import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261218-roof-turrets";
 import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20261217-long-hangar";
 import {installCelestialSkyViewport} from "./celestial-sky-viewport.mjs?v=20261112-warp";
@@ -36,7 +36,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261219-surface-drive";
+import {ExplorerRenderer} from "./render.mjs?v=20261219-screw-rack";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -3219,7 +3219,8 @@ function buggySurfaceContext(){
  const site=surfaceShip?.present(solarSystem.currentId)?surfaceShip:null;
  const canDrive=!law?.custody&&!railwaySecurity?.jailed&&!law?.pendingDeath&&!law?.gameOver&&
   !railway?.boarded&&!ferry?.boarded&&!marine?.boarded&&!townLife?.inside&&!fauna?.mount;
- const steer=Math.max(-1,Math.min(1,inputVector().strafe+Number(keys.has("arrowright"))-Number(keys.has("arrowleft"))));
+ const pressed=k=>keys.has(k)||touches.has(k);
+ const steer=driverSteeringInput(controlMode==="stick"?stick.x:0,pressed("d")||pressed("arrowright"),pressed("a")||pressed("arrowleft"));
  return {controller,site,bodyId:solarSystem.currentId,canDrive,steer,placePlayer:placeBuggyPlayer,
   blocked:(a,b)=>blockedByStoneWall(a,b,constructions?.structures??[],b.spec?.halfWidth??.85)};
 }

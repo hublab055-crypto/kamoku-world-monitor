@@ -1,13 +1,13 @@
-import {restoreSurfacePose,parkedSurfacePose,surfacePoseSnapshot,surfaceHeight,stepSurfaceDrive,shipFrame,shipToSurfacePose,surfaceToShipPose,canExitRamp,approachingRamp,surfaceHullBlocked} from "./buggy-surface-drive.mjs";
-import {restoredFasteners,detachedPoint as removalPoint,removalPose,fastenerMeshes,pickMaintenanceTarget} from "./buggy-maintenance-gestures.mjs";
-import {HangarHandling,installHandling} from "./hangar-handling.mjs?v=20261219-ramp-service";
-import {VehicleFleet,collides} from "./vehicle-fleet.mjs?v=20261219-ramp-service";
-import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=20261219-ramp-service";
+import {restoreSurfacePose,parkedSurfacePose,surfacePoseSnapshot,surfaceHeight,stepSurfaceDrive,shipFrame,shipToSurfacePose,surfaceToShipPose,canExitRamp,approachingRamp,surfaceHullBlocked} from "./buggy-surface-drive.mjs?v=20261219-screw-rack";
+import {restoredFasteners,restoredFastenerTypes,FASTENER_TYPES,rackPose,partsRackVisuals,removalPose,boltRemovalPose,fastenerMeshes,pickMaintenanceTarget,craneDragPoint,snapCraneTarget} from "./buggy-maintenance-gestures.mjs?v=20261219-screw-rack";
+import {HangarHandling,installHandling,craneHeadPosition} from "./hangar-handling.mjs?v=20261219-screw-rack";
+import {VehicleFleet,collides} from "./vehicle-fleet.mjs?v=20261219-screw-rack";
+import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=20261219-screw-rack";
 import {FloorFabrication,engineVisual,frameVisual} from "./floor-fabrication.mjs?v=20261219-ramp-service";
 import {installFloorFabrication} from "./floor-fabrication-ui.mjs";
 import {platePreview,exchangeBuggyPlate,DRIVE_PART_SLOTS,drivePartPreview,exchangeBuggyDrivePart} from "./buggy-workpiece.mjs?v=20261219-ramp-service";
 import {restoreBuggySpec,validateBuggySpec,changedSlots,driveSpec,SPEC_LIMITS} from "./buggy-spec.mjs";
-import {drivePose,stepDrive,drivingSurface,footprint,vehiclePoint,DRIVE} from "./buggy-drive.mjs?v=20261219-surface-drive";
+import {drivePose,stepDrive,drivingSurface,footprint,vehiclePoint,DRIVE} from "./buggy-drive.mjs?v=20261219-screw-rack";
 import {SERVICE_BAY,PARKING,SHIP_STERN,BUGGY_TURNTABLE,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261218-hatch-drive";
 const part=(id,name,shape,x,y,z,w,h,d,boltCount,color,axis="y")=>({id,name,shape,x,y,z,w,h,d,boltCount,color,axis});
 const steel=[.46,.52,.56],black=[.09,.12,.14],orange=[.87,.46,.13];
@@ -88,46 +88,52 @@ export class HangarBuggy{
  constructor(saved={}){
   try{this.floor=new FloorFabrication(saved.floor??{});}catch(e){this.floor=new FloorFabrication();this.floorError=e.message;this.rawFloor=copy(saved.floor);}
   try{this.fleet=new VehicleFleet(saved.fleet??[]);const owned=new Set([...this.floor.parts,...(this.floor.frame?.parts??[]),...(this.floor.engine?.parts??[])].map(p=>p.id));if(this.fleet.vehicles.some(v=>[...v.parts,...v.engine.parts].some(p=>owned.has(p.id))))throw Error("床上と車両の個体重複");}catch(e){this.fleet=new VehicleFleet();this.fleetError=e.message;this.rawFleet=copy(saved.fleet);}
-  this.surfacePose=restoreSurfacePose(saved.surfacePose);this.surfaceActive=false;this.handling=new HangarHandling(saved.handling);this.removalMotion=null;this.boltMotion=null;
+  this.surfacePose=restoreSurfacePose(saved.surfacePose);this.surfaceActive=false;this.handling=new HangarHandling(saved.handling);this.removalMotion=null;this.boltMotions=new Map();
   this.position=saved.position==="service"?"service":"parking";this.drive=null;this.spec=restoreBuggySpec(saved.spec);this.parkedPose=null;this.turntableMotion=null;this.platformYaw=Number.isFinite(saved.platformYaw)?wrapAngle(saved.platformYaw):0;const parked=saved.parkedPose;if(this.position==="parking"&&parked&&[parked.x,parked.z,parked.yaw].every(Number.isFinite)&&drivingSurface({...parked,spec:driveSpec(this.spec)},{hatch:false})===0){this.parkedPose={x:parked.x,z:parked.z,yaw:parked.yaw,y:0};if(buggyOnTurntable({...this.parkedPose,spec:driveSpec(this.spec)}))this.parkedPose={...turnPose(this.parkedPose,wrapAngle(BUGGY_TURNTABLE.yaw-this.parkedPose.yaw)),yaw:BUGGY_TURNTABLE.yaw};}this.customPlate=saved.customPlate?.stock?.individualId?copy(saved.customPlate):null;this.plateMesh=null;if(this.customPlate){try{this.plateMesh=platePreview(this.customPlate.stock);}catch{}}
   this.customDriveParts={};this.drivePartMeshes={};for(const slot of Object.keys(DRIVE_PART_SLOTS)){const item=saved.customDriveParts?.[slot];if(item?.stock?.individualId){this.customDriveParts[slot]=copy(item);try{this.drivePartMeshes[slot]=drivePartPreview(slot,item.stock);}catch{}}}
   this.parts=Object.fromEntries(ids.map(id=>{
    const p=BUGGY_PARTS.find(p=>p.id===id),s=saved.parts?.[id],count=Number.isInteger(s?.bolts)?Math.max(0,Math.min(p.boltCount,s.bolts)):p.boltCount;
-   return [id,{bolts:count,fasteners:restoredFasteners(s,p.boltCount),detached:count===0&&s?.detached===true}];
+   return [id,{bolts:count,fasteners:restoredFasteners(s,p.boltCount),fastenerTypes:restoredFastenerTypes(s?.fastenerTypes,id,p.boltCount),detached:count===0&&s?.detached===true}];
   }));
  }
- snapshot(){return {version:9,surfacePose:copy(this.surfacePose),platformYaw:this.platformYaw,parkedPose:copy(this.parkedPose),handling:this.handling.snapshot(),fleet:this.fleetError?copy(this.rawFleet):this.fleet.snapshot(),floor:this.floorError?copy(this.rawFloor):this.floor.snapshot(),position:this.position,parts:copy(this.parts),spec:copy(this.spec),customPlate:copy(this.customPlate),customDriveParts:copy(this.customDriveParts)};}
+ snapshot(){return {version:10,surfacePose:copy(this.surfacePose),platformYaw:this.platformYaw,parkedPose:copy(this.parkedPose),handling:this.handling.snapshot(),fleet:this.fleetError?copy(this.rawFleet):this.fleet.snapshot(),floor:this.floorError?copy(this.rawFloor):this.floor.snapshot(),position:this.position,parts:copy(this.parts),spec:copy(this.spec),customPlate:copy(this.customPlate),customDriveParts:copy(this.customDriveParts)};}
  configure(values){if(this.removalMotion||this.drive||this.position!=="service")return {ok:false,message:"整備床で変更してください"};try{const next=validateBuggySpec({...this.spec,...values}),slots=changedSlots(this.spec,next);if(this.floor.engine?.location==="mounted"&&["displacement","torque","maxRPM"].some(k=>next[k]!==this.spec[k]))return {ok:false,message:"自作エンジンの仕様は床上で再製造してください"};if(slots.some(id=>!this.parts[id]?.detached))return {ok:false,message:"対象部品をボルト分解してから変更: "+slots.filter(id=>!this.parts[id]?.detached).map(id=>BUGGY_PARTS.find(p=>p.id===id)?.name).join("・")};this.spec=next;return {ok:true};}catch(e){return {ok:false,message:e.message};}}
  get complete(){return !this.removalMotion&&!this.fleetError&&!this.floorError&&(!this.customPlate||!!this.plateMesh)&&Object.keys(this.customDriveParts).every(slot=>!!this.drivePartMeshes[slot])&&ids.every(id=>{const p=BUGGY_PARTS.find(p=>p.id===id),s=this.parts[id];return s.bolts===p.boltCount&&!s.detached;});}
- moveTo(position){if(this.surfacePose||this.drive||this.turntableMotion||!["service","parking"].includes(position)||!this.complete)return false;this.position=position;this.parkedPose=null;return true;}
+ moveTo(position){if(this.surfacePose||this.drive||this.turntableMotion||!["service","parking"].includes(position)||!this.complete)return false;this.position=position;this.parkedPose=null;this.boltMotions.clear();return true;}
  bolt(id,direction,slot=null){
   if(this.removalMotion||this.drive||this.position!=="service"||![1,-1].includes(direction)||!this.parts[id])return false;
   const p=BUGGY_PARTS.find(p=>p.id===id),s=this.parts[id];if(s.detached)return false;
   const n=s.bolts+direction;if(n<0||n>p.boltCount)return false;
   const i=slot??s.fasteners.findIndex(v=>v===(direction<0));if(!Number.isInteger(i)||i<0||i>=s.fasteners.length||s.fasteners[i]!== (direction<0))return false;
-  if(direction<0){
-   const part=this.buggyVisuals().find(q=>q.id===id),before=fastenerMeshes(part,s.fasteners,ids.indexOf(id))[i];
-   s.fasteners[i]=false;const after=fastenerMeshes(part,s.fasteners,ids.indexOf(id))[i];
-   this.boltMotion={id:before.id,from:before,to:after,elapsed:0,duration:.36,crane:false};
-  }else{s.fasteners[i]=true;}
+  const part=this.buggyVisuals().find(q=>q.id===id);
+  const current=fastenerMeshes(part,s.fasteners,ids.indexOf(id),s.fastenerTypes)[i],running=this.boltMotions.get(current.id),before=running?boltRemovalPose(running):current;
+  s.fasteners[i]=direction>0;const after=fastenerMeshes(part,s.fasteners,ids.indexOf(id),s.fastenerTypes)[i];
+  this.boltMotions.set(current.id,{id:current.id,partId:id,from:before,to:after,elapsed:0,duration:.95,tightening:direction>0});
   s.bolts=n;return true;
  }
- detach(id){const s=this.parts[id];if(this.removalMotion||this.drive||this.position!=="service"||!s||s.bolts!==0||s.detached)return false;s.detached=true;return true;}
+ hasBoltMotion(id=null){return id?[...this.boltMotions.values()].some(m=>m.partId===id):this.boltMotions.size>0;}
+ setFastenerType(id,slot,type){
+  const s=this.parts[id];if(!s||this.drive||this.removalMotion||this.position!=="service"||!Number.isInteger(slot)||slot<0||slot>=s.fasteners.length||s.fasteners[slot]||this.hasBoltMotion(id)||!Object.hasOwn(FASTENER_TYPES,type))return false;
+  s.fastenerTypes[slot]=type;return true;
+ }
+ detach(id){const s=this.parts[id];if(this.removalMotion||this.drive||this.position!=="service"||!s||s.bolts!==0||s.detached)return false;for(const [key,m] of this.boltMotions)if(m.partId===id)this.boltMotions.delete(key);s.detached=true;return true;}
  fit(id){const s=this.parts[id];if(this.removalMotion||this.drive||this.position!=="service"||!s?.detached)return false;s.detached=false;return true;}
  // UI removal is animated in the existing ship scene. Commit the final pose
  // at the start so a reload never loses the removed individual.
  startRemoval(id){
   const s=this.parts[id],p=this.buggyVisuals().find(q=>q.id===id);
-  if(!p||!s||this.removalMotion||this.fleet.drive||this.handling.hook||s.bolts||s.detached||this.position!=="service")return false;
+  if(!p||!s||this.removalMotion||this.fleet.drive||this.handling.hook||s.bolts||s.detached||this.hasBoltMotion(id)||this.position!=="service")return false;
   const crane=id==="engine";
   // Seat and chain obstruct a vertical lift of this sample engine.
-  if(crane&&(!this.parts.seat.detached||!this.parts.chain.detached))return false;
-  const from={x:p.x,y:p.y,z:p.z,yaw:p.yaw??0},to={...removalPoint(ids.indexOf(id)),y:p.cadAxis==="x"?0:p.axis==="x"?p.w/2:0,yaw:0};
+  if(crane&&(!this.parts.seat.detached||!this.parts.chain.detached||!this.handling.aligned(p.x,p.z)))return false;
+  const from={x:p.x,y:p.y,z:p.z,yaw:p.yaw??0},to=rackPose(p);
   if(!this.detach(id))return false;
-  this.removalMotion={id,from,to,crane,duration:crane?4.5:.55,elapsed:0};return true;
+  if(crane)this.handling.moveHead(to.x,to.z);
+  this.removalMotion={id,from,to,crane,height:p.h,clearance:Math.max(.55,p.w/2+.18),duration:crane?4.5:1.15,elapsed:0};return true;
  }
  tickRemoval(dt){if(!Number.isFinite(dt)||dt<=0)return;
-  for(const key of ["removalMotion","boltMotion"]){const m=this[key];if(!m)continue;m.elapsed=Math.min(m.duration,m.elapsed+Math.min(dt,.1));if(m.elapsed>=m.duration)this[key]=null;}
+  const m=this.removalMotion;if(m){m.elapsed=Math.min(m.duration,m.elapsed+Math.min(dt,.1));if(m.elapsed>=m.duration)this.removalMotion=null;}
+  for(const [key,b] of this.boltMotions){b.elapsed=Math.min(b.duration,b.elapsed+Math.min(dt,.1));if(b.elapsed>=b.duration)this.boltMotions.delete(key);}
  }
  get parkedLocation(){
   if(this.position==="service")return SERVICE_BAY;
@@ -167,9 +173,9 @@ export class HangarBuggy{
  buggyVisuals(pose=null){
   const pos=pose??this.drive??this.parkedLocation;
   const visual=BUGGY_PARTS.map(original=>{const p={...original,...(original.id==="mountPlate"&&this.plateMesh?this.plateMesh:this.drivePartMeshes[original.id]??{})},r=this.spec.wheelDiameter/2,dy=r-.32;if(p.id.startsWith("wheel")){p.w=p.d=2*r;p.x=(p.id[5]==="0"?-1:1)*this.spec.track/2;}else if(p.id.endsWith("Axle")){p.x=-this.spec.track/2;p.h=this.spec.track;}if(p.id==="driveSprocket"&&!p.cadMesh)p.w=p.d=.060*this.spec.driveTeeth/15;if(p.id==="drivenSprocket"&&!p.cadMesh)p.w=p.d=Math.min(.12,.115*this.spec.drivenTeeth/45);p.y+=dy;const details=buggyDetails(p);if(details)p.details=details;
-   const s=this.parts[p.id],i=ids.indexOf(p.id);
-   // Detached parts are laid on the adjacent floor, never duplicated.
-   if(s?.detached)return {...p,...removalPoint(i),y:p.cadAxis==="x"?0:p.axis==="x"?p.w/2:0,yaw:0,...(this.removalMotion?.id===p.id?removalPose(this.removalMotion):{}),detached:true};
+   const s=this.parts[p.id];
+   // Detached parts occupy their own full-size rack slot, never duplicated.
+   if(s?.detached)return {...p,...rackPose(p),...(this.removalMotion?.id===p.id?removalPose(this.removalMotion):{}),detached:true};
    const heading=pos.yaw??0,pitch=pos.pitch??0,c=Math.cos(pitch),sn=Math.sin(pitch),[x,z]=vehiclePoint({...pos,yaw:heading},p.x,p.z*c+p.y*sn);return {...p,x,y:p.y*c-p.z*sn+(pos.y??0),z,yaw:-heading,pitch,wheelAngle:p.id==="driveSprocket"?(this.drive?.wheelAngle??0)*this.spec.drivenTeeth/this.spec.driveTeeth:(p.id.startsWith("wheel")||p.id==="rearAxle"||p.id==="drivenSprocket"||p.id==="shaftCoupling")?(this.drive?.wheelAngle??0):0,steer:(p.id.endsWith("0")&&p.id.startsWith("wheel")||p.id==="steering")?-(this.drive?.steer??0):0,bolts:s?.bolts??0};
   });
   return visual;
@@ -177,7 +183,7 @@ export class HangarBuggy{
  sampleVisualParts(pose=null){
   const visual=this.buggyVisuals(pose);
   if(!this.surfacePose&&this.position==="service"){
-   for(const [i,id] of ids.entries()){const p=visual.find(q=>q.id===id),state=this.parts[id];visual.push(...fastenerMeshes(p,state.fasteners,i).map(b=>this.boltMotion?.id===b.id?{...b,...removalPose(this.boltMotion)}:b));}
+   for(const [i,id] of ids.entries()){const p=visual.find(q=>q.id===id),state=this.parts[id];visual.push(...fastenerMeshes(p,state.fasteners,i,state.fastenerTypes).map(b=>this.boltMotions.has(b.id)?{...b,...boltRemovalPose(this.boltMotions.get(b.id))}:b));}
   }
   const engine=this.floor.engine,anchor=visual.find(p=>p.id==="engine");if(engine?.location==="mounted"&&anchor){const phase=anchor.detached?0:(this.drive?.wheelAngle??0)*driveSpec(this.spec).ratio;visual.splice(visual.indexOf(anchor),1,...engineVisual(engine,anchor,phase));}
   const frame=visual.find(p=>p.id==="frame");if(this.floor.frame&&frame)visual.splice(visual.indexOf(frame),1,...frameVisual(this.floor.frame,frame));
@@ -185,16 +191,16 @@ export class HangarBuggy{
  }
  visualParts(){
   const visual=this.surfacePose?[]:this.sampleVisualParts();
-  return [...visual,...this.floor.visualParts(),...this.fleet.visualParts(),...this.handling.visuals(this.floor,this.removalMotion?.crane?{...removalPose(this.removalMotion),h:.36}:null)];
+  return [...visual,...partsRackVisuals(),...this.floor.visualParts(),...this.fleet.visualParts(),...this.handling.visuals(this.floor,this.removalMotion?.crane?{...removalPose(this.removalMotion),h:this.removalMotion.height??.36}:null)];
  }
 }
 // Command availability is shared by the spatial HUD and tests; invalid or remote actions
 // never mutate the vehicle, even if an old button remains in the DOM.
 export function buggyMaintenanceState(model,partId,near){
  const p=BUGGY_PARTS.find(p=>p.id===partId&&p.boltCount),s=model.parts[partId],available=!!near&&!model.drive&&!model.fleet.drive&&!model.turntableMotion&&!model.removalMotion,atService=available&&model.position==="service",attached=!!s&&!s.detached;
- return {available,service:available&&model.position!=="service"&&model.complete,parking:atService&&model.complete,
+ return {available,service:available&&model.position!=="service"&&model.complete,parking:atService&&model.complete&&!model.hasBoltMotion(),
   loosen:atService&&attached&&s.bolts>0,tighten:atService&&attached&&s.bolts<p?.boltCount,
-  detach:atService&&attached&&s.bolts===0,fit:atService&&!!s?.detached,
+  detach:atService&&attached&&s.bolts===0&&!model.hasBoltMotion(partId),fit:atService&&!!s?.detached,
   label:!p||!s?"部品を選択":s.detached?"取り外し済":s.bolts+"/"+p.boltCount+" 本締結"};
 }
 export function restoreHangarBuggy(storage){
@@ -203,7 +209,7 @@ export function restoreHangarBuggy(storage){
 export function installHangarBuggy({getVoyage,container,log,storage=localStorage,getGround=()=>null,ledger=null,getSteer=()=>0,resetSteer=()=>{},onHatch=null,getSurfaceContext=()=>null,onSurfaceExit=()=>false,onSurfaceReturn=()=>false}){
  const model=ledger?.saved?new HangarBuggy(ledger.saved):restoreHangarBuggy(storage),panel=document.createElement("details");
  panel.style.cssText="position:absolute;left:8px;bottom:95px;z-index:12;max-width:min(310px,85vw);max-height:45vh;overflow:auto;background:#10232fee;color:white;padding:8px;border:1px solid #6595a1;border-radius:8px";
- panel.innerHTML='<summary>格納庫・床上整備</summary><div><button data-move="service">整備床へ</button> <button data-move="parking">駐車位置へ</button></div><label>部品 <select></select></label><div><button data-bolt="-1">ボルト外し</button> <button data-bolt="1">締結</button></div><div><button data-detach>床に取り外す</button> <button data-fit>取り付け</button></div><output></output><details data-plate><summary>加工品を取付プレートへ</summary><select data-plate-stock></select><button data-plate-install>移載・交換</button><button data-plate-return>収納棚へ返却</button><small data-plate-info></small></details><details data-drive-parts><summary>加工スプロケット・軸継手</summary><select data-drive-slot></select><select data-drive-stock></select><button data-drive-install>移載・交換</button><button data-drive-return>収納棚へ返却</button><small data-drive-info></small></details><details data-spec><summary>車両仕様・改造</summary><div data-spec-fields></div><button data-configure>仕様変更を確定</button><small data-spec-info></small></details><hr><button data-mount>乗車・運転</button><div data-drive hidden><button data-engine>エンジン始動／停止</button> <button data-hatch>ハッチ開閉</button><label>アクセル <input data-throttle type="range" min="0" max="1" step=".05" value="0"></label><label>ブレーキ <input data-brake type="range" min="0" max="1" step=".05" value="1"></label><label>ステアリング <input data-steer type="range" min="-1" max="1" step=".05" value="0"></label><label><input data-reverse type="checkbox">後退</label><button data-stop>停止</button> <button data-park>駐車・降車</button><small data-drive-status></small></div>';
+ panel.innerHTML='<summary>格納庫・床上整備</summary><div><button data-move="service">整備床へ</button> <button data-move="parking">駐車位置へ</button></div><label>部品 <select></select></label><div><label>ネジ <select data-screw-slot></select></label><label>頭 <select data-screw-type></select></label><button data-screw-change>交換</button></div><div><button data-bolt="-1">ボルト外し</button> <button data-bolt="1">締結</button></div><div><button data-detach>部品棚へ取り外す</button> <button data-fit>取り付け</button></div><output></output><details data-plate><summary>加工品を取付プレートへ</summary><select data-plate-stock></select><button data-plate-install>移載・交換</button><button data-plate-return>収納棚へ返却</button><small data-plate-info></small></details><details data-drive-parts><summary>加工スプロケット・軸継手</summary><select data-drive-slot></select><select data-drive-stock></select><button data-drive-install>移載・交換</button><button data-drive-return>収納棚へ返却</button><small data-drive-info></small></details><details data-spec><summary>車両仕様・改造</summary><div data-spec-fields></div><button data-configure>仕様変更を確定</button><small data-spec-info></small></details><hr><button data-mount>乗車・運転</button><div data-drive hidden><button data-engine>エンジン始動／停止</button> <button data-hatch>ハッチ開閉</button><label>アクセル <input data-throttle type="range" min="0" max="1" step=".05" value="0"></label><label>ブレーキ <input data-brake type="range" min="0" max="1" step=".05" value="1"></label><label>ステアリング <input data-steer type="range" min="-1" max="1" step=".05" value="0"></label><label><input data-reverse type="checkbox">後退</label><button data-stop>停止</button> <button data-park>駐車・降車</button><small data-drive-status></small></div>';
  const labels={name:"車両名",displacement:"排気量 cc",torque:"最大トルク Nm",maxRPM:"最大回転 rpm",primaryRatio:"一次減速比",driveTeeth:"駆動歯数",drivenTeeth:"従動歯数",wheelDiameter:"車輪外径 mm",track:"車輪中心間 mm",mass:"質量 kg",suspensionTravel:"地形段差許容 mm"};const fields=panel.querySelector("[data-spec-fields]"),inputs={};for(const [key,label] of Object.entries(labels)){const l=document.createElement("label"),i=document.createElement("input");l.style.cssText="display:flex;justify-content:space-between;gap:4px;margin:2px 0";i.style.width="88px";i.type=key==="name"?"text":"number";if(key==="name")i.maxLength=40;else {const factor=["wheelDiameter","track","suspensionTravel"].includes(key)?1000:1;i.min=SPEC_LIMITS[key][0]*factor;i.max=SPEC_LIMITS[key][1]*factor;i.step=key==="primaryRatio"||key==="torque"?".1":"1";i.dataset.factor=factor;}inputs[key]=i;l.append(label,i);fields.append(l);}const syncSpec=()=>{for(const [k,i] of Object.entries(inputs))i.value=k==="name"?model.spec[k]:model.spec[k]*Number(i.dataset.factor);const d=driveSpec(model.spec);panel.querySelector("[data-spec-info]").textContent="総減速比 "+d.ratio.toFixed(2)+"｜理論出力 "+d.powerKW.toFixed(1)+" kW｜最高 "+(d.maxSpeed*3.6).toFixed(1)+" km/h（ゲーム上限）";};syncSpec();
  const select=panel.querySelector("div + label select")??panel.querySelector("select"),output=panel.querySelector("output");
  select.replaceChildren(...BUGGY_PARTS.filter(p=>p.boltCount).map(p=>new Option(p.name+"（"+p.boltCount+"本）",p.id)));
@@ -212,7 +218,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  const refresh=()=>{refreshPlate();refreshDrive();const s=model.parts[select.value],p=BUGGY_PARTS.find(p=>p.id===select.value);output.textContent=(model.position==="service"?"整備床":"駐車位置")+"｜"+(s.detached?"取外し済":s.bolts+"/"+p.boltCount+" 本締結")+"｜"+(model.complete?"組立完了":"整備中");};
  const controls=panel.querySelector("[data-drive]"),throttle=panel.querySelector("[data-throttle]"),brake=panel.querySelector("[data-brake]"),steer=panel.querySelector("[data-steer]"),reverse=panel.querySelector("[data-reverse]"),readout=panel.querySelector("[data-drive-status]");
  const hud=document.createElement("div");hud.id="buggy-quick-hud";hud.hidden=true;
- hud.innerHTML='<div data-b-approach><button type="button" data-b-mount>乗る</button><button type="button" data-b-service>整備</button><output data-b-turn-status hidden></output></div><div data-b-maintenance hidden role="group" aria-label="バギー整備コマンド"><div class="buggy-maint-head"><strong>車両整備</strong><button type="button" data-b-close-service aria-label="整備HUDを閉じる">×</button></div><div class="buggy-maint-row"><button type="button" data-b-to-service>整備床へ</button><button type="button" data-b-to-parking>駐車へ</button><button type="button" data-b-advanced>詳細</button></div><label class="buggy-maint-row" data-b-part-row>部品 <select data-b-part aria-label="整備する部品"></select></label><output data-b-service-status aria-live="polite"></output><small>ネジ・部品を選択してスワイプで外す。エンジンはクレーン搬送。</small><div class="buggy-maint-commands" data-b-commands><button type="button" data-b-loosen>🔩 外す</button><button type="button" data-b-detach>↗ 分解</button><button type="button" data-b-fit>↘ 取付</button><button type="button" data-b-tighten>🔩 締結</button></div></div><div data-b-driving hidden><div class="buggy-switches"><button type="button" data-b-engine>エンジン</button><button type="button" data-b-hatch>ハッチ</button><button type="button" data-b-center>正面</button><button type="button" data-b-exit>降りる</button></div><output data-b-speed></output><div class="buggy-pedals"><button type="button" data-b-brake>ブレーキ</button><button type="button" data-b-back>後退</button><button type="button" data-b-accel>アクセル</button></div></div>';
+ hud.innerHTML='<div data-b-approach><button type="button" data-b-mount>乗る</button><button type="button" data-b-service>整備</button><output data-b-turn-status hidden></output></div><div data-b-maintenance hidden role="group" aria-label="バギー整備コマンド"><div class="buggy-maint-head"><strong>車両整備</strong><button type="button" data-b-close-service aria-label="整備HUDを閉じる">×</button></div><div class="buggy-maint-row"><button type="button" data-b-to-service>整備床へ</button><button type="button" data-b-to-parking>駐車へ</button><button type="button" data-b-advanced>詳細</button></div><label class="buggy-maint-row" data-b-part-row>部品 <select data-b-part aria-label="整備する部品"></select></label><output data-b-service-status aria-live="polite"></output><small>ネジをスワイプで外す → 部品をスワイプで棚へ。クレーンヘッドもスワイプ。</small><div class="buggy-maint-commands" data-b-commands><button type="button" data-b-loosen>🔩 外す</button><button type="button" data-b-detach>↗ 棚へ</button><button type="button" data-b-fit>↘ 取付</button><button type="button" data-b-tighten>🔩 締結</button></div></div><div data-b-driving hidden><div class="buggy-switches"><button type="button" data-b-engine>エンジン</button><button type="button" data-b-hatch>ハッチ</button><button type="button" data-b-center>正面</button><button type="button" data-b-exit>降りる</button></div><output data-b-speed></output><div class="buggy-pedals"><button type="button" data-b-brake>ブレーキ</button><button type="button" data-b-back>後退</button><button type="button" data-b-accel>アクセル</button></div></div>';
  const css=document.createElement("style");css.textContent=`
  #buggy-quick-hud{position:absolute;z-index:3601;left:0;right:0;bottom:calc(198px + env(safe-area-inset-bottom,0px));pointer-events:none;text-align:center;color:#eaffff}
  #buggy-wall-hatch[hidden]{display:none!important}
@@ -247,8 +253,22 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  partSelect.replaceChildren(...BUGGY_PARTS.filter(p=>p.boltCount).map(p=>new Option(p.name,p.id)));
  partSelect.value="engine";select.value=partSelect.value;
  let surfaceSaveElapsed=0,surfaceLookYaw=0,surfaceLookPitch=0;
- let serviceOpen=model.position==="service",serviceAdvanced=false,serviceInView=true,targets=[],selectedBolt=null;
- const setPart=id=>{if(!model.parts[id])return;selectedBolt=null;select.value=partSelect.value=id;refresh();updateService();};
+ let serviceOpen=model.position==="service",serviceAdvanced=false,serviceInView=true,targets=[],selectedBolt=null,craneProject=null,craneTargets=[];
+ const screwSlot=panel.querySelector("[data-screw-slot]"),screwType=panel.querySelector("[data-screw-type]"),screwChange=panel.querySelector("[data-screw-change]");
+ screwType.replaceChildren(...Object.entries(FASTENER_TYPES).map(([k,label])=>new Option(label,k)));
+ function refreshScrew(resetType=false){
+  const st=model.parts[partSelect.value];if(!st)return;
+  const selection=selectedBolt===null?"":String(selectedBolt),stamp=partSelect.value+"|"+st.fasteners.map((b,i)=>st.fastenerTypes[i]+":"+b).join("|");
+  if(screwSlot.dataset.stamp!==stamp){
+   screwSlot.replaceChildren(new Option("自動選択",""),...st.fasteners.map((b,i)=>new Option((i+1)+" "+FASTENER_TYPES[st.fastenerTypes[i]]+(b?" 締結":" 取り外し"),String(i))));
+   screwSlot.dataset.stamp=stamp;resetType=true;
+  }
+  screwSlot.value=selection;if(resetType&&selectedBolt!==null)screwType.value=st.fastenerTypes[selectedBolt];
+  screwType.disabled=selectedBolt===null||st.fasteners[selectedBolt]||model.hasBoltMotion(partSelect.value);
+  screwChange.disabled=screwType.disabled||!!model.removalMotion||model.position!=="service";
+ }
+ screwSlot.addEventListener("change",()=>{selectedBolt=screwSlot.value===""?null:Number(screwSlot.value);refreshScrew(true);updateService();});
+ const setPart=id=>{if(!model.parts[id])return;selectedBolt=null;select.value=partSelect.value=id;refresh();refreshScrew(true);updateService();};
  partSelect.addEventListener("change",()=>setPart(partSelect.value));
  hud.addEventListener("keydown",e=>e.stopPropagation());
  const serviceNear=()=>enabled()&&nearBuggy(getVoyage()?.interior);
@@ -257,8 +277,9 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
   for(const [key,allowed] of Object.entries({loosen:state.loosen,tighten:state.tighten,detach:state.detach,fit:state.fit,"to-service":state.service,"to-parking":state.parking}))quick(key).disabled=!allowed||(key==="loosen"&&selectedBolt!==null&&!model.parts[partSelect.value]?.fasteners[selectedBolt])||(key==="tighten"&&selectedBolt!==null&&model.parts[partSelect.value]?.fasteners[selectedBolt]);
   const atService=model.position==="service";
   quick("commands").hidden=!atService;quick("part-row").hidden=!atService;
-  const status=model.removalMotion?(model.removalMotion.crane?"クレーン搬送中":"取り外し中"):atService?(selectedBolt!==null?"ネジ "+(selectedBolt+1)+" ｜ ":"")+state.label+" ｜ "+(model.complete?"組立完了":"整備中"):"整備床へ移動して分解・組立";
+  const status=model.removalMotion?(model.removalMotion.crane?"クレーン搬送中":"取り外し中"):atService?(selectedBolt!==null?FASTENER_TYPES[model.parts[partSelect.value]?.fastenerTypes[selectedBolt]]+" "+(selectedBolt+1)+" ｜ ":"")+state.label+" ｜ "+(model.complete?"組立完了":"整備中"):"整備床へ移動して分解・組立";
   if(quick("service-status").textContent!==status)quick("service-status").textContent=status;
+  if(panel.open)refreshScrew();
  }
  function serviceCommand(key,action){
   if(!buggyMaintenanceState(model,partSelect.value,serviceNear())[key]||!serviceInView)return;
@@ -272,8 +293,10 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  quick("loosen").onclick=()=>serviceCommand("loosen",()=>model.bolt(partSelect.value,-1,selectedBolt));
  quick("tighten").onclick=()=>serviceCommand("tighten",()=>model.bolt(partSelect.value,1,selectedBolt));
  const removePart=id=>{
+  if(model.hasBoltMotion(id)){log("ネジの回転が止まるまで待ってください");return false;}
   if(id==="engine"&&(!model.parts.seat.detached||!model.parts.chain.detached)){log("シートとチェーンを先に取り外してください");return false;}
   if(model.handling.hook){log("天井クレーンの吊り具を先に解除してください");return false;}
+  if(id==="engine"){const p=model.buggyVisuals().find(q=>q.id===id);if(!model.handling.aligned(p.x,p.z)){log("クレーンヘッドをエンジンの上へスワイプしてください");return false;}}
   return model.startRemoval(id);
  };
  quick("detach").onclick=()=>serviceCommand("detach",()=>removePart(partSelect.value));
@@ -293,7 +316,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  const halt=()=>{stop();safetyBrake=true;};window.addEventListener("blur",halt);document.addEventListener("visibilitychange",()=>{if(document.hidden)halt();});
  const save=()=>{if(ledger)ledger.save(model.snapshot());else storage.setItem("ue-hangar-buggy-v1",JSON.stringify(model.snapshot()));};
  const closeDrive=i=>{halt();i.buggyMounted=false;delete i.buggyQuickDrive;delete i.buggyEyeY;delete i.buggyHeading;delete i.buggyLookYaw;controls.hidden=true;panel.open=false;refresh();};
- const detachedPoint=id=>removalPoint(ids.indexOf(id));
+ const detachedPoint=id=>rackPose(BUGGY_PARTS.find(p=>p.id===id));
  const nearBuggy=i=>!model.surfacePose&&!!i&&(Math.hypot(i.x-model.parkedLocation.x,i.z-model.parkedLocation.z)<=2.8||
   model.position==="service"&&ids.some(id=>{if(!model.parts[id]?.detached)return false;const p=detachedPoint(id);return Math.hypot(i.x-p.x,i.z-p.z)<=2.0;}));
  function surfaceRenderPose(){
@@ -333,13 +356,18 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
   else if(b.hasAttribute("data-park")){if(!model.onTurntable){log("回転床の中心付近で停止してください");return;}exitQuick();}
   return;
  }
+ if(b.hasAttribute("data-screw-change")){
+  if(!serviceNear()||selectedBolt===null)return;const before=model.snapshot();
+  if(!model.setFastenerType(partSelect.value,selectedBolt,screwType.value)){log("ネジを完全に外してから種類を交換してください");return;}
+  try{save();}catch{Object.assign(model,new HangarBuggy(before));log("整備の保存に失敗しました");}refreshScrew(true);updateService();return;
+ }
  if(b.hasAttribute("data-plate-install")||b.hasAttribute("data-plate-return")){if(!ledger){log("収納棚との接続がありません");return;}if(b.hasAttribute("data-plate-install")&&!plateList.value){log("加工品を選択");return;}const r=exchangeBuggyPlate(model,ledger,b.hasAttribute("data-plate-install")?plateList.value:null);log(r.message);refresh();return;}
  if(b.hasAttribute("data-drive-install")||b.hasAttribute("data-drive-return")){if(!ledger){log("収納棚との接続がありません");return;}if(b.hasAttribute("data-drive-install")&&!driveList.value){log("加工品を選択");return;}const r=exchangeBuggyDrivePart(model,ledger,slotSelect.value,b.hasAttribute("data-drive-install")?driveList.value:null);log(r.message);refresh();return;}
  if((b.dataset.move||b.hasAttribute("data-bolt")||b.hasAttribute("data-detach")||b.hasAttribute("data-fit")||b.hasAttribute("data-configure"))&&!serviceNear()){log("車両に近づいてください");return;}
  if(!b.dataset.move&&!b.hasAttribute("data-bolt")&&!b.hasAttribute("data-detach")&&!b.hasAttribute("data-fit")&&!b.hasAttribute("data-configure"))return;
  const before=model.snapshot();let ok;
  if(b.hasAttribute("data-configure")){const values=Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,k==="name"?i.value:i.value.trim()===""?NaN:Number(i.value)/Number(i.dataset.factor)]));const r=model.configure(values);if(!r.ok){log(r.message);return;}ok=true;}
- else ok=b.dataset.move?model.moveTo(b.dataset.move):b.hasAttribute("data-bolt")?model.bolt(select.value,Number(b.dataset.bolt)):b.hasAttribute("data-detach")?removePart(select.value):model.fit(select.value);if(ok){try{if(ledger)ledger.save(model.snapshot());else storage.setItem("ue-hangar-buggy-v1",JSON.stringify(model.snapshot()));}catch{Object.assign(model,new HangarBuggy(before));ok=false;}}if(!ok)log("整備床・ボルトの状態を確認してください");if(b.hasAttribute("data-configure"))syncSpec();refresh();});
+ else ok=b.dataset.move?model.moveTo(b.dataset.move):b.hasAttribute("data-bolt")?model.bolt(select.value,Number(b.dataset.bolt),selectedBolt):b.hasAttribute("data-detach")?removePart(select.value):model.fit(select.value);if(ok){try{if(ledger)ledger.save(model.snapshot());else storage.setItem("ue-hangar-buggy-v1",JSON.stringify(model.snapshot()));}catch{Object.assign(model,new HangarBuggy(before));ok=false;}}if(!ok)log("整備床・ボルトの状態を確認してください");if(b.hasAttribute("data-configure"))syncSpec();refresh();});
  panel.addEventListener("keydown",e=>e.stopPropagation());select.addEventListener("change",()=>setPart(select.value));container.append(panel);refresh();updateService();
  return {model,
  get surfaceDriving(){return model.surfaceActive;},
@@ -350,29 +378,53 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  parkSurface(){if(!model.surfaceActive)return;try{this.saveSurface();}catch{log("車両位置の保存に失敗しました");}model.surfaceActive=false;model.drive=null;halt();},
  // Called by the ship renderer. No camera switch or pointer capture is needed for maintenance.
  updateSpatial(project){
-  wallHatch.hidden=true;targets=[];if(!project){serviceInView=true;return;}
+  wallHatch.hidden=true;targets=[];craneTargets=[];craneProject=project;if(!project){serviceInView=true;model.handling.preview=null;return;}
   if(wallAvailable()){const q=project([HATCH_SWITCH.x,HATCH_SWITCH.y,HATCH_SWITCH.z]);if(q?.onScreen){wallHatch.style.left=(q.u*100)+"%";wallHatch.style.top=(q.v*100)+"%";wallHatch.textContent=getVoyage().hatchOpen?"🔒 ハッチ閉":"🚪 ハッチ開";wallHatch.hidden=false;}}
   const p=model.parkedLocation,points=[[p.x,.75,p.z],[p.x,.25,p.z-.8],[p.x,.25,p.z+.8]];
-  if(model.position==="service")for(const id of ids)if(model.parts[id]?.detached){const part=detachedPoint(id);points.push([part.x,.2,part.z]);}
+  const buggyParts=model.buggyVisuals().filter(q=>model.parts[q.id]);
+  if(model.position==="service")for(const part of buggyParts)if(part.detached)points.push([part.x,part.y+part.h*.5,part.z]);
   serviceInView=points.some(point=>{const q=project(point);return q&&q.u>=-.12&&q.u<=1.12&&q.v>=-.12&&q.v<=1.12;});
+  const i=getVoyage()?.interior,h=model.handling,canCrane=enabled()&&!model.drive&&!model.removalMotion&&!h.hook&&i&&Math.hypot(i.x-h.x,i.z-h.z)<6.5;
+  if(canCrane){
+   // Head or hook can own a swipe, even while the camera is looking up.
+   const real=h.preview??h;
+   for(const y of [2.53,h.y]){const q=project([real.x,y,real.z]);if(q?.onScreen)targets.push({...q,id:"crane-head",kind:"crane",radius:25,headY:y});}
+   const candidates=[...(model.position==="service"?buggyParts:[]),...model.floor.parts];
+   craneTargets=candidates.map(q=>({id:q.id,x:q.x,z:q.z,y:q.y+(q.axis==="x"?0:q.h*.5),headY:2.53}));
+  }
   if(!serviceOpen||!serviceNear()||!serviceInView||model.position!=="service"||model.removalMotion)return;
-  for(const part of model.buggyVisuals().filter(q=>model.parts[q.id])){
+  for(const part of buggyParts){
    const center=project([part.x,part.y+(part.axis==="x"?0:part.h*.5),part.z]);
    if(center?.onScreen)targets.push({...center,id:part.id,kind:"part",radius:Math.min(52,Math.max(17,Math.max(part.w,part.d)*160/center.depth))});
-   if(!part.detached)for(const bolt of fastenerMeshes(part,model.parts[part.id].fasteners,ids.indexOf(part.id)).filter(b=>b.installed)){
-    const q=project([bolt.x,bolt.y+.02,bolt.z]);if(q?.onScreen)targets.push({...q,id:part.id,kind:"bolt",slot:bolt.boltIndex});
+   if(!part.detached)for(const bolt of fastenerMeshes(part,model.parts[part.id].fasteners,ids.indexOf(part.id),model.parts[part.id].fastenerTypes).filter(b=>b.installed)){
+    const [nx,ny,nz]=bolt.normal,q=project([bolt.x+nx*.012,bolt.y+ny*.012,bolt.z+nz*.012]);if(q?.onScreen)targets.push({...q,id:part.id,kind:"bolt",slot:bolt.boltIndex});
    }
   }
  },
  // The canvas gesture owner calls this only for a visible service target.
  beginMaintenanceGesture(x,y,rect){
-  if(!serviceOpen||!serviceNear()||!serviceInView||model.position!=="service"||model.removalMotion)return null;
+  if(model.removalMotion||model.drive||!enabled())return null;
   const picked=pickMaintenanceTarget(targets,rect,x,y);if(!picked)return null;
-  setPart(picked.id);selectedBolt=picked.kind==="bolt"?picked.slot:null;updateService();
+  if(picked.kind==="crane"){
+   const h=model.handling,project=craneProject,origin={x:h.x,z:h.z,y:picked.headY},destinations=craneTargets.slice();
+   const cancel=()=>{h.preview=null;};
+   const destination=(dx,dy,final=false)=>{
+    const snapped=final?snapCraneTarget(project,destinations,rect,x+dx,y+dy):null,point=snapped??craneDragPoint(project,origin,dx,dy,rect);
+    return point?craneHeadPosition(point.x,point.z):null;
+   };
+   return {move(dx,dy){if(enabled()&&!model.removalMotion&&!h.hook)h.preview=destination(dx,dy);else cancel();},cancel,
+    finish(dx,dy){const p=destination(dx,dy,true);cancel();if(Math.hypot(dx,dy)<12||!enabled()||model.removalMotion||h.hook||!p)return;
+     const before=h.snapshot();if(h.moveHead(p.x,p.z)){try{save();}catch{h.moveHead(before.x,before.z);log("クレーン位置の保存に失敗しました");}updateService();}
+    }};
+  }
+  if(!serviceOpen||!serviceNear()||!serviceInView||model.position!=="service")return null;
+  setPart(picked.id);selectedBolt=picked.kind==="bolt"?picked.slot:null;refreshScrew(true);updateService();
   return {finish:(dx,dy)=>{
    if(Math.hypot(dx,dy)<24||!serviceOpen||!serviceNear()||!serviceInView||model.removalMotion)return;
    if(picked.kind==="bolt")serviceCommand("loosen",()=>model.bolt(picked.id,-1,picked.slot));
+   else if(model.parts[picked.id].detached)log("部品は棚に収納済みです。取付コマンドで戻せます");
    else if(model.parts[picked.id].bolts)log("残っているネジをすべて外してください");
+   else if(model.hasBoltMotion(picked.id))log("ネジの回転が止まるまで待ってください");
    else serviceCommand("detach",()=>removePart(picked.id));
   }};
  },
@@ -382,7 +434,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  const v=getVoyage(),i=v?.interior;if(!wallAvailable())wallHatch.hidden=true;
  const rotationBlocked=!!v?.active&&!v.seated&&i?.deck==="lower"&&Math.hypot(i.x-BUGGY_TURNTABLE.x,i.z-BUGGY_TURNTABLE.z)<BUGGY_TURNTABLE.radius+.25;
  model.tickTurntable(dt,rotationBlocked);model.tickRemoval(dt);
- fleetUI.update(dt);floorUI.update();handlingUI.update();panel.hidden=!!model.drive||!enabled()&&!model.fleet.drive;if(panel.hidden)panel.open=false;else if(panel.open){refreshPlate();refreshDrive();}
+ fleetUI.update(dt);floorUI.update();handlingUI.update();panel.hidden=!!model.drive||!enabled()&&!model.fleet.drive;if(panel.hidden)panel.open=false;else if(panel.open){refreshPlate();refreshDrive();refreshScrew();}
  const driving=!!model.drive,near=surfaceNear()||enabled()&&nearBuggy(i),maintenance=!driving&&near&&!model.turntableMotion&&serviceOpen&&serviceInView;
  if(serviceAdvanced&&!maintenance){serviceAdvanced=false;panel.open=false;}
  if(serviceOpen&&near&&!serviceAdvanced){panel.open=false;panel.hidden=true;}
