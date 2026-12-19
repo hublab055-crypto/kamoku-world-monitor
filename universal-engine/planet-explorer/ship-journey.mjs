@@ -1,3 +1,4 @@
+import {restoreCarrierDocking,carrierDockingLabel,tickCarrierDocking} from "./carrier-docking.mjs";
 import {SHIP_STERN,EXIT_RAMP,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261219-carousel-salvage";
 import {bodyById,systemIdFor} from "./solar-system.mjs?v=20261112-warp";
 import {SpaceVoyage} from "./space-voyage.mjs?v=20261117-oasis-consent";
@@ -33,6 +34,7 @@ export class ShipJourney{
   this.turrets=normalizeTurrets(data.turrets);
   this.autoFire=Boolean(data.autoFire);
   this.shipSystems=data.shipSystems||null;
+  this.carrierDocking=this.canTranslate?restoreCarrierDocking(data.carrierDocking):null;
   this.navigationTarget=data.navigationTarget?.position?.length===3?data.navigationTarget:null;
   this.routeVertical=finite(data.routeVertical)?data.routeVertical:0;
   this.verticalVelocity=finite(data.verticalVelocity)?data.verticalVelocity:0;
@@ -88,8 +90,9 @@ export class ShipJourney{
   const body=bodyById(this.flightBodyId);
   return body.gravity*Math.pow(body.radiusM/(body.radiusM+this.airAltitude),2);
  }
- get canCancelDeparture(){return !this.inWarp&&this.status==="origin-orbit"&&!this.launchSite;}
+ get canCancelDeparture(){return !this.carrierDocking&&!this.inWarp&&this.status==="origin-orbit"&&!this.launchSite;}
  get gearDown(){
+  if(this.carrierDocking&&["align","descend","docked","depart-rise","depart-exit"].includes(this.carrierDocking.stage))return true;
   if(this.isGrounded()||["vtol","touchdown"].includes(this.status))return true;
   return this.gearMode==="down"||this.gearMode==="auto"&&this.status==="atmosphere"&&this.airAltitude<=25;
  }
@@ -102,6 +105,7 @@ export class ShipJourney{
  get inWarp(){return this.warpEngaged||this.warpSpeed>0;}
  setWarp(on){
   if(!on){this.warpEngaged=false;return {ok:true};}
+  if(this.carrierDocking)return {ok:false,message:"着艦手続き・停泊中はワープできません"};
   if(!this.seated||!this.canTranslate||!this.destinationId||this.warpArrived||this.fuel<2)
    return {ok:false,message:"ワープには宇宙空間・着席・未到達の目的地・燃料2%以上が必要です"};
   if(!this.interstellar)this.warpProgress=Math.max(this.warpProgress,this.progress);
@@ -128,7 +132,7 @@ export class ShipJourney{
  get canTranslate(){return ["origin-orbit","cruise","approach","flyby","orbit"].includes(this.status);}
  get planetOffset(){return [this.crossTrack,this.routeVertical,this.routeAlong-1];}
  get approachingPlanet(){
-  return !this.inWarp&&(!this.interstellar||this.warpArrived)&&this.destinationId&&["cruise","approach","flyby","origin-orbit","orbit"].includes(this.status);
+  return !this.carrierDocking&&!this.inWarp&&(!this.interstellar||this.warpArrived)&&this.destinationId&&["cruise","approach","flyby","origin-orbit","orbit"].includes(this.status);
  }
  get canDirectEntry(){
   return this.approachingPlanet&&this.seated&&!this.hatchOpen&&Math.hypot(...this.planetOffset)<=.030001;
@@ -151,8 +155,9 @@ export class ShipJourney{
   this.navigationTarget=null;this.status="approach";
   return true;
  }
- get readyToLand(){return !this.inWarp&&this.seated&&((this.status==="orbit"&&Math.abs(this.heading)<=12)||this.canDirectEntry);}
+ get readyToLand(){return !this.carrierDocking&&!this.inWarp&&this.seated&&((this.status==="orbit"&&Math.abs(this.heading)<=12)||this.canDirectEntry);}
  get phase(){
+  if(this.carrierDocking)return carrierDockingLabel(this);
   if(this.inWarp)return this.warpEngaged?"ワープ航行":"ワープ減速";
   return {docked:"地表・停泊中",ascent:"離陸・大気圏上昇","origin-orbit":"出発惑星の周回軌道",
    cruise:"惑星間巡航",approach:"目的惑星へ接近",flyby:"目標軌道を通過・再接近中",orbit:"目的惑星の周回軌道",
@@ -207,6 +212,7 @@ export class ShipJourney{
   return {ok:true,message:"🪑 操縦席に着席しました。航行システムを操作できます"};
  }
  stand(){
+  if(this.carrierDocking&&this.carrierDocking.stage!=="docked")return {ok:false,message:"着艦・発艦が完了するまで着席してください"};
   if(!this.seated)return {ok:false,message:"すでに立っています"};
   this.seated=false;this.interior.seated=false;this.interior.mode="interior";
   this.interior.deck="upper";this.interior.x=0;this.interior.z=PILOT_ACCESS_Z;
@@ -232,6 +238,7 @@ export class ShipJourney{
   return {ok:true,message:"🚀 離陸しました。機首を向けて大気圏内を飛行できます。高度12,000mまで上昇すると重力圏を離脱できます"};
  }
  chooseDestination(id,flightDays,{fromStar=false}={}){
+  if(this.carrierDocking)return {ok:false,message:"着艦手続き終了後に航路を設定してください"};
   if(this.inWarp||this.status!=="origin-orbit"&&!(fromStar&&this.canTranslate))return {ok:false,message:"目的地は出発惑星の軌道上で設定してください"};
   if(!this.seated)return {ok:false,message:"航法設定には操縦席に着席してください"};
   const originId=fromStar&&this.warpArrived?this.destinationId:this.originId;
@@ -245,6 +252,7 @@ export class ShipJourney{
   return {ok:true,message:"🧭 航路設定完了："+bodyById(id).name+"／推定"+flightDays.toFixed(1)+"ゲーム日"};
  }
  startTransfer(){
+  if(this.carrierDocking)return {ok:false,message:"着艦手続き終了後に航行してください"};
   if(this.inWarp||this.status!=="origin-orbit")return {ok:false,message:"出発惑星の軌道から開始してください"};
   if(!this.destinationId)return {ok:false,message:"先に目的惑星を選択してください"};
   if(!this.seated)return {ok:false,message:"操縦席に着席してください"};
@@ -274,6 +282,7 @@ export class ShipJourney{
   return true;
  }
  selectNavigationTarget(target){
+  if(this.carrierDocking)return false;
   if(!target||!Array.isArray(target.position)||target.position.length!==3||!target.position.every(finite))return false;
   this.navigationTarget={id:target.id,name:target.name,position:[...target.position],kind:target.kind||"contact"};
   return true;
@@ -281,7 +290,7 @@ export class ShipJourney{
  guideToTarget(step){
   const target=this.navigationTarget||{id:"planet",position:[0,0,12000]};
   const delta=[target.position[0]/12000-this.crossTrack,target.position[1]/12000-this.routeVertical,target.position[2]/12000-this.routeAlong];
-  const distance=Math.hypot(...delta),stop=target.id==="planet"?0:80/12000;
+  const distance=Math.hypot(...delta),stop=target.id==="planet"?0:(target.id==="fleet-carrier"?350:80)/12000;
   const speed=Math.min(.035,Math.max(0,distance-stop)*.35);
   const desired=delta.map(n=>n/(distance||1)*speed);
   const velocity=[this.routeVelocity.cross,this.verticalVelocity,this.routeVelocity.along];
@@ -303,20 +312,23 @@ export class ShipJourney{
   this.status=target.id==="planet"&&this.routeAlong>.82?"approach":"cruise";
   return {days:Math.abs(this.routeAlong-before)*this.flightDays,advanced:this.routeAlong-before,status:this.status};
  }
- setAutopilot(on){this.autopilot=Boolean(on)&&this.engineRunning;}
+ setAutopilot(on){if(!this.carrierDocking)this.autopilot=Boolean(on)&&this.engineRunning;}
  setThrottle(n){
+  if(this.carrierDocking&&(this.carrierDocking.stage!=="approach"||this.carrierDocking.assist))return;
   if(!finite(n))throw Error("Invalid throttle");
   this.setWarp(false);
   this.throttle=this.engineRunning?clamp(n,-1,1):0;
   if(this.throttle<0)this.setAutopilot(false);
  }
  steer(n){
+  if(this.carrierDocking&&(this.carrierDocking.stage!=="approach"||this.carrierDocking.assist))return;
   if(!finite(n))throw Error("Invalid heading");
   this.heading=clamp(this.heading+n,-60,60);
   this.attitudeYawDeg=((this.attitudeYawDeg+n+180)%360+360)%360-180;
   if(this.status==="atmosphere")this.rollDeg=clamp(this.rollDeg-n*2.2,-25,25);
  }
  pitch(n){
+  if(this.carrierDocking&&(this.carrierDocking.stage!=="approach"||this.carrierDocking.assist))return this.pitchDeg;
   if(!finite(n))throw Error("Invalid pitch");
   this.pitchDeg=((this.pitchDeg+n+180)%360+360)%360-180;
   return this.pitchDeg;
@@ -324,6 +336,7 @@ export class ShipJourney{
  tick(dt,{strafe=0,lift=0}={}){
   if(!finite(dt)||dt<0)throw Error("Invalid clock");
   const step=clamp(dt,0,.12);
+  const docking=tickCarrierDocking(this,step);if(docking)return docking;
   // Return to wings-level when the pilot releases the stick. Autolevel
   // is stronger when horizon hold or autopilot is selected.
   this.rollDeg*=Math.exp(-step*(this.horizon||this.autopilot?4.2:1.55));
@@ -439,6 +452,7 @@ export class ShipJourney{
    warpProgress:this.warpProgress,warpSpeed:this.warpSpeed,warpEngaged:this.warpEngaged,warpArrived:this.warpArrived,
    fuel:this.fuel,throttle:this.throttle,autopilot:this.autopilot,hatchOpen:this.hatchOpen,
    powerOn:this.powerOn,engineRunning:this.engineRunning,hatchLocked:this.hatchLocked,autoLockOn:this.autoLockOn,radioEnabled:this.radioEnabled,radioFrequencyKHz:this.radioFrequencyKHz,
+   carrierDocking:this.carrierDocking?{...this.carrierDocking,carrier:[...this.carrierDocking.carrier]}:null,
    navigationTarget:this.navigationTarget,shipSystems:this.shipSystems,airAltitude:this.airAltitude,airEast:this.airEast,airNorth:this.airNorth,airSpeed:this.airSpeed,airVerticalVelocity:this.airVerticalVelocity,
    turrets:normalizeTurrets(this.turrets),autoFire:this.autoFire,routeVertical:this.routeVertical,verticalVelocity:this.verticalVelocity,
    routeAlong:this.routeAlong,crossTrack:this.crossTrack,routeVelocity:{...this.routeVelocity},

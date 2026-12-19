@@ -107,6 +107,7 @@ export function shipSensorContacts(v,combat=null){
   // One authoritative encounter list: WebGL, scan, lock-on and HUD all read
   // the same object positions. No independent "fake pirate/trader" objects.
   for(const c of combat.allContacts||[]){
+   if(c.id==="fleet-carrier"&&!v.canTranslate&&!v.carrierDocking)continue;
    const d=shipContactDistance(c,v);
    const category=c.faction==="friendly"?"friendly":
     c.faction==="neutral"?"neutral":c.faction==="resource"?"resource":"hostile";

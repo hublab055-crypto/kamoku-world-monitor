@@ -17,6 +17,29 @@ function box(g,x,y,z,rx,h,rz,col){
  for(const [a,b,c,d] of [[0,1,2,3],[4,7,6,5],[0,4,5,1],[3,2,6,7],[1,5,6,2],[4,0,3,7]])
   quad(g,p[a],p[b],p[c],p[d],col);
 }
+// Swept bevelled armour and circular duct nozzles applied only outside
+// the walkable cabin. The hangar opening, landing feet and ramp stay intact.
+function loft(g,rings,col){
+ for(let j=1;j<rings.length;j++)for(let i=0;i<rings[j].length;i++){
+  const k=(i+1)%rings[j].length;quad(g,rings[j-1][i],rings[j][i],rings[j][k],rings[j-1][k],col);
+ }
+ for(let i=1;i<rings[0].length-1;i++){
+  const a=rings[0],b=rings.at(-1);tri(g,a[0],a[i+1],a[i],col);tri(g,b[0],b[i],b[i+1],col);
+ }
+}
+function octagon(x,y,z,w,h){
+ return [[x-w*.7,y-h,z],[x+w*.7,y-h,z],[x+w,y-h*.65,z],[x+w,y+h*.65,z],[x+w*.7,y+h,z],[x-w*.7,y+h,z],[x-w,y+h*.65,z],[x-w,y-h*.65,z]];
+}
+function nozzle(g,x,y,z,r,depth,col,glow){
+ const count=18,point=(i,r,z)=>[x+r*Math.cos(i*2*Math.PI/count),y+r*Math.sin(i*2*Math.PI/count),z];
+ for(let i=0;i<count;i++){
+  const a=point(i,r,z),b=point(i+1,r,z),c=point(i+1,r*.68,z),d=point(i,r*.68,z);
+  quad(g,point(i,r*.84,z-depth),point(i+1,r*.84,z-depth),b,a,col);
+  quad(g,a,b,c,d,col);
+  quad(g,d,c,point(i+1,r*.68,z-depth*.28),point(i,r*.68,z-depth*.28),[.09,.14,.19]);
+  tri(g,[x,y,z-depth*.28],point(i,r*.68,z-depth*.28),point(i+1,r*.68,z-depth*.28),glow);
+ }
+}
 export function spacecraftGroundGeometry(open=false,gearDown=true,rampEndY=-2){
  const g=builder(),hull=[.44,.56,.63],dark=[.075,.12,.17],frame=[.20,.32,.42],
   light=[.21,.86,.90],yellow=[.98,.72,.23],glass=[.07,.29,.46],ramp=[.27,.35,.42];
@@ -43,10 +66,28 @@ export function spacecraftGroundGeometry(open=false,gearDown=true,rampEndY=-2){
  box(g,0,7.2,-13.5,4.3,1.7,.6,hull);
  box(g,0,8.37,-10.9,4.0,.24,3.0,glass);
  box(g,0,SHIP_ROOF_Y-.05,4,1.2,.26,12.5,frame);
- // Rear engines
+ // Low tapered bow under the existing flight-deck glazing. Keep the
+ // forward sightline, interior shell, side passages and stern ramp intact.
+ loft(g,[octagon(0,2.85,-17.6,.95,.43),octagon(0,2.95,-15.1,3.4,.65),
+  octagon(0,3.05,-12.0,SHIP_HALF_WIDTH,.88)],hull);
+ for(const x of [-2.2,0,2.2])nozzle(g,x,2.95,x===0?-17.8:-15.75,.35,-.50,frame,light);
+ // Twin swept side nacelles and panel seams, inspired by the supplied
+ // sketch's elongated outline and paired fore/aft propulsion ports.
+ for(const sign of [-1,1]){
+  const x=sign*(SHIP_HALF_WIDTH+1.15);
+  loft(g,[octagon(sign*(SHIP_HALF_WIDTH+.35),4.1,-11.2,.48,.65),
+   octagon(x,4.1,-6.2,1.25,1.2),octagon(x,4.1,15.7,1.55,1.36),
+   octagon(x,4.1,20.5,1.15,1.08)],frame);
+  nozzle(g,x,4.1,20.75,1.0,1.25,hull,[.98,.28,.12]);
+  nozzle(g,sign*(SHIP_HALF_WIDTH+.40),4.1,-11.38,.44,-.65,frame,light);
+  for(const z of [-5,1,7,13])box(g,sign*(SHIP_HALF_WIDTH+2.45),4.0,z,.07,.18,1.05,light);
+  // Separate hull armour plates; do not cover windows or roof turrets.
+  for(const z of [-7,1,9,16])box(g,sign*(SHIP_HALF_WIDTH-.65),SHIP_ROOF_Y-.05,z,.52,.18,2.3,hull);
+ }
+ // Main engine block with recessed glowing circular exhausts.
  for(const x of [-2.15,0,2.15]){
-  box(g,x,6.0,19.93,.88,1.6,1.5,dark);
-  box(g,x,6.48,21.45,.62,.65,.17,light);
+  loft(g,[octagon(x,6.8,18.1,.66,.64),octagon(x,6.8,20.25,.88,.83)],dark);
+  nozzle(g,x,6.8,22.05,.92,1.8,frame,[.98,.31,.15]);
  }
  // Hatch frame and interior passage (closed/open geometry variants).
  const w=EXIT_RAMP.halfWidth;

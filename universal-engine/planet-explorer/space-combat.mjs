@@ -1,3 +1,4 @@
+import {CARRIER_ID} from "./carrier-docking.mjs";
 import {normalizeTurrets,aimTurret,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261218-roof-turrets";
 import {ASTEROID_CONTACTS,SpaceIndustry} from "./space-resource-industry.mjs?v=20261116";
 /** Shipboard targeting core. No DOM/WebXR dependency; one combat session per voyage.
@@ -22,7 +23,7 @@ const HOSTILES=Object.freeze([
  {id:"pirate-gamma",hull:"fighter",name:"☠️ 海賊偵察機",bearing:17,pitch:-5,distance:400,hp:75,phase:3.6}
 ]);
 export function combatEligible(voyage){
- return Boolean(voyage?.active&&!voyage.inWarp&&(voyage.seated===true||
+ return Boolean(voyage?.active&&!voyage.inWarp&&!voyage.carrierDocking&&(voyage.seated===true||
   voyage.seated!==false&&voyage.interior?.mode==="cockpit")&&
   ["origin-orbit","parking-orbit","launch","cruise","approach","flyby","orbit"].includes(voyage.status));
 }
@@ -116,8 +117,12 @@ export class SpaceCombat{
   const step=clamp(Number.isFinite(dt)?dt:0,0,.12);
   if(!step)return;
   this.elapsed+=step;this.voyage=voyage;
+  const carrier=this.nonHostiles.find(c=>c.id===CARRIER_ID);
+  if(carrier&&voyage?.carrierDocking){carrier.position=[...voyage.carrierDocking.carrier];carrier.distance=shipContactDistance(carrier,voyage);
+   if(!this.encounterAnchored){this.encounterOrigin=shipEncounterPosition(voyage);for(const c of [...this.targets,...this.nonHostiles])if(c!==carrier)c.position=c.position.map((n,i)=>n+this.encounterOrigin[i]);this.encounterAnchored=true;}
+  }
   if(this.elapsed-this.lastHit>8&&this.parts.shield>0)this.player.shield=Math.min(100,this.player.shield+step*4*this.parts.shield/100);
-  if(voyage&&!combatEligible(voyage))return;
+  if(voyage&&!combatEligible(voyage)){if(voyage.carrierDocking){this.lastShipPosition=shipEncounterPosition(voyage);this.shipPosition=this.lastShipPosition;this.shipVelocity=[0,0,0];}return;}
   if(voyage&&!this.lastShipPosition){
    const origin=shipEncounterPosition(voyage);
    if(!this.encounterAnchored){
@@ -204,6 +209,7 @@ export class SpaceCombat{
   }
   // Merchant, allied and mineral contacts occupy that SAME encounter frame.
   for(const c of this.nonHostiles){
+   if(c.id===CARRIER_ID){c.distance=shipContactDistance(c,voyage);continue;}
    const t=this.elapsed*.12+c.phase;
    c.position=[Math.sin(c.bearing*Math.PI/180)*c.baseDistance+Math.sin(t)*9,
     Math.sin(c.pitch*Math.PI/180)*c.baseDistance+Math.cos(t*.8)*4,
