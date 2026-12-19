@@ -137,16 +137,17 @@ export class TownLife{
   const count=store[item]||0;
   if(!good(count))return result(false,"所持数が不正です");
   if(direction==="buy"){
-   if(this.coins<ware.price)return result(false,"コインが足りません（必要："+ware.price+"）");
+   const tax=this.taxQuote?.(ware.price),cost=ware.price+(tax?.tax||0);
+   if(this.coins<cost)return result(false,"コインが足りません（必要："+cost+"）");
    if(count>=99999)return result(false,"持ち物がいっぱいです");
-   this.coins-=ware.price;store[item]=count+1;
-   return result(true,"🛍️ "+ware.name+"を購入 −"+ware.price+" コイン",{delta:-ware.price});
+   this.coins-=cost;store[item]=count+1;this.taxCommit?.(tax);
+   return result(true,"🛍️ "+ware.name+"を購入 −"+cost+" コイン"+(tax?.tax?"（地域税 "+tax.tax+"）":""),{delta:-cost,... (tax?{tax:tax.tax}:{})});
   }
   if(count<1)return result(false,ware.name+"を持っていません");
-  const offer=Math.max(1,Math.floor(ware.price*.6));
+  const gross=Math.max(1,Math.floor(ware.price*.6)),tax=this.taxQuote?.(gross),offer=gross-(tax?.tax||0);
   if(this.coins>999999-offer)return result(false,"所持コインの上限です");
-  store[item]=count-1;this.coins+=offer;
-  return result(true,"🪙 "+ware.name+"を売却 ＋"+offer+" コイン",{delta:offer});
+  store[item]=count-1;this.coins+=offer;this.taxCommit?.(tax);
+  return result(true,"🪙 "+ware.name+"を売却 ＋"+offer+" コイン"+(tax?.tax?"（地域税 "+tax.tax+"）":""),{delta:offer,... (tax?{tax:tax.tax}:{})});
  }
  snapshot(){
   // The indoor session is deliberately transient: restore always begins outside.

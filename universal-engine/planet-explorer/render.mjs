@@ -4267,6 +4267,19 @@ export class ExplorerRenderer{
   this.drawFrontier(vp,light,s,radius);
   const groundVehicles=this.hangarBuggyControl?.()?.surfaceParts?.()??[];
   if(groundVehicles.length){const buggy=this.hangarBuggy?.();if(buggy)this.drawBuggyParts(vp,groundVehicles.filter(p=>Math.hypot(p.x-s.x,p.z-s.z)<radius).map(p=>({...p,x:p.x-this.cx,z:p.z-this.cz})),buggy);}
+  if(this.conquestPoint){
+   const mark=this.conquestPoint,offset=geoLocal(s.origin.lat,s.origin.lon,mark.lat,mark.lon,this.planet.radiusM);
+   if(Math.hypot(offset.eastM-s.x,offset.northM-s.z)<radius){
+    const x=offset.eastM-this.cx,z=offset.northM-this.cz,y=Math.max(0,terrainSurface(this.terrain,mark.lat,mark.lon).elevationM);
+    const tint=mark.hostile?[1,.2,.12]:[.20,1,.62],base=translate(x,y+.06,z);
+    this.drawMesh(this.selectionRing,multiply4(vp,multiply4(base,scale3(mark.radius/1.4,1,mark.radius/1.4))),light,1,.92,tint);
+    // A vertical beacon identifies the exact center even across uneven terrain.
+    if(this.ownerPrimitiveMeshes?.cube){
+     this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(vp,multiply4(translate(x,y+5,z),scale3(.25,10,.25))),light,1,.9,tint);
+     this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(vp,multiply4(translate(x+1.3,y+9.2,z),scale3(2.8,1.5,.16))),light,1,.9,tint);
+    }
+   }
+  }
   this.drawTestEnemies(vp,light,s,radius);
   this.drawLawGuards(vp,light,s,radius);
   this.drawPhysicalArrows(vp,light);

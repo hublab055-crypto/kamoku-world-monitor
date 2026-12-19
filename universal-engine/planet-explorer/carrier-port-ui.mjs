@@ -1,6 +1,6 @@
 import {portNearby,issueVisitPass,leaveCarrierDeck,validPass,walkCarrier,PORT_BERTHS} from "./carrier-port.mjs?v=20261219-carrier-port";
-import {QUESTS,PORT_FACTIONS} from "./carrier-guild.mjs?v=20261219-carrier-port";
-import {marketPrice} from "./workshop-market.mjs?v=20261219-carrier-port";
+import {QUESTS,PORT_FACTIONS} from "./carrier-guild.mjs?v=20261219-conquest";
+import {marketPrice} from "./workshop-market.mjs?v=20261219-conquest";
 export function installCarrierPortUI({getVoyage,getGuild,getLedger,getDay,getBody,getBodies,getDestinations,getName,deliveryContext,save,notify,rampEnd}){
  const panel=document.createElement("section");panel.id="carrier-port";panel.hidden=true;
  const style=document.createElement("style");style.textContent=`
@@ -52,15 +52,27 @@ export function installCarrierPortUI({getVoyage,getGuild,getLedger,getDay,getBod
    for(const item of ledger?.market.listings||[]){const r=row(item.name);button(r,"購入 "+marketPrice(ledger.market,"parts",item.base,true)+" UC",()=>{run(()=>ledger.trade("buy-part",item.id));showService(id);});}
    return;
   }
-  heading("任務受付");line(dialog,"探索：新天体で100m踏査／採掘：新天体で鉱物5個／討伐・コンクエストは実際の戦闘・占領記録を事後報告。加盟中は敵対領域の守備艦を撃破すると領域作戦が自動開始します。");
-  for(const proof of g.proofs()){const r=row(QUESTS[proof.kind].name+"・"+bodyName(proof.body)+(proof.detail?"／"+proof.detail:""));button(r,"報告 "+QUESTS[proof.kind].reward.toLocaleString()+" UC",()=>{run(()=>g.claim(proof.id,(amount,receipt)=>ledger.credit(amount,receipt)));showService(id);});}
+  heading("任務受付");line(dialog,"探索：新天体で100m踏査／採掘：新天体で鉱物5個／討伐は撃破後報告。コンクエストは惑星上の拠点に10 SOL連続滞在し奪還部隊を撃退。占領時に貢献度を反映、給与は毎SOL自動入金。");
+  for(const proof of g.proofs()){const r=row(QUESTS[proof.kind].name+"・"+bodyName(proof.body)+(proof.detail?"／"+proof.detail:""));button(r,QUESTS[proof.kind].reward?"報告 "+QUESTS[proof.kind].reward.toLocaleString()+" UC":"占領報告",()=>{run(()=>g.claim(proof.id,(amount,receipt)=>ledger.credit(amount,receipt)));showService(id);});}
   const dr=row("配送申請");const bodies=getBodies();const target=select(dr,bodies);const dest=select(dr,getDestinations());button(dr,"申請",()=>{run(()=>g.accept("delivery",target.value,dest.value));showService(id);});
   const er=row("商船団護衛（現地航路1,200m）");button(er,"申請",()=>{run(()=>g.accept("escort",getBody()));showService(id);});
   for(const m of Object.values(g.data.missions).filter(m=>!m.claimed))line(dialog,QUESTS[m.kind].name+"："+bodyName(m.body)+" "+(m.done?"報告待ち":m.kind==="escort"?Math.floor(m.progress)+"/1200m":getDestinations().find(d=>d.id===m.destination)?.name||m.destination));
   heading("勢力受付");line(dialog,g.displayName(getName())+" ／ "+(g.current?.name||"無所属"));
-  if(g.current){button(dialog,"離脱",()=>{run(()=>g.resign(getDay()));showService(id);});const targets=bodies.filter(b=>g.rivals(b.id)).map(b=>({...b,name:b.name+"（"+PORT_FACTIONS.find(f=>f.id===g.owner(b.id))?.name+"）"}));if(targets.length){const r=row("領域作戦"),t=select(r,targets);button(r,"作戦開始",()=>{run(()=>g.startConquest(t.value));showService(id);});}}
-  else {const r=row("履歴書を提出し加盟");const t=select(r,PORT_FACTIONS);button(r,"申請",()=>{run(()=>g.join(t.value,getDay()));showService(id);});}
-  for(const h of g.resume(getDay()))line(dialog,PORT_FACTIONS.find(f=>f.id===h.id)?.name+"／"+Math.round(h.start)+"〜"+Math.round(h.end)+"日／撃破 "+h.kills);
+  if(g.current){
+   const m=g.data.membership;line(dialog,"撃破 "+m.kills+"｜占領 "+m.conquests+"｜貢献度 "+g.rate+"%｜給与 "+g.wage.toLocaleString()+" UC/SOL");
+   const policy=g.conquest.policy(g.current.id),tax=g.conquest.treasury(g.current.id);
+   line(dialog,"勢力税率：採掘 "+policy.mining+"%／売買 "+policy.trade+"%");
+   line(dialog,"勢力国庫： "+tax.UC.toLocaleString()+" UC／"+tax.coin.toLocaleString()+" コイン／鉱物 "+Object.entries(tax.resources).map(([k,v])=>k+" "+v).join("・"));
+   if(g.current.founder){const r=row("税率変更（0〜50%）");const field=(label,value)=>{const e=document.createElement("input");e.type="number";e.min=0;e.max=50;e.value=value;e.setAttribute("aria-label",label);e.style.width="64px";r.append(e);return e;};const mining=field("採掘税",policy.mining),trade=field("取引税",policy.trade);button(r,"確定",()=>{run(()=>g.setTax(Number(mining.value),Number(trade.value)));showService(id);});}
+   button(dialog,"離脱",()=>{run(()=>g.resign(getDay()));showService(id);});
+  }else{
+   const r=row("履歴書を提出し加盟");const t=select(r,g.factions);button(r,"申請",()=>{run(()=>g.join(t.value,getDay()));showService(id);});
+   const r2=row("新勢力を創設"),name=document.createElement("input"),mark=document.createElement("input");
+   name.placeholder="勢力名";name.maxLength=24;mark.placeholder="旗印";mark.maxLength=6;name.style.width="110px";mark.style.width="53px";r2.append(name,mark);
+   button(r2,"創設",()=>{run(()=>g.found(name.value,mark.value,getDay()));showService(id);});
+  }
+  for(const h of g.resume(getDay()))line(dialog,g.conquest.faction(h.id)?.name+"／"+Math.round(h.start)+"〜"+Math.round(h.end)+" SOL／撃破 "+h.kills+"／占領 "+(h.conquests||0));
+
  }
  delivery.onclick=()=>{const c=deliveryContext();if(c)run(()=>getGuild().deliver(c.body,c.destination,c.distance));};
  function update(dt,input={},vr=false){

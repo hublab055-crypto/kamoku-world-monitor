@@ -47,11 +47,8 @@ test("delivery and convoy require prior application, physical arrival and escort
  for(let n=0;n<700;n++){const z=g.activeEscort?.progress||0;g.escortTick("nix",.1,[0,0,z],contacts);}
  assert.equal(g.activeEscort,undefined);assert.ok(g.proofs().some(p=>p.kind==="escort"));
 });
-test("conquest requires faction, defender elimination, surface occupation, and resume screening",()=>{
- const g=new CarrierGuild();const body="nix",owner=g.owner(body),other=["federation","union","coalition"].find(id=>id!==owner);
- assert.equal(g.startConquest(body).ok,false);assert.ok(g.join(other,5).ok);
- for(const id of QUEST_GUARDS)g.defeat(body,id,true);
- assert.equal(g.canCapture(body),false);g.occupy(body);assert.ok(g.canCapture(body));const proof=g.proofs().find(p=>p.kind==="conquest");
- assert.ok(g.claim(proof.id,()=>({ok:true})).ok);assert.equal(g.owner(body),other);
- assert.ok(g.resign(10).ok);assert.equal(g.data.history[0].kills,3);assert.equal(g.join(owner,11).ok,false);assert.ok(g.join(owner,376).ok);
+test("faction resume screens recent rival service with three defeats",()=>{
+ const g=new CarrierGuild();assert.ok(g.join("federation",5).ok);
+ for(const id of QUEST_GUARDS)g.defeat("nix",id);
+ assert.ok(g.resign(10).ok);assert.equal(g.data.history[0].kills,3);assert.equal(g.join("union",11).ok,false);assert.ok(g.join("union",376).ok);
 });

@@ -1,4 +1,4 @@
-import {UC_PRODUCTS,product} from "./uc-catalog.mjs";
+import {UC_PRODUCTS,product} from "./uc-catalog.mjs?v=20261219-conquest";
 import {VEHICLE_BAYS} from "./vehicle-fleet.mjs?v=20261219-carousel-salvage";
 export function installUCMarket({container,getVoyage,model,ledger,log}){
  if(!ledger?.buy)return {update(){}};
@@ -10,16 +10,16 @@ export function installUCMarket({container,getVoyage,model,ledger,log}){
  for(const p of UC_PRODUCTS)$("product").append(new Option(p.category+"｜"+p.name,p.id));
  for(const s of ledger.stacks.filter(s=>s.id.startsWith("bolt")))$("bolt").append(new Option(s.name,s.id.slice(4)));
  $("bolt").value="6";
- const available=()=>{const v=getVoyage();return !!v?.active&&!v.seated&&v.interior?.deck==="lower"&&!model.drive&&!model.fleet.drive&&!model.fleetError&&!model.floorError&&!model.removalMotion&&!model.carousel.moving;};
+ const available=()=>{const v=getVoyage();return !!v?.active&&!v.carrierDocking?.visitor&&!v.seated&&v.interior?.deck==="lower"&&!model.drive&&!model.fleet.drive&&!model.fleetError&&!model.floorError&&!model.removalMotion&&!model.carousel.moving;};
  let stamp="",displayStamp="";
  function update(){
   root.hidden=!available();if(root.hidden){root.open=false;return;}
   const m=ledger.market,p=product($("product").value);if(!m||!p)return;
   const singular=["車両","土地"].includes(p.category);if(singular)$("quantity").value=1;
   $("quantity-label").hidden=singular;$("size").hidden=p.id!=="bolt";
-  const qty=Number($("quantity").value),valid=Number.isSafeInteger(qty)&&qty>=1&&qty<=10000,cost=p.price*qty;
-  const display=JSON.stringify([p.id,qty,m.balance,m.industrial,model.fleet.vehicles.length]);if(display!==displayStamp){displayStamp=display;
-  $("balance").textContent="残高 "+fmt(m.balance);$("price").textContent=fmt(p.price)+" / "+p.unit+(valid&&qty>1?"　計 "+fmt(cost):"");
+  const qty=Number($("quantity").value),valid=Number.isSafeInteger(qty)&&qty>=1&&qty<=10000,gross=p.price*qty,tax=valid?ledger.taxQuote?.(gross):null,cost=gross+(tax?.tax||0);
+  const display=JSON.stringify([p.id,qty,m.balance,m.industrial,model.fleet.vehicles.length,tax?.tax,tax?.rate]);if(display!==displayStamp){displayStamp=display;
+  $("balance").textContent="残高 "+fmt(m.balance);$("price").textContent=fmt(p.price)+" / "+p.unit+(valid&&(qty>1||tax)?"　計 "+fmt(cost):"")+(tax?"（地域税 "+tax.rate+"%）":"");
   const full=p.category==="車両"&&model.fleet.freeBay(p.id)<0,owned=p.category==="土地"&&m.industrial?.[p.id];
   $("note").textContent=full?"車両の駐車枠が満車です":owned?"購入済み":p.category==="土地"?"100 m²・採掘権付き（候補区画の台帳登録）":p.category==="車両"?"格納庫の空き駐車枠へ配送":p.id==="bolt"?"既存の締結部品在庫へ配送":"所有資産台帳へ登録（使用・現地設置は別機能）";
   $("buy").disabled=!valid||cost>m.balance||full||!!owned;}
