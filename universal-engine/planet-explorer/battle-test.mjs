@@ -84,6 +84,7 @@ export class BattleTest{
    }else if(focused&&focused!=="player"&&squad?.get(focused)?.hp>0)
     target={control:squad.get(focused).control,id:focused};
    else if(focused==="player"&&this.playerHp>0)target={control:player,id:"player"};
+   if(e.conquestAssault&&this.playerHp>0)target={control:player,id:"player",distance:Math.hypot(e.x-player.x,e.z-player.z)};
    const aim=target.control;
    const dx=aim.x-e.x,dz=aim.z-e.z,d=Math.hypot(dx,dz);
    if(d>.001)e.yaw=Math.atan2(dx,dz);

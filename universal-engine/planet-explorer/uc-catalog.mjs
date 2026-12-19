@@ -29,10 +29,10 @@ export function restoreIndustrialAssets(saved){
   const n=saved?.[p.id];if(Number.isSafeInteger(n)&&n>=0&&n<=(p.category==="土地"?1:1000000))out[p.id]=n;
  }return out;
 }
-export function buyIndustrial(state,id,quantity,{boltSize="6",deliverVehicle=()=>{throw Error("車両の配送先がありません");},persist,rollbackVehicle=()=>{}}={}){
+export function buyIndustrial(state,id,quantity,{boltSize="6",deliverVehicle=()=>{throw Error("車両の配送先がありません");},persist,rollbackVehicle=()=>{},taxQuote,taxCommit}={}){
  const p=product(id),m=state.market;
  if(!p||!Number.isSafeInteger(quantity)||quantity<1||quantity>10000||(["車両","土地"].includes(p.category)&&quantity!==1))return {ok:false,message:"商品・数量を確認してください"};
- const price=p.price*quantity;
+ const gross=p.price*quantity,tax=taxQuote?.(gross),price=gross+(tax?.tax||0);
  if(!Number.isSafeInteger(m.balance)||m.balance<price)return {ok:false,message:"UC残高不足"};
  const oldAssets=restoreIndustrialAssets(m.industrial),oldBalance=m.balance,oldLast=m.last;
  const stack=id==="bolt"?state.stacks.find(s=>s.id==="bolt"+boltSize):null,oldCount=stack?.count;
@@ -41,7 +41,7 @@ export function buyIndustrial(state,id,quantity,{boltSize="6",deliverVehicle=()=
   if(p.category==="車両")deliverVehicle(id);
   else if(id==="bolt"){if(!stack||stack.count+quantity>100000)throw Error("ボルトサイズ・保管上限を確認");stack.count+=quantity;}
   else {const count=(m.industrial[id]??0)+quantity;if(count>(p.category==="土地"?1:1000000))throw Error(p.category==="土地"?"購入済みの区画です":"保管上限");m.industrial[id]=count;}
-  m.balance-=price;m.last=p.name+" × "+quantity+" / "+price.toLocaleString()+" UC 購入";
-  persist();return {ok:true,price,message:m.last};
+  m.balance-=price;m.last=p.name+" × "+quantity+" / "+price.toLocaleString()+" UC 購入"+(tax?.tax?"（地域税 "+tax.tax+" UC）":"");
+  persist();taxCommit?.(tax);return {ok:true,price,... (tax?{tax:tax.tax}:{}),message:m.last};
  }catch(e){m.industrial=oldAssets;m.balance=oldBalance;m.last=oldLast;if(stack)stack.count=oldCount;rollbackVehicle();return {ok:false,message:e.message};}
 }

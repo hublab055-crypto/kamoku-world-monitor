@@ -1,4 +1,4 @@
-import {TOWN_NAMES,TOWN_TOPICS,TOWN_WARES} from "./town-life.mjs?v=0.8s-towns";
+import {TOWN_NAMES,TOWN_TOPICS,TOWN_WARES} from "./town-life.mjs?v=20261219-conquest";
 
 /** Mobile-sized town interaction desk. All mutations go through TownLife. */
 export function installTownInteractionUI({get,onChange=()=>{},onNotice=()=>{}}){
@@ -74,8 +74,9 @@ export function installTownInteractionUI({get,onChange=()=>{},onNotice=()=>{}}){
    const store=ware.bag==="life"?life?.inventory:resources?.resources;
    const line=document.createElement("div");line.className="town-trade-line";
    const name=document.createElement("span");name.textContent=ware.name+"（所持 "+(store?.[ware.item]||0)+"）";
-   const price=document.createElement("small");price.textContent="買 "+ware.price+" / 売 "+Math.max(1,Math.floor(ware.price*.6));
-   const buy=button("買う","buy:"+ware.item,far||town.coins<ware.price);
+   const price=document.createElement("small");const sellGross=Math.max(1,Math.floor(ware.price*.6)),buyQuote=town.taxQuote?.(ware.price),sellQuote=town.taxQuote?.(sellGross),buyCost=ware.price+(buyQuote?.tax||0),sellNet=sellGross-(sellQuote?.tax||0);
+   price.textContent="買 "+buyCost+" / 売 "+sellNet+(buyQuote?"（税 "+buyQuote.rate+"%込）":"");
+   const buy=button("買う","buy:"+ware.item,far||town.coins<buyCost);
    const sell=button("売る","sell:"+ware.item,far||!(store?.[ware.item]>0));
    line.append(name,price,buy,sell);actions.append(line);
   }

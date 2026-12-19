@@ -1,4 +1,5 @@
-import {CARRIER_DECK_Y,CARRIER_GATE} from "./carrier-docking.mjs";
+import {PORT_BERTHS,PORT_SERVICES,PORT_ACCESS_Z,officerFor} from "./carrier-port.mjs?v=20261219-carrier-port";
+import {CARRIER_DECK_Y,CARRIER_GATE} from "./carrier-docking.mjs?v=20261219-carrier-port";
 /** Dedicated 360 m carrier hull (local -Z bow). A clear central deck
  * is bounded by independent outboard propulsion and service structures. */
 const mesh=()=>({positions:[],normals:[],colors:[],indices:[]});
@@ -29,25 +30,32 @@ export function carrierGeometry(){
  const g=mesh(),hull=[.46,.54,.60],armor=[.28,.37,.43],dark=[.085,.14,.19],deck=[.24,.31,.36],metal=[.65,.72,.75],blue=[.13,.69,1],amber=[1,.69,.16],red=[1,.28,.12],green=[.25,1,.58];
  // Central tapered keel, full-width flat landing deck above it.
  prism(g,[section(0,-8,-180,19,7),section(0,-8,-135,46,15),section(0,-8,120,52,15),section(0,-8,180,37,12)],hull);
- box(g,0,6,15,45,CARRIER_DECK_Y-6,157,deck);
- // Paired long engine pods, connection shoulders and elevated service decks.
- for(const s of [-1,1]){
-  prism(g,[section(s*73,-2,-170,11,10),section(s*80,-2,-110,25,23),section(s*80,-2,115,25,23),section(s*77,-2,180,22,19)],armor);
-  box(g,s*55,-8,-82,20,15,38,hull);box(g,s*55,-8,86,20,15,41,hull);
-  box(g,s*78,20,-58,17,9,47,metal);
-  box(g,s*78,29,-85,12,9,19,armor);
-  // Windows, light strips and articulated rear engine nozzles.
-  for(let z=-101;z<=105;z+=13){box(g,s*97,8,z,.8,2,3,blue);box(g,s*64,22,z,1.0,1.7,4,dark);}
-  for(const y of [-9,10])ring(g,s*77,y,181,11,7,metal,red);
-  ring(g,s*73,-2,-171,7,-5,metal,blue);
-  box(g,s*43,CARRIER_DECK_Y+.04,12,.45,.12,137,amber);
-  for(let z=-125;z<=142;z+=13)box(g,s*40,CARRIER_DECK_Y+.08,z,.8,.15,1.8,green);
+ box(g,0,6,0,65,CARRIER_DECK_Y-6,174,deck);
+ // Enclosed pressurised flight hangar. Rear aperture is 48 m wide.
+ box(g,0,43,0,66,4,174,armor);
+ for(const side of [-1,1]){
+  box(g,side*65,12,0,2,31,174,hull);
+  box(g,side*45,12,173,21,31,2,hull);
+  box(g,side*90,18,-45,20,10,70,metal);
+  prism(g,[section(side*88,-2,-170,11,10),section(side*93,-2,-110,23,23),section(side*93,-2,115,23,23),section(side*91,-2,180,21,19)],armor);
+  for(const y of [-9,10])ring(g,side*91,y,181,11,7,metal,red);
+  for(let z=-125;z<=160;z+=15){box(g,side*17,12.05,z,.35,.1,3,amber);box(g,side*63,35,z,.6,.3,4,blue);}
+  box(g,side*35,12,PORT_ACCESS_Z,30,31,.7,dark);
  }
- // Landing rectangle, centerline and large threshold chevrons.
- for(const x of [-15,15])box(g,x,CARRIER_DECK_Y+.04,0,.34,.12,25,metal);
- for(const z of [-25,25])box(g,0,CARRIER_DECK_Y+.04,z,15,.12,.34,metal);
- for(let z=-115;z<=133;z+=15)box(g,0,CARRIER_DECK_Y+.04,z,.25,.1,3,metal);
- for(const x of [-5,5])box(g,x,CARRIER_DECK_Y+.04,0,3.5,.1,.45,amber);
+ box(g,0,12,-173,65,31,2,hull);box(g,0,37,173,24,6,2,hull);
+ // Six independent docking rectangles and taxi-lane illumination.
+ for(const b of PORT_BERTHS){
+  for(const x of [-15,15])box(g,b.x+x,12.04,b.z,.35,.10,32,metal);
+  for(const z of [-32,32])box(g,b.x,12.04,b.z+z,15,.10,.35,metal);
+  for(const x of [-13,13])for(const z of [-28,28])box(g,b.x+x,12.10,b.z+z,.7,.18,.7,green);
+  const o=officerFor({berthId:b.id});box(g,o.x,12,o.z,1.3,.95,.65,dark);box(g,o.x,12.95,o.z,.8,.12,.45,blue);
+ }
+ for(let z=-124;z<=168;z+=13)box(g,0,12.03,z,.24,.09,3,metal);
+ for(const service of PORT_SERVICES){
+  box(g,service.x,12,service.z-2,9,1.15,1.6,dark);
+  box(g,service.x,13.15,service.z-2,9,.15,1.6,service.id==="market"?green:blue);
+  box(g,service.x,17,service.z-5,8,.9,.25,service.id==="market"?green:blue);
+ }
  return g;
 }
 /** Floating gate visible from the stern at the exact guidance coordinates. */
@@ -56,3 +64,5 @@ export function carrierGateGeometry(){
  for(const x of [-24,24]){box(g,x,y-24,z,.8,48,.8,c);box(g,x*.75,y-24,z,6,.8,.8,c);box(g,x*.75,y+24,z,6,.8,.8,c);}
  return g;
 }
+
+export function carrierOfficerGeometry(){const g=mesh();box(g,0,0,0,.30,1.25,.19,[.12,.29,.45]);box(g,0,1.25,0,.22,.4,.2,[.85,.72,.58]);box(g,0,1.61,0,.26,.13,.23,[.14,.24,.34]);return g;}
