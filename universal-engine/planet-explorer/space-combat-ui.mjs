@@ -1,9 +1,9 @@
-import {CARRIER_ID,carrierDockingLabel,requestCarrierDocking,toggleCarrierAssist,cancelCarrierDocking,departCarrier} from "./carrier-docking.mjs";
+import {CARRIER_ID,carrierDockingLabel,requestCarrierDocking,toggleCarrierAssist,cancelCarrierDocking,departCarrier} from "./carrier-docking.mjs?v=20261219-carrier-port";
 import {pickShipContact} from "./ship-view-gestures.mjs?v=20261109-cabin-tap";
 import {installShipService} from "./ship-service-ui.mjs?v=20261108-ciws-captain";
 import {installTurretEditor} from "./ship-turret-editor.mjs?v=20261108-vtol";
 import {normalizeTurrets} from "./ship-turrets.mjs?v=20261218-roof-turrets";
-import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261219-carrier-dock";
+import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261219-carrier-port";
 import {xrCockpitControlHit} from "./ship-control-hit.mjs?v=20261109-pilot-access";
 import {xrHologramControlHit} from "./ship-hologram-vr.mjs?v=20261118-clear-view";
 import {installCockpitDashboard} from "./ship-cockpit-dashboard-ui.mjs?v=20261107";
@@ -380,7 +380,7 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
  // The main WebGL canvas is the hit region for pointer lock; in VR gaze owns it.
  function handleShipTap(clientX,clientY){
   const viewer=getRenderer();
-  if(!getVoyage()?.active||isVR()||!viewer?.canvas)return;
+  if(!getVoyage()?.active||getVoyage()?.carrierDocking?.visitor||isVR()||!viewer?.canvas)return;
   const controlRect=viewer.canvas.getBoundingClientRect();
   if(viewer?.shipCameraMode!=="chase"&&controlRect.width&&controlRect.height){
    const physical=(viewer.shipCockpitControls||[]).filter(p=>p.onScreen).map(p=>({...p,distance:
@@ -430,7 +430,7 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
     if(resourceGazeSeconds>=.85){selectNavigation(resourceGazeId);resourceGazeSeconds=0;}
    }
   }else{resourceGazeId=null;resourceGazeSeconds=0;}
-  const show=Boolean(v?.active&&!vr);
+  const show=Boolean(v?.active&&!v.carrierDocking?.visitor&&!vr);
   // Continuous sensors include friendlies/resources after the last hostile is gone.
   if(model&&v?.active){
    scannedIds=new Set(model.allContacts.filter(t=>shipContactDistance(t,v)<=5000).map(t=>t.id));

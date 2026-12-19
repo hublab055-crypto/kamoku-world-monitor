@@ -1,4 +1,4 @@
-import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261219-carousel-salvage";
+import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261219-carrier-port";
 /** Adds ship-specific navigation and proximity controls to the existing voyage HUD. */
 export function installShipInteractionUI({get,getRoutes,onSit,onStand,onHatch,onExit,onTransfer,onChooseRoute,notify}){
  const parent=document.getElementById("space-flight");
@@ -35,22 +35,22 @@ export function installShipInteractionUI({get,getRoutes,onSit,onStand,onHatch,on
   button.addEventListener("click",()=>run(fn));actions.append(button);
  }
  function update(force=false){
-  const v=get(),show=v?.kind==="surface-to-surface";
+  const v=get(),show=v?.kind==="surface-to-surface"&&!v.carrierDocking?.visitor;
   root.hidden=!show;
   seatQuick.hidden=!show||(!v.seated&&!v.isNearSeat())||!!v.interior?.buggyMounted||(!v.seated&&v.interior?.deck==="lower");
   if(!show){key="";return;}
   const label=v.seated?"🚶 操縦席から立つ":"🪑 操縦席に座る";
   if(!seatQuick.hidden&&seatQuick.textContent!==label)seatQuick.textContent=label;
   const nearbyHatch=v.isNearHatch(),nearSeat=v.isNearSeat();
-  const currentKey=[v.status,v.hatchOpen,v.seated,nearSeat,nearbyHatch,Math.floor(v.interior.z*2),Math.floor(v.interior.x*2),v.destinationId].join("|");
+  const currentKey=[v.status,v.carrierDocking?.stage,v.hatchOpen,v.seated,nearSeat,nearbyHatch,Math.floor(v.interior.z*2),Math.floor(v.interior.x*2),v.destinationId].join("|");
   if(force||key!==currentKey){
    key=currentKey;actions.replaceChildren();
    $("ship-prompt").textContent="🚀 "+v.phase+" ／ "+(v.seated?"着席中":"船内歩行中")+" ／ ハッチ："+(v.hatchOpen?"開":"閉");
    if(v.seated)action("🚶 操縦席から立つ",onStand);
    else if(nearSeat)action("🪑 操縦席に座る",onSit);
-   if(!v.seated&&nearbyHatch&&v.isGrounded()){
+   if(!v.seated&&nearbyHatch&&v.canOpenHatch()){
     action(v.hatchOpen?"🔒 ハッチを閉じる":"🚪 ハッチを開ける",onHatch);
-    if(v.canDisembark()&&v.interior.z>=EXIT_RAMP.end-.10)action("🚶 地表へ",onExit);
+    if(v.canDisembark()&&v.interior.z>=EXIT_RAMP.end-.10)action(v.isCarrierDocked()?"🚶 空母デッキへ":"🚶 地表へ",onExit);
    }
    const instructions={
     docked:"船内を歩き、船尾のハッチを閉じ、操縦席の後ろか横で「操縦席に座る」を押して離陸してください。",

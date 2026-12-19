@@ -4,13 +4,13 @@ import {installSpatialAssembly,assemblyBenchInView} from "./assembly-spatial-ui.
 import {shelfSlot,WORKPIECE_SHELF} from "./workshop-cell.mjs";
 import {changeAssembly,storePhysical,physicalAssemblyPreview} from "./workshop-assembly-stock.mjs?v=20261215-machined-pivots";
 import {installCraftMarket} from "./workshop-craft-ui.mjs?v=20261219-uc-market";
-import {marketPrice,marketStock,partBase} from "./workshop-market.mjs?v=20261219-uc-market";
+import {marketPrice,marketStock,partBase} from "./workshop-market.mjs?v=20261219-carrier-port";
 import {installAssemblyDrag} from "./assembly-drag-ui.mjs?v=20261215-machined-pivots";
 import {THREADS} from "./workshop-threads.mjs?v=20261205-fasteners";
 import {screwDepth} from "./workshop-joints.mjs?v=20261203-drive";
 import {faceMate} from "./workshop-parts.mjs?v=20261205-fasteners";
 import {ManualMachine} from "./manual-machining.mjs?v=20261215-hangar";
-import {installManualMachining} from "./manual-machining-ui.mjs?v=20261219-carousel-salvage";
+import {installManualMachining} from "./manual-machining-ui.mjs?v=20261219-carrier-port";
 import {ShipModelingBench,MODELING_BENCH,ASSEMBLY_BENCH,nearBench,nearestWorkshopBench,assemblyDropPoint,freeBenchPosition} from "./ship-modeling-bench.mjs?v=20261215-hangar";
 const key="ue-ship-modeling-bench-v1";
 export function installShipModelingBench({getVoyage,getWorld,onCommit,log}){
@@ -20,7 +20,7 @@ export function installShipModelingBench({getVoyage,getWorld,onCommit,log}){
  const design=restore(saved,MODELING_BENCH),assembly=restore(saved?.assembly,ASSEMBLY_BENCH);let model=design,assemblyView=null;
  design.assembly=assembly;
  const workshop=installManualMachining({getVoyage,getWorld,onCommit,log,onAssemblyDrop:addWorkpiece});design.machines=workshop.machines;design.hotplate=workshop.hotplate;design.shelfParts=[];let shelfItems=[],shelfStamp="",shelfCursor=0;
- const near=()=>{const v=getVoyage();return Boolean(v?.active&&!v.seated&&nearBench(v.interior,model.station));};
+ const near=()=>{const v=getVoyage();return Boolean(v?.active&&!v.carrierDocking?.visitor&&!v.seated&&nearBench(v.interior,model.station));};
  const close=()=>{panel.hidden=true;};
  const dock=document.createElement("section");dock.id="ship-cad-dock";dock.hidden=true;dock.setAttribute("aria-label","船内CAD");
  dock.innerHTML=`<header><strong>船内 CAD · 2D／3D</strong><button type="button" data-cad-tab="2d">2D</button><button type="button" data-cad-tab="3d">3D</button><button type="button" id="bench-cad-new">新規部品へ</button><button type="button" id="bench-cad-register">パーツ登録</button><button type="button" id="bench-cad-controls">作業台操作</button><button type="button" id="bench-cad-close">閉じる</button></header><small id="bench-cad-status" role="status">スケッチを作成し、作業台に反映してください。</small><iframe title="船内CAD 2D／3D編集" id="bench-cad-frame"></iframe>`;
@@ -40,7 +40,7 @@ export function installShipModelingBench({getVoyage,getWorld,onCommit,log}){
   const result=model.importCAD(e.data.payload.faces,{datum:e.data.payload.benchDatum===true});if(!result.ok){reply(false,result.message);return;}
   persist();refresh(true);reply(true,"作業台に3D形状を反映しました。再反映すると選択中のCAD部品を更新します。");
  });
- function update(){workshop.update();craftBoard.tick();updateShelf();const v=getVoyage(),station=v?.active&&!v.seated?nearestWorkshopBench(v.interior):null;
+ function update(){workshop.update();craftBoard.tick();updateShelf();const v=getVoyage(),station=v?.active&&!v.carrierDocking?.visitor&&!v.seated?nearestWorkshopBench(v.interior):null;
  const next=station===ASSEMBLY_BENCH?assembly:design;
  if(station&&next!==model){playing=null;model.releaseAll();model.showDatums=false;persist();close();closeCAD();model=next;mode.value="transform";refresh(true);}
  const allowed=!!station&&near();open.textContent=model===assembly?"⚙ 組立詳細盤（任意）":"⚙ モデリング台";panel.querySelector("strong").textContent=model===assembly?"船内組み立て机":"船内モデリング台";mode.querySelector('[value="face"]').disabled=model===assembly;if(playing!==null){const j=model.jointFor(playing),now=performance.now();if(!allowed||!j||model.selected!==playing||panel.hidden||model.grip||workshop.held){playing=null;persist();refreshAssembly();}else if(now-lastMotion>=40){const dt=Math.min(.1,(now-lastMotion)/1000);lastMotion=now;const r=model.stepMotor(playing,motorRPM,dt);if(!r.ok||r.limit){playing=null;persist();refreshAssembly();say(r.limit?"可動限界に到達・モーター停止":r.message);}else{aq("[data-motion]").value=(j.value*180/Math.PI).toFixed(3);aq("[data-joint-info]").textContent=jointInfo();}}}model.showDatums=allowed&&(!panel.hidden||!dock.hidden||model===assembly);open.hidden=!allowed||model===assembly&&assemblyView===false;if(!allowed||model!==assembly){assemblyView=null;spatial.hide();}if(!allowed){close();closeCAD();if(model.grip)releaseAll();}}
@@ -138,5 +138,5 @@ export function installShipModelingBench({getVoyage,getWorld,onCommit,log}){
  function release(hand){if(workshop.release(hand))return true;if(!model.releaseGrip(hand))return false;persist();if(!panel.hidden)refresh(true);return true;}
  function releaseAll(){const w=workshop.releaseAll();if(!model.releaseAll())return w;persist();if(!panel.hidden)refresh(true);return true;}
  function moveGrips(points){if(workshop.held){const hand=workshop.held.hand;return points[hand]?workshop.move(hand,points[hand]):false;}return near()&&model.moveGrips(points);}
- return {model:design,assembly,update,buggyLedger:{inventory:workshop.inventory,get market(){return workshop.starter.market;},get stacks(){return workshop.starter.stacks;},buy:(id,qty,size,model)=>workshop.buyIndustrial(id,qty,size,model),salvage:(id,body,model,avatar)=>workshop.salvage(id,body,model,avatar),get saved(){return workshop.starter.buggy;},save:data=>workshop.saveBuggy(data),refresh:()=>{workshop.refreshInventory();updateShelf();refresh(true);}},get assemblyZoom(){return model===assembly&&near()&&panel.hidden&&dock.hidden?spatial.zoom:1;},updateSpatial:p=>{if(model===assembly&&near()&&p){assemblyView=assemblyBenchInView(p.baseProject??p,assembly.station);open.hidden=!assemblyView;if(!assemblyView&&!panel.hidden){close();if(panel.contains(document.activeElement))document.activeElement.blur();}}else if(!p)assemblyView=null;spatial.update(p);},close,grab,move,moveGrips,release,releaseAll,updateHUD:points=>workshop.updateHUD(!panel.hidden||!dock.hidden?[]:points),get workshopGrip(){return workshop.held;}};
+ return {model:design,assembly,update,buggyLedger:{inventory:workshop.inventory,trade:(action,id)=>workshop.trade(action,id),credit:(amount,id)=>workshop.creditCarrier(amount,id),get market(){return workshop.starter.market;},get stacks(){return workshop.starter.stacks;},buy:(id,qty,size,model)=>workshop.buyIndustrial(id,qty,size,model),salvage:(id,body,model,avatar)=>workshop.salvage(id,body,model,avatar),get saved(){return workshop.starter.buggy;},save:data=>workshop.saveBuggy(data),refresh:()=>{workshop.refreshInventory();updateShelf();refresh(true);}},get assemblyZoom(){return model===assembly&&near()&&panel.hidden&&dock.hidden?spatial.zoom:1;},updateSpatial:p=>{if(model===assembly&&near()&&p){assemblyView=assemblyBenchInView(p.baseProject??p,assembly.station);open.hidden=!assemblyView;if(!assemblyView&&!panel.hidden){close();if(panel.contains(document.activeElement))document.activeElement.blur();}}else if(!p)assemblyView=null;spatial.update(p);},close,grab,move,moveGrips,release,releaseAll,updateHUD:points=>workshop.updateHUD(!panel.hidden||!dock.hidden?[]:points),get workshopGrip(){return workshop.held;}};
 }

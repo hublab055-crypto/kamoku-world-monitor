@@ -1,9 +1,10 @@
+import {PORT_BERTHS,PORT_FLOOR,officerFor} from "./carrier-port.mjs?v=20261219-carrier-port";
 import {CAROUSEL,OVERSIZE_BERTH} from "./hangar-carousel.mjs";
 import {fastenerGeometry,FASTENER_SHAPES} from "./buggy-fastener-geometry.mjs";
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs";
 import {normalizeTurrets,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261218-roof-turrets";
 import {shipTurretGeometry,TURRET_TRUNNION_Y} from "./ship-turret-geometry.mjs?v=20261218-roof-turrets";
-import {UPPER_Y,deckHeight,lowerDeck,BUGGY_TURNTABLE} from "./ship-hangar-layout.mjs?v=20261219-carousel-salvage";
+import {UPPER_Y,deckHeight,lowerDeck,BUGGY_TURNTABLE} from "./ship-hangar-layout.mjs?v=20261219-carrier-port";
 import {partQuat,quaternionMatrix} from "./assembly-pose.mjs";
 import {WORKPIECE_SHELF,shelfSlot,chainTravel,GRIPPER} from "./workshop-cell.mjs";
 import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261208-nc-v2";
@@ -73,8 +74,8 @@ import {custodyFacilityGeometry,custodyFacilityDoorGeometry,custodyAtriumGuardra
 import {railwayJourneyPose,railwayTrackSamples,railwayStationCoordinates} from "./railway-world.mjs?v=0.8x-rail-safety";
 import {trackGeometry,trackFenceGeometry,trackCrossingGeometry,wheelSpokesGeometry,connectingRodGeometry,steamPuffGeometry,locomotiveMotion} from "./railway-animated-geometry.mjs?v=0.8z-crossing";
 import {guardGeometry,guardPostGeometry} from "./guard-geometry.mjs?v=0.9e-guard";
-import {carrierGeometry,carrierGateGeometry} from "./carrier-geometry.mjs";
-import {CARRIER_ID,CARRIER_GATE,dockingPosition,dockingPoint} from "./carrier-docking.mjs";
+import {carrierGeometry,carrierGateGeometry,carrierOfficerGeometry} from "./carrier-geometry.mjs?v=20261219-carrier-port";
+import {CARRIER_ID,CARRIER_GATE,dockingPosition,dockingPoint} from "./carrier-docking.mjs?v=20261219-carrier-port";
 import {spacecraftGroundGeometry,spacecraftCockpitCrewWindowGeometry} from "./spacecraft-ground-geometry.mjs?v=20261219-carrier-dock";
 import {COCKPIT_SWITCHES,COCKPIT_LEVER} from "./ship-control-hit.mjs?v=20261109-pilot-access";
 import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT_X,XR_HOLO_READOUT_Y,xrHologramReadouts} from "./ship-hologram-vr.mjs?v=20261118-clear-view";
@@ -84,7 +85,7 @@ import {starshipDescentHeight} from "./surface-starship-landing.mjs?v=2";
 import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261219-ramp-service";
 import {shipCameraPose} from "./ship-view-controls.mjs?v=20261219-ramp-service";
 import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261219-carrier-dock";
-import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261219-carrier-dock";
+import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261219-carrier-port";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {CAPTURE_DURATION_SECONDS,capturePose,captureStars,captureStarGeometry} from "./custody-effects.mjs?v=0.9i-capture";
 import {GUARD_POSTS} from "./law-system.mjs?v=0.9e-guard";
@@ -997,7 +998,7 @@ export class ExplorerRenderer{
     reverse:new Mesh(gl,exhaustGeometry("reverse"))
    };
    this.shipTerrainPatch=null;this.shipTerrainKey="";
-   this.carrierMesh=new Mesh(gl,carrierGeometry());this.carrierGateMesh=new Mesh(gl,carrierGateGeometry());
+   this.carrierMesh=new Mesh(gl,carrierGeometry());this.carrierOfficerMesh=new Mesh(gl,carrierOfficerGeometry());this.carrierGateMesh=new Mesh(gl,carrierGateGeometry());
    this.shipGearUpMesh=new Mesh(gl,spacecraftGroundGeometry(false,false));
    this.surfaceShipMeshes=[new Mesh(gl,spacecraftGroundGeometry(false)),new Mesh(gl,spacecraftGroundGeometry(true))];
    this.screenMarineFurniture=[];
@@ -2364,10 +2365,26 @@ export class ExplorerRenderer{
   return inOrbit?this.orbit(state,asp,dt):this.ground(state,asp,dt);
  }
   /** Cabin, exterior ground and celestial sphere share the WORLD WebGL2 framebuffer. */
+  renderCarrierDeck(asp){
+   const gl=this.gl,v=this.shipVoyage,d=v.carrierDocking,p=d.visitor,xr=this.xrView;
+   gl.clearColor(.014,.026,.047,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
+   gl.uniform3fv(this.uFogParams,new Float32Array([0,1,0]));gl.uniform1f(this.uXROcclusionEnabled,0);
+   const eye=[p.x,PORT_FLOOR+1.62,p.z],target=[eye[0]+Math.sin(p.yaw)*Math.cos(p.pitch),eye[1]+Math.sin(p.pitch),eye[2]-Math.cos(p.yaw)*Math.cos(p.pitch)];
+   const vp=xr?.mode==="vr"?multiply4(xr.projection,multiply4(xr.view,xr.stage)):multiply4(perspective(75*DEG,asp,.08,1000),lookAt(eye,target));
+   this.pickVP=null;this.orbitVP=null;this.actorMarker=null;this.shipTargets=[];this.shipCockpitControls=[];
+   this.drawMesh(this.carrierMesh,vp,[.8,.88,1],1,.94);
+   for(const b of PORT_BERTHS){
+    if(b.id===d.berthId||d.occupied.includes(b.id))this.drawMesh(this.surfaceShipMeshes[b.id===d.berthId?1:0],multiply4(vp,translate(b.x,PORT_FLOOR+2,b.z)),[.85,.92,1],1,.95);
+    const officer=officerFor({berthId:b.id});this.drawMesh(this.carrierOfficerMesh,multiply4(vp,translate(officer.x,PORT_FLOOR,officer.z+.8)),[1,1,1],1,1);
+   }
+   this.shipModelingControl?.()?.updateHUD?.([]);this.hangarBuggyControl?.()?.updateSpatial?.(null);
+   return "ship-interior";
+  }
   renderUnifiedShip(asp,dt=1/60){
    const gl=this.gl,v=this.shipVoyage;
    this.shipCrewHitPoints=[];
    if(!v?.interior)return "ground";
+   if(v.carrierDocking?.visitor)return this.renderCarrierDeck(asp);
    const phase=groundScenePhase(v),person=v.interior,sky=phase.sky;
    gl.clearColor(.012+sky*.39,.023+sky*.58,.051+sky*.71,1);
    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -2522,6 +2539,7 @@ export class ExplorerRenderer{
      const axes=[[1,0,0],[0,1,0],[0,0,-1]].map(axis=>encounterPointToShip(axis,v).map((n,i)=>n-base[i]));
      const model=[...axes[0],0,...axes[1],0,...axes[2],0,...c.position,1];
      this.drawMesh(this.carrierMesh,multiply4(vp,model),[.7,.9,.8],1,.88);
+     for(const b of PORT_BERTHS.filter(b=>v.carrierDocking?.occupied?.includes(b.id)))this.drawMesh(this.surfaceShipMeshes[0],multiply4(vp,multiply4(model,translate(b.x,PORT_FLOOR+2,b.z))),[.8,.9,1],1,.90);
      if(v.carrierDocking&&["countdown","approach"].includes(v.carrierDocking.stage))
       this.drawMesh(this.carrierGateMesh,multiply4(vp,model),[1,1,1],1,1);
      continue;
@@ -2759,7 +2777,7 @@ export class ExplorerRenderer{
     // VR-native clearance countdown and docking status; no DOM dependency.
     if(v.seated&&(v.carrierDocking||v.navigationTarget?.id===CARRIER_ID)){
      const d=v.carrierDocking,range=d?Math.round(Math.hypot(...dockingPoint(d,CARRIER_GATE).map((n,i)=>n-dockingPosition(v)[i]))):0;
-     const label=d?{countdown:"CLEAR "+Math.ceil(d.countdown),approach:"GATE "+(range>50?Math.round(range/10)*10:range)+" M",align:"AUTO DOCK",descend:"DESCENDING",docked:"DOCKED A01","depart-rise":"DEPARTURE","depart-exit":"DEPARTURE"}[d.stage]:"DOCK - PRIMARY";
+     const label=d?{countdown:"CLEAR "+Math.ceil(d.countdown),approach:"GATE "+(range>50?Math.round(range/10)*10:range)+" M",align:"AUTO DOCK",descend:"DESCENDING",berth:"TO BERTH",docked:"DOCKED "+d.berthId,"depart-rise":"DEPARTURE","depart-align":"DEPARTURE","depart-exit":"DEPARTURE"}[d.stage]:"DOCK - PRIMARY";
      if(this.carrierReadout?.key!==label){this.carrierReadout?.mesh.destroy();const b=builder();holoLetters(b,label,0,2.63,-13.0,{size:.027,color:[.25,1,.58]});this.carrierReadout={key:label,mesh:new Mesh(gl,b)};}
      this.drawMesh(this.carrierReadout.mesh,cockpitVP,[1,1,1],1,1);
     }
@@ -4372,7 +4390,7 @@ export class ExplorerRenderer{
   return "ground";
  }
  destroy(){
-   for(const m of [this.interiorRamp?.mesh,this.exteriorRamp?.mesh,this.shipNearTerrainPatch,this.globe,this.globeIslands,this.cloud,this.orbitDetail,this.patch,this.ownerRoadMesh,this.distantLandscape,this.lakeWater,this.riverWater,this.oceanWave,this.groundClouds,...this.trees,...this.meadow,...this.settlement,...this.settlementDecor,...this.residentMeshes,...this.townRoomMeshes.values(),...this.trainRoomMeshes.values(),this.townIndoorAvatarMesh,this.railwayStationMesh,this.railwayConcourseMesh,this.railwayJailMesh,this.custodyFacilityMesh,this.custodyRailMesh,this.custodyDoorMesh,this.harborMesh,this.passengerSteamerMesh,this.ferryCabinMesh,this.railGuardMesh,...Object.values(this.lawPostMeshes),...Object.values(this.lawGuardMeshes).flatMap(x=>[...x.calm,...x.fighting]),this.railwayTrainMesh,this.railWheelSpokes,this.railConnectingRod,this.railSmokePuff,this.stationTrackMesh,this.stationFenceMesh,this.railJourneyPatch,this.railJourneyHorizon,this.railJourneyTrack,this.trainWindowPatch,this.trainWindowHorizon,this.trainPersonMesh,...this.railJourneyTrees,...this.railJourneyGrass,this.selectionRing,this.vrBodySegment,this.vrTabletMesh,this.custodyStarMesh,this.practiceTargetMesh,...this.rigParts.map(x=>x.mesh),...Object.values(this.tools),this.typedArrows.iron,this.typedArrows.fire,...this.bowStrings,...Object.values(this.enemyMeshes),...Object.values(this.animatedEnemies).flatMap(parts=>Object.values(parts)),this.enemyHealthTrack,this.enemyHealthFill,...Object.values(this.buildingMeshes),...Object.values(this.ownerPrimitiveMeshes),...Object.values(this.buggyFastenerMeshes??{}),...Object.values(this.placedMeshes),...Object.values(this.roomMeshes),...Object.values(this.lifeMeshes),...Object.values(this.campMeshes),...Object.values(this.dishMeshes),...Object.values(this.fwResourceMeshes),...Object.values(this.animalMeshes),...Object.values(this.boatMeshes),...this.sailingShipMeshes,this.fishMesh,this.shipCabinShell,this.shipDoorMesh,...this.surfaceShipMeshes,this.carrierMesh,this.carrierGateMesh,this.carrierReadout?.mesh,this.shipGearUpMesh,...this.shipUnifiedMeshes,this.shipPlanetSphere,...Object.values(this.shipTurretMeshes).flatMap(parts=>Object.values(parts)),this.shipStars,...Object.values(this.shipExhaustMeshes),this.shipTerrainPatch,this.fishingRod,this.fishingFloat,this.seabedMesh,this.deepFishMesh,...Object.values(this.divingEquipmentModels),...Object.values(this.underseaModels),...this.horseTackMeshes.values(),...this.animalGrazeMeshes.values(),...this.farmMeshes.values(),...Object.values(this.glbMeshes).flat()])m?.destroy();
+   for(const m of [this.interiorRamp?.mesh,this.exteriorRamp?.mesh,this.shipNearTerrainPatch,this.globe,this.globeIslands,this.cloud,this.orbitDetail,this.patch,this.ownerRoadMesh,this.distantLandscape,this.lakeWater,this.riverWater,this.oceanWave,this.groundClouds,...this.trees,...this.meadow,...this.settlement,...this.settlementDecor,...this.residentMeshes,...this.townRoomMeshes.values(),...this.trainRoomMeshes.values(),this.townIndoorAvatarMesh,this.railwayStationMesh,this.railwayConcourseMesh,this.railwayJailMesh,this.custodyFacilityMesh,this.custodyRailMesh,this.custodyDoorMesh,this.harborMesh,this.passengerSteamerMesh,this.ferryCabinMesh,this.railGuardMesh,...Object.values(this.lawPostMeshes),...Object.values(this.lawGuardMeshes).flatMap(x=>[...x.calm,...x.fighting]),this.railwayTrainMesh,this.railWheelSpokes,this.railConnectingRod,this.railSmokePuff,this.stationTrackMesh,this.stationFenceMesh,this.railJourneyPatch,this.railJourneyHorizon,this.railJourneyTrack,this.trainWindowPatch,this.trainWindowHorizon,this.trainPersonMesh,...this.railJourneyTrees,...this.railJourneyGrass,this.selectionRing,this.vrBodySegment,this.vrTabletMesh,this.custodyStarMesh,this.practiceTargetMesh,...this.rigParts.map(x=>x.mesh),...Object.values(this.tools),this.typedArrows.iron,this.typedArrows.fire,...this.bowStrings,...Object.values(this.enemyMeshes),...Object.values(this.animatedEnemies).flatMap(parts=>Object.values(parts)),this.enemyHealthTrack,this.enemyHealthFill,...Object.values(this.buildingMeshes),...Object.values(this.ownerPrimitiveMeshes),...Object.values(this.buggyFastenerMeshes??{}),...Object.values(this.placedMeshes),...Object.values(this.roomMeshes),...Object.values(this.lifeMeshes),...Object.values(this.campMeshes),...Object.values(this.dishMeshes),...Object.values(this.fwResourceMeshes),...Object.values(this.animalMeshes),...Object.values(this.boatMeshes),...this.sailingShipMeshes,this.fishMesh,this.shipCabinShell,this.shipDoorMesh,...this.surfaceShipMeshes,this.carrierMesh,this.carrierOfficerMesh,this.carrierGateMesh,this.carrierReadout?.mesh,this.shipGearUpMesh,...this.shipUnifiedMeshes,this.shipPlanetSphere,...Object.values(this.shipTurretMeshes).flatMap(parts=>Object.values(parts)),this.shipStars,...Object.values(this.shipExhaustMeshes),this.shipTerrainPatch,this.fishingRod,this.fishingFloat,this.seabedMesh,this.deepFishMesh,...Object.values(this.divingEquipmentModels),...Object.values(this.underseaModels),...this.horseTackMeshes.values(),...this.animalGrazeMeshes.values(),...this.farmMeshes.values(),...Object.values(this.glbMeshes).flat()])m?.destroy();
     for(const mesh of this.designGhostMeshes?.values()||[])mesh?.destroy();this.designGhostMeshes?.clear();
     for(const entry of this.ownerCadMeshes.values())entry.mesh?.destroy();this.ownerCadMeshes.clear();
     for(const mesh of this.benchCadMeshes?.values()||[])mesh?.destroy();this.benchCadMeshes?.clear();

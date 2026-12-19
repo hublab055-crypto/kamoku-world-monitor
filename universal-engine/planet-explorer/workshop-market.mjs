@@ -4,13 +4,14 @@ import {cubeStock100} from "./workshop-starter-stock.mjs?v=20261205-starter";
 const clone=x=>JSON.parse(JSON.stringify(x));
 const integer=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 export function restoreMarket(saved){
- const m={balance:10000,stock:{cube100:100},pressure:{},listings:[],industrial:{},last:""};
+ const m={balance:10000,stock:{cube100:100},pressure:{},listings:[],industrial:{},carrierReceipts:{},last:""};
  if(!saved||typeof saved!=="object")return m;
  if(integer(saved.balance,0,1000000000))m.balance=saved.balance;
  for(const [k,v] of Object.entries(saved.stock??{}))if(/^(cube100|round200|bolt[0-9.]+|nut[0-9.]+)$/.test(k)&&integer(v,0,100000))m.stock[k]=v;
  for(const [k,v] of Object.entries(saved.pressure??{}))if(/^(cube100|round200|bolt[0-9.]+|nut[0-9.]+|parts)$/.test(k)&&integer(v,-40,40))m.pressure[k]=v;
  if(Array.isArray(saved.listings))m.listings=saved.listings.filter(i=>i&&typeof i.id==="string"&&typeof i.name==="string"&&i.stock?.version===1&&integer(i.base,1,100000)).slice(0,24);
  m.industrial=restoreIndustrialAssets(saved.industrial);
+ for(const [k,v] of Object.entries(saved.carrierReceipts||{}))if(k.startsWith("carrier:")&&v===true)m.carrierReceipts[k]=true;
  if(typeof saved.last==="string")m.last=saved.last.slice(0,200);
  return m;
 }
@@ -40,3 +41,5 @@ export function tradeWorkshop(state,inventory,action,id,persist){
   persist();return {ok:true,price,message:m.last};
  }catch(e){state.market=old;inventory.items.splice(0,inventory.items.length,...items);state.stacks.forEach((s,i)=>s.count=counts[i]);return {ok:false,message:e.message};}
 }
+
+export function creditCarrierReward(state,amount,receipt,persist){const m=state.market;if(!Number.isSafeInteger(amount)||amount<=0||!receipt.startsWith("carrier:"))return {ok:false,message:"報酬データが不正です"};m.carrierReceipts??={};if(m.carrierReceipts[receipt])return {ok:true,message:"精算済み"};if(m.balance+amount>1000000000)return {ok:false,message:"UC上限"};m.balance+=amount;m.carrierReceipts[receipt]=true;try{persist();return {ok:true,message:"報酬入金"};}catch(e){m.balance-=amount;delete m.carrierReceipts[receipt];return {ok:false,message:"報酬保存失敗"};}}
