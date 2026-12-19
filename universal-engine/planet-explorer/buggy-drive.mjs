@@ -1,12 +1,16 @@
 import {rampContactHeight} from "./ship-ramp-ground.mjs";
 import {driveSpec} from "./buggy-spec.mjs";
-import {DECK_RAMP,EXIT_RAMP,PARKING,SERVICE_BAY,SHIP_STERN,BUGGY_PARTS_RACK} from "./ship-hangar-layout.mjs?v=20261219-screw-rack";
+import {DECK_RAMP,EXIT_RAMP,PARKING,SERVICE_BAY,SHIP_STERN,BUGGY_PARTS_RACK} from "./ship-hangar-layout.mjs?v=20261219-carousel-salvage";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const DRIVE=Object.freeze({wheelRadius:.32,wheelbase:1.52,primaryRatio:3,chainRatio:3,mass:260,maxRPM:6000,idleRPM:900,maxSteer:.55,range:100});
 export function drivePose(position,spec){const p=position==="service"?SERVICE_BAY:PARKING;return {x:p.x,z:p.z,y:0,yaw:Math.PI/2,speed:0,rpm:0,wheelAngle:0,steer:0,engine:false,spec:driveSpec(spec)};}
 // Heading is clockwise from -Z, matching the avatar camera. Mesh yaw is its negative.
 export function vehiclePoint(p,x,z){const c=Math.cos(p.yaw),s=Math.sin(p.yaw);return [p.x+c*x-s*z,p.z+s*x+c*z];}
-export function footprint(p){const {halfWidth:w,halfLength:l}=p.spec??driveSpec();return [[-w,-l],[w,-l],[-w,l],[w,l]].map(([x,z])=>vehiclePoint(p,x,z));}
+export function footprint(p){const {halfWidth:w,halfLength:l}=p.spec??driveSpec();if(Number.isFinite(p.trailerAngle)){
+ const c=Math.cos(p.trailerAngle),s=Math.sin(p.trailerAngle),hitch=.16;
+ const trailer=[[-.86,.16],[.86,.16],[-.86,2.18],[.86,2.18]].map(([x,z])=>[c*x+s*(z-hitch),hitch-s*x+c*(z-hitch)]);
+ return [[-w,-l],[w,-l],[-w,.16],[w,.16],...trailer].map(([x,z])=>vehiclePoint(p,x,z));
+ }return [[-w,-l],[w,-l],[-w,l],[w,l]].map(([x,z])=>vehiclePoint(p,x,z));}
 export function steeringInput(x){x=clamp(Number(x)||0,-1,1);return Math.abs(x)<=.12?0:Math.sign(x)*(Math.abs(x)-.12)/.88;}
 // Vehicle steering is screen-relative and does not use the deliberately
 // mirrored avatar strafe axis. Positive means the driver's right.

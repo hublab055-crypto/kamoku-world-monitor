@@ -1,4 +1,4 @@
-import {BUGGY_PARTS_RACK} from "./ship-hangar-layout.mjs?v=20261219-screw-rack";
+import {BUGGY_PARTS_RACK} from "./ship-hangar-layout.mjs?v=20261219-carousel-salvage";
 import {FLOOR,transactFloor} from "./floor-fabrication.mjs";
 export const LIFT=Object.freeze({x:-4.8,z:4.35,w:1.55,d:1.5,max:.95});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),eps=1e-6;

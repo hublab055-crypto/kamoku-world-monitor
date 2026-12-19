@@ -1,9 +1,10 @@
+import {pedestrianRampEntry,pedestrianRampExit,walkingShipYaw} from "./pedestrian-ship-ramp.mjs";
 import {blockedByStoneWall} from "./construction-system.mjs";
-import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261219-screw-rack";
+import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261219-carousel-salvage";
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs";
-import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261219-ramp-service";
-import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261219-screw-rack";
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261219-screw-rack";
+import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261219-carousel-salvage";
+import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261219-uc-market";
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261219-carousel-salvage";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261122-v05-natural";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
@@ -22,12 +23,12 @@ import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
 import {ShipJourney} from "./ship-journey.mjs?v=20261219-screw-rack";
-import {SHIP_CREW} from "./ship-interior.mjs?v=20261219-screw-rack";
+import {SHIP_CREW} from "./ship-interior.mjs?v=20261219-carousel-salvage";
 import {SurfaceStarship} from "./surface-starship.mjs?v=20261217-long-hangar";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=2";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261112-warp";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
-import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261218-quick-drive-seat";
+import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261219-carousel-salvage";
 import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261219-screw-rack";
 import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261218-roof-turrets";
 import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20261217-long-hangar";
@@ -36,7 +37,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261219-screw-rack";
+import {ExplorerRenderer} from "./render.mjs?v=20261219-carousel-salvage";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -51,7 +52,7 @@ import {FactionStrategy} from "./faction-strategy.mjs?v=0.9g-strategy";
 import {installStrategyUI} from "./faction-strategy-ui.mjs?v=0.9g-strategy";
 import {installTerritoryUI} from "./territory-ui.mjs?v=0.9o-public-bonds";
 import {installOwnerEditor} from "./owner-editor-ui.mjs?v=0.9c-asset-v2";
-import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261216-hangar-release";
+import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261219-carousel-salvage";
 import {installDesignStudio} from "./design-studio-ui.mjs?v=20261127-carry";
 import {installAssetStudio} from "./asset-studio-ui.mjs?v=0.9c-asset-v2";
 import {BattleTest} from "./battle-test.mjs?v=0.9g-defense";
@@ -1023,6 +1024,9 @@ function doFrame(t,source="window",xrFrameInput=null){
    if(position){
     const dx=controller.x-position.x,dz=controller.z-position.z,angle=surfaceShip.yaw||0;
     const lx=dx*Math.cos(angle)-dz*Math.sin(angle),lz=dx*Math.sin(angle)+dz*Math.cos(angle);
+    const entry=controller.nearGround&&controller.travelMode==="walk"&&!fauna?.mount&&!marine?.cabinId&&controller.moving&&renderer.cameraController.mode!=="free"?
+     pedestrianRampEntry(previous,controller,{x:position.x,z:position.z,yaw:angle},surfaceShip.hatchOpen):null;
+    if(entry){const boarded=boardSurfaceStarship(entry);if(boarded.ok){log(boarded.message);if(source==="window")requestAnimationFrame(doFrame);return {forward:0,strafe:0,turn:0,traveledM:0,altitudeM:1.62,blocked:false,indoor:true,onShip:true};}}
     if(Math.abs(lx)<7.1&&lz> -13.3&&lz<SHIP_STERN){
      controller.x=previous.x;controller.z=previous.z;
      controller.lat=previous.lat;controller.lon=previous.lon;
@@ -1805,19 +1809,19 @@ function vrSurfaceShipAction(){
  if(result?.message)log(result.message);
  return {handled:true,message:result.message};
 }
-function boardSurfaceStarship(){
+function boardSurfaceStarship(walkEntry=null){
  if(voyage?.active)return {ok:false,message:"すでに宇宙船に乗っています"};
- const permitted=canDepartCelestial();if(!permitted.ok)return permitted;
+ const permitted=canDepartCelestial({boarding:!!walkEntry});if(!permitted.ok)return permitted;
  const hatch=currentShipHatch();
  if(!hatch||hatch.distanceM>4.5)return {ok:false,message:"宇宙船の船尾まで歩いてください"};
  if(!surfaceShip.hatchOpen)return {ok:false,message:"ハッチを開けてください"};
  try{
   const state=captureGame();solarSystem.store(solarSystem.currentId,state);
-  const local=shipWorldToLocal(hatch.x,hatch.z,surfaceShip.yaw,controller.x,controller.z);
+  const local=walkEntry??shipWorldToLocal(hatch.x,hatch.z,surfaceShip.yaw,controller.x,controller.z);
   voyage=new ShipJourney({originId:solarSystem.currentId,shipSystems:surfaceShip.shipSystems,fuel:surfaceShip.fuel,
    launchDay:planet.timeDays,launchSite:surfaceShip.snapshot(),hatchOpen:true,status:"docked",
    interior:{schemaVersion:1,deck:"lower",x:Math.max(-EXIT_RAMP.halfWidth+.27,Math.min(EXIT_RAMP.halfWidth-.27,local.x)),
-    z:Math.max(EXIT_RAMP.start+2,Math.min(EXIT_RAMP.end-.6,local.z)),yaw:controller.yaw-(surfaceShip.yaw||0),mode:"interior"}});
+    z:Math.max(EXIT_RAMP.start+.10,Math.min(EXIT_RAMP.end-.10,local.z)),yaw:walkingShipYaw(controller.yaw,surfaceShip.yaw||0),mode:"interior"}});
   running=false;simWorld.clock.paused=true;lastTime=0;
   for(const fit of Object.values(avatarV10))renderer.avatarV10Assets.prefetch(fit.model);
   solarUI?.close();surfaceShipUI?.hide();voyageUI?.show();shipInteractionUI?.update(true);
@@ -1866,11 +1870,13 @@ function shipEgress(){
   return {ok:false,message:"地表に着陸し、立ち上がってハッチを開け、船尾へ近づいてください"};
  if(!surfaceShip?.present(solarSystem.currentId))return {ok:false,message:"地表の着陸地点が未確定です"};
  try{
-  const cabinX=voyage.interior.x,cabinZ=Math.max(EXIT_RAMP.end+.05,voyage.interior.z);
+  const cabinX=voyage.interior.x;
+  if(voyage.interior.z<EXIT_RAMP.end-.10)return {ok:false,message:"スロープを歩いて最後まで降りてください"};
+  if(!Number.isFinite(shipGroundHeight(terrain,surfaceShip,cabinX,EXIT_RAMP.end+.15)))return {ok:false,message:"ランプ先の地面が安全ではありません"};
   controller.setLanding(surfaceShip.lat,surfaceShip.lon);
-  const ground=shipLocalToWorld(0,0,surfaceShip.yaw,cabinX,cabinZ);
+  const ground=pedestrianRampExit({x:0,z:0,yaw:surfaceShip.yaw||0},{x:cabinX},voyage.interior.yaw);
   controller.x=ground.x;controller.z=ground.z;
-  controller.yaw=voyage.interior.yaw+(surfaceShip.yaw||0);
+  controller.yaw=ground.yaw;
   const geo=controller.locationAt(controller.x,controller.z);
   controller.lat=geo.lat;controller.lon=geo.lon;
   controller.altitudeM=2.5;controller.targetAltitude(2.5);
@@ -1893,9 +1899,9 @@ function completeShipLanding(){
  }
  return travelToCelestial(voyage.destinationId,0,true);
 }
-function canDepartCelestial(){
+function canDepartCelestial({boarding=false}={}){
  if(hangarBuggy?.surfaceDriving)return {ok:false,message:"先にバギーから降車してください"};
- if(xrUI?.active)return {ok:false,message:"VR/MRを終了してから航行してください"};
+ if(xrUI?.active&&!(boarding&&xrUI.mode==="vr"))return {ok:false,message:"VR/MRを終了してから航行してください"};
  if(law?.custody||railwaySecurity?.jailed||law?.pendingDeath||law?.gameOver)
   return {ok:false,message:"拘束・継承処理中は他天体に移動できません"};
  if(railway?.boarded||ferry?.boarded||marine?.boarded||townLife?.inside)
@@ -1982,7 +1988,7 @@ function finishCelestialVoyage(){
 }
 function travelToCelestial(id,flightDays,stayAboard=false){
  if(hangarBuggy?.surfaceDriving)return {ok:false,message:"先にバギーから降車してください"};
- if(xrUI?.active)return {ok:false,message:"VR/MRを終了してから航行してください"};
+ if(xrUI?.active&&!(boarding&&xrUI.mode==="vr"))return {ok:false,message:"VR/MRを終了してから航行してください"};
  if(law?.custody||railwaySecurity?.jailed||law?.pendingDeath||law?.gameOver)
   return {ok:false,message:"拘束・継承処理中は他天体に移動できません"};
  if(railway?.boarded||ferry?.boarded||marine?.boarded||townLife?.inside)

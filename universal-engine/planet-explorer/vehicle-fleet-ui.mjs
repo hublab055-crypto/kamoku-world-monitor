@@ -1,7 +1,8 @@
-import {SHIP_STERN} from "./ship-hangar-layout.mjs";
-import {transactFleet,VEHICLE_BAYS,workshopObstacles} from "./vehicle-fleet.mjs?v=20261219-screw-rack";
-export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log){
- const section=document.createElement("details");section.innerHTML=`<summary>新造車両・車両台帳</summary><small>床上の実部品と完成エンジンを移載。既存バギーとは別の車両を2台まで製造。</small>
+import {shipFrame,shipToSurfacePose,surfaceToShipPose,canExitRamp,approachingRamp,surfaceHeight,surfaceHullBlocked} from "./buggy-surface-drive.mjs?v=20261219-carousel-salvage";
+import {SHIP_STERN} from "./ship-hangar-layout.mjs?v=20261219-carousel-salvage";
+import {transactFleet,VEHICLE_BAYS,workshopObstacles} from "./vehicle-fleet.mjs?v=20261219-carousel-salvage";
+export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,onHatch,{container,getSurfaceContext=()=>null,onSurfaceExit=()=>false,onSurfaceReturn=()=>false}={}){
+ const section=document.createElement("details");section.innerHTML=`<summary>購入・新造車両の運転</summary><small>床上の実部品と完成エンジンを移載。既存バギーとは別の車両を小型2台・大型1台まで保有。</small>
  <details data-v-build><summary>新規製造</summary><label>車名 <input data-v-name value="自作探査車" maxlength="40"></label>
  <label>車輪数 <select data-v-count><option>2</option><option selected>4</option><option>6</option></select></label>
  <div data-v-roles></div><label>車軸Z位置 mm（前→後、カンマ区切り）<input data-v-axleZ value="-750,750"></label>
@@ -14,21 +15,94 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log){
  <label>アクセル <input data-v-throttle type="range" min="0" max="1" step=".05" value="0"></label>
  <label>ブレーキ <input data-v-brake type="range" min="0" max="1" step=".05" value="1"></label>
  <label>操舵 <input data-v-steer type="range" min="-1" max="1" step=".05" value="0"></label>
- <label><input data-v-reverse type="checkbox">後退</label><button data-v-action="stop">停止</button><button data-v-action="park">駐車・降車</button><small data-v-status></small></div>`;
+ <label><input data-v-reverse type="checkbox">後退</label><button data-v-action="stop">停止</button><button data-v-action="park">駐車・降車</button><small data-v-status></small><details data-v-arm hidden><summary>シャベル操作・ダンプ</summary>
+ <label>上部旋回 <input data-arm="slew" type="range" min="-180" max="180" value="0"></label>
+ <label>ブーム <input data-arm="boom" type="range" min="0" max="36" value="22"></label>
+ <label>アーム <input data-arm="stick" type="range" min="-95" max="-15" value="-45"></label>
+ <label>バケット <input data-arm="bucket" type="range" min="-80" max="45" value="-20"></label>
+ <label>ダンプ荷台 <input data-arm="dump" type="range" min="0" max="48" value="0"></label>
+ <button data-v-action="stow">走行姿勢に戻す</button><small>停車・エンジンONで操作。走行前に旋回・荷台を戻してください。</small></details></div>`;
+  const surfacePanel=document.createElement("div");surfacePanel.hidden=true;surfacePanel.style.cssText="position:absolute;left:8px;bottom:92px;z-index:3601;max-width:min(310px,85vw);max-height:45vh;overflow:auto;background:#10232ff2;color:#fff;border:1px solid #6595a1;border-radius:8px;padding:8px";container?.append(surfacePanel);
+ let lookYaw=0,lookPitch=0,saveElapsed=0;
+ const nearbySurface=()=>{
+  const ctx=getSurfaceContext();if(!ctx?.canDrive||!ctx.controller?.nearGround)return [];
+  return model.fleet.vehicles.filter(v=>{const p=model.fleet.surfacePosition(v,ctx);return p&&Math.hypot(ctx.controller.x-p.x,ctx.controller.z-p.z)<=3;});
+ };
  const q=k=>section.querySelector("[data-v-"+k+"]"),num=k=>q(k).value.trim()===""?NaN:Number(q(k).value),fill=(el,items)=>{const old=el.value;el.replaceChildren(new Option("選択",""),...items.map(i=>new Option(i.name+" #"+i.id.slice(-6),i.id)));if(items.some(i=>i.id===old))el.value=old;};
  for(const el of section.querySelectorAll("label"))el.style.display="block";
  for(const el of section.querySelectorAll("input[type=number]"))el.style.width="74px";
  let stamp="",roleFields={};function roles(){const n=+q("count").value,m=n===2?2:n/2,defs=[["frame","フレーム代表部品"],...Array.from({length:n},(_,i)=>["wheel"+i,"車輪 "+(i+1)]),...Array.from({length:m},(_,i)=>["axle"+i,"車軸 "+(i+1)]),["drive","伝達部品"],["seat","座席"],["steering","操舵部品"],["brake","ブレーキ"],["throttle","アクセル"]];roleFields={};q("roles").replaceChildren();for(const [k,label] of defs){const l=document.createElement("label"),s=document.createElement("select");l.style.display="block";l.append(label+" ",s);q("roles").append(l);roleFields[k]=s;}q("driven").replaceChildren(...Array.from({length:m},(_,i)=>new Option(String(i+1),String(i))));q("driven").value=String(m-1);q("axleZ").value=m===3?"-1000,0,1000":"-750,750";stamp="";}
  roles();q("count").addEventListener("change",()=>{roles();refresh();});
- function refresh(){const f=model.floor,v=model.fleet,ids=JSON.stringify([f.parts.map(p=>p.id),v.vehicles.map(p=>p.id)]);if(ids!==stamp){stamp=ids;for(const [k,el] of Object.entries(roleFields))fill(el,k.startsWith("wheel")||k.startsWith("axle")?f.parts.filter(p=>p.shape==="cylinder"&&!p.stock):f.parts);fill(q("vehicle"),v.vehicles.map(v=>({id:v.id,name:v.spec.name})));}q("build-info").textContent="床上エンジン "+(f.engine?.location==="floor"?"有":"無")+"｜空き駐車枠 "+(VEHICLE_BAYS.length-v.vehicles.length)+"｜外形判定・簡易走行モデル";const item=v.get(q("vehicle").value);q("info").textContent=item?` ${item.n}輪｜${item.spec.displacement} cc｜減速比 ${item.spec.ratio.toFixed(2)}｜駐車枠 ${item.bay+1}`:"車両を選択";}
+ function refresh(){const f=model.floor,v=model.fleet,ids=JSON.stringify([f.parts.map(p=>p.id),v.vehicles.map(p=>[p.id,!!p.surfacePose])]);if(ids!==stamp){stamp=ids;for(const [k,el] of Object.entries(roleFields))fill(el,k.startsWith("wheel")||k.startsWith("axle")?f.parts.filter(p=>p.shape==="cylinder"&&!p.stock):f.parts);fill(q("vehicle"),v.vehicles.map(v=>({id:v.id,name:v.spec.name+(v.surfacePose?"（地表）":"")})));}q("build-info").textContent="床上エンジン "+(f.engine?.location==="floor"?"有":"無")+"｜空き駐車枠 "+(VEHICLE_BAYS.length-v.vehicles.length)+"｜外形判定・簡易走行モデル";const item=v.get(q("vehicle").value);q("info").textContent=item?` ${item.n}輪｜${item.spec.displacement} cc｜減速比 ${item.spec.ratio.toFixed(2)}｜駐車枠 ${item.bay+1}${item.kind?"｜購入車":""}`:"車両を選択";}
  const stop=()=>{q("throttle").value=0;q("brake").value=1;q("steer").value=0;};
- const near=()=>{const v=getVoyage(),i=v?.interior;return !!v?.active&&!v.seated&&i?.deck==="lower"&&i.x<-.7&&i.z>-5&&i.z<SHIP_STERN-.2;};
- const clear=i=>{if(i){i.buggyMounted=false;delete i.buggyEyeY;}q("drive").hidden=true;stop();};
+ const near=()=>{const v=getVoyage(),i=v?.interior;return !!v?.active&&!v.seated&&i?.deck==="lower"&&i.z>-5&&i.z<SHIP_STERN-.2;};
+ const save=()=>ledger.save(model.snapshot());
+ function startControls(item,i){stop();if(i){i.buggyMounted=true;i.buggyLookYaw=0;i.buggyHeading=model.fleet.drive.yaw;}q("drive").hidden=false;q("arm").hidden=item?.kind!=="excavator";for(const el of section.querySelectorAll("[data-arm]"))el.value=item?.arm?.[el.dataset.arm]??0;}
+ function stopSurface(place=true){const fleet=model.fleet,ctx=getSurfaceContext(),p=fleet.drive;if(!fleet.surfaceActive||!p||!ctx)return false;
+  if(place&&Math.abs(p.speed)>.1){log("停止してから降りてください");return false;}
+  const frame=shipFrame(ctx.controller,ctx.site),side=p.spec.halfWidth+.62;
+  const spot=[1,-1].map(k=>({x:p.x+k*Math.cos(p.yaw)*side,z:p.z+k*Math.sin(p.yaw)*side})).find(q=>Number.isFinite(surfaceHeight(ctx.controller,q.x,q.z))&&!surfaceHullBlocked({...p,...q},frame));
+  if(place&&!spot){log("平坦で降車可能な場所に停止してください");return false;}
+  fleet.updateSurface(ctx);try{save();}catch{log("車両位置の保存に失敗しました");return false;}fleet.abort();clear(null);if(place)ctx.placePlayer(spot,p,0);return true;}
+ const clear=i=>{if(i){i.buggyMounted=false;delete i.buggyEyeY;delete i.buggyHeading;delete i.buggyLookYaw;}q("drive").hidden=true;stop();};
  section.addEventListener("click",e=>{e.stopPropagation();const b=e.target.closest("button[data-v-action]");if(!b||model.drive)return;const a=b.dataset.vAction,v=getVoyage(),i=v?.interior,fleet=model.fleet,id=q("vehicle").value;
- if(fleet.drive){if(a==="engine"){fleet.drive.engine=!fleet.drive.engine;if(!fleet.drive.engine)stop();}else if(a==="stop")stop();else if(a==="hatch"){if(Math.abs(fleet.drive.speed)>.1||fleet.drive.z>SHIP_STERN-.5){log("船内で停止してください");return;}const r=v.toggleHatch?.({remote:false});if(!r?.ok)log(r?.message??"ハッチに近づいてください");}else if(a==="park"){const item=fleet.get(fleet.activeId);if(!fleet.park()){log("元の駐車枠で停止してください");return;}clear(i);i.x=VEHICLE_BAYS[item.bay].x+.95;i.z=VEHICLE_BAYS[item.bay].z;}return;}
+ if(fleet.drive){if(a==="stow"){const item=fleet.get(fleet.activeId),before={...item?.arm};if(item?.kind!=="excavator"||Math.abs(fleet.drive.speed)>.05||!fleet.drive.engine){log("停車・エンジンONで操作してください");return;}
+ for(const [k,n] of Object.entries({slew:0,boom:22,stick:-45,bucket:-20,dump:0}))fleet.setArm(item.id,k,n);
+ try{ledger.save(model.snapshot());}catch{item.arm=before;log("保存失敗：操作を取り消しました");}for(const el of section.querySelectorAll("[data-arm]"))el.value=item.arm[el.dataset.arm];return;
+ }if(a==="engine"){fleet.drive.engine=!fleet.drive.engine;if(!fleet.drive.engine)stop();}else if(a==="stop")stop();else if(a==="hatch"){if(fleet.surfaceActive||Math.abs(fleet.drive.speed)>.1||fleet.drive.z>SHIP_STERN-.5){log("船内で停止してください");return;}const r=onHatch?onHatch():v.toggleHatch?.({remote:false});if(!r?.ok)log(r?.message??"ハッチに近づいてください");}else if(a==="park"){if(fleet.surfaceActive){stopSurface();return;}const item=fleet.get(fleet.activeId);if(!fleet.park()){log("元の駐車枠で停止してください");return;}clear(i);const spot=fleet.bayPose(item.bay);i.x=spot.x+.95;i.z=spot.z;}return;}
+ if(!v?.active&&a==="mount"){
+ const item=fleet.get(id),ctx=getSurfaceContext(),p=item&&fleet.surfacePosition(item,ctx);
+ if(!p||!nearbySurface().includes(item)||model.fleetError||model.surfaceActive){log("地表の所有車両へ近づいてください");return;}
+ fleet.mountAt(item,p,true);lookYaw=lookPitch=0;startControls(item,null);return;
+ }
  if(!near())return;
- if(a==="mount"){if(model.fleetError||!v.isGrounded?.()||!fleet.mount(id,i)){log("着陸中に選択車両へ近づいてください");return;}stop();i.buggyMounted=true;q("drive").hidden=false;return;}
+ if(a==="mount"){if(model.fleetError||!v.isGrounded?.()||!fleet.mount(id,i)){log("着陸中に選択車両へ近づいてください");return;}startControls(fleet.get(id),i);return;}
  const result=transactFleet(model,ledger,(fleet,floor)=>{if(a==="dismantle")fleet.dismantle(floor,id);else if(a==="build"){const n=+q("count").value,m=n===2?2:n/2,rs={frame:[roleFields.frame.value],wheels:Array.from({length:n},(_,i)=>roleFields["wheel"+i].value),axles:Array.from({length:m},(_,i)=>roleFields["axle"+i].value),...Object.fromEntries(["drive","seat","steering","brake","throttle"].map(k=>[k,roleFields[k].value]))};fleet.build(floor,rs,{name:q("name").value,axleZ:q("axleZ").value.split(",").map(s=>s.trim()===""?NaN:Number(s)/1000),engineZ:num("engineZ")/1000,driveMode:q("mode").value,driveAxle:+q("driven").value,ratio:num("ratio"),mass:num("mass")});}else throw Error("操作不正");});log(result.message);refresh();});
+ section.addEventListener("change",e=>{const el=e.target.closest("[data-arm]"),fleet=model.fleet;if(!el)return;const item=fleet.get(fleet.activeId),before={...item?.arm};
+ if(!fleet.setArm(fleet.activeId,el.dataset.arm,Number(el.value))){el.value=before[el.dataset.arm]??0;log("停車してエンジンを始動してください");return;}
+ try{ledger.save(model.snapshot());}catch(err){item.arm=before;el.value=before[el.dataset.arm];log("保存失敗：操作を取り消しました");}});
  q("vehicle").addEventListener("change",refresh);panel.append(section);refresh();
- return {update(dt){const v=getVoyage(),i=v?.interior,fleet=model.fleet;section.hidden=!!model.drive;if(section.hidden)section.open=false;q("build").hidden=!!fleet.drive;if(section.open)refresh();if(!fleet.drive)return;if(!v?.active||!i||!v.isGrounded?.()){fleet.abort();clear(i);return;}if(!panel.open||!section.open)stop();fleet.tick({throttle:+q("throttle").value,brake:+q("brake").value,steer:+q("steer").value,reverse:q("reverse").checked},dt,{hatch:v.hatchOpen,ground:getGround},workshopObstacles(model));const p=fleet.drive;i.buggyMounted=true;i.deck="lower";i.x=p.x;i.z=p.z;i.yaw=p.yaw;i.buggyEyeY=p.y+1.35;q("status").textContent=(p.engine?"ON":"OFF")+"｜"+(Math.abs(p.speed)*3.6).toFixed(1)+" km/h｜"+Math.round(p.rpm)+" rpm";}};
+ return {
+ get surfaceLook(){return {yaw:lookYaw,pitch:lookPitch};},
+ turnSurface(dx,dy){if(!model.fleet.surfaceActive)return false;lookYaw=Math.atan2(Math.sin(lookYaw+dx*.006),Math.cos(lookYaw+dx*.006));lookPitch=Math.max(-.78,Math.min(.78,lookPitch-dy*.004));return true;},
+ saveSurface(){const ctx=getSurfaceContext();if(model.fleet.surfaceActive&&model.fleet.updateSurface(ctx))save();},
+ parkSurface(){return stopSurface(false);},
+ update(dt){
+ const v=getVoyage(),i=v?.interior,fleet=model.fleet,outside=!v?.active,nearby=outside?nearbySurface():[],showOutside=outside&&!model.surfaceActive&&(fleet.surfaceActive||nearby.length>0);
+ surfacePanel.hidden=!showOutside;
+ if(showOutside&&section.parentNode!==surfacePanel){surfacePanel.append(section);section.open=true;if(!fleet.drive&&nearby[0])q("vehicle").value=nearby[0].id;}
+ else if(!outside&&section.parentNode!==panel){panel.append(section);section.open=!!fleet.drive;if(fleet.drive)panel.open=true;}
+ section.hidden=!!model.drive||outside&&!showOutside;if(section.hidden)section.open=false;
+ q("build").hidden=!!fleet.drive||outside;section.querySelector('[data-v-action="dismantle"]').hidden=outside;
+ section.querySelector('[data-v-action="hatch"]').hidden=outside;
+ section.querySelector('[data-v-action="park"]').textContent=outside?"停止・降車":"駐車・降車";
+ if(section.open)refresh();if(!fleet.drive)return;
+ if(!fleet.surfaceActive&&(!v?.active||!i||!v.isGrounded?.())){fleet.abort();clear(i);return;}
+ if((!outside&&!panel.open)||!section.open||document.hidden)stop();
+ const item=fleet.get(fleet.activeId),unsafe=item?.kind==="excavator"&&(Math.abs(item.arm.slew)>5||item.arm.dump>2||Math.abs(item.arm.boom-22)>6||Math.abs(item.arm.stick+45)>10||Math.abs(item.arm.bucket+20)>12);
+ const input={throttle:unsafe?0:+q("throttle").value,brake:unsafe?1:+q("brake").value,steer:+q("steer").value,reverse:q("reverse").checked};
+ const ctx=getSurfaceContext(),frame=ctx&&shipFrame(ctx.controller,ctx.site),ground=ctx&&( (x,z)=>surfaceHeight(ctx.controller,x,z) );
+ if(fleet.surfaceActive){
+  if(!ctx||!ctx.canDrive||item.surfacePose?.bodyId!==ctx.bodyId){stopSurface(false);return;}
+  const old=fleet.drive;let remaining=Math.min(.16,Math.max(0,dt));while(remaining>1e-6){const step=Math.min(.025,remaining);
+   fleet.tick(input,step,{surface:true,ground,blocked:(a,b)=>surfaceHullBlocked(b,frame)||ctx.blocked?.(a,b)});remaining-=step;}
+  const p=fleet.drive;fleet.updateSurface(ctx);
+  if(frame&&ctx.site?.hatchOpen&&approachingRamp(p,old,frame,true)){
+   const local=surfaceToShipPose(p,frame,getGround);if(local){const oldPose=item.surfacePose;item.surfacePose=null;fleet.surfaceActive=false;fleet.drive=local;
+    if(onSurfaceReturn(local,lookYaw,lookPitch)){const interior=getVoyage()?.interior;if(interior)interior.buggyQuickDrive=false;try{save();}catch{log("車両位置の保存に失敗しました");}return;}
+    item.surfacePose=oldPose;fleet.surfaceActive=true;fleet.drive=p;
+   }
+  }
+  ctx.placePlayer(p,p,lookYaw);saveElapsed+=dt;if(saveElapsed>=5){saveElapsed=0;try{save();}catch{log("車両位置の保存に失敗しました");}}
+ }else{
+  fleet.tick(input,dt,{hatch:v.hatchOpen,ground:getGround},workshopObstacles(model));
+  const p=fleet.drive;
+  if(canExitRamp(p)&&frame){const world=shipToSurfacePose(p,frame,ground);if(world){fleet.drive=world;fleet.surfaceActive=true;fleet.updateSurface(ctx);lookYaw=-(i.buggyLookYaw??0);lookPitch=i.pitch??0;
+   if(onSurfaceExit(world,lookYaw,lookPitch)){try{save();}catch{log("車両位置の保存に失敗しました");}return;}
+   item.surfacePose=null;fleet.surfaceActive=false;fleet.drive=p;
+  }}
+  i.buggyMounted=true;i.buggyQuickDrive=false;i.deck="lower";i.x=p.x;i.z=p.z;i.buggyHeading=p.yaw;i.yaw=p.yaw+(i.buggyLookYaw??0);i.buggyEyeY=p.y+(item?.kind==="excavator"?1.85:1.35);
+ }
+ const p=fleet.drive;q("status").textContent=(p.engine?"ON":"OFF")+"｜"+(Math.abs(p.speed)*3.6).toFixed(1)+" km/h｜"+Math.round(p.rpm)+" rpm"+(unsafe?"｜作業装置を初期位置へ":"");
+ }};
 }

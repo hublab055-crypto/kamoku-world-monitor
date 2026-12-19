@@ -1,4 +1,4 @@
-import {UPPER_Y,deckHeight} from "./ship-hangar-layout.mjs";
+import {UPPER_Y,deckHeight} from "./ship-hangar-layout.mjs?v=20261219-carousel-salvage";
 import {installSocialUI} from "./xr-social-ui.mjs";
 import {sampleSocialPose} from "./xr-social.mjs";
 import {xrAnchor,xrStage,xrMul,xrTranslate,xrTableHit,xrPlacementFromHit,xrPlanetHit,xrPointerYaw,xrHeading} from "./xr-spatial.mjs?v=0.9r-vr-controls";
