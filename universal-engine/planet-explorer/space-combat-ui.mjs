@@ -1,8 +1,9 @@
+import {CARRIER_ID,carrierDockingLabel,requestCarrierDocking,toggleCarrierAssist,cancelCarrierDocking,departCarrier} from "./carrier-docking.mjs";
 import {pickShipContact} from "./ship-view-gestures.mjs?v=20261109-cabin-tap";
 import {installShipService} from "./ship-service-ui.mjs?v=20261108-ciws-captain";
 import {installTurretEditor} from "./ship-turret-editor.mjs?v=20261108-vtol";
 import {normalizeTurrets} from "./ship-turrets.mjs?v=20261218-roof-turrets";
-import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261218-roof-turrets";
+import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261219-carrier-dock";
 import {xrCockpitControlHit} from "./ship-control-hit.mjs?v=20261109-pilot-access";
 import {xrHologramControlHit} from "./ship-hologram-vr.mjs?v=20261118-clear-view";
 import {installCockpitDashboard} from "./ship-cockpit-dashboard-ui.mjs?v=20261107";
@@ -131,6 +132,16 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
   return target?{ok:true,message:target.name+"との通信チャンネルを開きました"}:
    {ok:false,message:"HUDで通信相手を選んでください"};
  });
+ function requestDocking(m){
+  const v=getVoyage(),c=m?.nonHostiles.find(c=>c.id===CARRIER_ID);
+  const result=requestCarrierDocking(v,c);
+  if(result.ok)m.emitRadio(result.message,CARRIER_ID,"docking");
+  return result;
+ }
+ const requestDock=radioButton("🛬 空母に着艦申請",requestDocking);
+ const assistDock=radioButton("進入支援 OFF",()=>toggleCarrierAssist(getVoyage()));
+ const cancelDock=radioButton("着艦中止",()=>cancelCarrierDocking(getVoyage()));
+ const launchDock=radioButton("🚀 発艦",()=>departCarrier(getVoyage()));
  const trade=document.createElement("div");
  const goods=document.createElement("select");
  goods.setAttribute("aria-label","交易品");
@@ -170,28 +181,38 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
  radioToggle.addEventListener("click",toggleRadio);
  function refreshRadio(){
   const m=getCombat(),v=getVoyage();
-  const show=Boolean(v?.active&&!isVR()&&v.powerOn!==false&&v.radioEnabled!==false);
+  const show=Boolean(v?.active&&!isVR()&&(v.carrierDocking||v.powerOn!==false&&v.radioEnabled!==false));
   if(!show){radioExpanded=false;radioToggle.setAttribute("aria-expanded","false");}
-  radio.hidden=!show||!m?.radioEvents.length&&!radioExpanded;
+  radio.hidden=!show||!m?.radioEvents.length&&!radioExpanded&&!v?.carrierDocking;
   if(!show)return;
   const last=m?.radioEvents.at(-1);
   const target=m?.allContacts.find(contact=>contact.id===v.navigationTarget?.id);
   const trading=target&&["friendly","neutral"].includes(target.faction)&&combatEligible(v)&&shipContactDistance(target,v)<=500;
-  trade.hidden=!trading;
-  channel.disabled=!target;
-  radioLine.textContent=radioFeedback||(radioExpanded&&target?
+  trade.hidden=!trading||Boolean(v.carrierDocking);
+  channel.hidden=Boolean(v.carrierDocking);channel.disabled=!target;
+  const docking=v.carrierDocking;
+  requestDock.hidden=Boolean(docking);
+  requestDock.disabled=!v.seated||!v.canTranslate||v.inWarp||!m||v.radioEnabled===false;
+  assistDock.hidden=!docking||!["countdown","approach"].includes(docking.stage);
+  assistDock.textContent="進入支援 "+(docking?.assist?"OFF":"ON");
+  cancelDock.hidden=!docking||docking.stage==="docked"||docking.stage.startsWith("depart");
+  launchDock.hidden=docking?.stage!=="docked";launchDock.disabled=!v.seated;
+  radioLine.textContent=carrierDockingLabel(v)||radioFeedback||(radioExpanded&&target?
    target.name+" ／ "+Math.round(shipContactDistance(target,v))+" m"+(["friendly","neutral"].includes(target.faction)?" ／ 交易圏500m":""):
    last?.message||"📻 HUDから通信相手を選択");
-  radioOptions.hidden=!radioExpanded;
+  radioOptions.hidden=!radioExpanded&&!docking;
+  closeRadio.hidden=Boolean(docking);
+  demand.hidden=cease.hidden=surrender.hidden=Boolean(docking);
   surrender.textContent=m?.playerSurrendered?"⚔️ 降伏を撤回":"🏳️ 降伏する";
   const pending=Boolean(m?.targets.some(t=>t.offeredSurrender&&!t.surrendered&&t.hp>0));
-  accept.hidden=reject.hidden=!pending;
+  accept.hidden=reject.hidden=!pending||Boolean(docking);
   demand.disabled=cease.disabled=!combatEligible(v);
  }
  function active(){return combatEligible(getVoyage());}
  function getCombat(v=getVoyage()){
   if(!v?.active){previousVoyage=null;combat=null;return null;}
   if(v!==previousVoyage){previousVoyage=v;combat=new SpaceCombat(v.shipSystems);
+   if(v.carrierDocking){const c=combat.nonHostiles.find(c=>c.id===CARRIER_ID);if(c)c.position=[...v.carrierDocking.carrier];}
    let saved=null;try{saved=JSON.parse(localStorage.getItem("ue:ship-turrets:v1")||"null");}catch(_){}
    combat.turrets=normalizeTurrets(v.turrets||saved);combat.autoFire=Boolean(v.autoFire);if(typeof v.autoLockOn==="boolean")combat.fireControl=v.autoLockOn;
    if(v.turrets)v.turrets=normalizeTurrets(combat.turrets);
@@ -245,6 +266,8 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
     result={ok:true,message:"VOL："+hit.value+"%"};
    }
   }else if(id==="primary"){
+   if(v.carrierDocking){result=v.carrierDocking.stage==="docked"?departCarrier(v):cancelCarrierDocking(v);if(result?.message)notify(result.message);return true;}
+   if(v.navigationTarget?.id===CARRIER_ID){result=requestDocking(model);if(result?.message)notify(result.message);return true;}
    if(["docked","landed","preflight"].includes(v.status))result=onLaunch();
    else if(v.status==="origin-orbit")result=v.destinationId?onTransfer():
     {ok:false,message:"目的地を選択してから航行を開始してください"};
@@ -292,7 +315,14 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
   return true;
  }
  function handleDashboardAction(id){
-  if(id==="radio"){toggleRadio();return true;}
+  if(id==="radio"){
+   const v=getVoyage();
+   if(isVR()&&v?.seated&&(v.navigationTarget?.id===CARRIER_ID||v.carrierDocking)){
+    const result=v.carrierDocking?(v.carrierDocking.stage==="docked"?departCarrier(v):cancelCarrierDocking(v)):requestDocking(getCombat());
+    if(result?.message)notify(result.message);return Boolean(result?.ok);
+   }
+   toggleRadio();return true;
+  }
   if(id==="flare"){const r=getCombat()?.deployFlares(getVoyage());if(r)notify(r.message);return Boolean(r?.ok);}
   if(id==="ciws"){const m=getCombat();if(m)m.ciwsEnabled=!m.ciwsEnabled;return Boolean(m);}
   if(id==="scan")return scan();
@@ -332,6 +362,7 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
   radioFeedback="";
   const contact=id==="planet"?{id:"planet",name:"目的惑星",position:[0,0,12000]}:model.allContacts.find(c=>c.id===id);
   if(!contact)return;
+  if(v.carrierDocking){notify("着艦手続き中は航行目標を変更できません");return;}
   const navigationSelected=v.selectNavigationTarget?.(contact);
   if(contact.faction==="resource"){
    if(!combatEligible(v)){notify("🪑 採掘ロックは操縦席から宇宙航行中に使用してください");return;}
@@ -343,7 +374,7 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
    const locked=model.lockContact(id,v);
    notify(locked?"🎯 攻撃ロック："+contact.name:"🎯 航行目標："+contact.name+"／攻撃ロック射程外（1.5km）");return;
   }
-  if(navigationSelected)notify("🎯 航行目標："+contact.name+"／自動操縦ONで追航します");
+  if(navigationSelected)notify(id===CARRIER_ID?"連邦空母：通信から着艦申請できます":"🎯 航行目標："+contact.name+"／自動操縦ONで追航します");
  }
  let gamepadTriggerHeld=false,resourceGazeId=null,resourceGazeSeconds=0;
  // The main WebGL canvas is the hit region for pointer lock; in VR gaze owns it.
@@ -390,7 +421,7 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
   // Hostile dwell locking remains owned by SpaceCombat.syncVisibility.
   if(vr&&engage&&model){
    const candidate=projections.filter(p=>p.onScreen&&
-    model.nonHostiles.some(c=>c.id===p.id&&c.faction==="resource")).map(p=>({
+    model.nonHostiles.some(c=>c.id===p.id&&(c.faction==="resource"||c.id===CARRIER_ID))).map(p=>({
       ...p,delta:Math.hypot(p.u-.5,p.v-.5)
     })).filter(p=>p.delta<.065).sort((a,b)=>a.delta-b.delta)[0];
    if(candidate?.id!==resourceGazeId){resourceGazeId=candidate?.id||null;resourceGazeSeconds=0;}

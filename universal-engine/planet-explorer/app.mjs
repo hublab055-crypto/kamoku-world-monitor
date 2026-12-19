@@ -22,22 +22,22 @@ import {SolarSystem,BODIES,STAR_SYSTEMS,bodyById,createCelestialPlanet,applyCele
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
-import {ShipJourney} from "./ship-journey.mjs?v=20261219-screw-rack";
+import {ShipJourney} from "./ship-journey.mjs?v=20261219-carrier-dock";
 import {SHIP_CREW} from "./ship-interior.mjs?v=20261219-carousel-salvage";
 import {SurfaceStarship} from "./surface-starship.mjs?v=20261217-long-hangar";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=2";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261112-warp";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
 import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261219-carousel-salvage";
-import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261219-screw-rack";
-import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261218-roof-turrets";
+import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261219-carrier-dock";
+import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261219-carrier-dock";
 import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20261217-long-hangar";
 import {installCelestialSkyViewport} from "./celestial-sky-viewport.mjs?v=20261112-warp";
 import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261219-carousel-salvage";
+import {ExplorerRenderer} from "./render.mjs?v=20261219-carrier-dock";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -838,9 +838,14 @@ function doFrame(t,source="window",xrFrameInput=null){
    }
    const previousOffset=voyage.planetOffset;
    const wasWarping=voyage.inWarp;
-   const before=voyage.status,advanced=voyage.tick(shipWorldDt,voyageUI?.translationInput());
-   if(previousOffset&&!wasWarping&&!["entry","atmosphere","vtol","touchdown","landed"].includes(before))voyage.capturePlanetApproach(previousOffset);
-   if(voyage?.kind==="surface-to-surface"&&voyage.canDirectEntry){
+   const before=voyage.status,dockBefore=voyage.carrierDocking?.stage,advanced=voyage.tick(shipWorldDt,voyageUI?.translationInput());
+   if(dockBefore!==voyage.carrierDocking?.stage){
+    const stage=voyage.carrierDocking?.stage;
+    if(stage)log("連邦空母管制："+voyage.phase);
+    else if(dockBefore==="depart-exit")log("連邦空母管制：発艦完了。手動航行へ復帰しました");
+   }
+   if(!dockBefore&&!voyage.carrierDocking&&previousOffset&&!wasWarping&&!["entry","atmosphere","vtol","touchdown","landed"].includes(before))voyage.capturePlanetApproach(previousOffset);
+   if(!dockBefore&&voyage?.kind==="surface-to-surface"&&voyage.canDirectEntry){
     const entry=finishCelestialVoyage();if(entry?.message)log(entry.message);
    }
    if(voyage?.status==="atmosphere"&&shipArrivalPreview&&voyage.landingSite){

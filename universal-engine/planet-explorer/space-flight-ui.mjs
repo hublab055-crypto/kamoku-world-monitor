@@ -1,5 +1,6 @@
 import {CREW_GESTURES} from "./ship-crew-greetings.mjs?v=20261117-crew-life";
 import {shipEncounterPosition} from "./space-combat.mjs?v=20261112-warp";
+import {departCarrier,cancelCarrierDocking} from "./carrier-docking.mjs";
 import {pickShipContact,installShipViewGestures} from "./ship-view-gestures.mjs?v=20261219-screw-rack";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {installShipInterior3D} from "./ship-interior-3d.mjs?v=20261219-carousel-salvage";
@@ -575,7 +576,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
  }
  $("flight-save").addEventListener("click",()=>run(onSave));
  $("flight-cancel").addEventListener("click",()=>run(onCancel));
- main.addEventListener("click",()=>{const v=get();if(!v)return;run(["preflight","docked","landed"].includes(v.status)?onLaunch:v.status==="origin-orbit"?onTransfer:onLand);});
+ main.addEventListener("click",()=>{const v=get();if(!v)return;if(v.carrierDocking){run(()=>v.carrierDocking.stage==="docked"?departCarrier(v):cancelCarrierDocking(v));return;}run(["preflight","docked","landed"].includes(v.status)?onLaunch:v.status==="origin-orbit"?onTransfer:onLand);});
  function render(dt=0){
   const v=get();
   if(activeVoyage!==v){
@@ -647,6 +648,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
    v.status==="touchdown"?"🛬 接地確認":v.status==="landed"?"✅ 着陸完了":"🛰️ 航行中";
   main.disabled=v.kind==="surface-to-surface"?
    !(v.seated&&(groundReady||v.status==="atmosphere"||v.readyToLand||v.status==="origin-orbit"&&v.destinationId)):!(groundReady?(v.seated!==false&&v.hatchOpen!==true):v.readyToLand);
+  if(v.carrierDocking){main.textContent=v.carrierDocking.stage==="docked"?"🚀 発艦":v.carrierDocking.stage.startsWith("depart")?"発艦中":"着艦中止";main.disabled=!v.seated||v.carrierDocking.stage.startsWith("depart");}
   if(v.seated===false){
    $("flight-left").disabled=true;$("flight-right").disabled=true;
   }else{
