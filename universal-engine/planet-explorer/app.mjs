@@ -7,9 +7,9 @@ import {pedestrianRampEntry,pedestrianRampExit,walkingShipYaw} from "./pedestria
 import {blockedByStoneWall} from "./construction-system.mjs";
 import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261219-carousel-salvage";
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs";
-import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261219-carrier-port";
-import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261219-uc-market";
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261219-conquest";
+import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261219-engine-service";
+import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261219-engine-service";
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261219-engine-service";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261122-v05-natural";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
@@ -27,8 +27,8 @@ import {SolarSystem,BODIES,STAR_SYSTEMS,bodyById,createCelestialPlanet,applyCele
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
-import {ShipJourney} from "./ship-journey.mjs?v=20261219-carrier-port";
-import {SHIP_CREW} from "./ship-interior.mjs?v=20261219-carousel-salvage";
+import {ShipJourney} from "./ship-journey.mjs?v=20261219-engine-service";
+import {SHIP_CREW} from "./ship-interior.mjs?v=20261219-engine-service";
 import {SurfaceStarship} from "./surface-starship.mjs?v=20261217-long-hangar";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=2";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261112-warp";

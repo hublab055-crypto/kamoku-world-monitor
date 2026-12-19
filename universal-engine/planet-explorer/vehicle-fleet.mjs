@@ -2,11 +2,11 @@ import {CAROUSEL_SLOTS,OVERSIZE_BERTH,HangarCarousel} from "./hangar-carousel.mj
 import {restoreSurfacePose,surfacePoseSnapshot,surfaceHeight} from "./buggy-surface-drive.mjs?v=20261219-carousel-salvage";
 import {geoLocal} from "./geo.mjs";
 import {PURCHASED_TYPES,purchasedSpec,purchasedVehicleVisual,restoreArm} from "./purchased-vehicle.mjs";
-import {FloorFabrication,engineVisual} from "./floor-fabrication.mjs";
+import {FloorFabrication,engineVisual} from "./floor-fabrication.mjs?v=20261219-engine-service";
 import {newWorkpieceId} from "./workshop-parts.mjs?v=20261206-identity";
-import {stepDrive,footprint,drivingSurface,vehiclePoint} from "./buggy-drive.mjs?v=20261219-uc-market";
+import {stepDrive,footprint,drivingSurface,vehiclePoint} from "./buggy-drive.mjs?v=20261219-engine-service";
 import {driveSpec} from "./buggy-spec.mjs";
-import {PARKING,SERVICE_BAY} from "./ship-hangar-layout.mjs?v=20261219-carousel-salvage";
+import {PARKING,SERVICE_BAY} from "./ship-hangar-layout.mjs?v=20261219-engine-service";
 export const VEHICLE_BAYS=Object.freeze([CAROUSEL_SLOTS[1],CAROUSEL_SLOTS[2],OVERSIZE_BERTH]);
 export const compatibleBay=(kind,index)=>kind==="excavator"?index===2:index<2;
 const copy=v=>JSON.parse(JSON.stringify(v)),fail=m=>{throw Error(m);},finite=Number.isFinite;
