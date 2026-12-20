@@ -7,7 +7,7 @@ import {installUCMarket} from "./uc-market-ui.mjs?v=20261219-conquest";
 import {restoreSurfacePose,parkedSurfacePose,surfacePoseSnapshot,surfaceHeight,stepSurfaceDrive,shipFrame,shipToSurfacePose,surfaceToShipPose,canExitRamp,approachingRamp,surfaceHullBlocked} from "./buggy-surface-drive.mjs?v=20261219-carousel-salvage";
 import {restoredFasteners,restoredFastenerTypes,FASTENER_TYPES,rackPose,partsRackVisuals,removalPose,boltRemovalPose,fastenerMeshes,pickMaintenanceTarget,craneDragPoint,snapCraneTarget} from "./buggy-maintenance-gestures.mjs?v=20261219-screw-rack";
 import {installFactoryUI} from "./factory-ui.mjs?v=20261220-factory";
-import {HangarHandling,installHandling,craneHeadPosition} from "./hangar-handling.mjs?v=20261220-gantry-pose";
+import {HangarHandling,installHandling,craneHeadPosition} from "./hangar-handling.mjs?v=20261220-targets";
 import {VehicleFleet,collides,vehicleVisual} from "./vehicle-fleet.mjs?v=20261219-engine-service";
 import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=20261219-engine-service";
 import {FloorFabrication,engineVisual,frameVisual} from "./floor-fabrication.mjs?v=20261219-engine-service";
@@ -388,7 +388,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  const marketUI=installUCMarket({container,getVoyage,model,ledger,log});
  const carouselUI=installCarouselUI({container,getVoyage,model,ledger,getBodyId:()=>getSurfaceContext()?.bodyId,log});
  let factoryUI=null;
- const floorUI=installFloorFabrication(panel,model,ledger,()=>enabled()&&!model.removalMotion,log),fleetUI=installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,onHatch,{container,getSurfaceContext,onSurfaceExit,onSurfaceReturn}),handlingUI=installHandling(panel,model,ledger,()=>enabled()&&!model.removalMotion&&!factoryUI?.running,log);
+ const floorUI=installFloorFabrication(panel,model,ledger,()=>enabled()&&!model.removalMotion,log),fleetUI=installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,onHatch,{container,getSurfaceContext,onSurfaceExit,onSurfaceReturn}),handlingUI=installHandling(panel,model,ledger,()=>enabled()&&!model.removalMotion&&!factoryUI?.running,log,container);
  factoryUI=installFactoryUI({panel,container,model,ledger,enabled,log});
  panel.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!enabled()||model.removalMotion)return;const v=getVoyage(),i=v.interior;
  if(b.hasAttribute("data-mount")){mountQuick();return;}
@@ -422,7 +422,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  parkSurface(){if(model.fleet.surfaceActive){fleetUI.parkSurface();return;}if(!model.surfaceActive)return;try{this.saveSurface();}catch{log("車両位置の保存に失敗しました");}model.surfaceActive=false;model.drive=null;halt();},
  // Called by the ship renderer. No camera switch or pointer capture is needed for maintenance.
  updateSpatial(project){
-  engineUI.updateSpatial(project);refreshWallHatch(project);targets=[];craneTargets=[];craneProject=project;if(!project){serviceInView=true;if(!model.handling.transit)model.handling.preview=null;return;}
+  handlingUI.updateSpatial(project);engineUI.updateSpatial(project);refreshWallHatch(project);targets=[];craneTargets=[];craneProject=project;if(!project){serviceInView=true;if(!model.handling.transit)model.handling.preview=null;return;}
   const p=model.parkedLocation,points=[[p.x,.75,p.z],[p.x,.25,p.z-.8],[p.x,.25,p.z+.8]];
   const buggyParts=model.buggyVisuals().filter(q=>model.parts[q.id]&&!(q.id==="engine"&&model.engineService.loaded));
   if(model.position==="service")for(const part of buggyParts)if(part.detached)points.push([part.x,part.y+part.h*.5,part.z]);
