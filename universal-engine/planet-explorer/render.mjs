@@ -1675,10 +1675,10 @@ export class ExplorerRenderer{
  // Driver is rendered only in the desktop/mobile third-person view.
  drawBuggyDriver(vp,driver,light,dt,cx=0,cz=0){
   const p=driver.pose,pitch=p.pitch??0;
-  const seatZ=driver.kind==="sample"?.35:driver.kind==="motorcycle"?.26:-.19;
-  const seatTop=driver.kind==="sample"?1.01+((p.spec?.wheelRadius??.32)-.32):driver.kind==="motorcycle"?.885:.795;
+  const seatZ=driver.kind==="sample"?.35:driver.kind==="motorcycle"?.26:driver.kind==="excavator"?-.86:-.19;
+  const seatTop=driver.kind==="sample"?1.01+((p.spec?.wheelRadius??.32)-.32):driver.kind==="motorcycle"?.885:driver.kind==="excavator"?1.14:.795;
   const root=multiply4(translate(p.x-cx,p.y,p.z-cz),multiply4(rotateY(-p.yaw),multiply4(rotX(pitch),rotZ(-(p.bank??0)))));
-  const seat=multiply4(root,multiply4(translate(0,0,seatZ),rotateY(Math.PI)));
+  const seat=multiply4(root,multiply4(translate(driver.kind==="excavator"?.38:0,0,seatZ),rotateY(Math.PI)));
   if(this.drawAvatarV10("player",vp,seat,light,dt,{motion:"Seated",shipSeatTop:seatTop}))return;
   // Use the already-supported seated stand-in while the authored model loads.
   if(!this.shipCrewFallbacks.has("buggy-driver"))this.shipCrewFallbacks.set("buggy-driver",new Mesh(this.gl,triangleSoupToIndexed(createShipCrewStandIn({id:"player"},true))));

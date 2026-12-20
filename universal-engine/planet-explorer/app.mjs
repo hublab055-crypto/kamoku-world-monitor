@@ -9,7 +9,7 @@ import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261220-free-bike";
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs";
 import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261219-engine-service";
 import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261220-free-bike";
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261220-free-bike";
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261220-ride";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261122-v05-natural";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
@@ -42,7 +42,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261220-free-bike";
+import {ExplorerRenderer} from "./render.mjs?v=20261220-ride";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -3402,7 +3402,7 @@ function buggyExitToPlanet(p,look){
  placeBuggyPlayer(p,p,look);squad.repositionAfterLanding();
  voyage=null;renderer.shipVoyage=null;renderer.patchKey=null;
  running=true;simWorld.clock.paused=false;voyageUI?.close();surfaceShipUI?.update(true);
- log("🌍 バギーで地表へ。陸地をそのまま探索できます");return true;
+ log("🌍 ビークルで地表へ。陸地をそのまま探索できます");return true;
 }
 function buggyReturnToHangar(p,look,pitch){
  if(voyage?.active||!surfaceShip?.present(solarSystem.currentId)||!surfaceShip.hatchOpen)return false;
@@ -3411,7 +3411,7 @@ function buggyReturnToHangar(p,look,pitch){
   interior:{schemaVersion:1,deck:"lower",x:p.x,z:EXIT_RAMP.end-.1,yaw:p.yaw,mode:"interior"}});
  const i=voyage.interior;i.x=p.x;i.z=p.z;i.buggyMounted=true;i.buggyQuickDrive=true;i.buggyHeading=p.yaw;i.buggyLookYaw=-look;i.buggyEyeY=p.y+(p.spec?.eyeHeight??1.35);i.pitch=pitch;
  running=false;simWorld.clock.paused=true;renderer.shipVoyage=voyage;surfaceShipUI?.hide();voyageUI?.show();shipInteractionUI?.update(true);
- log("🚙 バギーで格納庫へ戻りました");return true;
+ log("🚙 ビークルで格納庫へ戻りました");return true;
 }
 hangarBuggy=installHangarBuggy({getSurfaceContext:buggySurfaceContext,onSurfaceExit:buggyExitToPlanet,onSurfaceReturn:buggyReturnToHangar,onHatch:shipToggleHatch,getSteer:()=>voyageUI?.buggySteering?.()??0,resetSteer:()=>voyageUI?.resetBuggySteering?.(),ledger:shipModeling.buggyLedger,getVoyage:()=>voyage,container:document.querySelector(".canvas-wrap"),log,getGround:(x,z)=>{
  if(!terrain||!surfaceShip?.present(solarSystem?.currentId))return null;
