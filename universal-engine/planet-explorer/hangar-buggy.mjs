@@ -2,21 +2,21 @@ import {EngineService,ENGINE_STAND,engineServiceBenchVisuals} from "./engine-ser
 import {installEngineServiceUI} from "./engine-service-ui.mjs";
 import {autoEntryReady,entryReady,beginParking,advanceParking} from "./hangar-parking.mjs?v=20261220-fleet-service";
 import {installCarouselUI} from "./hangar-carousel-ui.mjs?v=20261220-fleet-service";
-import {HangarCarousel,CAROUSEL,carouselClear,inCarousel} from "./hangar-carousel.mjs?v=20261220-central-six";
-import {hangarShutterPlacement} from "./ship-hangar-layout.mjs?v=20261220-central-six";
+import {HangarCarousel,CAROUSEL,carouselClear,inCarousel} from "./hangar-carousel.mjs?v=20261220-deck-ops";
+import {hangarShutterPlacement} from "./ship-hangar-layout.mjs?v=20261220-deck-ops";
 import {installUCMarket} from "./uc-market-ui.mjs?v=20261220-central-six";
 import {restoreSurfacePose,parkedSurfacePose,surfacePoseSnapshot,surfaceHeight,stepSurfaceDrive,shipFrame,shipToSurfacePose,surfaceToShipPose,canExitRamp,approachingRamp,surfaceHullBlocked} from "./buggy-surface-drive.mjs?v=20261220-free-bike";
 import {restoredFasteners,restoredFastenerTypes,FASTENER_TYPES,rackPose,partsRackVisuals,removalPose,boltRemovalPose,fastenerMeshes,pickMaintenanceTarget,craneDragPoint,snapCraneTarget} from "./buggy-maintenance-gestures.mjs?v=20261219-screw-rack";
 import {installFactoryUI} from "./factory-ui.mjs?v=20261220-factory";
 import {HangarHandling,installHandling,craneHeadPosition} from "./hangar-handling.mjs?v=20261220-targets";
-import {VehicleFleet,collides,vehicleVisual,ensureMiningVehicle,ensureMotorcycle} from "./vehicle-fleet.mjs?v=20261220-fleet-service";
-import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=20261220-fleet-service";
+import {VehicleFleet,collides,vehicleVisual,ensureMiningVehicle,ensureMotorcycle} from "./vehicle-fleet.mjs?v=20261220-deck-ops";
+import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=20261220-deck-ops";
 import {FloorFabrication,engineVisual,frameVisual} from "./floor-fabrication.mjs?v=20261219-engine-service";
 import {installFloorFabrication} from "./floor-fabrication-ui.mjs?v=20261219-engine-service";
 import {platePreview,exchangeBuggyPlate,DRIVE_PART_SLOTS,drivePartPreview,exchangeBuggyDrivePart} from "./buggy-workpiece.mjs?v=20261219-ramp-service";
 import {restoreBuggySpec,validateBuggySpec,changedSlots,driveSpec,SPEC_LIMITS,SPEED_UPGRADE_PRESET} from "./buggy-spec.mjs?v=20261220-free-bike";
-import {drivePose,stepDrive,drivingSurface,footprint,vehiclePoint,DRIVE} from "./buggy-drive.mjs?v=20261220-central-six";
-import {SERVICE_BAY,PARKING,SHIP_STERN,BUGGY_TURNTABLE,HATCH_SWITCH,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261220-central-six";
+import {drivePose,stepDrive,drivingSurface,footprint,vehiclePoint,DRIVE} from "./buggy-drive.mjs?v=20261220-deck-ops";
+import {SERVICE_BAY,PARKING,SHIP_STERN,BUGGY_TURNTABLE,HATCH_SWITCH,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261220-deck-ops";
 const part=(id,name,shape,x,y,z,w,h,d,boltCount,color,axis="y")=>({id,name,shape,x,y,z,w,h,d,boltCount,color,axis});
 const steel=[.46,.52,.56],black=[.09,.12,.14],orange=[.87,.46,.13];
 export const BUGGY_PARTS=Object.freeze([
@@ -599,7 +599,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  const braking=safetyBrake||pedals.brake||document.hidden||pedals.accel&&pedals.back;
  const backing=pedals.back&&!pedals.accel;
  const changingDirection=(backing&&model.drive.speed>.1)||(pedals.accel&&model.drive.speed<-.1);
- model.tick({throttle:(pedals.accel||pedals.back)&&!braking&&!changingDirection?1:0,brake:braking||changingDirection?1:0,steer:getSteer(),reverse:backing},dt,{hatch:v.hatchOpen,ground:getGround});
+ model.tick({throttle:(pedals.accel||pedals.back)&&!braking&&!changingDirection?1:0,brake:braking||changingDirection?1:0,steer:getSteer(),reverse:backing},dt,{hatch:v.hatchOpen,innerHatch:v.airlock?.inner!==false,ground:getGround});
  if(canExitRamp(model.drive)&&-Math.cos(model.drive.yaw)*model.drive.speed>0){
   const ctx=getSurfaceContext(),frame=ctx&&shipFrame(ctx.controller,ctx.site);
   const p=frame&&shipToSurfacePose(model.drive,frame,(x,z)=>surfaceHeight(ctx.controller,x,z));

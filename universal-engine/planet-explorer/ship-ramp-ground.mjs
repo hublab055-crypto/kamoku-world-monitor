@@ -1,6 +1,6 @@
 import {geoOffset,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
 import {shipLocalToWorld} from "./shipboard.mjs?v=0.8n-crew-walking";
-import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261219-carousel-salvage";
+import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261220-deck-ops";
 // Use the same tangent mapping as the terrain renderer, including high latitudes.
 export function shipGroundHeight(terrain,site,x,z){
  if(!terrain?.planet||!site||![site.lat,site.lon,x,z].every(Number.isFinite))return null;

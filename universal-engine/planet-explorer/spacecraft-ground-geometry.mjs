@@ -1,4 +1,4 @@
-import {SHIP_STERN,EXIT_RAMP,SHIP_ROOF_Y,HATCH_HEIGHT} from "./ship-hangar-layout.mjs?v=20261219-carousel-salvage";
+import {SHIP_STERN,EXIT_RAMP,SHIP_ROOF_Y,HATCH_HEIGHT} from "./ship-hangar-layout.mjs?v=20261220-deck-ops";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs";
 /** Procedural reusable exterior mesh; forward is local -Z and rear hatch follows SHIP_STERN. */
 const unit=v=>{const l=Math.hypot(...v)||1;return v.map(n=>n/l);};
@@ -44,9 +44,9 @@ export function spacecraftGroundGeometry(open=false,gearDown=true,rampEndY=-2){
  const g=builder(),hull=[.44,.56,.63],dark=[.075,.12,.17],frame=[.20,.32,.42],
   light=[.21,.86,.90],yellow=[.98,.72,.23],glass=[.07,.29,.46],ramp=[.27,.35,.42];
  // Flight deck, tapered nose and broad engine block
- box(g,0,2.0,4,SHIP_HALF_WIDTH+.12,.18,15.7,hull);
- box(g,0,2+HATCH_HEIGHT,4,SHIP_HALF_WIDTH+.12,SHIP_ROOF_Y-2-HATCH_HEIGHT,15.7,hull);
- for(const side of [-1,1])box(g,side*(SHIP_HALF_WIDTH+.05),2.18,4,.07,HATCH_HEIGHT-.18,15.7,hull);
+ box(g,0,2.0,(SHIP_STERN-11.7)/2,SHIP_HALF_WIDTH+.12,.18,(SHIP_STERN+11.7)/2,hull);
+ box(g,0,2+HATCH_HEIGHT,(SHIP_STERN-11.7)/2,SHIP_HALF_WIDTH+.12,SHIP_ROOF_Y-2-HATCH_HEIGHT,(SHIP_STERN+11.7)/2,hull);
+ for(const side of [-1,1])box(g,side*(SHIP_HALF_WIDTH+.05),2.18,(SHIP_STERN-11.7)/2,.07,HATCH_HEIGHT-.18,(SHIP_STERN+11.7)/2,hull);
  box(g,0,2.18,-11.7,SHIP_HALF_WIDTH+.12,HATCH_HEIGHT-.18,.14,hull);
  box(g,0,5.5,-9.9,2.85,2.6,3.6,hull);
  for(let side of [-1,1]){

@@ -1,3 +1,4 @@
+import {ShipDeckOperations,stationNear} from "./ship-deck-operations.mjs";
 import {CARRIER_ID} from "./carrier-docking.mjs?v=20261219-carrier-port";
 import {normalizeTurrets,aimTurret,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261218-roof-turrets";
 import {ASTEROID_CONTACTS,SpaceIndustry} from "./space-resource-industry.mjs?v=20261116";
@@ -100,7 +101,7 @@ export class SpaceCombat{
   this.ciwsEnabled=saved?.ciwsEnabled!==false;this.ciwsAmmo=saved?.ciwsAmmo??600;
   this.flareAmmo=saved?.flareAmmo??8;this.flareCooldown=0;this.ciwsCooldown=0;
   this.defenseBursts=[];this.defenseTraces=[];this.flares=[];this.missileSequence=0;
-  this.turrets=normalizeTurrets();this.autoFire=false;this.fireControl=saved?.fireControl===true;this.voyage=null;
+  this.deckOps=new ShipDeckOperations(saved?.deckOps);this.turrets=normalizeTurrets();this.autoFire=false;this.fireControl=saved?.fireControl===true;this.voyage=null;
   this.weapon=Object.hasOwn(SHIP_WEAPONS,saved?.weapon)?saved.weapon:"pulse";this.missiles=SHIP_WEAPONS.missile.ammo;
   this.locked=[];this.visible=new Set();this.dwellId=null;this.dwellSeconds=0;
   this.cooldown=0;this.flashes=[];this.projectiles=[];this.explosions=[];this.player={hp:100,maxHp:100,shield:100,maxShield:100,shieldFlash:0};this.enemyCooldown=3;this.lastMessage="";this.elapsed=0;
@@ -118,13 +119,13 @@ export class SpaceCombat{
  advance(dt,voyage=null){
   const step=clamp(Number.isFinite(dt)?dt:0,0,.12);
   if(!step)return;
-  this.elapsed+=step;this.voyage=voyage;
+  this.elapsed+=step;this.voyage=voyage;this.deckOps.tick(step);
   const carrier=this.nonHostiles.find(c=>c.id===CARRIER_ID);
   if(carrier&&voyage?.carrierDocking){carrier.position=[...voyage.carrierDocking.carrier];carrier.distance=shipContactDistance(carrier,voyage);
    if(!this.encounterAnchored){this.encounterOrigin=shipEncounterPosition(voyage);for(const c of [...this.targets,...this.nonHostiles])if(c!==carrier)c.position=c.position.map((n,i)=>n+this.encounterOrigin[i]);this.encounterAnchored=true;}
   }
-  if(this.elapsed-this.lastHit>8&&this.parts.shield>0)this.player.shield=Math.min(100,this.player.shield+step*4*this.parts.shield/100);
-  if(voyage&&!combatEligible(voyage)){if(voyage.carrierDocking){this.lastShipPosition=shipEncounterPosition(voyage);this.shipPosition=this.lastShipPosition;this.shipVelocity=[0,0,0];}return;}
+  if(this.elapsed-this.lastHit>8&&this.parts.shield>0&&this.deckOps.effectiveShield())this.player.shield=Math.min(100,this.player.shield+step*4*this.parts.shield/100);
+  if(voyage&&!combatEligible(voyage)&&!this.manualEligible(voyage)){if(voyage.carrierDocking){this.lastShipPosition=shipEncounterPosition(voyage);this.shipPosition=this.lastShipPosition;this.shipVelocity=[0,0,0];}return;}
   if(voyage&&!this.lastShipPosition){
    const origin=shipEncounterPosition(voyage);
    if(!this.encounterAnchored){
@@ -137,7 +138,7 @@ export class SpaceCombat{
   this.explosions=this.explosions.filter(effect=>effect.seconds>0);
   for(const t of this.targets)t.shieldFlash=Math.max(0,t.shieldFlash-step);
   this.enemyCooldown-=step;
-  if(this.enemyCooldown<=0&&voyage&&combatEligible(voyage)&&!this.playerSurrendered&&
+  if(this.enemyCooldown<=0&&voyage&&(combatEligible(voyage)||this.manualEligible(voyage))&&!this.playerSurrendered&&
      this.elapsed>=this.ceasefireUntil&&this.combatTargets.length){
    const attacker=this.combatTargets.filter(t=>t.distance<650).sort((a,b)=>a.distance-b.distance)[0];
    if(attacker){
@@ -233,7 +234,7 @@ export class SpaceCombat{
  }
  applyDamage(target,damage,id){
   const wasAlive=target.hp>0;
-  const absorbed=Math.min(target.shield||0,damage);
+  const absorbed=id==="player"&&!this.deckOps.effectiveShield()?0:Math.min(target.shield||0,damage);
   target.shield=Math.max(0,(target.shield||0)-absorbed);
   if(absorbed)target.shieldFlash=.35;
   target.hp=Math.max(0,target.hp-(damage-absorbed));
@@ -241,6 +242,8 @@ export class SpaceCombat{
    this.lastHit=this.elapsed;
    const keys=Object.keys(this.parts),key=keys[Math.floor(this.elapsed*10)%keys.length];
    this.parts[key]=Math.max(0,this.parts[key]-(damage-absorbed)*1.5);
+   if(key==="shield")this.deckOps.damage("barrier",(damage-absorbed)*1.5);
+   if(key==="weapons")this.deckOps.damage(this.turrets[Math.floor(this.elapsed)%this.turrets.length].id,(damage-absorbed)*1.5);
   }
   const destroyed=target.hp===0;
   if(destroyed&&wasAlive&&id!=="player")this.onDefeat?.(target,id);
@@ -329,7 +332,7 @@ export class SpaceCombat{
   this.defenseBursts.push({position,seconds:.55,total:.55});
   return true;
  }
- systemSnapshot(){return {industry:this.industry.snapshot(),weapon:this.weapon,fireControl:this.fireControl,ciwsEnabled:this.ciwsEnabled,ciwsAmmo:this.ciwsAmmo,flareAmmo:this.flareAmmo,rescueWait:Math.max(0,this.rescueAfter-this.elapsed),rechargeWait:Math.max(0,8-(this.elapsed-this.lastHit)),player:{hp:this.player.hp,shield:this.player.shield},parts:{...this.parts},supplies:{...this.supplies}};}
+ systemSnapshot(){return {deckOps:this.deckOps.snapshot(),industry:this.industry.snapshot(),weapon:this.weapon,fireControl:this.fireControl,ciwsEnabled:this.ciwsEnabled,ciwsAmmo:this.ciwsAmmo,flareAmmo:this.flareAmmo,rescueWait:Math.max(0,this.rescueAfter-this.elapsed),rechargeWait:Math.max(0,8-(this.elapsed-this.lastHit)),player:{hp:this.player.hp,shield:this.player.shield},parts:{...this.parts},supplies:{...this.supplies}};}
  /** Resource targeting is independent of hostile locks; it uses the same
   * fire input, weapon cooldown, weapon integrity and 1.5 km range.
   */
@@ -429,6 +432,7 @@ export class SpaceCombat{
  }
  syncVisibility(projected=[],dt=0,{vr=false,eligible=true,voyage=null}={}){
   this.advance(dt,voyage);
+  const turretStation=this.manualEligible(voyage),canEngage=eligible||turretStation;
   this.cooldown=Math.max(0,this.cooldown-clamp(Number.isFinite(dt)?dt:0,0,.12));
   for(const f of this.flashes)f.seconds=Math.max(0,f.seconds-clamp(dt||0,0,.12));
   this.flashes=this.flashes.filter(f=>f.seconds>0);
@@ -436,8 +440,9 @@ export class SpaceCombat{
    Number.isFinite(p.u)&&Number.isFinite(p.v)&&
    p.u>=0&&p.u<=1&&p.v>=0&&p.v<=1&&
    this.combatTargets.some(t=>t.id===p.id&&t.hp>0)).map(p=>p.id):[]);
-  this.locked=this.locked.filter(id=>eligible&&this.combatTargets.some(t=>t.id===id&&shipContactDistance(t,voyage)<=1500));
-  if(this.fireControl&&eligible&&!this.playerSurrendered){
+  if(turretStation)for(const target of this.combatTargets)if(shipContactDistance(target,voyage)<=1500)this.visible.add(target.id);
+  this.locked=this.locked.filter(id=>canEngage&&this.combatTargets.some(t=>t.id===id&&shipContactDistance(t,voyage)<=1500));
+  if(this.fireControl&&canEngage&&!this.playerSurrendered){
    const candidates=this.combatTargets.filter(t=>this.visible.has(t.id)&&!this.locked.includes(t.id))
     .map(t=>({id:t.id,range:shipContactDistance(t,voyage)})).filter(t=>t.range<=1500)
     .sort((a,b)=>a.range-b.range);
@@ -447,7 +452,7 @@ export class SpaceCombat{
    }
   }
   this.updateTurrets(dt,voyage);
-  if(this.autoFire&&eligible&&this.cooldown<=0)this.fire(true);
+  if(this.autoFire&&canEngage&&this.cooldown<=0&&voyage?.powerOn!==false)this.fire(true);
   if(!vr||!eligible){this.dwellId=null;this.dwellSeconds=0;return;}
   const nearest=projected.filter(p=>this.visible.has(p.id)).
    map(p=>({...p,delta:Math.hypot(p.u-.5,p.v-.5)})).
@@ -473,13 +478,28 @@ export class SpaceCombat{
  updateTurrets(dt,voyage=this.voyage){
   const target=this.combatTargets.find(t=>t.id===this.locked[0]);
   for(const mount of this.turrets){
+   const manual=this.deckOps.turrets[mount.id];
    mount.targetId=target?.id||null;mount.aligned=false;
+   if(manual?.mode==="manual"){mount.yaw=manual.yaw;mount.pitch=manual.pitch;continue;}
+   if(!this.deckOps.ready(mount.id)||voyage?.isGrounded?.())continue;
    if(target&&mount.enabled){
     const seconds=mount.weapon==="pulse"?shipContactDistance(target,voyage)/900:0;
     const predicted={...target,position:target.position.map((n,i)=>n+target.velocity[i]*seconds)};
     aimTurret(mount,shipContactPosition(predicted,voyage),dt);
    }
   }
+ }
+ manualEligible(v){return !!v?.active&&!v.inWarp&&!v.carrierDocking&&stationNear(v.interior)==="turret"&&["origin-orbit","cruise","approach","flyby","orbit"].includes(v.status);}
+ manualSpaceShot(id,v){
+  if(!this.manualEligible(v)||this.playerSurrendered||!v.powerOn)return {ok:false,message:"砲塔から射撃可能な航行状態ではありません"};
+  const mount=this.turrets.find(m=>m.id===id),t=this.deckOps.turrets[id];
+  if(!mount?.enabled||!t)return {ok:false,message:"砲塔無効"};
+  const r=this.deckOps.manual(id,"fire");if(!r.ok)return r;
+  const direction=[-Math.sin(t.yaw)*Math.cos(t.pitch),Math.sin(t.pitch),-Math.cos(t.yaw)*Math.cos(t.pitch)];
+  const target=this.combatTargets.map(target=>{const p=shipContactPosition(target,v).map((n,k)=>n-[mount.x,mount.y,mount.z][k]),range=Math.hypot(...p);return {target,range,dot:p.reduce((a,n,k)=>a+n*direction[k],0)/Math.max(1,range)};})
+   .filter(q=>q.range<=1500&&q.dot>.995).sort((a,b)=>a.range-b.range)[0];
+  if(target){const seconds=Math.max(.08,target.range/900);this.projectiles.push({id:target.target.id,weapon:"pulse",seconds,total:seconds,damage:25,enemy:false,muzzle:[mount.x,mount.y,mount.z],origin:shipPointToEncounter([mount.x,mount.y,mount.z],v),impact:[...target.target.position]});}
+  return {ok:true,message:target?"発射：敵機に照準一致":"発射：照準外"};
  }
  fire(eligible=true){
   if(!eligible)return {ok:false,message:"操縦席に着席し、宇宙航行中に使用してください"};
@@ -494,7 +514,7 @@ export class SpaceCombat{
   for(const id of shots){
    const target=this.targets.find(t=>t.id===id);
    if(!target||target.hp<=0||target.surrendered||shipContactDistance(target,this.voyage)>1500)continue;
-   const mount=this.turrets.find(m=>m.enabled&&(m.weapon===this.weapon||this.weapon==="rapid"&&m.weapon==="pulse")&&m.aligned&&m.targetId===(this.weapon==="missile"?this.locked[0]:id));
+   const mount=this.turrets.find(m=>m.enabled&&this.deckOps.ready(m.id)&&this.deckOps.turrets[m.id]?.mode==="auto"&&(m.weapon===this.weapon||this.weapon==="rapid"&&m.weapon==="pulse")&&m.aligned&&m.targetId===(this.weapon==="missile"?this.locked[0]:id));
    if(this.voyage&&!mount)continue;
    const seconds=this.weapon==="missile"?Math.max(.35,target.distance/250):Math.max(.08,target.distance/900);
    this.projectiles.push({id,weapon:this.weapon,seconds,total:seconds,damage:this.config.damage,enemy:false,muzzle:mount?[mount.x,mount.y,mount.z]:[0,2,-7],

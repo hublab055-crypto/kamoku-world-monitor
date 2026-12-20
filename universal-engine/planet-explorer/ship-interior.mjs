@@ -1,4 +1,5 @@
-import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,SERVICE_BAY,PARKING,SHIP_STERN,EXIT_RAMP,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261220-central-six";
+import {SYSTEM_STATIONS,INNER_HATCH_Z} from "./ship-deck-operations.mjs";
+import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,SERVICE_BAY,PARKING,SHIP_STERN,EXIT_RAMP,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261220-deck-ops";
 import {SHIP_WIDTH,SHIP_WALK_LIMIT,LIVING_FURNITURE,footprint} from "./ship-workshop-layout.mjs";
 import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20261218-standing-salute";
 import {ShipCrewSocial} from "./ship-crew-social.mjs?v=20261117-oasis-consent";
@@ -54,7 +55,7 @@ export class ShipInterior{
    this.x=DECK_RAMP.x;
    this.z=DECK_RAMP.start+clamp((this.z-5.1)/13.9,0,1)*(DECK_RAMP.end-DECK_RAMP.start);
   }
-  this.hatchPassable=Boolean(data.hatchPassable);
+  this.hatchPassable=Boolean(data.hatchPassable);this.innerHatchOpen=data.innerHatchOpen!==false;
   this.suitOn=Boolean(data.suitOn);
   this.crew=SHIP_CREW.map(c=>{
     const prior=Array.isArray(data.crew)?data.crew.find(v=>v?.id===c.id):null;
@@ -71,12 +72,17 @@ export class ShipInterior{
    this.social=new ShipCrewSocial(data.social);
    this.routine=new ShipCrewAutonomy(data.routine);
    this.greetings=new ShipCrewGreetings(this.crew);
+  if(this.deck==="upper"&&this.z>DECK_RAMP.start&&this.z<DECK_RAMP.end&&Math.abs(this.x-DECK_RAMP.x)<DECK_RAMP.halfWidth+.27)this.x=DECK_RAMP.x+DECK_RAMP.halfWidth+.29;
   if(!this.canOccupy(this.x,this.z,{ignoreCrew:true})){this.x=0;this.z=-8.2;this.deck="upper";}
  }
  get floorY(){return deckHeight(this.deck,this.z,this.hatchPassable,this.rampEndY);}
  canOccupy(x,z,{ignoreCrew=false,deck=this.deck}={}){
   if(!valid(x)||!valid(z)||Math.abs(x)>SHIP_WALK_LIMIT||z< -12.75||z>EXIT_RAMP.end)return false;
   if(z>SHIP_STERN-.3&&(deck!=="lower"||!this.hatchPassable||Math.abs(x)>EXIT_RAMP.halfWidth-.27))return false;
+  const station=Object.values(SYSTEM_STATIONS).find(s=>s.deck===deck);
+  if(station)return Math.abs(x-station.x)<=station.halfWidth-.27&&z>=station.start&&z<=station.stop;
+  if(deck==="upper"&&Object.values(SYSTEM_STATIONS).some(s=>z>s.start&&z<s.stop&&Math.abs(x-s.x)<s.halfWidth+.27))return false;
+  if(deck==="lower"&&Math.abs(z-INNER_HATCH_Z)<.28&&(!this.innerHatchOpen||Math.abs(x)>EXIT_RAMP.halfWidth-.27))return false;
   if(deck==="ramp")return Math.abs(x-DECK_RAMP.x)<=DECK_RAMP.halfWidth-.27&&z>=DECK_RAMP.start&&z<=DECK_RAMP.end;
   if(deck==="upper"&&z>DECK_RAMP.start&&z<DECK_RAMP.end&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth+.27)return false;
   if(deck==="lower"&&z>DECK_RAMP.start&&z<DECK_RAMP.end&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth+.27)return false;
@@ -236,7 +242,7 @@ export class ShipInterior{
   return this.social.deepen(id,kind);
  }
  snapshot(){return {schemaVersion:2,deck:this.deck,x:this.x,z:this.z,yaw:this.yaw,pitch:this.pitch,mode:this.mode,
-   lastCrewId:this.lastCrewId,seated:this.seated,suitOn:this.suitOn,hatchPassable:this.hatchPassable,
+   lastCrewId:this.lastCrewId,seated:this.seated,suitOn:this.suitOn,hatchPassable:this.hatchPassable,innerHatchOpen:this.innerHatchOpen,
    crew:this.crew.map(c=>({id:c.id,x:c.x,z:c.z,yaw:c.yaw,following:c.following,seated:c.seated,returning:c.returning,seatLocked:c.seatLocked,
     routineTarget:c.routineTarget?{...c.routineTarget}:null})),social:this.social.snapshot(),routine:this.routine.snapshot()};}
  static fromSnapshot(data){return new ShipInterior([1,2].includes(data?.schemaVersion)?data:{});}

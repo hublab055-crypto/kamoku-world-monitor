@@ -1,8 +1,9 @@
-import {UPPER_Y,DECK_RAMP,MACHINING_BAY,SERVICE_BAY,PARKING,deckHeight,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261220-central-six";
+import {SYSTEM_STATIONS,ACCESS_RISE,INNER_HATCH_Z} from "./ship-deck-operations.mjs";
+import {UPPER_Y,DECK_RAMP,MACHINING_BAY,SERVICE_BAY,PARKING,deckHeight,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261220-deck-ops";
 import {SHIP_WIDTH,SHIP_HALF_WIDTH,LIVING_FURNITURE} from "./ship-workshop-layout.mjs";
-import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261220-central-six";
+import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261220-deck-ops";
 import {XR_HOTAS} from "./ship-hotas-vr.mjs?v=20261128-vr-flight-controls";
-import {shipCelestialPosition} from "./ship-view-controls.mjs?v=3-chase-orbit";
+import {shipCelestialPosition} from "./ship-view-controls.mjs?v=20261220-deck-ops";
 import {starDirections,inertialToShip,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261112-warp";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {CREW_CUSHION,PILOT_CUSHION,crewSeatYaw,cushionTop} from "./ship-seat-alignment.mjs";
@@ -138,10 +139,10 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2){
  for(const [lo,hi] of [[-SHIP_HALF_WIDTH,DECK_RAMP.x-DECK_RAMP.halfWidth],[DECK_RAMP.x+DECK_RAMP.halfWidth,SHIP_HALF_WIDTH]])box(a,(lo+hi)/2,-.17,(DECK_RAMP.start+SHIP_STERN)/2,hi-lo,.36,SHIP_STERN-DECK_RAMP.start,"floor");
  // Panoramic flight deck: side glazing and two skylights are genuinely open.
  // Keeping solid pressure-hull sections aft avoids fake painted-on windows.
- box(a,0,3.67,7.15,SHIP_WIDTH,.26,27.9,"roof");
+ box(a,0,3.67,(SHIP_STERN-6.8)/2,SHIP_WIDTH,.26,SHIP_STERN+6.8,"roof");
  for(const side of [-1,1]){
   box(a,side*(SHIP_HALF_WIDTH-2.32),3.67,-10,4.7,.26,6.15,"roof");
-  box(a,side*(SHIP_HALF_WIDTH+.08),1.71,7.15,.23,3.5,27.9,"wall");
+  box(a,side*(SHIP_HALF_WIDTH+.08),1.71,(SHIP_STERN-6.8)/2,.23,3.5,SHIP_STERN+6.8,"wall");
   box(a,side*(SHIP_HALF_WIDTH+.08),.045,-10,.23,.09,6.15,"frame");
   box(a,side*(SHIP_HALF_WIDTH+.08),3.24,-10,.23,.91,6.15,"wall");
   for(const z of [-12.90,-10.15,-7.18])
@@ -269,9 +270,9 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2){
  }
  // Raise the existing cockpit and living deck; leave the workshop at Y=0.
  for(let i=1;i<a.length;i+=9)a[i]+=UPPER_Y;
- box(a,0,-.17,4,SHIP_WIDTH,.36,34.2,"floor");
+ box(a,0,-.17,(SHIP_STERN-13.1)/2,SHIP_WIDTH,.36,SHIP_STERN+13.1,"floor");
  for(const side of [-1,1]){
-  box(a,side*(SHIP_HALF_WIDTH+.08),1.5,4,.23,3.2,34.2,"wall");
+  box(a,side*(SHIP_HALF_WIDTH+.08),1.5,(SHIP_STERN-13.1)/2,.23,3.2,SHIP_STERN+13.1,"wall");
   box(a,side*(SHIP_HALF_WIDTH+EXIT_RAMP.halfWidth)/2,1.5,SHIP_STERN+.08,SHIP_HALF_WIDTH-EXIT_RAMP.halfWidth,3.2,.27,"wall");
  }
  box(a,0,1.5,-13.08,SHIP_WIDTH,3.2,.27,"wall");
@@ -287,6 +288,17 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2){
  };
  slope(DECK_RAMP.x-DECK_RAMP.halfWidth,DECK_RAMP.x+DECK_RAMP.halfWidth,DECK_RAMP.start,DECK_RAMP.end,UPPER_Y,0);
  for(const side of [-1,1])for(let k=0;k<=10;k++){const t=k/10;box(a,DECK_RAMP.x+side*DECK_RAMP.halfWidth,UPPER_Y*(1-t)+.43,DECK_RAMP.start+(DECK_RAMP.end-DECK_RAMP.start)*t,.09,.85,.09,"frame");}
+ // Inner bulkhead stays fixed; sliding panel is separately drawn from live state.
+ for(const side of [-1,1])box(a,side*(SHIP_HALF_WIDTH+EXIT_RAMP.halfWidth)/2,1.5,INNER_HATCH_Z,SHIP_HALF_WIDTH-EXIT_RAMP.halfWidth,3.2,.22,"wall");
+ box(a,0,3.04,INNER_HATCH_Z,EXIT_RAMP.halfWidth*2,.30,.22,"frame");
+ for(const station of Object.values(SYSTEM_STATIONS)){
+  const {x,halfWidth,start,end,stop}=station;
+  slope(x-halfWidth,x+halfWidth,start,end,UPPER_Y,UPPER_Y+ACCESS_RISE);
+  box(a,x,UPPER_Y+ACCESS_RISE-.09,(end+stop)/2,halfWidth*2,.18,stop-end,"frame");
+  for(const side of [-1,1])for(let k=0;k<=8;k++){const t=k/8;box(a,x+side*halfWidth,UPPER_Y+ACCESS_RISE*t+.34,start+(end-start)*t,.07,.68,.07,"line");}
+  box(a,x,UPPER_Y+ACCESS_RISE+.50,stop-.12,1.40,1,.26,"dark");
+  box(a,x,UPPER_Y+ACCESS_RISE+1.05,stop-.24,1.3,.25,.15,"light");
+ }
  if(open)slope(-EXIT_RAMP.halfWidth,EXIT_RAMP.halfWidth,EXIT_RAMP.start,EXIT_RAMP.end,0,rampEndY);
  box(a,DECK_RAMP.x,UPPER_Y-.17,(DECK_RAMP.end+SHIP_STERN)/2,2*DECK_RAMP.halfWidth,.36,SHIP_STERN-DECK_RAMP.end,"floor");
  // Lower workshop and large component service area markings.

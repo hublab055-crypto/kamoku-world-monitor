@@ -1,11 +1,12 @@
+import {INNER_HATCH_Z} from "./ship-deck-operations.mjs";
 import {buggyChaseCamera,cameraInRenderPatch} from "./buggy-camera.mjs?v=20261220-free-bike";
 import {PORT_BERTHS,PORT_FLOOR,officerFor} from "./carrier-port.mjs?v=20261219-carrier-port";
-import {CAROUSEL,CAROUSEL_SLOTS} from "./hangar-carousel.mjs?v=20261220-central-six";
+import {CAROUSEL,CAROUSEL_SLOTS} from "./hangar-carousel.mjs?v=20261220-deck-ops";
 import {fastenerGeometry,FASTENER_SHAPES} from "./buggy-fastener-geometry.mjs";
-import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs";
+import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261220-deck-ops";
 import {normalizeTurrets,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261218-roof-turrets";
 import {shipTurretGeometry,TURRET_TRUNNION_Y} from "./ship-turret-geometry.mjs?v=20261218-roof-turrets";
-import {UPPER_Y,deckHeight,lowerDeck,BUGGY_TURNTABLE,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT} from "./ship-hangar-layout.mjs?v=20261220-central-six";
+import {UPPER_Y,deckHeight,lowerDeck,BUGGY_TURNTABLE,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT} from "./ship-hangar-layout.mjs?v=20261220-deck-ops";
 import {partQuat,quaternionMatrix} from "./assembly-pose.mjs";
 import {WORKPIECE_SHELF,shelfSlot,chainTravel,GRIPPER} from "./workshop-cell.mjs";
 import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261208-nc-v2";
@@ -19,10 +20,10 @@ import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261215-machined-pivots";
 import {screwDepth} from "./workshop-joints.mjs?v=20261205-fasteners";
-import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261220-central-six";
+import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261220-deck-ops";
 import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261220-surface-mining";
 import {normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261118-medical";
-import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261220-central-six";
+import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261220-deck-ops";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs";
 import {geoNormal,geoOffset,geoLocal,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
 import {buildRiverWaterPatch} from "./landscape-relief.mjs";
@@ -77,16 +78,16 @@ import {trackGeometry,trackFenceGeometry,trackCrossingGeometry,wheelSpokesGeomet
 import {guardGeometry,guardPostGeometry} from "./guard-geometry.mjs?v=0.9e-guard";
 import {carrierGeometry,carrierGateGeometry,carrierOfficerGeometry} from "./carrier-geometry.mjs?v=20261219-carrier-port";
 import {CARRIER_ID,CARRIER_GATE,dockingPosition,dockingPoint} from "./carrier-docking.mjs?v=20261219-carrier-port";
-import {spacecraftGroundGeometry,spacecraftCockpitCrewWindowGeometry} from "./spacecraft-ground-geometry.mjs?v=20261219-carrier-dock";
+import {spacecraftGroundGeometry,spacecraftCockpitCrewWindowGeometry} from "./spacecraft-ground-geometry.mjs?v=20261220-deck-ops";
 import {COCKPIT_SWITCHES,COCKPIT_LEVER} from "./ship-control-hit.mjs?v=20261109-pilot-access";
 import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT_X,XR_HOLO_READOUT_Y,xrHologramReadouts} from "./ship-hologram-vr.mjs?v=20261118-clear-view";
 import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20261128-vr-flight-controls";
 import {windshieldTelemetry,windshieldBodyId,compassLabel,pitchLadderOffset} from "./ship-windshield-hud.mjs?v=20261116-pitch-ladder";
 import {starshipDescentHeight} from "./surface-starship-landing.mjs?v=2";
-import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261220-central-six";
-import {shipCameraPose} from "./ship-view-controls.mjs?v=20261219-ramp-service";
+import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261220-deck-ops";
+import {shipCameraPose} from "./ship-view-controls.mjs?v=20261220-deck-ops";
 import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261219-carrier-dock";
-import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261219-carrier-port";
+import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261220-deck-ops";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {CAPTURE_DURATION_SECONDS,capturePose,captureStars,captureStarGeometry} from "./custody-effects.mjs?v=0.9i-capture";
 import {GUARD_POSTS} from "./law-system.mjs?v=0.9e-guard";
@@ -1643,7 +1644,7 @@ export class ExplorerRenderer{
   const parts=this.shipTurretMeshes[mount.weapon]||this.shipTurretMeshes.pulse;
   const base=multiply4(vp,translate(mount.x,mount.y,mount.z));
   const yaw=multiply4(base,rotateY(mount.yaw||0));
-  const pitch=multiply4(yaw,multiply4(translate(0,TURRET_TRUNNION_Y,0),rotX(mount.pitch||0)));
+  const pitch=multiply4(yaw,multiply4(translate(0,TURRET_TRUNNION_Y,Math.max(0,mount.flash||0)*.42),rotX(mount.pitch||0)));
   this.drawMesh(parts.base,base,light,1,.9);
   this.drawMesh(parts.housing,yaw,light,1,.9);
   this.drawMesh(parts.emitter,pitch,light,1,.9);
@@ -2584,7 +2585,7 @@ export class ExplorerRenderer{
    // Match the hull bank; fixed and rotating parts use separate transforms.
    const mountVP=chase?multiply4(vp,rotZ((v.status==="atmosphere"?(v.rollDeg||0):0)*DEG)):vp;
    if(chase||this.shipCombat){
-    for(const mount of this.shipCombat?.turrets||v.turrets||this.defaultGroundTurrets)this.drawShipTurret(mountVP,mount);
+    for(const mount of this.shipCombat?.turrets||v.turrets||this.defaultGroundTurrets)this.drawShipTurret(mountVP,{...mount,flash:this.shipCombat?.deckOps?.turrets?.[mount.id]?.flash||0});
     if(!this.shipCombat)this.drawShipTurret(mountVP,CIWS_MOUNT);
    }
    if(this.shipCombat){
@@ -2753,6 +2754,7 @@ export class ExplorerRenderer{
     }
    }else{
     this.drawMesh(v.hatchOpen&&v.isGrounded?.()&&site?this.groundedRampMesh(site):this.shipUnifiedMeshes[v.hatchOpen?1:0],vp,[.57,.89,.49],1,.83);
+    if(v.airlock&&!v.airlock.inner){const gate=multiply4(translate(0,1.45,INNER_HATCH_Z),scale3(EXIT_RAMP.halfWidth*2,2.9,.22));this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(vp,gate),[.75,.9,1],1,.86,[.24,.34,.40]);}
     this.drawShipModelingBench(vp,xr?.mode==="vr"?workshopControls:[]);
     this.drawHangarBuggy(vp);
     if(buggyDriver)this.drawBuggyDriver(vp,buggyDriver,[.72,.9,1],dt);
@@ -4165,7 +4167,7 @@ export class ExplorerRenderer{
      }
      this.drawMesh(starship.hatchOpen&&starship.flight==="parked"?this.groundedRampMesh(starship,true):this.surfaceShipMeshes[starship.hatchOpen?1:0],multiply4(vp,matrix),light,1,.88);
      const deckVP=multiply4(vp,matrix);
-    for(const mount of this.shipVoyage?.turrets||this.defaultGroundTurrets)this.drawShipTurret(deckVP,mount,light);
+    for(const mount of this.shipVoyage?.turrets||this.defaultGroundTurrets){const t=starship.shipSystems?.deckOps?.turrets?.[mount.id];this.drawShipTurret(deckVP,t?{...mount,yaw:t.yaw,pitch:t.pitch,flash:t.flash}:mount,light);}
     this.drawShipTurret(deckVP,CIWS_MOUNT,light);
     this.drawShipWindowCrew(vp,matrix,light,dt);
     }
