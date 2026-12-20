@@ -14,7 +14,7 @@ export function normalizeTurrets(data){
  return DEFAULT_TURRETS.map((base,i)=>{
   const input=Array.isArray(data)?data[i]:null;
   const coord=(key,min,max)=>Number.isFinite(input?.[key])?clamp(input[key],min,max):base[key];
-  return {...base,x:coord("x",-2.8,2.8),y:TURRET_MOUNT_Y,z:coord("z",-8,9),
+  return {...base,x:coord("x",-2.8,2.8),y:TURRET_MOUNT_Y,z:coord("z",-5.2,9),
    enabled:input?.enabled!==false};
  });
 }

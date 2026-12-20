@@ -1,8 +1,8 @@
 import {usesDriveHUD,equipmentExtended} from "./vehicle-drive-controls.mjs";
 import {installFleetActions} from "./fleet-service.mjs?v=20261220-fleet-service";
 import {shipFrame,shipToSurfacePose,surfaceToShipPose,canExitRamp,approachingRamp,surfaceHeight,surfaceHullBlocked} from "./buggy-surface-drive.mjs?v=20261220-free-bike";
-import {SHIP_STERN} from "./ship-hangar-layout.mjs?v=20261220-central-six";
-import {transactFleet,VEHICLE_BAYS,workshopObstacles} from "./vehicle-fleet.mjs?v=20261220-fleet-service";
+import {SHIP_STERN} from "./ship-hangar-layout.mjs?v=20261220-roof-layout";
+import {transactFleet,VEHICLE_BAYS,workshopObstacles} from "./vehicle-fleet.mjs?v=20261220-roof-layout";
 export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,onHatch,{container,readPedals,getSteer,halt,getSurfaceContext=()=>null,onSurfaceExit=()=>false,onSurfaceReturn=()=>false,cameraMode=null,syncCameraButton=()=>{}}={}){
  const section=document.createElement("details");section.innerHTML=`<summary>購入・新造車両の運転</summary><small>探査バイクと採掘車両は各1台を無料初期配備。既存バギーとは別に小型4台・採掘車1台まで保有。</small>
  <details data-v-build><summary>新規製造</summary><label>車名 <input data-v-name value="自作探査車" maxlength="40"></label>
@@ -140,7 +140,7 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
   }
   ctx.placePlayer(p,p,lookYaw);saveElapsed+=dt;if(saveElapsed>=5){saveElapsed=0;try{save();}catch{log("車両位置の保存に失敗しました");}}
  }else{
-  fleet.tick(input,dt,{hatch:v.hatchOpen,ground:getGround},workshopObstacles(model));
+  fleet.tick(input,dt,{hatch:v.hatchOpen,innerHatch:v.airlock?.inner!==false,ground:getGround},workshopObstacles(model));
   const p=fleet.drive;
   if(canExitRamp(p)&&frame&&-Math.cos(p.yaw)*p.speed>0){const world=shipToSurfacePose(p,frame,ground);if(world){fleet.drive=world;fleet.surfaceActive=true;fleet.updateSurface(ctx);lookYaw=-(i.buggyLookYaw??0);lookPitch=i.pitch??0;
    if(onSurfaceExit(world,lookYaw,lookPitch)){try{save();}catch{log("車両位置の保存に失敗しました");}return;}

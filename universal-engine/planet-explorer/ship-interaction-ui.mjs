@@ -1,4 +1,4 @@
-import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261219-carrier-port";
+import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261220-deck-ops";
 /** Adds ship-specific navigation and proximity controls to the existing voyage HUD. */
 export function installShipInteractionUI({get,getRoutes,onSit,onStand,onHatch,onExit,onTransfer,onChooseRoute,notify}){
  const parent=document.getElementById("space-flight");
@@ -53,7 +53,7 @@ export function installShipInteractionUI({get,getRoutes,onSit,onStand,onHatch,on
     if(v.canDisembark()&&v.interior.z>=EXIT_RAMP.end-.10)action(v.isCarrierDocked()?"🚶 空母デッキへ":"🚶 地表へ",onExit);
    }
    const instructions={
-    docked:"船内を歩き、船尾のハッチを閉じ、操縦席の後ろか横で「操縦席に座る」を押して離陸してください。",
+    docked:"船内を歩き、外ハッチを閉じ、内ハッチを開けて入室し、操縦席の後ろか横で「操縦席に座る」を押して離陸してください。",
     ascent:"ハッチを閉じたまま大気圏を上昇します。操作中も船内を歩けます。",
     "origin-orbit":"周回軌道へ到達。操縦席から次の惑星を選んでください。",
     cruise:"巡航中。スロットル・旋回・自動航行で進行方向を調整できます。",
@@ -61,7 +61,7 @@ export function installShipInteractionUI({get,getRoutes,onSit,onStand,onHatch,on
     orbit:"目的地の周回軌道上。着陸ボタンで大気圏へ突入します。",
     entry:"着陸降下中。操縦席から目的惑星の地表を確認できます。ハッチはロックされています。",
     touchdown:"🛬 着陸脚が接地しました。エンジン停止と着陸地点の確定を確認中です。",
-    landed:"着陸しました。立ち上がって船尾へ移動し、ハッチを開いて降りてください。"
+    landed:"着陸しました。立ち上がって船尾の減圧室へ移動し、内ハッチ閉→外ハッチ開で降りてください。"
    };
    $("ship-instructions").textContent=instructions[v.status]||"";
   }

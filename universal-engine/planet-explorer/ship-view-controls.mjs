@@ -1,4 +1,4 @@
-import {deckHeight} from "./ship-hangar-layout.mjs?v=20261219-carousel-salvage";
+import {deckHeight} from "./ship-hangar-layout.mjs?v=20261220-deck-ops";
 /** Touch control & wide/third-person camera geometry for the existing ship renderer.
  * The ship always faces local -Z. Camera changes never mutate the ship or its save.
  */

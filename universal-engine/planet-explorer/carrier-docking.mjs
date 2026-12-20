@@ -40,7 +40,7 @@ export function carrierDockingLabel(v){
 }
 export function requestCarrierDocking(v,contact){
  if(v?.carrierDocking)return {ok:false,message:"着艦手続き中です"};
- if(!v?.canTranslate||!v.seated||v.inWarp||v.isCrewTest||v.powerOn===false||v.engineRunning===false||v.radioEnabled===false||v.hatchOpen||v.fuel<2)
+ if(!v?.canTranslate||!v.seated||v.inWarp||v.isCrewTest||v.powerOn===false||v.engineRunning===false||v.radioEnabled===false||v.hatchOpen||v.roofHatchOpen||v.fuel<2)
   return {ok:false,message:"宇宙航行中、着席・通信ON・ハッチ閉・燃料2%以上で申請してください"};
  if(len(dockingVelocity(v))>150)return {ok:false,message:"相対速度150m/s以下に減速して着艦申請してください"};
  if(contact?.id!==CARRIER_ID||contact.faction!=="friendly"||!vec(contact.position)||len(sub(contact.position,dockingPosition(v)))>CARRIER_RANGE)
@@ -70,7 +70,7 @@ export function cancelCarrierDocking(v){
 }
 export function departCarrier(v){
  const d=v?.carrierDocking;
- if(d?.stage!=="docked"||d.visitor||!v.seated||v.hatchOpen||v.fuel<2||v.powerOn===false||v.engineRunning===false)
+ if(d?.stage!=="docked"||d.visitor||!v.seated||v.hatchOpen||v.roofHatchOpen||v.fuel<2||v.powerOn===false||v.engineRunning===false)
   return {ok:false,message:"着席・ハッチ閉・燃料を確認して発艦してください"};
  d.stage="depart-rise";v.throttle=0;v.volThrottle=0;
  return {ok:true,message:"連邦空母管制：発艦許可。自動離脱開始"};

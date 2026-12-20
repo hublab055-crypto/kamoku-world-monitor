@@ -1,23 +1,23 @@
 import {pedalInput,speedLabel,equipmentExtended} from "./vehicle-drive-controls.mjs";
 import {EngineService,ENGINE_STAND,engineServiceBenchVisuals} from "./engine-service.mjs";
 import {installEngineServiceUI} from "./engine-service-ui.mjs";
-import {autoEntryReady,entryReady,beginParking,advanceParking} from "./hangar-parking.mjs?v=20261220-fleet-service";
+import {autoEntryReady,entryReady,beginParking,advanceParking} from "./hangar-parking.mjs?v=20261220-pressure-entry";
 import {installCarouselUI} from "./hangar-carousel-ui.mjs?v=20261220-fleet-service";
-import {HangarCarousel,CAROUSEL,carouselClear,inCarousel} from "./hangar-carousel.mjs?v=20261220-central-six";
-import {hangarShutterPlacement} from "./ship-hangar-layout.mjs?v=20261220-central-six";
+import {HangarCarousel,CAROUSEL,carouselClear,inCarousel} from "./hangar-carousel.mjs?v=20261220-deck-ops";
+import {hangarShutterPlacement} from "./ship-hangar-layout.mjs?v=20261220-deck-ops";
 import {installUCMarket} from "./uc-market-ui.mjs?v=20261220-central-six";
 import {restoreSurfacePose,parkedSurfacePose,surfacePoseSnapshot,surfaceHeight,stepSurfaceDrive,shipFrame,shipToSurfacePose,surfaceToShipPose,canExitRamp,approachingRamp,surfaceHullBlocked} from "./buggy-surface-drive.mjs?v=20261220-free-bike";
 import {restoredFasteners,restoredFastenerTypes,FASTENER_TYPES,rackPose,partsRackVisuals,removalPose,boltRemovalPose,fastenerMeshes,pickMaintenanceTarget,craneDragPoint,snapCraneTarget} from "./buggy-maintenance-gestures.mjs?v=20261219-screw-rack";
 import {installFactoryUI} from "./factory-ui.mjs?v=20261220-factory";
 import {HangarHandling,installHandling,craneHeadPosition} from "./hangar-handling.mjs?v=20261220-targets";
-import {VehicleFleet,collides,vehicleVisual,ensureMiningVehicle,ensureMotorcycle} from "./vehicle-fleet.mjs?v=20261220-fleet-service";
-import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=20261220-drive-hud";
+import {VehicleFleet,collides,vehicleVisual,ensureMiningVehicle,ensureMotorcycle} from "./vehicle-fleet.mjs?v=20261220-roof-layout";
+import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=20261220-roof-layout";
 import {FloorFabrication,engineVisual,frameVisual} from "./floor-fabrication.mjs?v=20261219-engine-service";
 import {installFloorFabrication} from "./floor-fabrication-ui.mjs?v=20261219-engine-service";
 import {platePreview,exchangeBuggyPlate,DRIVE_PART_SLOTS,drivePartPreview,exchangeBuggyDrivePart} from "./buggy-workpiece.mjs?v=20261219-ramp-service";
 import {restoreBuggySpec,validateBuggySpec,changedSlots,driveSpec,SPEC_LIMITS,SPEED_UPGRADE_PRESET} from "./buggy-spec.mjs?v=20261220-free-bike";
-import {drivePose,stepDrive,drivingSurface,footprint,vehiclePoint,DRIVE} from "./buggy-drive.mjs?v=20261220-central-six";
-import {SERVICE_BAY,PARKING,SHIP_STERN,BUGGY_TURNTABLE,HATCH_SWITCH,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261220-central-six";
+import {drivePose,stepDrive,drivingSurface,footprint,vehiclePoint,DRIVE} from "./buggy-drive.mjs?v=20261220-deck-ops";
+import {SERVICE_BAY,PARKING,SHIP_STERN,BUGGY_TURNTABLE,HATCH_SWITCH,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261220-deck-ops";
 const part=(id,name,shape,x,y,z,w,h,d,boltCount,color,axis="y")=>({id,name,shape,x,y,z,w,h,d,boltCount,color,axis});
 const steel=[.46,.52,.56],black=[.09,.12,.14],orange=[.87,.46,.13];
 export const BUGGY_PARTS=Object.freeze([
@@ -545,7 +545,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  if(!parking&&vehicle&&Math.cos(vehicle.yaw)<0)auto.hidden=true;
  if(!parking)auto.textContent=auto.disabled?"中央で船内を向いて停止":"自動駐車・駐機";
  if(parking){
-  const result=advanceParking(parking,model,v,dt,getGround,save);
+  const result=advanceParking(parking,model,v,dt,getGround,save,onHatch);
   auto.textContent=result+(model.carousel.moving?"":" · 中止");
   if(parking.owner.drive===parking.p&&result.endsWith("中")){
    const p=parking.p;
@@ -608,7 +608,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
   quick("exit").disabled=Math.abs(p.speed)>.1;quick("exit").textContent="降りる";return;
  }
  if(!v?.active||!i||!v.isGrounded?.()){model.drive=null;if(i){i.buggyMounted=false;delete i.buggyQuickDrive;delete i.buggyEyeY;delete i.buggyHeading;delete i.buggyLookYaw;}controls.hidden=true;hud.hidden=true;halt();return;}
- model.tick(readPedals(model.drive,getSteer()),dt,{hatch:v.hatchOpen,ground:getGround});
+ model.tick(readPedals(model.drive,getSteer()),dt,{hatch:v.hatchOpen,innerHatch:v.airlock?.inner!==false,ground:getGround});
  if(canExitRamp(model.drive)&&-Math.cos(model.drive.yaw)*model.drive.speed>0){
   const ctx=getSurfaceContext(),frame=ctx&&shipFrame(ctx.controller,ctx.site);
   const p=frame&&shipToSurfacePose(model.drive,frame,(x,z)=>surfaceHeight(ctx.controller,x,z));

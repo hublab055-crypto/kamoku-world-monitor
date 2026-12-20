@@ -1,4 +1,5 @@
-import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,SERVICE_BAY,PARKING,SHIP_STERN,EXIT_RAMP,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261220-central-six";
+import {UPPER_BULKHEADS,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,ROOF_MIN_Z,roofFixtureBlocked,FIRE_CONTROL,INNER_HATCH_Z} from "./ship-deck-operations.mjs";
+import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,SERVICE_BAY,PARKING,SHIP_STERN,EXIT_RAMP,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261220-deck-ops";
 import {SHIP_WIDTH,SHIP_WALK_LIMIT,LIVING_FURNITURE,footprint} from "./ship-workshop-layout.mjs";
 import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20261218-standing-salute";
 import {ShipCrewSocial} from "./ship-crew-social.mjs?v=20261117-oasis-consent";
@@ -11,14 +12,15 @@ export const PILOT_SEAT_Z=-11.25;
 export const PILOT_ACCESS_Z=-9.7;
 export const SHIP_CREW=Object.freeze([
  {id:"navigator",name:"航法士",title:"副官",role:"航法・通信",x:-2.3,z:-10.8,yaw:0,seated:true},
- {id:"engineer",name:"機関士",role:"機関・整備",x:1.6,z:7.2,yaw:-Math.PI/2,seated:true},
- {id:"companion",name:"同行者",role:"探索・支援",x:-2.5,z:3.0,yaw:Math.PI/2,seated:true}
+ {id:"engineer",name:"機関士",role:"機関・整備",x:3.4,z:9.8,yaw:-Math.PI/2,seated:true},
+ {id:"companion",name:"同行者",role:"火器管制・通信",x:2.3,z:-10.8,yaw:0,seated:true},
+ {id:"security",name:"保安員",role:"艦内保安・与圧室監視",x:-3.5,z:14.7,yaw:Math.PI/2,seated:false}
 ]);
 export const SHIP_STATIONS=Object.freeze([
  {id:"helm",name:"操縦席",x:0,z:PILOT_ACCESS_Z,radius:2.3},
  {id:"navigation",name:"航法コンソール",x:-2.3,z:-10.6,radius:1.8},
- {id:"cargo",name:"船倉マニフェスト",x:0,z:10.2,radius:2.9},
- {id:"engine",name:"エンジン監視盤",x:2.8,z:10.8,radius:1.7},
+ {id:"cargo",name:"船倉マニフェスト",x:-1.8,z:13.55,radius:2.9},
+ {id:"engine",name:"反応炉監視盤",x:4.2,z:9.8,radius:2.0},
  {id:"hatch",name:"船尾ハッチ",x:0,z:SHIP_STERN-1,radius:3.0}
 ]);
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261213-bolted-handling";
@@ -27,7 +29,7 @@ import {HOTPLATE} from "./wax-hotplate.mjs";
 import {WORKPIECE_SHELF} from "./workshop-cell.mjs";
 const upperBlockers=[
  ...LIVING_FURNITURE.map(footprint),
- ...[-4.8,4.5].flatMap(z=>[-1,1].map(side=>({x1:side<0?-SHIP_WIDTH/2:1.425,x2:side<0?-1.425:SHIP_WIDTH/2,z1:z-.13,z2:z+.13}))),
+ ...UPPER_BULKHEADS.flatMap(z=>[-1,1].map(side=>({x1:side<0?-SHIP_WIDTH/2:1.425,x2:side<0?-1.425:SHIP_WIDTH/2,z1:z-.13,z2:z+.13}))),
 ];
 const lowerBlockers=[
  footprint(BUGGY_PARTS_RACK),footprint(ENGINE_SERVICE_BENCH),
@@ -36,9 +38,11 @@ const lowerBlockers=[
  ...[MODELING_BENCH,ASSEMBLY_BENCH,HOTPLATE].map(b=>({x1:b.x-b.width/2,x2:b.x+b.width/2,z1:b.z-b.depth/2,z2:b.z+b.depth/2})),
 ];
 upperBlockers.push(
- {x1:-3.95,x2:-2.35,z1:5,z2:11.0}, // cargo storage banks
+ {x1:-5.75,x2:-2.95,z1:6.0,z2:10.9}, // reactor housing
+ {x1:4.4,x2:6.4,z1:7.0,z2:11.6}, // monitoring console
+ {x1:-5.9,x2:-4.7,z1:13.7,z2:15.7}, // security console
  {x1:-1.0,x2:1.0,z1:PILOT_SEAT_Z-.65,z2:PILOT_SEAT_Z+.8}, // captain chair
- {x1:1.18,x2:2.08,z1:10.9,z2:12.2}
+ {x1:4.8,x2:6.1,z1:-11.25,z2:-9.6}
 );
 export class ShipInterior{
  constructor(data={}){
@@ -52,15 +56,16 @@ export class ShipInterior{
   // Preserve progress on the former starboard ramp when resuming an older save.
   if(this.deck==="ramp"&&Math.abs(this.x-4.5)<=1.3){
    this.x=DECK_RAMP.x;
-   this.z=DECK_RAMP.start+clamp((this.z-5.1)/13.9,0,1)*(DECK_RAMP.end-DECK_RAMP.start);
+   this.z=DECK_RAMP.descentStart+clamp((this.z-5.1)/13.9,0,1)*(DECK_RAMP.end-DECK_RAMP.descentStart);
   }
-  this.hatchPassable=Boolean(data.hatchPassable);
-  this.suitOn=Boolean(data.suitOn);
+  this.hatchPassable=Boolean(data.hatchPassable);this.innerHatchOpen=data.innerHatchOpen!==false;
+  this.suitOn=Boolean(data.suitOn);this.roofInnerOpen=data.roofInnerOpen!==false;this.roofOuterOpen=Boolean(data.roofOuterOpen);this.roofMounts=data.roofMounts;
   this.crew=SHIP_CREW.map(c=>{
     const prior=Array.isArray(data.crew)?data.crew.find(v=>v?.id===c.id):null;
-    const x=valid(prior?.x)?clamp(prior.x,-SHIP_WALK_LIMIT,SHIP_WALK_LIMIT):c.x;
-    const z=valid(prior?.z)?clamp(prior.z,-12.4,SHIP_STERN-.3):c.z;
-    return {...c,x,z,yaw:valid(prior?.yaw)?prior.yaw:c.yaw,
+    const migrate=prior?.seated&&data.layoutVersion!==2;
+    const x=!migrate&&valid(prior?.x)?clamp(prior.x,-SHIP_WALK_LIMIT,SHIP_WALK_LIMIT):c.x;
+    const z=!migrate&&valid(prior?.z)?clamp(prior.z,-12.4,SHIP_STERN-.3):c.z;
+    return {...c,x,z,yaw:!migrate&&valid(prior?.yaw)?prior.yaw:c.yaw,
      following:Boolean(prior?.following),
      seated:prior?.seated===undefined?Boolean(c.seated)&&!prior?.following:Boolean(prior.seated),
      returning:Boolean(prior?.returning),seatLocked:Boolean(prior?.seatLocked),
@@ -71,15 +76,30 @@ export class ShipInterior{
    this.social=new ShipCrewSocial(data.social);
    this.routine=new ShipCrewAutonomy(data.routine);
    this.greetings=new ShipCrewGreetings(this.crew);
+  if(this.deck==="upper"&&this.z>DECK_RAMP.start&&this.z<DECK_RAMP.end&&Math.abs(this.x-DECK_RAMP.x)<DECK_RAMP.halfWidth+.27)this.x=DECK_RAMP.x+DECK_RAMP.halfWidth+.29;
   if(!this.canOccupy(this.x,this.z,{ignoreCrew:true})){this.x=0;this.z=-8.2;this.deck="upper";}
  }
  get floorY(){return deckHeight(this.deck,this.z,this.hatchPassable,this.rampEndY);}
  canOccupy(x,z,{ignoreCrew=false,deck=this.deck}={}){
   if(!valid(x)||!valid(z)||Math.abs(x)>SHIP_WALK_LIMIT||z< -12.75||z>EXIT_RAMP.end)return false;
   if(z>SHIP_STERN-.3&&(deck!=="lower"||!this.hatchPassable||Math.abs(x)>EXIT_RAMP.halfWidth-.27))return false;
+  if(deck==="roof"){
+   if(!this.suitOn||z<ROOF_MIN_Z+.27||z>SHIP_STERN-.27)return false;
+   if(z>ROOF_RAMP.start&&z<ROOF_RAMP.end&&Math.abs(x)<ROOF_RAMP.halfWidth+.27)return false;
+   return !roofFixtureBlocked(this,x,z);
+  }
+  if(deck==="roof-ramp")return this.suitOn&&Math.abs(x)<=ROOF_RAMP.halfWidth-.27&&z>=ROOF_RAMP.start&&z<=ROOF_RAMP.end&&
+   (z>ROOF_OUTER_Z+.28||this.roofOuterOpen);
+  if(deck==="upper"){
+   if(z>ROOF_OUTER_Z+.02)return false;
+   if(Math.abs(z-ROOF_INNER_Z)<.28&&(!this.roofInnerOpen||Math.abs(x)>ROOF_RAMP.halfWidth-.27))return false;
+   if(Math.abs(z-ROOF_OUTER_Z)<.28&&(!this.roofOuterOpen||!this.suitOn||Math.abs(x)>ROOF_RAMP.halfWidth-.27))return false;
+   if(z>ROOF_INNER_Z+.28&&Math.abs(x)>ROOF_RAMP.halfWidth-.27)return false;
+  }
+  if(deck==="lower"&&Math.abs(z-INNER_HATCH_Z)<.28&&(!this.innerHatchOpen||Math.abs(x)>EXIT_RAMP.halfWidth-.27))return false;
   if(deck==="ramp")return Math.abs(x-DECK_RAMP.x)<=DECK_RAMP.halfWidth-.27&&z>=DECK_RAMP.start&&z<=DECK_RAMP.end;
   if(deck==="upper"&&z>DECK_RAMP.start&&z<DECK_RAMP.end&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth+.27)return false;
-  if(deck==="lower"&&z>DECK_RAMP.start&&z<DECK_RAMP.end&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth+.27)return false;
+  if(deck==="lower"&&z>DECK_RAMP.descentStart&&z<DECK_RAMP.end&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth+.27)return false;
   if(deck==="upper"&&!ignoreCrew&&this.crew.some(c=>{
    const stand=this.greetings?.standingPosition(c);
    return Math.hypot(x-c.x,z-c.z)<.48||Boolean(stand&&Math.hypot(x-stand.x,z-stand.z)<.48);
@@ -124,7 +144,7 @@ export class ShipInterior{
  }
  canReachCrew(crew){
   if(this.deck!=="upper")return false;
-  return [-4.8,4.5].every(wall=>{
+  return UPPER_BULKHEADS.every(wall=>{
    if((this.z-wall)*(crew.z-wall)>=0)return true;
    const x=this.x+(crew.x-this.x)*(wall-this.z)/(crew.z-this.z);
    return Math.abs(x)<1.15;
@@ -134,7 +154,7 @@ export class ShipInterior{
   return this.crew.filter(c=>this.distance(c)<=radius&&this.canReachCrew(c))
    .sort((a,b)=>this.distance(a)-this.distance(b));
  }
- nearStations(radius=2.8){return SHIP_STATIONS.filter(c=>c.id==="helm"?this.nearHelm:this.distance(c)<=Math.min(radius,c.radius)).sort((a,b)=>this.distance(a)-this.distance(b));}
+ nearStations(radius=2.8){return SHIP_STATIONS.filter(c=>c.id==="helm"?this.nearHelm:c.id==="hatch"?this.deck==="lower"&&this.distance(c)<=Math.min(radius,c.radius):this.deck==="upper"&&this.distance(c)<=Math.min(radius,c.radius)).sort((a,b)=>this.distance(a)-this.distance(b));}
  talk(id,voyage){
   const crew=this.crew.find(c=>c.id===id);
   if(!crew)return {ok:false,message:"乗員が見つかりません"};
@@ -147,8 +167,8 @@ export class ShipInterior{
     "目的地への航路は順調です。進路がずれたら自動航行を使ってください。",
    engineer:voyage?.fuel<18?"推進剤が少なくなっています。操縦盤の「整備・補給」から予備燃料や救援補給を利用できます。":
     "推進系は正常です。燃料は現在"+Math.round(voyage?.fuel??100)+"%。船倉の積荷も確認してください。",
-   companion:status==="orbit"?"着陸後は現地を探索しましょう。":
-    "船内の移動ができるようになりましたね。窓から見える星が少しずつ動いています。"
+   companion:"火器管制システムを監視しています。操縦室から自動防衛を操作できます。",
+   security:"上部甲板へ出る前に宇宙服と与圧室のインターロックを確認してください。"
   };
   return {ok:true,name:crew.name,message:responses[crew.id]};
  }
@@ -164,15 +184,23 @@ export class ShipInterior{
    const home=SHIP_CREW.find(c=>c.id===member.id);
    let target=member.returning?{x:home.x,z:home.z}:
     member.routineTarget??{x:this.x+(i-1)*.65,z:this.z+1.25};
-   const crossing=[-4.8,4.5].find(w=>(member.z-w)*(target.z-w)<0);
-   if(crossing!==undefined)target={x:0,z:crossing+(member.z<crossing?1:-1)};
+   if(this.deck!=="upper"&&member.following)continue;
+   const crossing=UPPER_BULKHEADS.find(w=>(member.z-w)*(target.z-w)<0);
+   if(crossing!==undefined)target={x:0,z:crossing+(member.z<crossing ? .45 : -.45)};
+   const r=DECK_RAMP,needsBypass=(Math.max(member.z,target.z)>r.start&&Math.min(member.z,target.z)<r.end);
+   if(needsBypass){
+    const lane=member.x<0?-1.65:1.65;
+    if(member.z>=r.start-.45&&member.z<r.start-.1&&target.z>r.start)target={x:0,z:r.start-.08};
+    else if(Math.abs(member.x)<1.29&&member.z>=r.start-.1&&member.z<=r.end+.45)target={x:lane,z:member.z};
+    else if(member.z>r.start&&member.z<r.end&&(target.z<=r.start||target.z>=r.end||Math.abs(target.x)<1.29))target={x:lane,z:target.z};
+   }
    const distance=Math.hypot(target.x-member.x,target.z-member.z);
    const maxStep=Math.min(.16,dt)*1.9;
-   if(member.returning&&crossing===undefined&&distance<=maxStep){
-    member.x=home.x;member.z=home.z;member.returning=false;member.seated=true;member.yaw=home.yaw;
+   if(member.returning&&Math.hypot(member.x-home.x,member.z-home.z)<=maxStep){
+    member.x=home.x;member.z=home.z;member.returning=false;member.seated=Boolean(home.seated);member.yaw=home.yaw;
     continue;
    }
-   if(!member.returning&&distance<.35)continue;
+   if(distance<.00001||!member.returning&&distance<.35&&target===member.routineTarget)continue;
    const step=Math.min(distance,maxStep);
    const dx=(target.x-member.x)/distance*step,dz=(target.z-member.z)/distance*step;
    const nextX=member.x+dx,nextZ=member.z+dz;
@@ -202,6 +230,7 @@ export class ShipInterior{
  setCrewSeated(id,seated){
   const member=this.crew.find(c=>c.id===id);
   if(!member)return {ok:false,message:"乗員が見つかりません"};
+  if(member.id==="security"&&seated)return {ok:false,message:"保安員は立哨中です"};
   if(this.seated||this.distance(member)>CREW_REACH||!this.canReachCrew(member))
    return {ok:false,message:"乗員の近くで着席を指示してください"};
   if(!seated){
@@ -235,8 +264,8 @@ export class ShipInterior{
    return {ok:false,message:"乗員に近づいてください"};
   return this.social.deepen(id,kind);
  }
- snapshot(){return {schemaVersion:2,deck:this.deck,x:this.x,z:this.z,yaw:this.yaw,pitch:this.pitch,mode:this.mode,
-   lastCrewId:this.lastCrewId,seated:this.seated,suitOn:this.suitOn,hatchPassable:this.hatchPassable,
+ snapshot(){return {schemaVersion:2,layoutVersion:2,deck:this.deck,x:this.x,z:this.z,yaw:this.yaw,pitch:this.pitch,mode:this.mode,
+   lastCrewId:this.lastCrewId,seated:this.seated,suitOn:this.suitOn,hatchPassable:this.hatchPassable,innerHatchOpen:this.innerHatchOpen,roofInnerOpen:this.roofInnerOpen,roofOuterOpen:this.roofOuterOpen,
    crew:this.crew.map(c=>({id:c.id,x:c.x,z:c.z,yaw:c.yaw,following:c.following,seated:c.seated,returning:c.returning,seatLocked:c.seatLocked,
     routineTarget:c.routineTarget?{...c.routineTarget}:null})),social:this.social.snapshot(),routine:this.routine.snapshot()};}
  static fromSnapshot(data){return new ShipInterior([1,2].includes(data?.schemaVersion)?data:{});}

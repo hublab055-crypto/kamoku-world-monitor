@@ -5,7 +5,7 @@ export const AVATAR_V10_MODELS = Object.freeze({
  lyra:"ライラ", mina:"ミナ", sera:"セラ", ren:"レン", noah:"ノア", elio:"エリオ"
 });
 export const AVATAR_V10_OUTFITS = Object.freeze({work:"作業服",casual:"普段着",space:"宇宙服",swim:"水着（全身・専用マテリアル）",base:"素体（全身ベースメッシュ）"});
-export const AVATAR_V10_DEFAULTS = Object.freeze({player:"ren",navigator:"lyra",engineer:"elio",companion:"mina"});
+export const AVATAR_V10_DEFAULTS = Object.freeze({player:"ren",navigator:"lyra",engineer:"elio",companion:"mina",security:"noah"});
 export const AVATAR_V10_FACE = [
  ["眉", [["browSize","大きさ"],["browShape","アーチ"],["browHeight","位置"]]],
  ["目", [["eyeSize","大きさ"],["eyeShape","つり目・たれ目"],["eyeSpacing","間隔"],["eyeHeight","高さ"]]],
@@ -59,3 +59,4 @@ export function fetchAvatarV10(model) {
  }
  return cache.get(model);
 }
+

@@ -17,7 +17,7 @@ export class ShipCrewSocial {
   this.members={};
   // Session-only NPC consent; a save/load or timeout revokes it automatically.
   this.casualOffers=new Map();
-  for(const id of ["navigator","engineer","companion"]){
+  for(const id of ["navigator","engineer","companion","security"]){
    const v=saved?.members?.[id]||{};
    this.members[id]={points:clamp(v.points),romance:Boolean(v.romance),family:Boolean(v.family),
     last:Object.fromEntries(Object.keys(CREW_ACTIONS).map(action=>[action,Number.isFinite(v.last?.[action])?v.last[action]:-1e9]))};

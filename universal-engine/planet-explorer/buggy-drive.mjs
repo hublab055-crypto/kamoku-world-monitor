@@ -1,6 +1,7 @@
-import {rampContactHeight} from "./ship-ramp-ground.mjs";
+import {INNER_HATCH_Z} from "./ship-deck-operations.mjs";
+import {rampContactHeight} from "./ship-ramp-ground.mjs?v=20261220-deck-ops";
 import {driveSpec} from "./buggy-spec.mjs?v=20261220-free-bike";
-import {DECK_RAMP,EXIT_RAMP,PARKING,SERVICE_BAY,SHIP_STERN,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261220-central-six";
+import {DECK_RAMP,EXIT_RAMP,PARKING,SERVICE_BAY,SHIP_STERN,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261220-deck-ops";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const DRIVE=Object.freeze({wheelRadius:.32,wheelbase:1.52,primaryRatio:3,chainRatio:3,mass:260,maxRPM:6000,idleRPM:900,maxSteer:.55,range:100});
 export function drivePose(position,spec){const p=position==="service"?SERVICE_BAY:PARKING;return {x:p.x,z:p.z,y:0,yaw:Math.PI/2,speed:0,rpm:0,wheelAngle:0,steer:0,engine:false,spec:driveSpec(spec)};}
@@ -17,7 +18,7 @@ export function steeringInput(x){x=clamp(Number(x)||0,-1,1);return Math.abs(x)<=
 export function driverSteeringInput(stickX=0,right=false,left=false){
  return steeringInput((Number(stickX)||0)+Number(!!right)-Number(!!left));
 }
-export function drivingSurface(p,{hatch=false,ground=null,surface=false}={}){
+export function drivingSurface(p,{hatch=false,ground=null,surface=false,innerHatch=true}={}){
  const corners=footprint(p);
  if(surface){
   if(!ground||corners.some(([x,z])=>!Number.isFinite(ground(x,z))))return null;
@@ -25,10 +26,18 @@ export function drivingSurface(p,{hatch=false,ground=null,surface=false}={}){
  }
  const b=ENGINE_SERVICE_BENCH, xs=corners.map(q=>q[0]),zs=corners.map(q=>q[1]);
  if(Math.min(...xs)<b.x+b.width/2&&Math.max(...xs)>b.x-b.width/2&&Math.min(...zs)<b.z+b.depth/2&&Math.max(...zs)>b.z-b.depth/2)return null;
+ if(Math.min(...zs)<INNER_HATCH_Z+.14&&Math.max(...zs)>INNER_HATCH_Z-.14){
+  if(!innerHatch)return null;
+  // Only the footprint intersecting the gate slab matters, not corners far from it.
+  const crossing=corners.filter(([,z])=>Math.abs(z-INNER_HATCH_Z)<=.14).map(([x])=>x);
+  for(const [x,z] of corners)for(const [xx,zz] of corners)for(const gate of [INNER_HATCH_Z-.14,INNER_HATCH_Z+.14])
+   if((z-gate)*(zz-gate)<0)crossing.push(x+(xx-x)*(gate-z)/(zz-z));
+  if(crossing.some(x=>Math.abs(x)>EXIT_RAMP.halfWidth-.08))return null;
+ }
  for(const [x,z] of corners){
   if(z<=SHIP_STERN){if(Math.abs(x)>6.7||z< -12.6)return null;
    const r=BUGGY_PARTS_RACK;if(Math.abs(x-r.x)<=r.width/2&&Math.abs(z-r.z)<=r.depth/2)return null;
-   if(z>DECK_RAMP.start&&z<DECK_RAMP.end&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth)return null;
+   if(z>DECK_RAMP.descentStart&&z<DECK_RAMP.end&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth)return null;
    if(x>2&&z<4.5&&z>-3.0)return null;
   }else if(z<=EXIT_RAMP.end){if(!hatch||Math.abs(x)>EXIT_RAMP.halfWidth-.08)return null;}
   else if(!hatch||!ground||Math.hypot(x,z)>DRIVE.range||!Number.isFinite(ground(x,z)))return null;
