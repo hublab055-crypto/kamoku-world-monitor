@@ -10,10 +10,10 @@ import {installCarrierPortUI} from "./carrier-port-ui.mjs?v=20261219-conquest";
 import {pedestrianRampEntry,pedestrianRampExit,walkingShipYaw} from "./pedestrian-ship-ramp.mjs";
 import {blockedByStoneWall} from "./construction-system.mjs";
 import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261220-free-bike";
-import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261220-deck-ops";
-import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261220-deck-ops";
-import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261220-deck-ops";
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261220-deck-ops";
+import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261220-roof-layout";
+import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261220-roof-layout";
+import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261220-roof-layout";
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261220-roof-layout";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261122-v05-natural";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
@@ -2082,7 +2082,7 @@ function startShipTransfer(){return voyage?.kind==="surface-to-surface"?
  voyage.startTransfer():{ok:false,message:"軌道上で航路を設定してください"};}
 function shipEgress(){
  if(voyage?.isCarrierDocked?.()){const r=enterCarrierDeck(voyage,EXIT_RAMP.end);if(r.ok){voyageUI?.close();shipInteractionUI?.update(true);shipModeling?.close();saveCelestialVoyage();}return r;}
- if(voyage?.interior?.buggyMounted)return {ok:false,message:"バギーを格納・降車してから下船してください"};
+ if(voyage?.interior?.buggyMounted)return {ok:false,message:"車両を格納・降車してから下船してください"};
  if(crewTestState||voyage?.kind!=="surface-to-surface"||!voyage.canDisembark())
   return {ok:false,message:"地表に着陸し、立ち上がってハッチを開け、船尾へ近づいてください"};
  if(!surfaceShip?.present(solarSystem.currentId))return {ok:false,message:"地表の着陸地点が未確定です"};
@@ -2119,7 +2119,7 @@ function completeShipLanding(){
  return travelToCelestial(voyage.destinationId,0,true);
 }
 function canDepartCelestial({boarding=false}={}){
- if(hangarBuggy?.surfaceDriving)return {ok:false,message:"先にバギーから降車してください"};
+ if(hangarBuggy?.surfaceDriving)return {ok:false,message:"先に車両から降車してください"};
  if(xrUI?.active&&!(boarding&&xrUI.mode==="vr"))return {ok:false,message:"VR/MRを終了してから航行してください"};
  if(law?.custody||railwaySecurity?.jailed||law?.pendingDeath||law?.gameOver)
   return {ok:false,message:"拘束・継承処理中は他天体に移動できません"};
@@ -2206,7 +2206,7 @@ function finishCelestialVoyage(){
  return travelToCelestial(id,0);
 }
 function travelToCelestial(id,flightDays,stayAboard=false){
- if(hangarBuggy?.surfaceDriving)return {ok:false,message:"先にバギーから降車してください"};
+ if(hangarBuggy?.surfaceDriving)return {ok:false,message:"先に車両から降車してください"};
  if(xrUI?.active&&!(stayAboard&&xrUI.mode==="vr"))return {ok:false,message:"VR/MRを終了してから航行してください"};
  if(law?.custody||railwaySecurity?.jailed||law?.pendingDeath||law?.gameOver)
   return {ok:false,message:"拘束・継承処理中は他天体に移動できません"};
@@ -3471,7 +3471,7 @@ function buggyExitToPlanet(p,look){
  placeBuggyPlayer(p,p,look);squad.repositionAfterLanding();
  voyage=null;renderer.shipVoyage=null;renderer.patchKey=null;
  running=true;simWorld.clock.paused=false;voyageUI?.close();surfaceShipUI?.update(true);
- log("🌍 バギーで地表へ。陸地をそのまま探索できます");return true;
+ log("🌍 車両で地表へ。陸地をそのまま探索できます");return true;
 }
 function buggyReturnToHangar(p,look,pitch){
  if(voyage?.active||!surfaceShip?.present(solarSystem.currentId)||!surfaceShip.hatchOpen)return false;
