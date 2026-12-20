@@ -5,11 +5,11 @@ import {enterCarrierDeck,leaveCarrierDeck,portNearby,issueVisitPass} from "./car
 import {installCarrierPortUI} from "./carrier-port-ui.mjs?v=20261219-conquest";
 import {pedestrianRampEntry,pedestrianRampExit,walkingShipYaw} from "./pedestrian-ship-ramp.mjs";
 import {blockedByStoneWall} from "./construction-system.mjs";
-import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261219-carousel-salvage";
+import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261220-free-bike";
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs";
 import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261219-engine-service";
-import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261219-engine-service";
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261220-targets";
+import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261220-free-bike";
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261220-free-bike";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261122-v05-natural";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
@@ -42,7 +42,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261220-surface-mining";
+import {ExplorerRenderer} from "./render.mjs?v=20261220-free-bike";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -58,7 +58,7 @@ import {FactionStrategy} from "./faction-strategy.mjs?v=0.9g-strategy";
 import {installStrategyUI} from "./faction-strategy-ui.mjs?v=0.9g-strategy";
 import {installTerritoryUI} from "./territory-ui.mjs?v=0.9o-public-bonds";
 import {installOwnerEditor} from "./owner-editor-ui.mjs?v=0.9c-asset-v2";
-import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261220-targets";
+import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261220-free-bike";
 import {installDesignStudio} from "./design-studio-ui.mjs?v=20261127-carry";
 import {installAssetStudio} from "./asset-studio-ui.mjs?v=0.9c-asset-v2";
 import {BattleTest} from "./battle-test.mjs?v=20261219-conquest";
@@ -3409,7 +3409,7 @@ function buggyReturnToHangar(p,look,pitch){
  voyage=new ShipJourney({originId:solarSystem.currentId,shipSystems:surfaceShip.shipSystems,fuel:surfaceShip.fuel,
   launchDay:planet.timeDays,launchSite:surfaceShip.snapshot(),hatchOpen:true,status:"docked",
   interior:{schemaVersion:1,deck:"lower",x:p.x,z:EXIT_RAMP.end-.1,yaw:p.yaw,mode:"interior"}});
- const i=voyage.interior;i.x=p.x;i.z=p.z;i.buggyMounted=true;i.buggyQuickDrive=true;i.buggyHeading=p.yaw;i.buggyLookYaw=-look;i.buggyEyeY=p.y+1.35;i.pitch=pitch;
+ const i=voyage.interior;i.x=p.x;i.z=p.z;i.buggyMounted=true;i.buggyQuickDrive=true;i.buggyHeading=p.yaw;i.buggyLookYaw=-look;i.buggyEyeY=p.y+(p.spec?.eyeHeight??1.35);i.pitch=pitch;
  running=false;simWorld.clock.paused=true;renderer.shipVoyage=voyage;surfaceShipUI?.hide();voyageUI?.show();shipInteractionUI?.update(true);
  log("🚙 バギーで格納庫へ戻りました");return true;
 }

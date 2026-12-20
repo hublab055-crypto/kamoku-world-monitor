@@ -1,8 +1,10 @@
-import {driveSpec} from "./buggy-spec.mjs";
-import {vehiclePoint} from "./buggy-drive.mjs?v=20261219-uc-market";
-export const PURCHASED_TYPES=Object.freeze(["buggy","excavator"]);
+import {driveSpec,vehiclePerformanceLimits} from "./buggy-spec.mjs?v=20261220-free-bike";
+import {vehiclePoint} from "./buggy-drive.mjs?v=20261220-free-bike";
+export const PURCHASED_TYPES=Object.freeze(["buggy","excavator","motorcycle"]);
 export const EXCAVATOR_SPEC=Object.freeze({name:"車輪式シャベルカー＋ダンプ",displacement:1200,torque:180,ratio:16,mass:1500,wheelRadius:.35,wheelbase:1.45,halfWidth:.84,halfLength:2.65,maxSpeed:5,idleRPM:800,maxRPM:3000,maxSteer:.48,suspensionTravel:.15});
-export const purchasedSpec=kind=>kind==="excavator"?{...EXCAVATOR_SPEC}:driveSpec();
+const bikeBase={name:"探査バイク",displacement:350,torque:24,ratio:8,mass:155,wheelRadius:.32,wheelbase:1.44,halfWidth:.44,halfLength:1.10,idleRPM:900,maxRPM:8000,maxSteer:.62,suspensionTravel:.18,eyeHeight:1.55,twoWheeler:true};
+export const MOTORCYCLE_SPEC=Object.freeze({...bikeBase,...vehiclePerformanceLimits(bikeBase)});
+export const purchasedSpec=kind=>kind==="excavator"?{...EXCAVATOR_SPEC}:kind==="motorcycle"?{...MOTORCYCLE_SPEC}:driveSpec();
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 export const DEFAULT_ARM=Object.freeze({slew:0,boom:22,stick:-45,bucket:-20,dump:0});
 export function restoreArm(raw){
@@ -27,6 +29,41 @@ export function purchasedVehicleVisual(v,p){
   box(0,.44,0,1.12,.15,1.86,steel);box(0,.69,.42,.63,.42,.55,silver);box(0,.67,-.19,.63,.25,.45,dark);box(0,.93,.04,.64,.49,.11,dark);
   box(0,.65,-.71,.87,.24,.40,yellow);for(const x of [-.42,.42])box(x,.62,.75,.18,.17,.36,yellow);
   emit(0,1.05,-.55,[cube(0,0,0,.62,.07,.08,dark),cube(0,-.12,0,.07,.25,.07,silver)]);return parts;
+ }
+ if(v.kind==="motorcycle"){
+  // All geometry remains in local metres; the roll/pitch is shared by the
+  // frame, wheels and rider. Front wheel/fork steer around their own pivots.
+  const bank=p.bank??0,pitch=p.pitch??0,cb=Math.cos(bank),sb=Math.sin(bank),cp=Math.cos(pitch),sp=Math.sin(pitch),blue=[.13,.56,.70];
+  const part=(role,x,y,z,details,steer=0,wheelAngle=0)=>{
+   const u=x*cb+y*sb,h=-x*sb+y*cb,w=z*cp+h*sp;
+   const [a,b]=vehiclePoint(p,u,w);
+   parts.push({id:id+"-"+role,role,shape:"cube",x:a,y:(p.y??0)+h*cp-z*sp,z:b,yaw:-p.yaw,pitch,bank,steer,wheelAngle,details});
+  };
+  const cyl=(x,y,z,r,h,color,axis="y")=>({shape:"cylinder",x,y,z,w:r*2,h,d:r*2,color,axis,center:true});
+  const turn=-(p.steer??0);
+  for(const [role,z,steer] of [["frontWheel",-.72,turn],["rearWheel",.72,0]]){
+   const spokes=Array.from({length:8},(_,i)=>cube(0,0,0,.065,.43,.035,silver,i*Math.PI/8));
+   part(role,0,.32,z,[cyl(0,0,0,.32,.14,dark,"x"),cyl(0,0,0,.225,.152,steel,"x"),...spokes,cyl(0,0,0,.075,.19,silver,"x"),cyl(.08,0,0,.135,.025,silver,"x")],steer,p.wheelAngle??0);
+  }
+  part("frame",0,0,0,[
+   cube(0,.49,.06,.13,.12,1.05,steel),cube(0,.62,-.13,.12,.11,.80,steel,-.48),
+   cube(0,.54,.37,.12,.10,.58,steel,.40),cube(0,.52,.02,.30,.32,.35,silver),
+   ...Array.from({length:5},(_,i)=>cube(0,.54+i*.034,-.06,.36,.014,.25,steel)),
+   cube(0,.80,-.20,.36,.28,.49,blue,-.12),cube(0,.97,-.22,.12,.035,.13,silver),
+   cube(0,.83,.26,.30,.11,.53,dark),cube(0,.725,.62,.29,.09,.47,blue,.16),
+   cube(0,.77,.83,.18,.065,.065,[.85,.12,.09]),cube(0,.70,.88,.13,.065,.06,silver),
+   ...[-.19,.19].map(x=>cube(x,.40,.38,.07,.08,.68,steel,.24)),
+   cube(-.20,.49,.40,.045,.075,.58,dark,.24),cyl(-.205,.32,.72,.115,.04,silver,"x"),
+   cube(.21,.63,.42,.11,.12,.54,silver,.16),cube(0,.44,.21,.69,.055,.07,steel)
+  ]);
+  part("fork",0,.32,-.72,[
+   ...[-.13,.13].flatMap(x=>[cube(x,.27,.08,.065,.55,.07,silver,-.29),cube(x,.12,.035,.085,.24,.09,dark,-.29)]),
+   cube(0,.37,.02,.27,.07,.50,blue),cube(0,.56,.16,.20,.12,.10,steel),
+   cube(0,.70,.20,.075,.28,.075,silver,-.30),cube(0,.83,.24,.84,.075,.075,dark),
+   ...[-.36,.36].map(x=>cube(x,.83,.24,.12,.095,.095,dark)),
+   cube(0,.66,-.01,.23,.19,.18,blue),cube(0,.66,-.112,.17,.12,.03,[.95,.94,.76])
+  ],turn);
+  return parts;
  }
  // A compact rotating upper structure and a two-axle wheeled chassis.
  const a=restoreArm(v.arm),rad=Math.PI/180,theta=a.slew*rad,cy=Math.cos(theta),sy=Math.sin(theta);
