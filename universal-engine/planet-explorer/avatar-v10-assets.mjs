@@ -1,5 +1,5 @@
 import {fetchAvatarV10} from "./avatar-v10.mjs?v=20261118-medical";
-import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20261218-seat-alignment";
+import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20261220-surface-mining";
 
 export class AvatarV10Assets {
  constructor(gl) {
@@ -42,3 +42,4 @@ export class AvatarV10Assets {
   this.models.clear();this.retryAfter.clear();
  }
 }
+

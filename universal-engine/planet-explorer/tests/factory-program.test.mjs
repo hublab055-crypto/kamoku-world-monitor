@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {FactoryRunner,FACTORY_NODES,factoryRecipe} from "./factory-program.mjs";
-import {factoryAdapter} from "./factory-ui.mjs";
-import {createFactoryMachine} from "./factory-machine.mjs";
-import {HangarHandling} from "./hangar-handling.mjs";
-import {FloorFabrication} from "./floor-fabrication.mjs";
-import {FiveAxisMachine} from "./manual-machining.mjs";
-import {WorkshopParts} from "./workshop-parts.mjs";
-import {cubeStock100} from "./workshop-starter-stock.mjs";
+import {FactoryRunner,FACTORY_NODES,factoryRecipe} from "../factory-program.mjs";
+import {factoryAdapter} from "../factory-ui.mjs";
+import {createFactoryMachine} from "../factory-machine.mjs";
+import {HangarHandling} from "../hangar-handling.mjs";
+import {FloorFabrication} from "../floor-fabrication.mjs";
+import {FiveAxisMachine} from "../manual-machining.mjs";
+import {WorkshopParts} from "../workshop-parts.mjs";
+import {cubeStock100} from "../workshop-starter-stock.mjs";
 const nc={kind:"line",axis:"x",length:5,comp:"center",depth:1,step:1,feed:1000};
 function setup(count=1){
  const m=new FiveAxisMachine();m.setToolPostAttached(false);m.clearStock();

@@ -19,7 +19,7 @@ import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261215-machined-pivots";
 import {screwDepth} from "./workshop-joints.mjs?v=20261205-fasteners";
 import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261219-carousel-salvage";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261218-seat-alignment";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261220-surface-mining";
 import {normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261118-medical";
 import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261219-carousel-salvage";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs";
@@ -60,7 +60,7 @@ import {ExpressionController,makeFaceParts,expressionPoseValues} from "./express
 import {rotZ} from "./rig.mjs?v=0.8p-fishing-motion";
 import {CameraController} from "./camera-controller.mjs";
 import {fogForGround,normalizeFogMode,sceneryRadiusForQuality,AdaptiveTerrainLOD} from "./atmosphere-lod.mjs";
-import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20261218-seat-alignment";
+import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20261220-surface-mining";
 import {CATALOG} from "./lifestyle.mjs";
 import {enemyMotion,HUMANOID_MONSTERS} from "./enemy-motion.mjs";
 import {furnitureGeometry,campGeometry,flameGeometry,dishGeometry} from "./lifestyle-geometry.mjs";
@@ -1583,10 +1583,10 @@ export class ExplorerRenderer{
    for(const hand of ["right","left"]){
     if(paired&&hand==="left")continue;
      if(motion?.action==="bow"&&hand!==activeHand)continue;
-    const item=gear[hand],mesh=this.tools[item];
+    const item=motion?.action==="mine"&&hand===activeHand?"pickaxe":gear[hand],mesh=this.tools[item];
     if(!mesh)continue;
     const right=hand==="right";
-    const joint=info.nodes.findIndex(n=>{
+    const joint=info.jointsByName?.get(right?"Hand_R":"Hand_L")??info.nodes.findIndex(n=>{
      const name=(n.name||"").toLowerCase().replace(/[^a-z0-9]/g,"");
      return right?/(righthand|rightwrist|handright|bip.*rhand|handr$)/.test(name):
        /(lefthand|leftwrist|handleft|bip.*lhand|handl$)/.test(name);
@@ -1727,18 +1727,18 @@ export class ExplorerRenderer{
  }
  drawGroundAvatarV10(vp,transform,unit,light,dt,motion){
   if(this.drawHenshinAvatar(vp,multiply4(transform,rotateY(unit.yaw||0)),unit))return true;
-  // On the ground the original combat, swimming, capture and mounted rigs still
-  // own their specialized poses and equipment; V10 uses its authored daily clips.
-  if(this.xrView||this.captureFX||this.fauna?.mount||this.marine?.boardedId||
-   (unit.moving&&!["idle","run","crouch"].includes(motion.action))||
-   !["idle","sit","eat","sleep","run","crouch","pickup","lift","holdBaby",
+  // On the ground V10 owns daily and mining poses. Combat, swimming, capture
+  // and mounted rigs still use their existing specialized paths.
+  if((this.xrView&&motion.action!=="mine")||this.captureFX||this.fauna?.mount||this.marine?.boardedId||
+   (unit.moving&&!["idle","run","crouch","mine"].includes(motion.action))||
+   !["idle","sit","eat","sleep","run","crouch","pickup","lift","holdBaby","mine",
     "wave","stretch","kneel","pelvicTilt","supportedSquat","laborBreathing","sideRest","rockBaby"].includes(motion.action))return false;
   const animation=this.socialAnimations.get("player");
-  if(animation)return false;
+  if(animation&&motion.action!=="mine")return false;
   const action={sit:"Seated"}[motion.action]||motion.action;
   const character=multiply4(transform,rotateY(unit.yaw||0));
   const asset=this.drawAvatarV10("player",vp,character,light,dt,{motion:action,moving:Boolean(unit.moving),
-   motionProgress:Number.isFinite(motion.progress)?motion.progress:null,hand:motion.hand||"right"});
+   motionProgress:Number.isFinite(motion.progress)?motion.progress:null,hand:motion.hand||this.actionHand?.player||"right"});
   if(asset)this.drawSkinnedHandEquipment(asset,"player",vp,character,light,motion);
   return Boolean(asset);
  }
@@ -4304,7 +4304,7 @@ export class ExplorerRenderer{
    lifeAction&&lifeAction!=="idle"?
    {action:lifeAction,progress:0}:this.sceneActions?.getAnimation()||{action:"idle",progress:0};
   const hitActive=(this.playerHitSeconds||0)>0;
-  const hitMotion=!marinePose&&hitActive&&!["sword","spear","greatsword","axe","bow","guard"].includes(baseMotion.action);
+  const hitMotion=!marinePose&&hitActive&&!["sword","spear","greatsword","axe","mine","bow","guard"].includes(baseMotion.action);
   const activeDaily=this.avatarDailyMotion;
   const playerMotion=capture?{action:"idle",progress:0}:hitMotion?
    {action:"hit",progress:Math.max(0,Math.min(1,1-(this.playerHitSeconds||0)/.48))}:
@@ -4421,3 +4421,4 @@ export class ExplorerRenderer{
    this.gl.deleteProgram(this.program);
  }
 }
+

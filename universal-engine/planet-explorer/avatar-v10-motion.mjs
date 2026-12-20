@@ -223,6 +223,30 @@ export function poseAvatarV10Gesture(rig,pose,{motion,time,grip,yaw=0,x=0,z=0}) 
  }
 }
 
+/** Raise, strike, recover with the selected V10 avatar's own arm and hand.
+ * UpperArm_R/L, LowerArm_R/L and Hand_R/L are the authored V10 joints.
+ */
+export function poseAvatarV10Mining(rig,pose,progress,hand="right"){
+ const names=rig.jointsByName;
+ const side=hand==="left"?"L":"R",sign=side==="L"?1:-1;
+ const shoulder=names?.get("UpperArm_"+side),elbow=names?.get("LowerArm_"+side),wrist=names?.get("Hand_"+side);
+ if([shoulder,elbow,wrist].some(i=>i===undefined)||!Number.isFinite(progress)||!(rig.scale>0))return false;
+ const t=Math.max(0,Math.min(1,progress));
+ const raise=crewPhase(t,0,.28),strike=crewPhase(t,.28,.68),recover=crewPhase(t,.68,1);
+ const lift=raise*(1-strike),impact=strike*(1-recover);
+ const chest=names.get("Chest");
+ if(chest!==undefined)pose[chest].rotation=combine(angle([1,0,0],.20*impact-.05*lift),pose[chest].rotation);
+ const head=names.get("Head");
+ if(head!==undefined)pose[head].rotation=combine(angle([1,0,0],.13*impact),pose[head].rotation);
+ // Anchor to the real shoulder so different body proportions remain intact.
+ const base=jointWorld(pose,rig.parents,shoulder).p;
+ const goal=add(base,mul([sign*(.09+.07*lift),-.36+.66*lift-.13*impact,.24-.16*lift+.22*impact],1/rig.scale));
+ const finger=[-sign*.12,-.75+.5*lift,.28+.50*impact];
+ const palm=[0,.30+.50*lift-.75*impact,1-.25*lift];
+ poseArm(rig,pose,side,goal,orientation(finger,palm),[sign*.7,-.25,.2],.98,.82);
+ return true;
+}
+
 /** Applies recorded HMD + controller poses to a real V10 skinned skeleton.
  * User height calibrates against the initial HMD; missing controllers fall
  * back to the original idle animation. Legs/feet are never claimed tracked.
@@ -257,3 +281,4 @@ export function poseAvatarV10MotionActor(rig,pose,frame){
  return true;
 }
 function clampActor(n,a,b){return Math.max(a,Math.min(b,n));}
+
