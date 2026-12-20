@@ -1,9 +1,10 @@
 import {UPPER_BULKHEADS,ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,INNER_HATCH_Z} from "./ship-deck-operations.mjs";
-import {UPPER_Y,DECK_RAMP,MACHINING_BAY,SERVICE_BAY,PARKING,deckHeight,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261220-deck-ops";
+import {CAROUSEL} from "./hangar-carousel.mjs";
+import {UPPER_Y,DECK_RAMP,MACHINING_BAY,SERVICE_BAY,PARKING,deckHeight,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261220-living-egress";
 import {SHIP_WIDTH,SHIP_HALF_WIDTH,LIVING_FURNITURE} from "./ship-workshop-layout.mjs";
-import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261220-deck-ops";
+import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261220-living-egress";
 import {XR_HOTAS} from "./ship-hotas-vr.mjs?v=20261128-vr-flight-controls";
-import {shipCelestialPosition} from "./ship-view-controls.mjs?v=20261220-deck-ops";
+import {shipCelestialPosition} from "./ship-view-controls.mjs?v=20261220-living-egress";
 import {starDirections,inertialToShip,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261112-warp";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {CREW_CUSHION,PILOT_CUSHION,crewSeatYaw,cushionTop} from "./ship-seat-alignment.mjs";
@@ -309,8 +310,7 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2){
   for(const i of [0,1,2,0,2,3])a.push(...points[i],...normal,...col);
   for(let k=0;k<=12;k++){const t=k/12;box(a,(x1+x2)/2,y1+(y2-y1)*t+.012,z1+(z2-z1)*t,x2-x1,.025,.045,"line");}
  };
- // Forward access bridge preserves full vehicle clearance above carousel slot D.
- box(a,DECK_RAMP.x,UPPER_Y-.11,(DECK_RAMP.start+DECK_RAMP.descentStart)/2,2*DECK_RAMP.halfWidth,.22,DECK_RAMP.descentStart-DECK_RAMP.start,"floor");
+ // The living-area ramp is separate from the hangar turntable.
  slope(DECK_RAMP.x-DECK_RAMP.halfWidth,DECK_RAMP.x+DECK_RAMP.halfWidth,DECK_RAMP.descentStart,DECK_RAMP.end,UPPER_Y,0);
  for(const side of [-1,1])for(let k=0;k<=10;k++){const t=k/10;box(a,DECK_RAMP.x+side*DECK_RAMP.halfWidth,deckHeight("ramp",DECK_RAMP.start+(DECK_RAMP.end-DECK_RAMP.start)*t)+.43,DECK_RAMP.start+(DECK_RAMP.end-DECK_RAMP.start)*t,.09,.85,.09,"frame");}
  // Inner bulkhead stays fixed; sliding panel is separately drawn from live state.
@@ -326,7 +326,13 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2){
  }
  box(a,0,ROOF_DECK_Y+.28,-6.75,SHIP_WIDTH,.56,.09,"frame");
  box(a,0,ROOF_DECK_Y+.28,SHIP_STERN-.05,SHIP_WIDTH,.56,.09,"frame");
- if(open)slope(-EXIT_RAMP.halfWidth,EXIT_RAMP.halfWidth,EXIT_RAMP.start,EXIT_RAMP.end,0,rampEndY);
+ if(open){
+  slope(-EXIT_RAMP.halfWidth,EXIT_RAMP.halfWidth,EXIT_RAMP.start,EXIT_RAMP.end,0,rampEndY);
+  if(rampEndY===0){
+   for(const side of [-1,1])box(a,side*(EXIT_RAMP.halfWidth-.06),.34,(EXIT_RAMP.start+EXIT_RAMP.end)/2,.10,.68,EXIT_RAMP.end-EXIT_RAMP.start,"frame");
+   box(a,0,.34,EXIT_RAMP.end-.05,2*EXIT_RAMP.halfWidth,.68,.10,"frame");
+  }
+ }
  box(a,DECK_RAMP.x,UPPER_Y-.17,(DECK_RAMP.end+SHIP_STERN)/2,2*DECK_RAMP.halfWidth,.36,SHIP_STERN-DECK_RAMP.end,"floor");
  // Lower workshop and large component service area markings.
  for(const b of [SERVICE_BAY,MACHINING_BAY]){
@@ -336,7 +342,7 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2){
   }
  }
  // Fixed console on the starboard side of the ramp landing.
- const cz=DECK_RAMP.end;
+ const cz=CAROUSEL.z+.75;
  box(a,1.23,.48,cz,.23,.94,.25,"frame");
  box(a,1.23,1.02,cz,.61,.19,.38,"dark");
  for(const dx of [-.18,0,.18])box(a,1.23+dx,1.124,cz,.125,.025,.21,dx?[.23,.8,.9]:[1,.62,.15]);

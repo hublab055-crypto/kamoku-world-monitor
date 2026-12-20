@@ -1,10 +1,10 @@
 import {ShipAirlock,INNER_HATCH_Z,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,roofAirlockNear} from "./ship-deck-operations.mjs";
 import {restoreCarrierDocking,carrierDockingLabel,tickCarrierDocking} from "./carrier-docking.mjs?v=20261219-carrier-port";
 import {atHub} from "./hangar-carousel.mjs?v=20261220-deck-ops";
-import {SHIP_STERN,EXIT_RAMP,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261220-deck-ops";
+import {SHIP_STERN,EXIT_RAMP,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261220-living-egress";
 import {bodyById,systemIdFor} from "./solar-system.mjs?v=20261112-warp";
 import {SpaceVoyage} from "./space-voyage.mjs?v=20261117-oasis-consent";
-import {ShipInterior,PILOT_SEAT_Z,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=20261220-deck-ops";
+import {ShipInterior,PILOT_SEAT_Z,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=20261220-living-egress";
 import {normalizeTurrets} from "./ship-turrets.mjs?v=20261218-roof-turrets";
 import {advanceManualRoute,advanceRouteMotion,routeIntercept,remainingRouteFraction} from "./ship-route-motion.mjs?v=20261110-brake";
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -82,13 +82,16 @@ export class ShipJourney{
   this.radioFrequencyKHz=Number.isFinite(data.radioFrequencyKHz)?clamp(Math.round(data.radioFrequencyKHz/25)*25,118000,136975):121500;
   if(!this.engineRunning){this.throttle=0;this.volThrottle=0;this.autopilot=false;}
   this.seated=Boolean(data.seated);
+  // A deployed orbital ramp is a tethered exterior work platform, not a planet exit.
+  const orbitalSaved=this.orbitalAirlockAllowed()&&this.hatchOpen&&data.interior?.suitOn&&!this.airlock.inner&&this.airlock.pressure<=.01;
   this.interior=ShipInterior.fromSnapshot({...data.interior,
-   schemaVersion:data.interior?.schemaVersion||1,innerHatchOpen:this.airlock.inner,roofInnerOpen:this.roofAirlock.inner,roofOuterOpen:this.roofHatchOpen,roofMounts:this.turrets,hatchPassable:this.hatchOpen&&this.canOpenHatch()});
+   schemaVersion:data.interior?.schemaVersion||1,innerHatchOpen:this.airlock.inner,roofInnerOpen:this.roofAirlock.inner,roofOuterOpen:this.roofHatchOpen,roofMounts:this.turrets,hatchPassable:this.hatchOpen&&(this.canOpenHatch()||orbitalSaved),orbitalExterior:Boolean(orbitalSaved)});
   this.syncAirlock();
   this.interior.mode=this.seated?"cockpit":"interior";
   this.interior.seated=this.seated;
   if(this.seated){this.interior.z=PILOT_SEAT_Z;this.interior.deck="upper";}
-  if(!this.canOpenHatch()&&!(this.orbitalAirlockAllowed()&&this.interior.suitOn&&this.inChamber()&&!this.airlock.inner&&this.airlock.pressure<=.01))this.hatchOpen=false;
+  if(!this.canOpenHatch()&&!(orbitalSaved&&this.interior.deck==="lower"&&this.interior.z>INNER_HATCH_Z+.3))this.hatchOpen=false;
+  this.airlockWalk=null;this.syncAirlock();
   if(this.isCarrierDocked())this.interior.rampEndY=-2;
  }
  get active(){return true;}
@@ -112,7 +115,7 @@ export class ShipJourney{
  get inWarp(){return this.warpEngaged||this.warpSpeed>0;}
  setWarp(on){
   if(!on){this.warpEngaged=false;return {ok:true};}
-  if(this.carrierDocking||this.roofHatchOpen)return {ok:false,message:"着艦手続き・停泊中または上部甲板ハッチ開放中はワープできません"};
+  if(this.carrierDocking||this.roofHatchOpen||this.hatchOpen)return {ok:false,message:"着艦手続き中または外ハッチ開放中はワープできません"};
   if(!this.seated||!this.canTranslate||!this.destinationId||this.warpArrived||this.fuel<2)
    return {ok:false,message:"ワープには宇宙空間・着席・未到達の目的地・燃料2%以上が必要です"};
   if(!this.interstellar)this.warpProgress=Math.max(this.warpProgress,this.progress);
@@ -193,11 +196,17 @@ export class ShipJourney{
   this.hatchLocked=Boolean(on);
   return {ok:true,message:"ハッチロック "+(this.hatchLocked?"ON":"OFF")};
  }
- syncAirlock(){this.interior.innerHatchOpen=this.airlock.inner;this.interior.roofInnerOpen=this.roofAirlock.inner;this.interior.roofOuterOpen=this.roofHatchOpen;this.interior.roofMounts=this.turrets;}
+ syncAirlock(){this.interior.innerHatchOpen=this.airlock.inner;this.interior.roofInnerOpen=this.roofAirlock.inner;this.interior.roofOuterOpen=this.roofHatchOpen;this.interior.roofMounts=this.turrets;
+  const orbital=this.orbitalAirlockAllowed()&&this.hatchOpen&&this.interior.suitOn&&!this.airlock.inner&&this.airlock.pressure<=.01&&this.airlock.cycle===null;
+  this.interior.orbitalExterior=Boolean(orbital);this.interior.hatchPassable=this.hatchOpen&&(this.canOpenHatch()||orbital);
+  if(orbital)this.interior.rampEndY=0;
+ }
  roofAccessAllowed(){return !this.inWarp&&!this.carrierDocking&&["docked","landed","origin-orbit","orbit","cruise","approach","flyby"].includes(this.status);}
  roofChamber(){const i=this.interior;return i.deck==="upper"&&i.z>ROOF_INNER_Z+.28&&i.z<ROOF_OUTER_Z-.28&&Math.abs(i.x)<=ROOF_RAMP.halfWidth-.27;}
  roofAirlockAction(action){
   const i=this.interior,a=this.roofAirlock;
+  if(action==="cancel-walk")return this.cancelAirlockWalk();
+  if(action==="walk-out"||action==="walk-in")return this.startAirlockWalk("roof",action==="walk-out");
   if(!roofAirlockNear(i)||this.carrierDocking?.visitor)return {ok:false,message:"2階の与圧室へ移動してください"};
   if(action==="suit"){
    if(i.suitOn&&(i.deck!=="upper"||this.roofChamber()&&a.pressure<.99))return {ok:false,message:"与圧室の再与圧を完了してから宇宙服を外してください"};
@@ -205,7 +214,7 @@ export class ShipJourney{
   }
   let result;
   if(action==="inner"){
-   if(i.deck!=="upper"||Math.abs(i.z-ROOF_INNER_Z)>2.0)return {ok:false,message:"内ハッチの近くで操作してください"};
+   if(i.deck!=="upper"||!this.roofChamber()&&Math.abs(i.z-ROOF_INNER_Z)>2.0)return {ok:false,message:"内ハッチの近くで操作してください"};
    result=a.toggleInner({outer:this.roofHatchOpen,ground:false,occupied:Math.abs(i.z-ROOF_INNER_Z)<.45});
   }else if(action==="depress"||action==="press"){
    if(!this.roofChamber())return {ok:false,message:"与圧室内で操作してください"};
@@ -213,19 +222,21 @@ export class ShipJourney{
   }else if(action==="outer"){
    if(!this.roofAccessAllowed()||!i.suitOn||a.inner||a.pressure>.01||a.cycle!==null)
     return {ok:false,message:"安全な航行状態・宇宙服・内ハッチ閉・減圧完了を確認してください"};
-   if(i.deck==="roof"||Math.abs(i.z-ROOF_OUTER_Z)>2.0)return {ok:false,message:"外ハッチの近くで操作してください"};
+   if(i.deck!=="upper"||!this.roofChamber())return {ok:false,message:"外ハッチの近くで操作してください"};
    if(Math.abs(i.z-ROOF_OUTER_Z)<.45)return {ok:false,message:"ハッチの可動範囲から離れてください"};
    this.roofHatchOpen=!this.roofHatchOpen;result={ok:true,message:"上部甲板ハッチ "+(this.roofHatchOpen?"開":"閉")};
   }else return {ok:false,message:"操作不明"};
   this.syncAirlock();return result;
  }
- orbitalAirlockAllowed(){return !this.inWarp&&!this.carrierDocking&&["origin-orbit","orbit"].includes(this.status);}
+ orbitalAirlockAllowed(){return !this.inWarp&&!this.carrierDocking&&["origin-orbit","orbit","cruise","approach","flyby"].includes(this.status);}
  inChamber(){return this.interior.deck==="lower"&&this.interior.z>INNER_HATCH_Z+.3&&this.interior.z<SHIP_STERN-.3;}
  airlockAction(action,{occupied=false}={}){
+  if(action==="cancel-walk")return this.cancelAirlockWalk();
+  if(action==="walk-out"||action==="walk-in")return this.startAirlockWalk("hangar",action==="walk-out");
   if(this.seated||this.interior.deck!=="lower"||Math.abs(this.interior.z-INNER_HATCH_Z)>5.4)return {ok:false,message:"減圧室の近くへ移動してください"};
   const ground=this.canOpenHatch();
   if(action==="suit"){
-   if(this.inChamber()&&(!ground&&this.airlock.pressure<.99))return {ok:false,message:"再与圧まで宇宙服を外せません"};
+   if(this.interior.suitOn&&!ground&&this.interior.z>INNER_HATCH_Z+.3&&this.airlock.pressure<.99)return {ok:false,message:"再与圧まで宇宙服を外せません"};
    this.interior.suitOn=!this.interior.suitOn;return {ok:true,message:"宇宙服 "+(this.interior.suitOn?"装着":"解除")};
   }
   let r;
@@ -236,21 +247,49 @@ export class ShipJourney{
   }else return {ok:false,message:"操作不明"};
   this.syncAirlock();return r;
  }
+ airlockWalkAllowed(which,out){
+  const i=this.interior;
+  if(this.seated||i.buggyMounted||this.carrierDocking?.visitor||this.airlockWalk)return false;
+  if(which==="roof")return this.roofHatchOpen&&this.roofAccessAllowed()&&i.suitOn&&!this.roofAirlock.inner&&this.roofAirlock.pressure<=.01&&
+   (out?this.roofChamber():roofAirlockNear(i)&&["roof","roof-ramp"].includes(i.deck));
+  return this.hatchOpen&&i.deck==="lower"&&!this.airlock.inner&&(this.canOpenHatch()||this.interior.orbitalExterior)&&
+   (out?this.inChamber():i.z>=SHIP_STERN-.1);
+ }
+ startAirlockWalk(which,out){
+  if(!this.airlockWalkAllowed(which,out))return {ok:false,message:"外ハッチと宇宙服・減圧状態、現在位置を確認してください"};
+  const i=this.interior,roof=which==="roof";
+  const points=roof?(out?[[0,i.z],[0,ROOF_RAMP.end+.32],[1.65,ROOF_RAMP.end+.32]]:
+   i.deck==="roof"?[[i.x,ROOF_RAMP.end+.32],[0,ROOF_RAMP.end+.32],[0,(ROOF_INNER_Z+ROOF_OUTER_Z)/2]]:[[0,i.z],[0,(ROOF_INNER_Z+ROOF_OUTER_Z)/2]]):
+   [[0,i.z],[0,out?(i.orbitalExterior?EXIT_RAMP.end-.35:EXIT_RAMP.end):INNER_HATCH_Z+2.5]];
+  this.airlockWalk={which,out,points};return {ok:true,message:out?"船外へ移動します":"減圧室へ戻ります"};
+ }
+ cancelAirlockWalk(){this.airlockWalk=null;return {ok:true,message:"自動歩行を中止しました"};}
+ advanceAirlockWalk(dt){
+  const job=this.airlockWalk,i=this.interior;if(!job||dt<=0)return;
+  const open=job.which==="roof"?this.roofHatchOpen&&i.suitOn:this.hatchOpen&&i.hatchPassable;
+  if(!open||i.seated||i.buggyMounted){this.airlockWalk=null;return;}
+  const point=job.points[0];if(!point){this.airlockWalk=null;return;}
+  const dx=point[0]-i.x,dz=point[1]-i.z,d=Math.hypot(dx,dz);
+  if(d<.045){job.points.shift();if(!job.points.length)this.airlockWalk=null;return;}
+  i.yaw=Math.atan2(dx,-dz);i.pitch=0;i.mode="interior";
+  const moved=i.walk(1,0,Math.min(dt,d/2.6));
+  if(!moved)this.airlockWalk=null;
+ }
  toggleHatch({remote=false,consoleControl=false}={}){
   if(this.hatchLocked)return {ok:false,message:"ハッチロックを解除してください"};
   const ground=this.canOpenHatch();
   if(!ground){
    if(remote||this.seated||!this.orbitalAirlockAllowed()||!this.inChamber()||!this.interior.suitOn||this.airlock.inner||this.airlock.pressure>.01||this.airlock.cycle!==null)
     return {ok:false,message:"軌道上の減圧室で宇宙服、内ハッチ閉、減圧完了を確認してください"};
-   this.hatchOpen=!this.hatchOpen;this.interior.hatchPassable=false;
-   return {ok:true,message:this.hatchOpen?"軌道上外ハッチ開（船外歩行は未対応）":"外ハッチ閉：再与圧してください"};
+   this.hatchOpen=!this.hatchOpen;this.syncAirlock();
+   return {ok:true,message:this.hatchOpen?"外ハッチ開：船外足場へ歩いて出られます":"外ハッチ閉：再与圧してください"};
   }
   if(this.carrierDocking?.visitor)return {ok:false,message:"自艦内で操作してください"};
   if(remote){
    if(!this.seated)return {ok:false,message:"遠隔ハッチ操作は操縦席への着席が必要です"};
   }else{
    if(this.seated)return {ok:false,message:"立ち上がってハッチに近づいてください"};
-   if(!this.isNearHatch()&&!(consoleControl&&this.interior.deck==="lower"&&atHub(this.interior)))return {ok:false,message:"船尾のハッチまで歩いてください"};
+   if(!this.isNearHatch()&&!this.inChamber()&&!(consoleControl&&this.interior.deck==="lower"&&atHub(this.interior)))return {ok:false,message:"船尾のハッチまで歩いてください"};
   }
   if(this.hatchOpen&&this.interior.z>SHIP_STERN-.2)return {ok:false,message:"ランプ上にいるためハッチを閉じられません"};
   if(!this.hatchOpen&&this.airlock.inner)return {ok:false,message:"先に内ハッチを閉じてください"};
@@ -400,7 +439,7 @@ export class ShipJourney{
  }
  tick(dt,{strafe=0,lift=0}={}){
   if(!finite(dt)||dt<0)throw Error("Invalid clock");
-  const step=clamp(dt,0,.12);this.airlock.tick(step);this.roofAirlock.tick(step);this.syncAirlock();
+  const step=clamp(dt,0,.12);this.airlock.tick(step);this.roofAirlock.tick(step);this.syncAirlock();this.advanceAirlockWalk(step);
   const docking=tickCarrierDocking(this,step);if(docking)return docking;
   // Return to wings-level when the pilot releases the stick. Autolevel
   // is stronger when horizon hold or autopilot is selected.

@@ -1,5 +1,5 @@
 import {UPPER_BULKHEADS,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,ROOF_MIN_Z,roofFixtureBlocked,FIRE_CONTROL,INNER_HATCH_Z} from "./ship-deck-operations.mjs";
-import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,SERVICE_BAY,PARKING,SHIP_STERN,EXIT_RAMP,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261220-deck-ops";
+import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,SERVICE_BAY,PARKING,SHIP_STERN,EXIT_RAMP,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261220-living-egress";
 import {SHIP_WIDTH,SHIP_WALK_LIMIT,LIVING_FURNITURE,footprint} from "./ship-workshop-layout.mjs";
 import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20261218-standing-salute";
 import {ShipCrewSocial} from "./ship-crew-social.mjs?v=20261117-oasis-consent";
@@ -53,16 +53,17 @@ export class ShipInterior{
   this.mode=["interior","cockpit"].includes(data.mode)?data.mode:"interior";
   this.lastCrewId=typeof data.lastCrewId==="string"?data.lastCrewId:null;
   this.seated=Boolean(data.seated);this.deck=restoredDeck(data);
-  // Preserve progress on the former starboard ramp when resuming an older save.
-  if(this.deck==="ramp"&&Math.abs(this.x-4.5)<=1.3){
-   this.x=DECK_RAMP.x;
-   this.z=DECK_RAMP.descentStart+clamp((this.z-5.1)/13.9,0,1)*(DECK_RAMP.end-DECK_RAMP.descentStart);
+  // Migrate saved stair occupants from the former centre/aft and older starboard ramps.
+  if(this.deck==="ramp"&&data.layoutVersion!==3&&!(Math.abs(this.x-DECK_RAMP.x)<=DECK_RAMP.halfWidth&&this.z>=DECK_RAMP.start&&this.z<=DECK_RAMP.end)){
+   const progress=Math.abs(this.x-4.5)<=1.3?clamp((this.z-5.1)/13.9,0,1):
+    data.layoutVersion===2?clamp((this.z-9.95)/2.6,0,1):clamp((this.z-9.95)/2.6,0,1);
+   this.x=DECK_RAMP.x;this.z=DECK_RAMP.descentStart+progress*(DECK_RAMP.end-DECK_RAMP.descentStart);
   }
-  this.hatchPassable=Boolean(data.hatchPassable);this.innerHatchOpen=data.innerHatchOpen!==false;
+  this.hatchPassable=Boolean(data.hatchPassable);this.orbitalExterior=Boolean(data.orbitalExterior);this.innerHatchOpen=data.innerHatchOpen!==false;
   this.suitOn=Boolean(data.suitOn);this.roofInnerOpen=data.roofInnerOpen!==false;this.roofOuterOpen=Boolean(data.roofOuterOpen);this.roofMounts=data.roofMounts;
   this.crew=SHIP_CREW.map(c=>{
     const prior=Array.isArray(data.crew)?data.crew.find(v=>v?.id===c.id):null;
-    const migrate=prior?.seated&&data.layoutVersion!==2;
+    const migrate=prior?.seated&&data.layoutVersion!==2&&data.layoutVersion!==3;
     const x=!migrate&&valid(prior?.x)?clamp(prior.x,-SHIP_WALK_LIMIT,SHIP_WALK_LIMIT):c.x;
     const z=!migrate&&valid(prior?.z)?clamp(prior.z,-12.4,SHIP_STERN-.3):c.z;
     return {...c,x,z,yaw:!migrate&&valid(prior?.yaw)?prior.yaw:c.yaw,
@@ -76,13 +77,13 @@ export class ShipInterior{
    this.social=new ShipCrewSocial(data.social);
    this.routine=new ShipCrewAutonomy(data.routine);
    this.greetings=new ShipCrewGreetings(this.crew);
-  if(this.deck==="upper"&&this.z>DECK_RAMP.start&&this.z<DECK_RAMP.end&&Math.abs(this.x-DECK_RAMP.x)<DECK_RAMP.halfWidth+.27)this.x=DECK_RAMP.x+DECK_RAMP.halfWidth+.29;
+  if(this.deck==="upper"&&this.z>DECK_RAMP.start&&this.z<DECK_RAMP.end&&Math.abs(this.x-DECK_RAMP.x)<DECK_RAMP.halfWidth+.27)this.x=DECK_RAMP.x-DECK_RAMP.halfWidth-.29;
   if(!this.canOccupy(this.x,this.z,{ignoreCrew:true})){this.x=0;this.z=-8.2;this.deck="upper";}
  }
  get floorY(){return deckHeight(this.deck,this.z,this.hatchPassable,this.rampEndY);}
  canOccupy(x,z,{ignoreCrew=false,deck=this.deck}={}){
   if(!valid(x)||!valid(z)||Math.abs(x)>SHIP_WALK_LIMIT||z< -12.75||z>EXIT_RAMP.end)return false;
-  if(z>SHIP_STERN-.3&&(deck!=="lower"||!this.hatchPassable||Math.abs(x)>EXIT_RAMP.halfWidth-.27))return false;
+  if(z>SHIP_STERN-.3&&(deck!=="lower"||!this.hatchPassable||this.orbitalExterior&&!this.suitOn||Math.abs(x)>EXIT_RAMP.halfWidth-.27||this.orbitalExterior&&z>EXIT_RAMP.end-.27))return false;
   if(deck==="roof"){
    if(!this.suitOn||z<ROOF_MIN_Z+.27||z>SHIP_STERN-.27)return false;
    if(z>ROOF_RAMP.start&&z<ROOF_RAMP.end&&Math.abs(x)<ROOF_RAMP.halfWidth+.27)return false;
@@ -187,12 +188,13 @@ export class ShipInterior{
    if(this.deck!=="upper"&&member.following)continue;
    const crossing=UPPER_BULKHEADS.find(w=>(member.z-w)*(target.z-w)<0);
    if(crossing!==undefined)target={x:0,z:crossing+(member.z<crossing ? .45 : -.45)};
-   const r=DECK_RAMP,needsBypass=(Math.max(member.z,target.z)>r.start&&Math.min(member.z,target.z)<r.end);
+   const r=DECK_RAMP,needsBypass=Math.max(member.z,target.z)>r.start&&Math.min(member.z,target.z)<r.end;
+   // The offset living stair leaves the centre corridor clear. NPCs cross
+   // the stair's longitudinal interval on the centre lane, not on its slope.
    if(needsBypass){
-    const lane=member.x<0?-1.65:1.65;
-    if(member.z>=r.start-.45&&member.z<r.start-.1&&target.z>r.start)target={x:0,z:r.start-.08};
-    else if(Math.abs(member.x)<1.29&&member.z>=r.start-.1&&member.z<=r.end+.45)target={x:lane,z:member.z};
-    else if(member.z>r.start&&member.z<r.end&&(target.z<=r.start||target.z>=r.end||Math.abs(target.x)<1.29))target={x:lane,z:target.z};
+    if(member.z<r.start&&Math.abs(member.x)>.48&&target.z>r.start)target={x:0,z:Math.min(member.z,r.start-.42)};
+    else if(member.z>r.end&&Math.abs(member.x)>.48&&target.z<r.end)target={x:0,z:Math.max(member.z,r.end+.42)};
+    else if(member.z>=r.start-.28&&member.z<=r.end+.28)target={x:0,z:target.z};
    }
    const distance=Math.hypot(target.x-member.x,target.z-member.z);
    const maxStep=Math.min(.16,dt)*1.9;
@@ -264,8 +266,8 @@ export class ShipInterior{
    return {ok:false,message:"乗員に近づいてください"};
   return this.social.deepen(id,kind);
  }
- snapshot(){return {schemaVersion:2,layoutVersion:2,deck:this.deck,x:this.x,z:this.z,yaw:this.yaw,pitch:this.pitch,mode:this.mode,
-   lastCrewId:this.lastCrewId,seated:this.seated,suitOn:this.suitOn,hatchPassable:this.hatchPassable,innerHatchOpen:this.innerHatchOpen,roofInnerOpen:this.roofInnerOpen,roofOuterOpen:this.roofOuterOpen,
+ snapshot(){return {schemaVersion:2,layoutVersion:3,deck:this.deck,x:this.x,z:this.z,yaw:this.yaw,pitch:this.pitch,mode:this.mode,
+   lastCrewId:this.lastCrewId,seated:this.seated,suitOn:this.suitOn,hatchPassable:this.hatchPassable,orbitalExterior:this.orbitalExterior,innerHatchOpen:this.innerHatchOpen,roofInnerOpen:this.roofInnerOpen,roofOuterOpen:this.roofOuterOpen,
    crew:this.crew.map(c=>({id:c.id,x:c.x,z:c.z,yaw:c.yaw,following:c.following,seated:c.seated,returning:c.returning,seatLocked:c.seatLocked,
     routineTarget:c.routineTarget?{...c.routineTarget}:null})),social:this.social.snapshot(),routine:this.routine.snapshot()};}
  static fromSnapshot(data){return new ShipInterior([1,2].includes(data?.schemaVersion)?data:{});}

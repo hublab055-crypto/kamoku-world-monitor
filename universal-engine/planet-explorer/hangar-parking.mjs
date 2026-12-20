@@ -1,8 +1,8 @@
 import {inCarousel} from "./hangar-carousel.mjs?v=20261220-central-six";
-import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261220-central-six";
+import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261220-living-egress";
 import {INNER_HATCH_Z} from "./ship-deck-operations.mjs";
-import {drivingSurface,footprint} from "./buggy-drive.mjs?v=20261220-central-six";
-import {collides,workshopObstacles} from "./vehicle-fleet.mjs?v=20261220-fleet-service";
+import {drivingSurface,footprint} from "./buggy-drive.mjs?v=20261220-living-egress";
+import {collides,workshopObstacles} from "./vehicle-fleet.mjs?v=20261220-living-egress";
 import {DEFAULT_ARM} from "./purchased-vehicle.mjs?v=20261220-fleet-service";
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 function ready(model,v,automatic){

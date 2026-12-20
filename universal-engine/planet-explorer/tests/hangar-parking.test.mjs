@@ -49,8 +49,8 @@ test("automatic admission closes outer hatch before opening inner hatch for ever
   assert.equal(result,"駐機完了",kind);assert.equal(closed,true);
  }
 });
-test("ramp lands on fixed hub with local hatch controls and lock",()=>{
- const interior={x:DECK_RAMP.x,z:DECK_RAMP.end,deck:"lower"};
+test("fixed carousel hub retains local hatch controls independently of stairs",()=>{
+ const interior={x:CAROUSEL.x,z:CAROUSEL.z,deck:"lower"};
  assert.ok(atHub(interior));
  const v=new ShipJourney({originId:"terra",status:"landed",hatchOpen:false,interior});
  assert.ok(!v.toggleHatch().ok);assert.ok(!v.toggleHatch({consoleControl:true}).ok);
@@ -63,6 +63,6 @@ test("ramp lands on fixed hub with local hatch controls and lock",()=>{
 import {ShipInterior} from "../ship-interior.mjs";
 test("legacy ramp save resumes halfway down the new slope",()=>{
  const i=new ShipInterior({deck:"ramp",x:4.5,z:12.05});
- assert.equal(i.deck,"ramp");assert.equal(i.x,0);assert.ok(Math.abs(i.floorY-1.6)<1e-6);
+ assert.equal(i.deck,"ramp");assert.equal(i.x,DECK_RAMP.x);assert.ok(Math.abs(i.floorY-1.6)<1e-6);
 });
 

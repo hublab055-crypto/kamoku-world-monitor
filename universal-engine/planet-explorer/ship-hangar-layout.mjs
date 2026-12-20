@@ -6,7 +6,7 @@ export const UPPER_Y=3.2;
 // Keep roof geometry and roof-mounted equipment on the same datum.
 export const SHIP_ROOF_Y=ROOF_DECK_Y+2;
 export const SHIP_STERN=STERN_Z,SHIP_NOSE=-13.1,SHIP_LENGTH=SHIP_STERN-SHIP_NOSE;
-export const DECK_RAMP=Object.freeze({x:CAROUSEL.x,halfWidth:.86,start:CAROUSEL.z-6.65,descentStart:CAROUSEL.z-1.85,end:CAROUSEL.z+.75});
+export const DECK_RAMP=Object.freeze({x:1.75,halfWidth:.56,start:-3.35,descentStart:-3.35,end:.15});
 export const EXIT_RAMP=Object.freeze({start:SHIP_STERN,end:SHIP_STERN+8,halfWidth:2.40});
 export const HATCH_HEIGHT=2.90;
 export const HATCH_SWITCH=Object.freeze({x:EXIT_RAMP.halfWidth+.42,y:1.35,z:SHIP_STERN-.18,reach:3.0});

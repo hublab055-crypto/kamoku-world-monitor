@@ -4,7 +4,7 @@ import {ShipAirlock,ShipDeckOperations,INNER_HATCH_Z,ROOF_INNER_Z,ROOF_OUTER_Z,R
 import {ShipJourney} from "./ship-journey.mjs";
 import {normalizeAvatarRoster,AVATAR_V10_MODELS} from "./avatar-v10.mjs";
 import {SHIP_CREW,ShipInterior} from "./ship-interior.mjs";
-import {DECK_RAMP,SHIP_STERN,deckHeight} from "./ship-hangar-layout.mjs";
+import {DECK_RAMP,SHIP_STERN,EXIT_RAMP,deckHeight} from "./ship-hangar-layout.mjs";
 import {SpaceCombat} from "./space-combat.mjs";
 import {normalizeTurrets,aimTurret} from "./ship-turrets.mjs";
 import {drivingSurface,drivePose} from "./buggy-drive.mjs";
@@ -44,7 +44,7 @@ test("airlock lower deck collision and vehicle gate",()=>{
  assert.ok(SHIP_STERN-INNER_HATCH_Z>5);
 });
 test("second-deck airlock, sloped roof access and local equipment service",()=>{
- assert.ok(DECK_RAMP.start<6&&DECK_RAMP.end>12);
+ assert.ok(DECK_RAMP.start>-4.8&&DECK_RAMP.end<4.5);
  const v=new ShipJourney({originId:"terra",status:"origin-orbit",hatchOpen:false,interior:{schemaVersion:2,deck:"upper",x:0,z:15.2,suitOn:false}});
  const i=v.interior,walk=(f,s,n)=>{for(let k=0;k<n;k++)i.walk(f,s,.05);};
  const original=v.airlock.snapshot();
@@ -115,4 +115,64 @@ test("security officer has a valid default avatar and existing saves gain the ne
  assert.equal(roster.security.model,"noah");
  assert.ok(SHIP_CREW.every(c=>Object.hasOwn(AVATAR_V10_MODELS,roster[c.id].model)));
  assert.equal(roster.navigator.model,"lyra");
+});
+
+test("orbital stern exit is a traversable level work platform and restores outside save",()=>{
+ const v=new ShipJourney({originId:"terra",status:"origin-orbit",hatchOpen:false,interior:{deck:"lower",x:0,z:INNER_HATCH_Z+2.5,suitOn:true}}),i=v.interior;
+ assert.equal(v.startAirlockWalk("hangar",true).ok,false);
+ assert.equal(v.airlockAction("inner").ok,true);assert.equal(v.airlockAction("depress").ok,true);
+ for(let n=0;n<24;n++)v.tick(.1);
+ assert.equal(v.toggleHatch().ok,true);
+ assert.equal(v.startAirlockWalk("hangar",true).ok,true);
+ for(let n=0;n<150;n++)v.tick(.1);
+ assert.ok(i.z>SHIP_STERN+3);assert.ok(i.z<=EXIT_RAMP.end-.27);assert.equal(i.floorY,0);assert.equal(v.canDisembark(),false);
+ assert.equal(v.toggleHatch().ok,false);assert.equal(v.airlockAction("suit").ok,false);assert.equal(v.setWarp(true).ok,false);
+ const restored=new ShipJourney(v.snapshot());
+ assert.equal(restored.interior.deck,"lower");assert.ok(restored.interior.z>SHIP_STERN);assert.equal(restored.interior.floorY,0);
+ assert.equal(restored.startAirlockWalk("hangar",false).ok,true);
+ for(let n=0;n<150;n++)restored.tick(.1);
+ assert.ok(restored.inChamber());assert.equal(restored.toggleHatch().ok,true);
+ assert.equal(restored.airlockAction("press").ok,true);
+ for(let n=0;n<24;n++)restored.tick(.1);
+ assert.equal(restored.airlockAction("inner").ok,true);assert.equal(restored.airlockAction("suit").ok,true);
+});
+test("upper pressure chamber guided exit reaches roof and returns without a teleport",()=>{
+ const v=new ShipJourney({originId:"terra",status:"cruise",interior:{deck:"upper",x:0,z:17.8,suitOn:true}}),i=v.interior;
+ assert.equal(v.roofAirlockAction("inner").ok,true);assert.equal(v.roofAirlockAction("depress").ok,true);
+ for(let n=0;n<24;n++)v.tick(.1);
+ assert.equal(v.roofAirlockAction("outer").ok,true);assert.equal(v.roofAirlockAction("walk-out").ok,true);
+ for(let n=0;n<160;n++){const x=i.x,z=i.z;v.tick(.1);assert.ok(Math.hypot(i.x-x,i.z-z)<=.261);}
+ assert.equal(i.deck,"roof");assert.equal(i.floorY,ROOF_DECK_Y);assert.ok(i.x>1.3);
+ assert.equal(v.roofAirlockAction("walk-in").ok,true);
+ for(let n=0;n<160;n++)v.tick(.1);
+ assert.ok(v.roofChamber());assert.equal(v.roofAirlockAction("outer").ok,true);
+});
+test("ground pressure chamber exit walks all the way along the existing ground ramp",()=>{
+ const v=new ShipJourney({originId:"terra",status:"landed",hatchOpen:false,interior:{deck:"lower",x:0,z:SHIP_STERN-2,suitOn:false}}),i=v.interior;
+ assert.equal(v.airlockAction("inner").ok,true);assert.equal(v.toggleHatch().ok,true);
+ assert.equal(v.airlockAction("walk-out").ok,true);
+ for(let n=0;n<150;n++)v.tick(.1);
+ assert.ok(i.z>=EXIT_RAMP.end-.08);assert.ok(v.canDisembark());
+});
+
+test("airlock HUD does not depend on combat and exposes outbound and return controls",async t=>{
+ const {installDeckOperationsUI}=await import("./ship-deck-operations-ui.mjs");
+ class Element{
+  style={};children=[];selectors=new Map();hidden=false;open=false;textContent="";
+  append(...items){this.children.push(...items);}
+  replaceChildren(){this.children=[];}
+  querySelector(key){if(!this.selectors.has(key))this.selectors.set(key,new Element());return this.selectors.get(key);}
+ }
+ const host=new Element();globalThis.document={querySelector:()=>host,createElement:()=>new Element()};
+ t.after(()=>{delete globalThis.document;});
+ const v=new ShipJourney({originId:"terra",status:"origin-orbit",hatchOpen:false,interior:{deck:"lower",x:0,z:SHIP_STERN-2,suitOn:true}});
+ const ui=installDeckOperationsUI({getVoyage:()=>v,getCombat:()=>null,notify(){},onAirlock:a=>v.airlockAction(a),onRoofAirlock:a=>v.roofAirlockAction(a),onOuter:()=>v.toggleHatch()});
+ ui.update();const root=host.children[0],content=root.querySelector("[data-content]");
+ assert.equal(root.hidden,false);assert.equal(root.open,true);
+ assert.equal(content.children.some(e=>e.textContent==="船外へ"),false);
+ assert.ok(v.airlockAction("inner").ok);assert.ok(v.airlockAction("depress").ok);for(let n=0;n<24;n++)v.tick(.1);
+ assert.ok(v.toggleHatch().ok);ui.update();
+ const exit=content.children.find(e=>e.textContent==="船外へ");assert.ok(exit);exit.onclick({stopPropagation(){}});
+ assert.ok(v.airlockWalk);for(let n=0;n<150;n++)v.tick(.1);ui.update();
+ assert.ok(content.children.some(e=>e.textContent==="減圧室へ戻る"));
 });
