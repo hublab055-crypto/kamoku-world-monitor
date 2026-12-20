@@ -1,6 +1,7 @@
+import {installFleetActions} from "./fleet-service.mjs?v=20261220-fleet-service";
 import {shipFrame,shipToSurfacePose,surfaceToShipPose,canExitRamp,approachingRamp,surfaceHeight,surfaceHullBlocked} from "./buggy-surface-drive.mjs?v=20261220-free-bike";
 import {SHIP_STERN} from "./ship-hangar-layout.mjs?v=20261220-central-six";
-import {transactFleet,VEHICLE_BAYS,workshopObstacles} from "./vehicle-fleet.mjs?v=20261220-central-six";
+import {transactFleet,VEHICLE_BAYS,workshopObstacles} from "./vehicle-fleet.mjs?v=20261220-fleet-service";
 export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,onHatch,{container,getSurfaceContext=()=>null,onSurfaceExit=()=>false,onSurfaceReturn=()=>false,cameraMode=null,syncCameraButton=()=>{}}={}){
  const section=document.createElement("details");section.innerHTML=`<summary>購入・新造車両の運転</summary><small>探査バイクと採掘車両は各1台を無料初期配備。既存バギーとは別に小型4台・採掘車1台まで保有。</small>
  <details data-v-build><summary>新規製造</summary><label>車名 <input data-v-name value="自作探査車" maxlength="40"></label>
@@ -37,7 +38,15 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
  const stop=()=>{q("throttle").value=0;q("brake").value=1;q("steer").value=0;};
  const near=()=>{const v=getVoyage(),i=v?.interior;return !!v?.active&&!v.seated&&i?.deck==="lower"&&i.z>-5&&i.z<SHIP_STERN-.2;};
  const save=()=>ledger.save(model.snapshot());
- function startControls(item,i){stop();if(i){i.buggyMounted=true;i.buggyLookYaw=0;i.buggyHeading=model.fleet.drive.yaw;}q("drive").hidden=false;q("arm").hidden=item?.kind!=="excavator";q("reverse-label").textContent=item?.kind==="motorcycle"?"低速後退（取り回し）":"後退";for(const el of section.querySelectorAll("[data-arm]"))el.value=item?.arm?.[el.dataset.arm]??0;}
+ function startControls(item,i){stop();
+ if(i){panel.open=true;section.open=true;q("vehicle").value=item.id;}
+ if(i){i.buggyMounted=true;i.buggyLookYaw=0;i.buggyHeading=model.fleet.drive.yaw;}q("drive").hidden=false;q("arm").hidden=item?.kind!=="excavator";q("reverse-label").textContent=item?.kind==="motorcycle"?"低速後退（取り回し）":"後退";for(const el of section.querySelectorAll("[data-arm]"))el.value=item?.arm?.[el.dataset.arm]??0;}
+ const actions=installFleetActions({container,model,getVoyage,log,save,mount:item=>{
+  const v=getVoyage();
+  if(!v.isGrounded?.()||!model.fleet.mount(item.id,v.interior)){log("停車状態と部品の装着を確認してください");return;}
+  refresh();startControls(item,v.interior);model.fleet.drive.engine=true;
+  q("drive").scrollIntoView({block:"nearest"});
+ }});
  function stopSurface(place=true){const fleet=model.fleet,ctx=getSurfaceContext(),p=fleet.drive;if(!fleet.surfaceActive||!p||!ctx)return false;
   if(place&&Math.abs(p.speed)>.1){log("停止してから降りてください");return false;}
   const frame=shipFrame(ctx.controller,ctx.site),side=p.spec.halfWidth+.62;
@@ -49,11 +58,12 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
  if(fleet.drive){if(a==="center"){if(fleet.surfaceActive){lookYaw=lookPitch=0;}else if(i){i.buggyLookYaw=0;i.yaw=fleet.drive.yaw;i.pitch=0;}return;}if(a==="view"){if(["buggy","motorcycle"].includes(fleet.get(fleet.activeId)?.kind))cameraMode?.toggle();syncCameraButton(b);return;}if(a==="stow"){const item=fleet.get(fleet.activeId),before={...item?.arm};if(item?.kind!=="excavator"||Math.abs(fleet.drive.speed)>.05||!fleet.drive.engine){log("停車・エンジンONで操作してください");return;}
  for(const [k,n] of Object.entries({slew:0,boom:22,stick:-45,bucket:-20,dump:0}))fleet.setArm(item.id,k,n);
  try{ledger.save(model.snapshot());}catch{item.arm=before;log("保存失敗：操作を取り消しました");}for(const el of section.querySelectorAll("[data-arm]"))el.value=item.arm[el.dataset.arm];return;
- }if(a==="engine"){fleet.drive.engine=!fleet.drive.engine;if(!fleet.drive.engine)stop();}else if(a==="stop")stop();else if(a==="hatch"){if(fleet.surfaceActive||Math.abs(fleet.drive.speed)>.1||fleet.drive.z>SHIP_STERN-.5){log("船内で停止してください");return;}const r=onHatch?onHatch():v.toggleHatch?.({remote:false});if(!r?.ok)log(r?.message??"ハッチに近づいてください");}else if(a==="park"){if(fleet.surfaceActive){stopSurface();return;}const item=fleet.get(fleet.activeId);if(!fleet.park()){log("元の駐車枠で停止してください");return;}clear(i);const spot=fleet.bayPose(item.bay);i.x=spot.x+.95;i.z=spot.z;}return;}
+ }if(a==="engine"){fleet.drive.engine=!fleet.drive.engine;if(!fleet.drive.engine)stop();}else if(a==="stop")stop();else if(a==="hatch"){if(fleet.surfaceActive||Math.abs(fleet.drive.speed)>.1||fleet.drive.z>SHIP_STERN-.5){log("船内で停止してください");return;}const r=onHatch?onHatch():v.toggleHatch?.({remote:false});if(!r?.ok)log(r?.message??"ハッチに近づいてください");}else if(a==="park"){if(fleet.surfaceActive){stopSurface();return;}const item=fleet.get(fleet.activeId);if(!fleet.park()){log("元の駐車枠で停止してください");return;}clear(i);const spot=fleet.bayPose(item.bay);i.x=spot.x+Math.cos(spot.yaw)*(item.spec.halfWidth+.55);i.z=spot.z+Math.sin(spot.yaw)*(item.spec.halfWidth+.55);
+ try{save();}catch{log("駐車状態の保存に失敗しました");}}return;}
  if(!v?.active&&a==="mount"){
  const item=fleet.get(id),ctx=getSurfaceContext(),p=item&&fleet.surfacePosition(item,ctx);
  if(!p||!nearbySurface().includes(item)||model.fleetError||model.surfaceActive){log("地表の所有車両へ近づいてください");return;}
- fleet.mountAt(item,p,true);lookYaw=lookPitch=0;startControls(item,null);return;
+ if(!fleet.mountAt(item,p,true))return;lookYaw=lookPitch=0;startControls(item,null);return;
  }
  if(!near())return;
  if(a==="mount"){if(model.fleetError||!v.isGrounded?.()||!fleet.mount(id,i)){log("着陸中に選択車両へ近づいてください");return;}startControls(fleet.get(id),i);return;}
@@ -66,10 +76,13 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
  get surfaceLook(){return {yaw:lookYaw,pitch:lookPitch};},
  turnSurface(dx,dy){if(!model.fleet.surfaceActive)return false;lookYaw=Math.atan2(Math.sin(lookYaw+dx*.006),Math.cos(lookYaw+dx*.006));lookPitch=Math.max(-.78,Math.min(.78,lookPitch-dy*.004));return true;},
  saveSurface(){const ctx=getSurfaceContext();if(model.fleet.surfaceActive&&model.fleet.updateSurface(ctx))save();},
+ get approachVisible(){return actions.visible;},
+ setParking(active){surfacePanel.inert=active;if(active)surfacePanel.hidden=true;},
  stopInputs:stop,
  finishParking(i){clear(i);section.open=false;panel.open=false;},
  parkSurface(){return stopSurface(false);},
  update(dt){
+ actions.update();
  const v=getVoyage(),i=v?.interior,fleet=model.fleet,outside=!v?.active,nearby=outside?nearbySurface():[],showOutside=outside&&!model.surfaceActive&&(fleet.surfaceActive||nearby.length>0);
  surfacePanel.hidden=!showOutside;
  if(showOutside&&section.parentNode!==surfacePanel){surfacePanel.append(section);section.open=true;if(!fleet.drive&&nearby[0])q("vehicle").value=nearby[0].id;}
@@ -101,7 +114,7 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
  }else{
   fleet.tick(input,dt,{hatch:v.hatchOpen,ground:getGround},workshopObstacles(model));
   const p=fleet.drive;
-  if(canExitRamp(p)&&frame){const world=shipToSurfacePose(p,frame,ground);if(world){fleet.drive=world;fleet.surfaceActive=true;fleet.updateSurface(ctx);lookYaw=-(i.buggyLookYaw??0);lookPitch=i.pitch??0;
+  if(canExitRamp(p)&&frame&&-Math.cos(p.yaw)*p.speed>0){const world=shipToSurfacePose(p,frame,ground);if(world){fleet.drive=world;fleet.surfaceActive=true;fleet.updateSurface(ctx);lookYaw=-(i.buggyLookYaw??0);lookPitch=i.pitch??0;
    if(onSurfaceExit(world,lookYaw,lookPitch)){try{save();}catch{log("車両位置の保存に失敗しました");}return;}
    item.surfacePose=null;fleet.surfaceActive=false;fleet.drive=p;
   }}

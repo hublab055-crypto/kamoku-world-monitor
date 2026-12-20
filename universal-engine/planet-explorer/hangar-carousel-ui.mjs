@@ -1,32 +1,41 @@
 import {CAROUSEL,atHub,SLOT_NAMES} from "./hangar-carousel.mjs?v=20261220-central-six";
 import {salvageCandidates} from "./vehicle-salvage.mjs?v=20261220-central-six";
 export function installCarouselUI({container,onHatch,model,ledger,getVoyage,getBodyId,log}){
- const root=document.createElement("details");root.id="hangar-carousel-panel";
- root.style.cssText="position:absolute;right:8px;top:74px;z-index:3602;width:min(320px,85vw);max-height:min(65vh,460px);overflow:auto;background:#10232ff2;color:#eaffff;border:1px solid #76b4c7;border-radius:8px;padding:8px";
- root.innerHTML=`<summary>格納庫操作盤 · 6枠</summary>
+ const root=document.createElement("div");root.id="hangar-carousel-panel";
+ root.style.cssText="position:absolute;right:8px;top:74px;z-index:3602;max-width:min(320px,85vw);max-height:min(65vh,460px);overflow:auto;background:#10232ff2;color:#eaffff;border:1px solid #76b4c7;border-radius:8px;padding:8px";
+ root.innerHTML=`
  <style>
  #hangar-carousel-panel summary{line-height:44px;cursor:pointer}
- #hangar-carousel-panel .pad{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0}
+ #hangar-carousel-panel .pad:not([hidden]){display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
  #hangar-carousel-panel button,#hangar-carousel-panel select{touch-action:manipulation;min-height:48px;font-size:16px;max-width:100%;border-radius:8px}
  #hangar-carousel-panel button{background:#194155;color:white;border:1px solid #71cde0;padding:6px 12px}
+ #hangar-carousel-panel .pad button{min-width:52px;min-height:52px;font-size:25px;padding:4px}
+ #hangar-carousel-panel [aria-pressed=true]{background:#12624f;border-color:#61ecb7}
  #hangar-carousel-panel button:disabled{opacity:.52}
  #hangar-carousel-panel [data-slots]{white-space:pre-line;line-height:1.65}
  </style>
- <div class="pad"><button data-spin="-1">↶ 左回転</button><button data-spin="1">右回転 ↷</button>
- <button data-open>ハッチ開</button><button data-close>ハッチ閉</button></div>
- <small data-interlock></small><div data-slots></div><hr>
- <label>サルベージ <select data-recover></select></label><div data-quote></div><button data-confirm>有料回収・格納</button><output data-result style="display:block"></output>`;
+ <div class="pad" role="group" aria-label="格納庫操作盤">
+ <button data-spin="-1" aria-label="左へ60度">←</button>
+ <button data-spin="1" aria-label="右へ60度">→</button>
+ <button data-door aria-label="ハッチを開く">🚪</button></div>
+ <small data-interlock></small><details><summary>6枠・車両回収</summary><div data-slots></div><hr>
+ <label>サルベージ <select data-recover></select></label><div data-quote></div><button data-confirm>有料回収・格納</button><output data-result style="display:block"></output></details>`;
+ const details=root.querySelector("details");root.hidden=true;
  const $=k=>root.querySelector("[data-"+k+"]"),fmt=n=>n.toLocaleString("ja-JP")+" UC";
  const near=()=>{const v=getVoyage(),i=v?.interior;return !!v?.active&&!v.seated&&!v.carrierDocking?.visitor&&i?.deck==="lower"&&!i.buggyMounted&&!model.drive&&!model.fleet.drive&&Math.hypot(i.x-CAROUSEL.x,i.z-CAROUSEL.z)<9.5;};
  let stamp="",quoteStamp="";
  function update(){
-  const v=getVoyage(),i=v?.interior;root.hidden=!near();if(root.hidden){root.open=false;return;}
-  if(!root.open)return;
+  const v=getVoyage(),i=v?.interior;root.hidden=!near();if(root.hidden){details.open=false;return;}
+  root.querySelector(".pad").hidden=!atHub(i);
   const can=model.canIndex(i)&&!model.carousel.moving&&!model.fleetError&&!model.floorError;
   for(const b of root.querySelectorAll("[data-spin]"))b.disabled=!can;
   const hatch=atHub(i)&&v.canOpenHatch?.()&&!v.hatchLocked;
-  $("open").disabled=!hatch||v.hatchOpen;$("close").disabled=!hatch||!v.hatchOpen;
+  $("door").disabled=!hatch;
+  $("door").setAttribute("aria-label",v.hatchOpen?"ハッチを閉じる":"ハッチを開く");
+  $("door").setAttribute("aria-pressed",String(!!v.hatchOpen));
   $("interlock").textContent=(model.carousel.moving?(model.canIndex(i)?"回転中":"進入検知・一時停止"):can?"60°ずつ回転":"固定床に移動し、回転範囲を空けてください")+" ｜ "+(!atHub(i)?"中央でハッチ操作":v.hatchLocked?"ロック中":v.hatchOpen?"開放":"閉鎖");
+  $("interlock").hidden=!atHub(i)&&!details.open;
+  if(!details.open)return;
   const candidates=salvageCandidates(model,getBodyId()),sample=model.surfacePose?"回収待ち":model.position==="service"?"整備中":model.spec.name;
   const bayNames=[0,1,2,3,4].map(n=>{const item=model.fleet.vehicles.find(v=>v.bay===n);return item?item.spec.name+(item.surfacePose?"（地表・回収待ち）":""):"空き";});
   const aft=Array.from(SLOT_NAMES,(_,n)=>n).find(n=>model.carousel.slot(n).z>CAROUSEL.z+CAROUSEL.orbit-.01);
@@ -38,15 +47,15 @@ export function installCarouselUI({container,onHatch,model,ledger,getVoyage,getB
  }
  root.addEventListener("click",e=>{e.stopPropagation();const b=e.target.closest("button");if(!b||b.disabled||!near())return;const v=getVoyage(),i=v.interior;
   if(b.hasAttribute("data-confirm")){const r=ledger.salvage($("recover").value,getBodyId(),model,i);$("result").textContent=r.message;log(r.message);if(r.ok)ledger.refresh?.();update();return;}
-  if(b.hasAttribute("data-open")||b.hasAttribute("data-close")){
-   if(atHub(i)&&!!v.hatchOpen!==b.hasAttribute("data-open")){
+  if(b.hasAttribute("data-door")){
+   if(atHub(i)){
     const r=onHatch?onHatch(true):v.toggleHatch({consoleControl:true});if(r?.message)log(r.message);
    }
    update();return;
   }
-  if(!model.canIndex(i)||model.carousel.moving||!ledger)return;
+  if(!atHub(i)||!model.canIndex(i)||model.carousel.moving||!ledger)return;
   const before=model.carousel.snapshot(),ok=model.carousel.rotate(+b.dataset.spin);
   if(ok)try{ledger.save(model.snapshot());}catch{Object.assign(model.carousel,{angle:before.angle,motion:null});log("回転台の保存に失敗しました");}update();
  });
- $("recover").addEventListener("change",update);root.addEventListener("toggle",update);container.append(root);return {update};
+ $("recover").addEventListener("change",update);details.addEventListener("toggle",update);container.append(root);return {update};
 }
