@@ -1,10 +1,11 @@
+import {buggyChaseCamera,cameraInRenderPatch} from "./buggy-camera.mjs";
 import {PORT_BERTHS,PORT_FLOOR,officerFor} from "./carrier-port.mjs?v=20261219-carrier-port";
 import {CAROUSEL,OVERSIZE_BERTH} from "./hangar-carousel.mjs";
 import {fastenerGeometry,FASTENER_SHAPES} from "./buggy-fastener-geometry.mjs";
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs";
 import {normalizeTurrets,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261218-roof-turrets";
 import {shipTurretGeometry,TURRET_TRUNNION_Y} from "./ship-turret-geometry.mjs?v=20261218-roof-turrets";
-import {UPPER_Y,deckHeight,lowerDeck,BUGGY_TURNTABLE} from "./ship-hangar-layout.mjs?v=20261219-carrier-port";
+import {UPPER_Y,deckHeight,lowerDeck,BUGGY_TURNTABLE,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT} from "./ship-hangar-layout.mjs?v=20261219-carrier-port";
 import {partQuat,quaternionMatrix} from "./assembly-pose.mjs";
 import {WORKPIECE_SHELF,shelfSlot,chainTravel,GRIPPER} from "./workshop-cell.mjs";
 import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261208-nc-v2";
@@ -1671,6 +1672,18 @@ export class ExplorerRenderer{
    this.drawAvatarV10(id,vp,pose,light,dt,{motion:"Seated"});
   }
  }
+ // Driver is rendered only in the desktop/mobile third-person view.
+ drawBuggyDriver(vp,driver,light,dt,cx=0,cz=0){
+  const p=driver.pose,pitch=p.pitch??0;
+  const seatZ=driver.kind==="sample"?.35:-.19;
+  const seatTop=driver.kind==="sample"?1.01+((p.spec?.wheelRadius??.32)-.32):.795;
+  const root=multiply4(translate(p.x-cx,p.y,p.z-cz),multiply4(rotateY(-p.yaw),rotX(pitch)));
+  const seat=multiply4(root,multiply4(translate(0,0,seatZ),rotateY(Math.PI)));
+  if(this.drawAvatarV10("player",vp,seat,light,dt,{motion:"Seated",shipSeatTop:seatTop}))return;
+  // Use the already-supported seated stand-in while the authored model loads.
+  if(!this.shipCrewFallbacks.has("buggy-driver"))this.shipCrewFallbacks.set("buggy-driver",new Mesh(this.gl,triangleSoupToIndexed(createShipCrewStandIn({id:"player"},true))));
+  this.drawMesh(this.shipCrewFallbacks.get("buggy-driver"),multiply4(vp,multiply4(seat,translate(0,seatTop-cushionTop(CREW_CUSHION),0))),light,1,.85);
+ }
  drawShipAvatars(vp,person,dt,showPlayer){
   const light=[-.30,.9,.52];
   const actors=person.greetings.actors(person);
@@ -2394,7 +2407,7 @@ export class ExplorerRenderer{
    // Exterior follow camera is allowed only from the pilot seat. Neither
    // the camera nor the exterior hull is a second spacecraft simulation.
    const remote=this.shipRemotePilot&&!v.seated&&!person.buggyMounted;
-   const chase=this.xrView?.mode!=="vr"&&this.shipCameraMode==="chase"&&Boolean(v.seated||remote||person.mode==="cockpit");
+   const chase=!person.buggyMounted&&this.xrView?.mode!=="vr"&&this.shipCameraMode==="chase"&&Boolean(v.seated||remote||person.mode==="cockpit");
    const landingAttitude=v.status==="entry"&&v.seated?
     -.30*Math.sin(Math.PI*Math.min(1,Math.max(0,v.stageProgress||0))*.92):
     v.status==="touchdown"&&v.seated?-.08*(1-(v.touchdownElapsed||0)/1.7):0;
@@ -2405,6 +2418,16 @@ export class ExplorerRenderer{
      x:remote?0:person.x,z:remote?PILOT_SEAT_Z:person.z,
      seated:remote?true:person.seated},landingAttitude});
    const xr=this.xrView;
+   const buggyDriver=!xr&&person.buggyMounted?this.hangarBuggyControl?.()?.chaseCamera:null;
+   if(buggyDriver){
+    const p=buggyDriver.pose;
+    Object.assign(camera,buggyChaseCamera(p,{inside:true,lookYaw:person.buggyLookYaw??0,lookPitch:person.pitch??0,
+     allowed:(x,y,z,r)=>{
+      if(Math.abs(x)>6.7||z< -12.65)return false;
+      if(z>=SHIP_STERN-.18&&z<=EXIT_RAMP.end+.2&&(!v.hatchOpen||Math.abs(x)>EXIT_RAMP.halfWidth-.14||y>HATCH_HEIGHT-.12))return false;
+      return r<1.45||z>SHIP_STERN||person.canOccupy(x,z,{deck:"lower",ignoreCrew:true});
+     }}));
+   }
    const interaction=person.greetings.pair;
    const crewCamera=!person.buggyMounted&&!xr&&!chase&&!remote&&!person.seated&&Boolean(this.shipCrewView||interaction);
    if(!crewCamera)this.shipCrewCamera=null;
@@ -2435,7 +2458,7 @@ export class ExplorerRenderer{
     this.shipCrewCamera={eye:camera.eye,target:camera.target,interaction};
    }
    const view=lookAt(camera.eye,camera.target),baseVP=multiply4(perspective(camera.fovDeg*DEG,asp,.12,42000),view);
-   const zoom=!chase&&!remote&&!v.seated&&!crewCamera&&xr?.mode!=="vr"?(this.shipModelingControl?.()?.assemblyZoom??1):1;
+   const zoom=!person.buggyMounted&&!chase&&!remote&&!v.seated&&!crewCamera&&xr?.mode!=="vr"?(this.shipModelingControl?.()?.assemblyZoom??1):1;
    const fov=2*Math.atan(Math.tan(camera.fovDeg*DEG/2)/zoom);
    const vp=xr?.mode==="vr"?multiply4(xr.projection,multiply4(xr.view,xr.stage)):zoom===1?baseVP:multiply4(perspective(fov,asp,.12,42000),view);
    this.hangarBuggyControl?.()?.updateSpatial?.(!chase&&!remote&&!v.seated&&!crewCamera&&xr?.mode!=="vr"&&lowerDeck(person)?p=>projectScreen(vp,p):null);
@@ -2732,6 +2755,7 @@ export class ExplorerRenderer{
     this.drawMesh(v.hatchOpen&&v.isGrounded?.()&&site?this.groundedRampMesh(site):this.shipUnifiedMeshes[v.hatchOpen?1:0],vp,[.57,.89,.49],1,.83);
     this.drawShipModelingBench(vp,xr?.mode==="vr"?workshopControls:[]);
     this.drawHangarBuggy(vp);
+    if(buggyDriver)this.drawBuggyDriver(vp,buggyDriver,[.72,.9,1],dt);
     const xrBody=xr?.mode==="vr",playerV10Ready=this.avatarV10Assets.get(this.avatarV10.player.model);
    this.drawShipAvatars(vp,person,dt,!person.buggyMounted&&(xrBody?Boolean(xr.showAvatar||playerV10Ready):Boolean(crewCamera)));
     const cockpitVP=multiply4(vp,translate(0,UPPER_Y,0));
@@ -4043,8 +4067,12 @@ export class ExplorerRenderer{
   const cabinActive=Boolean(this.marine?.cabinId&&this.marine.boarded?.id===this.marine.cabinId);
   const camYaw=viewS.yaw||0;
   const buggyLook=this.hangarBuggyControl?.()?.surfaceLook;
+  const buggyDriver=drivingBuggy&&!this.xrView?this.hangarBuggyControl?.()?.chaseCamera:null;
   const eyeY=(buggyPose?.y??feet)+1.35,lookPitch=buggyLook?.pitch??0;
-  const camera=drivingBuggy&&buggyPose?{eye:[px,eyeY,pz],target:[px+Math.sin(camYaw)*Math.cos(lookPitch),eyeY+Math.sin(lookPitch),pz+Math.cos(camYaw)*Math.cos(lookPitch)],fovDeg:108,heightM:2.5,marker:false}:room?{
+  const camera=buggyDriver?cameraInRenderPatch(buggyChaseCamera(buggyDriver.pose,{
+   lookYaw:-(buggyLook?.yaw??0),lookPitch:buggyLook?.pitch??0,
+   ground:(x,z)=>{const geo=geoOffset(s.origin.lat,s.origin.lon,x,z,this.planet.radiusM);return terrainSurface(this.terrain,geo.lat,geo.lon).elevationM;}
+  }),this.cx,this.cz):drivingBuggy&&buggyPose?{eye:[px,eyeY,pz],target:[px+Math.sin(camYaw)*Math.cos(lookPitch),eyeY+Math.sin(lookPitch),pz+Math.cos(camYaw)*Math.cos(lookPitch)],fovDeg:108,heightM:2.5,marker:false}:room?{
    eye:[room.x-this.cx+1.5,room.height+8.1,room.z-this.cz+4.4],
    target:[s.x-this.cx,room.height+1,s.z-this.cz-.55],
    fovDeg:64,heightM:8,marker:false
@@ -4267,6 +4295,7 @@ export class ExplorerRenderer{
   this.drawFrontier(vp,light,s,radius);
   const groundVehicles=this.hangarBuggyControl?.()?.surfaceParts?.()??[];
   if(groundVehicles.length){const buggy=this.hangarBuggy?.();if(buggy)this.drawBuggyParts(vp,groundVehicles.filter(p=>Math.hypot(p.x-s.x,p.z-s.z)<radius).map(p=>({...p,x:p.x-this.cx,z:p.z-this.cz})),buggy);}
+  if(buggyDriver)this.drawBuggyDriver(vp,buggyDriver,light,dt,this.cx,this.cz);
   if(this.conquestPoint){
    const mark=this.conquestPoint,offset=geoLocal(s.origin.lat,s.origin.lon,mark.lat,mark.lon,this.planet.radiusM);
    if(Math.hypot(offset.eastM-s.x,offset.northM-s.z)<radius){

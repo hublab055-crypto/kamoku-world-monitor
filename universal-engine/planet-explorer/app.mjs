@@ -9,7 +9,7 @@ import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261219-carousel-salva
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs";
 import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261219-engine-service";
 import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261219-engine-service";
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261220-gantry";
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261220-buggy-camera";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261122-v05-natural";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
@@ -42,7 +42,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261219-conquest";
+import {ExplorerRenderer} from "./render.mjs?v=20261220-buggy-camera";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";

@@ -8,7 +8,7 @@ import {restoreSurfacePose,parkedSurfacePose,surfacePoseSnapshot,surfaceHeight,s
 import {restoredFasteners,restoredFastenerTypes,FASTENER_TYPES,rackPose,partsRackVisuals,removalPose,boltRemovalPose,fastenerMeshes,pickMaintenanceTarget,craneDragPoint,snapCraneTarget} from "./buggy-maintenance-gestures.mjs?v=20261219-screw-rack";
 import {HangarHandling,installHandling,craneHeadPosition} from "./hangar-handling.mjs?v=20261220-gantry";
 import {VehicleFleet,collides,vehicleVisual} from "./vehicle-fleet.mjs?v=20261219-engine-service";
-import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=20261219-engine-service";
+import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=20261220-buggy-camera";
 import {FloorFabrication,engineVisual,frameVisual} from "./floor-fabrication.mjs?v=20261219-engine-service";
 import {installFloorFabrication} from "./floor-fabrication-ui.mjs?v=20261219-engine-service";
 import {platePreview,exchangeBuggyPlate,DRIVE_PART_SLOTS,drivePartPreview,exchangeBuggyDrivePart} from "./buggy-workpiece.mjs?v=20261219-ramp-service";
@@ -254,7 +254,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  const refresh=()=>{refreshPlate();refreshDrive();const s=model.parts[select.value],p=BUGGY_PARTS.find(p=>p.id===select.value);output.textContent=(model.position==="service"?"整備床":"駐車位置")+"｜"+(s.detached?"取外し済":s.bolts+"/"+p.boltCount+" 本締結")+"｜"+(model.complete?"組立完了":"整備中");};
  const controls=panel.querySelector("[data-drive]"),throttle=panel.querySelector("[data-throttle]"),brake=panel.querySelector("[data-brake]"),steer=panel.querySelector("[data-steer]"),reverse=panel.querySelector("[data-reverse]"),readout=panel.querySelector("[data-drive-status]");
  const hud=document.createElement("div");hud.id="buggy-quick-hud";hud.hidden=true;
- hud.innerHTML='<div data-b-approach><button type="button" data-b-mount>乗る</button><button type="button" data-b-service>整備</button><output data-b-turn-status hidden></output></div><div data-b-maintenance hidden role="group" aria-label="バギー整備コマンド"><div class="buggy-maint-head"><strong>車両整備</strong><button type="button" data-b-close-service aria-label="整備HUDを閉じる">×</button></div><div class="buggy-maint-row"><button type="button" data-b-to-service>整備床へ</button><button type="button" data-b-to-parking>駐車へ</button><button type="button" data-b-advanced>詳細</button></div><label class="buggy-maint-row" data-b-part-row>部品 <select data-b-part aria-label="整備する部品"></select></label><output data-b-service-status aria-live="polite"></output><small>ネジをスワイプで外す → 部品をスワイプで棚へ。クレーンヘッドもスワイプ。</small><div class="buggy-maint-commands" data-b-commands><button type="button" data-b-loosen>🔩 外す</button><button type="button" data-b-detach>↗ 棚へ</button><button type="button" data-b-fit>↘ 取付</button><button type="button" data-b-tighten>🔩 締結</button></div></div><div data-b-driving hidden><div class="buggy-switches"><button type="button" data-b-engine>エンジン</button><button type="button" data-b-hatch>ハッチ</button><button type="button" data-b-center>正面</button><button type="button" data-b-exit>降りる</button></div><output data-b-speed></output><div class="buggy-pedals"><button type="button" data-b-brake>ブレーキ</button><button type="button" data-b-back>後退</button><button type="button" data-b-accel>アクセル</button></div></div>';
+ hud.innerHTML='<div data-b-approach><button type="button" data-b-mount>乗る</button><button type="button" data-b-service>整備</button><output data-b-turn-status hidden></output></div><div data-b-maintenance hidden role="group" aria-label="バギー整備コマンド"><div class="buggy-maint-head"><strong>車両整備</strong><button type="button" data-b-close-service aria-label="整備HUDを閉じる">×</button></div><div class="buggy-maint-row"><button type="button" data-b-to-service>整備床へ</button><button type="button" data-b-to-parking>駐車へ</button><button type="button" data-b-advanced>詳細</button></div><label class="buggy-maint-row" data-b-part-row>部品 <select data-b-part aria-label="整備する部品"></select></label><output data-b-service-status aria-live="polite"></output><small>ネジをスワイプで外す → 部品をスワイプで棚へ。クレーンヘッドもスワイプ。</small><div class="buggy-maint-commands" data-b-commands><button type="button" data-b-loosen>🔩 外す</button><button type="button" data-b-detach>↗ 棚へ</button><button type="button" data-b-fit>↘ 取付</button><button type="button" data-b-tighten>🔩 締結</button></div></div><div data-b-driving hidden><div class="buggy-switches"><button type="button" data-b-engine>エンジン</button><button type="button" data-b-hatch>ハッチ</button><button type="button" data-b-view aria-pressed="false" aria-label="三人称視点へ切替">視点: 1人称</button><button type="button" data-b-center>正面</button><button type="button" data-b-exit>降りる</button></div><output data-b-speed></output><div class="buggy-pedals"><button type="button" data-b-brake>ブレーキ</button><button type="button" data-b-back>後退</button><button type="button" data-b-accel>アクセル</button></div></div>';
  const css=document.createElement("style");css.textContent=`
  #buggy-quick-hud{position:absolute;z-index:3601;left:0;right:0;bottom:calc(198px + env(safe-area-inset-bottom,0px));pointer-events:none;text-align:center;color:#eaffff}
  #buggy-wall-hatch[hidden]{display:none!important}
@@ -290,6 +290,14 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  partSelect.replaceChildren(...BUGGY_PARTS.filter(p=>p.boltCount).map(p=>new Option(p.name,p.id)));
  partSelect.value="engine";select.value=partSelect.value;
  let surfaceSaveElapsed=0,surfaceLookYaw=0,surfaceLookPitch=0;
+ // Keep the selected view across the ramp handoff, independent of drive input.
+ let thirdPerson=false;
+ const cameraMode={get thirdPerson(){return thirdPerson;},toggle(){thirdPerson=!thirdPerson;}};
+ function syncCameraButton(button){
+  const label=thirdPerson?"視点: 3人称":"視点: 1人称";
+  if(button.textContent!==label){button.textContent=label;button.setAttribute("aria-pressed",String(thirdPerson));button.setAttribute("aria-label",thirdPerson?"一人称視点へ切替":"三人称視点へ切替");}
+ }
+ quick("view").onclick=()=>{if(model.drive){cameraMode.toggle();syncCameraButton(quick("view"));}};
  let serviceOpen=model.position==="service",serviceAdvanced=false,serviceInView=true,targets=[],selectedBolt=null,craneProject=null,craneTargets=[];
  const screwSlot=panel.querySelector("[data-screw-slot]"),screwType=panel.querySelector("[data-screw-type]"),screwChange=panel.querySelector("[data-screw-change]");
  screwType.replaceChildren(...Object.entries(FASTENER_TYPES).map(([k,label])=>new Option(label,k)));
@@ -386,7 +394,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  const engineUI=installEngineServiceUI({container,model,getVoyage,save,log});
  const marketUI=installUCMarket({container,getVoyage,model,ledger,log});
  const carouselUI=installCarouselUI({container,getVoyage,model,ledger,getBodyId:()=>getSurfaceContext()?.bodyId,log});
- const floorUI=installFloorFabrication(panel,model,ledger,()=>enabled()&&!model.removalMotion,log),fleetUI=installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,onHatch,{container,getSurfaceContext,onSurfaceExit,onSurfaceReturn}),handlingUI=installHandling(panel,model,ledger,()=>enabled()&&!model.removalMotion,log);
+ const floorUI=installFloorFabrication(panel,model,ledger,()=>enabled()&&!model.removalMotion,log),fleetUI=installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,onHatch,{container,getSurfaceContext,onSurfaceExit,onSurfaceReturn,cameraMode,syncCameraButton}),handlingUI=installHandling(panel,model,ledger,()=>enabled()&&!model.removalMotion,log);
  panel.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!enabled()||model.removalMotion)return;const v=getVoyage(),i=v.interior;
  if(b.hasAttribute("data-mount")){mountQuick();return;}
  if(model.drive){
@@ -411,6 +419,12 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  panel.addEventListener("keydown",e=>e.stopPropagation());select.addEventListener("change",()=>setPart(select.value));container.append(panel);refresh();updateService();
  return {model,
  get surfaceDriving(){return model.surfaceActive||model.fleet.surfaceActive;},
+ get chaseCamera(){
+  if(!thirdPerson)return null;
+  if(model.drive)return {pose:model.drive,kind:"sample"};
+  const fleet=model.fleet;
+  return fleet.drive&&fleet.get(fleet.activeId)?.kind==="buggy"?{pose:fleet.drive,kind:"purchased"}:null;
+ },
  surfaceRenderPose(){return model.fleet.surfaceActive?model.fleet.drive:surfaceRenderPose();},
  surfaceParts(){const ctx=getSurfaceContext();if(!ctx)return [];const result=[],sample=surfaceRenderPose();if(sample)result.push(...model.sampleVisualParts(sample));for(const v of model.fleet.vehicles){const p=model.fleet.surfacePosition(v,ctx);if(p)result.push(...vehicleVisual(v,p));}return result;},
  get surfaceLook(){return model.fleet.surfaceActive?fleetUI.surfaceLook:{yaw:surfaceLookYaw,pitch:surfaceLookPitch};},
@@ -483,7 +497,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  const driving=!!model.drive,near=surfaceNear()||enabled()&&nearBuggy(i),maintenance=!driving&&near&&!model.turntableMotion&&serviceOpen&&serviceInView;
  if(serviceAdvanced&&!maintenance){serviceAdvanced=false;panel.open=false;}
  if(serviceOpen&&near&&!serviceAdvanced){panel.open=false;panel.hidden=true;}
- hud.hidden=engineUI.visible||!!model.fleet.drive||!driving&&!near;quick("approach").hidden=driving||maintenance||(serviceOpen&&!serviceInView);quick("driving").hidden=!driving;quick("maintenance").hidden=!maintenance;
+ hud.hidden=engineUI.visible||!!model.fleet.drive||!driving&&!near;quick("approach").hidden=driving||maintenance||(serviceOpen&&!serviceInView);quick("driving").hidden=!driving;quick("maintenance").hidden=!maintenance;syncCameraButton(quick("view"));
  quick("mount").disabled=!model.complete||model.position!=="parking"||(!surfaceNear()&&!v?.isGrounded?.())||!!model.turntableMotion;quick("service").hidden=!!model.surfacePose;quick("service").disabled=!!model.turntableMotion;quick("hatch").hidden=model.surfaceActive;
  quick("turn-status").hidden=!model.turntableMotion;quick("turn-status").textContent=model.turntableMotion?(rotationBlocked?"回転床から離れてください":"回転床：出口方向へ旋回中"):"";
  if(maintenance)updateService();
