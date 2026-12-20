@@ -56,7 +56,7 @@ test('hardpoint preferences are bounded and survive journey saves',()=>{
  const restored=ShipJourney.fromSnapshot(v.snapshot());
  assert.equal(restored.turrets[0].x,-2.5);assert.equal(restored.autoFire,true);
  assert.equal(normalizeTurrets([{x:Infinity,y:100,z:-100}])[0].y,TURRET_MOUNT_Y);
- assert.equal(normalizeTurrets([{x:Infinity,y:100,z:-100}])[0].z,-8);
+ assert.equal(normalizeTurrets([{x:Infinity,y:100,z:-100}])[0].z,-5.2);
 });
 test('manual approach enters atmosphere and reaches ground with the pilot still aboard',()=>{
  const v=journey({status:'approach',routeAlong:.98,routeVelocity:{along:.01,cross:0}});
@@ -72,6 +72,8 @@ test('manual approach enters atmosphere and reaches ground with the pilot still 
  v.interior.deck='lower';
  v.interior.z=12;assert.equal(v.toggleHatch().ok,false); // former hatch position is now inside the ship
  v.interior.z=SHIP_STERN-1;
+ assert.equal(v.toggleHatch().ok,false);
+ assert.equal(v.airlockAction("inner").ok,true);
  assert.equal(v.toggleHatch().ok,true);assert.equal(v.canDisembark(),true);
 });
 test('off-axis flyby cannot trigger direct entry and old saves default to safe weapon settings',()=>{
@@ -131,3 +133,4 @@ test('every configured hardpoint stays on the hull roof',()=>{
    }
   }
  });
+

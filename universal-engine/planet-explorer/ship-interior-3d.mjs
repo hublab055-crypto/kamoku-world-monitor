@@ -309,8 +309,10 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2){
   for(const i of [0,1,2,0,2,3])a.push(...points[i],...normal,...col);
   for(let k=0;k<=12;k++){const t=k/12;box(a,(x1+x2)/2,y1+(y2-y1)*t+.012,z1+(z2-z1)*t,x2-x1,.025,.045,"line");}
  };
- slope(DECK_RAMP.x-DECK_RAMP.halfWidth,DECK_RAMP.x+DECK_RAMP.halfWidth,DECK_RAMP.start,DECK_RAMP.end,UPPER_Y,0);
- for(const side of [-1,1])for(let k=0;k<=10;k++){const t=k/10;box(a,DECK_RAMP.x+side*DECK_RAMP.halfWidth,UPPER_Y*(1-t)+.43,DECK_RAMP.start+(DECK_RAMP.end-DECK_RAMP.start)*t,.09,.85,.09,"frame");}
+ // Forward access bridge preserves full vehicle clearance above carousel slot D.
+ box(a,DECK_RAMP.x,UPPER_Y-.11,(DECK_RAMP.start+DECK_RAMP.descentStart)/2,2*DECK_RAMP.halfWidth,.22,DECK_RAMP.descentStart-DECK_RAMP.start,"floor");
+ slope(DECK_RAMP.x-DECK_RAMP.halfWidth,DECK_RAMP.x+DECK_RAMP.halfWidth,DECK_RAMP.descentStart,DECK_RAMP.end,UPPER_Y,0);
+ for(const side of [-1,1])for(let k=0;k<=10;k++){const t=k/10;box(a,DECK_RAMP.x+side*DECK_RAMP.halfWidth,deckHeight("ramp",DECK_RAMP.start+(DECK_RAMP.end-DECK_RAMP.start)*t)+.43,DECK_RAMP.start+(DECK_RAMP.end-DECK_RAMP.start)*t,.09,.85,.09,"frame");}
  // Inner bulkhead stays fixed; sliding panel is separately drawn from live state.
  for(const side of [-1,1])box(a,side*(SHIP_HALF_WIDTH+EXIT_RAMP.halfWidth)/2,1.5,INNER_HATCH_Z,SHIP_HALF_WIDTH-EXIT_RAMP.halfWidth,3.2,.22,"wall");
  box(a,0,3.04,INNER_HATCH_Z,EXIT_RAMP.halfWidth*2,.30,.22,"frame");

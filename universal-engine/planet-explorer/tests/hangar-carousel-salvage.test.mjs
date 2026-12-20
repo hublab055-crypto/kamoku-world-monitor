@@ -5,7 +5,7 @@ import {CAROUSEL,CAROUSEL_SLOTS,HangarCarousel,carouselClear} from "../hangar-ca
 import {recoverVehicle,SAMPLE_ID,salvageCandidates} from "../vehicle-salvage.mjs";
 import {restoreMarket} from "../workshop-market.mjs";
 import {pedestrianRampEntry,pedestrianRampExit,walkingShipYaw,walkingWorldYaw} from "../pedestrian-ship-ramp.mjs";
-import {EXIT_RAMP} from "../ship-hangar-layout.mjs";
+import {EXIT_RAMP,SHIP_STERN} from "../ship-hangar-layout.mjs";
 import {shipLocalToWorld} from "../shipboard.mjs";
 import {ShipInterior} from "../ship-interior.mjs";
 import {drivingSurface,footprint} from "../buggy-drive.mjs";
@@ -21,7 +21,7 @@ test("parent rotates complete parked vehicles and all face the hatch; reload pre
  const start=m.carousel.currentAngle;m.carousel.tick(.1,true);assert.equal(m.carousel.currentAngle,start);
  for(let n=0;n<40;n++)m.carousel.tick(.1,false);
  assert.notDeepEqual(m.fleet.bayPose(v.bay),p);assert.notDeepEqual(m.parkedLocation,sample);assert.notDeepEqual(m.fleet.bayPose(m.fleet.get(large).bay),CAROUSEL_SLOTS[3]);
- for(let i=0;i<6;i++){const q=m.carousel.slot(i);assert.ok(Math.abs(q.x-Math.tan(q.yaw)*(21-q.z))<1e-8);}
+ for(let i=0;i<6;i++){const q=m.carousel.slot(i);assert.ok(Math.abs(q.x-Math.tan(q.yaw)*(SHIP_STERN-q.z))<1e-8);}
  const restored=new HangarBuggy(m.snapshot());assert.deepEqual(restored.fleet.bayPose(v.bay),m.fleet.bayPose(v.bay));assert.deepEqual(restored.parkedLocation,m.parkedLocation);
 });
 test("salvage charges once and preserves all IDs and the allocated berth; failed save or incompatible planet is atomic",()=>{
@@ -50,3 +50,4 @@ test("pedestrian foot ramp entry crosses only inwards within open ramp and yaw r
  const i=new ShipInterior({x:p.x,z:p.z,deck:"lower",hatchPassable:true,yaw:0});assert.ok(i.walk(1,0,.1));assert.ok(i.z<p.z);
  i.yaw=Math.PI;for(let n=0;n<5;n++)i.walk(1,0,.1);assert.equal(i.z,EXIT_RAMP.end);
 });
+

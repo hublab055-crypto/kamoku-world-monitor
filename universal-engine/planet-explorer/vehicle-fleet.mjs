@@ -63,8 +63,23 @@ export class VehicleFleet{
  }
  visualParts(){return this.vehicles.filter(v=>!v.surfacePose).flatMap(v=>vehicleVisual(v,v.id===this.activeId&&this.drive?this.drive:this.bayPose(v.bay)));}
 }
-function rect(p){const pts=footprint(p);return [Math.min(...pts.map(q=>q[0])),Math.max(...pts.map(q=>q[0])),Math.min(...pts.map(q=>q[1])),Math.max(...pts.map(q=>q[1]))];}
-export function collides(p,obstacles){const a=rect(p);return obstacles.some(q=>{const b=rect(q);return a[0]<b[1]&&b[0]<a[1]&&a[2]<b[3]&&b[2]<a[3];});}
+// Convex footprint SAT rejects real overlap while allowing diagonal vehicles
+// to clear neighbouring parking bays instead of colliding with their AABBs.
+function convexFootprint(p){
+ const pts=footprint(p).sort((a,b)=>a[0]-b[0]||a[1]-b[1]),cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+ const half=list=>{const result=[];for(const q of list){while(result.length>=2&&cross(result.at(-2),result.at(-1),q)<=0)result.pop();result.push(q);}return result;};
+ return [...half(pts).slice(0,-1),...half(pts.slice().reverse()).slice(0,-1)];
+}
+function overlaps(a,b){
+ for(const points of [a,b])for(let i=0;i<points.length;i++){
+  const q=points[i],r=points[(i+1)%points.length],nx=r[1]-q[1],nz=q[0]-r[0],project=pts=>pts.map(([x,z])=>x*nx+z*nz);
+  const pa=project(a),pb=project(b);
+  if(Math.max(...pa)<=Math.min(...pb)+1e-9||Math.max(...pb)<=Math.min(...pa)+1e-9)return false;
+ }
+ return true;
+}
+export function collides(p,obstacles){const a=convexFootprint(p);return obstacles.some(q=>overlaps(a,convexFootprint(q)));}
+
 export function workshopObstacles(model){const p=model.drive??model.parkedLocation??(model.position==="service"?SERVICE_BAY:PARKING);return [...(model.surfacePose?[]:[{...p,yaw:p.yaw??0,spec:driveSpec(model.spec)}]),...model.floor.visualParts().map(q=>({x:q.x,z:q.z,yaw:q.yaw??0,spec:{halfWidth:q.w/2,halfLength:q.d/2}}))];}
 // Starter vehicles use the same persisted identity as other fleet assets.
  // No wallet debit, no duplication; keep existing or surface-parked vehicles.

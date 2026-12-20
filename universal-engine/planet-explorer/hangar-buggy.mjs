@@ -1,7 +1,7 @@
 import {pedalInput,speedLabel,equipmentExtended} from "./vehicle-drive-controls.mjs";
 import {EngineService,ENGINE_STAND,engineServiceBenchVisuals} from "./engine-service.mjs";
 import {installEngineServiceUI} from "./engine-service-ui.mjs";
-import {autoEntryReady,entryReady,beginParking,advanceParking} from "./hangar-parking.mjs?v=20261220-fleet-service";
+import {autoEntryReady,entryReady,beginParking,advanceParking} from "./hangar-parking.mjs?v=20261220-pressure-entry";
 import {installCarouselUI} from "./hangar-carousel-ui.mjs?v=20261220-fleet-service";
 import {HangarCarousel,CAROUSEL,carouselClear,inCarousel} from "./hangar-carousel.mjs?v=20261220-deck-ops";
 import {hangarShutterPlacement} from "./ship-hangar-layout.mjs?v=20261220-deck-ops";
@@ -545,7 +545,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  if(!parking&&vehicle&&Math.cos(vehicle.yaw)<0)auto.hidden=true;
  if(!parking)auto.textContent=auto.disabled?"中央で船内を向いて停止":"自動駐車・駐機";
  if(parking){
-  const result=advanceParking(parking,model,v,dt,getGround,save);
+  const result=advanceParking(parking,model,v,dt,getGround,save,onHatch);
   auto.textContent=result+(model.carousel.moving?"":" · 中止");
   if(parking.owner.drive===parking.p&&result.endsWith("中")){
    const p=parking.p;

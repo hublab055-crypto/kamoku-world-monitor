@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {ShipAirlock,ShipDeckOperations,INNER_HATCH_Z,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,ROOF_DECK_Y,roofEquipmentNear,stationNear} from "./ship-deck-operations.mjs";
 import {ShipJourney} from "./ship-journey.mjs";
-import {ShipInterior} from "./ship-interior.mjs";
+import {normalizeAvatarRoster,AVATAR_V10_MODELS} from "./avatar-v10.mjs";
+import {SHIP_CREW,ShipInterior} from "./ship-interior.mjs";
 import {DECK_RAMP,SHIP_STERN,deckHeight} from "./ship-hangar-layout.mjs";
 import {SpaceCombat} from "./space-combat.mjs";
 import {normalizeTurrets,aimTurret} from "./ship-turrets.mjs";
@@ -107,4 +108,11 @@ test("disabled barrier does not absorb game damage and operations save through S
  const c=new SpaceCombat();c.deckOps.barrierOn=false;c.applyDamage(c.player,10,"player");
  assert.equal(c.player.hp,90);assert.equal(c.player.shield,100);
  const r=new SpaceCombat(c.systemSnapshot());assert.equal(r.deckOps.barrierOn,false);
+});
+
+test("security officer has a valid default avatar and existing saves gain the new role",()=>{
+ const roster=normalizeAvatarRoster({navigator:{model:"lyra"}});
+ assert.equal(roster.security.model,"noah");
+ assert.ok(SHIP_CREW.every(c=>Object.hasOwn(AVATAR_V10_MODELS,roster[c.id].model)));
+ assert.equal(roster.navigator.model,"lyra");
 });

@@ -56,7 +56,7 @@ export class ShipInterior{
   // Preserve progress on the former starboard ramp when resuming an older save.
   if(this.deck==="ramp"&&Math.abs(this.x-4.5)<=1.3){
    this.x=DECK_RAMP.x;
-   this.z=DECK_RAMP.start+clamp((this.z-5.1)/13.9,0,1)*(DECK_RAMP.end-DECK_RAMP.start);
+   this.z=DECK_RAMP.descentStart+clamp((this.z-5.1)/13.9,0,1)*(DECK_RAMP.end-DECK_RAMP.descentStart);
   }
   this.hatchPassable=Boolean(data.hatchPassable);this.innerHatchOpen=data.innerHatchOpen!==false;
   this.suitOn=Boolean(data.suitOn);this.roofInnerOpen=data.roofInnerOpen!==false;this.roofOuterOpen=Boolean(data.roofOuterOpen);this.roofMounts=data.roofMounts;
@@ -99,7 +99,7 @@ export class ShipInterior{
   if(deck==="lower"&&Math.abs(z-INNER_HATCH_Z)<.28&&(!this.innerHatchOpen||Math.abs(x)>EXIT_RAMP.halfWidth-.27))return false;
   if(deck==="ramp")return Math.abs(x-DECK_RAMP.x)<=DECK_RAMP.halfWidth-.27&&z>=DECK_RAMP.start&&z<=DECK_RAMP.end;
   if(deck==="upper"&&z>DECK_RAMP.start&&z<DECK_RAMP.end&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth+.27)return false;
-  if(deck==="lower"&&z>DECK_RAMP.start&&z<DECK_RAMP.end&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth+.27)return false;
+  if(deck==="lower"&&z>DECK_RAMP.descentStart&&z<DECK_RAMP.end&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth+.27)return false;
   if(deck==="upper"&&!ignoreCrew&&this.crew.some(c=>{
    const stand=this.greetings?.standingPosition(c);
    return Math.hypot(x-c.x,z-c.z)<.48||Boolean(stand&&Math.hypot(x-stand.x,z-stand.z)<.48);
@@ -190,16 +190,17 @@ export class ShipInterior{
    const r=DECK_RAMP,needsBypass=(Math.max(member.z,target.z)>r.start&&Math.min(member.z,target.z)<r.end);
    if(needsBypass){
     const lane=member.x<0?-1.65:1.65;
-    if(Math.abs(member.x)<1.29&&member.z>=r.start-.45&&member.z<=r.end+.45)target={x:lane,z:member.z};
-    else if(member.z>r.start&&member.z<r.end)target={x:lane,z:target.z};
+    if(member.z>=r.start-.45&&member.z<r.start-.1&&target.z>r.start)target={x:0,z:r.start-.08};
+    else if(Math.abs(member.x)<1.29&&member.z>=r.start-.1&&member.z<=r.end+.45)target={x:lane,z:member.z};
+    else if(member.z>r.start&&member.z<r.end&&(target.z<=r.start||target.z>=r.end||Math.abs(target.x)<1.29))target={x:lane,z:target.z};
    }
    const distance=Math.hypot(target.x-member.x,target.z-member.z);
    const maxStep=Math.min(.16,dt)*1.9;
-   if(member.returning&&crossing===undefined&&distance<=maxStep){
+   if(member.returning&&Math.hypot(member.x-home.x,member.z-home.z)<=maxStep){
     member.x=home.x;member.z=home.z;member.returning=false;member.seated=Boolean(home.seated);member.yaw=home.yaw;
     continue;
    }
-   if(!member.returning&&distance<.35)continue;
+   if(distance<.00001||!member.returning&&distance<.35&&target===member.routineTarget)continue;
    const step=Math.min(distance,maxStep);
    const dx=(target.x-member.x)/distance*step,dz=(target.z-member.z)/distance*step;
    const nextX=member.x+dx,nextZ=member.z+dz;
