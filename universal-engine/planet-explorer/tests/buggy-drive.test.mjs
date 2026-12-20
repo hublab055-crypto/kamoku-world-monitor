@@ -157,3 +157,11 @@ test("enlarged hatch collision admits pedestrians when open but not closed",()=>
  i.hatchPassable=false;assert.equal(i.canOccupy(1.8,SHIP_STERN+1,{deck:"lower"}),false);
  assert.ok(HATCH_SWITCH.x>EXIT_RAMP.halfWidth);
 });
+
+
+test("living-area staircase leaves clearance for the buggy at the central hangar aisle",()=>{
+ const p={...drivePose("parking"),x:0,z:0,yaw:Math.PI/2,engine:true};
+ const world={hatch:false,ground};
+ assert.equal(drivingSurface(p,world),0);
+ assert.ok(stepDrive(p,full,.05,world).speed>0);
+});
