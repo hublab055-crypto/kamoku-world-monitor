@@ -8,8 +8,8 @@ import {restoreSurfacePose,parkedSurfacePose,surfacePoseSnapshot,surfaceHeight,s
 import {restoredFasteners,restoredFastenerTypes,FASTENER_TYPES,rackPose,partsRackVisuals,removalPose,boltRemovalPose,fastenerMeshes,pickMaintenanceTarget,craneDragPoint,snapCraneTarget} from "./buggy-maintenance-gestures.mjs?v=20261219-screw-rack";
 import {installFactoryUI} from "./factory-ui.mjs?v=20261220-factory";
 import {HangarHandling,installHandling,craneHeadPosition} from "./hangar-handling.mjs?v=20261220-targets";
-import {VehicleFleet,collides,vehicleVisual,ensureMiningVehicle,ensureMotorcycle} from "./vehicle-fleet.mjs?v=20261220-free-bike";
-import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=20261220-free-bike";
+import {VehicleFleet,collides,vehicleVisual,ensureMiningVehicle,ensureMotorcycle} from "./vehicle-fleet.mjs?v=20261220-ride";
+import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=20261220-ride";
 import {FloorFabrication,engineVisual,frameVisual} from "./floor-fabrication.mjs?v=20261219-engine-service";
 import {installFloorFabrication} from "./floor-fabrication-ui.mjs?v=20261219-engine-service";
 import {platePreview,exchangeBuggyPlate,DRIVE_PART_SLOTS,drivePartPreview,exchangeBuggyDrivePart} from "./buggy-workpiece.mjs?v=20261219-ramp-service";
@@ -299,7 +299,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  let surfaceSaveElapsed=0,surfaceLookYaw=0,surfaceLookPitch=0;
  // Keep the selected view across the ramp handoff, independent of drive input.
  let thirdPerson=false;
- const cameraMode={get thirdPerson(){return thirdPerson;},toggle(){thirdPerson=!thirdPerson;}};
+ const cameraMode={get thirdPerson(){return thirdPerson;},toggle(){thirdPerson=!thirdPerson;},set(value){thirdPerson=!!value;}};
  function syncCameraButton(button){
   const label=thirdPerson?"視点: 3人称":"視点: 1人称";
   if(button.textContent!==label){button.textContent=label;button.setAttribute("aria-pressed",String(thirdPerson));button.setAttribute("aria-label",thirdPerson?"一人称視点へ切替":"三人称視点へ切替");}
@@ -416,7 +416,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  const marketUI=installUCMarket({container,getVoyage,model,ledger,log});
  const carouselUI=installCarouselUI({container,getVoyage,model,ledger,getBodyId:()=>getSurfaceContext()?.bodyId,log});
  let factoryUI=null;
- const floorUI=installFloorFabrication(panel,model,ledger,()=>enabled()&&!model.removalMotion,log),fleetUI=installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,onHatch,{container,getSurfaceContext,onSurfaceExit,onSurfaceReturn,cameraMode,syncCameraButton}),handlingUI=installHandling(panel,model,ledger,()=>enabled()&&!model.removalMotion&&!factoryUI?.running,log,container);
+ const floorUI=installFloorFabrication(panel,model,ledger,()=>enabled()&&!model.removalMotion,log),fleetUI=installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,onHatch,{container,getSurfaceContext,onSurfaceExit,onSurfaceReturn,cameraMode,syncCameraButton,getSteer,resetSteer,isBlocked:()=>!!factoryUI?.running,persist:save}),handlingUI=installHandling(panel,model,ledger,()=>enabled()&&!model.removalMotion&&!factoryUI?.running,log,container);
  factoryUI=installFactoryUI({panel,container,model,ledger,enabled,log});
  panel.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!enabled()||model.removalMotion)return;const v=getVoyage(),i=v.interior;
  if(b.hasAttribute("data-mount")){mountQuick();return;}
@@ -447,7 +447,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
   if(model.drive)return {pose:model.drive,kind:"sample"};
   const fleet=model.fleet;
   const kind=fleet.get(fleet.activeId)?.kind;
-  return fleet.drive&&["buggy","motorcycle"].includes(kind)?{pose:fleet.drive,kind:kind==="motorcycle"?"motorcycle":"purchased"}:null;
+  return fleet.drive&&["buggy","motorcycle","excavator"].includes(kind)?{pose:fleet.drive,kind:kind==="buggy"?"purchased":kind}:null;
  },
  surfaceRenderPose(){return model.fleet.surfaceActive?model.fleet.drive:surfaceRenderPose();},
  surfaceParts(){const ctx=getSurfaceContext();if(!ctx)return [];const result=[],sample=surfaceRenderPose();if(sample)result.push(...model.sampleVisualParts(sample));for(const v of model.fleet.vehicles){const p=model.fleet.surfacePosition(v,ctx);if(p)result.push(...vehicleVisual(v,p));}return result;},
@@ -518,7 +518,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  };
  const rotationBlocked=!!v?.active&&!v.seated&&i?.deck==="lower"&&Math.hypot(i.x-model.turntable.x,i.z-model.turntable.z)<model.turntable.radius+.25;
  model.carousel.tick(dt,!!v?.active&&!v.seated&&i?.deck==="lower"&&!model.canIndex(i));model.tickTurntable(dt,rotationBlocked);model.tickRemoval(dt);model.handling.tick(dt);engineUI.update(dt);
- fleetUI.update(dt);floorUI.update();handlingUI.update();factoryUI.update();panel.hidden=!!model.drive||!enabled()&&!model.fleet.drive;if(panel.hidden)panel.open=false;else if(panel.open){refreshPlate();refreshDrive();refreshScrew();}
+ fleetUI.update(dt);floorUI.update();handlingUI.update();factoryUI.update();panel.hidden=!!model.drive||!!model.fleet.drive||!enabled();if(panel.hidden)panel.open=false;else if(panel.open){refreshPlate();refreshDrive();refreshScrew();}
  const driving=!!model.drive,near=surfaceNear()||enabled()&&nearBuggy(i),maintenance=!driving&&near&&!model.turntableMotion&&serviceOpen&&serviceInView;
  if(serviceAdvanced&&!maintenance){serviceAdvanced=false;panel.open=false;}
  if(serviceOpen&&near&&!serviceAdvanced){panel.open=false;panel.hidden=true;}

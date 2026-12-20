@@ -1,7 +1,7 @@
 import {driveSpec,vehiclePerformanceLimits} from "./buggy-spec.mjs?v=20261220-free-bike";
 import {vehiclePoint} from "./buggy-drive.mjs?v=20261220-free-bike";
 export const PURCHASED_TYPES=Object.freeze(["buggy","excavator","motorcycle"]);
-export const EXCAVATOR_SPEC=Object.freeze({name:"車輪式シャベルカー＋ダンプ",displacement:1200,torque:180,ratio:16,mass:1500,wheelRadius:.35,wheelbase:1.45,halfWidth:.84,halfLength:2.65,maxSpeed:5,idleRPM:800,maxRPM:3000,maxSteer:.48,suspensionTravel:.15});
+export const EXCAVATOR_SPEC=Object.freeze({name:"車輪式シャベルカー＋ダンプ",displacement:1200,torque:180,ratio:16,mass:1500,wheelRadius:.35,wheelbase:1.45,halfWidth:.84,halfLength:2.65,maxSpeed:5,idleRPM:800,maxRPM:3000,maxSteer:.48,suspensionTravel:.15,eyeHeight:2.12});
 const bikeBase={name:"探査バイク",displacement:350,torque:24,ratio:8,mass:155,wheelRadius:.32,wheelbase:1.44,halfWidth:.44,halfLength:1.10,idleRPM:900,maxRPM:8000,maxSteer:.62,suspensionTravel:.18,eyeHeight:1.55,twoWheeler:true};
 export const MOTORCYCLE_SPEC=Object.freeze({...bikeBase,...vehiclePerformanceLimits(bikeBase)});
 export const purchasedSpec=kind=>kind==="excavator"?{...EXCAVATOR_SPEC}:kind==="motorcycle"?{...MOTORCYCLE_SPEC}:driveSpec();
