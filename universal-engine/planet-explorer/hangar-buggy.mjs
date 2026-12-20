@@ -6,6 +6,7 @@ import {hangarShutterPlacement} from "./ship-hangar-layout.mjs?v=20261219-engine
 import {installUCMarket} from "./uc-market-ui.mjs?v=20261219-conquest";
 import {restoreSurfacePose,parkedSurfacePose,surfacePoseSnapshot,surfaceHeight,stepSurfaceDrive,shipFrame,shipToSurfacePose,surfaceToShipPose,canExitRamp,approachingRamp,surfaceHullBlocked} from "./buggy-surface-drive.mjs?v=20261219-carousel-salvage";
 import {restoredFasteners,restoredFastenerTypes,FASTENER_TYPES,rackPose,partsRackVisuals,removalPose,boltRemovalPose,fastenerMeshes,pickMaintenanceTarget,craneDragPoint,snapCraneTarget} from "./buggy-maintenance-gestures.mjs?v=20261219-screw-rack";
+import {installFactoryUI} from "./factory-ui.mjs?v=20261220-factory";
 import {HangarHandling,installHandling,craneHeadPosition} from "./hangar-handling.mjs?v=20261220-gantry-pose";
 import {VehicleFleet,collides,vehicleVisual} from "./vehicle-fleet.mjs?v=20261219-engine-service";
 import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=20261219-engine-service";
@@ -386,7 +387,9 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  const engineUI=installEngineServiceUI({container,model,getVoyage,save,log});
  const marketUI=installUCMarket({container,getVoyage,model,ledger,log});
  const carouselUI=installCarouselUI({container,getVoyage,model,ledger,getBodyId:()=>getSurfaceContext()?.bodyId,log});
- const floorUI=installFloorFabrication(panel,model,ledger,()=>enabled()&&!model.removalMotion,log),fleetUI=installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,onHatch,{container,getSurfaceContext,onSurfaceExit,onSurfaceReturn}),handlingUI=installHandling(panel,model,ledger,()=>enabled()&&!model.removalMotion,log);
+ let factoryUI=null;
+ const floorUI=installFloorFabrication(panel,model,ledger,()=>enabled()&&!model.removalMotion,log),fleetUI=installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,onHatch,{container,getSurfaceContext,onSurfaceExit,onSurfaceReturn}),handlingUI=installHandling(panel,model,ledger,()=>enabled()&&!model.removalMotion&&!factoryUI?.running,log);
+ factoryUI=installFactoryUI({panel,container,model,ledger,enabled,log});
  panel.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!enabled()||model.removalMotion)return;const v=getVoyage(),i=v.interior;
  if(b.hasAttribute("data-mount")){mountQuick();return;}
  if(model.drive){
@@ -443,6 +446,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  },
  // The canvas gesture owner calls this only for a visible service target.
  beginMaintenanceGesture(x,y,rect){
+  if(factoryUI.running)return null;
   const engineGesture=engineUI.beginGesture(x,y,rect);if(engineGesture)return engineGesture;
   if(model.removalMotion||model.drive||!enabled())return null;
   const picked=pickMaintenanceTarget(targets,rect,x,y);if(!picked)return null;
@@ -479,7 +483,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  };
  const rotationBlocked=!!v?.active&&!v.seated&&i?.deck==="lower"&&Math.hypot(i.x-model.turntable.x,i.z-model.turntable.z)<model.turntable.radius+.25;
  model.carousel.tick(dt,!!v?.active&&!v.seated&&i?.deck==="lower"&&!model.canIndex(i));model.tickTurntable(dt,rotationBlocked);model.tickRemoval(dt);model.handling.tick(dt);engineUI.update(dt);
- fleetUI.update(dt);floorUI.update();handlingUI.update();panel.hidden=!!model.drive||!enabled()&&!model.fleet.drive;if(panel.hidden)panel.open=false;else if(panel.open){refreshPlate();refreshDrive();refreshScrew();}
+ fleetUI.update(dt);floorUI.update();handlingUI.update();factoryUI.update();panel.hidden=!!model.drive||!enabled()&&!model.fleet.drive;if(panel.hidden)panel.open=false;else if(panel.open){refreshPlate();refreshDrive();refreshScrew();}
  const driving=!!model.drive,near=surfaceNear()||enabled()&&nearBuggy(i),maintenance=!driving&&near&&!model.turntableMotion&&serviceOpen&&serviceInView;
  if(serviceAdvanced&&!maintenance){serviceAdvanced=false;panel.open=false;}
  if(serviceOpen&&near&&!serviceAdvanced){panel.open=false;panel.hidden=true;}
