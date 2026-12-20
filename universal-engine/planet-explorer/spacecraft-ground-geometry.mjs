@@ -1,4 +1,4 @@
-import {SHIP_STERN,EXIT_RAMP,SHIP_ROOF_Y,HATCH_HEIGHT} from "./ship-hangar-layout.mjs?v=20261220-deck-ops";
+import {SHIP_STERN,EXIT_RAMP,SHIP_ROOF_Y,HATCH_HEIGHT} from "./ship-hangar-layout.mjs?v=20261220-living-egress";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs";
 /** Procedural reusable exterior mesh; forward is local -Z and rear hatch follows SHIP_STERN. */
 const unit=v=>{const l=Math.hypot(...v)||1;return v.map(n=>n/l);};
@@ -107,6 +107,7 @@ export function spacecraftGroundGeometry(open=false,gearDown=true,rampEndY=-2){
   // Docking ramp slopes down to ground approximately at +17 metres.
   tri(g,[-w,2.02,EXIT_RAMP.start],[w,2.02,EXIT_RAMP.start],[w,2+rampEndY+.02,EXIT_RAMP.end],ramp);
   tri(g,[-w,2.02,EXIT_RAMP.start],[w,2+rampEndY+.02,EXIT_RAMP.end],[-w,2+rampEndY+.02,EXIT_RAMP.end],ramp);
+  if(rampEndY===0){for(const side of [-1,1])box(g,side*(w-.06),2, (EXIT_RAMP.start+EXIT_RAMP.end)/2,.05,.68,(EXIT_RAMP.end-EXIT_RAMP.start)/2,frame);box(g,0,2,EXIT_RAMP.end-.05,w,.68,.05,frame);}
   for(const x of [-w+.08,w-.08])quad(g,[x-.04,2.05,EXIT_RAMP.start],[x+.04,2.05,EXIT_RAMP.start],[x+.04,2+rampEndY+.05,EXIT_RAMP.end],[x-.04,2+rampEndY+.05,EXIT_RAMP.end],yellow);
  }
  return g;

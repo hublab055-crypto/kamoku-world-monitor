@@ -1,4 +1,4 @@
-import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261220-deck-ops";
+import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261220-living-egress";
 /** Adds ship-specific navigation and proximity controls to the existing voyage HUD. */
 export function installShipInteractionUI({get,getRoutes,onSit,onStand,onHatch,onExit,onTransfer,onChooseRoute,notify}){
  const parent=document.getElementById("space-flight");
@@ -45,7 +45,7 @@ export function installShipInteractionUI({get,getRoutes,onSit,onStand,onHatch,on
   const currentKey=[v.status,v.carrierDocking?.stage,v.hatchOpen,v.seated,nearSeat,nearbyHatch,Math.floor(v.interior.z*2),Math.floor(v.interior.x*2),v.destinationId].join("|");
   if(force||key!==currentKey){
    key=currentKey;actions.replaceChildren();
-   $("ship-prompt").textContent="🚀 "+v.phase+" ／ "+(v.seated?"着席中":"船内歩行中")+" ／ ハッチ："+(v.hatchOpen?"開":"閉");
+   $("ship-prompt").textContent="🚀 "+v.phase+" ／ "+(v.seated?"着席中":v.interior.deck==="roof"||v.interior.deck==="roof-ramp"||v.interior.orbitalExterior&&v.interior.z>EXIT_RAMP.start?"船外歩行中":"船内歩行中")+" ／ ハッチ："+(v.hatchOpen?"開":"閉");
    if(v.seated)action("🚶 操縦席から立つ",onStand);
    else if(nearSeat)action("🪑 操縦席に座る",onSit);
    if(!v.seated&&nearbyHatch&&v.canOpenHatch()){
