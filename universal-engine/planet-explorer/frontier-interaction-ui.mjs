@@ -4,7 +4,7 @@ import {applyBowHold} from "./archery-timing.mjs";
 import {parseFrontierGLB,findFrontierGLB,cachedFrontierGLB,AVATAR_PACK_VERSION} from "./frontier-glb.mjs";
 
 /** Browser UI adapter; domain logic lives in SocialEquipment. */
-export function installFrontierInteractions({get,log,updateHUD,openBookLibrary,saveLifeJournal,showSpeech=()=>{},showEffect=()=>{},onFish=()=>({ok:false,message:"釣りを準備できません"})}){
+export function installFrontierInteractions({get,log,updateHUD,openBookLibrary,saveLifeJournal,showSpeech=()=>{},showEffect=()=>{},onFish=()=>({ok:false,message:"釣りを準備できません"}),onMine=null}){
  const $=id=>document.getElementById(id);
  let social=new SocialEquipment(),headingUp=false,choice={player:"male",scout:"female",artisan:"male"};
  let modelSource="standard",modelQuality="auto",modelLoadId=0;
@@ -229,6 +229,7 @@ export function installFrontierInteractions({get,log,updateHUD,openBookLibrary,s
    return deployed;
   }
   if(result.kind==="action"){
+   if(result.action==="mine"&&onMine)return onMine(who,hand);
    const variant=chosenVariant||(["sword","spear","greatsword","axe"].includes(result.action)?
     social.attackVariant(who.id,result.action):"overhead");
    const target=result.action==="bow"&&shotOptions&&Object.hasOwn(shotOptions,"target")?
@@ -745,3 +746,4 @@ export function installFrontierInteractions({get,log,updateHUD,openBookLibrary,s
   updateTarget,selectTargetAt,isCombat,volley,addRecoveredArrow,armedWeapons,stowWeapons,
   attackVariantFor:(id,kind)=>social.attackVariant(id,kind)};
 }
+

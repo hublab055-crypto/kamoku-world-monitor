@@ -1,4 +1,4 @@
-import {poseAvatarV10Gesture,poseAvatarV10MotionActor} from "./avatar-v10-motion.mjs?v=20261123-mr-living";
+import {poseAvatarV10Gesture,poseAvatarV10MotionActor,poseAvatarV10Mining} from "./avatar-v10-motion.mjs?v=20261220-surface-mining";
 import {samplePose} from "./rig.mjs?v=0.8p-fishing-motion";
 import {sampleAvatarDailyPose} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
 import {swimStroke,isAquaticAction} from "./swim-motion.mjs?v=0.8q-splash";
@@ -258,7 +258,7 @@ export function applyAquaticRigPose(rig,poses,action,time,moving=true){
  * Unknown/imported skeletons retain their original animation.
  */
 export function applyWeaponRigPose(rig,poses,action,progress,variant="overhead",hand="right"){
- if(!["sword","spear","greatsword","axe","bow","fish","guard","hit"].includes(action)||!Number.isFinite(progress))return false;
+ if(!["sword","spear","greatsword","axe","mine","bow","fish","guard","hit"].includes(action)||!Number.isFinite(progress))return false;
  const index=new Map(rig.nodes.map((n,i)=>[(n.name||"").toLowerCase(),i]));
  if(!["rightshoulder","leftshoulder","rightelbow","leftelbow","waist"].every(n=>index.has(n)))return false;
  const motion=samplePose({action,progress,variant});
@@ -336,8 +336,10 @@ export function poseFrontierRig(rig,bodyKind,time,faceKind="faceIdle",faceTime=t
  }
  if(isAquaticAction(bodyKind))
   applyAquaticRigPose(rig,pose,bodyKind,time,opts.moving!==false);
- if(Number.isFinite(opts.motionProgress))
-  applyWeaponRigPose(rig,pose,bodyKind,opts.motionProgress,opts.variant||"overhead",opts.hand||"right");
+ if(Number.isFinite(opts.motionProgress)){
+  const v10Mining=rig.isV10&&bodyKind==="mine"&&poseAvatarV10Mining(rig,pose,opts.motionProgress,opts.hand||"right");
+  if(!v10Mining)applyWeaponRigPose(rig,pose,bodyKind,opts.motionProgress,opts.variant||"overhead",opts.hand||"right");
+ }
  applyAvatarDailyRigPose(rig,pose,bodyKind,time,{progress:opts.motionProgress??0,hand:opts.hand||"right"});
  if(rig.isV10&&opts.shipSeatPose&&!seatedClip)poseAvatarV10Gesture(rig,pose,{motion:"chair_upright",time});
  if(rig.isV10&&opts.gesture)poseAvatarV10Gesture(rig,pose,opts.gesture);
@@ -380,3 +382,4 @@ export function poseFrontierRig(rig,bodyKind,time,faceKind="faceIdle",faceTime=t
  });
  return {world,morphs,bodyName:body?.name||"static",faceName:face?.name||"procedural"};
 }
+

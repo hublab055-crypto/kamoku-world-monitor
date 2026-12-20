@@ -79,7 +79,7 @@ export class Actions {
     return completed;
   }
   getAnimation() {
-    return this.active?{action:["dig","fill"].includes(this.active.kind)?"mine":this.active.kind==="saw"?"axe":this.active.kind,progress:this.active.time/this.active.duration,variant:this.active.variant||"overhead"}:
+    return this.active?{action:["dig","fill"].includes(this.active.kind)?"mine":this.active.kind==="saw"?"axe":this.active.kind,progress:this.active.time/this.active.duration,variant:this.active.variant||"overhead",...(this.active.hand?{hand:this.active.hand}:{})}:
       {action:"idle",progress:0};
   }
   snapshot() {

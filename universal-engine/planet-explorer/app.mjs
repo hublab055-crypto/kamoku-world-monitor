@@ -42,12 +42,13 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261219-conquest";
+import {ExplorerRenderer} from "./render.mjs?v=20261220-surface-mining";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
 import {Actions} from "./actions.mjs?v=0.8e-saw";
 import {ResourceHarvest} from "./resource-harvest.mjs?v=0.8e-kg";
+import {MINING_REACH_M,miningDistance,selectMiningTarget,miningYaw} from "./surface-mining.mjs?v=20261220";
 import {ConstructionSystem,FACILITIES} from "./construction-system.mjs?v=0.8h-church";
 import {ConstructionPlacement} from "./construction-ui.mjs";
 import {Earthworks} from "./earthworks.mjs";
@@ -74,7 +75,7 @@ import {ExpressionController,EXPRESSIONS} from "./expression.mjs";
 import {CameraController,CAMERA_MODES} from "./camera-controller.mjs";
 import {SquadEngine,RULE_METRICS,RULE_OPERATORS,RULE_ACTIONS} from "./squad.mjs?v=0.8h-hunger-mental-r2";
 import {installGroupUI} from "./groups-ui.mjs";
-import {installFrontierInteractions} from "./frontier-interaction-ui.mjs?v=0.9z-arrow-count";
+import {installFrontierInteractions} from "./frontier-interaction-ui.mjs?v=20261220-surface-mining";
 import {bindViewportGestures} from "./viewport-gestures.mjs?v=0.8j-map-gesture-r2";
 import {installMapDirectoryUI} from "./map-directory-ui.mjs?v=0.8j-map-ui";
 import {settlementDestinations,destinationById,DESTINATIONS} from "./settlements.mjs?v=0.8y-harbor";
@@ -364,9 +365,40 @@ function updateHarvestWorld(result,node,who="開拓者"){
  for(const [kind,amount] of Object.entries(result.drops||{})){
   actions.resources[kind]=(actions.resources[kind]||0)+amount;
  }
- renderer.patchKey=null;renderer.selectedResource=null;
+ renderer.patchKey=null;renderer.selectedResource=node.kind==="stone"&&result.stage!=="collected"?node:null;
  emitHarvestEffect(node,result,squad?.get("player"));
  log(who+"："+result.message);saveWorldJournal();saveLifeJournal();
+}
+// All ground mining entry points share the persistent world resource path.
+function surfaceMiningAllowed(control=controller){
+ return conquestGround()&&control?.nearGround&&control.travelMode==="walk"&&
+  !(control.jumpY>.01)&&!access?.inside&&!fauna?.mount&&
+  !hangarBuggy?.surfaceDriving&&!(railway?.concourse===activeSettlementId&&!railway?.platform);
+}
+function startSurfaceMining(actor=squad?.get("player"),hand="right",target=null){
+ const control=actor?.control;
+ function reject(message){log(message);return {ok:false,message};}
+ if(!control||!surfaceMiningAllowed(control))return reject("惑星の地上に立ち、乗り物や建物から出て採掘してください。");
+ const nodes=renderer.resourceNodes||[];
+ const node=target?nodes.find(n=>n.id===target.id&&n.kind==="stone"):selectMiningTarget(nodes,control,renderer.selectedResource?.id);
+ if(!node||!harvest.visual(node)||miningDistance(control,node)>MINING_REACH_M)
+  return reject("岩・鉄鉱床の近く（"+MINING_REACH_M+"m以内）へ移動するか、岩をタップしてください。");
+ const isPlayer=actor.id==="player";
+ if((isPlayer&&actions.active)||(!isPlayer&&actor.task?.kind?.startsWith("equipped_")))
+  return {ok:false,message:"採掘動作中です"};
+ if(isPlayer){
+  if(!actions.start("mine",control,(lat,lon)=>terrainSurface(terrain,lat,lon)))return reject(actions.message);
+  actions.active.resourceNode=node;actions.active.hand=hand==="left"?"left":"right";
+  life.activity="idle";life.activityFurnitureId=null;
+  const p=squad.frontier.person("player");p.stamina=clamp(p.stamina-4,0,100);
+ }else{
+  if(!squad.performEquippedAction(actor.id,"mine",hand))return reject("採掘を開始できません。");
+  actor.task.resourceNode=node;
+ }
+ control.clearMoveTarget();control.turn(miningYaw(control,node));
+ renderer.actionHand[actor.id]=hand==="left"?"left":"right";
+ renderer.selectedResource=node;log(actor.name+"：⛏️ "+node.name+"を採掘");updateHUD();
+ return {ok:true};
 }
 function nearbyWorldResource(kind,who=controller){
  const type=kind==="mine"?"stone":"wood";
@@ -599,7 +631,8 @@ function init(saved=null){
   squad.onEquippedImpact=(agent,task)=>{
     if(task.kind==="equipped_bow"){launchArrow(agent,task);return;}
      if(task.resourceNode){
-      const node=harvest.visual(task.resourceNode),kind=task.kind==="equipped_mine"?"mine":"axe";
+      const kind=task.kind==="equipped_mine"?"mine":"axe";
+      const node=kind==="mine"&&(!surfaceMiningAllowed(agent.control)||miningDistance(agent.control,task.resourceNode)>MINING_REACH_M)?null:harvest.visual(task.resourceNode);
       let result=node?harvest.hit(node,kind):{ok:false,message:"採集済み"};
       if(result.ok){
        result=taxMiningDrops(result,task.resourceNode,agent.id);
@@ -1056,7 +1089,10 @@ function doFrame(t,source="window",xrFrameInput=null){
      ship.sailTrim>0&&Math.abs(input.forward)<.1?{...input,forward:1}:input;
    const previous={x:controller.x,z:controller.z,lat:controller.lat,lon:controller.lon};
   const manualLead=buggyDriving||!detained&&!onTrain&&!onFerry&&!inConcourse&&!townLife.inside&&!marine?.shipboard?.active&&!marine?.cabinId&&(Math.abs(input.forward)+Math.abs(input.strafe)+Math.abs(input.turn)>.1);
-   if(manualLead)cancelHarvestOrder("player");
+   if(manualLead){
+    cancelHarvestOrder("player");
+    if(actions.active?.kind==="mine"){actions.active=null;actions.message="採掘を中断しました";}
+   }
   const priorResources={...actions.resources};
    const hpBefore=new Map(squad.agents.map(a=>[a.id,a.id==="player"?battle.playerHp:a.hp]));
   marine?.update(0,controller,terrain);
@@ -1395,10 +1431,13 @@ function doFrame(t,source="window",xrFrameInput=null){
   if(completed){
     if(completed==="axe"||completed==="mine"||completed==="saw"){
      if(attackInProgress?.resourceNode){
-      const node=harvest.visual(attackInProgress.resourceNode);
+      const target=attackInProgress.resourceNode;
+      const inReach=completed!=="mine"||(surfaceMiningAllowed()&&miningDistance(controller,target)<=MINING_REACH_M&&
+       renderer.resourceNodes.some(n=>n.id===target.id));
+      const node=inReach?harvest.visual(target):null;
       const result=node?(completed==="saw"?harvest.cutLog(node,attackInProgress.cutLengthM||1):harvest.hit(node,completed)):{ok:false,message:"採集済み"};
       if(result.ok){updateHarvestWorld(result,attackInProgress.resourceNode);if(completed==="mine")carrierGuild.mine(solarSystem.currentId,Object.values(result.drops||{}).reduce((a,b)=>a+b,0));}
-      if(!result.ok||result.stage==="collected")cancelHarvestOrder("player");
+      if(!result.ok||result.stage==="collected"){cancelHarvestOrder("player");if(!result.ok)log(inReach?result.message:"採掘の範囲から外れました。");}
      }
      else log("採集対象がありません。木や石をタップするか、近づいて道具を使用してください。");
     }else if(completed==="dig"||completed==="fill")doEarthwork(completed,attackInProgress?.earthwork);
@@ -2400,6 +2439,7 @@ function cancelHarvestOrder(id){
 }
 function commandResourceTap(resource){
  if(!controller.nearGround||!resource)return false;
+ if(resource.kind==="stone"&&!surfaceMiningAllowed()){log("惑星の地上で採掘してください。");return false;}
  const selected=rtsMode?squad.selectedAgents():[squad.get("player")];let count=0;
  for(const agent of selected){
   if(!agent)continue;
@@ -2438,6 +2478,12 @@ function processHarvestOrders(){
   }
   ctl.clearMoveTarget();
   const kind=node.kind==="stone"?"mine":"axe";
+  if(kind==="mine"){
+   if(!surfaceMiningAllowed(ctl)){cancelHarvestOrder(id);continue;}
+   if(id==="player"?actions.active:agent.task||agent.cooldown>0)continue;
+   if(!startSurfaceMining(agent,"right",node).ok)cancelHarvestOrder(id);
+   continue;
+  }
   if(id==="player"){
    if(actions.active)continue;
    if(!actions.start(kind,controller,(lat,lon)=>terrainSurface(terrain,lat,lon)))continue;
@@ -3631,6 +3677,7 @@ $("jump").addEventListener("click",()=>{
 });
 for(const [button,kind] of [["action-sword","sword"],["action-axe","axe"],["action-saw","saw"],["action-mine","mine"],["action-build","build"],["action-dig","dig"],["action-fill","fill"]]){
   $(button).addEventListener("click",()=>{
+    if(kind==="mine"){startSurfaceMining();return;}
     const node=kind==="saw"?(renderer?.resourceNodes||[]).find(n=>n.state==="fallen"&&Math.hypot(n.x-controller.x,n.z-controller.z)<5.2):["axe","mine"].includes(kind)?nearbyWorldResource(kind):null;
     if(["axe","mine","saw"].includes(kind)&&!node){
      log(kind==="saw"?"ノコギリ：近くの倒木を選択してください":kind==="axe"?"斧：近くの木か低木を選択してください":"つるはし：近くの岩を選択してください");
@@ -4162,7 +4209,7 @@ frontierUI=installFrontierInteractions({
  log,updateHUD,openBookLibrary,saveLifeJournal,
  showSpeech:(id,text)=>worldUI?.speak(id,text),
  showEffect:effect=>worldUI?.float(effect),
- onFish:()=>castFromEquippedRod()
+ onFish:()=>castFromEquippedRod(),onMine:(actor,hand)=>startSurfaceMining(actor,hand)
 });
 worldUI=installWorldFeedbackUI({
  getRenderer:()=>renderer,getController:()=>controller,
@@ -5102,7 +5149,8 @@ mobileUI=installMobilePlayUI({
    {label:"🫱 右手",run:()=>frontierUI?.useHand("right")},
    {label:"🫲 左手",run:()=>frontierUI?.useHand("left")},
    {label:"↑ ジャンプ",run:()=>$("jump").click()},
-   {label:mobileInteractLabel(),run:()=>mobileAction(mobilePrimary)}
+   {label:mobileInteractLabel(),run:()=>mobileAction(mobilePrimary)},
+   ...(surfaceMiningAllowed()?[{label:"⛏️ 採掘",disabled:actions.active?.kind==="mine",run:()=>startSurfaceMining()}]:[])
   ];
   if(!voyage?.active)return {ship:false,vr:Boolean(xrUI?.active),actions:groundActions};
   const nearbyCrew=()=>voyage.interior.nearCrew()[0];
@@ -5206,3 +5254,4 @@ for(const id of ["viewport-crew-test","toolbar-crew-test"]){
  $(id).addEventListener("click",startCrewTest);
 }
 if(new URLSearchParams(location.search).get("crew-test")==="1")startCrewTest();
+
