@@ -204,12 +204,12 @@ export function installManualMachining({getVoyage,getWorld,onCommit,log,onAssemb
  function release(hand){if(held?.hand!==hand)return false;if(held.part&&active){const m=machines[active],p=m.inspectionGrip?.point;releaseInspectionGrip(m,hand);held=null;if(p){const target=Object.keys(machines).find(k=>k!==active&&near(k)&&Math.hypot(p.x-MACHINES[k].x,p.y-1.12,p.z-MACHINES[k].z)<.23);if(target){if(transfer(m,machines[target])){active=target;panel.hidden=true;}}else if(assemblyDropPoint(p)){assembly(m,p);}}refresh(true);return true;}metrology.release(hand);held=null;refresh(true);return true;}
  function releaseAll(){const was=!!held;if(held?.part&&active)releaseInspectionGrip(machines[active],held.hand);if(held)metrology.release(held.hand);held=null;if(was)refresh(true);return was;}
  refreshInventory();for(const m of Object.values(machines)){m.preview=m.previewPart();m.cachedRevision=m.revision;}
- function craneReady(m){return !held&&!cycle&&!m.running&&!m.cRunning&&!m.clamped&&!m.automation&&!m.manualGripper&&!m.pendingHolder&&!m.runoutGauge&&!m.inspectionGrip&&!m.waxBond&&!m.waxHotplate&&teach.mode==="idle"&&(!m.fiveAxisMode||m.bAngle===0)&&!craneRecovery.lathe;}
+ function craneReady(m){return !held&&!cycle&&!m.running&&!m.cRunning&&!m.clamped&&!m.automation&&!m.manualGripper&&!m.pendingHolder&&!m.runoutGauge&&!m.inspectionGrip&&!m.waxBond&&!m.waxHotplate&&teach.mode==="idle"&&(!m.fiveAxisMode||m.bAngle===0)&&Math.abs(Math.sin((m.cAngle??0)*Math.PI/360))<1e-7&&!craneRecovery.lathe;}
  const craneMachine={
   items(){const m=machines.lathe;return craneReady(m)&&m.count()&&m.individualId?[{id:m.individualId,name:m.workpieceName||"複合機ワーク",x:MACHINES.lathe.x,z:MACHINES.lathe.z}]:[];},
-  read(id){const m=machines.lathe;if(!craneReady(m)||m.individualId!==id||!m.count())throw Error("複合機を停止・固定解除してB軸0°へ");return {id,name:m.workpieceName||"複合機ワーク",stock:m.exportStock()};},
+  read(id){const m=machines.lathe;if(!craneReady(m)||m.individualId!==id||!m.count())throw Error("複合機を停止・固定解除してB/C軸0°へ");return {id,name:m.workpieceName||"複合機ワーク",stock:m.exportStock()};},
   take(id){this.read(id);if(!machines.lathe.clearStock())throw Error("加工機から取り外せません");craneTracked.delete("lathe");},
-  put(item){const m=machines.lathe;if(!craneReady(m)||m.count()||!m.empty)throw Error("複合機を停止・固定解除し、空にしてください（B軸0°）");const r=m.mountStock(item.stock);if(!r.ok)throw Error(r.message);m.workpieceName=item.name;m.preview=m.previewPart();m.cachedRevision=m.revision;craneTracked.add("lathe");},
+  put(item){const m=machines.lathe;if(!craneReady(m)||m.count()||!m.empty)throw Error("複合機を停止・固定解除し、空にしてください（B/C軸0°）");const r=m.mountStock(item.stock);if(!r.ok)throw Error(r.message);m.workpieceName=item.name;m.preview=m.previewPart();m.cachedRevision=m.revision;craneTracked.add("lathe");},
   capture(){return {machine:{...machines.lathe},tracked:[...craneTracked]};},
   restore(saved){Object.assign(machines.lathe,saved.machine);craneTracked.clear();for(const k of saved.tracked)craneTracked.add(k);}
  };

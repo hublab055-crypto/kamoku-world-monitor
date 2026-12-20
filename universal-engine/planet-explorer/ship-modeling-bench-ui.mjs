@@ -1,3 +1,5 @@
+import {partQuat} from "./assembly-pose.mjs";
+import {findGantryBenchSlot} from "./gantry-pose.mjs";
 import {ASSEMBLY_SAMPLES,loadAssemblySample} from "./assembly-samples.mjs?v=20261215-assembly-samples";
 import {machinedPivots} from "./assembly-machined-pivots.mjs?v=20261215-machined-pivots";
 import {installSpatialAssembly,assemblyBenchInView} from "./assembly-spatial-ui.mjs?v=20261215-machined-pivots";
@@ -10,7 +12,7 @@ import {THREADS} from "./workshop-threads.mjs?v=20261205-fasteners";
 import {screwDepth} from "./workshop-joints.mjs?v=20261203-drive";
 import {faceMate} from "./workshop-parts.mjs?v=20261205-fasteners";
 import {ManualMachine} from "./manual-machining.mjs?v=20261215-hangar";
-import {installManualMachining} from "./manual-machining-ui.mjs?v=20261220-gantry";
+import {installManualMachining} from "./manual-machining-ui.mjs?v=20261220-gantry-pose";
 import {ShipModelingBench,MODELING_BENCH,ASSEMBLY_BENCH,nearBench,nearestWorkshopBench,assemblyDropPoint,freeBenchPosition} from "./ship-modeling-bench.mjs?v=20261215-hangar";
 const key="ue-ship-modeling-bench-v1";
 export function installShipModelingBench({getVoyage,getWorld,onCommit,log,taxQuote,taxCommit}){
@@ -140,10 +142,10 @@ export function installShipModelingBench({getVoyage,getWorld,onCommit,log,taxQuo
  function moveGrips(points){if(workshop.held){const hand=workshop.held.hand;return points[hand]?workshop.move(hand,points[hand]):false;}return near()&&model.moveGrips(points);}
  const gantry={
   ownedIds(){return [...assembly.parts.map(p=>p.workpiece?.individualId),...Object.values(workshop.machines).map(m=>m.individualId)];},
-  items(station){if(station==="machine")return workshop.craneMachine.items();if(assembly.grip||design.grip||workshop.held)return [];return assembly.parts.filter(p=>p.workpiece?.individualId&&!assembly.jointFor(p.id)).map(p=>({id:p.workpiece.individualId,name:p.displayName??"組立ワーク #"+p.id,stock:p.workpiece,x:assembly.station.x+p.x,z:assembly.station.z+p.z}));},
+  items(station){if(station==="machine")return workshop.craneMachine.items();if(assembly.grip||design.grip||workshop.held)return [];return assembly.parts.filter(p=>p.workpiece?.individualId&&!assembly.jointFor(p.id)).map(p=>({id:p.workpiece.individualId,name:p.displayName??"組立ワーク #"+p.id,stock:p.workpiece,orientation:partQuat(p),x:assembly.station.x+p.x,z:assembly.station.z+p.z}));},
   read(station,id){if(station==="machine")return workshop.craneMachine.read(id);throw Error("未対応の搬送元");},
   take(station,id){if(station==="machine"){workshop.craneMachine.take(id);return;}if(station!=="assembly"||assembly.grip||design.grip||workshop.held)throw Error("組立部品の拘束・グリップを解除してください");const p=assembly.parts.find(p=>p.workpiece?.individualId===id);if(!p||assembly.jointFor(p.id))throw Error("未拘束の加工品を選択してください");const selection=assembly.selected;assembly.selected=p.id;const r=assembly.remove();if(!r.ok){assembly.selected=selection;throw Error(r.message);}},
-  put(station,item){if(station==="machine"){workshop.craneMachine.put(item);return;}if(station!=="assembly"||workshop.held)throw Error("搬送先を確認してください");const m=new ManualMachine(item.stock.kind,item.stock.mode);m.clearStock();const r=m.mountStock(item.stock);if(!r.ok)throw Error(r.message);const added=addWorkpiece(item.stock,{...m.part(),displayName:item.name},undefined,true);if(!added.ok)throw Error(added.message);},
+  put(station,item){if(station==="machine"){workshop.craneMachine.put(item);return;}if(station!=="assembly"||workshop.held)throw Error("搬送先を確認してください");const m=new ManualMachine(item.stock.kind,item.stock.mode);m.clearStock();const r=m.mountStock(item.stock);if(!r.ok)throw Error(r.message);if(assembly.grip||design.grip)throw Error("グリップを離してください");const part=findGantryBenchSlot(assembly.parts,{...m.part(),displayName:item.name,workpiece:item.stock},item.orientation,assembly.station);if(!part)throw Error("組立台に回転したワークが収まる空きがありません");const added=assembly.add(part);if(!added.ok)throw Error(added.message);},
   capture(){return {parts:assembly.parts.slice(),joints:assembly.joints.slice(),selected:assembly.selected,next:assembly.next,machine:workshop.craneMachine.capture()};},
   restore(s){assembly.parts=s.parts;assembly.joints=s.joints;assembly.selected=s.selected;assembly.next=s.next;workshop.craneMachine.restore(s.machine);},
   save(buggy){workshop.saveGantry(buggy,{...design.snapshot(),assembly:assembly.snapshot()});}
