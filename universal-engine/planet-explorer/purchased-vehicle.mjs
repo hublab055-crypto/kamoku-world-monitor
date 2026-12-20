@@ -1,4 +1,4 @@
-import {driveSpec} from "./buggy-spec.mjs";
+import {driveSpec} from "./buggy-spec.mjs?v=20261220-speed-upgrade";
 import {vehiclePoint} from "./buggy-drive.mjs?v=20261219-uc-market";
 export const PURCHASED_TYPES=Object.freeze(["buggy","excavator"]);
 export const EXCAVATOR_SPEC=Object.freeze({name:"車輪式シャベルカー＋ダンプ",displacement:1200,torque:180,ratio:16,mass:1500,wheelRadius:.35,wheelbase:1.45,halfWidth:.84,halfLength:2.65,maxSpeed:5,idleRPM:800,maxRPM:3000,maxSteer:.48,suspensionTravel:.15});

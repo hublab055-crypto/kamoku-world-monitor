@@ -1,7 +1,7 @@
-import {shipFrame,shipToSurfacePose,surfaceToShipPose,canExitRamp,approachingRamp,surfaceHeight,surfaceHullBlocked} from "./buggy-surface-drive.mjs?v=20261219-carousel-salvage";
+import {shipFrame,shipToSurfacePose,surfaceToShipPose,canExitRamp,approachingRamp,surfaceHeight,surfaceHullBlocked} from "./buggy-surface-drive.mjs?v=20261220-speed-upgrade";
 import {SHIP_STERN} from "./ship-hangar-layout.mjs?v=20261219-engine-service";
-import {transactFleet,VEHICLE_BAYS,workshopObstacles} from "./vehicle-fleet.mjs?v=20261219-engine-service";
-export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,onHatch,{container,getSurfaceContext=()=>null,onSurfaceExit=()=>false,onSurfaceReturn=()=>false}={}){
+import {transactFleet,VEHICLE_BAYS,workshopObstacles} from "./vehicle-fleet.mjs?v=20261220-speed-upgrade";
+export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,onHatch,{container,getSurfaceContext=()=>null,onSurfaceExit=()=>false,onSurfaceReturn=()=>false,cameraMode=null,syncCameraButton=()=>{}}={}){
  const section=document.createElement("details");section.innerHTML=`<summary>購入・新造車両の運転</summary><small>床上の実部品と完成エンジンを移載。既存バギーとは別の車両を小型2台・大型1台まで保有。</small>
  <details data-v-build><summary>新規製造</summary><label>車名 <input data-v-name value="自作探査車" maxlength="40"></label>
  <label>車輪数 <select data-v-count><option>2</option><option selected>4</option><option>6</option></select></label>
@@ -11,7 +11,7 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
  <label>駆動車軸 <select data-v-driven></select></label><label>総減速比 <input data-v-ratio type="number" value="5" step=".1"></label><label>質量 kg <input data-v-mass type="number" value="250"></label>
  <button data-v-action="build">製造・駐車枠へ</button><small data-v-build-info></small></details>
  <label>車両 <select data-v-vehicle></select></label><small data-v-info></small><div><button data-v-action="mount">乗車</button><button data-v-action="dismantle">全分解・床へ</button></div>
- <div data-v-drive hidden><button data-v-action="engine">始動／停止</button> <button data-v-action="hatch">ハッチ</button>
+ <div data-v-drive hidden><button data-v-action="engine">始動／停止</button> <button data-v-action="hatch">ハッチ</button> <button type="button" data-v-action="view" aria-pressed="false" hidden>視点: 1人称</button> <button type="button" data-v-action="center" hidden>正面</button>
  <label>アクセル <input data-v-throttle type="range" min="0" max="1" step=".05" value="0"></label>
  <label>ブレーキ <input data-v-brake type="range" min="0" max="1" step=".05" value="1"></label>
  <label>操舵 <input data-v-steer type="range" min="-1" max="1" step=".05" value="0"></label>
@@ -33,7 +33,7 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
  for(const el of section.querySelectorAll("input[type=number]"))el.style.width="74px";
  let stamp="",roleFields={};function roles(){const n=+q("count").value,m=n===2?2:n/2,defs=[["frame","フレーム代表部品"],...Array.from({length:n},(_,i)=>["wheel"+i,"車輪 "+(i+1)]),...Array.from({length:m},(_,i)=>["axle"+i,"車軸 "+(i+1)]),["drive","伝達部品"],["seat","座席"],["steering","操舵部品"],["brake","ブレーキ"],["throttle","アクセル"]];roleFields={};q("roles").replaceChildren();for(const [k,label] of defs){const l=document.createElement("label"),s=document.createElement("select");l.style.display="block";l.append(label+" ",s);q("roles").append(l);roleFields[k]=s;}q("driven").replaceChildren(...Array.from({length:m},(_,i)=>new Option(String(i+1),String(i))));q("driven").value=String(m-1);q("axleZ").value=m===3?"-1000,0,1000":"-750,750";stamp="";}
  roles();q("count").addEventListener("change",()=>{roles();refresh();});
- function refresh(){const f=model.floor,v=model.fleet,ids=JSON.stringify([f.parts.map(p=>p.id),v.vehicles.map(p=>[p.id,!!p.surfacePose])]);if(ids!==stamp){stamp=ids;for(const [k,el] of Object.entries(roleFields))fill(el,k.startsWith("wheel")||k.startsWith("axle")?f.parts.filter(p=>p.shape==="cylinder"&&!p.stock):f.parts);fill(q("vehicle"),v.vehicles.map(v=>({id:v.id,name:v.spec.name+(v.surfacePose?"（地表）":"")})));}q("build-info").textContent="床上エンジン "+(f.engine?.location==="floor"?"有":"無")+"｜空き駐車枠 "+(VEHICLE_BAYS.length-v.vehicles.length)+"｜外形判定・簡易走行モデル";const item=v.get(q("vehicle").value);q("info").textContent=item?` ${item.n}輪｜${item.spec.displacement} cc｜減速比 ${item.spec.ratio.toFixed(2)}｜駐車枠 ${item.bay+1}${item.kind?"｜購入車":""}`:"車両を選択";}
+ function refresh(){const f=model.floor,v=model.fleet,ids=JSON.stringify([f.parts.map(p=>p.id),v.vehicles.map(p=>[p.id,!!p.surfacePose])]);if(ids!==stamp){stamp=ids;for(const [k,el] of Object.entries(roleFields))fill(el,k.startsWith("wheel")||k.startsWith("axle")?f.parts.filter(p=>p.shape==="cylinder"&&!p.stock):f.parts);fill(q("vehicle"),v.vehicles.map(v=>({id:v.id,name:v.spec.name+(v.surfacePose?"（地表）":"")})));}q("build-info").textContent="床上エンジン "+(f.engine?.location==="floor"?"有":"無")+"｜空き駐車枠 "+(VEHICLE_BAYS.length-v.vehicles.length)+"｜外形判定・簡易走行モデル";const item=v.get(q("vehicle").value);q("info").textContent=item?` ${item.n}輪｜${item.spec.displacement} cc｜減速比 ${item.spec.ratio.toFixed(2)}｜地表最高 ${(item.spec.maxSpeed*3.6).toFixed(1)} km/h｜駐車枠 ${item.bay+1}${item.kind?"｜購入車":""}`:"車両を選択";}
  const stop=()=>{q("throttle").value=0;q("brake").value=1;q("steer").value=0;};
  const near=()=>{const v=getVoyage(),i=v?.interior;return !!v?.active&&!v.seated&&i?.deck==="lower"&&i.z>-5&&i.z<SHIP_STERN-.2;};
  const save=()=>ledger.save(model.snapshot());
@@ -46,7 +46,7 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
   fleet.updateSurface(ctx);try{save();}catch{log("車両位置の保存に失敗しました");return false;}fleet.abort();clear(null);if(place)ctx.placePlayer(spot,p,0);return true;}
  const clear=i=>{if(i){i.buggyMounted=false;delete i.buggyEyeY;delete i.buggyHeading;delete i.buggyLookYaw;}q("drive").hidden=true;stop();};
  section.addEventListener("click",e=>{e.stopPropagation();const b=e.target.closest("button[data-v-action]");if(!b||model.drive)return;const a=b.dataset.vAction,v=getVoyage(),i=v?.interior,fleet=model.fleet,id=q("vehicle").value;
- if(fleet.drive){if(a==="stow"){const item=fleet.get(fleet.activeId),before={...item?.arm};if(item?.kind!=="excavator"||Math.abs(fleet.drive.speed)>.05||!fleet.drive.engine){log("停車・エンジンONで操作してください");return;}
+ if(fleet.drive){if(a==="center"){if(fleet.surfaceActive){lookYaw=lookPitch=0;}else if(i){i.buggyLookYaw=0;i.yaw=fleet.drive.yaw;i.pitch=0;}return;}if(a==="view"){if(fleet.get(fleet.activeId)?.kind==="buggy")cameraMode?.toggle();syncCameraButton(b);return;}if(a==="stow"){const item=fleet.get(fleet.activeId),before={...item?.arm};if(item?.kind!=="excavator"||Math.abs(fleet.drive.speed)>.05||!fleet.drive.engine){log("停車・エンジンONで操作してください");return;}
  for(const [k,n] of Object.entries({slew:0,boom:22,stick:-45,bucket:-20,dump:0}))fleet.setArm(item.id,k,n);
  try{ledger.save(model.snapshot());}catch{item.arm=before;log("保存失敗：操作を取り消しました");}for(const el of section.querySelectorAll("[data-arm]"))el.value=item.arm[el.dataset.arm];return;
  }if(a==="engine"){fleet.drive.engine=!fleet.drive.engine;if(!fleet.drive.engine)stop();}else if(a==="stop")stop();else if(a==="hatch"){if(fleet.surfaceActive||Math.abs(fleet.drive.speed)>.1||fleet.drive.z>SHIP_STERN-.5){log("船内で停止してください");return;}const r=onHatch?onHatch():v.toggleHatch?.({remote:false});if(!r?.ok)log(r?.message??"ハッチに近づいてください");}else if(a==="park"){if(fleet.surfaceActive){stopSurface();return;}const item=fleet.get(fleet.activeId);if(!fleet.park()){log("元の駐車枠で停止してください");return;}clear(i);const spot=fleet.bayPose(item.bay);i.x=spot.x+.95;i.z=spot.z;}return;}
@@ -79,7 +79,9 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
  if(section.open)refresh();if(!fleet.drive)return;
  if(!fleet.surfaceActive&&(!v?.active||!i||!v.isGrounded?.())){fleet.abort();clear(i);return;}
  if((!outside&&!panel.open)||!section.open||document.hidden)stop();
- const item=fleet.get(fleet.activeId),unsafe=item?.kind==="excavator"&&(Math.abs(item.arm.slew)>5||item.arm.dump>2||Math.abs(item.arm.boom-22)>6||Math.abs(item.arm.stick+45)>10||Math.abs(item.arm.bucket+20)>12);
+ const item=fleet.get(fleet.activeId),viewButton=section.querySelector('[data-v-action="view"]');
+ viewButton.hidden=item?.kind!=="buggy"||!cameraMode;section.querySelector('[data-v-action="center"]').hidden=viewButton.hidden;syncCameraButton(viewButton);
+ const unsafe=item?.kind==="excavator"&&(Math.abs(item.arm.slew)>5||item.arm.dump>2||Math.abs(item.arm.boom-22)>6||Math.abs(item.arm.stick+45)>10||Math.abs(item.arm.bucket+20)>12);
  const input={throttle:unsafe?0:+q("throttle").value,brake:unsafe?1:+q("brake").value,steer:+q("steer").value,reverse:q("reverse").checked};
  const ctx=getSurfaceContext(),frame=ctx&&shipFrame(ctx.controller,ctx.site),ground=ctx&&( (x,z)=>surfaceHeight(ctx.controller,x,z) );
  if(fleet.surfaceActive){

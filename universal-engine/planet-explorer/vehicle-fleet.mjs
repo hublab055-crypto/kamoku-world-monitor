@@ -1,11 +1,11 @@
 import {CAROUSEL_SLOTS,OVERSIZE_BERTH,HangarCarousel} from "./hangar-carousel.mjs";
-import {restoreSurfacePose,surfacePoseSnapshot,surfaceHeight} from "./buggy-surface-drive.mjs?v=20261219-carousel-salvage";
+import {restoreSurfacePose,surfacePoseSnapshot,surfaceHeight} from "./buggy-surface-drive.mjs?v=20261220-speed-upgrade";
 import {geoLocal} from "./geo.mjs";
-import {PURCHASED_TYPES,purchasedSpec,purchasedVehicleVisual,restoreArm} from "./purchased-vehicle.mjs";
+import {PURCHASED_TYPES,purchasedSpec,purchasedVehicleVisual,restoreArm} from "./purchased-vehicle.mjs?v=20261220-speed-upgrade";
 import {FloorFabrication,engineVisual} from "./floor-fabrication.mjs?v=20261219-engine-service";
 import {newWorkpieceId} from "./workshop-parts.mjs?v=20261206-identity";
-import {stepDrive,footprint,drivingSurface,vehiclePoint} from "./buggy-drive.mjs?v=20261219-engine-service";
-import {driveSpec} from "./buggy-spec.mjs";
+import {stepDrive,footprint,drivingSurface,vehiclePoint} from "./buggy-drive.mjs?v=20261220-speed-upgrade";
+import {driveSpec,vehiclePerformanceLimits} from "./buggy-spec.mjs?v=20261220-speed-upgrade";
 import {PARKING,SERVICE_BAY} from "./ship-hangar-layout.mjs?v=20261219-engine-service";
 export const VEHICLE_BAYS=Object.freeze([CAROUSEL_SLOTS[1],CAROUSEL_SLOTS[2],OVERSIZE_BERTH]);
 export const compatibleBay=(kind,index)=>kind==="excavator"?index===2:index<2;
@@ -26,7 +26,7 @@ export function vehicleDefinition(parts,roles,engine,values){
  for(const k of ["drive","seat","steering","brake","throttle"]){const p=get(roles[k]);if(Math.max(p.w,p.h,p.d)>(k==="seat"?.65:.50))fail("操作部品・伝達部品の外形が大きすぎます");}
  const radius=diam/2,halfWidth=Math.max(width/2,n===2?thick/2:track/2+thick/2,.44),halfLength=Math.max(length/2,...axleZ.map(z=>Math.abs(z)+radius));
  if(halfWidth>.96||halfLength>1.48)fail("格納庫の車両外形上限を超過");
- const spec={...engine.spec,name:name.trim(),ratio,mass,wheelRadius:radius,wheelbase:axleZ.at(-1)-axleZ[0],halfWidth,halfLength,primaryRatio:ratio,maxSpeed:Math.min(12,engine.spec.maxRPM/ratio*2*Math.PI/60*radius),idleRPM:900,maxSteer:.55,suspensionTravel:.12};
+ const spec={...engine.spec,name:name.trim(),ratio,mass,wheelRadius:radius,wheelbase:axleZ.at(-1)-axleZ[0],halfWidth,halfLength,primaryRatio:ratio,...vehiclePerformanceLimits({...engine.spec,ratio,mass,wheelRadius:radius}),idleRPM:900,maxSteer:.55,suspensionTravel:.12};
  return {spec,track,n,frameBounds:[a,b,c,d,e,f]};
 }
 function encode(v){const surfacePose=v.surfacePose?{...v.surfacePose}:null;if(v.kind)return {id:v.id,bay:v.bay,kind:v.kind,surfacePose,arm:v.kind==="excavator"?restoreArm(v.arm):undefined};return {id:v.id,bay:v.bay,surfacePose,roles:copy(v.roles),values:copy(v.values),parts:v.parts.map(({cadMesh,...p})=>copy(p)),bolts:copy(v.bolts),engine:{...copy({...v.engine,parts:[]}),parts:v.engine.parts.map(({cadMesh,...p})=>copy(p))}};}
@@ -59,6 +59,28 @@ export class VehicleFleet{
 function rect(p){const pts=footprint(p);return [Math.min(...pts.map(q=>q[0])),Math.max(...pts.map(q=>q[0])),Math.min(...pts.map(q=>q[1])),Math.max(...pts.map(q=>q[1]))];}
 export function collides(p,obstacles){const a=rect(p);return obstacles.some(q=>{const b=rect(q);return a[0]<b[1]&&b[0]<a[1]&&a[2]<b[3]&&b[2]<a[3];});}
 export function workshopObstacles(model){const p=model.drive??model.parkedLocation??(model.position==="service"?SERVICE_BAY:PARKING);return [...(model.surfacePose?[]:[{...p,yaw:p.yaw??0,spec:driveSpec(model.spec)}]),...model.floor.visualParts().map(q=>({x:q.x,z:q.z,yaw:q.yaw??0,spec:{halfWidth:q.w/2,halfLength:q.d/2}}))];}
+// One initial mining vehicle per hangar, using the existing oversize
+// parking slot and fleet identity. No credit debit or inventory duplication.
+export function ensureMiningVehicle(model,persist,{avatar=null}={}){
+ const fleet=model.fleet;
+ if(model.fleetError||model.floorError)return {status:"unavailable"};
+ const owned=fleet.vehicles.find(v=>v.kind==="excavator");
+ if(owned)return {status:"exists",id:owned.id};
+ if(model.drive||fleet.drive||model.carousel.moving||model.turntableMotion||model.removalMotion||fleet.freeBay("excavator")!==2)return {status:"blocked"};
+ const candidate={...fleet.bayPose(2),spec:purchasedSpec("excavator"),trailerAngle:0};
+ const obstacles=[...fleet.obstacles(null),...workshopObstacles(model)];
+ if(avatar)obstacles.push({...avatar,yaw:0,spec:{halfWidth:.35,halfLength:.35}});
+ if(drivingSurface(candidate,{hatch:false})!==0||collides(candidate,obstacles))return {status:"blocked"};
+ const before=fleet.vehicles.slice();
+ try{
+  const id=fleet.purchase("excavator");
+  persist(model.snapshot());
+  return {status:"created",id};
+ }catch(error){
+  fleet.vehicles=before;
+  return {status:"failed",message:String(error?.message??error)};
+ }
+}
 export function vehicleVisual(v,p){if(v.kind)return purchasedVehicleVisual(v,p);const {roles:r,values:val,spec:s}=v,[a,b,c,d,e,f]=v.frameBounds,cx=(a+b)/2,cz=(e+f)/2,rad=s.wheelRadius,baseY=rad+.07,get=id=>v.parts.find(q=>q.id===id);
  const pose=(q,x,y,z,yaw=0,extra={})=>{const [sx,sz]=vehiclePoint(p,x,z);return {...q,x:sx,y:(p.y??0)+y,z:sz,yaw:-p.yaw+yaw,color:[.65,.72,.77],...extra};};
  const out=r.frame.map(id=>{const q=get(id);return pose(q,q.x-cx,baseY+q.y-c,q.z-cz,q.yaw,{color:[.82,.48,.20]});});
