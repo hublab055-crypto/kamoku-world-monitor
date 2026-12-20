@@ -2023,7 +2023,10 @@ export class ExplorerRenderer{
     const shape=scale3(p.w,p.h,p.d);
     // Lathe mesh is already X-axial; move its bottom-origin to the shaft centre.
     const local=p.cadAxis==="x"&&!p.detached?multiply4(translate(p.w/2,-p.h/2,0),shape):shape;
-    const m=multiply4(translate(p.x,p.y,p.z),multiply4(rotation,local));
+    // Gantry jaws and loose stock use a rigid quaternion about the same
+    // geometric centre; legacy floor/vehicle parts keep their prior transform.
+    const m=p.orientation?multiply4(translate(p.x,p.y+p.h/2,p.z),multiply4(quaternionMatrix(p.orientation),multiply4(translate(0,-p.h/2,0),shape))):
+     multiply4(translate(p.x,p.y,p.z),multiply4(rotation,local));
     this.drawMesh(mesh,multiply4(vp,m),[.72,.9,1],1,.86,selectedPart?highlight:p.color);
    }
   }
