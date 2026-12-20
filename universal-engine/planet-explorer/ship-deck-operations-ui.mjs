@@ -1,5 +1,5 @@
-import {MODULES,stationNear,INNER_HATCH_Z} from "./ship-deck-operations.mjs";
-export function installDeckOperationsUI({getVoyage,getCombat,notify,onAirlock,onOuter,onFire}){
+import {MODULES,stationNear,INNER_HATCH_Z,roofAirlockNear,roofEquipmentNear} from "./ship-deck-operations.mjs";
+export function installDeckOperationsUI({getVoyage,getCombat,notify,onAirlock,onRoofAirlock,onOuter,onFire}){
  const host=document.querySelector(".canvas-wrap");if(!host)return {update(){}};
  const root=document.createElement("details");root.id="ship-deck-ops";root.hidden=true;
  root.style.cssText="position:absolute;z-index:3604;right:8px;top:120px;max-width:min(300px,72vw);max-height:58vh;overflow:auto;background:#102c3aee;border:1px solid #6a9eab;border-radius:8px;color:#e4f7ff;font:12px system-ui;padding:8px;touch-action:manipulation";
@@ -24,25 +24,27 @@ export function installDeckOperationsUI({getVoyage,getCombat,notify,onAirlock,on
  function update(force=false){
   const v=getVoyage(),c=getCombat(v),ops=c?.deckOps,i=v?.interior;
   const air=i&&!i.seated&&i.deck==="lower"&&Math.abs(i.z-INNER_HATCH_Z)<5.4;
-  const station=stationNear(i),place=air?"air":station||(v?.seated?"landing":null);
+  const station=stationNear(i),roof=roofAirlockNear(i),place=roof?"roof-air":air?"air":station||(v?.seated?"landing":null);
+  const localId=roofEquipmentNear(i,c?.turrets);if(ops&&localId&&localId!=="barrier")ops.selected=localId;
   root.hidden=!v?.active||v.carrierDocking?.visitor||!place||!ops;
   if(root.hidden){root.open=false;key="";return;}
-  title.textContent={air:"減圧室・二重ハッチ",turret:"砲塔操作",barrier:"バリア発生器",workshop:"艦装部品整備",landing:"着陸防衛"}[place];
+  title.textContent={air:"格納庫減圧室", "roof-air":"2階与圧室・上部甲板",turret:"上部甲板・艦装操作",barrier:"上部甲板・バリア発生器",workshop:"艦装部品整備",landing:"火器管制", "fire-control":"火器管制"}[place];
   const id=ops.selected,t=ops.turrets[id],p=ops.modules[id];
-  const next=[place,id,t.mode,t.chamber,t.ammo,p.installed,p.integrity,p.spare,p.removed,ops.autoLanding,c.autoFire,ops.barrierOn,v.airlock?.inner,v.hatchOpen,i.suitOn].join("/");
-  if(!force&&key===next){if(place==="air"&&status)status.textContent="気圧 "+Math.round(v.airlock.pressure*100)+"% "+(v.airlock.cycle!==null?"調整中":"");return;}
+  const lock=roof?v.roofAirlock:v.airlock,outer=roof?v.roofHatchOpen:v.hatchOpen;
+  const next=[place,id,t.mode,t.chamber,t.ammo,p.installed,p.integrity,p.spare,p.removed,ops.autoLanding,c.autoFire,ops.barrierOn,lock?.inner,outer,i.suitOn,ops.modules.barrier.integrity].join("/");
+  if(!force&&key===next){if((place==="air"||place==="roof-air")&&status)status.textContent="気圧 "+Math.round(lock.pressure*100)+"% "+(lock.cycle!==null?"調整中":"");return;}
   key=next;content.replaceChildren();
-  if(place==="air"){
-   status=line("気圧 "+Math.round(v.airlock.pressure*100)+"%");
-   line("内 "+(v.airlock.inner?"開":"閉")+" / 外 "+(v.hatchOpen?"開":"閉")+" / 宇宙服 "+(i.suitOn?"装着":"なし"));
-   button("宇宙服",()=>onAirlock("suit"));button("内ハッチ",()=>onAirlock("inner"));button("外ハッチ",onOuter);
-   button("減圧",()=>onAirlock("depress"));button("再与圧",()=>onAirlock("press"));return;
+  if(place==="air"||place==="roof-air"){
+   const action=roof?onRoofAirlock:onAirlock;
+   status=line("気圧 "+Math.round(lock.pressure*100)+"%");
+   line("内 "+(lock.inner?"開":"閉")+" / 外 "+(outer?"開":"閉")+" / 宇宙服 "+(i.suitOn?"装着":"なし"));
+   button("宇宙服",()=>action("suit"));button("内ハッチ",()=>action("inner"));button("外ハッチ",roof?()=>action("outer"):onOuter);
+   button("減圧",()=>action("depress"));button("再与圧",()=>action("press"));return;
   }
-  if(place==="landing"||place==="turret"){
+  if(place==="landing"||place==="turret"||place==="fire-control"){
    button("着陸自動防衛 "+(ops.autoLanding?"ON":"OFF"),()=>{ops.autoLanding=!ops.autoLanding;return {ok:true,message:"着陸防衛モードを変更"};});
-   if(place==="landing")return;
    if(!v.isGrounded())button("航行自動射撃 "+(c.autoFire?"ON":"OFF"),()=>{c.autoFire=!c.autoFire;c.fireControl=c.autoFire;v.autoFire=c.autoFire;v.autoLockOn=c.fireControl;return {ok:true,message:"自動射撃を変更"};});
-   for(const name of Object.keys(ops.turrets))button(MODULES[name],()=>{ops.selected=name;return {ok:true};});
+   if(place!=="turret"){for(const [name,m] of Object.entries(ops.modules))line(MODULES[name]+" "+m.integrity+"%");return;}
    line(MODULES[id]+" "+p.integrity+"% ／ "+(p.installed?"搭載":"取り外し")+" ／ 残弾 "+t.ammo+" ／ "+({empty:"空",loaded:"装填済",spent:"排莢待ち"}[t.chamber]));
    button(t.mode==="manual"?"自動へ":"手動へ",()=>ops.manual(id,"mode",t.mode==="manual"?"auto":"manual"));
    if(t.mode==="manual"){

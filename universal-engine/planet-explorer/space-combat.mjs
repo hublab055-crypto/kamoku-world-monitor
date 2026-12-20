@@ -1,4 +1,4 @@
-import {ShipDeckOperations,stationNear} from "./ship-deck-operations.mjs";
+import {ShipDeckOperations,stationNear,roofEquipmentNear} from "./ship-deck-operations.mjs";
 import {CARRIER_ID} from "./carrier-docking.mjs?v=20261219-carrier-port";
 import {normalizeTurrets,aimTurret,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261218-roof-turrets";
 import {ASTEROID_CONTACTS,SpaceIndustry} from "./space-resource-industry.mjs?v=20261116";
@@ -489,16 +489,16 @@ export class SpaceCombat{
    }
   }
  }
- manualEligible(v){return !!v?.active&&!v.inWarp&&!v.carrierDocking&&stationNear(v.interior)==="turret"&&["origin-orbit","cruise","approach","flyby","orbit"].includes(v.status);}
+ manualEligible(v){return !!v?.active&&!v.inWarp&&!v.carrierDocking&&["turret","fire-control"].includes(stationNear(v.interior))&&["origin-orbit","cruise","approach","flyby","orbit"].includes(v.status);}
  manualSpaceShot(id,v){
-  if(!this.manualEligible(v)||this.playerSurrendered||!v.powerOn)return {ok:false,message:"砲塔から射撃可能な航行状態ではありません"};
+  if(!this.manualEligible(v)||roofEquipmentNear(v.interior,this.turrets)!==id||this.playerSurrendered||!v.powerOn)return {ok:false,message:"砲塔から射撃可能な航行状態ではありません"};
   const mount=this.turrets.find(m=>m.id===id),t=this.deckOps.turrets[id];
   if(!mount?.enabled||!t)return {ok:false,message:"砲塔無効"};
   const r=this.deckOps.manual(id,"fire");if(!r.ok)return r;
   const direction=[-Math.sin(t.yaw)*Math.cos(t.pitch),Math.sin(t.pitch),-Math.cos(t.yaw)*Math.cos(t.pitch)];
   const target=this.combatTargets.map(target=>{const p=shipContactPosition(target,v).map((n,k)=>n-[mount.x,mount.y,mount.z][k]),range=Math.hypot(...p);return {target,range,dot:p.reduce((a,n,k)=>a+n*direction[k],0)/Math.max(1,range)};})
    .filter(q=>q.range<=1500&&q.dot>.995).sort((a,b)=>a.range-b.range)[0];
-  if(target){const seconds=Math.max(.08,target.range/900);this.projectiles.push({id:target.target.id,weapon:"pulse",seconds,total:seconds,damage:25,enemy:false,muzzle:[mount.x,mount.y,mount.z],origin:shipPointToEncounter([mount.x,mount.y,mount.z],v),impact:[...target.target.position]});}
+  if(target){const weapon=mount.weapon==="missile"?"missile":"pulse",seconds=Math.max(.08,target.range/(weapon==="missile"?400:900));this.projectiles.push({id:target.target.id,weapon,seconds,total:seconds,damage:weapon==="missile"?65:25,enemy:false,muzzle:[mount.x,mount.y,mount.z],origin:shipPointToEncounter([mount.x,mount.y,mount.z],v),impact:[...target.target.position]});}
   return {ok:true,message:target?"発射：敵機に照準一致":"発射：照準外"};
  }
  fire(eligible=true){

@@ -5,26 +5,34 @@ import assert from "node:assert/strict";
 import {ShipInterior,SHIP_CREW,SHIP_STATIONS} from "./ship-interior.mjs";
 import {SpaceVoyage} from "./space-voyage.mjs";
 
-test("walk from cockpit through bulkheads to ship cargo bay",()=>{
+test("walk from cockpit through living deck to hangar by central ramp",()=>{
  const s=new ShipInterior();
  assert.equal(s.z,-8.2);
- for(let i=0;i<90;i++)s.walk(-1,0,.08);
- assert.ok(s.z>9,"Walkable axial corridor must reach cargo.");
- assert.ok(s.nearStations().some(p=>p.id==="cargo"));
- for(let i=0;i<80;i++)s.walk(-1,0,.08);
- assert.ok(s.z>18);
- assert.ok(s.z<=SHIP_STERN-.3);
+ for(let i=0;i<110;i++)s.walk(-1,0,.08);
+ assert.equal(s.deck,"lower");assert.ok(s.z>13);
+ for(let i=0;i<55;i++)s.walk(-1,0,.08);
+ assert.ok(s.z>18);assert.ok(s.z<=SHIP_STERN-.3);
 });
-test("walls and cargo crates physically restrict walking",()=>{
- const s=new ShipInterior();
- s.turn(Math.PI/2);
+test("upper deck side corridor reaches reactor, security and airlock",()=>{
+ const s=new ShipInterior({x:0,z:3.9,deck:"upper"});
+ for(let i=0;i<9;i++)s.walk(-1,0,.05);
+ for(let i=0;i<12;i++)s.walk(0,1,.05);
+ for(let i=0;i<62;i++)s.walk(-1,0,.05);
+ assert.equal(s.deck,"upper");assert.ok(s.z>12);
+ for(let i=0;i<12;i++)s.walk(0,-1,.05);
+ for(let i=0;i<34;i++)s.walk(-1,0,.05);
+ assert.ok(s.z>16);
+ assert.equal(SHIP_CREW.find(c=>c.id==="security").seated,false);
+ assert.ok(SHIP_CREW.find(c=>c.id==="engineer").z>4.5);
+ assert.equal(SHIP_CREW.find(c=>c.id==="navigator").z,SHIP_CREW.find(c=>c.id==="companion").z);
+});
+test("walls and reactor physically restrict walking",()=>{
+ const s=new ShipInterior();s.turn(Math.PI/2);
  for(let i=0;i<80;i++)s.walk(1,0,.08);
- assert.ok(s.x<=SHIP_WALK_LIMIT);
- assert.ok(s.x>6,"new starboard deck is reachable");
- assert.ok(s.x>0);
- const p=new ShipInterior({x:0,z:7});
- for(let i=0;i<50;i++)p.walk(0,1,.08);
- assert.ok(p.x<2.1,"Crate bank must prevent passing through shelves.");
+ assert.ok(s.x<=SHIP_WALK_LIMIT);assert.ok(s.x>6);
+ const p=new ShipInterior({x:-1.55,z:8,deck:"upper"});
+ for(let i=0;i<50;i++)p.walk(0,-1,.08);
+ assert.ok(p.x>-3,"Reactor housing blocks movement.");
 });
 test("nearby crew talk is distance checked and responds to voyage status",()=>{
  const s=new ShipInterior({x:-1.5,z:-9.5});
@@ -33,7 +41,7 @@ test("nearby crew talk is distance checked and responds to voyage status",()=>{
  assert.equal(reply.name,"航法士");
  const far=s.talk("engineer",{status:"orbit",fuel:11});
  assert.equal(far.ok,false);
- s.x=1.7;s.z=7.2;
+ s.x=2.0;s.z=9.8;
  const low=s.talk("engineer",{fuel:8,status:"cruise"});
  assert.equal(low.ok,true);
  assert.match(low.message,/少なく/);

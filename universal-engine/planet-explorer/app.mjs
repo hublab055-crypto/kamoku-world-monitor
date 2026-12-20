@@ -1,5 +1,5 @@
 import {installDeckOperationsUI} from "./ship-deck-operations-ui.mjs";
-import {INNER_HATCH_Z,stationNear} from "./ship-deck-operations.mjs";
+import {INNER_HATCH_Z,stationNear,roofEquipmentNear,roofAirlockNear} from "./ship-deck-operations.mjs";
 import {SpaceCombat} from "./space-combat.mjs?v=20261220-deck-ops";
 import {aimTurret} from "./ship-turrets.mjs";
 import {CAPTURE_RADIUS,TAX_RADIUS} from "./conquest-system.mjs?v=20261219-conquest";
@@ -177,7 +177,7 @@ function applyAvatarV10(next){
  }
 }
 function crewAvatarReady({id}){
- return Boolean(renderer?.avatarV10Assets.get(avatarV10[id].model)||renderer?.shipCrewFallbacks.has(id+":stand")||renderer?.shipCrewFallbacks.has(id+":seat"));
+ return Boolean((avatarV10[id]?.model&&renderer?.avatarV10Assets.get(avatarV10[id].model))||renderer?.shipCrewFallbacks.has(id+":stand")||renderer?.shipCrewFallbacks.has(id+":seat"));
 }
 function saveAvatarV10(next){
  try{localStorage.setItem(AVATAR_V10_STORAGE,JSON.stringify(next));return true;}
@@ -369,7 +369,7 @@ function landedDefense(dt,combat){
  surfaceShip.shipSystems=combat.systemSnapshot();
 }
 function manualDeckFire(id){
- const v=voyage,c=conquestShipCombat();if(!v||stationNear(v.interior)!=="turret"||!c||!v.powerOn)return {ok:false,message:"砲塔操作室と電源を確認してください"};
+ const v=voyage,c=conquestShipCombat();if(!v||roofEquipmentNear(v.interior,c?.turrets)!==id||!c||!v.powerOn)return {ok:false,message:"上部甲板の対象艦装と電源を確認してください"};
  if(!v.isGrounded())return c.manualSpaceShot(id,v);
  const mount=c.turrets.find(m=>m.id===id),t=c.deckOps.turrets[id];
  if(!mount?.enabled||!t)return {ok:false,message:"砲塔が無効です"};
@@ -4780,7 +4780,7 @@ shipCombatUI=installSpaceCombatUI({getVoyage:()=>voyage,getRenderer:()=>renderer
  crewSocialOpen.addEventListener("click",()=>{crewSocialPanel.style.display=crewSocialPanel.style.display==="none"?"block":"none";refreshCrewSocial();});
  crewVoice?.installControls({panel:crewSocialPanel,flightHeader:document.querySelector("#space-flight .flight-head")});
 
- deckOperationsUI=installDeckOperationsUI({getVoyage:()=>voyage,getCombat:v=>shipCombatUI?.getCombat(v),notify:log,onAirlock:shipAirlock,onOuter:()=>{if(voyage?.canOpenHatch()&&voyage.hatchOpen)return shipToggleHatch();const r=voyage?.toggleHatch();if(r?.ok&&voyage?.canOpenHatch()&&!voyage.isCarrierDocked?.()&&surfaceShip?.present(solarSystem.currentId)){surfaceShip.hatchOpen=voyage.hatchOpen;renderer.patchKey=null;}return r;},onFire:manualDeckFire});
+ deckOperationsUI=installDeckOperationsUI({getVoyage:()=>voyage,getCombat:v=>shipCombatUI?.getCombat(v),notify:log,onAirlock:shipAirlock,onRoofAirlock:action=>voyage?.roofAirlockAction(action),onOuter:()=>{if(voyage?.canOpenHatch()&&voyage.hatchOpen)return shipToggleHatch();const r=voyage?.toggleHatch();if(r?.ok&&voyage?.canOpenHatch()&&!voyage.isCarrierDocked?.()&&surfaceShip?.present(solarSystem.currentId)){surfaceShip.hatchOpen=voyage.hatchOpen;renderer.patchKey=null;}return r;},onFire:manualDeckFire});
  shipInteractionUI=installShipInteractionUI({get:()=>voyage,
  getRoutes:shipRoutes,onSit:shipSit,onStand:shipStand,onHatch:shipToggleHatch,
  onExit:shipEgress,onTransfer:startShipTransfer,onChooseRoute:setShipDestination,notify:log});

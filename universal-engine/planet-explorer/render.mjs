@@ -1,4 +1,4 @@
-import {INNER_HATCH_Z} from "./ship-deck-operations.mjs";
+import {ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,BARRIER_MOUNT,INNER_HATCH_Z} from "./ship-deck-operations.mjs";
 import {buggyChaseCamera,cameraInRenderPatch} from "./buggy-camera.mjs?v=20261220-free-bike";
 import {PORT_BERTHS,PORT_FLOOR,officerFor} from "./carrier-port.mjs?v=20261219-carrier-port";
 import {CAROUSEL,CAROUSEL_SLOTS} from "./hangar-carousel.mjs?v=20261220-deck-ops";
@@ -1650,6 +1650,13 @@ export class ExplorerRenderer{
   this.drawMesh(parts.emitter,pitch,light,1,.9);
   this.drawMesh(parts.indicator,yaw,light,1,mount.aligned?1:.62);
  }
+ drawRoofBarrier(vp,ops,external=true){
+  if(ops?.modules?.barrier?.installed===false)return;
+  const y=ROOF_DECK_Y+(external?2:0),p=BARRIER_MOUNT,light=[.8,.9,1],core=ops?.barrierOn===false||ops?.modules?.barrier?.integrity===0?[.30,.36,.40]:[.10,.85,.92];
+  const draw=(shape,dy,w,h,d,col)=>this.drawMesh(this.ownerPrimitiveMeshes[shape],multiply4(vp,multiply4(translate(p.x,y+dy,p.z),scale3(w,h,d))),light,1,.90,col);
+  draw("cylinder",.14,2.02,.28,2.02,[.30,.40,.48]);draw("cylinder",.57,1.56,.6,1.56,[.15,.22,.28]);draw("cylinder",.99,1.22,.26,1.22,core);
+  for(const sign of [-1,1])this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(vp,multiply4(translate(p.x+sign*.66,y+.78,p.z),scale3(.20,.80,.72))),light,1,.86,[.56,.65,.72]);
+ }
  drawShipWindowCrew(vp,hull,light,dt){
   const occupants=[["navigator",-1],["companion",1]];
   const ready=occupants.every(([id])=>{
@@ -2583,9 +2590,10 @@ export class ExplorerRenderer{
     }
    }
    // Match the hull bank; fixed and rotating parts use separate transforms.
-   const mountVP=chase?multiply4(vp,rotZ((v.status==="atmosphere"?(v.rollDeg||0):0)*DEG)):vp;
+   const mountVP=chase?multiply4(vp,rotZ((v.status==="atmosphere"?(v.rollDeg||0):0)*DEG)):multiply4(vp,translate(0,-2,0));
    if(chase||this.shipCombat){
-    for(const mount of this.shipCombat?.turrets||v.turrets||this.defaultGroundTurrets)this.drawShipTurret(mountVP,{...mount,flash:this.shipCombat?.deckOps?.turrets?.[mount.id]?.flash||0});
+    for(const mount of this.shipCombat?.turrets||v.turrets||this.defaultGroundTurrets)this.drawShipTurret(mountVP,{...mount,enabled:mount.enabled&&this.shipCombat?.deckOps?.modules?.[mount.id]?.installed!==false,flash:this.shipCombat?.deckOps?.turrets?.[mount.id]?.flash||0});
+    this.drawRoofBarrier(chase?mountVP:vp,this.shipCombat?.deckOps,chase);
     if(!this.shipCombat)this.drawShipTurret(mountVP,CIWS_MOUNT);
    }
    if(this.shipCombat){
@@ -2754,6 +2762,8 @@ export class ExplorerRenderer{
     }
    }else{
     this.drawMesh(v.hatchOpen&&v.isGrounded?.()&&site?this.groundedRampMesh(site):this.shipUnifiedMeshes[v.hatchOpen?1:0],vp,[.57,.89,.49],1,.83);
+    if(v.roofAirlock&&!v.roofAirlock.inner){const gate=multiply4(translate(0,UPPER_Y+1.35,ROOF_INNER_Z),scale3(ROOF_RAMP.halfWidth*2,2.7,.22));this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(vp,gate),[.75,.9,1],1,.86,[.24,.34,.40]);}
+    if(!v.roofHatchOpen){const gate=multiply4(translate(0,UPPER_Y+1.35,ROOF_OUTER_Z),scale3(ROOF_RAMP.halfWidth*2,2.7,.22));this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(vp,gate),[.75,.9,1],1,.86,[.24,.34,.40]);}
     if(v.airlock&&!v.airlock.inner){const gate=multiply4(translate(0,1.45,INNER_HATCH_Z),scale3(EXIT_RAMP.halfWidth*2,2.9,.22));this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(vp,gate),[.75,.9,1],1,.86,[.24,.34,.40]);}
     this.drawShipModelingBench(vp,xr?.mode==="vr"?workshopControls:[]);
     this.drawHangarBuggy(vp);
@@ -4169,6 +4179,7 @@ export class ExplorerRenderer{
      const deckVP=multiply4(vp,matrix);
     for(const mount of this.shipVoyage?.turrets||this.defaultGroundTurrets){const t=starship.shipSystems?.deckOps?.turrets?.[mount.id];this.drawShipTurret(deckVP,t?{...mount,yaw:t.yaw,pitch:t.pitch,flash:t.flash}:mount,light);}
     this.drawShipTurret(deckVP,CIWS_MOUNT,light);
+    this.drawRoofBarrier(deckVP,starship.shipSystems?.deckOps,true);
     this.drawShipWindowCrew(vp,matrix,light,dt);
     }
    }

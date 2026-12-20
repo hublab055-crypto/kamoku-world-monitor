@@ -2,32 +2,60 @@
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)), finite=(n,d)=>Number.isFinite(n)?n:d;
 const ok=message=>({ok:true,message}), no=message=>({ok:false,message});
 export const INNER_HATCH_Z=18.9;
-export const SYSTEM_STATIONS=Object.freeze({
- turret:{deck:"turret-access",x:3.0,start:-4.1,end:-1.0,stop:1.3,halfWidth:.86,label:"砲塔操作室"},
- barrier:{deck:"barrier-access",x:-3.0,start:-4.1,end:-1.0,stop:1.3,halfWidth:.86,label:"バリア発生器"},
-});
-export const ACCESS_RISE=.88;
+// Upper deck is arranged in bow-to-stern order, with a separate rooftop airlock.
+export const UPPER_BULKHEADS=Object.freeze([-4.8,4.5,13.45]);
+export const ROOF_INNER_Z=16.5,ROOF_OUTER_Z=19.35;
+export const ROOF_DECK_Y=6.5; // interior-local y; exterior frame is 2m higher
+export const ROOF_RAMP=Object.freeze({x:0,halfWidth:1.12,start:ROOF_OUTER_Z,end:23.75});
+export const ROOF_MIN_Z=-6.65;
+export const FIRE_CONTROL=Object.freeze({x:3.75,z:-9.9,reach:2.0});
+export const BARRIER_MOUNT=Object.freeze({x:-2.8,z:9.0});
+export const ROOF_CIWS=Object.freeze({x:0,z:-2});
+const DEFAULT_MOUNTS=Object.freeze([{id:"port",x:-2.7,z:-3},{id:"starboard",x:2.7,z:-3},{id:"launcher",x:0,z:5}]);
+export function roofEquipmentNear(i,mounts=i?.roofMounts||DEFAULT_MOUNTS){
+ if(!i||i.deck!=="roof"||i.seated||!i.suitOn)return null;
+ return [...mounts,{...BARRIER_MOUNT,id:"barrier"}].filter(m=>Math.hypot(i.x-m.x,i.z-m.z)<=2.15)
+  .sort((a,b)=>Math.hypot(i.x-a.x,i.z-a.z)-Math.hypot(i.x-b.x,i.z-b.z))[0]?.id||null;
+}
+export function roofFixtureBlocked(i,x,z){
+ const mounts=i?.roofMounts||DEFAULT_MOUNTS;
+ return [...mounts,{...BARRIER_MOUNT,id:"barrier"},{...ROOF_CIWS,id:"ciws"}].some(m=>Math.hypot(x-m.x,z-m.z)<(m.id==="ciws"?.85:1.18));
+}
 export function accessHeight(deck,z){
- const s=Object.values(SYSTEM_STATIONS).find(s=>s.deck===deck);
- return s?ACCESS_RISE*clamp((z-s.start)/(s.end-s.start),0,1):null;
+ if(deck==="roof")return ROOF_DECK_Y;
+ if(deck==="roof-ramp")return 3.2+(ROOF_DECK_Y-3.2)*clamp((z-ROOF_RAMP.start)/(ROOF_RAMP.end-ROOF_RAMP.start),0,1);
+ return null;
 }
 export function accessDeck(deck,x,z,nx,nz){
- const current=Object.values(SYSTEM_STATIONS).find(s=>s.deck===deck);
- if(current){if(Math.abs(nx-current.x)>current.halfWidth-.27||nz>current.stop)return null;
-  return nz<=current.start?"upper":deck;}
- if(deck!=="upper")return deck;
- for(const s of Object.values(SYSTEM_STATIONS)){
-  const inside=Math.abs(nx-s.x)<=s.halfWidth-.27;
-  if(inside&&z<=s.start&&nz>s.start&&nz<=s.stop)return s.deck;
-  if(nz>s.start&&nz<s.stop&&Math.abs(nx-s.x)<s.halfWidth+.27)return null;
+ const r=ROOF_RAMP,inside=Math.abs(nx-r.x)<=r.halfWidth-.27;
+ if(deck==="roof-ramp"){
+  if(!inside)return null;
+  if(nz<=r.start)return "upper";
+  if(nz>=r.end)return "roof";
+  return deck;
+ }
+ if(deck==="roof"){
+  if(inside&&z>=r.end&&nz<r.end)return "roof-ramp";
+  if(nz>r.start&&nz<r.end&&Math.abs(nx-r.x)<r.halfWidth+.27)return null;
+  return deck;
+ }
+ if(deck==="upper"){
+  if(inside&&z<=r.start&&nz>r.start)return "roof-ramp";
+  if(nz>r.start)return null;
  }
  return deck;
 }
 export function stationNear(i){
  if(!i||i.seated||i.buggyMounted)return null;
- for(const [id,s] of Object.entries(SYSTEM_STATIONS))if(i.deck===s.deck&&i.z>=s.end-.15)return id;
+ const roof=roofEquipmentNear(i);
+ if(roof)return roof==="barrier"?"barrier":"turret";
+ if(i.deck==="upper"&&Math.hypot(i.x-FIRE_CONTROL.x,i.z-FIRE_CONTROL.z)<=FIRE_CONTROL.reach)return "fire-control";
  if(i.deck==="lower"&&Math.hypot(i.x+3.45,i.z+6.05)<2.35)return "workshop";
  return null;
+}
+export function roofAirlockNear(i){
+ return !!i&&!i.seated&&!i.buggyMounted&&(i.deck==="upper"&&i.z>=ROOF_INNER_Z-2&&i.z<=ROOF_OUTER_Z+.1||
+  i.deck==="roof-ramp"||i.deck==="roof"&&i.z>=ROOF_RAMP.end-1.1&&Math.abs(i.x)<2.1);
 }
 export class ShipAirlock{
  constructor(saved={},outer=false){
@@ -44,7 +72,7 @@ export class ShipAirlock{
   this.inner=!this.inner;return ok("内ハッチ "+(this.inner?"開":"閉"));
  }
  startCycle(target,{outer,ground,suit}){
-  if(this.inner||outer||this.cycle)return no("両ハッチを閉じてください");
+  if(this.inner||outer||this.cycle!==null)return no("両ハッチを閉じてください");
   if(target===0&&!ground&&!suit)return no("宇宙服の装着を確認してください");
   this.cycle=target;return ok(target===0?"減圧開始":"再与圧開始");
  }
@@ -55,7 +83,7 @@ export class ShipAirlock{
  }
 }
 const ids=["port","starboard","launcher"];
-export const MODULES=Object.freeze({port:"左舷砲塔",starboard:"右舷砲塔",launcher:"後部砲塔",barrier:"バリア発生器"});
+export const MODULES=Object.freeze({port:"左舷砲塔",starboard:"右舷砲塔",launcher:"発射機",barrier:"バリア発生器"});
 export class ShipDeckOperations{
  constructor(saved={}){
   this.autoLanding=saved?.autoLanding!==false;
