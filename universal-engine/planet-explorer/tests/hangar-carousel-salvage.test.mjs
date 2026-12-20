@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {HangarBuggy} from "../hangar-buggy.mjs";
-import {CAROUSEL,CAROUSEL_SLOTS,OVERSIZE_BERTH,HangarCarousel,carouselClear} from "../hangar-carousel.mjs";
+import {CAROUSEL,CAROUSEL_SLOTS,HangarCarousel,carouselClear} from "../hangar-carousel.mjs";
 import {recoverVehicle,SAMPLE_ID,salvageCandidates} from "../vehicle-salvage.mjs";
 import {restoreMarket} from "../workshop-market.mjs";
 import {pedestrianRampEntry,pedestrianRampExit,walkingShipYaw,walkingWorldYaw} from "../pedestrian-ship-ramp.mjs";
@@ -10,20 +10,18 @@ import {shipLocalToWorld} from "../shipboard.mjs";
 import {ShipInterior} from "../ship-interior.mjs";
 import {drivingSurface,footprint} from "../buggy-drive.mjs";
 const surface={bodyId:"earth",lat:10,lon:20,yaw:0,wheelAngle:0};
-test("three independent child pads fit main turntable and remain inside lower deck",()=>{
+test("six independent child pads fit main turntable and remain inside lower deck",()=>{
  const c=new HangarCarousel();
- for(const angle of [0,Math.PI/3,Math.PI,Math.PI*1.7]){c.angle=angle;for(let i=0;i<3;i++){const a=c.slot(i);assert.ok(Math.hypot(a.x-CAROUSEL.x,a.z-CAROUSEL.z)+CAROUSEL.padRadius<=CAROUSEL.radius);assert.ok(a.x-CAROUSEL.padRadius>=-6.48&&a.x+CAROUSEL.padRadius<3.2);
- for(let j=i+1;j<3;j++)assert.ok(Math.hypot(a.x-c.slot(j).x,a.z-c.slot(j).z)>2*CAROUSEL.padRadius);}}
+ for(const angle of [0,Math.PI/3,Math.PI,Math.PI*1.7]){c.angle=angle;for(let i=0;i<6;i++){const a=c.slot(i);assert.ok(Math.hypot(a.x-CAROUSEL.x,a.z-CAROUSEL.z)+CAROUSEL.padRadius<=CAROUSEL.radius);assert.ok(Math.abs(a.x)+CAROUSEL.padRadius<7);
+ for(let j=i+1;j<6;j++)assert.ok(Math.hypot(a.x-c.slot(j).x,a.z-c.slot(j).z)>2*CAROUSEL.padRadius);}}
 });
-test("parent rotates complete parked vehicles and child rotates only its own vehicle; reload preserves indexed positions",()=>{
+test("parent rotates complete parked vehicles and all face the hatch; reload preserves indexed positions",()=>{
  const m=new HangarBuggy(),id=m.fleet.purchase("buggy"),large=m.fleet.purchase("excavator"),v=m.fleet.get(id),p=m.fleet.bayPose(v.bay),sample=m.parkedLocation;
- assert.ok(!m.canIndex({x:CAROUSEL.x,z:CAROUSEL.z}));assert.ok(m.canIndex({x:0,z:19}));assert.ok(m.carousel.rotate(1));assert.ok(!m.mount());
+ assert.ok(m.canIndex({x:CAROUSEL.x,z:CAROUSEL.z}));assert.ok(!m.canIndex(sample));assert.ok(m.canIndex({x:0,z:19}));assert.ok(m.carousel.rotate(1));assert.ok(!m.mount());
  const start=m.carousel.currentAngle;m.carousel.tick(.1,true);assert.equal(m.carousel.currentAngle,start);
  for(let n=0;n<40;n++)m.carousel.tick(.1,false);
- assert.notDeepEqual(m.fleet.bayPose(v.bay),p);assert.notDeepEqual(m.parkedLocation,sample);assert.deepEqual(m.fleet.bayPose(m.fleet.get(large).bay),OVERSIZE_BERTH);
- const before=m.parkedLocation,old=m.fleet.bayPose(v.bay);assert.ok(m.carousel.rotateChild(v.bay+1,1));
- for(let n=0;n<20;n++)m.carousel.tick(.1,false);
- assert.deepEqual(m.parkedLocation,before);assert.equal(m.fleet.bayPose(v.bay).x,old.x);assert.notEqual(m.fleet.bayPose(v.bay).yaw,old.yaw);
+ assert.notDeepEqual(m.fleet.bayPose(v.bay),p);assert.notDeepEqual(m.parkedLocation,sample);assert.notDeepEqual(m.fleet.bayPose(m.fleet.get(large).bay),CAROUSEL_SLOTS[3]);
+ for(let i=0;i<6;i++){const q=m.carousel.slot(i);assert.ok(Math.abs(q.x-Math.tan(q.yaw)*(21-q.z))<1e-8);}
  const restored=new HangarBuggy(m.snapshot());assert.deepEqual(restored.fleet.bayPose(v.bay),m.fleet.bayPose(v.bay));assert.deepEqual(restored.parkedLocation,m.parkedLocation);
 });
 test("salvage charges once and preserves all IDs and the allocated berth; failed save or incompatible planet is atomic",()=>{

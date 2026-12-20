@@ -1,8 +1,9 @@
 import {restoreCarrierDocking,carrierDockingLabel,tickCarrierDocking} from "./carrier-docking.mjs?v=20261219-carrier-port";
-import {SHIP_STERN,EXIT_RAMP,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261219-engine-service";
+import {atHub} from "./hangar-carousel.mjs?v=20261220-central-six";
+import {SHIP_STERN,EXIT_RAMP,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261220-central-six";
 import {bodyById,systemIdFor} from "./solar-system.mjs?v=20261112-warp";
 import {SpaceVoyage} from "./space-voyage.mjs?v=20261117-oasis-consent";
-import {ShipInterior,PILOT_SEAT_Z,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=20261219-engine-service";
+import {ShipInterior,PILOT_SEAT_Z,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=20261220-central-six";
 import {normalizeTurrets} from "./ship-turrets.mjs?v=20261218-roof-turrets";
 import {advanceManualRoute,advanceRouteMotion,routeIntercept,remainingRouteFraction} from "./ship-route-motion.mjs?v=20261110-brake";
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -187,7 +188,7 @@ export class ShipJourney{
   this.hatchLocked=Boolean(on);
   return {ok:true,message:"ハッチロック "+(this.hatchLocked?"ON":"OFF")};
  }
- toggleHatch({remote=false}={}){
+ toggleHatch({remote=false,consoleControl=false}={}){
   if(this.hatchLocked)return {ok:false,message:"ハッチロックを解除してください"};
   // Landing and docking are the ONLY states in which the airlock can move.
   if(!this.canOpenHatch()||this.carrierDocking?.visitor)return {ok:false,message:"着陸・着艦中の自艦内で操作してください"};
@@ -195,7 +196,7 @@ export class ShipJourney{
    if(!this.seated)return {ok:false,message:"遠隔ハッチ操作は操縦席への着席が必要です"};
   }else{
    if(this.seated)return {ok:false,message:"立ち上がってハッチに近づいてください"};
-   if(!this.isNearHatch())return {ok:false,message:"船尾のハッチまで歩いてください"};
+   if(!this.isNearHatch()&&!(consoleControl&&this.interior.deck==="lower"&&atHub(this.interior)))return {ok:false,message:"船尾のハッチまで歩いてください"};
   }
   if(this.hatchOpen&&this.interior.z>SHIP_STERN-.2)return {ok:false,message:"ランプ上にいるためハッチを閉じられません"};
   this.hatchOpen=!this.hatchOpen;

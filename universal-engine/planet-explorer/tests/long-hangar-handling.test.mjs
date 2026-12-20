@@ -7,7 +7,7 @@ import {SHIP_STERN,SHIP_LENGTH,DECK_RAMP,EXIT_RAMP,deckHeight,UPPER_Y} from "../
 import {createShipGeometry} from "../ship-interior-3d.mjs";
 import {spacecraftGroundGeometry} from "../spacecraft-ground-geometry.mjs";
 test("extended hull and ramp endpoints agree inside and outside",()=>{
- assert.ok(SHIP_LENGTH>34);assert.ok(DECK_RAMP.end-DECK_RAMP.start>13);assert.equal(deckHeight("ramp",DECK_RAMP.start),UPPER_Y);assert.equal(deckHeight("ramp",DECK_RAMP.end),0);assert.equal(deckHeight("lower",EXIT_RAMP.end),-2);
+ assert.ok(SHIP_LENGTH>34);assert.ok(DECK_RAMP.end-DECK_RAMP.start<13.9);assert.equal(deckHeight("ramp",DECK_RAMP.start),UPPER_Y);assert.equal(deckHeight("ramp",DECK_RAMP.end),0);assert.equal(deckHeight("lower",EXIT_RAMP.end),-2);
  const g=createShipGeometry(true,false);let max=-Infinity;for(let i=2;i<g.length;i+=9)max=Math.max(max,g[i]);assert.ok(Math.abs(max-EXIT_RAMP.end)<.1);
  const o=spacecraftGroundGeometry(true);let ext=-Infinity;for(let i=2;i<o.positions.length;i+=3)ext=Math.max(ext,o.positions[i]);assert.ok(Math.abs(ext-EXIT_RAMP.end)<.1);
 });

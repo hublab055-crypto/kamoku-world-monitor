@@ -1,4 +1,4 @@
-import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,SERVICE_BAY,PARKING,SHIP_STERN,EXIT_RAMP,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261219-engine-service";
+import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,SERVICE_BAY,PARKING,SHIP_STERN,EXIT_RAMP,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261220-central-six";
 import {SHIP_WIDTH,SHIP_WALK_LIMIT,LIVING_FURNITURE,footprint} from "./ship-workshop-layout.mjs";
 import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20261218-standing-salute";
 import {ShipCrewSocial} from "./ship-crew-social.mjs?v=20261117-oasis-consent";
@@ -49,6 +49,11 @@ export class ShipInterior{
   this.mode=["interior","cockpit"].includes(data.mode)?data.mode:"interior";
   this.lastCrewId=typeof data.lastCrewId==="string"?data.lastCrewId:null;
   this.seated=Boolean(data.seated);this.deck=restoredDeck(data);
+  // Preserve progress on the former starboard ramp when resuming an older save.
+  if(this.deck==="ramp"&&Math.abs(this.x-4.5)<=1.3){
+   this.x=DECK_RAMP.x;
+   this.z=DECK_RAMP.start+clamp((this.z-5.1)/13.9,0,1)*(DECK_RAMP.end-DECK_RAMP.start);
+  }
   this.hatchPassable=Boolean(data.hatchPassable);
   this.suitOn=Boolean(data.suitOn);
   this.crew=SHIP_CREW.map(c=>{

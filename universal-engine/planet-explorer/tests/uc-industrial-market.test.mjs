@@ -20,7 +20,7 @@ test("UC catalog exact requested values and bounded land quotes",()=>{
 test("purchase vehicle, deliver unique IDs to bays, restore both; full hangar is atomic",()=>{
  const {state,model,buy}=fixture();assert.ok(buy("excavator").ok);assert.ok(buy("buggy").ok);assert.equal(state.market.balance,2100000);
  assert.equal(model.fleet.vehicles.length,2);assert.notEqual(model.fleet.vehicles[0].id,model.fleet.vehicles[1].id);
- assert.ok(buy("buggy").ok);assert.ok(!buy("buggy").ok);assert.ok(!buy("excavator").ok);assert.equal(state.market.balance,1950000);
+ for(let i=0;i<3;i++)assert.ok(buy("buggy").ok);assert.ok(!buy("buggy").ok);assert.ok(!buy("excavator").ok);assert.equal(state.market.balance,1650000);
  const restored=new HangarBuggy(model.snapshot());assert.equal(restored.fleetError,undefined);assert.deepEqual(restored.fleet.snapshot(),model.fleet.snapshot());
  for(const v of restored.fleet.vehicles){assert.ok(vehicleVisual(v,VEHICLE_BAYS[v.bay]).length>=10);assert.equal(drivingSurface({...VEHICLE_BAYS[v.bay],spec:v.spec},{hatch:false}),0);}
 });
