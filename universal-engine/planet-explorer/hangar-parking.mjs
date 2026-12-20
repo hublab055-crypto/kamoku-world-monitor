@@ -1,18 +1,20 @@
 import {inCarousel} from "./hangar-carousel.mjs?v=20261220-central-six";
 import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261220-central-six";
 import {drivingSurface} from "./buggy-drive.mjs?v=20261220-central-six";
-import {collides,workshopObstacles} from "./vehicle-fleet.mjs?v=20261220-central-six";
-import {DEFAULT_ARM} from "./purchased-vehicle.mjs";
+import {collides,workshopObstacles} from "./vehicle-fleet.mjs?v=20261220-fleet-service";
+import {DEFAULT_ARM} from "./purchased-vehicle.mjs?v=20261220-fleet-service";
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
-export function entryReady(model,v){
+function ready(model,v,automatic){
  const p=model.drive??model.fleet.drive;
  return !!(p&&v?.active&&v.isGrounded?.()&&v.hatchOpen&&!model.surfaceActive&&!model.fleet.surfaceActive&&
   !model.carousel.moving&&!model.turntableMotion&&!model.floorError&&!model.fleetError&&
-  p.z>=SHIP_STERN&&p.z<=EXIT_RAMP.end&&Math.abs(p.x)<=1&&Math.abs(p.speed)<.1&&Math.abs(wrap(p.yaw))<.35);
+  p.z>=SHIP_STERN&&p.z<=EXIT_RAMP.end+(automatic?Math.max(2,(p.spec.halfLength??1.1)+.18):0)&&Math.abs(p.x)<=1&&(automatic?p.speed>=0&&p.speed<=3.6:Math.abs(p.speed)<.1)&&Math.abs(wrap(p.yaw))<.35);
 }
+export const entryReady=(model,v)=>ready(model,v,false);
+export const autoEntryReady=(model,v)=>ready(model,v,true);
 // Index the vehicle's own vacant slot, pull in, then turn on the pad.
-export function beginParking(model,v){
- if(!entryReady(model,v))return null;
+export function beginParking(model,v,automatic=false){
+ if(!ready(model,v,automatic))return null;
  const fleet=model.fleet,item=fleet.get(fleet.activeId),owner=model.drive?model:fleet,p=owner.drive;
  if(item?.kind==="excavator"&&Object.entries(DEFAULT_ARM).some(([k,n])=>Math.abs(item.arm[k]-n)>1))return null;
  if(owner===fleet&&model.parkedPose&&!model.parkedOnCarousel&&inCarousel(model.parkedPose,1.45))return null;

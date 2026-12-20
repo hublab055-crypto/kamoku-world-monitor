@@ -9,7 +9,7 @@ import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261220-free-bike";
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs";
 import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261220-central-six";
 import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261220-central-six";
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261220-central-six";
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261220-fleet-service";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261122-v05-natural";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
@@ -3411,7 +3411,7 @@ function buggyReturnToHangar(p,look,pitch){
   interior:{schemaVersion:1,deck:"lower",x:p.x,z:EXIT_RAMP.end-.1,yaw:p.yaw,mode:"interior"}});
  const i=voyage.interior;i.x=p.x;i.z=p.z;i.buggyMounted=true;i.buggyQuickDrive=true;i.buggyHeading=p.yaw;i.buggyLookYaw=-look;i.buggyEyeY=p.y+(p.spec?.eyeHeight??1.35);i.pitch=pitch;
  running=false;simWorld.clock.paused=true;renderer.shipVoyage=voyage;surfaceShipUI?.hide();voyageUI?.show();shipInteractionUI?.update(true);
- log("🚙 バギーで格納庫へ戻りました");return true;
+ log("格納庫へ戻りました。中央に進むと自動入庫します");return true;
 }
 hangarBuggy=installHangarBuggy({getSurfaceContext:buggySurfaceContext,onSurfaceExit:buggyExitToPlanet,onSurfaceReturn:buggyReturnToHangar,onHatch:shipToggleHatch,getSteer:()=>voyageUI?.buggySteering?.()??0,resetSteer:()=>voyageUI?.resetBuggySteering?.(),ledger:shipModeling.buggyLedger,getVoyage:()=>voyage,container:document.querySelector(".canvas-wrap"),log,getGround:(x,z)=>{
  if(!terrain||!surfaceShip?.present(solarSystem?.currentId))return null;

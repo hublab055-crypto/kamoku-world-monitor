@@ -13,10 +13,11 @@ export function restoreArm(raw){
 // Geometry in vehicle-local metres, front points to -Z. All links share pivots.
 export function purchasedVehicleVisual(v,p){
  const id=v.id,parts=[],steel=[.23,.30,.33],dark=[.10,.13,.15],yellow=[.95,.65,.12],glass=[.18,.42,.51],silver=[.64,.70,.72];
- let n=0;
+ let n=0,assembly=null;
  const emit=(x,y,z,details,yaw=0,steer=0,wheelAngle=0)=>{
   const [a,b]=vehiclePoint(p,x,z);
-  parts.push({id:id+"-"+n++,shape:"cube",x:a,y:(p.y??0)+y,z:b,yaw:-p.yaw+yaw,steer,wheelAngle,details});
+  const index=n++;if(assembly&&v.service?.removed===assembly)return;
+  parts.push({id:id+"-"+index,shape:"cube",x:a,y:(p.y??0)+y,z:b,yaw:-p.yaw+yaw,steer,wheelAngle,details});
  };
  const cube=(x,y,z,w,h,d,color,rx=0)=>({shape:"cube",x,y,z,w,h,d,color,rx,center:true});
  const box=(x,y,z,w,h,d,color)=>emit(x,y,z,[cube(0,0,0,w,h,d,color)]);
@@ -35,6 +36,7 @@ export function purchasedVehicleVisual(v,p){
   // frame, wheels and rider. Front wheel/fork steer around their own pivots.
   const bank=p.bank??0,pitch=p.pitch??0,cb=Math.cos(bank),sb=Math.sin(bank),cp=Math.cos(pitch),sp=Math.sin(pitch),blue=[.13,.56,.70];
   const part=(role,x,y,z,details,steer=0,wheelAngle=0)=>{
+   if(v.service?.removed===role)return;
    const u=x*cb+y*sb,h=-x*sb+y*cb,w=z*cp+h*sp;
    const [a,b]=vehiclePoint(p,u,w);
    parts.push({id:id+"-"+role,role,shape:"cube",x:a,y:(p.y??0)+h*cp-z*sp,z:b,yaw:-p.yaw,pitch,bank,steer,wheelAngle,details});
@@ -69,7 +71,9 @@ export function purchasedVehicleVisual(v,p){
  const a=restoreArm(v.arm),rad=Math.PI/180,theta=a.slew*rad,cy=Math.cos(theta),sy=Math.sin(theta);
  const swivel=(x,z)=>[cy*x+sy*z,-sy*x+cy*z-.80];
  const upper=(x,y,z,list)=>{const [u,w]=swivel(x,z);emit(u,y,w,list,theta);};
+ assembly="wheels";
  for(const x of [-.66,.66])for(const z of [-1.48,-.08])wheel(x,z,.35,z<-.8?-(p.steer??0):0);
+ assembly=null;
  box(0,.49,-.80,1.55,.28,1.85,steel);
  upper(0,.72,0,[{shape:"cylinder",x:0,y:0,z:0,w:1.24,h:.22,d:1.24,color:steel,center:true}]);
  upper(.22,1.05,.12,[cube(0,0,0,1.12,.57,1.37,yellow)]);
@@ -81,15 +85,19 @@ export function purchasedVehicleVisual(v,p){
  const link=(q,r,width,color)=>{const dy=r[1]-q[1],dz=r[2]-q[2],len=Math.hypot(dy,dz);upper(q[0],(q[1]+r[1])/2,(q[2]+r[2])/2,[cube(0,0,0,width,width,len,color,Math.atan2(-dy,dz))]);};
  link(pivot,elbow,.20,yellow);link(elbow,wrist,.15,yellow);
  const cylinderA=[pivot[0]+.12,pivot[1]-.16,pivot[2]+.20],cylinderB=[cylinderA[0],elbow[1],elbow[2]];link(cylinderA,cylinderB,.075,silver);
+ assembly="bucket";
  upper(wrist[0],Math.max(.16,wrist[1]),wrist[2],[cube(0,0,0,.6,.13,.36,steel,a.bucket*rad),cube(0,.10,-.14,.60,.22,.09,steel,a.bucket*rad),...[-.23,0,.23].map(x=>cube(x,-.04,-.23,.10,.07,.14,silver,a.bucket*rad))]);
+ assembly=null;
  // Drawbar and raised U-section dump bed, joined at rear hinge.
  const angle=p.trailerAngle??0,c=Math.cos(angle),sn=Math.sin(angle),hitch=.16;
  const toTrailer=(x,z)=>[c*x+sn*(z-hitch),hitch-sn*x+c*(z-hitch)];
  const tr=(x,y,z,parts)=>{const [a,b]=toTrailer(x,z);emit(a,y,b,parts,angle);};
  tr(0,.35,.40,[cube(0,0,0,.12,.10,.68,steel)]);tr(0,.46,1.28,[cube(0,0,0,1.36,.17,1.70,steel)]);
+ assembly="trailerWheels";
  for(const x of [-.62,.62])for(const z of [1.07,1.72]){const [a,b]=toTrailer(x,z);wheel(a,b,.30,0,angle);}
  const d=a.dump*rad,bed=(x,y,z)=>cube(x,y*Math.cos(d)-z*Math.sin(d),z*Math.cos(d)+y*Math.sin(d),1,.1,1,yellow,d);
  const plate=(x,y,z,w,h,l,color)=>({...bed(x,y,z),w,h,d:l,color});
+ assembly="bed";
  tr(0,.63,2.08,[plate(0,0,-.78,1.38,.12,1.58,yellow),...[-.65,.65].map(x=>plate(x,.27,-.78,.09,.50,1.60,yellow)),plate(0,.27,-1.52,1.30,.50,.10,yellow),plate(0,.15,-.03,1.30,.28,.10,yellow)]);
  return parts;
 }
