@@ -1,5 +1,6 @@
+import {transportTargets,resolveTarget,installTargetMarkers} from "./gantry-targets.mjs";
 import {BUGGY_PARTS_RACK} from "./ship-hangar-layout.mjs?v=20261219-carousel-salvage";
-import {GANTRY_STATIONS,GANTRY_BOUNDS,CRANE_HANDS,SAFE_HEAD_Y,cargoItem,cargoGeometry,cargoVisual,sourceItems,pickCargo,placeCargo} from "./gantry-cargo.mjs?v=20261220-gantry-pose";
+import {GANTRY_STATIONS,GANTRY_BOUNDS,CRANE_HANDS,SAFE_HEAD_Y,cargoItem,cargoGeometry,cargoVisual,pickCargo,placeCargo} from "./gantry-cargo.mjs?v=20261220-gantry-pose";
 import {axisQuat,rotateVec} from "./assembly-pose.mjs";
 import {checkedOrientation,gantryJointPose,validatedGantryAxes,gantryExtents,gantryPartAt,uprightGantryYaw} from "./gantry-pose.mjs";
 import {FLOOR,transactFloor} from "./floor-fabrication.mjs";
@@ -93,19 +94,21 @@ export class HangarHandling{
  ];}
 }
 export function handlingAction(model,ledger,action){if(model.handling.transit||model.removalMotion||model.drive||model.fleet?.drive)return {ok:false,message:"走行中は操作不可"};const h=model.handling,before={...h.cargoState(),height:h.height,hook:h.hook};const r=transactFloor(model,ledger,f=>action(h,f));if(!r.ok)Object.assign(h,before);return r;}
-export function installHandling(panel,model,ledger,enabled,log){
+export function installHandling(panel,model,ledger,enabled,log,container=panel.parentElement){
  const section=document.createElement("details");section.innerHTML=`<summary>天井ロボットクレーン</summary>
  <div><label>ハンド <select data-h-hand></select></label> <button type="button" data-h="hand">交換</button></div>
- <div><label>搬送元 <select data-h-source></select></label><select data-h-stock></select><button type="button" data-h="pick">把持</button></div>
+ <div><label>運搬対象 <select data-h-target style="max-width:100%"></select></label>
+ <button type="button" data-h="mark" aria-pressed="false">画面で選択</button>
+ <output data-h-selected aria-live="polite" style="display:block;color:#ffda78;overflow-wrap:anywhere"></output>
+ <button type="button" data-h="pick">把持</button> <button type="button" data-h="grab">吊り具取付</button></div>
  <div><label>搬送先 <select data-h-dest></select></label><button type="button" data-h="goto">移動</button><button type="button" data-h="place">設置</button></div>
- <details><summary>床上・重量物</summary><select data-h-part></select><div><button data-h="grab">吊り具取付</button><button data-h="lower">着床</button><button data-h="release">解除</button></div><div><button data-h="lift+">昇降台↑</button><button data-h="lift-">昇降台↓</button></div></details>
+ <details><summary>床上・重量物</summary><div><button data-h="lower">着床</button><button data-h="release">解除</button></div><div><button data-h="lift+">昇降台↑</button><button data-h="lift-">昇降台↓</button></div></details>
  <label>送り mm <select data-h-step><option>1</option><option>10</option><option selected>100</option><option>500</option></select></label>
  <label>回転送り ° <select data-h-angle><option>1</option><option selected>15</option><option>45</option><option>90</option><option>180</option></select></label>
  <div style="display:flex;gap:4px;flex-wrap:wrap" data-h-dials></div><button type="button" data-h="upright">姿勢原点</button>
  <div><button type="button" data-h="stop">非常停止</button> <button type="button" data-h="reset">停止解除</button></div><output data-h-info style="white-space:pre-line"></output>`;
  const q=k=>section.querySelector("[data-h-"+k+"]");
  q("hand").replaceChildren(...Object.entries(CRANE_HANDS).map(([k,v])=>new Option(v.label,k)));q("hand").value=model.handling.hand;
- q("source").replaceChildren(...Object.entries(GANTRY_STATIONS).filter(([k])=>k!=="vehicle").map(([k,v])=>new Option(v.label,k)));
  q("dest").replaceChildren(...Object.entries(GANTRY_STATIONS).map(([k,v])=>new Option(v.label,k)));
  q("dest").value="service";
  // Rotary touch controls reuse angular displacement, with +/- buttons for accessibility.
@@ -122,22 +125,57 @@ export function installHandling(panel,model,ledger,enabled,log){
   wrap.append(dial);
   for(const [sign,t] of [[-1,"−"],[1,"＋"]]){const b=document.createElement("button");b.type="button";b.textContent=t;b.setAttribute("aria-label",label+t);b.onclick=e=>{e.stopPropagation();runJog(axis,sign);};wrap.append(b);}q("dials").append(wrap);
  }
- let stamp="",stockStamp="";
- function fill(el,items){const old=el.value;el.replaceChildren(new Option("選択",""),...items.map(p=>new Option(p.name+" #"+p.id.slice(-6),p.id)));el.value=old;}
+ let stamp="",targets=[],marking=false,lastRefresh=0;
+ const list=q("target"),mark=section.querySelector('[data-h="mark"]');
+ const canSelect=()=>panel.open&&!panel.hidden&&section.open&&!section.hidden&&enabled()&&!model.handling.hook&&!model.handling.cargo&&!model.handling.transit&&!model.handling.stopped&&!model.handling.cargoError;
+ function setMarking(value){
+  marking=value;mark.textContent=value?"番号を隠す":"画面で選択";mark.setAttribute("aria-pressed",String(value));
+  if(!value)draw(null,[],null);
+ }
+ const draw=installTargetMarkers(container,key=>{
+  if(!canSelect()||!marking)return;
+  syncTargets();list.value=key;refresh();
+ });
+ function syncTargets(){
+  lastRefresh=performance.now();targets=transportTargets(model,ledger);
+  const next=JSON.stringify(targets.map(t=>[t.key,t.label]));
+  if(next===stamp)return;
+  stamp=next;const old=list.value;
+  list.replaceChildren(new Option(targets.length?"対象を選択":"運搬できる対象なし",""),...targets.map((t,i)=>new Option((i+1)+" · "+t.label,t.key)));
+  list.value=targets.some(t=>t.key===old)?old:"";
+ }
  function refresh(){
-  const f=model.floor,h=model.handling,ids=f.parts.map(p=>p.id).join("|");if(ids!==stamp){fill(q("part"),f.parts);stamp=ids;}
-  const stocks=sourceItems(model,ledger,q("source").value),ss=q("source").value+"|"+stocks.map(p=>p.id).join("|");if(ss!==stockStamp){fill(q("stock"),stocks);stockStamp=ss;}
+  const h=model.handling,ready=canSelect();
+  if(ready&&performance.now()-lastRefresh>=250)syncTargets();
+  if(!ready){if(marking)setMarking(false);list.value="";}
+  const target=targets.find(t=>t.key===list.value);
+  list.disabled=mark.disabled=!ready;
+  q("selected").textContent=target?target.label+(target.hookOnly?" ｜ 吊り具取付":h.hand==="hook"?" ｜ 把持には爪ハンドに交換":""):marking?"画面上の番号をタップ":"";
+  section.querySelector('[data-h="pick"]').disabled=!target||target.hookOnly||h.hand==="hook";
+  section.querySelector('[data-h="grab"]').disabled=target?.station!=="floor";
   const [a,b,c]=h.axes.map(v=>Math.round(v*180/Math.PI)||0);q("info").textContent=(h.stopped?"非常停止｜":h.transit?"搬送中｜":"")+CRANE_HANDS[h.hand].label+"｜"+(h.cargo?h.cargo.name:h.hook?"床上部品保持中":"空")+"\nX "+Math.round(h.x*1000)+" Y "+Math.round(h.z*1000)+" Z "+Math.round(h.y*1000)+" mm / A "+a+"° B "+b+"° C "+c+"°"+(h.cargoError?"｜保存品要確認: "+h.cargoError:"");
  }
  function report(r){log(r.message);refresh();}
  function runJog(axis,ticks){if(!enabled())return;const n=Number(q("step").value)/1000;report(handlingAction(model,ledger,(h,f)=>h.jog(f,axis,["a","b","c"].includes(axis)?ticks*Number(q("angle").value)*Math.PI/180:ticks*n)));}
- q("source").onchange=refresh;
+ list.onchange=refresh;
+ section.addEventListener("toggle",()=>{if(canSelect())syncTargets();refresh();});
  section.addEventListener("click",e=>{e.stopPropagation();const b=e.target.closest("button[data-h]");if(!b||!enabled())return;const a=b.dataset.h,h=model.handling;
   if(a==="stop"||a==="reset"){h.stopped=a==="stop";if(!h.transit)h.preview=null;refresh();return;}
   if(h.stopped||h.cargoError){log("非常停止または保存品を確認");return;}
-  if(a==="pick"){report(pickCargo(model,ledger,q("source").value,q("stock").value));return;}
+  if(a==="mark"){if(canSelect()){syncTargets();setMarking(!marking);refresh();}return;}
+  if(a==="pick"||a==="grab"){
+   if(!canSelect())return;
+   const t=resolveTarget(model,ledger,list.value);
+   if(!t){syncTargets();refresh();log("運搬対象を再選択してください");return;}
+   if(a==="grab"&&t.station==="floor")report(handlingAction(model,ledger,(head,f)=>head.grab(f,t.id)));
+   else if(a==="pick"&&!t.hookOnly)report(pickCargo(model,ledger,t.station,t.id));
+   return;
+  }
   if(a==="place"){report(placeCargo(model,ledger,q("dest").value));return;}
-  report(handlingAction(model,ledger,(h,f)=>{if(a==="upright"){if(h.hook||h.y<SAFE_HEAD_Y-eps)fail("吊り具を解除し安全高さにしてください");h.setOrientation();}else if(a==="hand")h.selectHand(q("hand").value);else if(a==="goto")h.gotoStation(q("dest").value);else if(a==="grab")h.grab(f,q("part").value);else if(a==="release")h.release(f);else if(a==="lower")h.lower(f);else if(a.startsWith("lift"))h.lift(f,(a.endsWith("-")?-1:1)*Number(q("step").value)/1000);}));
+  report(handlingAction(model,ledger,(h,f)=>{if(a==="upright"){if(h.hook||h.y<SAFE_HEAD_Y-eps)fail("吊り具を解除し安全高さにしてください");h.setOrientation();}else if(a==="hand")h.selectHand(q("hand").value);else if(a==="goto")h.gotoStation(q("dest").value);else if(a==="release")h.release(f);else if(a==="lower")h.lower(f);else if(a.startsWith("lift"))h.lift(f,(a.endsWith("-")?-1:1)*Number(q("step").value)/1000);}));
  });
- panel.append(section);return {update(){section.hidden=!!model.drive||!!model.fleet?.drive;if(section.hidden)section.open=false;if(section.open)refresh();}};
+ panel.append(section);return {
+  updateSpatial(project){if(marking)draw(canSelect()?project:null,targets,list.value);},
+  update(){if(marking&&!canSelect())setMarking(false);section.hidden=!!model.drive||!!model.fleet?.drive;if(section.hidden)section.open=false;if(section.open)refresh();}};
 }
+
