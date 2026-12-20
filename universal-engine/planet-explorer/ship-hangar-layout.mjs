@@ -1,21 +1,22 @@
-import {CAROUSEL_SLOTS} from "./hangar-carousel.mjs";
+import {CAROUSEL,CAROUSEL_SLOTS,STERN_Z} from "./hangar-carousel.mjs?v=20261220-central-six";
 // Ship-local metres, floor of the lower deck at Y=0.
 export const UPPER_Y=3.2;
 // Exterior main hull roof, in the chase/combat ship-local frame.
 // Keep roof geometry and roof-mounted equipment on the same datum.
 export const SHIP_ROOF_Y=UPPER_Y+5.3;
-export const SHIP_STERN=21,SHIP_NOSE=-13.1,SHIP_LENGTH=SHIP_STERN-SHIP_NOSE;
-export const DECK_RAMP=Object.freeze({x:4.5,halfWidth:1.30,start:5.1,end:19.0});
+export const SHIP_STERN=STERN_Z,SHIP_NOSE=-13.1,SHIP_LENGTH=SHIP_STERN-SHIP_NOSE;
+export const DECK_RAMP=Object.freeze({x:CAROUSEL.x,halfWidth:.86,start:CAROUSEL.z-1.85,end:CAROUSEL.z+.75});
 export const EXIT_RAMP=Object.freeze({start:SHIP_STERN,end:SHIP_STERN+8,halfWidth:2.40});
 export const HATCH_HEIGHT=2.90;
 export const HATCH_SWITCH=Object.freeze({x:EXIT_RAMP.halfWidth+.42,y:1.35,z:SHIP_STERN-.18,reach:3.0});
+export const MACHINING_BAY=Object.freeze({x:4.15,z:-1,width:5.15,depth:5.6});
 export const SERVICE_BAY=Object.freeze({x:-3.8,z:-1.0,width:4.4,depth:5.6});
 // Dedicated full-size service rack, immediately forward of the left-side service bay.
 export const BUGGY_PARTS_RACK=Object.freeze({x:-5.92,z:-5.18,width:1.35,depth:5.3,levels:Object.freeze([.075,.88,1.69])});
 export const ENGINE_SERVICE_BENCH=Object.freeze({x:-3.45,z:-6.05,width:1.62,depth:2.4,top:.88,reach:2.3});
 export const PARKING=Object.freeze({x:CAROUSEL_SLOTS[0].x,z:CAROUSEL_SLOTS[0].z});
 // Flush turntable in the sample buggy parking bay; forward is local -Z at yaw=0.
-export const BUGGY_TURNTABLE=Object.freeze({...PARKING,radius:1.90,captureRadius:.40,yaw:Math.atan2(-PARKING.x,PARKING.z-SHIP_STERN),angularSpeed:Math.PI/2});
+export const BUGGY_TURNTABLE=Object.freeze({...PARKING,radius:CAROUSEL.padRadius,captureRadius:.40,yaw:Math.atan2(-PARKING.x,PARKING.z-SHIP_STERN),angularSpeed:Math.PI/2});
 export const lowerDeck=i=>!!i&&(i.deck===undefined||i.deck==="lower");
 export function deckHeight(deck,z,hatch=true,rampEndY=-2){
  if(deck==="upper")return UPPER_Y;

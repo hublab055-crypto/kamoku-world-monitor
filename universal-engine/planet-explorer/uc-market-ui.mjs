@@ -1,5 +1,5 @@
 import {UC_PRODUCTS,product} from "./uc-catalog.mjs?v=20261220-free-bike";
-import {VEHICLE_BAYS} from "./vehicle-fleet.mjs?v=20261220-free-bike";
+import {VEHICLE_BAYS} from "./vehicle-fleet.mjs?v=20261220-central-six";
 export function installUCMarket({container,getVoyage,model,ledger,log}){
  if(!ledger?.buy)return {update(){}};
  const root=document.createElement("details");root.id="uc-industrial-market";
@@ -24,7 +24,7 @@ export function installUCMarket({container,getVoyage,model,ledger,log}){
   $("note").textContent=full?"車両の駐車枠が満車です":owned?"購入済み":p.category==="土地"?"100 m²・採掘権付き（候補区画の台帳登録）":p.category==="車両"?"格納庫の空き駐車枠へ配送":p.id==="bolt"?"既存の締結部品在庫へ配送":"所有資産台帳へ登録（使用・現地設置は別機能）";
   $("buy").disabled=!valid||cost>m.balance||full||!!owned;}
   const next=JSON.stringify([m.industrial,model.fleet.vehicles.map(v=>[v.id,v.spec.name,v.bay]),ledger.stacks.filter(s=>s.id.startsWith("bolt")).map(s=>s.count)]);
-  if(stamp!==next){stamp=next;const lines=[...model.fleet.vehicles.map(v=>v.spec.name+"｜駐車枠 "+(v.bay+1)),...UC_PRODUCTS.filter(p=>m.industrial?.[p.id]).map(p=>p.name+" × "+m.industrial[p.id]+" "+p.unit+(p.category==="土地"?"（採掘権付）":"")),...ledger.stacks.filter(s=>s.id.startsWith("bolt")).map(s=>s.name+" × "+s.count)];
+  if(stamp!==next){stamp=next;const lines=[...model.fleet.vehicles.map(v=>v.spec.name+"｜駐車枠 "+"BCDEF"[v.bay]),...UC_PRODUCTS.filter(p=>m.industrial?.[p.id]).map(p=>p.name+" × "+m.industrial[p.id]+" "+p.unit+(p.category==="土地"?"（採掘権付）":"")),...ledger.stacks.filter(s=>s.id.startsWith("bolt")).map(s=>s.name+" × "+s.count)];
    $("assets").replaceChildren(...lines.map(line=>{const el=document.createElement("div");el.textContent=line;return el;}));}
  }
  $("product").addEventListener("change",update);$("quantity").addEventListener("input",update);

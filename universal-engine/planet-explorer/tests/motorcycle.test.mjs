@@ -64,13 +64,13 @@ test("one free starter motorcycle, one excavator, no UC debit, no duplicates aft
 });
 test("starter waits for dock space; failed saves roll back; parked bikes are not duplicated",()=>{
  const model=new HangarBuggy();
- model.fleet.purchase("buggy");model.fleet.purchase("buggy");
+ for(let i=0;i<4;i++)model.fleet.purchase("buggy");
  assert.equal(ensureMotorcycle(model,()=>assert.fail("full")).status,"blocked");
  model.fleet.vehicles.pop();
  const bay=model.fleet.freeBay("motorcycle");
  assert.equal(ensureMotorcycle(model,()=>assert.fail("avatar in bay"),{avatar:model.fleet.bayPose(bay)}).status,"blocked");
  assert.equal(ensureMotorcycle(model,()=>{throw Error("disk");}).status,"failed");
- assert.equal(model.fleet.vehicles.length,1);
+ assert.equal(model.fleet.vehicles.length,3);
  const result=ensureMotorcycle(model,()=>{});assert.equal(result.status,"created");
  model.fleet.get(result.id).surfacePose={bodyId:"earth",lat:10,lon:20,yaw:0,wheelAngle:0};
  assert.equal(ensureMotorcycle(model,()=>assert.fail("already owned")).id,result.id);

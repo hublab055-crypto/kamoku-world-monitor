@@ -7,9 +7,9 @@ import {pedestrianRampEntry,pedestrianRampExit,walkingShipYaw} from "./pedestria
 import {blockedByStoneWall} from "./construction-system.mjs";
 import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261220-free-bike";
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs";
-import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261219-engine-service";
-import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261220-free-bike";
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261220-free-bike";
+import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261220-central-six";
+import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261220-central-six";
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261220-central-six";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261122-v05-natural";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
@@ -27,8 +27,8 @@ import {SolarSystem,BODIES,STAR_SYSTEMS,bodyById,createCelestialPlanet,applyCele
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
-import {ShipJourney} from "./ship-journey.mjs?v=20261219-engine-service";
-import {SHIP_CREW} from "./ship-interior.mjs?v=20261219-engine-service";
+import {ShipJourney} from "./ship-journey.mjs?v=20261220-central-six";
+import {SHIP_CREW} from "./ship-interior.mjs?v=20261220-central-six";
 import {SurfaceStarship} from "./surface-starship.mjs?v=20261217-long-hangar";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=2";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261112-warp";
@@ -42,7 +42,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261220-free-bike";
+import {ExplorerRenderer} from "./render.mjs?v=20261220-central-six";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -1976,11 +1976,11 @@ function boardSurfaceStarship(walkEntry=null){
   return {ok:true,message:"🚶 ランプを渡って宇宙船へ入りました。船尾のハッチを閉め、前方の操縦席へ向かってください"};
  }catch(error){voyage=null;return {ok:false,message:"乗船に失敗："+error.message};}
 }
-function shipToggleHatch(){
+function shipToggleHatch(consoleControl=false){
  if(voyage?.kind!=="surface-to-surface")return {ok:false,message:"船内にいません"};
  const vehicle=hangarBuggy?.model?.drive??hangarBuggy?.model?.fleet?.drive;
  if(voyage.hatchOpen&&vehicle&&vehicleFootprint(vehicle).some(([,z])=>z>SHIP_STERN-.25))return {ok:false,message:"車両がハッチ・ランプ上にいるため閉じられません"};
- const result=voyage.toggleHatch();
+ const result=voyage.toggleHatch({consoleControl:consoleControl===true});
  if(result.ok&&!voyage.isCarrierDocked?.()&&surfaceShip?.present(solarSystem.currentId)){
   surfaceShip.hatchOpen=voyage.hatchOpen;renderer.patchKey=null;
  }

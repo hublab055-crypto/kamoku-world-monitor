@@ -7,18 +7,19 @@ import {HangarBuggy,BUGGY_PARTS,buggyDetails} from "../hangar-buggy.mjs";
 import {nearMachine,MACHINES} from "../manual-machining.mjs";
 import {createShipGeometry} from "../ship-interior-3d.mjs";
 test("ship has continuous upper-to-lower ramp with directional floor transitions",()=>{
- assert.equal(deckTransition("upper",4.5,5,4.5,5.2),"ramp");
- assert.equal(deckTransition("ramp",4.5,DECK_RAMP.end-.1,4.5,DECK_RAMP.end+.1),"lower");
- assert.equal(deckTransition("lower",4.5,DECK_RAMP.end+.1,4.5,DECK_RAMP.end-.1),"ramp");
- assert.equal(deckTransition("ramp",4.5,5.2,4.5,5),"upper");
- assert.equal(deckTransition("upper",2,8,3.2,8),null);
- assert.equal(deckHeight("ramp",5.1),UPPER_Y);
+ const {x,start,end}=DECK_RAMP;
+ assert.equal(deckTransition("upper",x,start-.1,x,start+.1),"ramp");
+ assert.equal(deckTransition("ramp",x,end-.1,x,end+.1),"lower");
+ assert.equal(deckTransition("lower",x,end+.1,x,end-.1),"ramp");
+ assert.equal(deckTransition("ramp",x,start+.1,x,start-.1),"upper");
+ assert.equal(deckTransition("upper",2,start+1,x,start+1),null);
+ assert.equal(deckHeight("ramp",start),UPPER_Y);
  assert.equal(deckHeight("ramp",DECK_RAMP.end),0);
  assert.ok(deckHeight("lower",EXIT_RAMP.end)<0);
 });
 test("avatar traverses ramp and keeps deck on reload",()=>{
- const i=new ShipInterior({x:4.5,z:4.98,yaw:Math.PI,deck:"upper",hatchPassable:true});
- for(let n=0;n<35;n++)i.walk(1,0,.16);
+ const i=new ShipInterior({x:DECK_RAMP.x,z:DECK_RAMP.start-.12,yaw:Math.PI,deck:"upper",hatchPassable:true});
+ for(let n=0;n<8;n++)i.walk(1,0,.16);
  assert.equal(i.deck,"lower");assert.ok(i.z>=DECK_RAMP.end);assert.ok(i.canOccupy(0,7,{deck:"lower",ignoreCrew:true}));
  assert.equal(ShipInterior.fromSnapshot(i.snapshot()).deck,"lower");
  const m=MACHINES.lathe;assert.equal(nearMachine({x:m.x,z:m.z,deck:"upper"},"lathe"),false);

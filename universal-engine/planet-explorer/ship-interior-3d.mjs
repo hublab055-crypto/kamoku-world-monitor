@@ -1,6 +1,6 @@
-import {UPPER_Y,DECK_RAMP,SERVICE_BAY,PARKING,deckHeight,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261219-carousel-salvage";
+import {UPPER_Y,DECK_RAMP,MACHINING_BAY,SERVICE_BAY,PARKING,deckHeight,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261220-central-six";
 import {SHIP_WIDTH,SHIP_HALF_WIDTH,LIVING_FURNITURE} from "./ship-workshop-layout.mjs";
-import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261219-carousel-salvage";
+import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261220-central-six";
 import {XR_HOTAS} from "./ship-hotas-vr.mjs?v=20261128-vr-flight-controls";
 import {shipCelestialPosition} from "./ship-view-controls.mjs?v=3-chase-orbit";
 import {starDirections,inertialToShip,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261112-warp";
@@ -134,7 +134,7 @@ export function createShipCrewStandIn(crew,seated=false){
 export function createShipGeometry(open=false,standIns=true,rampEndY=-2){
  const a=[];
  // Main pressure hull: 34m long, 14m wide, 3.5m ceiling
- box(a,0,-.17,-4,SHIP_WIDTH,.36,18.2,"floor");
+ box(a,0,-.17,(DECK_RAMP.start-13.1)/2,SHIP_WIDTH,.36,DECK_RAMP.start+13.1,"floor");
  for(const [lo,hi] of [[-SHIP_HALF_WIDTH,DECK_RAMP.x-DECK_RAMP.halfWidth],[DECK_RAMP.x+DECK_RAMP.halfWidth,SHIP_HALF_WIDTH]])box(a,(lo+hi)/2,-.17,(DECK_RAMP.start+SHIP_STERN)/2,hi-lo,.36,SHIP_STERN-DECK_RAMP.start,"floor");
  // Panoramic flight deck: side glazing and two skylights are genuinely open.
  // Keeping solid pressure-hull sections aft avoids fake painted-on windows.
@@ -290,12 +290,17 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2){
  if(open)slope(-EXIT_RAMP.halfWidth,EXIT_RAMP.halfWidth,EXIT_RAMP.start,EXIT_RAMP.end,0,rampEndY);
  box(a,DECK_RAMP.x,UPPER_Y-.17,(DECK_RAMP.end+SHIP_STERN)/2,2*DECK_RAMP.halfWidth,.36,SHIP_STERN-DECK_RAMP.end,"floor");
  // Lower workshop and large component service area markings.
- for(const b of [SERVICE_BAY]){
+ for(const b of [SERVICE_BAY,MACHINING_BAY]){
   for(const side of [-1,1]){
    box(a,b.x+side*b.width/2,.012,b.z,.055,.025,b.depth,"line");
    box(a,b.x,.012,b.z+side*b.depth/2,b.width,.025,.055,"line");
   }
  }
+ // Fixed console on the starboard side of the ramp landing.
+ const cz=DECK_RAMP.end;
+ box(a,1.23,.48,cz,.23,.94,.25,"frame");
+ box(a,1.23,1.02,cz,.61,.19,.38,"dark");
+ for(const dx of [-.18,0,.18])box(a,1.23+dx,1.124,cz,.125,.025,.21,dx?[.23,.8,.9]:[1,.62,.15]);
  for(const x of [-5.9,0,5.9])for(const z of [-10,-4,2,8,14,19])box(a,x,3.0,z,.52,.055,1.3,"light");
  return new Float32Array(a);
 }

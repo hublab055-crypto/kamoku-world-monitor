@@ -4,7 +4,7 @@ import {driveSpec,SPEED_UPGRADE_PRESET,vehiclePerformanceLimits,SURFACE_SPEED_CA
 import {drivePose,stepDrive} from "../buggy-drive.mjs";
 import {HangarBuggy} from "../hangar-buggy.mjs";
 import {ensureMiningVehicle} from "../vehicle-fleet.mjs";
-import {OVERSIZE_BERTH} from "../hangar-carousel.mjs";
+import {CAROUSEL_SLOTS} from "../hangar-carousel.mjs";
 
 const full={throttle:1,brake:0,steer:0};
 const flat={surface:true,ground:()=>0};
@@ -29,16 +29,16 @@ test("gearing can restrict speed, light vehicles gain speed, and reverse stays b
  assert.ok(vehiclePerformanceLimits({...spec,ratio:6,mass:180}).maxSpeed>vehiclePerformanceLimits({...spec,ratio:6,mass:400}).maxSpeed);
  const tuned={...drivePose("parking",SPEED_UPGRADE_PRESET),x:0,z:0,y:0,yaw:0,engine:true};
  assert.equal(run(tuned,flat,{...full,reverse:true}).speed,-3.2);
- const hangar=stepDrive({...tuned,x:0,z:10,speed:20},full,.025,{hatch:false});
+ const hangar=stepDrive({...tuned,x:-2,z:10,speed:20},full,.025,{hatch:false});
  assert.equal(hangar.speed,4.5);
 });
-test("starter mining vehicle is a single permanent identity in the oversize berth",()=>{
+test("starter mining vehicle is a single permanent identity on pad D",()=>{
  const m=new HangarBuggy();let saved,writes=0;
  const place=()=>ensureMiningVehicle(m,s=>{saved=s;writes++;});
  const first=place();
  assert.equal(first.status,"created");assert.equal(writes,1);
  assert.equal(m.fleet.vehicles.length,1);assert.equal(m.fleet.get(first.id).kind,"excavator");
- assert.deepEqual(m.fleet.bayPose(2),OVERSIZE_BERTH);
+ assert.deepEqual(m.fleet.bayPose(2),CAROUSEL_SLOTS[3]);
  assert.equal(place().id,first.id);assert.equal(writes,1);
  const reopened=new HangarBuggy(saved);
  assert.equal(ensureMiningVehicle(reopened,()=>assert.fail("duplicate write")).id,first.id);
@@ -51,7 +51,7 @@ test("owned or surface-parked mining vehicle is not duplicated; blocked berth an
  assert.equal(ensureMiningVehicle(owned,()=>assert.fail("already owned")).id,id);
  assert.equal(owned.fleet.visualParts().length,0);
  const m=new HangarBuggy();
- assert.equal(ensureMiningVehicle(m,()=>assert.fail("berth occupied"),{avatar:OVERSIZE_BERTH}).status,"blocked");
+ assert.equal(ensureMiningVehicle(m,()=>assert.fail("berth occupied"),{avatar:CAROUSEL_SLOTS[3]}).status,"blocked");
  assert.equal(ensureMiningVehicle(m,()=>{throw Error("disk");}).status,"failed");
  assert.equal(m.fleet.vehicles.length,0);
  assert.equal(ensureMiningVehicle(m,()=>{}).status,"created");

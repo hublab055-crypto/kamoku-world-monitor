@@ -1,14 +1,14 @@
-import {CAROUSEL_SLOTS,OVERSIZE_BERTH,HangarCarousel} from "./hangar-carousel.mjs";
+import {CAROUSEL_SLOTS,HangarCarousel} from "./hangar-carousel.mjs?v=20261220-central-six";
 import {restoreSurfacePose,surfacePoseSnapshot,surfaceHeight} from "./buggy-surface-drive.mjs?v=20261220-free-bike";
 import {geoLocal} from "./geo.mjs";
 import {PURCHASED_TYPES,purchasedSpec,purchasedVehicleVisual,restoreArm} from "./purchased-vehicle.mjs?v=20261220-free-bike";
 import {FloorFabrication,engineVisual} from "./floor-fabrication.mjs?v=20261219-engine-service";
 import {newWorkpieceId} from "./workshop-parts.mjs?v=20261206-identity";
-import {stepDrive,footprint,drivingSurface,vehiclePoint} from "./buggy-drive.mjs?v=20261220-free-bike";
+import {stepDrive,footprint,drivingSurface,vehiclePoint} from "./buggy-drive.mjs?v=20261220-central-six";
 import {driveSpec,vehiclePerformanceLimits} from "./buggy-spec.mjs?v=20261220-free-bike";
-import {PARKING,SERVICE_BAY} from "./ship-hangar-layout.mjs?v=20261219-engine-service";
-export const VEHICLE_BAYS=Object.freeze([CAROUSEL_SLOTS[1],CAROUSEL_SLOTS[2],OVERSIZE_BERTH]);
-export const compatibleBay=(kind,index)=>kind==="excavator"?index===2:index<2;
+import {PARKING,SERVICE_BAY} from "./ship-hangar-layout.mjs?v=20261220-central-six";
+export const VEHICLE_BAYS=Object.freeze(CAROUSEL_SLOTS.slice(1));
+export const compatibleBay=(kind,index)=>kind==="excavator"?index===2:!!VEHICLE_BAYS[index]&&index!==2;
 const copy=v=>JSON.parse(JSON.stringify(v)),fail=m=>{throw Error(m);},finite=Number.isFinite;
 const bounds=parts=>parts.reduce((b,p)=>{const c=Math.abs(Math.cos(p.yaw)),s=Math.abs(Math.sin(p.yaw)),w=(c*p.w+s*p.d)/2,d=(s*p.w+c*p.d)/2;return [Math.min(b[0],p.x-w),Math.max(b[1],p.x+w),Math.min(b[2],p.y),Math.max(b[3],p.y+p.h),Math.min(b[4],p.z-d),Math.max(b[5],p.z+d)];},[Infinity,-Infinity,Infinity,-Infinity,Infinity,-Infinity]);
 function cylinder(p){if(!p||p.shape!=="cylinder"||p.stock||Math.abs(p.w-p.d)>1e-7)fail("車輪・車軸には床で生成した円柱を指定");return p;}
@@ -34,7 +34,7 @@ function decode(v){const surfacePose=restoreSurfacePose(v.surfacePose);if(v.surf
 const componentIds=v=>v.kind?[v.id]:[v.id,v.engine.id,...v.parts.map(p=>p.id),...v.engine.parts.map(p=>p.id)];
 export class VehicleFleet{
  constructor(saved=[],carousel=new HangarCarousel()){this.carousel=carousel;if(!Array.isArray(saved)||saved.length>VEHICLE_BAYS.length)fail("車両台帳不正");const migrated=saved.map(v=>v.kind==="excavator"&&v.bay!==2?{...v,bay:2}:v);this.vehicles=migrated.map(decode);const ids=this.vehicles.flatMap(componentIds);if(new Set(ids).size!==ids.length||new Set(this.vehicles.map(v=>v.bay)).size!==this.vehicles.length)fail("車両の個体または駐車枠が重複");this.drive=null;this.activeId=null;this.surfaceActive=false;}
- bayPose(index){return index===2?OVERSIZE_BERTH:this.carousel.slot(index+1);}
+ bayPose(index){return this.carousel.slot(index+1);}
  freeBay(kind){return VEHICLE_BAYS.findIndex((_,i)=>compatibleBay(kind,i)&&!this.vehicles.some(v=>v.bay===i));}
  snapshot(){return this.vehicles.map(encode);}
  get(id){return this.vehicles.find(v=>v.id===id);}

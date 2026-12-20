@@ -1,11 +1,11 @@
 import {buggyChaseCamera,cameraInRenderPatch} from "./buggy-camera.mjs?v=20261220-free-bike";
 import {PORT_BERTHS,PORT_FLOOR,officerFor} from "./carrier-port.mjs?v=20261219-carrier-port";
-import {CAROUSEL,OVERSIZE_BERTH} from "./hangar-carousel.mjs";
+import {CAROUSEL,CAROUSEL_SLOTS} from "./hangar-carousel.mjs?v=20261220-central-six";
 import {fastenerGeometry,FASTENER_SHAPES} from "./buggy-fastener-geometry.mjs";
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs";
 import {normalizeTurrets,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261218-roof-turrets";
 import {shipTurretGeometry,TURRET_TRUNNION_Y} from "./ship-turret-geometry.mjs?v=20261218-roof-turrets";
-import {UPPER_Y,deckHeight,lowerDeck,BUGGY_TURNTABLE,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT} from "./ship-hangar-layout.mjs?v=20261219-carrier-port";
+import {UPPER_Y,deckHeight,lowerDeck,BUGGY_TURNTABLE,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT} from "./ship-hangar-layout.mjs?v=20261220-central-six";
 import {partQuat,quaternionMatrix} from "./assembly-pose.mjs";
 import {WORKPIECE_SHELF,shelfSlot,chainTravel,GRIPPER} from "./workshop-cell.mjs";
 import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261208-nc-v2";
@@ -19,10 +19,10 @@ import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261215-machined-pivots";
 import {screwDepth} from "./workshop-joints.mjs?v=20261205-fasteners";
-import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261219-carousel-salvage";
+import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261220-central-six";
 import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261220-surface-mining";
 import {normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261118-medical";
-import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261219-carousel-salvage";
+import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261220-central-six";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs";
 import {geoNormal,geoOffset,geoLocal,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
 import {buildRiverWaterPatch} from "./landscape-relief.mjs";
@@ -83,7 +83,7 @@ import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT
 import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20261128-vr-flight-controls";
 import {windshieldTelemetry,windshieldBodyId,compassLabel,pitchLadderOffset} from "./ship-windshield-hud.mjs?v=20261116-pitch-ladder";
 import {starshipDescentHeight} from "./surface-starship-landing.mjs?v=2";
-import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261219-ramp-service";
+import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261220-central-six";
 import {shipCameraPose} from "./ship-view-controls.mjs?v=20261219-ramp-service";
 import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261219-carrier-dock";
 import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261219-carrier-port";
@@ -1973,14 +1973,11 @@ export class ExplorerRenderer{
    draw("cylinder",root,0,.001,0,CAROUSEL.radius*2,.012,CAROUSEL.radius*2,[.48,.33,.12]);
    draw("cylinder",parent,0,.005,0,CAROUSEL.radius*2-.13,.016,CAROUSEL.radius*2-.13,[.16,.23,.28]);
    for(let k=0;k<24;k++){const a=k*Math.PI/12,r=CAROUSEL.radius-.17;draw("cube",parent,Math.sin(a)*r,.023,Math.cos(a)*r,.08,.012,.29,k%2?[.18,.25,.28]:[.91,.66,.18],a);}
-   draw("cylinder",parent,0,.021,0,1.0,.018,1.0,[.42,.51,.55]);
-   for(const i of [1,2]){const p=buggy.carousel.slot(i),base=translate(p.x,0,p.z),child=multiply4(base,rotateY(-p.yaw));
-    draw("cylinder",base,0,.021,0,3.8,.015,3.8,[.59,.42,.13]);
-    draw("cylinder",child,0,.027,0,3.61,.018,3.61,[.29,.37,.40]);
+   draw("cylinder",root,0,.021,0,2*CAROUSEL.hub,.018,2*CAROUSEL.hub,[.42,.51,.55]);
+   for(const i of CAROUSEL_SLOTS.keys())if(i>0){const p=buggy.carousel.slot(i),base=translate(p.x,0,p.z),child=multiply4(base,rotateY(-p.yaw));
+    draw("cylinder",base,0,.021,0,2*radius,.015,2*radius,[.59,.42,.13]);
+    draw("cylinder",child,0,.027,0,2*radius-.16,.018,2*radius-.16,[.29,.37,.40]);
     draw("cube",child,0,.05,0,.07,.009,2.72,[.39,.8,.78]);draw("cube",child,0,.052,-1.28,.95,.012,.08,[.87,.7,.25]);}
-   const large=translate(OVERSIZE_BERTH.x,0,OVERSIZE_BERTH.z);
-   draw("cube",large,0,.008,0,2.1,.015,5.6,[.25,.32,.36]);
-   for(const sign of [-1,1])draw("cube",large,sign*1.02,.027,0,.07,.012,5.45,[.92,.64,.17]);
    const fixed=translate(t.x,.022,t.z),disk=multiply4(fixed,rotateY(buggy.turntableAngle));
    // Recessed-looking flush annulus, moving steel disk and fixed warning markings.
    draw("cylinder",fixed,0,.002,0,2*radius,.014,2*radius,[.48,.33,.12]);

@@ -1,13 +1,13 @@
 import {DEFAULT_ARM} from "./purchased-vehicle.mjs?v=20261220-free-bike";
 import {driveSpec} from "./buggy-spec.mjs?v=20261220-free-bike";
-import {collides} from "./vehicle-fleet.mjs?v=20261220-free-bike";
+import {collides} from "./vehicle-fleet.mjs?v=20261220-central-six";
 export const SAMPLE_ID="sample-buggy";
 export const SALVAGE_FEES=Object.freeze({buggy:5000,motorcycle:5000,custom:10000,excavator:20000});
 export function salvageCandidates(model,bodyId){
  if(!bodyId)return [];
  const candidates=[];
  if(model.surfacePose?.bodyId===bodyId)candidates.push({id:SAMPLE_ID,name:model.spec.name,fee:SALVAGE_FEES.buggy,bay:"主回転台 A",pose:model.surfacePose});
- for(const v of model.fleet.vehicles)if(v.surfacePose?.bodyId===bodyId)candidates.push({id:v.id,name:v.spec.name,fee:SALVAGE_FEES[v.kind??"custom"],bay:v.bay===2?"大型区画":"主回転台 "+["B","C"][v.bay],pose:v.surfacePose});
+ for(const v of model.fleet.vehicles)if(v.surfacePose?.bodyId===bodyId)candidates.push({id:v.id,name:v.spec.name,fee:SALVAGE_FEES[v.kind??"custom"],bay:"主回転台 "+"BCDEF"[v.bay],pose:v.surfacePose});
  return candidates;
 }
 // Single-record commit: the wallet and the same vehicle's position change together.

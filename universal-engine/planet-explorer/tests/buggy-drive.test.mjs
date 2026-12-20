@@ -31,20 +31,20 @@ test("incomplete vehicles cannot mount; mounted vehicles cannot enter maintenanc
 
 test("sample buggy can stop and dismount in a safe hangar spot, retaining pose after reload",()=>{
  const m=new HangarBuggy();assert.ok(m.mount());
- m.drive={...m.drive,x:0,z:10,yaw:.3,speed:1};
+ m.drive={...m.drive,x:-2,z:10,yaw:.3,speed:1};
  assert.equal(m.dismount(()=>true),null);assert.ok(m.drive);
  m.drive.speed=0;assert.equal(m.dismount(()=>false),null);assert.ok(m.drive);
  const spot=m.dismount(()=>true);assert.ok(spot);assert.equal(m.drive,null);
- assert.ok(Math.hypot(spot.x,spot.z-10)>1);
+ assert.ok(Math.hypot(spot.x+2,spot.z-10)>1);
  const restored=new HangarBuggy(m.snapshot());
- assert.equal(restored.parkedLocation.x,0);assert.equal(restored.parkedLocation.z,10);
+ assert.equal(restored.parkedLocation.x,-2);assert.equal(restored.parkedLocation.z,10);
  assert.equal(restored.visualParts().find(p=>p.id==="frame").yaw,-.3);
  assert.ok(restored.mount());assert.equal(restored.drive.yaw,.3);
  restored.drive={...restored.drive,x:0,z:EXIT_RAMP.end+2,y:-2};
  assert.equal(restored.dismount(()=>true),null);
 });
 test("left and right steering inputs turn a moving buggy in opposite directions",()=>{
- const p={...drivePose("parking"),x:0,z:10,yaw:0,engine:true,speed:1};
+ const p={...drivePose("parking"),x:-2,z:10,yaw:0,engine:true,speed:1};
  const left=stepDrive(p,{...full,steer:-1},.05,{hatch:false});
  const right=stepDrive(p,{...full,steer:1},.05,{hatch:false});
  assert.ok(left.yaw<0&&right.yaw>0);
@@ -118,12 +118,12 @@ test("a partially parked or moving vehicle cannot use the turntable",()=>{
 test("older turntable parking saves align outward but other parking positions are preserved",()=>{
  const t=BUGGY_TURNTABLE,m=new HangarBuggy({parkedPose:{x:t.x,z:t.z,yaw:0}});
  assert.ok(nearAngle(m.parkedLocation.yaw,t.yaw));
- const away=new HangarBuggy({parkedPose:{x:0,z:10,yaw:.3}});
+ const away=new HangarBuggy({parkedPose:{x:-2,z:10,yaw:.3}});
  assert.ok(nearAngle(away.parkedLocation.yaw,.3));assert.equal(away.parkedLocation.z,10);
 });
 test("vehicle nose, camera heading and zero-steer travel agree at every heading",()=>{
  for(const yaw of [0,.5,Math.PI/2,Math.PI,BUGGY_TURNTABLE.yaw]){
-  const p={...drivePose("parking"),x:0,z:10,yaw,engine:true,speed:1};
+  const p={...drivePose("parking"),x:-2,z:10,yaw,engine:true,speed:1};
   const [x,z]=vehiclePoint(p,0,-1),q=stepDrive(p,full,.05,{hatch:false});
   assert.ok(Math.abs(q.yaw-yaw)<1e-12);
   assert.ok(Math.abs((q.x-p.x)*(z-p.z)-(q.z-p.z)*(x-p.x))<1e-9);
@@ -139,16 +139,16 @@ test("turntable aligns the rendered front axle and motion toward the hatch",()=>
 test("wider hatch admits a vehicle off centre; reverse and higher speed are available",()=>{
  const p={...drivePose("parking"),x:1.2,z:SHIP_STERN+1,y:-.25,yaw:Math.PI,engine:true,speed:0};
  assert.ok(Number.isFinite(drivingSurface(p,{hatch:true,ground})));assert.equal(drivingSurface(p,{hatch:false,ground}),null);
- let q={...p,x:0,z:10,y:0,yaw:0};for(let n=0;n<50;n++)q=stepDrive(q,{...full,reverse:true},.05,{hatch:false});
+ let q={...p,x:-2,z:10,y:0,yaw:0};for(let n=0;n<50;n++)q=stepDrive(q,{...full,reverse:true},.05,{hatch:false});
  assert.ok(q.speed< -2&&q.z>10);
- q={...p,x:0,z:10,y:0,yaw:0};for(let n=0;n<65;n++)q=stepDrive(q,full,.05,{hatch:false});
+ q={...p,x:-2,z:10,y:0,yaw:0};for(let n=0;n<65;n++)q=stepDrive(q,full,.05,{hatch:false});
  assert.ok(q.speed>3.5&&q.z<10);
 });
 
 test("mounted camera turns without changing vehicle heading or walking position",()=>{
- const i=new ShipInterior({x:0,z:10,deck:"lower",yaw:.5});i.buggyMounted=true;i.buggyHeading=.5;i.buggyLookYaw=0;
+ const i=new ShipInterior({x:-2,z:10,deck:"lower",yaw:.5});i.buggyMounted=true;i.buggyHeading=.5;i.buggyLookYaw=0;
  i.turn(.45,.2);assert.ok(Math.abs(i.yaw-.95)<1e-9);assert.equal(i.pitch,.2);assert.equal(i.buggyHeading,.5);
- assert.equal(i.walk(1,0,.1),false);assert.equal(i.x,0);assert.equal(i.z,10);
+ assert.equal(i.walk(1,0,.1),false);assert.equal(i.x,-2);assert.equal(i.z,10);
 });
 test("enlarged hatch collision admits pedestrians when open but not closed",()=>{
  const i=new ShipInterior({x:0,z:SHIP_STERN-2,deck:"lower",hatchPassable:true});
