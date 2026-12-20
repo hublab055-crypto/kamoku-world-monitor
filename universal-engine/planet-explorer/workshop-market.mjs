@@ -1,4 +1,4 @@
-import {restoreIndustrialAssets} from "./uc-catalog.mjs?v=20261219-conquest";
+import {restoreIndustrialAssets} from "./uc-catalog.mjs?v=20261220-motorcycle";
 import {cubeStock100} from "./workshop-starter-stock.mjs?v=20261205-starter";
 // Single-player exchange: one save record contains wallet, goods and delivery receipts.
 const clone=x=>JSON.parse(JSON.stringify(x));

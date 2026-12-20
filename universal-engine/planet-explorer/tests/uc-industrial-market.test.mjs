@@ -12,7 +12,7 @@ const fixture=()=>{
  return {state,model,buy};
 };
 test("UC catalog exact requested values and bounded land quotes",()=>{
- assert.deepEqual(Object.fromEntries(UC_CATALOG.map(p=>[p.id,p.price])),{buggy:150000,excavator:750000,engine:50000,bolt:50,gasoline:170,mill:500000,lathe:300000,multitask:1500000,furnace:1000000,habitat:100000});
+ assert.deepEqual(Object.fromEntries(UC_CATALOG.map(p=>[p.id,p.price])),{buggy:150000,motorcycle:100000,excavator:750000,engine:50000,bolt:50,gasoline:170,mill:500000,lathe:300000,multitask:1500000,furnace:1000000,habitat:100000});
  assert.equal(landPrice(0,0),50000);assert.equal(landPrice(1,1),1000000);
  assert.ok(UC_LANDS.every(p=>p.area===100&&p.miningRights));
  assert.equal(marketPrice(restoreMarket(),"bolt6",3),50);

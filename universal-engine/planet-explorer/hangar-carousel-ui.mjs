@@ -1,5 +1,5 @@
 import {CAROUSEL} from "./hangar-carousel.mjs";
-import {salvageCandidates} from "./vehicle-salvage.mjs";
+import {salvageCandidates} from "./vehicle-salvage.mjs?v=20261220-motorcycle";
 export function installCarouselUI({container,model,ledger,getVoyage,getBodyId,log}){
  const root=document.createElement("details");root.id="hangar-carousel-panel";
  root.style.cssText="position:absolute;right:8px;top:74px;z-index:3602;max-width:min(320px,85vw);max-height:45vh;overflow:auto;background:#10232ff2;color:#eaffff;border:1px solid #76b4c7;border-radius:8px;padding:8px";

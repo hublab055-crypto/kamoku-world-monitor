@@ -2,6 +2,7 @@
 const entry=(id,name,price,category,unit="個")=>Object.freeze({id,name,price,category,unit});
 export const UC_CATALOG=Object.freeze([
  entry("buggy","バギー",150000,"車両","台"),
+ entry("motorcycle","探査バイク",100000,"車両","台"),
  entry("excavator","車輪式シャベルカー＋資源ダンプトレーラー",750000,"車両","組"),
  entry("engine","単気筒エンジン",50000,"部品"),
  entry("bolt","ボルト",50,"部品","本"),

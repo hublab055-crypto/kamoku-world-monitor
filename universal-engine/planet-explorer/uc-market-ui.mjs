@@ -1,5 +1,5 @@
-import {UC_PRODUCTS,product} from "./uc-catalog.mjs?v=20261219-conquest";
-import {VEHICLE_BAYS} from "./vehicle-fleet.mjs?v=20261219-carousel-salvage";
+import {UC_PRODUCTS,product} from "./uc-catalog.mjs?v=20261220-motorcycle";
+import {VEHICLE_BAYS} from "./vehicle-fleet.mjs?v=20261220-motorcycle";
 export function installUCMarket({container,getVoyage,model,ledger,log}){
  if(!ledger?.buy)return {update(){}};
  const root=document.createElement("details");root.id="uc-industrial-market";

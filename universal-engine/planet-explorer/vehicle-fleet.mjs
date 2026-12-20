@@ -1,11 +1,11 @@
 import {CAROUSEL_SLOTS,OVERSIZE_BERTH,HangarCarousel} from "./hangar-carousel.mjs";
-import {restoreSurfacePose,surfacePoseSnapshot,surfaceHeight} from "./buggy-surface-drive.mjs?v=20261219-carousel-salvage";
+import {restoreSurfacePose,surfacePoseSnapshot,surfaceHeight} from "./buggy-surface-drive.mjs?v=20261220-motorcycle";
 import {geoLocal} from "./geo.mjs";
-import {PURCHASED_TYPES,purchasedSpec,purchasedVehicleVisual,restoreArm} from "./purchased-vehicle.mjs";
+import {PURCHASED_TYPES,purchasedSpec,purchasedVehicleVisual,restoreArm} from "./purchased-vehicle.mjs?v=20261220-motorcycle";
 import {FloorFabrication,engineVisual} from "./floor-fabrication.mjs?v=20261219-engine-service";
 import {newWorkpieceId} from "./workshop-parts.mjs?v=20261206-identity";
-import {stepDrive,footprint,drivingSurface,vehiclePoint} from "./buggy-drive.mjs?v=20261219-engine-service";
-import {driveSpec} from "./buggy-spec.mjs";
+import {stepDrive,footprint,drivingSurface,vehiclePoint} from "./buggy-drive.mjs?v=20261220-motorcycle";
+import {driveSpec,vehiclePerformanceLimits} from "./buggy-spec.mjs?v=20261220-motorcycle";
 import {PARKING,SERVICE_BAY} from "./ship-hangar-layout.mjs?v=20261219-engine-service";
 export const VEHICLE_BAYS=Object.freeze([CAROUSEL_SLOTS[1],CAROUSEL_SLOTS[2],OVERSIZE_BERTH]);
 export const compatibleBay=(kind,index)=>kind==="excavator"?index===2:index<2;
@@ -26,11 +26,11 @@ export function vehicleDefinition(parts,roles,engine,values){
  for(const k of ["drive","seat","steering","brake","throttle"]){const p=get(roles[k]);if(Math.max(p.w,p.h,p.d)>(k==="seat"?.65:.50))fail("操作部品・伝達部品の外形が大きすぎます");}
  const radius=diam/2,halfWidth=Math.max(width/2,n===2?thick/2:track/2+thick/2,.44),halfLength=Math.max(length/2,...axleZ.map(z=>Math.abs(z)+radius));
  if(halfWidth>.96||halfLength>1.48)fail("格納庫の車両外形上限を超過");
- const spec={...engine.spec,name:name.trim(),ratio,mass,wheelRadius:radius,wheelbase:axleZ.at(-1)-axleZ[0],halfWidth,halfLength,primaryRatio:ratio,maxSpeed:Math.min(12,engine.spec.maxRPM/ratio*2*Math.PI/60*radius),idleRPM:900,maxSteer:.55,suspensionTravel:.12};
+ const spec={...engine.spec,name:name.trim(),ratio,mass,wheelRadius:radius,wheelbase:axleZ.at(-1)-axleZ[0],halfWidth,halfLength,primaryRatio:ratio,...vehiclePerformanceLimits({...engine.spec,ratio,mass,wheelRadius:radius}),idleRPM:900,maxSteer:.55,suspensionTravel:.12};
  return {spec,track,n,frameBounds:[a,b,c,d,e,f]};
 }
 function encode(v){const surfacePose=v.surfacePose?{...v.surfacePose}:null;if(v.kind)return {id:v.id,bay:v.bay,kind:v.kind,surfacePose,arm:v.kind==="excavator"?restoreArm(v.arm):undefined};return {id:v.id,bay:v.bay,surfacePose,roles:copy(v.roles),values:copy(v.values),parts:v.parts.map(({cadMesh,...p})=>copy(p)),bolts:copy(v.bolts),engine:{...copy({...v.engine,parts:[]}),parts:v.engine.parts.map(({cadMesh,...p})=>copy(p))}};}
-function decode(v){const surfacePose=restoreSurfacePose(v.surfacePose);if(v.surfacePose&&!surfacePose)fail("地表車両位置不正");if(surfacePose&&Number.isFinite(v.surfacePose.trailerAngle))surfacePose.trailerAngle=v.surfacePose.trailerAngle;if(typeof v.id!=="string"||!Number.isInteger(v.bay)||!VEHICLE_BAYS[v.bay])fail("車両台帳不正");if(v.kind){if(!PURCHASED_TYPES.includes(v.kind))fail("購入車種不正");return {id:v.id,bay:v.bay,kind:v.kind,surfacePose,spec:purchasedSpec(v.kind),n:4,parts:[],engine:{parts:[]},arm:restoreArm(v.arm)};}const f=new FloorFabrication({parts:v.parts,bolts:v.bolts}),e=new FloorFabrication({engine:v.engine}).engine;const roles=copy(v.roles);if(!roles.frame.length||f.group(roles.frame[0]).length!==roles.frame.length||f.group(roles.frame[0]).some(p=>!roles.frame.includes(p.id))||roleIds(roles).filter(id=>!roles.frame.includes(id)).some(id=>f.group(id).length!==1))fail("フレーム締結状態不正");const def=vehicleDefinition(f.parts,roles,e,v.values);return {...v,surfacePose,roles,parts:f.parts,bolts:f.bolts,engine:e,...def};}
+function decode(v){const surfacePose=restoreSurfacePose(v.surfacePose);if(v.surfacePose&&!surfacePose)fail("地表車両位置不正");if(surfacePose&&Number.isFinite(v.surfacePose.trailerAngle))surfacePose.trailerAngle=v.surfacePose.trailerAngle;if(typeof v.id!=="string"||!Number.isInteger(v.bay)||!VEHICLE_BAYS[v.bay])fail("車両台帳不正");if(v.kind){if(!PURCHASED_TYPES.includes(v.kind))fail("購入車種不正");return {id:v.id,bay:v.bay,kind:v.kind,surfacePose,spec:purchasedSpec(v.kind),n:v.kind==="motorcycle"?2:4,parts:[],engine:{parts:[]},arm:restoreArm(v.arm)};}const f=new FloorFabrication({parts:v.parts,bolts:v.bolts}),e=new FloorFabrication({engine:v.engine}).engine;const roles=copy(v.roles);if(!roles.frame.length||f.group(roles.frame[0]).length!==roles.frame.length||f.group(roles.frame[0]).some(p=>!roles.frame.includes(p.id))||roleIds(roles).filter(id=>!roles.frame.includes(id)).some(id=>f.group(id).length!==1))fail("フレーム締結状態不正");const def=vehicleDefinition(f.parts,roles,e,v.values);return {...v,surfacePose,roles,parts:f.parts,bolts:f.bolts,engine:e,...def};}
 const componentIds=v=>v.kind?[v.id]:[v.id,v.engine.id,...v.parts.map(p=>p.id),...v.engine.parts.map(p=>p.id)];
 export class VehicleFleet{
  constructor(saved=[],carousel=new HangarCarousel()){this.carousel=carousel;if(!Array.isArray(saved)||saved.length>VEHICLE_BAYS.length)fail("車両台帳不正");const migrated=saved.map(v=>v.kind==="excavator"&&v.bay!==2?{...v,bay:2}:v);this.vehicles=migrated.map(decode);const ids=this.vehicles.flatMap(componentIds);if(new Set(ids).size!==ids.length||new Set(this.vehicles.map(v=>v.bay)).size!==this.vehicles.length)fail("車両の個体または駐車枠が重複");this.drive=null;this.activeId=null;this.surfaceActive=false;}
@@ -45,7 +45,7 @@ export class VehicleFleet{
  build(floor,roles,values){if(this.drive||this.carousel.moving)fail("走行中は製造不可");const bay=this.freeBay("custom");if(bay<0)fail("駐車枠が満車です");const g=floor.group(roles.frame[0]);roles={...roles,frame:g.map(p=>p.id)};const ids=roleIds(roles),parts=ids.map(id=>floor.get(id));if(parts.some(p=>!p)||ids.some(id=>!roles.frame.includes(id)&&floor.group(id).length!==1))fail("付属部品は未締結の単品を指定");const e=floor.engine,def=vehicleDefinition(parts,roles,e,values),v={id:newWorkpieceId(),bay,roles:copy(roles),values:copy(values),parts,bolts:floor.bolts.filter(b=>ids.includes(b.a)&&ids.includes(b.b)),engine:e,...def};this.vehicles.push(v);floor.parts=floor.parts.filter(p=>!ids.includes(p.id));floor.bolts=floor.bolts.filter(b=>!ids.includes(b.a)&&!ids.includes(b.b));floor.engine=null;return v.id;}
  dismantle(floor,id){const v=this.get(id);if(v?.surfacePose)fail("地表から回収してから分解してください");if(v?.kind)fail("購入車両の分解は未対応です");if(this.drive||!v||floor.engine)fail("停止中かつ床上エンジンが空の状態で分解");const snap=floor.snapshot(),data=encode(v);const restored=new FloorFabrication({...snap,parts:[...snap.parts,...data.parts],bolts:[...snap.bolts,...data.bolts],engine:data.engine});floor.parts=restored.parts;floor.bolts=restored.bolts;floor.engine=restored.engine;this.vehicles=this.vehicles.filter(q=>q!==v);}
  mount(id,interior){const v=this.get(id),p=v&&this.bayPose(v.bay);if(this.drive||this.carousel.moving||!v||v.surfacePose||Math.hypot(interior.x-p.x,interior.z-p.z)>2.5)return false;return this.mountAt(v,p,false);}
- mountAt(v,p,surface){this.activeId=v.id;this.surfaceActive=surface;this.drive={...p,speed:0,rpm:0,wheelAngle:p.wheelAngle??0,steer:0,engine:false,spec:v.spec,...(v.kind==="excavator"?{trailerAngle:p.trailerAngle??0}: {})};return true;}
+ mountAt(v,p,surface){this.activeId=v.id;this.surfaceActive=surface;this.drive={...p,speed:0,rpm:0,wheelAngle:p.wheelAngle??0,steer:0,engine:false,spec:v.spec,...(v.spec.twoWheeler?{bank:0}:{}),...(v.kind==="excavator"?{trailerAngle:p.trailerAngle??0}: {})};return true;}
  surfacePosition(v,ctx){if(!v?.surfacePose||v.surfacePose.bodyId!==ctx?.bodyId||!ctx.controller)return null;if(this.surfaceActive&&v.id===this.activeId)return this.drive;const s=v.surfacePose,at=geoLocal(ctx.controller.origin.lat,ctx.controller.origin.lon,s.lat,s.lon,ctx.controller.terrain.planet.radiusM),y=surfaceHeight(ctx.controller,at.eastM,at.northM);return Number.isFinite(y)?{x:at.eastM,z:at.northM,y,yaw:s.yaw,wheelAngle:s.wheelAngle,spec:v.spec,...(v.kind==="excavator"?{trailerAngle:s.trailerAngle??0}:{})}:null;}
  updateSurface(ctx){const v=this.get(this.activeId);if(!v||!this.drive||!ctx?.controller)return false;v.surfacePose={...surfacePoseSnapshot(this.drive,ctx.controller,ctx.bodyId),...(v.kind==="excavator"?{trailerAngle:this.drive.trailerAngle??0}:{})};return true;}
  park(){const v=this.get(this.activeId),p=this.drive,b=v&&this.bayPose(v.bay);if(!v||!p||this.surfaceActive||Math.abs(p.speed)>.1||Math.hypot(p.x-b.x,p.z-b.z)>.65)return false;this.abort();return true;}
@@ -53,12 +53,34 @@ export class VehicleFleet{
  obstacles(exclude=this.activeId){return this.vehicles.filter(v=>v.id!==exclude&&!v.surfacePose).map(v=>({...this.bayPose(v.bay),spec:v.spec}));}
  tick(input,dt,world,obstacles=[]){if(!this.drive)return;const p=this.drive,q=stepDrive(p,input,dt,world);
  if(Number.isFinite(p.trailerAngle)){const turn=q.yaw-p.yaw;const follow=q.speed*Math.sin(p.trailerAngle)*Math.min(.05,dt)/1.25;q.trailerAngle=Math.max(-.65,Math.min(.65,p.trailerAngle+turn-follow));}
- this.drive=drivingSurface(q,world)===null||collides(q,[...(world.surface?[]:this.obstacles()),...obstacles])||world.blocked?.(p,q)?{...p,speed:0,rpm:q.rpm,steer:q.steer}:q;}
+ this.drive=drivingSurface(q,world)===null||collides(q,[...(world.surface?[]:this.obstacles()),...obstacles])||world.blocked?.(p,q)?{...p,speed:0,rpm:q.rpm,steer:q.steer,...(p.spec.twoWheeler?{bank:0}:{})}:q;}
  visualParts(){return this.vehicles.filter(v=>!v.surfacePose).flatMap(v=>vehicleVisual(v,v.id===this.activeId&&this.drive?this.drive:this.bayPose(v.bay)));}
 }
 function rect(p){const pts=footprint(p);return [Math.min(...pts.map(q=>q[0])),Math.max(...pts.map(q=>q[0])),Math.min(...pts.map(q=>q[1])),Math.max(...pts.map(q=>q[1]))];}
 export function collides(p,obstacles){const a=rect(p);return obstacles.some(q=>{const b=rect(q);return a[0]<b[1]&&b[0]<a[1]&&a[2]<b[3]&&b[2]<a[3];});}
 export function workshopObstacles(model){const p=model.drive??model.parkedLocation??(model.position==="service"?SERVICE_BAY:PARKING);return [...(model.surfacePose?[]:[{...p,yaw:p.yaw??0,spec:driveSpec(model.spec)}]),...model.floor.visualParts().map(q=>({x:q.x,z:q.z,yaw:q.yaw??0,spec:{halfWidth:q.w/2,halfLength:q.d/2}}))];}
+// One initial mining vehicle per hangar, using the existing oversize
+// parking slot and fleet identity. No credit debit or inventory duplication.
+export function ensureMiningVehicle(model,persist,{avatar=null}={}){
+ const fleet=model.fleet;
+ if(model.fleetError||model.floorError)return {status:"unavailable"};
+ const owned=fleet.vehicles.find(v=>v.kind==="excavator");
+ if(owned)return {status:"exists",id:owned.id};
+ if(model.drive||fleet.drive||model.carousel.moving||model.turntableMotion||model.removalMotion||fleet.freeBay("excavator")!==2)return {status:"blocked"};
+ const candidate={...fleet.bayPose(2),spec:purchasedSpec("excavator"),trailerAngle:0};
+ const obstacles=[...fleet.obstacles(null),...workshopObstacles(model)];
+ if(avatar)obstacles.push({...avatar,yaw:0,spec:{halfWidth:.35,halfLength:.35}});
+ if(drivingSurface(candidate,{hatch:false})!==0||collides(candidate,obstacles))return {status:"blocked"};
+ const before=fleet.vehicles.slice();
+ try{
+  const id=fleet.purchase("excavator");
+  persist(model.snapshot());
+  return {status:"created",id};
+ }catch(error){
+  fleet.vehicles=before;
+  return {status:"failed",message:String(error?.message??error)};
+ }
+}
 export function vehicleVisual(v,p){if(v.kind)return purchasedVehicleVisual(v,p);const {roles:r,values:val,spec:s}=v,[a,b,c,d,e,f]=v.frameBounds,cx=(a+b)/2,cz=(e+f)/2,rad=s.wheelRadius,baseY=rad+.07,get=id=>v.parts.find(q=>q.id===id);
  const pose=(q,x,y,z,yaw=0,extra={})=>{const [sx,sz]=vehiclePoint(p,x,z);return {...q,x:sx,y:(p.y??0)+y,z:sz,yaw:-p.yaw+yaw,color:[.65,.72,.77],...extra};};
  const out=r.frame.map(id=>{const q=get(id);return pose(q,q.x-cx,baseY+q.y-c,q.z-cz,q.yaw,{color:[.82,.48,.20]});});

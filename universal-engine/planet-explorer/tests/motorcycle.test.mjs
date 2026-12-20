@@ -1,0 +1,71 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {MOTORCYCLE_SPEC,purchasedSpec,purchasedVehicleVisual} from "../purchased-vehicle.mjs";
+import {stepDrive,drivingSurface} from "../buggy-drive.mjs";
+import {buggyChaseCamera} from "../buggy-camera.mjs";
+import {HangarBuggy} from "../hangar-buggy.mjs";
+import {ensureMiningVehicle,VehicleFleet} from "../vehicle-fleet.mjs";
+import {product,buyIndustrial} from "../uc-catalog.mjs";
+import {salvageCandidates,recoverVehicle} from "../vehicle-salvage.mjs";
+import {shipToSurfacePose,surfaceToShipPose} from "../buggy-surface-drive.mjs";
+const initial=()=>({x:0,z:0,y:0,yaw:0,speed:0,rpm:0,engine:true,wheelAngle:0,steer:0,spec:purchasedSpec("motorcycle")});
+const flat={surface:true,ground:()=>0},full={throttle:1,brake:0,steer:0};
+const run=(p,input,n=400,world=flat)=>{for(let i=0;i<n;i++)p=stepDrive(p,input,.025,world);return p;};
+test("motorcycle has two centred wheels, steered fork, chain and banked body",()=>{
+ const p=initial(),v={id:"bike",kind:"motorcycle"},base=purchasedVehicleVisual(v,p);
+ const wheels=base.filter(x=>x.role.endsWith("Wheel"));
+ assert.equal(wheels.length,2);assert.equal(wheels[0].x,0);assert.equal(wheels[1].x,0);
+ assert.ok(wheels[0].z<wheels[1].z);assert.ok(base.find(x=>x.role==="frame").details.length>15);
+ const turned=purchasedVehicleVisual(v,{...p,steer:.3,bank:.2,pitch:.06,wheelAngle:1});
+ assert.ok(turned.every(x=>[x.x,x.y,x.z,x.bank,x.pitch].every(Number.isFinite)));
+ assert.ok(turned.every(x=>x.bank===.2));
+ assert.equal(turned.find(x=>x.role==="fork").steer,-.3);
+ assert.equal(turned.find(x=>x.role==="frontWheel").steer,-.3);
+ assert.equal(turned.find(x=>x.role==="rearWheel").wheelAngle,1);
+ assert.equal(new Set(turned.map(x=>x.id)).size,turned.length);
+});
+test("two-wheel driving: speed, limited steering, bank, braking and slow reverse",()=>{
+ const p=run(initial(),full,1600);
+ assert.equal(p.speed,MOTORCYCLE_SPEC.maxSpeed);assert.ok(p.speed>12);assert.equal(p.x,0);
+ const right=run(p,{...full,steer:1},30),left=run(p,{...full,steer:-1},30);
+ assert.ok(right.bank>0&&right.bank<=.58);assert.ok(left.bank<0&&left.bank>=-.58);
+ assert.ok(Math.abs(right.steer)<p.spec.maxSteer);
+ const stopped=run(right,{throttle:0,brake:1,steer:1},400);
+ assert.equal(stopped.speed,0);assert.ok(Math.abs(stopped.bank)<1e-5);
+ const reverse=run(initial(),{...full,reverse:true},400);
+ assert.equal(reverse.speed,-1.2);assert.equal(reverse.bank,0);
+});
+test("motorcycle can use chase camera and coordinate handoff; ship speed remains restricted",()=>{
+ const p={...initial(),yaw:.52,x:0,z:10,speed:20,bank:.2};
+ const ship={x:40,z:65,yaw:.8};
+ const world=shipToSurfacePose(p,ship,()=>0),back=surfaceToShipPose(world,ship,()=>0);
+ assert.ok(Math.abs(back.x-p.x)<1e-9&&Math.abs(back.z-p.z)<1e-9);
+ assert.equal(back.spec.twoWheeler,true);assert.equal(back.bank,p.bank);
+ const camera=buggyChaseCamera(world);
+ assert.ok(camera.eye.every(Number.isFinite));assert.ok(camera.target.every(Number.isFinite));
+ assert.ok(stepDrive(p,full,.025,{hatch:false}).speed<=4.5);
+});
+test("motorcycle purchases use compact bays, persist unique identity and leave one mining vehicle",()=>{
+ const model=new HangarBuggy();
+ assert.equal(ensureMiningVehicle(model,()=>{}).status,"created");
+ const state={market:{balance:250000,industrial:{}},stacks:[]};
+ const buy=()=>buyIndustrial(state,"motorcycle",1,{deliverVehicle:k=>model.fleet.purchase(k),rollbackVehicle:()=>{},persist:()=>{}});
+ assert.equal(product("motorcycle").price,100000);
+ assert.ok(buy().ok);assert.ok(buy().ok);assert.equal(state.market.balance,50000);
+ assert.equal(model.fleet.freeBay("motorcycle"),-1);assert.equal(model.fleet.vehicles.filter(v=>v.kind==="excavator").length,1);
+ const restored=new VehicleFleet(model.fleet.snapshot()),bikes=restored.vehicles.filter(v=>v.kind==="motorcycle");
+ assert.equal(bikes.length,2);assert.notEqual(bikes[0].id,bikes[1].id);
+ for(const bike of bikes){assert.equal(bike.n,2);assert.ok(bike.bay<2);assert.equal(drivingSurface({...restored.bayPose(bike.bay),spec:bike.spec},{hatch:false}),0);}
+ const b=bikes[0];assert.ok(restored.mount(b.id,restored.bayPose(b.bay)));assert.equal(restored.drive.bank,0);assert.ok(restored.park());
+});
+test("parked planet motorcycle can be saved and recovered for a finite fee",()=>{
+ const model=new HangarBuggy(),id=model.fleet.purchase("motorcycle"),bike=model.fleet.get(id);
+ bike.surfacePose={bodyId:"earth",lat:10,lon:20,yaw:0,wheelAngle:1};
+ const restored=new HangarBuggy(model.snapshot());
+ assert.equal(restored.fleet.visualParts().length,0);
+ assert.equal(salvageCandidates(restored,"earth")[0].fee,5000);
+ const market={balance:10000};
+ const r=recoverVehicle(restored,market,id,"earth",()=>{});
+ assert.equal(r.ok,true);assert.equal(market.balance,5000);assert.equal(restored.fleet.get(id).surfacePose,null);
+ assert.ok(restored.fleet.visualParts().length>0);
+});
