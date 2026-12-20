@@ -13,11 +13,23 @@ export function validateBuggySpec(values){
  return result;
 }
 export function restoreBuggySpec(v){try{return validateBuggySpec(v);}catch{return {...DEFAULT_BUGGY_SPEC};}}
+// Default exploration buggy stays at 43.2 km/h. Upgraded power, weight,
+// gearing and tyre radius determine the simulated top speed independently
+// of the ship/ramp and reverse limits enforced by stepDrive.
+export const SURFACE_SPEED_CAP=30; // m/s, balance cap (108 km/h)
+export const SPEED_UPGRADE_PRESET=Object.freeze({displacement:450,torque:36,maxRPM:8000,primaryRatio:3,driveTeeth:20,drivenTeeth:45});
+export function vehiclePerformanceLimits({torque,maxRPM,ratio,wheelRadius,mass}){
+ const gearMaxSpeed=maxRPM/ratio*2*Math.PI/60*wheelRadius;
+ const powerKW=torque*maxRPM*2*Math.PI/60000;
+ const referencePower=DEFAULT_BUGGY_SPEC.torque*DEFAULT_BUGGY_SPEC.maxRPM;
+ // Abstract road-load balance, not a real engine/dynamometer prediction.
+ const powerMaxSpeed=12*Math.sqrt(torque*maxRPM/referencePower*DEFAULT_BUGGY_SPEC.mass/mass);
+ return {gearMaxSpeed,powerKW,maxSpeed:Math.min(SURFACE_SPEED_CAP,gearMaxSpeed,powerMaxSpeed)};
+}
 export function driveSpec(s){
  const spec=validateBuggySpec(s),ratio=spec.primaryRatio*spec.drivenTeeth/spec.driveTeeth,wheelRadius=spec.wheelDiameter/2;
  return {...spec,ratio,wheelRadius,wheelbase:1.52,halfWidth:spec.track/2+.15,halfLength:.76+wheelRadius,
-  powerKW:spec.torque*spec.maxRPM*2*Math.PI/60000, // constant torque theoretical value, not measured output
-  maxSpeed:Math.min(12,spec.maxRPM/ratio*2*Math.PI/60*wheelRadius),idleRPM:900,maxSteer:.55,range:100};
+  ...vehiclePerformanceLimits({...spec,ratio,wheelRadius}),idleRPM:900,maxSteer:.55,range:100};
 }
 export function changedSlots(a,b){
  const out=new Set();

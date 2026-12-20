@@ -1,8 +1,8 @@
-import {DEFAULT_ARM} from "./purchased-vehicle.mjs";
-import {driveSpec} from "./buggy-spec.mjs";
-import {collides} from "./vehicle-fleet.mjs?v=20261219-carousel-salvage";
+import {DEFAULT_ARM} from "./purchased-vehicle.mjs?v=20261220-free-bike";
+import {driveSpec} from "./buggy-spec.mjs?v=20261220-free-bike";
+import {collides} from "./vehicle-fleet.mjs?v=20261220-free-bike";
 export const SAMPLE_ID="sample-buggy";
-export const SALVAGE_FEES=Object.freeze({buggy:5000,custom:10000,excavator:20000});
+export const SALVAGE_FEES=Object.freeze({buggy:5000,motorcycle:5000,custom:10000,excavator:20000});
 export function salvageCandidates(model,bodyId){
  if(!bodyId)return [];
  const candidates=[];

@@ -1,5 +1,5 @@
 import {rampContactHeight} from "./ship-ramp-ground.mjs";
-import {driveSpec} from "./buggy-spec.mjs";
+import {driveSpec} from "./buggy-spec.mjs?v=20261220-free-bike";
 import {DECK_RAMP,EXIT_RAMP,PARKING,SERVICE_BAY,SHIP_STERN,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261219-engine-service";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const DRIVE=Object.freeze({wheelRadius:.32,wheelbase:1.52,primaryRatio:3,chainRatio:3,mass:260,maxRPM:6000,idleRPM:900,maxSteer:.55,range:100});
@@ -38,14 +38,22 @@ export function drivingSurface(p,{hatch=false,ground=null,surface=false}={}){
 export function stepDrive(p,input,dt,world){
  if(!Number.isFinite(dt)||dt<=0)return p;
  dt=Math.min(dt,.05);const spec=p.spec??driveSpec();
- const throttle=clamp(Number(input.throttle)||0,0,1),brake=clamp(Number(input.brake)||0,0,1),steer=clamp(Number(input.steer)||0,-1,1)*spec.maxSteer,dir=input.reverse?-1:1;
+ const throttle=clamp(Number(input.throttle)||0,0,1),brake=clamp(Number(input.brake)||0,0,1),dir=input.reverse?-1:1;
+ let steer=clamp(Number(input.steer)||0,-1,1)*spec.maxSteer;
  const ratio=spec.ratio;
  const rpm=p.engine?Math.min(spec.maxRPM,Math.max(spec.idleRPM,Math.abs(p.speed)/spec.wheelRadius*ratio*60/(2*Math.PI),spec.idleRPM+throttle*1400)):0;
  const torque=p.engine?throttle*spec.torque*ratio*.85:0;
  let speed=p.speed+dir*torque*(1-brake)/spec.wheelRadius/spec.mass*dt;
  const drag=(.25+brake*7)*dt;speed=Math.sign(speed)*Math.max(0,Math.abs(speed)-drag);
  const limit=world?.surface?spec.maxSpeed:p.z<SHIP_STERN-2?4.5:p.z<EXIT_RAMP.end+1.3?3.6:spec.maxSpeed;
- speed=clamp(speed,-Math.min(3.2,limit,spec.maxSpeed),Math.min(limit,spec.maxSpeed));
+ speed=clamp(speed,-Math.min(spec.twoWheeler?1.2:3.2,limit,spec.maxSpeed),Math.min(limit,spec.maxSpeed));
+ let bank=0;
+ if(spec.twoWheeler){
+  const steerLimit=Math.atan2(6.5*spec.wheelbase,speed*speed);
+  steer=clamp(steer,-steerLimit,steerLimit);
+  const target=speed>1?clamp(Math.atan2(speed*speed*Math.tan(steer)/spec.wheelbase,9.81),-.58,.58):0;
+  bank=(p.bank??0)+(target-(p.bank??0))*(1-Math.exp(-8*dt));
+ }
  const yaw=p.yaw+speed*Math.tan(steer)/spec.wheelbase*dt;
  const q={...p,x:p.x+Math.sin(yaw)*speed*dt,z:p.z-Math.cos(yaw)*speed*dt,yaw,speed,rpm,steer,wheelAngle:(p.wheelAngle+speed/spec.wheelRadius*dt)%(2*Math.PI)};
  const y=drivingSurface(q,world);
@@ -55,6 +63,6 @@ export function stepDrive(p,input,dt,world){
  const height=world?.surface?world.ground:(x,z)=>rampContactHeight(x,z,world?.ground);
  const fy=height?.(fx,fz),by=height?.(bx,bz);
  const pitch=Number.isFinite(fy)&&Number.isFinite(by)?Math.atan2(fy-by,spec.wheelbase):0;
- if(y===null||Math.abs(y-p.y)>Math.max(.08,spec.suspensionTravel)||world?.surface&&Math.abs(pitch)>Math.PI/5)return {...p,speed:0,rpm,steer};
- return {...q,y,pitch};
+ if(y===null||Math.abs(y-p.y)>Math.max(.08,spec.suspensionTravel)||world?.surface&&Math.abs(pitch)>Math.PI/5)return {...p,speed:0,rpm,steer,...(spec.twoWheeler?{bank:0}:{})};
+ return {...q,y,pitch,...(spec.twoWheeler?{bank}:{})};
 }
