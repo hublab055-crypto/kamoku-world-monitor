@@ -21,7 +21,7 @@ import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261215-machined-pivots";
 import {screwDepth} from "./workshop-joints.mjs?v=20261205-fasteners";
 import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261221-crew-duty";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261220-surface-mining";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261221-crew-duty";
 import {normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261220-security";
 import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261220-living-egress";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs";
