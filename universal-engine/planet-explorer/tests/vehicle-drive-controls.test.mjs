@@ -45,6 +45,13 @@ for(const kind of ["motorcycle","excavator"])test(kind+" shared HUD drives witho
  assert.equal(panel.open,false);
  if(kind==="excavator"){
   ui.driveAction("arm");ui.update(.04);assert.equal(input.brake,1);
+  const workPanel=container.children.find(el=>typeof el.pointerdown==="function"&&typeof el.pointercancel==="function");
+  assert.ok(workPanel);
+  const lever={dataset:{armAxis:"boom",armDir:"-1"},setPointerCapture(){}};
+  const event={target:{closest:()=>lever},pointerId:7,preventDefault(){},stopPropagation(){}};
+  const initial=item.arm.boom;workPanel.pointerdown(event);ui.update(.04);assert.ok(item.arm.boom<initial);
+  workPanel.pointercancel(event);const stopped=item.arm.boom;ui.update(.04);assert.equal(item.arm.boom,stopped);
+  ui.driveAction("stow");assert.equal(item.arm.boom,initial);
   assert.ok(fleet.setArm(item.id,"dump",20));ui.driveAction("arm");ui.update(.04);
   assert.equal(input.throttle,0);assert.ok(equipmentExtended(item));
   ui.driveAction("stow");assert.ok(!equipmentExtended(item));

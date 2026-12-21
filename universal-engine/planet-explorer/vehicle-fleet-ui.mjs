@@ -58,7 +58,7 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
  for(const name of ["pointerup","pointercancel","lostpointercapture"])arm.addEventListener(name,e=>{if(armButton(e)){release(e.pointerId);e.stopPropagation();}});
  arm.addEventListener("keydown",e=>{const b=armButton(e);if(!b||![" ","Enter"].includes(e.key))return;e.preventDefault();e.stopPropagation();press("key",b);});
  arm.addEventListener("keyup",e=>{if(armButton(e)&&[" ","Enter"].includes(e.key)){e.preventDefault();e.stopPropagation();release("key");}});
- window.addEventListener("blur",flushLevers);document.addEventListener("visibilitychange",()=>{if(document.hidden)flushLevers();});
+ globalThis.window?.addEventListener("blur",flushLevers);document.addEventListener?.("visibilitychange",()=>{if(document.hidden)flushLevers();});
 
  const nearbySurface=()=>{
   const ctx=getSurfaceContext();if(!ctx?.canDrive||!ctx.controller?.nearGround)return [];
