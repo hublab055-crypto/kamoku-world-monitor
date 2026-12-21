@@ -1,3 +1,4 @@
+import {ExcavationLedger,excavationCounts,reachableNode} from "./excavator-work.mjs";
 import {installDeckOperationsUI} from "./ship-deck-operations-ui.mjs?v=20261221-center-lock";
 import {INNER_HATCH_Z,stationNear,roofEquipmentNear,roofAirlockNear} from "./ship-deck-operations.mjs?v=20261221-center-lock";
 import {CrewMining,advanceGroundCrew,crewGroundFireReady} from "./crew-duty.mjs?v=20261221";
@@ -156,6 +157,7 @@ const LEGACY_SAVE_KEY="universal-engine:explorer:v1";
 let planet,terrain,weather,controller,renderer,universe,simWorld,actions,squad,access,battle,projectiles,harvest,earthworks,constructions;
 let mobileUI=null,pilotPanel=null,mobileStarshipHUD=null;
 const crewMining=new CrewMining();let groundCrewFollow=false,crewPanel=null;
+let excavation=new ExcavationLedger(),excavationApplied={};
 let carrierGuild=new CarrierGuild(),carrierPortUI=null,conquestUI=null,conquestDirty=false,lastConquestSave=0;
 let deckOperationsUI=null,parkedCombat=null,parkedCombatShip=null;
 let solarSystem=null,solarUI=null,voyage=null,voyageUI=null,celestialSky=null,surfaceShip=null,surfaceShipUI=null,shipInteractionUI=null,shipArrivalPreview=null,shipCombatUI=null;
@@ -252,8 +254,9 @@ function loadMarineJournal(){
 function loadLifeJournal(){
  try{return JSON.parse(localStorage.getItem(LIFE_JOURNAL_KEY)||"null");}catch(_){return null;}
 }
+function writeLifeJournal(){localStorage.setItem(LIFE_JOURNAL_KEY,JSON.stringify({life:life.snapshot(),resources:actions.resources,vitals:squad?.frontier?.people||null,playerHp:battle?.playerHp??100,excavationApplied}));}
 function saveLifeJournal(){
- try{localStorage.setItem(LIFE_JOURNAL_KEY,JSON.stringify({life:life.snapshot(),resources:actions.resources,vitals:squad?.frontier?.people||null,playerHp:battle?.playerHp??100}));}
+ try{writeLifeJournal();}
  catch(_){log("生活データの自動保存に失敗しました。");}
 }
 const BOOK_JOURNAL_KEY="universal-engine:explorer:reading:v1";
@@ -268,8 +271,9 @@ function saveBookJournal(){
 function loadWorldJournal(){
  try{return JSON.parse(localStorage.getItem(WORLD_JOURNAL_KEY)||"null");}catch(_){return null;}
 }
+function writeWorldJournal(){localStorage.setItem(WORLD_JOURNAL_KEY,JSON.stringify({resources:harvest.snapshot(),earthworks:earthworks.snapshot(),excavation:excavation.snapshot()}));}
 function saveWorldJournal(){
- try{localStorage.setItem(WORLD_JOURNAL_KEY,JSON.stringify({resources:harvest.snapshot(),earthworks:earthworks.snapshot()}));}
+ try{writeWorldJournal();}
  catch(_){log("環境の自動保存ができません。ゲームの保存をお試しください。");}
 }
 function saveOwnerJournal(){
@@ -559,6 +563,7 @@ function init(saved=null){
    terrain.ownerWorld=ownerWorld;
    ownerUI?.reset();
    harvest=new ResourceHarvest(restoredWorld?.resources||null);
+   excavation=new ExcavationLedger(saved?.v0_excavation?.ledger||restoredWorld?.excavation);
   controller=saved?ExplorerController.fromSnapshot(terrain,saved.explorer):new ExplorerController(terrain);
   surfaceShip=SurfaceStarship.fromSnapshot(saved?.v0_aa?.ship);
   if(!surfaceShip.bodyId&&!voyage&&surfaceShip.flight!=="airborne"){
@@ -617,6 +622,7 @@ function init(saved=null){
    access=new HutAccess(actions,{insideId:saved?.v0_7e?.insideId??null});
    books=new BookCollection(saved?.v0_7f||loadBookJournal());
    const journal=!saved?loadLifeJournal():null;
+   excavationApplied=excavationCounts(saved?.v0_excavation?.applied||journal?.excavationApplied);
    life=new Lifestyle(saved?.v0_7g||journal?.life||null);
   if(marine.cabinId){
    life.activity=({bed:"sleep",chair:"sit",table:"eat",bookshelf:"read",kitchen:"cook"})[marine.cabinActivity]||"idle";
@@ -828,6 +834,7 @@ function init(saved=null){
     return {ok:true,message:"🪚 "+lengthM+"mの切断作業を開始しました"};
    }
   });
+  const pendingExcavation=excavation.claim(actions.resources,excavationApplied,writeLifeJournal);if(!pendingExcavation.ok)log(pendingExcavation.message);
   faunaUI.refresh();farmUI.refresh();
   syncSquadUi();
   keys.clear();touches.clear();stick={x:0,y:0};
@@ -1932,7 +1939,7 @@ function completeSuccession(id){
 }
 function captureGame(){
  try{hangarBuggy?.saveSurface?.();}catch(error){log("車両位置の保存に失敗："+error.message);}
-  const state={format:"ue/explorer-demo",version:1,v0_carrierGuild:carrierGuild.snapshot(),
+  const state={format:"ue/explorer-demo",version:1,v0_excavation:{ledger:excavation.snapshot(),applied:{...excavationApplied}},v0_carrierGuild:carrierGuild.snapshot(),
    avatarV10:{schemaVersion:1,roster:avatarV10},
    planet:planet.snapshot(),explorer:controller.snapshot(),universe:universe.snapshot(),actions:actions.snapshot(),avatarStyle,
    v0_7b:{schemaVersion:1,appearance:{...appearance},expression:renderer.expression.snapshot()},
@@ -2238,6 +2245,7 @@ function travelToCelestial(id,flightDays,stayAboard=false){
   const previouslyVisited=solarSystem.load(id);
   const next=previouslyVisited||freshCelestialSave(current,id,solarSystem.days);
   carryCelestialInventory(next,current);
+  next.v0_excavation=current.v0_excavation;
   next.v0_carrierGuild=current.v0_carrierGuild;
   next.avatarV10=current.avatarV10;
   if(!next.v0_8s&&current.v0_8s)
@@ -3488,6 +3496,39 @@ function advanceCrewMining(dt){
   persist:()=>{try{shipModeling.buggyLedger.save(model.snapshot());}catch{crewMining.stop();log("採掘クルー：車両保存失敗のため停止");}}
  });
 }
+function excavatorAction(action,id){
+ const fleet=hangarBuggy?.model?.fleet,item=fleet?.get(id),p=fleet?.drive;
+ const fail=message=>({ok:false,message});
+ if(!item||item.kind!=="excavator"||item.service?.removed||fleet.activeId!==id||!p?.engine||Math.abs(p.speed)>.05)return fail("シャベルカーに乗車し、停車・エンジンONで操作してください");
+ const onSurface=fleet.surfaceActive&&item.surfacePose?.bodyId===solarSystem.currentId&&conquestGround();
+ if(!onSurface&&!(voyage?.active&&voyage.isGrounded?.()&&!fleet.surfaceActive))return fail("地上か着陸した船内で作業してください");
+ const pending=excavation.claim(actions.resources,excavationApplied,writeLifeJournal);
+ if(!pending.ok)return pending;
+ if(action==="scoop"){
+  if(!onSurface)return fail("採掘は惑星上で行ってください");
+  const quotes=[];
+  const r=excavation.scoop({id,pose:p,arm:item.arm,nodes:renderer.resourceNodes,harvest,ground:(x,z)=>surfaceHeight(controller,x,z),persist:writeWorldJournal,
+   adjustDrops:(drops,node)=>{
+    const point=conquestRegion(controller.locationAt(node.x,node.z));if(!point)return drops;
+    const net={...drops};for(const [unit,gross] of Object.entries(drops)){const q=carrierGuild.conquest.quote(solarSystem.currentId,point.id,"mining",gross,unit,"player");if(q){quotes.push(q);net[unit]=Math.max(0,gross-q.tax);}}
+    return net;
+   }});
+  if(r.ok){
+   for(const q of quotes)carrierGuild.conquest.commit(q);
+   if(quotes.length){conquestDirty=true;const tax=quotes.filter(q=>q.tax).map(q=>(resourceNames[q.unit]||q.unit)+" "+q.tax).join(" / ");if(tax)log("⚑ 採掘税："+tax);}
+   if(r.result.stage==="collected")carrierGuild.mine(solarSystem.currentId,Object.values(r.result.drops).reduce((a,b)=>a+b,0));
+   renderer.patchKey=null;emitHarvestEffect(r.node,r.result,squad?.get?.("player"));updateHUD();
+  }return r;
+ }
+ if(action==="load")return excavation.load(id,p,item.arm,writeWorldJournal);
+ if(action==="unload"){
+  const r=excavation.unload(id,item.arm,writeWorldJournal);if(!r.ok)return r;
+  const claimed=excavation.claim(actions.resources,excavationApplied,writeLifeJournal);
+  if(!claimed.ok)return claimed;
+  updateHUD();return {...r,message:r.message+"・インベントリへ収納"};
+ }
+ return fail("操作を選択してください");
+}
 function buggySurfaceContext(){
  if(!controller||!terrain||!solarSystem)return null;
  const site=surfaceShip?.present(solarSystem.currentId)?surfaceShip:null;
@@ -3496,6 +3537,7 @@ function buggySurfaceContext(){
  const pressed=k=>keys.has(k)||touches.has(k);
  const steer=driverSteeringInput(controlMode==="stick"?stick.x:0,pressed("d")||pressed("arrowright"),pressed("a")||pressed("arrowleft"));
  return {controller,site,bodyId:solarSystem.currentId,canDrive,steer,placePlayer:placeBuggyPlayer,
+  excavation:{cargo:id=>excavation.cargo(id),perform:excavatorAction,target:(pose,arm)=>reachableNode(pose,arm,renderer?.resourceNodes,harvest,(x,z)=>surfaceHeight(controller,x,z))},
   blocked:(a,b)=>blockedByStoneWall(a,b,constructions?.structures??[],b.spec?.halfWidth??.85)};
 }
 function buggyExitToPlanet(p,look){

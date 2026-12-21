@@ -1,3 +1,4 @@
+import {armLinkPoints,bucketDetailPoint,cargoMass,BUCKET_LIMIT_KG,BED_LIMIT_KG} from "./excavator-work.mjs";
 import {driveSpec,vehiclePerformanceLimits} from "./buggy-spec.mjs?v=20261220-free-bike";
 import {vehiclePoint} from "./buggy-drive.mjs?v=20261221-center-lock";
 export const PURCHASED_TYPES=Object.freeze(["buggy","excavator","motorcycle"]);
@@ -79,14 +80,15 @@ export function purchasedVehicleVisual(v,p){
  upper(.22,1.05,.12,[cube(0,0,0,1.12,.57,1.37,yellow)]);
  upper(.38,1.57,-.06,[cube(0,0,0,.63,.78,.86,glass),cube(0,.42,0,.72,.09,.95,yellow),cube(-.30,0,0,.07,.79,.86,steel),cube(.30,0,0,.07,.79,.86,steel)]);
  // Folded configuration fits under the hatch. Three separate hydraulic links.
- const pivot=[-.35,1.12,-.35],b=a.boom*rad,s=b+a.stick*rad;
- const end=(q,length,angle)=>[q[0],q[1]+Math.sin(angle)*length,q[2]-Math.cos(angle)*length];
- const elbow=end(pivot,.75,b),wrist=end(elbow,.60,s);
+ const {pivot,elbow,wrist}=armLinkPoints(a);
  const link=(q,r,width,color)=>{const dy=r[1]-q[1],dz=r[2]-q[2],len=Math.hypot(dy,dz);upper(q[0],(q[1]+r[1])/2,(q[2]+r[2])/2,[cube(0,0,0,width,width,len,color,Math.atan2(-dy,dz))]);};
  link(pivot,elbow,.20,yellow);link(elbow,wrist,.15,yellow);
  const cylinderA=[pivot[0]+.12,pivot[1]-.16,pivot[2]+.20],cylinderB=[cylinderA[0],elbow[1],elbow[2]];link(cylinderA,cylinderB,.075,silver);
  assembly="bucket";
- upper(wrist[0],Math.max(.16,wrist[1]),wrist[2],[cube(0,0,0,.6,.13,.36,steel,a.bucket*rad),cube(0,.10,-.14,.60,.22,.09,steel,a.bucket*rad),...[-.23,0,.23].map(x=>cube(x,-.04,-.23,.10,.07,.14,silver,a.bucket*rad))]);
+ const ore=v.excavationCargo,rockColor=bag=>bag?.ironOre?[.48,.29,.20]:[.48,.49,.47];
+ const bucketPiece=(x,y,z,w,h,l,color)=>cube(...bucketDetailPoint(a,x,y,z),w,h,l,color,a.bucket*rad);
+ const bucketLoad=cargoMass(ore?.bucket)/BUCKET_LIMIT_KG;
+ upper(wrist[0],Math.max(.16,wrist[1]),wrist[2],[bucketPiece(0,0,0,.6,.13,.36,steel),bucketPiece(0,.10,-.14,.60,.22,.09,steel),...[-.23,0,.23].map(x=>bucketPiece(x,-.04,-.23,.10,.07,.14,silver)),...(bucketLoad>0?[bucketPiece(0,.13,0,.42,.10+.13*bucketLoad,.24,rockColor(ore.bucket))]:[])]);
  assembly=null;
  // Drawbar and raised U-section dump bed, joined at rear hinge.
  const angle=p.trailerAngle??0,c=Math.cos(angle),sn=Math.sin(angle),hitch=.16;
@@ -98,6 +100,6 @@ export function purchasedVehicleVisual(v,p){
  const d=a.dump*rad,bed=(x,y,z)=>cube(x,y*Math.cos(d)-z*Math.sin(d),z*Math.cos(d)+y*Math.sin(d),1,.1,1,yellow,d);
  const plate=(x,y,z,w,h,l,color)=>({...bed(x,y,z),w,h,d:l,color});
  assembly="bed";
- tr(0,.63,2.08,[plate(0,0,-.78,1.38,.12,1.58,yellow),...[-.65,.65].map(x=>plate(x,.27,-.78,.09,.50,1.60,yellow)),plate(0,.27,-1.52,1.30,.50,.10,yellow),plate(0,.15,-.03,1.30,.28,.10,yellow)]);
+ tr(0,.63,2.08,[plate(0,0,-.78,1.38,.12,1.58,yellow),...[-.65,.65].map(x=>plate(x,.27,-.78,.09,.50,1.60,yellow)),plate(0,.27,-1.52,1.30,.50,.10,yellow),plate(0,.15,-.03,1.30,.28,.10,yellow),...(cargoMass(ore?.bed)>0?[plate(0,.16,-.78,1.12,.12+.22*cargoMass(ore.bed)/BED_LIMIT_KG,1.27,rockColor(ore.bed))]:[])]);
  return parts;
 }
