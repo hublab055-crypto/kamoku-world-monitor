@@ -453,7 +453,7 @@ export class SpaceCombat{
    }
   }
   this.updateTurrets(dt,voyage);
-  if((this.autoFire||crew&&this.elapsed>=this.ceasefireUntil)&&canEngage&&this.cooldown<=0&&voyage?.powerOn!==false)this.fire(true);
+  if((this.autoFire||crew&&this.elapsed>=this.ceasefireUntil)&&canEngage&&this.player.hp>0&&this.cooldown<=0&&voyage?.powerOn!==false)this.fire(true);
   if(!vr||!eligible){this.dwellId=null;this.dwellSeconds=0;return;}
   const nearest=projected.filter(p=>this.visible.has(p.id)).
    map(p=>({...p,delta:Math.hypot(p.u-.5,p.v-.5)})).

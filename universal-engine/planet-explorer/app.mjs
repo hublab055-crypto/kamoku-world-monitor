@@ -1,6 +1,6 @@
 import {installDeckOperationsUI} from "./ship-deck-operations-ui.mjs?v=20261220-living-egress";
 import {INNER_HATCH_Z,stationNear,roofEquipmentNear,roofAirlockNear} from "./ship-deck-operations.mjs";
-import {CrewMining,advanceGroundCrew} from "./crew-duty.mjs?v=20261221";
+import {CrewMining,advanceGroundCrew,crewGroundFireReady} from "./crew-duty.mjs?v=20261221";
 import {stepSurfaceDrive as crewSurfaceStep,shipFrame as crewShipFrame,surfaceHullBlocked as crewHullBlocked,surfaceHeight as crewSurfaceHeight,surfacePoseSnapshot as crewSurfaceSnapshot} from "./buggy-surface-drive.mjs?v=20261220-living-egress";
 import {SpaceCombat} from "./space-combat.mjs?v=20261221-crew-duty";
 import {aimTurret} from "./ship-turrets.mjs";
@@ -365,7 +365,10 @@ function shipDefenseShot(target,damage){
 function landedDefense(dt,combat){
  const targets=conquestShipTargets(),ops=combat?.deckOps;
  if(!ops||!targets.length||combat.player.hp<=0||(voyage?.active&&!voyage.powerOn))return;
- const shot=ops.autoShot(combat.turrets,targets,aimTurret);
+ // A staffed fire-control order requires the officer to actually reach the
+ // console. With crew control disabled the previous automatic defense remains.
+ const staffed=voyage?.active&&voyage.interior?.duties?.fire;
+ const shot=!staffed||crewGroundFireReady(voyage)?ops.autoShot(combat.turrets,targets,aimTurret):null;
  if(shot)shipDefenseShot(shot.target,shot.damage);
  if(ops.attackCooldown<=0){ops.attackCooldown=3;combat.applyDamage(combat.player,6,"player");conquestDirty=true;}
  if(voyage){voyage.shipSystems=combat.systemSnapshot();}

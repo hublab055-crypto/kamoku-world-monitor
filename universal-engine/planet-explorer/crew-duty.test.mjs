@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {CrewDuties,crewFireReady,CrewMining,advanceGroundCrew} from "./crew-duty.mjs";
+import {CrewDuties,crewFireReady,crewGroundFireReady,CrewMining,advanceGroundCrew} from "./crew-duty.mjs";
 import {ShipJourney} from "./ship-journey.mjs";
 import {SHIP_CREW} from "./ship-interior.mjs";
 import {SpaceCombat} from "./space-combat.mjs";
@@ -74,4 +74,12 @@ test("excavator applies real resource damage on scoop, not on redraw; yields onl
  for(let i=0;i<180;i++)mining.tick(.1,args);
  assert.equal(collected,1);assert.equal(resource.visual(node),null);assert.equal(hits,5);
  fleet.activeId="exc";mining.tick(.1,args);assert.equal(mining.enabled,false);
+});
+
+test("landed fire control requires the real crew member at the station",()=>{
+ const v=new ShipJourney({originId:"terra",status:"landed"}),c=new SpaceCombat();
+ v.interior.advanceCrew(.1,{status:v.status,voyage:v,combat:c,conquest:true});
+ assert.equal(crewGroundFireReady(v),true);
+ v.interior.crew.find(m=>m.id==="companion").following=true;
+ assert.equal(crewGroundFireReady(v),false);
 });

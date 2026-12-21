@@ -10,6 +10,11 @@ export function crewFireReady(v){
  return !!(v?.active&&v.powerOn&&!v.inWarp&&!v.carrierDocking&&space.has(v.status)&&
   i.duties?.fire&&m?.seated&&!m.following&&!m.returning&&!i.greetings?.pair&&!i.greetings?.formal&&m.duty==="fire");
 }
+export function crewGroundFireReady(v){
+ const i=v?.interior,m=i?.crew.find(c=>c.id==="companion");
+ return !!(v?.active&&v.powerOn&&v.isGrounded?.()&&!v.carrierDocking&&i?.duties?.fire&&
+  m?.seated&&!m.following&&!m.returning&&!m.moving&&m.duty==="fire"&&i.greetings?.pair?.member!==m);
+}
 export class CrewDuties {
  constructor(saved={}){
   this.fire=saved?.fire!==false;
