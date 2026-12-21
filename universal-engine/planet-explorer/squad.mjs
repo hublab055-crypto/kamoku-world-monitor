@@ -66,6 +66,22 @@ export class SquadEngine{
  }
  selectAll(){this.groups.activate(null);this.selected=new Set(this.agents.map(a=>a.id));}
  selectedGroups(){return this.groups.selected();}
+ /** Deploy the ship's actual ground personnel under stable IDs; no duplicate
+  * actor can be created by repeated orders or loading a saved roster. */
+ ensureShipGroundCrew(){
+  const specs=[["crew-companion","同行者",2],["crew-security","保安員",-2]];
+  const missing=specs.filter(([id])=>!this.get(id));
+  if(this.agents.length+missing.length>MAX_ALLIES)return {ok:false,message:"乗員の上限です"};
+  const lead=this.get("player").control;
+  for(const [id,name,dx] of missing){
+   const saved=lead.snapshot();saved.x+=dx;saved.z-=2;saved.moveTarget=null;saved.jumpY=0;saved.jumpV=0;
+   const control=ExplorerController.fromSnapshot(this.terrain,saved);
+   this.agents.push({id,name,role:"sword",control,auto:false,rules:defaultRules().map(r=>({...r,enabled:false})),
+    rally:{x:control.x,z:control.z},task:null,cooldown:0,order:"idle",patrolSide:0,status:"出動",formationOverride:false,hp:100,maxHp:100,combatCooldown:0});
+   this.frontier?.ensureAgent(id);
+  }
+  return {ok:true,message:"同行者・保安員に地上任務を指示しました"};
+ }
  /** Deploy a preset as actual independent actors (not an abstract unit counter). */
  deployPreset(kind){
   const plan=TROOP_PRESETS[kind],roles=rosterForPreset(kind);
@@ -456,7 +472,7 @@ export class SquadEngine{
   const extra=data.agents.slice(3);
   this.agents=this.agents.slice(0,3);
   for(const record of extra){
-   if(!/^troop-[1-9][0-9]*$/.test(record?.id||"")||this.get(record.id)||
+   if(!(/^(troop-[1-9][0-9]*|crew-companion|crew-security)$/.test(record?.id||""))||this.get(record.id)||
       !TROOP_ROLES[record.role]||typeof record.name!=="string"||record.name.length>32)continue;
    try{
     const control=ExplorerController.fromSnapshot(this.terrain,record.control);
@@ -465,7 +481,7 @@ export class SquadEngine{
      task:null,cooldown:0,order:"idle",patrolSide:0,status:"復元",
      formationOverride:false,hp:TROOP_ROLES[record.role].hp,
      maxHp:TROOP_ROLES[record.role].hp,combatCooldown:0});
-    this.nextActorNumber=Math.max(this.nextActorNumber,Number(record.id.slice(6))+1);
+    if(record.id.startsWith("troop-"))this.nextActorNumber=Math.max(this.nextActorNumber,Number(record.id.slice(6))+1);
    }catch(_){/* Invalid extra roster record ignored. */}
   }
   for(const a of this.agents){

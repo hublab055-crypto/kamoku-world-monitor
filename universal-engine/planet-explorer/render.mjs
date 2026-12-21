@@ -21,7 +21,7 @@ import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261221-center-lock";
 import {screwDepth} from "./workshop-joints.mjs?v=20261221-center-lock";
 import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261221-center-lock";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261220-surface-mining";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261221-crew-duty";
 import {normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261220-security";
 import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261221-center-lock";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs";
@@ -62,7 +62,7 @@ import {ExpressionController,makeFaceParts,expressionPoseValues} from "./express
 import {rotZ} from "./rig.mjs?v=0.8p-fishing-motion";
 import {CameraController} from "./camera-controller.mjs";
 import {fogForGround,normalizeFogMode,sceneryRadiusForQuality,AdaptiveTerrainLOD} from "./atmosphere-lod.mjs";
-import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20261220-surface-mining";
+import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20261221-crew-duty";
 import {CATALOG} from "./lifestyle.mjs";
 import {enemyMotion,HUMANOID_MONSTERS} from "./enemy-motion.mjs";
 import {furnitureGeometry,campGeometry,flameGeometry,dishGeometry} from "./lifestyle-geometry.mjs";
@@ -4311,6 +4311,16 @@ export class ExplorerRenderer{
   const groundVehicles=this.hangarBuggyControl?.()?.surfaceParts?.()??[];
   if(groundVehicles.length){const buggy=this.hangarBuggy?.();if(buggy)this.drawBuggyParts(vp,groundVehicles.filter(p=>Math.hypot(p.x-s.x,p.z-s.z)<radius).map(p=>({...p,x:p.x-this.cx,z:p.z-this.cz})),buggy);}
   if(buggyDriver)this.drawBuggyDriver(vp,buggyDriver,light,dt,this.cx,this.cz);
+  const miner=this.crewMining?.();
+  if(miner?.enabled&&miner.pose&&Math.hypot(miner.pose.x-s.x,miner.pose.z-s.z)<radius){
+   const p=miner.pose,root=multiply4(translate(p.x-this.cx,p.y,p.z-this.cz),rotateY(-p.yaw));
+   const seat=multiply4(root,multiply4(translate(.38,0,-.86),rotateY(Math.PI)));
+   const gesture={motion:"crew_engine",time:miner.phase};
+   if(!this.drawAvatarV10("engineer",vp,seat,light,dt,{motion:"Seated",shipSeatTop:1.16,gesture,time:miner.phase})){
+    const key="crew-miner";if(!this.shipCrewFallbacks.has(key))this.shipCrewFallbacks.set(key,new Mesh(this.gl,triangleSoupToIndexed(createShipCrewStandIn({id:"engineer"},true))));
+    this.drawMesh(this.shipCrewFallbacks.get(key),multiply4(vp,multiply4(seat,translate(0,1.16-cushionTop(CREW_CUSHION),0))),light,1,.85);
+   }
+  }
   if(this.conquestPoint){
    const mark=this.conquestPoint,offset=geoLocal(s.origin.lat,s.origin.lon,mark.lat,mark.lon,this.planet.radiusM);
    if(Math.hypot(offset.eastM-s.x,offset.northM-s.z)<radius){
@@ -4409,6 +4419,20 @@ export class ExplorerRenderer{
    const model=translate(x,elevation+(unit.jumpY||0),z);
    const motion=crewPose?{action:crewPose.task==="rest"?"sit":"idle",progress:0}:
     this.squad.getMotion(agent);
+   const crewModel=agent.id==="crew-companion"?"companion":agent.id==="crew-security"?"security":null;
+   if(crewModel&&["idle","sword"].includes(motion.action)){
+    const posed=multiply4(model,rotateY(unit.yaw||0)),attack=motion.action==="sword";
+    const opts=attack?{motion:"crew_sword",gesture:{motion:"crew_sword",time:motion.progress},time:motion.progress}:{motion:unit.moving?"walk":"idle",moving:unit.moving};
+    const asset=this.drawAvatarV10(crewModel,vp,posed,light,dt,opts);
+    if(asset){
+     if(attack){
+      const before=this.handEquipment[crewModel];this.handEquipment[crewModel]={right:"sword"};
+      this.drawSkinnedHandEquipment(asset,crewModel,vp,posed,light,motion);
+      if(before)this.handEquipment[crewModel]=before;else delete this.handEquipment[crewModel];
+     }
+     continue;
+    }
+   }
    const highDetail=actors.length<=16||actors.indexOf(agent)<10||
     (this.squad.selected.size<=6&&this.squad.selected.has(agent.id));
    if(!highDetail||!this.drawFrontierAvatar(this.glbFor[agent.id],vp,model,unit,light,dt,motion,agent.id))
