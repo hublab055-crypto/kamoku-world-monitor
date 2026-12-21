@@ -1,4 +1,4 @@
-import {crewPhase} from "./ship-crew-greetings.mjs?v=20261117-family-gestures";
+import {crewPhase} from "./ship-crew-greetings.mjs?v=20261221-crew-duty";
 
 const sub=(a,b)=>a.map((x,i)=>x-b[i]);
 const add=(a,b)=>a.map((x,i)=>x+b[i]);
@@ -128,6 +128,21 @@ export function poseAvatarV10Gesture(rig,pose,{motion,time,grip,yaw=0,x=0,z=0}) 
   }
   pose[chest].rotation=combine(angle([1,0,0],lean+deg(adjust.back)),pose[chest].rotation);
   if(twist)pose[hips].rotation=combine(angle(yAxis,twist),pose[hips].rotation);
+  return;
+ }
+ if(motion==="crew_sword"){
+  const t=Math.max(0,Math.min(1,time||0)),a=-1.35+2.7*Math.min(1,Math.max(0,(t-.20)/.50));
+  const extension=.36+.25*Math.sin(Math.PI*t);
+  arm("R",native([-.15+Math.sin(a)*extension,1.22+.14*Math.sin(Math.PI*t),Math.cos(a)*extension]),[Math.sin(a),-.12,Math.cos(a)],[0,1,0],.98,.4,[-.65,-1,.2]);
+  arm("L",native([.25,1.12,.22]),[0,-1,.2],[0,0,1],.7,.4,[.6,-1,.1]);
+  pose[chest].rotation=combine(angle(yAxis,.35*Math.sin(a)),pose[chest].rotation);
+  return;
+ }
+ if(motion?.startsWith("crew_")){
+  const seated=motion!=="crew_panel",h=seated?1.12:1.28,wave=Math.sin((time||0)*4);
+  arm("R",native([-.26,h+.035*wave,.38+.04*wave]),[0,-.3,1],[0,1,.3],.95,.24,[-.65,-1,.1]);
+  arm("L",native([.26,h-.025*wave,.32]),[0,-.3,1],[0,1,.2],.9,.22,[.65,-1,.1]);
+  pose[head].rotation=combine(angle(yAxis,.10*Math.sin((time||0)*1.4)),pose[head].rotation);
   return;
  }
  if(motion?.startsWith("stand_")){

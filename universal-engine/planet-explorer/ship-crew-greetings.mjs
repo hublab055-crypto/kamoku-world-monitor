@@ -95,7 +95,7 @@ export class ShipCrewGreetings {
   // Queue a visible salute as soon as the crew asset is ready. Facing
   // alignment is not required: officers turn toward approaching captains.
   const member=interior.nearCrew(CREW_GREET_RADIUS).find(actor=>
-   isReady(actor)&&!this.nearby.has(actor.id)&&
+   isReady(actor)&&!actor.duty&&!this.nearby.has(actor.id)&&
    !interior.routine?.pair.includes(actor.id));
   if(!member)return;
   const stand=member.seated?saluteStandPoint(interior,member):null;
@@ -148,12 +148,12 @@ export class ShipCrewGreetings {
    id:member.id,x:member.x,z:member.z,
    yaw:interior.routine?.phase==="talk"&&interior.routine.pair.includes(member.id)?
     face(member,this.crew.find(c=>c.id!==member.id&&interior.routine.pair.includes(c.id))):
-    interior.distance(member)<3.4?face(member,interior):member.yaw,
+    member.duty?member.yaw:interior.distance(member)<3.4?face(member,interior):member.yaw,
    seated:member.seated&&pair?.member!==member,
-   motion:this.formal?.member===member?"salute":member.moving?"walk":member.seated?"Seated":"idle",
+   motion:this.formal?.member===member?"salute":member.moving?"walk":member.duty?"crew_"+member.duty:member.seated?"Seated":"idle",
    talking:interior.routine?.phase==="talk"&&interior.routine.pair.includes(member.id),
    speaking:interior.routine?.speech?.speakerId===member.id,
-   time:this.formal?.member===member?this.formal.time:null
+   time:this.formal?.member===member?this.formal.time:member.duty&&!member.moving?member.dutyTime:null
   }));
   if(this.formal){
    const formal=this.formal,actor=crew.find(a=>a.id===formal.member.id);

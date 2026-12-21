@@ -25,6 +25,7 @@ const HOSTILES=Object.freeze([
  {id:"pirate-beta",hull:"battleship",name:"☠️ 海賊戦艦",bearing:-13,pitch:4,distance:340,hp:100,phase:1.8},
  {id:"pirate-gamma",hull:"fighter",name:"☠️ 海賊偵察機",bearing:17,pitch:-5,distance:400,hp:75,phase:3.6}
 ]);
+import {crewFireReady} from "./crew-duty.mjs?v=20261221";
 export function combatEligible(voyage){
  return Boolean(voyage?.active&&!voyage.inWarp&&!voyage.carrierDocking&&(voyage.seated===true||
   voyage.seated!==false&&voyage.interior?.mode==="cockpit")&&
@@ -125,7 +126,7 @@ export class SpaceCombat{
    if(!this.encounterAnchored){this.encounterOrigin=shipEncounterPosition(voyage);for(const c of [...this.targets,...this.nonHostiles])if(c!==carrier)c.position=c.position.map((n,i)=>n+this.encounterOrigin[i]);this.encounterAnchored=true;}
   }
   if(this.elapsed-this.lastHit>8&&this.parts.shield>0&&this.deckOps.effectiveShield())this.player.shield=Math.min(100,this.player.shield+step*4*this.parts.shield/100);
-  if(voyage&&!combatEligible(voyage)&&!this.manualEligible(voyage)){if(voyage.carrierDocking){this.lastShipPosition=shipEncounterPosition(voyage);this.shipPosition=this.lastShipPosition;this.shipVelocity=[0,0,0];}return;}
+  if(voyage&&!combatEligible(voyage)&&!crewFireReady(voyage)&&!this.manualEligible(voyage)){if(voyage.carrierDocking){this.lastShipPosition=shipEncounterPosition(voyage);this.shipPosition=this.lastShipPosition;this.shipVelocity=[0,0,0];}return;}
   if(voyage&&!this.lastShipPosition){
    const origin=shipEncounterPosition(voyage);
    if(!this.encounterAnchored){
@@ -138,7 +139,7 @@ export class SpaceCombat{
   this.explosions=this.explosions.filter(effect=>effect.seconds>0);
   for(const t of this.targets)t.shieldFlash=Math.max(0,t.shieldFlash-step);
   this.enemyCooldown-=step;
-  if(this.enemyCooldown<=0&&voyage&&(combatEligible(voyage)||this.manualEligible(voyage))&&!this.playerSurrendered&&
+  if(this.enemyCooldown<=0&&voyage&&(combatEligible(voyage)||crewFireReady(voyage)||this.manualEligible(voyage))&&!this.playerSurrendered&&
      this.elapsed>=this.ceasefireUntil&&this.combatTargets.length){
    const attacker=this.combatTargets.filter(t=>t.distance<650).sort((a,b)=>a.distance-b.distance)[0];
    if(attacker){
@@ -432,7 +433,7 @@ export class SpaceCombat{
  }
  syncVisibility(projected=[],dt=0,{vr=false,eligible=true,voyage=null}={}){
   this.advance(dt,voyage);
-  const turretStation=this.manualEligible(voyage),canEngage=eligible||turretStation;
+  const crew=crewFireReady(voyage),turretStation=this.manualEligible(voyage),canEngage=eligible||turretStation||crew;
   this.cooldown=Math.max(0,this.cooldown-clamp(Number.isFinite(dt)?dt:0,0,.12));
   for(const f of this.flashes)f.seconds=Math.max(0,f.seconds-clamp(dt||0,0,.12));
   this.flashes=this.flashes.filter(f=>f.seconds>0);
@@ -440,9 +441,9 @@ export class SpaceCombat{
    Number.isFinite(p.u)&&Number.isFinite(p.v)&&
    p.u>=0&&p.u<=1&&p.v>=0&&p.v<=1&&
    this.combatTargets.some(t=>t.id===p.id&&t.hp>0)).map(p=>p.id):[]);
-  if(turretStation)for(const target of this.combatTargets)if(shipContactDistance(target,voyage)<=1500)this.visible.add(target.id);
+  if(turretStation||crew)for(const target of this.combatTargets)if(shipContactDistance(target,voyage)<=1500)this.visible.add(target.id);
   this.locked=this.locked.filter(id=>canEngage&&this.combatTargets.some(t=>t.id===id&&shipContactDistance(t,voyage)<=1500));
-  if(this.fireControl&&canEngage&&!this.playerSurrendered){
+  if((this.fireControl||crew)&&canEngage&&!this.playerSurrendered){
    const candidates=this.combatTargets.filter(t=>this.visible.has(t.id)&&!this.locked.includes(t.id))
     .map(t=>({id:t.id,range:shipContactDistance(t,voyage)})).filter(t=>t.range<=1500)
     .sort((a,b)=>a.range-b.range);
@@ -452,7 +453,7 @@ export class SpaceCombat{
    }
   }
   this.updateTurrets(dt,voyage);
-  if(this.autoFire&&canEngage&&this.cooldown<=0&&voyage?.powerOn!==false)this.fire(true);
+  if((this.autoFire||crew&&this.elapsed>=this.ceasefireUntil)&&canEngage&&this.player.hp>0&&this.cooldown<=0&&voyage?.powerOn!==false)this.fire(true);
   if(!vr||!eligible){this.dwellId=null;this.dwellSeconds=0;return;}
   const nearest=projected.filter(p=>this.visible.has(p.id)).
    map(p=>({...p,delta:Math.hypot(p.u-.5,p.v-.5)})).

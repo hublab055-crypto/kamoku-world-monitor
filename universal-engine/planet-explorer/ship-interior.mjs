@@ -1,9 +1,10 @@
 import {UPPER_BULKHEADS,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,ROOF_MIN_Z,roofFixtureBlocked,FIRE_CONTROL,INNER_HATCH_Z} from "./ship-deck-operations.mjs";
 import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,SERVICE_BAY,PARKING,SHIP_STERN,EXIT_RAMP,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261220-living-egress";
 import {SHIP_WIDTH,SHIP_WALK_LIMIT,LIVING_FURNITURE,footprint} from "./ship-workshop-layout.mjs";
-import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20261218-standing-salute";
+import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20261221-crew-duty";
 import {ShipCrewSocial} from "./ship-crew-social.mjs?v=20261117-oasis-consent";
-import {ShipCrewAutonomy} from "./ship-crew-autonomy.mjs?v=20261117-crew-life";
+import {CrewDuties} from "./crew-duty.mjs?v=20261221";
+import {ShipCrewAutonomy} from "./ship-crew-autonomy.mjs?v=20261221-crew-duty";
 
 /** Local ship coordinates: forward -Z; floor Y=0; dimensions 14m x 34m. */
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -76,6 +77,7 @@ export class ShipInterior{
    });
    this.social=new ShipCrewSocial(data.social);
    this.routine=new ShipCrewAutonomy(data.routine);
+   this.duties=new CrewDuties(data.duties);
    this.greetings=new ShipCrewGreetings(this.crew);
   if(this.deck==="upper"&&this.z>DECK_RAMP.start&&this.z<DECK_RAMP.end&&Math.abs(this.x-DECK_RAMP.x)<DECK_RAMP.halfWidth+.27)this.x=DECK_RAMP.x-DECK_RAMP.halfWidth-.29;
   if(!this.canOccupy(this.x,this.z,{ignoreCrew:true})){this.x=0;this.z=-8.2;this.deck="upper";}
@@ -178,6 +180,7 @@ export class ShipInterior{
  advanceCrew(dt,context={}){
   this.social.advance(dt);
   if(!valid(dt)||dt<=0)return;
+  this.duties.prepare(this,dt,context,SHIP_CREW);
   this.routine.advance(this,dt,context);
   for(const [i,member] of this.crew.entries()){
    member.moving=false;
@@ -269,6 +272,6 @@ export class ShipInterior{
  snapshot(){return {schemaVersion:2,layoutVersion:3,deck:this.deck,x:this.x,z:this.z,yaw:this.yaw,pitch:this.pitch,mode:this.mode,
    lastCrewId:this.lastCrewId,seated:this.seated,suitOn:this.suitOn,hatchPassable:this.hatchPassable,orbitalExterior:this.orbitalExterior,innerHatchOpen:this.innerHatchOpen,roofInnerOpen:this.roofInnerOpen,roofOuterOpen:this.roofOuterOpen,
    crew:this.crew.map(c=>({id:c.id,x:c.x,z:c.z,yaw:c.yaw,following:c.following,seated:c.seated,returning:c.returning,seatLocked:c.seatLocked,
-    routineTarget:c.routineTarget?{...c.routineTarget}:null})),social:this.social.snapshot(),routine:this.routine.snapshot()};}
+    routineTarget:c.routineTarget?{...c.routineTarget}:null})),social:this.social.snapshot(),routine:this.routine.snapshot(),duties:this.duties.snapshot()};}
  static fromSnapshot(data){return new ShipInterior([1,2].includes(data?.schemaVersion)?data:{});}
 }
