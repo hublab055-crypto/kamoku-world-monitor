@@ -2,7 +2,7 @@ import {restoreService} from "./fleet-service.mjs?v=20261220-fleet-service";
 import {CAROUSEL_SLOTS,HangarCarousel} from "./hangar-carousel.mjs?v=20261220-deck-ops";
 import {restoreSurfacePose,surfacePoseSnapshot,surfaceHeight} from "./buggy-surface-drive.mjs?v=20261220-living-egress";
 import {geoLocal} from "./geo.mjs";
-import {PURCHASED_TYPES,purchasedSpec,purchasedVehicleVisual,restoreArm} from "./purchased-vehicle.mjs?v=20261220-fleet-service";
+import {PURCHASED_TYPES,purchasedSpec,purchasedVehicleVisual,restoreArm} from "./purchased-vehicle.mjs?v=20261221-excavation";
 import {FloorFabrication,engineVisual} from "./floor-fabrication.mjs?v=20261219-engine-service";
 import {newWorkpieceId} from "./workshop-parts.mjs?v=20261206-identity";
 import {stepDrive,footprint,drivingSurface,vehiclePoint} from "./buggy-drive.mjs?v=20261220-living-egress";
