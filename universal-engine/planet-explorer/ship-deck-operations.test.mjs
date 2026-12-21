@@ -44,7 +44,7 @@ test("airlock lower deck collision and vehicle gate",()=>{
  assert.ok(SHIP_STERN-INNER_HATCH_Z>5);
 });
 test("second-deck airlock, sloped roof access and local equipment service",()=>{
- assert.ok(DECK_RAMP.start>-4.8&&DECK_RAMP.end<4.5);
+ assert.ok(DECK_RAMP.start>-4.8&&DECK_RAMP.openingEnd<7.6);
  const v=new ShipJourney({originId:"terra",status:"origin-orbit",hatchOpen:false,interior:{schemaVersion:2,deck:"upper",x:0,z:15.2,suitOn:false}});
  const i=v.interior,walk=(f,s,n)=>{for(let k=0;k<n;k++)i.walk(f,s,.05);};
  const original=v.airlock.snapshot();
@@ -170,9 +170,38 @@ test("airlock HUD does not depend on combat and exposes outbound and return cont
  ui.update();const root=host.children[0],content=root.querySelector("[data-content]");
  assert.equal(root.hidden,false);assert.equal(root.open,true);
  assert.equal(content.children.some(e=>e.textContent==="船外へ"),false);
+ assert.ok(content.children.some(e=>e.textContent==="船外へ（安全手順）"));
  assert.ok(v.airlockAction("inner").ok);assert.ok(v.airlockAction("depress").ok);for(let n=0;n<24;n++)v.tick(.1);
  assert.ok(v.toggleHatch().ok);ui.update();
  const exit=content.children.find(e=>e.textContent==="船外へ");assert.ok(exit);exit.onclick({stopPropagation(){}});
  assert.ok(v.airlockWalk);for(let n=0;n<150;n++)v.tick(.1);ui.update();
  assert.ok(content.children.some(e=>e.textContent==="減圧室へ戻る"));
+});
+
+test("one button exits from inner hatch approach in orbit with locked outer hatch and stopped world clock",()=>{
+ const v=new ShipJourney({originId:"terra",status:"origin-orbit",hatchLocked:true,hatchOpen:false,
+  interior:{deck:"lower",x:.6,z:INNER_HATCH_Z-.65,suitOn:false}}),i=v.interior;
+ assert.ok(v.airlockAction("auto-exit").ok);
+ for(let n=0;n<240;n++){v.tick(0,{airlockDt:.1});assert.ok(!(v.hatchOpen&&v.airlock.inner));}
+ assert.equal(v.hatchLocked,false);assert.ok(i.suitOn);assert.ok(i.z>SHIP_STERN+4);assert.equal(i.floorY,0);
+ assert.equal(v.airlockSequence,null);assert.equal(v.airlockWalk,null);
+ assert.ok(v.airlockAction("walk-in").ok);
+ for(let n=0;n<150;n++)v.tick(0,{airlockDt:.1});
+ assert.ok(v.inChamber());assert.ok(v.toggleHatch().ok);assert.ok(v.airlockAction("press").ok);
+ for(let n=0;n<24;n++)v.tick(0,{airlockDt:.1});
+ assert.ok(v.airlockAction("inner").ok);
+});
+test("one button exits to roof from near closed inner hatch with low chamber pressure",()=>{
+ const v=new ShipJourney({originId:"terra",status:"cruise",roofAirlock:{inner:false,pressure:0},
+  interior:{deck:"upper",x:.4,z:ROOF_INNER_Z-.65,suitOn:false}}),i=v.interior;
+ assert.ok(v.roofAirlockAction("auto-exit").ok);
+ for(let n=0;n<240;n++){v.tick(0,{airlockDt:.1});assert.ok(!(v.roofHatchOpen&&v.roofAirlock.inner));}
+ assert.equal(i.deck,"roof");assert.ok(i.suitOn);assert.equal(v.airlockSequence,null);
+});
+test("one button exits landed ship from the inner door and reaches actual ground ramp toe",()=>{
+ const v=new ShipJourney({originId:"terra",status:"landed",hatchOpen:false,hatchLocked:true,
+  interior:{deck:"lower",x:.9,z:INNER_HATCH_Z-.7}}),i=v.interior;
+ assert.ok(v.airlockAction("auto-exit").ok);
+ for(let n=0;n<240;n++){v.tick(0,{airlockDt:.1});assert.ok(!(v.hatchOpen&&v.airlock.inner));}
+ assert.ok(i.z>EXIT_RAMP.end-.08);assert.ok(v.canDisembark());assert.equal(v.hatchLocked,false);
 });

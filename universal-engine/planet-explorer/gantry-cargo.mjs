@@ -1,10 +1,10 @@
 // Ship-local Y is vertical. Operator Z is vertical; operator Y maps to local Z.
-import {ENGINE_SERVICE_BENCH as B,SERVICE_BAY} from "./ship-hangar-layout.mjs";
+import {ENGINE_SERVICE_BENCH as B,SERVICE_BAY} from "./ship-hangar-layout.mjs?v=20261221-center-lock";
 import {ASSEMBLY_LOCATION,WORKPIECE_SHELF,SHIP_WALK_LIMIT} from "./ship-workshop-layout.mjs";
-import {MACHINES,ManualMachine} from "./manual-machining.mjs";
-import {FLOOR} from "./floor-fabrication.mjs";
+import {MACHINES,ManualMachine} from "./manual-machining.mjs?v=20261221-center-lock";
+import {FLOOR} from "./floor-fabrication.mjs?v=20261221-center-lock";
 import {axisQuat} from "./assembly-pose.mjs";
-import {checkedOrientation,gantryExtents,gantryPartAt,stockForGantryPose,uprightGantryYaw} from "./gantry-pose.mjs";
+import {checkedOrientation,gantryExtents,gantryPartAt,stockForGantryPose,uprightGantryYaw} from "./gantry-pose.mjs?v=20261221-center-lock";
 import {shelfSlot} from "./workshop-cell.mjs";
 export const GANTRY_STATIONS=Object.freeze({
  floor:{label:"床上整備",x:FLOOR.x,z:FLOOR.z},
@@ -14,7 +14,7 @@ export const GANTRY_STATIONS=Object.freeze({
  machine:{label:"複合加工機",x:MACHINES.lathe.x,z:MACHINES.lathe.z},
  shelf:{label:"工作品棚",x:WORKPIECE_SHELF.x,z:WORKPIECE_SHELF.z}
 });
-export const GANTRY_BOUNDS=Object.freeze({minX:-SHIP_WALK_LIMIT,maxX:SHIP_WALK_LIMIT,minZ:-7.8,maxZ:5.05});
+export const GANTRY_BOUNDS=Object.freeze({minX:-SHIP_WALK_LIMIT,maxX:SHIP_WALK_LIMIT,minZ:-9.05,maxZ:5.05});
 export const CRANE_HANDS=Object.freeze({hook:{label:"吊りフック"},jaw2:{label:"2爪ハンド"},jaw3:{label:"3爪ハンド"}});
 export const SAFE_HEAD_Y=2.25;
 const copy=v=>JSON.parse(JSON.stringify(v)),fail=m=>{throw Error(m);};
@@ -99,3 +99,4 @@ export function placeCargo(model,ledger,station){
   h.cargo=null;h.cargoGeometry=null;h.y=SAFE_HEAD_Y;h.setOrientation();
  });
 }
+

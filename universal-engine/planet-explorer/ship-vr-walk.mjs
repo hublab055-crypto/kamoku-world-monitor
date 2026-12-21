@@ -1,4 +1,4 @@
-import {SHIP_STERN} from "./ship-hangar-layout.mjs?v=20261220-living-egress";
+import {SHIP_STERN} from "./ship-hangar-layout.mjs?v=20261221-center-lock";
 /** Apply the immersive WebXR frame's thumbstick axes to the ship-local actor.
  * All positions remain in the existing ship interior's collision-checked map.
  * Do not touch the vessel motion controls while the pilot is seated.
@@ -16,8 +16,8 @@ export function applyShipVRWalk(voyage,dt,input={}){
  const before={x:interior.x,z:interior.z};
  if(!seated&&Number.isFinite(dt)&&dt>0){
   interior.turn(axes.turn*Math.min(dt,.08)*1.65);
-  if(voyage.airlockWalk&&moving)voyage.cancelAirlockWalk();
-  if(!voyage.airlockWalk)interior.walk(axes.forward,axes.strafe,dt);
+  if((voyage.airlockWalk||voyage.airlockSequence)&&moving)voyage.cancelAirlockWalk();
+  if(!voyage.airlockWalk&&!voyage.airlockSequence)interior.walk(axes.forward,axes.strafe,dt);
  }
  const traveledM=Math.hypot(interior.x-before.x,interior.z-before.z);
  return {

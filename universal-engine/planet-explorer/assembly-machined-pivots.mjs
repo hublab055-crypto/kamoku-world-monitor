@@ -1,4 +1,4 @@
-import {stockGrid} from "./manual-machining.mjs?v=20261205-fasteners";
+import {stockGrid} from "./manual-machining.mjs?v=20261221-center-lock";
 import {decodeStock} from "./workshop-parts.mjs?v=20261205-fasteners";
 // Identify fully empty, enclosed XY components in the projection of a mill
 // workpiece. A blind pocket has occupied columns and is never a candidate.

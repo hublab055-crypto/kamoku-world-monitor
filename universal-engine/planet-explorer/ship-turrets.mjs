@@ -1,5 +1,5 @@
 /** Editable ship-local hardpoints (metres); -Z is the bow. */
-import {SHIP_ROOF_Y} from "./ship-hangar-layout.mjs?v=20261219-carousel-salvage";
+import {SHIP_ROOF_Y} from "./ship-hangar-layout.mjs?v=20261221-center-lock";
 // The fixed base extends down from this datum to the roof.
 export const TURRET_BASE_RADIUS_Y=.5;
 export const TURRET_MOUNT_Y=SHIP_ROOF_Y+TURRET_BASE_RADIUS_Y;

@@ -8,7 +8,7 @@ import {MicronStock} from "./micron-machining.mjs?v=20261201-micron";
 import {packCadMesh,MAX_CAD_FACES} from "./cad-mesh-geometry.mjs";
 // Uniform or locally refined rectilinear grid; solid interior represented by vertical half-open runs.
 // No dense N^3 allocation. CAD coordinates in mm, X lathe axis, Z up.
-export const MACHINES=Object.freeze({lathe:{x:3.05,z:-1.35,width:1.45,depth:1.35},mill:{x:3.05,z:.30,width:1.45,depth:1.35}});
+export const MACHINES=Object.freeze({lathe:{x:3.05,z:-2.95,width:1.45,depth:1.35},mill:{x:3.05,z:-1.3,width:1.45,depth:1.35}});
 export const TURN_TOOLS=Object.freeze(["turn","chamfer","fillet","sphere"]);
 export const LIVE_TOOLS=Object.freeze(["live-mill","live-face","live-drill"]);
 export const TOOL_NAMES=Object.freeze({turn:"外径バイト",chamfer:"面取りバイト",fillet:"Rフィレットバイト",sphere:"球面バイト",bore:"中ぐりバイト",probe:"デジタルタッチプローブ",mill:"エンドミル",face:"正面フライス",drill:"ドリル",tap:"タップ（近似）","live-mill":"複合・エンドミル","live-face":"複合・正面フライス","live-drill":"複合・垂直ドリル"});

@@ -20,7 +20,7 @@ test("ship has continuous upper-to-lower ramp with directional floor transitions
 test("avatar traverses ramp and keeps deck on reload",()=>{
  const i=new ShipInterior({x:DECK_RAMP.x,z:DECK_RAMP.start-.12,yaw:Math.PI,deck:"upper",hatchPassable:true});
  for(let n=0;n<Math.ceil((DECK_RAMP.end-DECK_RAMP.start+.2)/(.16*2.6));n++)i.walk(1,0,.16);
- assert.equal(i.deck,"lower");assert.ok(i.z>=DECK_RAMP.end);assert.ok(i.canOccupy(0,7,{deck:"lower",ignoreCrew:true}));
+ assert.equal(i.deck,"lower");assert.ok(i.z>=DECK_RAMP.end);assert.ok(i.canOccupy(0,DECK_RAMP.end+.15,{deck:"lower",ignoreCrew:true}));
  assert.equal(ShipInterior.fromSnapshot(i.snapshot()).deck,"lower");
  const m=MACHINES.lathe;assert.equal(nearMachine({x:m.x,z:m.z,deck:"upper"},"lathe"),false);
  assert.equal(nearMachine({x:m.x,z:m.z,deck:"lower"},"lathe"),true);

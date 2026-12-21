@@ -1,12 +1,12 @@
 import {partQuat,quatValid,partHalfExtents,partBounds,boundsOverlap,rotatePartSwipe,quatMul,axisQuat,withOrientation,alignFace3d,faceFrame3d,isUpright,rotateVec} from "./assembly-pose.mjs";
-import {closedLoopPoses} from "./assembly-closed-loop.mjs?v=20261215-machined-pivots";
+import {closedLoopPoses} from "./assembly-closed-loop.mjs?v=20261221-center-lock";
 import {ASSEMBLY_LOCATION} from "./ship-workshop-layout.mjs";
-import {fastenerPlan} from "./workshop-fasteners.mjs?v=20261205-fasteners";
-import {boreFeature,shaftFeature,fitResult,uprightShaft,jointPose,gearPair,screwDepth,clampScrewAngle,motorStep} from "./workshop-joints.mjs?v=20261215-machined-pivots";
-import {ManualMachine} from "./manual-machining.mjs?v=20261205-fasteners";
+import {fastenerPlan} from "./workshop-fasteners.mjs?v=20261221-center-lock";
+import {boreFeature,shaftFeature,fitResult,uprightShaft,jointPose,gearPair,screwDepth,clampScrewAngle,motorStep} from "./workshop-joints.mjs?v=20261221-center-lock";
+import {ManualMachine} from "./manual-machining.mjs?v=20261221-center-lock";
 import {packCadMesh,validCadMesh} from "./cad-mesh-geometry.mjs";
 // Ship-local modeling bench: metres, +Y up, independent of planet coordinates.
-export const MODELING_BENCH=Object.freeze({x:5.8,z:3.35,width:1.4,depth:1.5,top:.94,reach:1.9,datumHeight:.2});
+export const MODELING_BENCH=Object.freeze({x:5.8,z:-4.35,width:1.4,depth:1.5,top:.94,reach:1.9,datumHeight:.2});
 // Separate physical desks share local dimensions, never part IDs or selections.
 export const ASSEMBLY_BENCH=Object.freeze({...MODELING_BENCH,...ASSEMBLY_LOCATION});
 export function nearBench(interior,station){

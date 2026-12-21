@@ -1,5 +1,5 @@
 // Ship-local standalone simulated wax station. All temperatures and times are game parameters.
-export const HOTPLATE=Object.freeze({x:3.05,z:3.75,width:.85,depth:.76,top:1.02,reach:1.55});
+export const HOTPLATE=Object.freeze({x:3.05,z:-4.55,width:.85,depth:.76,top:1.02,reach:1.55});
 export const HOTPLATE_AMBIENT=25,HOTPLATE_TARGET=90,HOTPLATE_SAFE=40;
 export const nearHotplate=i=>!!i&&!i.seated&&(i.deck===undefined||i.deck==="lower")&&Math.hypot(i.x-HOTPLATE.x,i.z-HOTPLATE.z)<=HOTPLATE.reach;
 export const hotplateButton=()=>({x:HOTPLATE.x-.435,y:.96,z:HOTPLATE.z});

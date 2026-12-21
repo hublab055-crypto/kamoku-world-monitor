@@ -1,19 +1,19 @@
-import {installDeckOperationsUI} from "./ship-deck-operations-ui.mjs?v=20261220-living-egress";
-import {INNER_HATCH_Z,stationNear,roofEquipmentNear,roofAirlockNear} from "./ship-deck-operations.mjs";
-import {SpaceCombat} from "./space-combat.mjs?v=20261220-deck-ops";
-import {aimTurret} from "./ship-turrets.mjs";
+import {installDeckOperationsUI} from "./ship-deck-operations-ui.mjs?v=20261221-center-lock";
+import {INNER_HATCH_Z,stationNear,roofEquipmentNear,roofAirlockNear} from "./ship-deck-operations.mjs?v=20261221-center-lock";
+import {SpaceCombat} from "./space-combat.mjs?v=20261221-center-lock";
+import {aimTurret} from "./ship-turrets.mjs?v=20261221-center-lock";
 import {CAPTURE_RADIUS,TAX_RADIUS} from "./conquest-system.mjs?v=20261219-conquest";
 import {installConquestUI} from "./conquest-ui.mjs?v=20261219-conquest";
 import {CarrierGuild} from "./carrier-guild.mjs?v=20261219-conquest";
 import {enterCarrierDeck,leaveCarrierDeck,portNearby,issueVisitPass} from "./carrier-port.mjs?v=20261219-carrier-port";
 import {installCarrierPortUI} from "./carrier-port-ui.mjs?v=20261219-conquest";
-import {pedestrianRampEntry,pedestrianRampExit,walkingShipYaw} from "./pedestrian-ship-ramp.mjs";
+import {pedestrianRampEntry,pedestrianRampExit,walkingShipYaw} from "./pedestrian-ship-ramp.mjs?v=20261221-center-lock";
 import {blockedByStoneWall} from "./construction-system.mjs";
-import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261220-living-egress";
-import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261220-living-egress";
-import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261220-living-egress";
-import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261220-living-egress";
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261220-living-egress";
+import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261221-center-lock";
+import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261221-center-lock";
+import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261221-center-lock";
+import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261221-center-lock";
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261221-center-lock";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261122-v05-natural";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
@@ -21,7 +21,7 @@ import {installHenshinUI} from "./henshin-ui.mjs?v=20261121-native";
 import {AVATAR_V10_STORAGE,normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261220-security";
 import {AVATAR_DAILY_ACTIONS} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
 import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=20261220-surface-mining";
-import {shipContactDistance} from "./space-combat.mjs?v=20261220-deck-ops";
+import {shipContactDistance} from "./space-combat.mjs?v=20261221-center-lock";
 import {installShipPilotPanel} from "./ship-pilot-panel.mjs?v=20261201-mobile-hud";
 import {installMobileStarshipHUD} from "./mobile-starship-hud.mjs?v=20261219-carrier-port";
 import {installMobilePlayUI} from "./mobile-play-ui.mjs?v=20261205-fasteners";
@@ -31,22 +31,22 @@ import {SolarSystem,BODIES,STAR_SYSTEMS,bodyById,createCelestialPlanet,applyCele
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
-import {ShipJourney} from "./ship-journey.mjs?v=20261220-living-egress";
-import {SHIP_CREW} from "./ship-interior.mjs?v=20261220-living-egress";
-import {SurfaceStarship} from "./surface-starship.mjs?v=20261220-deck-ops";
+import {ShipJourney} from "./ship-journey.mjs?v=20261221-center-lock";
+import {SHIP_CREW} from "./ship-interior.mjs?v=20261221-center-lock";
+import {SurfaceStarship} from "./surface-starship.mjs?v=20261221-center-lock";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=2";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261112-warp";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
-import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261220-living-egress";
-import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261220-living-egress";
-import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261220-deck-ops";
-import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20261217-long-hangar";
+import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261221-center-lock";
+import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261221-center-lock";
+import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261221-center-lock";
+import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20261221-center-lock";
 import {installCelestialSkyViewport} from "./celestial-sky-viewport.mjs?v=20261112-warp";
 import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261220-living-egress";
+import {ExplorerRenderer} from "./render.mjs?v=20261221-center-lock";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -117,7 +117,7 @@ import {WHARVES} from "./harbor-geometry.mjs?v=0.8y-harbor";
 import {LawSystem,GUARD_POSTS} from "./law-system.mjs?v=0.9l-release-wanted";
 import {installLawUI} from "./law-ui.mjs?v=0.9h-dialogue";
 import {installXRUI} from "./xr-ui.mjs?v=20261219-carrier-port";
-import {applyShipVRWalk} from "./ship-vr-walk.mjs?v=20261220-living-egress";
+import {applyShipVRWalk} from "./ship-vr-walk.mjs?v=20261221-center-lock";
 import {FW_WEIGHTS} from "./frontier-bridge.mjs";
 import {vrLoadSpeedFactor,vrCanCarry} from "./xr-backpack.mjs?v=0.9t-bag";
 import {installMediaUI} from "./media-ui.mjs?v=0.9n-media-culture";
@@ -996,6 +996,7 @@ function doFrame(t,source="window",xrFrameInput=null){
   // The caller also receives the actual displacement for XR diagnostics.
   const shipMove=source==="xr"?applyShipVRWalk(voyage,dt,xrFrameInput):null;
   if(crewTestState){
+   voyage.tickAirlock?.(dt);
    voyageUI?.render(dt);
    if(!$("avatar-v10-dialog").open)voyage.interior.greetings.advance(voyage.interior,shipWorldDt,crewAvatarReady,{status:voyage.status,autopilot:voyage.autopilot});
    crewVoice?.observe(voyage.interior);
@@ -1023,7 +1024,8 @@ function doFrame(t,source="window",xrFrameInput=null){
    }
    const previousOffset=voyage.planetOffset;
    const wasWarping=voyage.inWarp;
-   const before=voyage.status,dockBefore=voyage.carrierDocking?.stage,advanced=voyage.tick(shipWorldDt,voyageUI?.translationInput());
+   const before=voyage.status,dockBefore=voyage.carrierDocking?.stage,advanced=voyage.tick(shipWorldDt,{...voyageUI?.translationInput(),airlockDt:dt});
+   if(voyage.canOpenHatch?.()&&!voyage.isCarrierDocked?.()&&surfaceShip?.present(solarSystem.currentId)&&surfaceShip.hatchOpen!==voyage.hatchOpen){surfaceShip.hatchOpen=voyage.hatchOpen;renderer.patchKey=null;}
    if(dockBefore!==voyage.carrierDocking?.stage){
     const stage=voyage.carrierDocking?.stage;
     if(stage)log("連邦空母管制："+voyage.phase);

@@ -1,6 +1,6 @@
-import {stockGrid} from "./manual-machining.mjs?v=20261205-fasteners";
+import {stockGrid} from "./manual-machining.mjs?v=20261221-center-lock";
 import {decodeStock} from "./workshop-parts.mjs?v=20261205-fasteners";
-import {boreFeature} from "./workshop-joints.mjs?v=20261205-fasteners";
+import {boreFeature} from "./workshop-joints.mjs?v=20261221-center-lock";
 import {packCadMesh} from "./cad-mesh-geometry.mjs";
 import {threadSpec,threadFitsStock} from "./workshop-threads.mjs?v=20261205-fasteners";
 export function fastenerPlan(base,plate,diameter,length,style="bolt"){

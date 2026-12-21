@@ -1,4 +1,4 @@
-import {PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261219-carousel-salvage";
+import {PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261221-center-lock";
 
 /** Real-world reach targets for Quest 3S grip-operated HOTAS, ship-local metres. */
 export const XR_HOTAS=Object.freeze({

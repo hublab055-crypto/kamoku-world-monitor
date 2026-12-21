@@ -1,12 +1,17 @@
-import {ManualMachine} from "./manual-machining.mjs?v=20261215-hangar";
+import {ManualMachine} from "./manual-machining.mjs?v=20261221-center-lock";
 import {newWorkpieceId} from "./workshop-parts.mjs?v=20261206-identity";
-import {boreFeature,shaftFeature} from "./workshop-joints.mjs?v=20261215-machined-pivots";
+import {boreFeature,shaftFeature} from "./workshop-joints.mjs?v=20261221-center-lock";
 import {validateBuggySpec} from "./buggy-spec.mjs";
-export const FLOOR={x:-3.8,z:3.7,width:4.0,depth:3.0,height:2.4};
+export const FLOOR={x:0,z:-7.4,width:4.0,depth:3.0,height:2.4};
 export const ROLES=["block","crank","rod","piston","cylinder","head"];
 const clone=v=>JSON.parse(JSON.stringify(v)),finite=Number.isFinite,fail=msg=>{throw Error(msg);},eps=1e-7;
 const half=p=>{const c=Math.abs(Math.cos(p.yaw)),s=Math.abs(Math.sin(p.yaw));return [(c*p.w+s*p.d)/2,(s*p.w+c*p.d)/2];};
 export function floorFits(p){const [w,d]=half(p);return [p.x,p.y,p.z,p.yaw,p.w,p.h,p.d].every(finite)&&[p.w,p.h,p.d].every(v=>v>=.001)&&p.y>=-eps&&p.y+p.h<=FLOOR.height+eps&&Math.abs(p.x-FLOOR.x)+w<=FLOOR.width/2+eps&&Math.abs(p.z-FLOOR.z)+d<=FLOOR.depth/2+eps;}
+export function restoreFloorPose(p){
+ if(floorFits(p))return p;
+ const moved={...p,x:p.x+3.8,z:p.z-11.1};
+ return floorFits(moved)?moved:p;
+}
 const overlap=(a,b)=>{const [w,d]=half(a),[u,v]=half(b);return Math.abs(a.x-b.x)<w+u-eps&&Math.abs(a.z-b.z)<d+v-eps&&a.y<b.y+b.h-eps&&b.y<a.y+a.h-eps;};
 function preview(stock){const m=new ManualMachine(stock.kind,stock.mode);m.clearStock();const r=m.mountStock(stock);if(!r.ok)fail(r.message);const p=m.previewPart();return {shape:"cube",w:p.width,h:p.height,d:p.depth,cadMesh:p.cadMesh};}
 function geometry(p){return p.stock?preview(p.stock):{shape:p.shape,w:p.w,h:p.h,d:p.d};}
@@ -14,12 +19,12 @@ function serial(p){const {cadMesh,...rest}=p;return clone(rest);}
 export class FloorFabrication{
  constructor(saved={}){
   this.parts=[];this.bolts=[];this.engine=null;this.frame=null;
-  for(const p of saved.parts??[]){if(this.parts.length>=40||!p.id||this.parts.some(q=>q.id===p.id))fail("床上個体データ不正");const q={...clone(p),...geometry(p)};if(!["cube","cylinder"].includes(q.shape)||!floorFits(q)||this.parts.some(r=>overlap(q,r)))fail("床上配置データ不正");this.parts.push(q);}
+  for(const p of saved.parts??[]){if(this.parts.length>=40||!p.id||this.parts.some(q=>q.id===p.id))fail("床上個体データ不正");const q=restoreFloorPose({...clone(p),...geometry(p)});if(!["cube","cylinder"].includes(q.shape)||!floorFits(q)||this.parts.some(r=>overlap(q,r)))fail("床上配置データ不正");this.parts.push(q);}
   for(const b of saved.bolts??[]){if(!this.parts.some(p=>p.id===b.a)||!this.parts.some(p=>p.id===b.b)||b.a===b.b||!Number.isInteger(b.count)||b.count<1||b.count>12||this.bolts.some(j=>[j.a,j.b].includes(b.a)&&[j.a,j.b].includes(b.b)))fail("床上締結データ不正");this.bolts.push(clone(b));}
   if(saved.engine){const e=clone(saved.engine);if(!["floor","mounted"].includes(e.location)||!e.id||!Array.isArray(e.parts)||e.parts.length!==6||new Set(e.parts.map(p=>p.id)).size!==6||e.parts.some(p=>!p.stock||this.parts.some(q=>q.id===p.id)))fail("エンジン個体データ不正");e.parts=e.parts.map(p=>({...p,...geometry(p)}));e.spec=engineSpec(e.parts,e.values);verifyCylinder(e.parts,e.values);if(e.location==="mounted"&&!e.previous)fail("元のエンジン仕様がありません");this.engine=e;if(e.location==="floor"&&this.parts.some(p=>overlap(p,engineEnvelope())))fail("エンジン試験位置と干渉");}
   if(saved.frame){const f=clone(saved.frame);if(!f.id||!Array.isArray(f.parts)||!f.parts.length||!Array.isArray(f.bolts)||f.parts.some(p=>this.parts.some(q=>q.id===p.id)||this.engine?.parts.some(q=>q.id===p.id)))fail("車体個体データ不正");const checked=new FloorFabrication({parts:f.parts,bolts:f.bolts});if(checked.group(checked.parts[0].id).length!==checked.parts.length)fail("車体締結データ不正");this.frame={id:f.id,parts:checked.parts,bolts:checked.bolts};frameBounds(this.frame.parts);}
  }
- snapshot(){return {version:1,parts:this.parts.map(serial),bolts:clone(this.bolts),frame:this.frame?{id:this.frame.id,parts:this.frame.parts.map(serial),bolts:clone(this.frame.bolts)}:null,engine:this.engine?{...clone({...this.engine,parts:[]}),parts:this.engine.parts.map(serial)}:null};}
+ snapshot(){return {version:2,parts:this.parts.map(serial),bolts:clone(this.bolts),frame:this.frame?{id:this.frame.id,parts:this.frame.parts.map(serial),bolts:clone(this.frame.bolts)}:null,engine:this.engine?{...clone({...this.engine,parts:[]}),parts:this.engine.parts.map(serial)}:null};}
  get(id){return this.parts.find(p=>p.id===id);}
  group(id){if(!this.get(id))fail("部品を選択");const ids=new Set([id]);for(let again=true;again;){again=false;for(const b of this.bolts)if(ids.has(b.a)||ids.has(b.b))for(const k of [b.a,b.b])if(!ids.has(k)){ids.add(k);again=true;}}return this.parts.filter(p=>ids.has(p.id));}
  check(poses,ignore=[]){if(!poses.every(floorFits)||poses.some(p=>this.parts.some(q=>!ignore.includes(q.id)&&overlap(p,q)))||poses.some((p,i)=>poses.slice(i+1).some(q=>overlap(p,q))))fail("床区画外または外形干渉");if(this.engine?.location==="floor"&&poses.some(p=>overlap(p,engineEnvelope())))fail("エンジン試験位置と干渉");}

@@ -1,6 +1,6 @@
 // Ship coordinates: +Z aft. Slot A starts at the hatch, D opposite.
 export const STERN_Z=24.5;
-export const CAROUSEL=Object.freeze({x:0,z:11.8,radius:6.82,orbit:4.54,padRadius:2.23,hub:2.14,speed:Math.PI/4});
+export const CAROUSEL=Object.freeze({x:0,z:6.8,radius:6.82,orbit:4.54,padRadius:2.23,hub:2.14,speed:Math.PI/4});
 export const SLOT_NAMES="ABCDEF", STEP=2*Math.PI/SLOT_NAMES.length;
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export function carouselSlot(index,angle=0){
