@@ -38,7 +38,7 @@ export function drivingSurface(p,{hatch=false,ground=null,surface=false,innerHat
   if(z<=SHIP_STERN){if(Math.abs(x)>6.7||z< -12.6)return null;
    const r=BUGGY_PARTS_RACK;if(Math.abs(x-r.x)<=r.width/2&&Math.abs(z-r.z)<=r.depth/2)return null;
    if(z>DECK_RAMP.descentStart&&z<DECK_RAMP.end&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth)return null;
-   if(x>2&&z<-0.5&&z>-5.4)return null;
+   if(x>2&&z<2.15&&z>-5.4)return null;
   }else if(z<=EXIT_RAMP.end){if(!hatch||Math.abs(x)>EXIT_RAMP.halfWidth-.08)return null;}
   else if(!hatch||!ground||Math.hypot(x,z)>DRIVE.range||!Number.isFinite(ground(x,z)))return null;
  }

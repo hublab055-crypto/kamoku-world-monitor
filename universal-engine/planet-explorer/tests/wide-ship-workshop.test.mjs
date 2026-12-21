@@ -1,3 +1,4 @@
+import {CAROUSEL} from "../hangar-carousel.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {SHIP_WIDTH,SHIP_WALK_LIMIT,WORKPIECE_SHELF,LIVING_FURNITURE,footprint} from "../ship-workshop-layout.mjs";
@@ -14,7 +15,7 @@ test("expanded assembly is starboard of compound machine, shelf aft, clear of fi
  assert.equal(SHIP_WIDTH,14);assert.ok(ASSEMBLY_BENCH.x>MACHINES.lathe.x);assert.equal(ASSEMBLY_BENCH.z,MACHINES.lathe.z);assert.ok(WORKPIECE_SHELF.z>ASSEMBLY_BENCH.z);
  for(const b of [...Object.values(MACHINES),MODELING_BENCH,WORKPIECE_SHELF])assert.ok(!overlaps(footprint(ASSEMBLY_BENCH),footprint(b)));
  assert.ok(ASSEMBLY_BENCH.x+ASSEMBLY_BENCH.width/2<SHIP_WIDTH/2);
- const p=new ShipInterior({deck:"lower"});assert.ok(p.canOccupy(4.25,-1.35,{ignoreCrew:true}));assert.ok(!p.canOccupy(ASSEMBLY_BENCH.x,ASSEMBLY_BENCH.z,{ignoreCrew:true}));assert.ok(!p.canOccupy(WORKPIECE_SHELF.x,WORKPIECE_SHELF.z,{ignoreCrew:true}));assert.ok(!p.canOccupy(SHIP_WALK_LIMIT+.05,0,{ignoreCrew:true}));
+ const p=new ShipInterior({deck:"lower"});assert.ok(p.canOccupy(4.25,MACHINES.lathe.z,{ignoreCrew:true}));assert.ok(!p.canOccupy(ASSEMBLY_BENCH.x,ASSEMBLY_BENCH.z,{ignoreCrew:true}));assert.ok(!p.canOccupy(WORKPIECE_SHELF.x,WORKPIECE_SHELF.z,{ignoreCrew:true}));assert.ok(!p.canOccupy(SHIP_WALK_LIMIT+.05,0,{ignoreCrew:true}));
  for(const f of LIVING_FURNITURE)assert.ok(!p.canOccupy(f.x,f.z,{ignoreCrew:true,deck:"upper"}));
 });
 test("new hull geometry spans widened deck and exterior",()=>{
@@ -28,12 +29,12 @@ test("shelf swipe resolves exact on-table perspective target and rejects off-tab
  for(let i=0;i<15;i++){const [x,y,z]=shelfSlot(i);assert.ok(Math.abs(x-WORKPIECE_SHELF.x)<WORKPIECE_SHELF.width/2);assert.equal(z,WORKPIECE_SHELF.z);}
 });
 
-test("modeling desk occupies the aft starboard corner and leaves the old bay and approach clear",()=>{
+test("modeling desk occupies the aft starboard workshop corner outside the carousel and keeps its approaches clear",()=>{
  const b=MODELING_BENCH,p=new ShipInterior({deck:"lower"}),f=footprint(b);
- assert.ok(b.x>5&&b.z>3);assert.ok(f.x2<SHIP_WIDTH/2&&f.z2<4.37);
+ assert.ok(b.x>5&&b.z>ASSEMBLY_BENCH.z&&b.z>WORKPIECE_SHELF.z);assert.ok(f.x2<SHIP_WIDTH/2);assert.ok(Math.hypot(f.x1,CAROUSEL.z-f.z2)>CAROUSEL.radius);
  for(const other of [...Object.values(MACHINES),ASSEMBLY_BENCH,WORKPIECE_SHELF,HOTPLATE,...LIVING_FURNITURE])assert.ok(!overlaps(f,footprint(other)));
  assert.ok(!p.canOccupy(b.x,b.z,{ignoreCrew:true}));
  assert.ok(p.canOccupy(b.x-1.25,b.z,{ignoreCrew:true}));
  assert.ok(p.canOccupy(b.x,b.z-1.25,{ignoreCrew:true}));
- assert.ok(p.canOccupy(3.05,-3.05,{ignoreCrew:true}));
+ assert.ok(p.canOccupy(0,0,{ignoreCrew:true}));
 });

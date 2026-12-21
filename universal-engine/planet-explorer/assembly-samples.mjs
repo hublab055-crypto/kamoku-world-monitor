@@ -1,4 +1,4 @@
-import {ShipModelingBench,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261215-machined-pivots";
+import {ShipModelingBench,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261221-center-lock";
 import {packCadMesh} from "./cad-mesh-geometry.mjs";
 import {newWorkpieceId} from "./workshop-parts.mjs?v=20261206-identity";
 export const ASSEMBLY_SAMPLES=Object.freeze([

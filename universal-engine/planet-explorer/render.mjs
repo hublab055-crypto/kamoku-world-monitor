@@ -8,12 +8,12 @@ import {normalizeTurrets,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261221-center-
 import {shipTurretGeometry,TURRET_TRUNNION_Y} from "./ship-turret-geometry.mjs?v=20261221-center-lock";
 import {UPPER_Y,deckHeight,lowerDeck,BUGGY_TURNTABLE,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT} from "./ship-hangar-layout.mjs?v=20261221-center-lock";
 import {partQuat,quaternionMatrix} from "./assembly-pose.mjs";
-import {WORKPIECE_SHELF,shelfSlot,chainTravel,GRIPPER} from "./workshop-cell.mjs";
-import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261208-nc-v2";
+import {WORKPIECE_SHELF,shelfSlot,chainTravel,GRIPPER} from "./workshop-cell.mjs?v=20261221-center-lock";
+import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261221-center-lock";
 import {HOTPLATE,hotplateButton,HOTPLATE_TARGET} from "./wax-hotplate.mjs?v=20261221-center-lock";
-import {GAUGES,rackPoint} from "./machining-metrology.mjs?v=20261206-shared-atc";
-import {zoomWorkpiecePose} from "./workshop-local-controls.mjs?v=20261208-nc-v2";
-import {machinePoseFor,stockPoint,spindleState,chipParticles} from "./manual-machining-visual.mjs?v=20261209-fourjaw-runout";
+import {GAUGES,rackPoint} from "./machining-metrology.mjs?v=20261221-center-lock";
+import {zoomWorkpiecePose} from "./workshop-local-controls.mjs?v=20261221-center-lock";
+import {machinePoseFor,stockPoint,spindleState,chipParticles} from "./manual-machining-visual.mjs?v=20261221-center-lock";
 import {MACHINES,handwheelPoints,nearMachine,isTurning,isLive,spindleHandwheelPoints,machineDialAngle,FIVE_AXIS_HOLDERS} from "./manual-machining.mjs?v=20261221-center-lock";
 import {ownerMechanismPoseOverrides} from "./cad-world-motion.mjs?v=20261124";
 import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";

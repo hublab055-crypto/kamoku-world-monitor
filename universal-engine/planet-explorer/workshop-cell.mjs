@@ -1,4 +1,4 @@
-import {WORKPIECE_SHELF} from "./ship-workshop-layout.mjs";
+import {WORKPIECE_SHELF} from "./ship-workshop-layout.mjs?v=20261221-center-lock";
 export {WORKPIECE_SHELF};
 // A single empty pocket follows the selected tool: the old tool is
 // deposited in the pocket vacated by the new tool, without cloning either.

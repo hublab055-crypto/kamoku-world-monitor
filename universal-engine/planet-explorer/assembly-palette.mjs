@@ -1,4 +1,4 @@
-import {boreFeature} from "./workshop-joints.mjs?v=20261214-trackball";
+import {boreFeature} from "./workshop-joints.mjs?v=20261221-center-lock";
 import {worldPartPoint} from "./assembly-pose.mjs";
 import {threadSpec} from "./workshop-threads.mjs?v=20261205-fasteners";
 const boreCache=new WeakMap();
