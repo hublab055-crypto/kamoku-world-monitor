@@ -1,4 +1,4 @@
-import {ManualMachine} from "./manual-machining.mjs?v=20261215-hangar";
+import {ManualMachine} from "./manual-machining.mjs?v=20261221-center-lock";
 export function platePreview(stock){
  if(!stock||!["lathe","mill"].includes(stock.kind)||!stock.individualId)throw Error("個体ID付きの加工品を選択");
  const machine=new ManualMachine(stock.kind,stock.mode);machine.clearStock();const r=machine.mountStock(stock);if(!r.ok)throw Error(r.message);

@@ -45,6 +45,10 @@ test('cabin drag changes view without selecting the enemy underneath',()=>{
 test('walking up the cabin aisle reaches a seat, and a cabin tap then locks an enemy',async()=>{
  const {ShipJourney}=await import('../planet-explorer/ship-journey.mjs');
  const voyage=new ShipJourney({originId:'terra',status:'origin-orbit',interior:{schemaVersion:1,x:0,z:10,yaw:0}});
+ // Walk beside the centreline stair before continuing to the helm.
+ for(let i=0;i<8;i++)voyage.interior.walk(0,1,.05);
+ for(let i=0;i<18;i++)voyage.interior.walk(1,0,.12);
+ for(let i=0;i<8;i++)voyage.interior.walk(0,-1,.05);
  for(let i=0;i<100&&!voyage.isNearSeat();i++)voyage.interior.walk(1,0,.12);
  assert.ok(voyage.interior.canOccupy(voyage.interior.x,voyage.interior.z));
  assert.equal(voyage.sit().ok,true);

@@ -44,7 +44,7 @@ test("airlock lower deck collision and vehicle gate",()=>{
  assert.ok(SHIP_STERN-INNER_HATCH_Z>5);
 });
 test("second-deck airlock, sloped roof access and local equipment service",()=>{
- assert.ok(DECK_RAMP.start>-4.8&&DECK_RAMP.end<4.5);
+ assert.ok(DECK_RAMP.start>-4.8&&DECK_RAMP.openingEnd<7.6);
  const v=new ShipJourney({originId:"terra",status:"origin-orbit",hatchOpen:false,interior:{schemaVersion:2,deck:"upper",x:0,z:15.2,suitOn:false}});
  const i=v.interior,walk=(f,s,n)=>{for(let k=0;k<n;k++)i.walk(f,s,.05);};
  const original=v.airlock.snapshot();
@@ -170,9 +170,11 @@ test("airlock HUD does not depend on combat and exposes outbound and return cont
  ui.update();const root=host.children[0],content=root.querySelector("[data-content]");
  assert.equal(root.hidden,false);assert.equal(root.open,true);
  assert.equal(content.children.some(e=>e.textContent==="船外へ"),false);
+ assert.ok(content.children.some(e=>e.textContent==="船外へ（安全手順）"));
  assert.ok(v.airlockAction("inner").ok);assert.ok(v.airlockAction("depress").ok);for(let n=0;n<24;n++)v.tick(.1);
  assert.ok(v.toggleHatch().ok);ui.update();
  const exit=content.children.find(e=>e.textContent==="船外へ");assert.ok(exit);exit.onclick({stopPropagation(){}});
  assert.ok(v.airlockWalk);for(let n=0;n<150;n++)v.tick(.1);ui.update();
  assert.ok(content.children.some(e=>e.textContent==="減圧室へ戻る"));
 });
+

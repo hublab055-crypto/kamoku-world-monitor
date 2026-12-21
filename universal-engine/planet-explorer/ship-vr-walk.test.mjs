@@ -1,3 +1,5 @@
+import {MACHINES} from "./manual-machining.mjs";
+import {HOTPLATE} from "./wax-hotplate.mjs";
 import {SHIP_WALK_LIMIT} from "./ship-workshop-layout.mjs";
 import {ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs";
 import test from "node:test";
@@ -11,10 +13,10 @@ const newShip=(options={})=>({
 });
 
 test("Wax hotplate blocks walking while its front and center aisle stay accessible",()=>{
- const ship=newShip({deck:"lower",x:2,z:3.75});assert.equal(ship.interior.x,2);
- assert.equal(ship.interior.canOccupy(3.05,3.75),false);
- assert.equal(ship.interior.canOccupy(0,3.75),true);
- const relocated=newShip({deck:"lower",x:3.4,z:4});assert.equal(relocated.interior.x,0);assert.equal(relocated.interior.z,-8.2);
+ const h=HOTPLATE,ship=newShip({deck:"lower",x:h.x-1.05,z:h.z});assert.equal(ship.interior.x,h.x-1.05);
+ assert.equal(ship.interior.canOccupy(h.x,h.z),false);
+ assert.equal(ship.interior.canOccupy(0,h.z),true);
+ const relocated=newShip({deck:"lower",x:h.x+.1,z:h.z+.1});assert.equal(relocated.interior.x,0);assert.equal(relocated.interior.z,-8.2);
 });
 
 test("Quest immersive stick moves player inside ship coordinates",()=>{
@@ -58,7 +60,7 @@ test("Ship-local turn and input validation prevent NaN propagation",()=>{
  assert.ok(Number.isFinite(ship.interior.z));
 });
 
-test("Workshop machine cabinets block walking without blocking center aisle",()=>{const ship=newShip({deck:"lower",x:1.9,z:.30});assert.equal(ship.interior.canOccupy(3,.30),false);assert.equal(ship.interior.canOccupy(0,.30),true);assert.equal(ship.interior.canOccupy(3,-1.35),false);const result=applyShipVRWalk(ship,.1,{forward:0,strafe:1,turn:0});assert.ok(ship.interior.x<2.1);});
+test("Workshop machine cabinets block walking without blocking center aisle",()=>{const {mill,lathe}=MACHINES,ship=newShip({deck:"lower",x:mill.x-1.15,z:mill.z});assert.equal(ship.interior.canOccupy(mill.x,mill.z),false);assert.equal(ship.interior.canOccupy(0,mill.z),true);assert.equal(ship.interior.canOccupy(lathe.x,lathe.z),false);const result=applyShipVRWalk(ship,.1,{forward:0,strafe:1,turn:0});assert.ok(ship.interior.x<2.1);});
 
 test("Assembly desk blocks XR movement but allows its front access and main aisle",()=>{
  const {x,z,width}=ASSEMBLY_BENCH,front=x-width/2-.32,ship=newShip({deck:"lower",x:front,z});

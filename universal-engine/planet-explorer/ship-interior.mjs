@@ -1,6 +1,6 @@
-import {UPPER_BULKHEADS,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,ROOF_MIN_Z,roofFixtureBlocked,FIRE_CONTROL,INNER_HATCH_Z} from "./ship-deck-operations.mjs";
-import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,SERVICE_BAY,PARKING,SHIP_STERN,EXIT_RAMP,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261220-living-egress";
-import {SHIP_WIDTH,SHIP_WALK_LIMIT,LIVING_FURNITURE,footprint} from "./ship-workshop-layout.mjs";
+import {UPPER_BULKHEADS,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,ROOF_MIN_Z,roofFixtureBlocked,FIRE_CONTROL,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261221-center-lock";
+import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,SERVICE_BAY,PARKING,SHIP_STERN,EXIT_RAMP,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261221-center-lock";
+import {SHIP_WIDTH,SHIP_WALK_LIMIT,LIVING_FURNITURE,footprint} from "./ship-workshop-layout.mjs?v=20261221-center-lock";
 import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20261221-crew-duty";
 import {ShipCrewSocial} from "./ship-crew-social.mjs?v=20261117-oasis-consent";
 import {CrewDuties} from "./crew-duty.mjs?v=20261221";
@@ -24,10 +24,10 @@ export const SHIP_STATIONS=Object.freeze([
  {id:"engine",name:"反応炉監視盤",x:4.2,z:9.8,radius:2.0},
  {id:"hatch",name:"船尾ハッチ",x:0,z:SHIP_STERN-1,radius:3.0}
 ]);
-import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261213-bolted-handling";
-import {MACHINES} from "./manual-machining.mjs";
-import {HOTPLATE} from "./wax-hotplate.mjs";
-import {WORKPIECE_SHELF} from "./workshop-cell.mjs";
+import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261221-center-lock";
+import {MACHINES} from "./manual-machining.mjs?v=20261221-center-lock";
+import {HOTPLATE} from "./wax-hotplate.mjs?v=20261221-center-lock";
+import {WORKPIECE_SHELF} from "./workshop-cell.mjs?v=20261221-center-lock";
 const upperBlockers=[
  ...LIVING_FURNITURE.map(footprint),
  ...UPPER_BULKHEADS.flatMap(z=>[-1,1].map(side=>({x1:side<0?-SHIP_WIDTH/2:1.425,x2:side<0?-1.425:SHIP_WIDTH/2,z1:z-.13,z2:z+.13}))),
@@ -39,8 +39,8 @@ const lowerBlockers=[
  ...[MODELING_BENCH,ASSEMBLY_BENCH,HOTPLATE].map(b=>({x1:b.x-b.width/2,x2:b.x+b.width/2,z1:b.z-b.depth/2,z2:b.z+b.depth/2})),
 ];
 upperBlockers.push(
- {x1:-5.75,x2:-2.95,z1:6.0,z2:10.9}, // reactor housing
- {x1:4.4,x2:6.4,z1:7.0,z2:11.6}, // monitoring console
+ {x1:-5.75,x2:-2.95,z1:7.72,z2:11.9}, // reactor housing
+ {x1:4.4,x2:6.4,z1:7.85,z2:11.65}, // monitoring console
  {x1:-5.9,x2:-4.7,z1:13.7,z2:15.7}, // security console
  {x1:-1.0,x2:1.0,z1:PILOT_SEAT_Z-.65,z2:PILOT_SEAT_Z+.8}, // captain chair
  {x1:4.8,x2:6.1,z1:-11.25,z2:-9.6}
@@ -55,16 +55,15 @@ export class ShipInterior{
   this.lastCrewId=typeof data.lastCrewId==="string"?data.lastCrewId:null;
   this.seated=Boolean(data.seated);this.deck=restoredDeck(data);
   // Migrate saved stair occupants from the former centre/aft and older starboard ramps.
-  if(this.deck==="ramp"&&data.layoutVersion!==3&&!(Math.abs(this.x-DECK_RAMP.x)<=DECK_RAMP.halfWidth&&this.z>=DECK_RAMP.start&&this.z<=DECK_RAMP.end)){
-   const progress=Math.abs(this.x-4.5)<=1.3?clamp((this.z-5.1)/13.9,0,1):
-    data.layoutVersion===2?clamp((this.z-9.95)/2.6,0,1):clamp((this.z-9.95)/2.6,0,1);
+  if(this.deck==="ramp"&&data.layoutVersion!==4&&!(Math.abs(this.x-DECK_RAMP.x)<=DECK_RAMP.halfWidth&&this.z>=DECK_RAMP.start&&this.z<=DECK_RAMP.end)){
+   const progress=data.layoutVersion===3?clamp((this.z+3.35)/3.5,0,1):Math.abs(this.x-4.5)<=1.3?clamp((this.z-5.1)/13.9,0,1):clamp((this.z-9.95)/2.6,0,1);
    this.x=DECK_RAMP.x;this.z=DECK_RAMP.descentStart+progress*(DECK_RAMP.end-DECK_RAMP.descentStart);
   }
   this.hatchPassable=Boolean(data.hatchPassable);this.orbitalExterior=Boolean(data.orbitalExterior);this.innerHatchOpen=data.innerHatchOpen!==false;
   this.suitOn=Boolean(data.suitOn);this.roofInnerOpen=data.roofInnerOpen!==false;this.roofOuterOpen=Boolean(data.roofOuterOpen);this.roofMounts=data.roofMounts;
   this.crew=SHIP_CREW.map(c=>{
     const prior=Array.isArray(data.crew)?data.crew.find(v=>v?.id===c.id):null;
-    const migrate=prior?.seated&&data.layoutVersion!==2&&data.layoutVersion!==3;
+    const migrate=prior?.seated&&![2,3,4].includes(data.layoutVersion);
     const x=!migrate&&valid(prior?.x)?clamp(prior.x,-SHIP_WALK_LIMIT,SHIP_WALK_LIMIT):c.x;
     const z=!migrate&&valid(prior?.z)?clamp(prior.z,-12.4,SHIP_STERN-.3):c.z;
     return {...c,x,z,yaw:!migrate&&valid(prior?.yaw)?prior.yaw:c.yaw,
@@ -79,7 +78,9 @@ export class ShipInterior{
    this.routine=new ShipCrewAutonomy(data.routine);
    this.duties=new CrewDuties(data.duties);
    this.greetings=new ShipCrewGreetings(this.crew);
-  if(this.deck==="upper"&&this.z>DECK_RAMP.start&&this.z<DECK_RAMP.end&&Math.abs(this.x-DECK_RAMP.x)<DECK_RAMP.halfWidth+.27)this.x=DECK_RAMP.x-DECK_RAMP.halfWidth-.29;
+  if(this.deck==="upper"&&this.z>DECK_RAMP.start&&this.z<DECK_RAMP.openingEnd&&Math.abs(this.x-DECK_RAMP.x)<DECK_RAMP.halfWidth+.27)this.x=DECK_RAMP.x-DECK_RAMP.halfWidth-.29;
+  if(this.deck==="lower"&&this.z>INNER_HATCH_Z+.28)this.x=clamp(this.x,-EXIT_RAMP.halfWidth+.27,EXIT_RAMP.halfWidth-.27);
+  if(this.deck==="lower"&&this.z>DECK_RAMP.start&&this.z<DECK_RAMP.end&&Math.abs(this.x)<DECK_RAMP.halfWidth+.27){this.x=DECK_RAMP.x;this.z=DECK_RAMP.end+.08;}
   if(!this.canOccupy(this.x,this.z,{ignoreCrew:true})){this.x=0;this.z=-8.2;this.deck="upper";}
  }
  get floorY(){return deckHeight(this.deck,this.z,this.hatchPassable,this.rampEndY);}
@@ -99,9 +100,10 @@ export class ShipInterior{
    if(Math.abs(z-ROOF_OUTER_Z)<.28&&(!this.roofOuterOpen||!this.suitOn||Math.abs(x)>ROOF_RAMP.halfWidth-.27))return false;
    if(z>ROOF_INNER_Z+.28&&Math.abs(x)>ROOF_RAMP.halfWidth-.27)return false;
   }
+  if(deck==="lower"&&z>INNER_HATCH_Z+.28&&Math.abs(x)>EXIT_RAMP.halfWidth-.27)return false;
   if(deck==="lower"&&Math.abs(z-INNER_HATCH_Z)<.28&&(!this.innerHatchOpen||Math.abs(x)>EXIT_RAMP.halfWidth-.27))return false;
   if(deck==="ramp")return Math.abs(x-DECK_RAMP.x)<=DECK_RAMP.halfWidth-.27&&z>=DECK_RAMP.start&&z<=DECK_RAMP.end;
-  if(deck==="upper"&&z>DECK_RAMP.start&&z<DECK_RAMP.end&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth+.27)return false;
+  if(deck==="upper"&&z>DECK_RAMP.start&&z<DECK_RAMP.openingEnd&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth+.27)return false;
   if(deck==="lower"&&z>DECK_RAMP.descentStart&&z<DECK_RAMP.end&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth+.27)return false;
   if(deck==="upper"&&!ignoreCrew&&this.crew.some(c=>{
    const stand=this.greetings?.standingPosition(c);
@@ -191,13 +193,12 @@ export class ShipInterior{
    if(this.deck!=="upper"&&member.following)continue;
    const crossing=UPPER_BULKHEADS.find(w=>(member.z-w)*(target.z-w)<0);
    if(crossing!==undefined)target={x:0,z:crossing+(member.z<crossing ? .45 : -.45)};
-   const r=DECK_RAMP,needsBypass=Math.max(member.z,target.z)>r.start&&Math.min(member.z,target.z)<r.end;
-   // The offset living stair leaves the centre corridor clear. NPCs cross
-   // the stair's longitudinal interval on the centre lane, not on its slope.
-   if(needsBypass){
-    if(member.z<r.start&&Math.abs(member.x)>.48&&target.z>r.start)target={x:0,z:Math.min(member.z,r.start-.42)};
-    else if(member.z>r.end&&Math.abs(member.x)>.48&&target.z<r.end)target={x:0,z:Math.max(member.z,r.end+.42)};
-    else if(member.z>=r.start-.28&&member.z<=r.end+.28)target={x:0,z:target.z};
+   const r=DECK_RAMP,side=member.x<0?-1:1,lane=side*1.08;
+   // The stair occupies the centreline, use a level lane beside its opening.
+   if(Math.max(member.z,target.z)>r.start&&Math.min(member.z,target.z)<r.openingEnd){
+    if(member.z<r.start-.22&&target.z>r.start&&Math.abs(member.x-lane)>.12)target={x:lane,z:Math.min(member.z,r.start-.34)};
+    else if(member.z>r.openingEnd+.22&&target.z<r.openingEnd&&Math.abs(member.x-lane)>.12)target={x:lane,z:Math.max(member.z,r.openingEnd+.34)};
+    else if(member.z>=r.start-.34&&member.z<=r.openingEnd+.34)target={x:lane,z:target.z};
    }
    const distance=Math.hypot(target.x-member.x,target.z-member.z);
    const maxStep=Math.min(.16,dt)*1.9;
@@ -269,7 +270,7 @@ export class ShipInterior{
    return {ok:false,message:"乗員に近づいてください"};
   return this.social.deepen(id,kind);
  }
- snapshot(){return {schemaVersion:2,layoutVersion:3,deck:this.deck,x:this.x,z:this.z,yaw:this.yaw,pitch:this.pitch,mode:this.mode,
+ snapshot(){return {schemaVersion:2,layoutVersion:4,deck:this.deck,x:this.x,z:this.z,yaw:this.yaw,pitch:this.pitch,mode:this.mode,
    lastCrewId:this.lastCrewId,seated:this.seated,suitOn:this.suitOn,hatchPassable:this.hatchPassable,orbitalExterior:this.orbitalExterior,innerHatchOpen:this.innerHatchOpen,roofInnerOpen:this.roofInnerOpen,roofOuterOpen:this.roofOuterOpen,
    crew:this.crew.map(c=>({id:c.id,x:c.x,z:c.z,yaw:c.yaw,following:c.following,seated:c.seated,returning:c.returning,seatLocked:c.seatLocked,
     routineTarget:c.routineTarget?{...c.routineTarget}:null})),social:this.social.snapshot(),routine:this.routine.snapshot(),duties:this.duties.snapshot()};}

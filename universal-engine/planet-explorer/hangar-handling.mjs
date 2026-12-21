@@ -1,10 +1,10 @@
-import {transportTargets,resolveTarget,installTargetMarkers} from "./gantry-targets.mjs";
-import {BUGGY_PARTS_RACK} from "./ship-hangar-layout.mjs?v=20261219-carousel-salvage";
-import {GANTRY_STATIONS,GANTRY_BOUNDS,CRANE_HANDS,SAFE_HEAD_Y,cargoItem,cargoGeometry,cargoVisual,pickCargo,placeCargo} from "./gantry-cargo.mjs?v=20261220-gantry-pose";
+import {transportTargets,resolveTarget,installTargetMarkers} from "./gantry-targets.mjs?v=20261221-center-lock";
+import {BUGGY_PARTS_RACK} from "./ship-hangar-layout.mjs?v=20261221-center-lock";
+import {GANTRY_STATIONS,GANTRY_BOUNDS,CRANE_HANDS,SAFE_HEAD_Y,cargoItem,cargoGeometry,cargoVisual,pickCargo,placeCargo} from "./gantry-cargo.mjs?v=20261221-center-lock";
 import {axisQuat,rotateVec} from "./assembly-pose.mjs";
-import {checkedOrientation,gantryJointPose,validatedGantryAxes,gantryExtents,gantryPartAt,uprightGantryYaw} from "./gantry-pose.mjs";
-import {FLOOR,transactFloor} from "./floor-fabrication.mjs";
-export const LIFT=Object.freeze({x:-4.8,z:4.35,w:1.55,d:1.5,max:.95});
+import {checkedOrientation,gantryJointPose,validatedGantryAxes,gantryExtents,gantryPartAt,uprightGantryYaw} from "./gantry-pose.mjs?v=20261221-center-lock";
+import {FLOOR,transactFloor} from "./floor-fabrication.mjs?v=20261221-center-lock";
+export const LIFT=Object.freeze({x:-1,z:-6.75,w:1.55,d:1.5,max:.95});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),eps=1e-6;
 const fail=m=>{throw Error(m);};
 export const CRANE_TRAVEL=GANTRY_BOUNDS;

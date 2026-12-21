@@ -1,5 +1,5 @@
 import {worldPartPoint} from "./assembly-pose.mjs";
-import {assemblyFaceFacets,oppositeAssemblyAxis,pickAssemblyFeature} from "./assembly-spatial-ui.mjs?v=20261215-machined-pivots";
+import {assemblyFaceFacets,oppositeAssemblyAxis,pickAssemblyFeature} from "./assembly-spatial-ui.mjs?v=20261221-center-lock";
 // In-place assembly editor. All edits go through the existing bench model;
 // camera transforms never change physical part poses. Coordinates are metres.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));

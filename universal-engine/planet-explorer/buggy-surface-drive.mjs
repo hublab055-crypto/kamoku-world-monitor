@@ -1,8 +1,8 @@
 // Seam between the ship's -Z nose / metre frame and planetary east/north.
 import {geoLocal,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
 import {shipLocalToWorld,shipWorldToLocal} from "./shipboard.mjs?v=0.8n-crew-walking";
-import {footprint,drivePose,stepDrive} from "./buggy-drive.mjs?v=20261220-living-egress";
-import {EXIT_RAMP,SHIP_STERN,SHIP_NOSE} from "./ship-hangar-layout.mjs?v=20261220-living-egress";
+import {footprint,drivePose,stepDrive} from "./buggy-drive.mjs?v=20261221-center-lock";
+import {EXIT_RAMP,SHIP_STERN,SHIP_NOSE} from "./ship-hangar-layout.mjs?v=20261221-center-lock";
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export const SURFACE_HANDOFF_Z=EXIT_RAMP.end+2;
 export function shipFrame(controller,site){

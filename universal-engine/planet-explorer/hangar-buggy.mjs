@@ -1,23 +1,24 @@
+import {INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261221-center-lock";
 import {pedalInput,speedLabel,equipmentExtended} from "./vehicle-drive-controls.mjs";
-import {EngineService,ENGINE_STAND,engineServiceBenchVisuals} from "./engine-service.mjs";
-import {installEngineServiceUI} from "./engine-service-ui.mjs";
-import {autoEntryReady,entryReady,beginParking,advanceParking} from "./hangar-parking.mjs?v=20261220-living-egress";
-import {installCarouselUI} from "./hangar-carousel-ui.mjs?v=20261220-fleet-service";
-import {HangarCarousel,CAROUSEL,carouselClear,inCarousel} from "./hangar-carousel.mjs?v=20261220-deck-ops";
-import {hangarShutterPlacement} from "./ship-hangar-layout.mjs?v=20261220-living-egress";
-import {installUCMarket} from "./uc-market-ui.mjs?v=20261220-central-six";
-import {restoreSurfacePose,parkedSurfacePose,surfacePoseSnapshot,surfaceHeight,stepSurfaceDrive,shipFrame,shipToSurfacePose,surfaceToShipPose,canExitRamp,approachingRamp,surfaceHullBlocked} from "./buggy-surface-drive.mjs?v=20261220-living-egress";
-import {restoredFasteners,restoredFastenerTypes,FASTENER_TYPES,rackPose,partsRackVisuals,removalPose,boltRemovalPose,fastenerMeshes,pickMaintenanceTarget,craneDragPoint,snapCraneTarget} from "./buggy-maintenance-gestures.mjs?v=20261219-screw-rack";
-import {installFactoryUI} from "./factory-ui.mjs?v=20261220-factory";
-import {HangarHandling,installHandling,craneHeadPosition} from "./hangar-handling.mjs?v=20261220-targets";
-import {VehicleFleet,collides,vehicleVisual,ensureMiningVehicle,ensureMotorcycle} from "./vehicle-fleet.mjs?v=20261221-excavation";
-import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=20261221-excavation";
-import {FloorFabrication,engineVisual,frameVisual} from "./floor-fabrication.mjs?v=20261219-engine-service";
-import {installFloorFabrication} from "./floor-fabrication-ui.mjs?v=20261219-engine-service";
-import {platePreview,exchangeBuggyPlate,DRIVE_PART_SLOTS,drivePartPreview,exchangeBuggyDrivePart} from "./buggy-workpiece.mjs?v=20261219-ramp-service";
+import {EngineService,ENGINE_STAND,engineServiceBenchVisuals} from "./engine-service.mjs?v=20261221-center-lock";
+import {installEngineServiceUI} from "./engine-service-ui.mjs?v=20261221-center-lock";
+import {autoEntryReady,entryReady,beginParking,advanceParking} from "./hangar-parking.mjs?v=20261221-center-lock";
+import {installCarouselUI} from "./hangar-carousel-ui.mjs?v=20261221-center-lock";
+import {HangarCarousel,CAROUSEL,carouselClear,inCarousel} from "./hangar-carousel.mjs?v=20261221-center-lock";
+import {hangarShutterPlacement} from "./ship-hangar-layout.mjs?v=20261221-center-lock";
+import {installUCMarket} from "./uc-market-ui.mjs?v=20261221-center-lock";
+import {restoreSurfacePose,parkedSurfacePose,surfacePoseSnapshot,surfaceHeight,stepSurfaceDrive,shipFrame,shipToSurfacePose,surfaceToShipPose,canExitRamp,approachingRamp,surfaceHullBlocked} from "./buggy-surface-drive.mjs?v=20261221-center-lock";
+import {restoredFasteners,restoredFastenerTypes,FASTENER_TYPES,rackPose,partsRackVisuals,removalPose,boltRemovalPose,fastenerMeshes,pickMaintenanceTarget,craneDragPoint,snapCraneTarget} from "./buggy-maintenance-gestures.mjs?v=20261221-center-lock";
+import {installFactoryUI} from "./factory-ui.mjs?v=20261221-center-lock";
+import {HangarHandling,installHandling,craneHeadPosition} from "./hangar-handling.mjs?v=20261221-center-lock";
+import {VehicleFleet,collides,vehicleVisual,ensureMiningVehicle,ensureMotorcycle} from "./vehicle-fleet.mjs?v=20261221-center-lock";
+import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=20261221-center-lock";
+import {FloorFabrication,engineVisual,frameVisual} from "./floor-fabrication.mjs?v=20261221-center-lock";
+import {installFloorFabrication} from "./floor-fabrication-ui.mjs?v=20261221-center-lock";
+import {platePreview,exchangeBuggyPlate,DRIVE_PART_SLOTS,drivePartPreview,exchangeBuggyDrivePart} from "./buggy-workpiece.mjs?v=20261221-center-lock";
 import {restoreBuggySpec,validateBuggySpec,changedSlots,driveSpec,SPEC_LIMITS,SPEED_UPGRADE_PRESET} from "./buggy-spec.mjs?v=20261220-free-bike";
-import {drivePose,stepDrive,drivingSurface,footprint,vehiclePoint,DRIVE} from "./buggy-drive.mjs?v=20261220-living-egress";
-import {SERVICE_BAY,PARKING,SHIP_STERN,BUGGY_TURNTABLE,HATCH_SWITCH,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261220-living-egress";
+import {drivePose,stepDrive,drivingSurface,footprint,vehiclePoint,DRIVE} from "./buggy-drive.mjs?v=20261221-center-lock";
+import {SERVICE_BAY,PARKING,SHIP_STERN,BUGGY_TURNTABLE,HATCH_SWITCH,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261221-center-lock";
 const part=(id,name,shape,x,y,z,w,h,d,boltCount,color,axis="y")=>({id,name,shape,x,y,z,w,h,d,boltCount,color,axis});
 const steel=[.46,.52,.56],black=[.09,.12,.14],orange=[.87,.46,.13];
 export const BUGGY_PARTS=Object.freeze([
@@ -525,6 +526,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  get maintenanceSelection(){if(engineUI.visible)return engineUI.selected;return serviceOpen&&serviceNear()&&serviceInView&&model.position==="service"?partSelect.value:null;},
  update(dt=0){
  const v=getVoyage(),i=v?.interior;placeStarterVehicles(dt);refreshWallHatch(craneProject);marketUI.update();carouselUI.update();
+ if(i)i.airlockGateOccupied=()=>{const p=model.drive??model.fleet.drive;if(!p)return false;const zs=footprint(p).map(q=>q[1]);return Math.min(...zs)<INNER_HATCH_Z+.25&&Math.max(...zs)>INNER_HATCH_Z-.25;};
  if(i)i.vehicleBlocked=(x,z)=>{
   const obstacles=[...model.fleet.obstacles(null),...(!model.surfacePose?[{...model.parkedLocation,spec:driveSpec(model.spec)}]:[])];
   return collides({x,z,yaw:0,spec:{halfWidth:.27,halfLength:.27}},obstacles);

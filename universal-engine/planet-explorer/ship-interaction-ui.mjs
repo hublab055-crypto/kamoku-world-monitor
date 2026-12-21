@@ -1,4 +1,4 @@
-import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261220-living-egress";
+import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261221-center-lock";
 /** Adds ship-specific navigation and proximity controls to the existing voyage HUD. */
 export function installShipInteractionUI({get,getRoutes,onSit,onStand,onHatch,onExit,onTransfer,onChooseRoute,notify}){
  const parent=document.getElementById("space-flight");

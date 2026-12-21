@@ -1,13 +1,13 @@
 import {CARRIER_ID,carrierDockingLabel,requestCarrierDocking,toggleCarrierAssist,cancelCarrierDocking,departCarrier} from "./carrier-docking.mjs?v=20261219-carrier-port";
 import {pickShipContact} from "./ship-view-gestures.mjs?v=20261109-cabin-tap";
 import {installShipService} from "./ship-service-ui.mjs?v=20261108-ciws-captain";
-import {installTurretEditor} from "./ship-turret-editor.mjs?v=20261108-vtol";
-import {normalizeTurrets} from "./ship-turrets.mjs?v=20261218-roof-turrets";
-import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261221-crew-duty";
-import {xrCockpitControlHit} from "./ship-control-hit.mjs?v=20261109-pilot-access";
-import {xrHologramControlHit} from "./ship-hologram-vr.mjs?v=20261118-clear-view";
-import {installCockpitDashboard} from "./ship-cockpit-dashboard-ui.mjs?v=20261107";
-import {installSpaceIndustryUI} from "./space-resource-industry-ui.mjs?v=20261116";
+import {installTurretEditor} from "./ship-turret-editor.mjs?v=20261221-center-lock";
+import {normalizeTurrets} from "./ship-turrets.mjs?v=20261221-center-lock";
+import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261221-center-lock";
+import {xrCockpitControlHit} from "./ship-control-hit.mjs?v=20261221-center-lock";
+import {xrHologramControlHit} from "./ship-hologram-vr.mjs?v=20261221-center-lock";
+import {installCockpitDashboard} from "./ship-cockpit-dashboard-ui.mjs?v=20261221-center-lock";
+import {installSpaceIndustryUI} from "./space-resource-industry-ui.mjs?v=20261221-center-lock";
 
 /** Screen-space markers share the real WebGL ship projection. XR uses the
  * same projected contacts for gaze dwell, but no DOM markers in the headset.

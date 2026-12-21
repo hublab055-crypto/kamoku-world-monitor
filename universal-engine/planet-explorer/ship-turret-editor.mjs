@@ -1,4 +1,4 @@
-import {normalizeTurrets} from "./ship-turrets.mjs?v=20261108-vtol";
+import {normalizeTurrets} from "./ship-turrets.mjs?v=20261221-center-lock";
 /** Touch-friendly hardpoint editing; preferences also travel in journey saves. */
 export function installTurretEditor({root,panel,getCombat,getVoyage,notify=()=>{}}){
  const button=document.createElement("button");button.type="button";button.textContent="🔧 砲塔";

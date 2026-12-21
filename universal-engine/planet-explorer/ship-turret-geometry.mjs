@@ -1,7 +1,7 @@
 /** Original low-poly fictional turret visual meshes. Forward = -Z.
  * Base is hull-fixed, housing follows yaw, emitter follows yaw and pitch.
  */
-import {TURRET_BASE_RADIUS_Y} from "./ship-turrets.mjs?v=20261218-roof-turrets";
+import {TURRET_BASE_RADIUS_Y} from "./ship-turrets.mjs?v=20261221-center-lock";
 const mesh=()=>({positions:[],normals:[],colors:[],indices:[]});
 const sub=(a,b)=>a.map((v,i)=>v-b[i]);
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];

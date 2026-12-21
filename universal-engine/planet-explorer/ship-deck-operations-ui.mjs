@@ -1,4 +1,4 @@
-import {MODULES,stationNear,INNER_HATCH_Z,roofAirlockNear,roofEquipmentNear} from "./ship-deck-operations.mjs";
+import {MODULES,stationNear,INNER_HATCH_Z,roofAirlockNear,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261221-center-lock";
 export function installDeckOperationsUI({getVoyage,getCombat,notify,onAirlock,onRoofAirlock,onOuter,onFire}){
  const host=document.querySelector(".canvas-wrap");if(!host)return {update(){}};
  const root=document.createElement("details");root.id="ship-deck-ops";root.hidden=true;
@@ -36,17 +36,20 @@ export function installDeckOperationsUI({getVoyage,getCombat,notify,onAirlock,on
    const action=roof?onRoofAirlock:onAirlock,which=roof?"roof":"hangar",lock=roof?v.roofAirlock:v.airlock,outer=roof?v.roofHatchOpen:v.hatchOpen;
    if(!lock)return;
    const out=v.airlockWalkAllowed?.(which,true),back=v.airlockWalkAllowed?.(which,false),chamber=roof?v.roofChamber?.():v.inChamber?.();
-   const next=[place,lock.inner,outer,i.suitOn,lock.cycle,lock.pressure<=.01,lock.pressure>=.99,out,back,chamber,!!v.airlockWalk].join("/");
+   const next=[place,lock.inner,outer,i.suitOn,lock.cycle,lock.pressure<=.01,lock.pressure>=.99,out,back,chamber,v.canRequestAirlockExit?.(which),!!v.airlockWalk,!!v.airlockSequence,v.hatchLocked,v.airlockMessage].join("/");
    if(!force&&key===next){if(status)status.textContent="気圧 "+Math.round(lock.pressure*100)+"% "+(lock.cycle!==null?"調整中":"");return;}
    key=next;content.replaceChildren();status=line("気圧 "+Math.round(lock.pressure*100)+"%");
    line("内 "+(lock.inner?"開":"閉")+" / 外 "+(outer?"開":"閉")+" / 宇宙服 "+(i.suitOn?"装着":"なし"));
-   if(v.airlockWalk){button("自動歩行を中止",()=>action("cancel-walk"));return;}
+   if(v.airlockMessage)line(v.airlockMessage);
+   if(v.airlockWalk||v.airlockSequence){button("自動歩行を中止",()=>action("cancel-walk"));return;}
    if(out)button(roof?"上部甲板へ":"船外へ",()=>action("walk-out")).style.background="#197453";
+   else if(v.canRequestAirlockExit?.(which)&&!outer)button(roof?"上部甲板へ（安全手順）":"船外へ（安全手順）",()=>action("auto-exit")).style.background="#197453";
    else if(back)button("減圧室へ戻る",()=>action("walk-in")).style.background="#197453";
    if(!out&&!back)line(chamber?(outer?"外ハッチに向かって歩いてください":lock.inner?"内ハッチを閉めてください":lock.pressure>.01&&(!v.canOpenHatch?.()||roof)?"宇宙服を装着して減圧してください":"外ハッチを開けてください"):"減圧室へ移動してください");
    button(i.suitOn?"宇宙服を外す":"宇宙服を着る",()=>action("suit"));
    button(lock.inner?"内ハッチ閉":"内ハッチ開",()=>action("inner"));
-   button(outer?"外ハッチ閉":"外ハッチ開",roof?()=>action("outer"):onOuter);
+   if(!roof&&v.hatchLocked)button("ハッチロック解除",()=>action("unlock"));
+   button(outer?"外ハッチ閉":"外ハッチ開",roof?()=>action("outer"):onOuter,!roof&&v.hatchLocked);
    button("減圧",()=>action("depress"),lock.cycle!==null||!chamber||lock.inner||outer);
    button("再与圧",()=>action("press"),lock.cycle!==null||!chamber||lock.inner||outer);return;
   }

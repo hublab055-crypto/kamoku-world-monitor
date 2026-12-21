@@ -1,5 +1,5 @@
 import {partQuat,quatMul,axisQuat,withOrientation,faceFrame3d} from "./assembly-pose.mjs";
-import {stockGrid} from "./manual-machining.mjs?v=20261205-fasteners";
+import {stockGrid} from "./manual-machining.mjs?v=20261221-center-lock";
 import {decodeStock} from "./workshop-parts.mjs?v=20261205-fasteners";
 import {packCadMesh} from "./cad-mesh-geometry.mjs";
 const round=v=>Math.round(v*1000)/1000;

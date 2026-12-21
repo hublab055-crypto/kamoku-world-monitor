@@ -1,29 +1,29 @@
-import {ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,BARRIER_MOUNT,INNER_HATCH_Z} from "./ship-deck-operations.mjs";
+import {ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,BARRIER_MOUNT,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261221-center-lock";
 import {buggyChaseCamera,cameraInRenderPatch} from "./buggy-camera.mjs?v=20261220-free-bike";
 import {PORT_BERTHS,PORT_FLOOR,officerFor} from "./carrier-port.mjs?v=20261219-carrier-port";
-import {CAROUSEL,CAROUSEL_SLOTS} from "./hangar-carousel.mjs?v=20261220-deck-ops";
+import {CAROUSEL,CAROUSEL_SLOTS} from "./hangar-carousel.mjs?v=20261221-center-lock";
 import {fastenerGeometry,FASTENER_SHAPES} from "./buggy-fastener-geometry.mjs";
-import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261220-living-egress";
-import {normalizeTurrets,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261218-roof-turrets";
-import {shipTurretGeometry,TURRET_TRUNNION_Y} from "./ship-turret-geometry.mjs?v=20261218-roof-turrets";
-import {UPPER_Y,deckHeight,lowerDeck,BUGGY_TURNTABLE,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT} from "./ship-hangar-layout.mjs?v=20261220-living-egress";
+import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261221-center-lock";
+import {normalizeTurrets,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261221-center-lock";
+import {shipTurretGeometry,TURRET_TRUNNION_Y} from "./ship-turret-geometry.mjs?v=20261221-center-lock";
+import {UPPER_Y,deckHeight,lowerDeck,BUGGY_TURNTABLE,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT} from "./ship-hangar-layout.mjs?v=20261221-center-lock";
 import {partQuat,quaternionMatrix} from "./assembly-pose.mjs";
-import {WORKPIECE_SHELF,shelfSlot,chainTravel,GRIPPER} from "./workshop-cell.mjs";
-import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261208-nc-v2";
-import {HOTPLATE,hotplateButton,HOTPLATE_TARGET} from "./wax-hotplate.mjs";
-import {GAUGES,rackPoint} from "./machining-metrology.mjs?v=20261206-shared-atc";
-import {zoomWorkpiecePose} from "./workshop-local-controls.mjs?v=20261208-nc-v2";
-import {machinePoseFor,stockPoint,spindleState,chipParticles} from "./manual-machining-visual.mjs?v=20261209-fourjaw-runout";
-import {MACHINES,handwheelPoints,nearMachine,isTurning,isLive,spindleHandwheelPoints,machineDialAngle,FIVE_AXIS_HOLDERS} from "./manual-machining.mjs?v=20261215-hangar";
+import {WORKPIECE_SHELF,shelfSlot,chainTravel,GRIPPER} from "./workshop-cell.mjs?v=20261221-center-lock";
+import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261221-center-lock";
+import {HOTPLATE,hotplateButton,HOTPLATE_TARGET} from "./wax-hotplate.mjs?v=20261221-center-lock";
+import {GAUGES,rackPoint} from "./machining-metrology.mjs?v=20261221-center-lock";
+import {zoomWorkpiecePose} from "./workshop-local-controls.mjs?v=20261221-center-lock";
+import {machinePoseFor,stockPoint,spindleState,chipParticles} from "./manual-machining-visual.mjs?v=20261221-center-lock";
+import {MACHINES,handwheelPoints,nearMachine,isTurning,isLive,spindleHandwheelPoints,machineDialAngle,FIVE_AXIS_HOLDERS} from "./manual-machining.mjs?v=20261221-center-lock";
 import {ownerMechanismPoseOverrides} from "./cad-world-motion.mjs?v=20261124";
 import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
-import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261215-machined-pivots";
-import {screwDepth} from "./workshop-joints.mjs?v=20261205-fasteners";
-import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261221-crew-duty";
+import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261221-center-lock";
+import {screwDepth} from "./workshop-joints.mjs?v=20261221-center-lock";
+import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261221-center-lock";
 import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261221-crew-duty";
 import {normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261220-security";
-import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261220-living-egress";
+import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261221-center-lock";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs";
 import {geoNormal,geoOffset,geoLocal,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
 import {buildRiverWaterPatch} from "./landscape-relief.mjs";
@@ -78,16 +78,16 @@ import {trackGeometry,trackFenceGeometry,trackCrossingGeometry,wheelSpokesGeomet
 import {guardGeometry,guardPostGeometry} from "./guard-geometry.mjs?v=0.9e-guard";
 import {carrierGeometry,carrierGateGeometry,carrierOfficerGeometry} from "./carrier-geometry.mjs?v=20261219-carrier-port";
 import {CARRIER_ID,CARRIER_GATE,dockingPosition,dockingPoint} from "./carrier-docking.mjs?v=20261219-carrier-port";
-import {spacecraftGroundGeometry,spacecraftCockpitCrewWindowGeometry} from "./spacecraft-ground-geometry.mjs?v=20261220-living-egress";
-import {COCKPIT_SWITCHES,COCKPIT_LEVER} from "./ship-control-hit.mjs?v=20261109-pilot-access";
-import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT_X,XR_HOLO_READOUT_Y,xrHologramReadouts} from "./ship-hologram-vr.mjs?v=20261118-clear-view";
-import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20261128-vr-flight-controls";
+import {spacecraftGroundGeometry,spacecraftCockpitCrewWindowGeometry} from "./spacecraft-ground-geometry.mjs?v=20261221-center-lock";
+import {COCKPIT_SWITCHES,COCKPIT_LEVER} from "./ship-control-hit.mjs?v=20261221-center-lock";
+import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT_X,XR_HOLO_READOUT_Y,xrHologramReadouts} from "./ship-hologram-vr.mjs?v=20261221-center-lock";
+import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20261221-center-lock";
 import {windshieldTelemetry,windshieldBodyId,compassLabel,pitchLadderOffset} from "./ship-windshield-hud.mjs?v=20261116-pitch-ladder";
 import {starshipDescentHeight} from "./surface-starship-landing.mjs?v=2";
-import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261220-living-egress";
-import {shipCameraPose} from "./ship-view-controls.mjs?v=20261220-living-egress";
-import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261219-carrier-dock";
-import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261221-crew-duty";
+import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261221-center-lock";
+import {shipCameraPose} from "./ship-view-controls.mjs?v=20261221-center-lock";
+import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261221-center-lock";
+import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261221-center-lock";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {CAPTURE_DURATION_SECONDS,capturePose,captureStars,captureStarGeometry} from "./custody-effects.mjs?v=0.9i-capture";
 import {GUARD_POSTS} from "./law-system.mjs?v=0.9e-guard";
@@ -2439,7 +2439,7 @@ export class ExplorerRenderer{
      }}));
    }
    const interaction=person.greetings.pair;
-   const crewCamera=!person.buggyMounted&&!xr&&!chase&&!remote&&!person.seated&&Boolean(this.shipCrewView||interaction);
+   const crewCamera=!person.buggyMounted&&!xr&&!chase&&!remote&&!person.seated&&!["ramp","roof","roof-ramp"].includes(person.deck)&&person.z<INNER_HATCH_Z-.28&&!(person.deck==="upper"&&person.z>=ROOF_INNER_Z-1)&&Boolean(this.shipCrewView||interaction);
    if(!crewCamera)this.shipCrewCamera=null;
    if(crewCamera){
     const yaw=person.greetings.playerYaw??(Math.PI-person.yaw);
@@ -2454,7 +2454,7 @@ export class ExplorerRenderer{
      focus.z-Math.sin(yaw)*side+Math.cos(yaw)*behind
     ]);
     camera.eye=candidates.find(([x,,z])=>person.canOccupy(x,z,{ignoreCrew:true})&&
-     [-4.8,4.5].every(wall=>(focus.z-wall)*(z-wall)>=0||Math.abs(x)<1.1))||
+     [-4.8,7.6].every(wall=>(focus.z-wall)*(z-wall)>=0||Math.abs(x)<1.1))||
      [Math.max(-3.4,Math.min(3.4,focus.x+1.95)),2.05+deckHeight(person.deck,person.z,person.hatchPassable,person.rampEndY),Math.max(-12.6,Math.min(12.5,focus.z+.65))];
     camera.target=[focus.x,.97+deckHeight(person.deck,person.z,person.hatchPassable,person.rampEndY),focus.z];
     camera.fovDeg=76;

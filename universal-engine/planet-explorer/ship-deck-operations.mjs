@@ -3,7 +3,7 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)), finite=(n,d)=>Number.isFinite(n)
 const ok=message=>({ok:true,message}), no=message=>({ok:false,message});
 export const INNER_HATCH_Z=18.9;
 // Upper deck is arranged in bow-to-stern order, with a separate rooftop airlock.
-export const UPPER_BULKHEADS=Object.freeze([-4.8,4.5,13.45]);
+export const UPPER_BULKHEADS=Object.freeze([-4.8,7.6,13.45]);
 export const ROOF_INNER_Z=16.5,ROOF_OUTER_Z=19.35;
 export const ROOF_DECK_Y=6.5; // interior-local y; exterior frame is 2m higher
 export const ROOF_RAMP=Object.freeze({x:0,halfWidth:1.12,start:ROOF_OUTER_Z,end:23.75});

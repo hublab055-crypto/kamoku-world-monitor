@@ -21,7 +21,7 @@ for(const kind of ["sample","motorcycle","excavator","buggy"])test("full hangar 
  for(let n=0;n<500&&owner.drive;n++)result=advanceParking(job,model,voyage,.05,()=>-2,()=>saved=model.snapshot());
  assert.equal(result,"駐機完了");assert.equal(owner.drive,null);
  const copy=new HangarBuggy(saved),q=item?copy.fleet.bayPose(copy.fleet.get(item.id).bay):copy.parkedLocation;
- assert.ok(Math.abs(q.x)<1e-6&&q.z>16&&Math.cos(q.yaw)<-.9999);
+ assert.ok(Math.abs(q.x)<1e-6&&Math.abs(q.z-CAROUSEL.z-CAROUSEL.orbit)<1e-6&&Math.cos(q.yaw)<-.9999);
  assert.equal(copy.fleet.vehicles.length,5);
 });
 test("interlocks and storage failure leave control with driver",()=>{
@@ -49,9 +49,9 @@ test("automatic admission closes outer hatch before opening inner hatch for ever
   assert.equal(result,"駐機完了",kind);assert.equal(closed,true);
  }
 });
-test("fixed carousel hub retains local hatch controls independently of stairs",()=>{
+test("fixed carousel hub receives stairs and retains local hatch controls",()=>{
  const interior={x:CAROUSEL.x,z:CAROUSEL.z,deck:"lower"};
- assert.ok(atHub(interior));
+ assert.ok(atHub(interior));assert.ok(atHub({x:DECK_RAMP.x,z:DECK_RAMP.end}));assert.equal(DECK_RAMP.x,CAROUSEL.x);
  const v=new ShipJourney({originId:"terra",status:"landed",hatchOpen:false,interior});
  assert.ok(!v.toggleHatch().ok);assert.ok(!v.toggleHatch({consoleControl:true}).ok);
  assert.ok(v.airlockAction("inner").ok===false); // console isn't the chamber
@@ -66,3 +66,25 @@ test("legacy ramp save resumes halfway down the new slope",()=>{
  assert.equal(i.deck,"ramp");assert.equal(i.x,DECK_RAMP.x);assert.ok(Math.abs(i.floorY-1.6)<1e-6);
 });
 
+
+test("centre staircase, its landing and full rotation sweep remain separate from workshop equipment",async()=>{
+ const {MACHINES}=await import("../manual-machining.mjs"),{MODELING_BENCH,ASSEMBLY_BENCH}=await import("../ship-modeling-bench.mjs");
+ const {HOTPLATE}=await import("../wax-hotplate.mjs"),{FLOOR,FloorFabrication}=await import("../floor-fabrication.mjs");
+ const {LIFT}=await import("../hangar-handling.mjs"),{WORKPIECE_SHELF}=await import("../ship-workshop-layout.mjs");
+ const {SERVICE_BAY,MACHINING_BAY,ENGINE_SERVICE_BENCH,BUGGY_PARTS_RACK}=await import("../ship-hangar-layout.mjs");
+ assert.ok(CAROUSEL.z>5&&CAROUSEL.z<8);
+ assert.ok(atHub({x:DECK_RAMP.x,z:DECK_RAMP.start}));
+ assert.ok(atHub({x:DECK_RAMP.x,z:DECK_RAMP.end}));
+ for(const f of [SERVICE_BAY,MACHINING_BAY,ENGINE_SERVICE_BENCH,BUGGY_PARTS_RACK,FLOOR,LIFT,...Object.values(MACHINES),MODELING_BENCH,ASSEMBLY_BENCH,HOTPLATE,WORKPIECE_SHELF]){
+  const distance=Math.hypot(Math.max(0,Math.abs(f.x-CAROUSEL.x)-(f.width??f.w)/2),Math.max(0,Math.abs(f.z-CAROUSEL.z)-(f.depth??f.d)/2));
+  assert.ok(distance>=CAROUSEL.radius,JSON.stringify(f));
+ }
+ const old={id:"original-floor-workpiece",name:"old",shape:"cube",w:.2,h:.3,d:.2,x:-3.8,y:0,z:3.7,yaw:0};
+ const migrated=new FloorFabrication({version:1,parts:[old]});assert.equal(migrated.parts[0].id,old.id);
+ assert.ok(Math.abs(migrated.parts[0].x-FLOOR.x)<1e-6);assert.ok(Math.abs(migrated.parts[0].z-FLOOR.z)<1e-6);
+ assert.deepEqual(new FloorFabrication(migrated.snapshot()).snapshot(),migrated.snapshot());
+});
+test("previous version living stair save moves to the corresponding new slope height",()=>{
+ const i=new ShipInterior({deck:"ramp",layoutVersion:3,x:1.75,z:-1.6});
+ assert.equal(i.deck,"ramp");assert.equal(i.x,DECK_RAMP.x);assert.ok(Math.abs(i.floorY-1.6)<1e-6);
+});

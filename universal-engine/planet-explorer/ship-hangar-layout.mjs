@@ -1,17 +1,17 @@
-import {accessDeck,accessHeight,ROOF_DECK_Y,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,INNER_HATCH_Z} from "./ship-deck-operations.mjs";
-import {CAROUSEL,CAROUSEL_SLOTS,STERN_Z} from "./hangar-carousel.mjs?v=20261220-deck-ops";
+import {accessDeck,accessHeight,ROOF_DECK_Y,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261221-center-lock";
+import {CAROUSEL,CAROUSEL_SLOTS,STERN_Z} from "./hangar-carousel.mjs?v=20261221-center-lock";
 // Ship-local metres, floor of the lower deck at Y=0.
 export const UPPER_Y=3.2;
 // Exterior main hull roof, in the chase/combat ship-local frame.
 // Keep roof geometry and roof-mounted equipment on the same datum.
 export const SHIP_ROOF_Y=ROOF_DECK_Y+2;
 export const SHIP_STERN=STERN_Z,SHIP_NOSE=-13.1,SHIP_LENGTH=SHIP_STERN-SHIP_NOSE;
-export const DECK_RAMP=Object.freeze({x:1.75,halfWidth:.56,start:-3.35,descentStart:-3.35,end:.15});
+export const DECK_RAMP=Object.freeze({x:CAROUSEL.x,halfWidth:.70,start:CAROUSEL.z-1.7,descentStart:CAROUSEL.z-1.7,end:CAROUSEL.z+1.7,openingEnd:CAROUSEL.z+.55});
 export const EXIT_RAMP=Object.freeze({start:SHIP_STERN,end:SHIP_STERN+8,halfWidth:2.40});
 export const HATCH_HEIGHT=2.90;
 export const HATCH_SWITCH=Object.freeze({x:EXIT_RAMP.halfWidth+.42,y:1.35,z:SHIP_STERN-.18,reach:3.0});
-export const MACHINING_BAY=Object.freeze({x:4.15,z:-1,width:5.15,depth:5.6});
-export const SERVICE_BAY=Object.freeze({x:-3.8,z:-1.0,width:4.4,depth:5.6});
+export const MACHINING_BAY=Object.freeze({x:4.15,z:-2.65,width:5.15,depth:4.8});
+export const SERVICE_BAY=Object.freeze({x:-3.8,z:-2.75,width:4.4,depth:5.6});
 // Dedicated full-size service rack, immediately forward of the left-side service bay.
 export const BUGGY_PARTS_RACK=Object.freeze({x:-5.92,z:-5.18,width:1.35,depth:5.3,levels:Object.freeze([.075,.88,1.69])});
 export const ENGINE_SERVICE_BENCH=Object.freeze({x:-3.45,z:-6.05,width:1.62,depth:2.4,top:.88,reach:2.3});
@@ -31,7 +31,7 @@ export function deckTransition(deck,x,z,nx,nz){
  const r=DECK_RAMP,inside=Math.abs(nx-r.x)<=r.halfWidth-.27;
  if(deck==="upper"){
   if(nz>r.start&&inside&&z<=r.start)return "ramp";
-  if(nz>r.start&&nz<r.end&&Math.abs(nx-r.x)<r.halfWidth+.27)return null;
+  if(nz>r.start&&nz<r.openingEnd&&Math.abs(nx-r.x)<r.halfWidth+.27)return null;
   if(nz>SHIP_STERN-.3)return null;
  }else if(deck==="ramp"){
   if(!inside)return null;

@@ -5,21 +5,21 @@ import assert from "node:assert/strict";
 import {ShipInterior,SHIP_CREW,SHIP_STATIONS} from "./ship-interior.mjs";
 import {SpaceVoyage} from "./space-voyage.mjs";
 
-test("living-room stairs lead to the hangar, with return along the same ramp",()=>{
+test("living-room stairs lead to the fixed central hub, with return along the same ramp",()=>{
  const s=new ShipInterior(),walk=(f,d,n)=>{for(let i=0;i<n;i++)s.walk(f,d,.05);};
- assert.ok(DECK_RAMP.start>-4.8&&DECK_RAMP.end<4.5);
- walk(-1,0,32);walk(0,1,12);walk(-1,0,33);
- assert.equal(s.deck,"lower");assert.ok(s.z>DECK_RAMP.end);
- walk(1,0,34);assert.equal(s.deck,"upper");assert.ok(s.z<DECK_RAMP.start);
- walk(0,-1,12);walk(-1,0,158);assert.equal(s.deck,"upper");assert.ok(s.z>16);
+ assert.ok(DECK_RAMP.start>-4.8&&DECK_RAMP.openingEnd<7.6);
+ walk(-1,0,132);
+ assert.equal(s.deck,"lower");assert.ok(s.z>=DECK_RAMP.end);
+ walk(1,0,33);assert.equal(s.deck,"upper");assert.ok(s.z<=DECK_RAMP.start);
 });
-test("central upper deck corridor stays level through living room, reactor and security",()=>{
- const s=new ShipInterior();
- for(let i=0;i<180;i++)s.walk(-1,0,.08);
- assert.equal(s.deck,"upper");assert.ok(s.z>=19);
- assert.equal(s.floorY,3.2);
+test("level upper deck stair bypass reaches reactor and security",()=>{
+ const s=new ShipInterior(),walk=(f,d,n)=>{for(let i=0;i<n;i++)s.walk(f,d,.05);};
+ walk(-1,0,90);walk(0,1,8);walk(-1,0,99);
+ assert.equal(s.deck,"upper");assert.ok(s.z>=16);
+ walk(0,-1,8);walk(-1,0,30);
+ assert.ok(s.z>=18.8);assert.equal(s.floorY,3.2);
  assert.equal(SHIP_CREW.find(c=>c.id==="security").seated,false);
- assert.ok(SHIP_CREW.find(c=>c.id==="engineer").z>4.5);
+ assert.ok(SHIP_CREW.find(c=>c.id==="engineer").z>7.6);
  assert.equal(SHIP_CREW.find(c=>c.id==="navigator").z,SHIP_CREW.find(c=>c.id==="companion").z);
 });
 test("walls and reactor physically restrict walking",()=>{
