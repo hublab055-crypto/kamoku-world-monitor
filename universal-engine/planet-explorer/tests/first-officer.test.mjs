@@ -9,7 +9,7 @@ const ctx=(extra={})=>({day:15.1,body:"terra",faction:{id:"union",name:"外縁�
 test("inspection reflects actual consumables and damage without changing systems",()=>{
  const c=combat(),before=JSON.stringify(c),s=inspectShip(v(),c);
  assert.equal(s.fuel,18);assert.equal(s.supplies.ciws,29);
- assert.ok(s.faults.includes("機関 42%"));assert.ok(s.warnings.includes("左舷砲塔残弾少"));
+ assert.ok(s.faults.includes("機関 42%"));assert.ok(s.warnings.includes("左舷前部砲塔残弾少"));
  assert.match(shipStatusText(s),/ミサイル 0/);assert.equal(JSON.stringify(c),before);
 });
 test("missing systems are not fabricated",()=>{
@@ -62,9 +62,9 @@ test("real ShipJourney and SpaceCombat feed deputy inspection and navigator gest
  const {ShipJourney}=await import("../ship-journey.mjs");
  const {SpaceCombat}=await import("../space-combat.mjs");
  const ship=new ShipJourney({originId:"terra",status:"docked",fuel:45,hatchOpen:false}),c=new SpaceCombat(),o=new ShipFirstOfficer();
- c.parts.weapons=41;c.ciwsAmmo=17;
+ c.parts.weapons=41;c.ciwsAmmo=17;c.deckOps.damage("radar",100);c.deckOps.damage("optical",75);
  ship.interior.advanceCrew(.1,{voyage:ship,combat:c,firstOfficer:o,officerContext:ctx()});
  assert.equal(ship.interior.crew.find(m=>m.id==="navigator").duty,"navigator");
- assert.equal(o.status.fuel,45);assert.equal(o.status.supplies.ciws,17);assert.ok(o.status.faults.includes("兵装 41%"));
+ assert.equal(o.status.fuel,45);assert.equal(o.status.supplies.ciws,17);assert.ok(o.status.faults.includes("兵装 41%"));assert.ok(o.status.faults.includes("レーダー 0%"));assert.ok(o.status.faults.includes("光学照準器 25%"));
  const restored=ShipJourney.fromSnapshot(ship.snapshot());assert.equal(restored.interior.duties.navigator,true);
 });

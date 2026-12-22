@@ -12,9 +12,8 @@ export function scoopArm(p,target,ground){
  const center=-bearing*180/Math.PI;
  const slews=candidates(-36,36,9).map(d=>((center+d+540)%360)-180);
  arms(slews,candidates(0,36,6),candidates(-95,-15,8),[-80,-65,-50,-35,-20,0,20],a=>{
-  const q=bucketWorldPoint(p,a),d=Math.hypot(q.x-target.x,q.z-target.z);
-  if(d>.85||d>=score)return;
-  const g=ground(q.x,q.z),h=q.y-g;if(!Number.isFinite(g)||h<-.25||h>.78)return;
+  const q=bucketWorldPoint(p,a),g=ground(q.x,q.z),h=q.y-g,d=Math.hypot(q.x-target.x,q.z-target.z);
+  if(!Number.isFinite(g)||h<-.25||h>.78||d>.85)return;
   const s=d+Math.abs(h-.2)*.2;if(s<score){score=s;best=a;}
  });return best;
 }

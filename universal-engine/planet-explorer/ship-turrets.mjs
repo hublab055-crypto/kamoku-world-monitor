@@ -1,18 +1,15 @@
 /** Editable ship-local hardpoints (metres); -Z is the bow. */
-import {SHIP_ROOF_Y} from "./ship-hangar-layout.mjs?v=20261221-center-lock";
+import {ROOF_TURRET_MOUNTS} from "./ship-deck-operations.mjs?v=20261222-spherical-radar";
+import {SHIP_ROOF_Y} from "./ship-hangar-layout.mjs?v=20261222-spherical-radar";
 // The fixed base extends down from this datum to the roof.
 export const TURRET_BASE_RADIUS_Y=.5;
 export const TURRET_MOUNT_Y=SHIP_ROOF_Y+TURRET_BASE_RADIUS_Y;
 export const CIWS_MOUNT=Object.freeze({weapon:'ciws',x:0,y:TURRET_MOUNT_Y,z:-2,enabled:true});
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
-export const DEFAULT_TURRETS=Object.freeze([
- {id:"port",weapon:"pulse",x:-2.7,y:TURRET_MOUNT_Y,z:-3,enabled:true},
- {id:"starboard",weapon:"pulse",x:2.7,y:TURRET_MOUNT_Y,z:-3,enabled:true},
- {id:"launcher",weapon:"missile",x:0,y:TURRET_MOUNT_Y,z:5,enabled:true}
-]);
+export const DEFAULT_TURRETS=Object.freeze(ROOF_TURRET_MOUNTS.map(m=>Object.freeze({...m,y:TURRET_MOUNT_Y,enabled:true})));
 export function normalizeTurrets(data){
  return DEFAULT_TURRETS.map((base,i)=>{
-  const input=Array.isArray(data)?data[i]:null;
+  const input=Array.isArray(data)?(data.find(m=>m?.id===base.id)??(data[i]?.id==null?data[i]:null)):null;
   const coord=(key,min,max)=>Number.isFinite(input?.[key])?clamp(input[key],min,max):base[key];
   return {...base,x:coord("x",-2.8,2.8),y:TURRET_MOUNT_Y,z:coord("z",-5.2,9),
    enabled:input?.enabled!==false};

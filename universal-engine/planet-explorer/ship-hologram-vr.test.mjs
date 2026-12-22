@@ -25,7 +25,7 @@ test("Quest controls do not intrude into the forward eye line",()=>{
  }
  assert.ok(XR_HOLO_READOUT_Y<1.25);
  for(const button of XR_HOLO_BUTTONS){
-  const panel=XR_HOLO_PANELS.find(p=>p.side===(button.x<0?"left":"right"));
+  const panel=XR_HOLO_PANELS.find(p=>p.side===(button.x===0?"center":button.x<0?"left":"right"));
   assert.ok(button.y<=panel.y+panel.height/2 && button.y-.13>=panel.y-panel.height/2-.02,
    button.id+" spills outside side panel");
  }

@@ -1,4 +1,5 @@
-import {SHIP_WEAPONS} from "./space-combat.mjs?v=20261221-center-lock";
+import {RADAR_RANGES,normalizeRadarRange} from "./ship-radar.mjs?v=20261222-spherical-radar";
+import {SHIP_WEAPONS} from "./space-combat.mjs?v=20261222-spherical-radar";
 
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const near=(n,target,radius)=>Math.abs(n-target)<=radius;
@@ -82,10 +83,13 @@ export function installShipCockpitHologram({
  '<button type="button" class="ship-holo-main" data-action="primary">🚀 離陸</button><button type="button" data-action="autopilot" aria-pressed="false">🧭 自動操縦 OFF</button>'+
  '<small class="ship-holo-status" data-flight-note></small></div></section>'+
  '<section class="ship-holo-panel" data-side="right"><button type="button" class="ship-holo-toggle" aria-expanded="true">SYS / 兵装 ▶</button><div class="ship-holo-body">'+
+ '<button type="button" data-action="radar" aria-pressed="true">📡 球形レーダー ON</button>'+
+ '<label>探知範囲<select data-radar-range aria-label="レーダー表示範囲">'+RADAR_RANGES.map(n=>'<option value="'+n+'">'+(n/1000)+' km</option>').join("")+'</select></label>'+
+ '<small class="ship-holo-status" data-sensors></small>'+
  '<label>兵装<select data-weapon aria-label="兵装切り替え"></select></label>'+
  '<button type="button" data-action="lock" aria-pressed="false">🎯 自動ロック OFF</button><button type="button" data-action="autoFire" aria-pressed="false">🔴 自動火器 OFF</button>'+
  '<div class="ship-holo-pair"><button type="button" data-action="ciws" aria-pressed="false">CIWS</button><button type="button" data-action="refuel">⛽ 補給</button></div>'+
- '<label>修理箇所<select data-part><option value="engine">推進機</option><option value="hull">船体</option><option value="weapons">兵装</option><option value="shield">バリア</option></select></label>'+
+ '<label>修理箇所<select data-part><option value="engine">推進機</option><option value="hull">船体</option><option value="weapons">兵装</option><option value="shield">バリア</option><option value="radar">レーダー</option><option value="optical">光学照準器</option></select></label>'+
  '<button type="button" data-action="repair">🔧 修理キットを使用</button>'+
  '<small class="ship-holo-status" data-supplies></small></div></section>';
  viewport.append(wrap);
@@ -141,17 +145,19 @@ export function installShipCockpitHologram({
   input.addEventListener("keydown",event=>event.stopPropagation());
  }
  weapon.addEventListener("change",()=>{if(seated())switchWeapon?.(weapon.value);});
+ const range=pick("[data-radar-range]");range.addEventListener("change",()=>{const v=seated();if(v)v.radarRange=normalizeRadarRange(range.value);});
  function action(id){
   const v=seated();if(!v)return;
   const m=combat();let result=null;
   if(id==="primary"){
    result=["docked","landed","preflight"].includes(v.status)?onLaunch?.():
     v.status==="origin-orbit"?onTransfer?.():onLand?.();
-  }else if(id==="hatch")result=onHatch?.();
+  }else if(id==="radar"){v.radarHologram=v.radarHologram===false;result={ok:true,message:"球形レーダー "+(v.radarHologram?"ON":"OFF")};}
+  else if(id==="hatch")result=onHatch?.();
   else if(id==="gear"){v.cycleGear?.();result={ok:true,message:"着陸脚："+v.gearMode.toUpperCase()};}
   else if(id==="autopilot"){v.setAutopilot(!v.autopilot);result={ok:true,message:"自動操縦："+(v.autopilot?"ON":"OFF")};}
   else if(m){
-   if(id==="lock")m.fireControl=!m.fireControl;
+   if(id==="lock"){if(!m.lockSensorsReady(v))result={ok:false,message:m.sensorFault(v)+"：自動ロック停止"};else{m.fireControl=!m.fireControl;v.autoLockOn=m.fireControl;}}
    else if(id==="autoFire"){m.autoFire=!m.autoFire;v.autoFire=m.autoFire;}
    else if(id==="ciws")m.ciwsEnabled=!m.ciwsEnabled;
    else if(id==="refuel")result=m.refuel(v,v.fuel===0&&m.supplies.fuel===0);
@@ -178,7 +184,11 @@ export function installShipCockpitHologram({
   txt("[data-action=gear]","🛬 脚 "+t.gear);
   txt("[data-action=hatch]",v.hatchOpen?"🔒 ハッチを閉じる":"🚪 ハッチを開く");
   txt("[data-action=autopilot]","🧭 自動操縦 "+(v.autopilot?"ON":"OFF"));press("autopilot",v.autopilot);
-  txt("[data-action=lock]","🎯 自動ロック "+(m?.fireControl?"ON":"OFF"));press("lock",m?.fireControl);
+  const readySensors=m?.lockSensorsReady(v);
+  txt("[data-action=radar]","📡 球形レーダー "+(v.radarHologram!==false?"ON":"OFF"));press("radar",v.radarHologram!==false);
+  range.value=String(normalizeRadarRange(v.radarRange));
+  txt("[data-sensors]",m?"レーダー "+Math.round(m.deckOps.modules.radar.integrity)+"% / 光学 "+Math.round(m.deckOps.modules.optical.integrity)+"%"+(readySensors?"":" ／ LOCK停止"):"機体システム接続待ち");
+  txt("[data-action=lock]","🎯 自動ロック "+(readySensors?(m?.fireControl?"ON":"OFF"):"使用不可"));press("lock",readySensors&&m?.fireControl);
   txt("[data-action=autoFire]","🔴 自動火器 "+(m?.autoFire?"ON":"OFF"));press("autoFire",m?.autoFire);
   txt("[data-action=ciws]","CIWS "+(m?.ciwsEnabled?"ON":"OFF"));press("ciws",m?.ciwsEnabled);
   txt("[data-supplies]",m?"燃料パック "+m.supplies.fuel+" / 修理キット "+m.supplies.kits:"機体システム接続待ち");
@@ -190,6 +200,7 @@ export function installShipCockpitHologram({
   if(m&&document.activeElement!==weapon)weapon.value=m.weapon;
   weapon.disabled=!m;
   for(const id of ["lock","autoFire","ciws","refuel","repair"])pick('[data-action="'+id+'"]').disabled=!m;
+  pick("[data-action=lock]").disabled=!readySensors;
   const ready=["docked","landed","preflight"].includes(v.status);
   const enter=v.readyToLand===true;
   const primary=pick("[data-action=primary]");

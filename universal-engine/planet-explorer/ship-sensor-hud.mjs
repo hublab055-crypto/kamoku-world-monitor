@@ -1,5 +1,5 @@
-import {shipCameraPose} from "./ship-view-controls.mjs?v=20261107-wide-fov";
-import {shipSensorContacts,projectShipHudTarget} from "./ship-space-visuals.mjs?v=20261112-warp";
+import {shipCameraPose} from "./ship-view-controls.mjs?v=20261222-spherical-radar";
+import {shipSensorContacts,projectShipHudTarget} from "./ship-space-visuals.mjs?v=20261222-spherical-radar";
 
 /** Transparent in-scene contact typography, never a boxed viewport/window.
  * Reads exactly the same world positions and ranges as WebGL ship meshes.
@@ -25,8 +25,8 @@ export function installShipSensorHUD(root,{getRenderer=()=>null}={}){
    .filter(rect=>rect.width>0&&rect.height>0)
    .map(rect=>({x:rect.left-box.left,y:rect.top-box.top,width:rect.width,height:rect.height}));
   for(const contact of contacts){
-   const locked=Boolean(combat?.locked?.includes(contact.id));
-   if(contact.id!=="planet"&&contact.type!=="star"&&!scanned.has(contact.id)&&!locked)continue;
+   const locked=Boolean(combat?.lockSensorsReady(v)&&combat?.locked?.includes(contact.id));
+   if(contact.id!=="planet"&&contact.type!=="star"&&(!combat?.sensorReady("radar",v)||!scanned.has(contact.id))&&!locked)continue;
    present.add(contact.id);
    let node=nodes.get(contact.id);
    if(!node){
