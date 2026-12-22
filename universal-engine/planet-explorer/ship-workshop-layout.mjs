@@ -1,5 +1,5 @@
 // Ship-local X is starboard/right, +Z aft. Dimensions in metres.
-export const SHIP_WIDTH=14,SHIP_HALF_WIDTH=SHIP_WIDTH/2,SHIP_WALK_LIMIT=SHIP_HALF_WIDTH-.52;
+export const SHIP_WIDTH=21,SHIP_HALF_WIDTH=SHIP_WIDTH/2,SHIP_WALK_LIMIT=SHIP_HALF_WIDTH-.52;
 export const ASSEMBLY_LOCATION=Object.freeze({x:5.45,z:-2.95});
 export const WORKPIECE_SHELF=Object.freeze({x:5.45,z:-.9,width:1.55,depth:.68,levels:[.47,.92,1.37]});
 export const LIVING_FURNITURE=Object.freeze([

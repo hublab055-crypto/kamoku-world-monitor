@@ -1,11 +1,10 @@
 import {UPPER_BULKHEADS,ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261222-spherical-radar";
-import {CAROUSEL} from "./hangar-carousel.mjs?v=20261221-center-lock";
-import {UPPER_Y,DECK_RAMP,MACHINING_BAY,SERVICE_BAY,PARKING,deckHeight,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261222-spherical-radar";
-import {SHIP_WIDTH,SHIP_HALF_WIDTH,LIVING_FURNITURE} from "./ship-workshop-layout.mjs?v=20261221-center-lock";
-import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261222-spherical-radar";
-import {XR_HOTAS} from "./ship-hotas-vr.mjs?v=20261222-spherical-radar";
-import {shipCelestialPosition} from "./ship-view-controls.mjs?v=20261222-spherical-radar";
-import {starDirections,inertialToShip,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261222-spherical-radar";
+import {UPPER_Y,DECK_RAMP,CAROUSEL_CONSOLE,MACHINING_BAY,SERVICE_BAY,PARKING,deckHeight,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261222-walk-clearance";
+import {SHIP_WIDTH,SHIP_HALF_WIDTH,LIVING_FURNITURE} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
+import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261222-walk-clearance";
+import {XR_HOTAS} from "./ship-hotas-vr.mjs?v=20261222-walk-clearance";
+import {shipCelestialPosition} from "./ship-view-controls.mjs?v=20261222-walk-clearance";
+import {starDirections,inertialToShip,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261222-walk-clearance";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {CREW_CUSHION,PILOT_CUSHION,crewSeatYaw,cushionTop} from "./ship-seat-alignment.mjs";
 const rad=Math.PI/180;
@@ -135,7 +134,7 @@ export function createShipCrewStandIn(crew,seated=false){
 }
 export function createShipGeometry(open=false,standIns=true,rampEndY=-2){
  const a=[];
- // Main pressure hull: 34m long, 14m wide, 3.5m ceiling
+ // Main pressure hull uses the shared width and deck dimensions.
  box(a,0,-.17,(DECK_RAMP.start-13.1)/2,SHIP_WIDTH,.36,DECK_RAMP.start+13.1,"floor");
  for(const [lo,hi] of [[-SHIP_HALF_WIDTH,DECK_RAMP.x-DECK_RAMP.halfWidth],[DECK_RAMP.x+DECK_RAMP.halfWidth,SHIP_HALF_WIDTH]])box(a,(lo+hi)/2,-.17,(DECK_RAMP.start+SHIP_STERN)/2,hi-lo,.36,SHIP_STERN-DECK_RAMP.start,"floor");
  // Panoramic flight deck: side glazing and two skylights are genuinely open.
@@ -348,10 +347,10 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2){
   }
  }
  // Fixed console on the starboard side of the ramp landing.
- const cz=CAROUSEL.z+1.0;
- box(a,1.23,.48,cz,.23,.94,.25,"frame");
- box(a,1.23,1.02,cz,.61,.19,.38,"dark");
- for(const dx of [-.18,0,.18])box(a,1.23+dx,1.124,cz,.125,.025,.21,dx?[.23,.8,.9]:[1,.62,.15]);
+ const {x:cx,z:cz,width,depth}=CAROUSEL_CONSOLE;
+ box(a,cx,.48,cz,.23,.94,.25,"frame");
+ box(a,cx,1.02,cz,width,.19,depth,"dark");
+ for(const dx of [-.18,0,.18])box(a,cx+dx,1.124,cz,.125,.025,.21,dx?[.23,.8,.9]:[1,.62,.15]);
  for(const x of [-5.9,0,5.9])for(const z of [-10,-4,2,8,14,19])box(a,x,3.0,z,.52,.055,1.3,"light");
  return new Float32Array(a);
 }

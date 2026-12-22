@@ -1,4 +1,4 @@
-import {initChain,chainSwap,reverseStockRows,GRIPPER} from "./workshop-cell.mjs?v=20261221-center-lock";
+import {initChain,chainSwap,reverseStockRows,GRIPPER} from "./workshop-cell.mjs?v=20261222-walk-clearance";
 import {spindleExchangePlan,exchangeSample} from "./spindle-work-exchange.mjs";
 import {radialContact,recordRunout,runoutSummary} from "./machining-runout.mjs";
 import {normalizeCustomTool} from "./machining-custom-tool.mjs";

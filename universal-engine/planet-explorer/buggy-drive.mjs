@@ -1,7 +1,8 @@
 import {INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261222-spherical-radar";
-import {rampContactHeight} from "./ship-ramp-ground.mjs?v=20261222-spherical-radar";
+import {rampContactHeight} from "./ship-ramp-ground.mjs?v=20261222-walk-clearance";
 import {driveSpec} from "./buggy-spec.mjs?v=20261220-free-bike";
-import {DECK_RAMP,EXIT_RAMP,PARKING,SERVICE_BAY,SHIP_STERN,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261222-spherical-radar";
+import {DECK_RAMP,EXIT_RAMP,PARKING,SERVICE_BAY,SHIP_STERN,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261222-walk-clearance";
+import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const DRIVE=Object.freeze({wheelRadius:.32,wheelbase:1.52,primaryRatio:3,chainRatio:3,mass:260,maxRPM:6000,idleRPM:900,maxSteer:.55,range:100});
 export function drivePose(position,spec){const p=position==="service"?SERVICE_BAY:PARKING;return {x:p.x,z:p.z,y:0,yaw:Math.PI/2,speed:0,rpm:0,wheelAngle:0,steer:0,engine:false,spec:driveSpec(spec)};}
@@ -24,8 +25,12 @@ export function drivingSurface(p,{hatch=false,ground=null,surface=false,innerHat
   if(!ground||corners.some(([x,z])=>!Number.isFinite(ground(x,z))))return null;
   const y=ground(p.x,p.z);return Number.isFinite(y)?y:null;
  }
- const b=ENGINE_SERVICE_BENCH, xs=corners.map(q=>q[0]),zs=corners.map(q=>q[1]);
- if(Math.min(...xs)<b.x+b.width/2&&Math.max(...xs)>b.x-b.width/2&&Math.min(...zs)<b.z+b.depth/2&&Math.max(...zs)>b.z-b.depth/2)return null;
+ const xs=corners.map(q=>q[0]),zs=corners.map(q=>q[1]);
+ // The rack can be narrower than the vehicle, so a corner-only test misses
+ // a rack entirely inside the vehicle envelope. Check all fixture overlap.
+ for(const b of [ENGINE_SERVICE_BENCH,BUGGY_PARTS_RACK]){
+  if(Math.min(...xs)<b.x+b.width/2&&Math.max(...xs)>b.x-b.width/2&&Math.min(...zs)<b.z+b.depth/2&&Math.max(...zs)>b.z-b.depth/2)return null;
+ }
  if(Math.min(...zs)<INNER_HATCH_Z+.14&&Math.max(...zs)>INNER_HATCH_Z-.14){
   if(!innerHatch)return null;
   // Only the footprint intersecting the gate slab matters, not corners far from it.
@@ -35,8 +40,7 @@ export function drivingSurface(p,{hatch=false,ground=null,surface=false,innerHat
   if(crossing.some(x=>Math.abs(x)>EXIT_RAMP.halfWidth-.08))return null;
  }
  for(const [x,z] of corners){
-  if(z<=SHIP_STERN){if(Math.abs(x)>6.7||z< -12.6)return null;
-   const r=BUGGY_PARTS_RACK;if(Math.abs(x-r.x)<=r.width/2&&Math.abs(z-r.z)<=r.depth/2)return null;
+  if(z<=SHIP_STERN){if(Math.abs(x)>SHIP_HALF_WIDTH-.3||z< -12.6)return null;
    if(z>DECK_RAMP.descentStart&&z<DECK_RAMP.end&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth)return null;
    if(x>2&&z<2.15&&z>-5.4)return null;
   }else if(z<=EXIT_RAMP.end){if(!hatch||Math.abs(x)>EXIT_RAMP.halfWidth-.08)return null;}

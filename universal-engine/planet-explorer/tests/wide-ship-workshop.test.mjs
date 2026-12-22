@@ -12,7 +12,7 @@ import {createShipGeometry} from "../ship-interior-3d.mjs";
 import {spacecraftGroundGeometry} from "../spacecraft-ground-geometry.mjs";
 const overlaps=(a,b)=>a.x1<b.x2&&a.x2>b.x1&&a.z1<b.z2&&a.z2>b.z1;
 test("expanded assembly is starboard of compound machine, shelf aft, clear of fixtures",()=>{
- assert.equal(SHIP_WIDTH,14);assert.ok(ASSEMBLY_BENCH.x>MACHINES.lathe.x);assert.equal(ASSEMBLY_BENCH.z,MACHINES.lathe.z);assert.ok(WORKPIECE_SHELF.z>ASSEMBLY_BENCH.z);
+ assert.ok(SHIP_WIDTH>=2*(CAROUSEL.radius+1));assert.ok(ASSEMBLY_BENCH.x>MACHINES.lathe.x);assert.equal(ASSEMBLY_BENCH.z,MACHINES.lathe.z);assert.ok(WORKPIECE_SHELF.z>ASSEMBLY_BENCH.z);
  for(const b of [...Object.values(MACHINES),MODELING_BENCH,WORKPIECE_SHELF])assert.ok(!overlaps(footprint(ASSEMBLY_BENCH),footprint(b)));
  assert.ok(ASSEMBLY_BENCH.x+ASSEMBLY_BENCH.width/2<SHIP_WIDTH/2);
  const p=new ShipInterior({deck:"lower"});assert.ok(p.canOccupy(4.25,MACHINES.lathe.z,{ignoreCrew:true}));assert.ok(!p.canOccupy(ASSEMBLY_BENCH.x,ASSEMBLY_BENCH.z,{ignoreCrew:true}));assert.ok(!p.canOccupy(WORKPIECE_SHELF.x,WORKPIECE_SHELF.z,{ignoreCrew:true}));assert.ok(!p.canOccupy(SHIP_WALK_LIMIT+.05,0,{ignoreCrew:true}));

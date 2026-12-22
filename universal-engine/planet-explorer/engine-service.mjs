@@ -1,6 +1,6 @@
-import {ENGINE_SERVICE_BENCH as B} from "./ship-hangar-layout.mjs?v=20261222-spherical-radar";
+import {ENGINE_SERVICE_BENCH as B} from "./ship-hangar-layout.mjs?v=20261222-walk-clearance";
 import {packCadMesh} from "./cad-mesh-geometry.mjs";
-import {boltRemovalPose,BOLT_TURNS} from "./buggy-maintenance-gestures.mjs?v=20261222-spherical-radar";
+import {boltRemovalPose,BOLT_TURNS} from "./buggy-maintenance-gestures.mjs?v=20261222-walk-clearance";
 const tau=2*Math.PI,copy=x=>JSON.parse(JSON.stringify(x)),steel=[.59,.66,.70],dark=[.22,.27,.30],brass=[.80,.65,.35];
 const pos=(x,y,z)=>({x,y,z,yaw:0});
 export const ENGINE_STAND=Object.freeze(pos(B.x,B.top+.025,B.z-.82));

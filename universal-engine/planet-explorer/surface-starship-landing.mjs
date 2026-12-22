@@ -1,9 +1,12 @@
 import {geoOffset,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
+import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 const finite=Number.isFinite;
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
 const FOOTPRINT=Object.freeze([
- [0,0],[-2.65,-9],[2.65,-9],[-2.65,8],[2.65,8],[-7,4],[7,4],
- [0,12],[0,-13]
+ [0,0],[-(SHIP_HALF_WIDTH-2.5),-9],[SHIP_HALF_WIDTH-2.5,-9],
+ [-(SHIP_HALF_WIDTH-2.5),16],[SHIP_HALF_WIDTH-2.5,16],
+ [-(SHIP_HALF_WIDTH+3.4),4],[SHIP_HALF_WIDTH+3.4,4],
+ [-SHIP_HALF_WIDTH,12],[SHIP_HALF_WIDTH,12],[0,12],[0,-13]
 ]);
 /** Evaluate all feet, wings and fuselage rather than testing only the center. */
 export function evaluateStarshipPad(terrain,lat,lon,yaw=0){
