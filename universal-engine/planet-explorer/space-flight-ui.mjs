@@ -1,14 +1,14 @@
 import {CREW_GESTURES} from "./ship-crew-greetings.mjs?v=20261117-crew-life";
-import {shipEncounterPosition} from "./space-combat.mjs?v=20261222-turret-direct";
+import {shipEncounterPosition} from "./space-combat.mjs?v=20261222-next-round";
 import {departCarrier,cancelCarrierDocking} from "./carrier-docking.mjs?v=20261219-carrier-port";
 import {pickShipContact,installShipViewGestures} from "./ship-view-gestures.mjs?v=20261219-screw-rack";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
-import {installShipInterior3D} from "./ship-interior-3d.mjs?v=20261222-turret-direct";
-import {groundScenePhase} from "./ship-shared-scene.mjs?v=20261222-turret-direct";
-import {shipTouchAxes,shipTouchPilot} from "./ship-view-controls.mjs?v=20261222-turret-direct";
+import {installShipInterior3D} from "./ship-interior-3d.mjs?v=20261222-next-round";
+import {groundScenePhase} from "./ship-shared-scene.mjs?v=20261222-next-round";
+import {shipTouchAxes,shipTouchPilot} from "./ship-view-controls.mjs?v=20261222-next-round";
 import {normalizeShipViewSettings,shipCameraStickDelta} from "./ship-dashboard-layout.mjs?v=20261116-crew-recall-v1";
-import {installShipSensorHUD} from "./ship-sensor-hud.mjs?v=20261222-turret-direct";
-import {installShipCockpitHologram} from "./ship-cockpit-hologram.mjs?v=20261222-turret-direct";
+import {installShipSensorHUD} from "./ship-sensor-hud.mjs?v=20261222-next-round";
+import {installShipCockpitHologram} from "./ship-cockpit-hologram.mjs?v=20261222-next-round";
 import {windshieldTelemetry,windshieldBodyId,paintWindshieldHUD} from "./ship-windshield-hud.mjs?v=20261116-pitch-ladder";
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function disk(ctx,x,y,r,color){
@@ -18,7 +18,7 @@ function disk(ctx,x,y,r,color){
  ctx.fillStyle=gradient;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
  ctx.strokeStyle="#b3c8e08a";ctx.lineWidth=1;ctx.stroke();
 }
-import {driverSteeringInput} from "./buggy-drive.mjs?v=20261222-turret-direct";
+import {driverSteeringInput} from "./buggy-drive.mjs?v=20261222-next-round";
 export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,onSave,getCargo,getCompanions,getWorldCanvas,getWorldRenderer,notify,onEditAvatar,onExitCrewTest,crewAvatarReady=()=>true,getCombat=()=>null,switchWeapon=()=>{},onHatch=()=>{},onCrewSpeech=()=>{}}){
  const style=document.createElement("style");
  style.textContent=`

@@ -77,11 +77,11 @@ test("second-deck airlock, sloped roof access and local equipment service",()=>{
  assert.deepEqual(v.airlock.snapshot(),original);
  assert.ok(sharedShipInteriorGeometry(true).indices.length>0);
 });
-test("manual fire requires loading, ejection, healthy installed module and mode",()=>{
+test("manual fire requires loading, recovery, a healthy installed module and mode",()=>{
  const o=new ShipDeckOperations();assert.equal(o.manual("port","fire").ok,false);
  o.manual("port","mode","manual");assert.equal(o.manual("port","fire").ok,false);
  assert.equal(o.manual("port","load").ok,true);assert.equal(o.turrets.port.ammo,59);
- assert.equal(o.manual("port","fire").ok,true);assert.equal(o.manual("port","load").ok,false);
+ assert.equal(o.manual("port","fire").ok,true);assert.equal(o.manual("port","load").ok,true);assert.equal(o.turrets.port.reloadRequested,true);
  assert.equal(o.manual("port","eject").ok,true);assert.equal(o.manual("port","load").ok,true);
  assert.equal(o.manual("port","fire").ok,false);o.tick(.12);o.tick(.12);o.tick(.12);o.tick(.12);o.tick(.12);
  assert.equal(o.manual("port","fire").ok,true);
@@ -267,7 +267,8 @@ test("manual roof controls keep C/B side-by-side and unlock the same fire button
  pitch.onkeydown({key:"ArrowUp",preventDefault(){},stopPropagation(){}});assert.ok(o.turrets[id].pitch>0);
  const fire=()=>all().find(e=>e.textContent==="発射");const click=()=>fire().onclick({stopPropagation(){}});
  const load=actions.children[0];assert.equal(fire().disabled,true);load.onclick({stopPropagation(){}});
- const original=fire();assert.equal(fire().disabled,false);click();assert.equal(fire().disabled,true);
+ const original=fire();o.manual(id,"auto-cycle",false);assert.equal(fire().disabled,false);click();assert.equal(fire().disabled,true);
+ assert.equal(load.textContent,"次弾装填");assert.equal(load.disabled,false);load.onclick({stopPropagation(){}});assert.equal(load.textContent,"装填中");
  for(let k=0;k<5;k++)o.tick(0,.1);ui.update();assert.equal(fire(),original);assert.equal(fire().disabled,false);click();assert.equal(o.turrets[id].chamber,"spent");
  actions.children[3].onclick({stopPropagation(){}});assert.equal(content.children[2].hidden,false);
  const auto=all().find(e=>e.textContent==="自動へ");auto.onclick({stopPropagation(){}});assert.equal(o.turrets[id].mode,"auto");
@@ -340,4 +341,60 @@ test("unshielded combat damage can destroy either sensor and repair consumes a f
   assert.equal(c.deckOps.modules[id].integrity,0);assert.equal(c.lockSensorsReady(),false);assert.equal(c.locked.length,0);
   const kits=c.supplies.kits;assert.ok(c.repairPart(id).ok);assert.equal(c.supplies.kits,kits-1);assert.equal(c.deckOps.modules[id].integrity,35);
  }
+});
+
+test("request next round during recoil, recover even with no frame update, repeat until empty",()=>{
+ const o=new ShipDeckOperations({turrets:{port:{mode:"manual",autoCycle:false,ammo:3}}}),t=o.turrets.port;
+ assert.equal(o.manual("port","load").ok,true);
+ for(let i=0;i<3;i++){
+  assert.equal(o.manual("port","fire").ok,true);
+  assert.equal(o.manual("port","fire").ok,false);
+  if(i<2){
+   assert.equal(o.manual("port","load").ok,true);
+   assert.equal(t.reloadRequested,true);
+   assert.equal(t.chamber,"spent");
+   const ammo=t.ammo;
+   assert.equal(o.manual("port","load").ok,true);
+   assert.equal(t.ammo,ammo);
+   o.settleMechanism("port",t.shotAt+501);
+   assert.equal(t.cooldown,0);assert.equal(t.chamber,"loaded");assert.equal(t.ammo,ammo-1);
+  }
+ }
+ assert.equal(t.ammo,0);assert.equal(o.manual("port","load").ok,false);
+});
+test("manual roof shot remains visible and reaches its impact after leaving the station, even without lock",async()=>{
+ const {shipPointToEncounter}=await import("./space-combat.mjs"),{turretMuzzle,flightPoint}=await import("./turret-flight.mjs");
+ const v=new ShipJourney({originId:"terra",status:"origin-orbit",interior:{deck:"roof",x:-4.1,z:-3,suitOn:true}});
+ v.seated=false;v.interior.seated=false;const c=new SpaceCombat(),t=c.deckOps.turrets.port,m=c.turrets.find(m=>m.id==="port");
+ assert.equal(c.manualEligible(v),true);
+ c.deckOps.manual("port","mode","manual");c.deckOps.manual("port","load");c.deckOps.damage("radar",100);
+ const {origin,direction}=turretMuzzle(m,t.yaw,t.pitch,-.39);
+ const target=c.targets[0];target.position=shipPointToEncounter(origin.map((n,k)=>n+direction[k]*180),v);c.targets.slice(1).forEach(q=>q.hp=0);
+ const shield=target.shield;
+ assert.equal(c.manualSpaceShot("port",v).ok,true);
+ const shot=c.turretFlights.shots[0];assert.equal(shot.targetId,target.id);assert.deepEqual(flightPoint(shot),shot.origin);
+ c.turretFlights.track=true;assert.ok(c.turretFlights.tracked("space"));
+ v.interior.x=0;v.interior.z=13;assert.equal(c.manualEligible(v),false);
+ c.advance(0,v,.1);assert.equal(target.shield,shield);assert.notDeepEqual(flightPoint(shot),shot.origin);
+ for(let k=0;k<8;k++)c.advance(0,v,.1);
+ assert.ok(target.shield<shield);assert.equal(c.turretFlights.shots.length,0);
+ assert.equal(c.turretFlights.impacts[0].kind,"hit");assert.equal(c.turretFlights.tracked("space").impact,true);
+ for(let k=0;k<8;k++)c.advance(0,v,.1);
+ assert.equal(c.turretFlights.tracked("space"),null);
+ v.interior.x=-4.1;v.interior.z=-3;c.targets.forEach(q=>q.hp=0);
+ assert.equal(c.manualSpaceShot("port",v).ok,true);
+ assert.equal(c.turretFlights.shots[0].targetId,null);
+ assert.equal(c.turretFlights.shots[0].scene,"space");
+});
+test("manual launcher preserves enemy interception and produces an impact effect",async()=>{
+ const {shipPointToEncounter}=await import("./space-combat.mjs"),{turretMuzzle}=await import("./turret-flight.mjs");
+ const v=new ShipJourney({originId:"terra",status:"origin-orbit",interior:{deck:"roof",x:1.25,z:5,suitOn:true}});
+ v.seated=false;v.interior.seated=false;const c=new SpaceCombat(),mount=c.turrets.find(m=>m.id==="launcher"),t=c.deckOps.turrets.launcher;
+ c.deckOps.manual("launcher","mode","manual");c.deckOps.manual("launcher","load");
+ const {origin,direction}=turretMuzzle(mount,t.yaw,t.pitch);
+ const target=c.targets[0];target.position=shipPointToEncounter(origin.map((n,k)=>n+direction[k]*50),v);
+ target.ciwsAmmo=3;target.flareAmmo=0;c.targets.slice(1).forEach(q=>q.hp=0);
+ const shield=target.shield;assert.equal(c.manualSpaceShot("launcher",v).ok,true);
+ c.advance(0,v,.1);assert.equal(target.ciwsAmmo,0);assert.equal(target.shield,shield);
+ assert.equal(c.turretFlights.shots.length,0);assert.equal(c.turretFlights.impacts[0].kind,"intercept");
 });

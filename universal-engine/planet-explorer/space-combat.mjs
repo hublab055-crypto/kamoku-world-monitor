@@ -1,7 +1,8 @@
+import {TurretFlights,turretMuzzle,aimedContact,flightPoint} from "./turret-flight.mjs?v=20261222-next-round";
 import {radarPoint,opticalPoint,normalizeRadarRange,SENSOR_IDS} from "./ship-radar.mjs?v=20261222-spherical-radar";
-import {ShipDeckOperations,stationNear,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261222-turret-direct";
+import {ShipDeckOperations,stationNear,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261222-next-round";
 import {CARRIER_ID} from "./carrier-docking.mjs?v=20261219-carrier-port";
-import {normalizeTurrets,aimTurret,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261222-turret-direct";
+import {normalizeTurrets,aimTurret,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261222-next-round";
 import {ASTEROID_CONTACTS,SpaceIndustry} from "./space-resource-industry.mjs?v=20261116";
 /** Shipboard targeting core. No DOM/WebXR dependency; one combat session per voyage.
  * Contacts share the integrated voyage route frame; this is a local encounter
@@ -26,7 +27,7 @@ const HOSTILES=Object.freeze([
  {id:"pirate-beta",hull:"battleship",name:"☠️ 海賊戦艦",bearing:-13,pitch:4,distance:340,hp:100,phase:1.8},
  {id:"pirate-gamma",hull:"fighter",name:"☠️ 海賊偵察機",bearing:17,pitch:-5,distance:400,hp:75,phase:3.6}
 ]);
-import {crewFireReady} from "./crew-duty.mjs?v=20261221";
+import {crewFireReady} from "./crew-duty.mjs?v=20261222-officer";
 export function combatEligible(voyage){
  return Boolean(voyage?.active&&!voyage.inWarp&&!voyage.carrierDocking&&(voyage.seated===true||
   voyage.seated!==false&&voyage.interior?.mode==="cockpit")&&
@@ -103,7 +104,7 @@ export class SpaceCombat{
   this.ciwsEnabled=saved?.ciwsEnabled!==false;this.ciwsAmmo=saved?.ciwsAmmo??600;
   this.flareAmmo=saved?.flareAmmo??8;this.flareCooldown=0;this.ciwsCooldown=0;
   this.defenseBursts=[];this.defenseTraces=[];this.flares=[];this.missileSequence=0;
-  this.deckOps=new ShipDeckOperations(saved?.deckOps);this.turrets=normalizeTurrets();this.autoFire=false;this.fireControl=saved?.fireControl===true;this.voyage=null;
+  this.deckOps=new ShipDeckOperations(saved?.deckOps);this.turretFlights=new TurretFlights();this.turrets=normalizeTurrets();this.autoFire=false;this.fireControl=saved?.fireControl===true;this.voyage=null;
   this.weapon=Object.hasOwn(SHIP_WEAPONS,saved?.weapon)?saved.weapon:"pulse";this.missiles=SHIP_WEAPONS.missile.ammo;
   this.locked=[];this.visible=new Set();this.groundRadarContacts=[];this.dwellId=null;this.dwellSeconds=0;
   this.cooldown=0;this.flashes=[];this.projectiles=[];this.explosions=[];this.player={hp:100,maxHp:100,shield:100,maxShield:100,shieldFlash:0};this.enemyCooldown=3;this.lastMessage="";this.elapsed=0;
@@ -121,6 +122,25 @@ export class SpaceCombat{
  advance(dt,voyage=null,mechanismDt=dt){
   const step=clamp(Number.isFinite(dt)?dt:0,0,.12);
   this.deckOps.tick(step,mechanismDt);
+  // A manual shell belongs to the encounter, not to the pilot seat or lock state.
+  // It completes even after the player walks away from the roof station.
+  if(voyage?.active&&!voyage.isGrounded?.()&&!voyage.inWarp&&!voyage.carrierDocking){
+   this.turretFlights.clear("ground");
+   this.turretFlights.advance("space",mechanismDt,shot=>{
+    const target=this.combatTargets.find(t=>t.id===shot.targetId&&t.hp>0);
+    if(!target||Math.hypot(...shot.end.map((n,k)=>n-target.position[k]))>=25)return false;
+    this.applyDamage(target,shot.damage,target.id);return true;
+   },shot=>{
+    // Keep the existing game missile defenses for the manual launcher too.
+    if(shot.weapon!=="missile"||shot.targetId===null)return;
+    const target=this.combatTargets.find(t=>t.id===shot.targetId);if(!target)return;
+    shot.end=[...target.position];
+    const position=flightPoint(shot);
+    const proxy={id:shot.targetId,origin:shot.origin,seconds:shot.remaining,total:shot.duration,position};
+    if(this.interceptPlayerMissile(proxy)){shot.end=position;shot.targetId=null;shot.impactKind="intercept";shot.remaining=0;}
+    else if(proxy.decoy){shot.origin=position;shot.end=proxy.decoy;shot.duration=shot.remaining;shot.targetId=null;shot.impactKind="decoy";}
+   });
+  }else if(voyage)this.turretFlights.clear("space");
   if(!step)return;
   this.elapsed+=step;this.voyage=voyage;
   const carrier=this.nonHostiles.find(c=>c.id===CARRIER_ID);
@@ -317,7 +337,7 @@ export class SpaceCombat{
   const target=this.combatTargets.find(t=>t.id===shot.id);
   if(shot.decoy||!target||!shot.origin||this.elapsed<target.defenseReady)return false;
   const progress=1-shot.seconds/shot.total;
-  const position=missileTrailPoint(shot.origin,target.position,progress,shot.id.length*.7);
+  const position=shot.position||missileTrailPoint(shot.origin,target.position,progress,shot.id.length*.7);
   const distance=Math.hypot(...target.position.map((n,i)=>n-position[i]));
   if(distance>120)return false;
   if(target.ciwsAmmo>=3&&distance<=90){
@@ -543,11 +563,14 @@ export class SpaceCombat{
   const mount=this.turrets.find(m=>m.id===id),t=this.deckOps.turrets[id];
   if(!mount?.enabled||!t)return {ok:false,message:"砲塔無効"};
   const r=this.deckOps.manual(id,"fire");if(!r.ok)return r;
-  const direction=[-Math.sin(t.yaw)*Math.cos(t.pitch),Math.sin(t.pitch),-Math.cos(t.yaw)*Math.cos(t.pitch)];
-  const target=this.combatTargets.map(target=>{const p=shipContactPosition(target,v).map((n,k)=>n-[mount.x,mount.y,mount.z][k]),range=Math.hypot(...p);return {target,range,dot:p.reduce((a,n,k)=>a+n*direction[k],0)/Math.max(1,range)};})
-   .filter(q=>q.range<=1500&&q.dot>.995).sort((a,b)=>a.range-b.range)[0];
-  if(target){const weapon=mount.weapon==="missile"?"missile":"pulse",seconds=Math.max(.08,target.range/(weapon==="missile"?400:900));this.projectiles.push({id:target.target.id,weapon,seconds,total:seconds,damage:weapon==="missile"?65:25,enemy:false,muzzle:[mount.x,mount.y,mount.z],origin:shipPointToEncounter([mount.x,mount.y,mount.z],v),impact:[...target.target.position]});}
-  return {ok:true,message:target?"発射：敵機に照準一致":"発射：照準外"};
+  const side=mount.weapon==="missile"?0:this.turretFlights.sequence%2===0?-.39:.39;
+  const {origin,direction}=turretMuzzle(mount,t.yaw,t.pitch,side);
+  const contacts=this.combatTargets.map(target=>({id:target.id,hp:target.hp,local:shipContactPosition(target,v),target}));
+  const target=aimedContact(origin,direction,contacts,1500);
+  const end=target?target.local:origin.map((n,k)=>n+direction[k]*1500);
+  const weapon=mount.weapon==="missile"?"missile":"pulse";
+  this.turretFlights.launch({scene:"space",origin:shipPointToEncounter(origin,v),end:shipPointToEncounter(end,v),weapon,targetId:target?.id,damage:weapon==="missile"?65:25,manual:true,mountId:id});
+  return {ok:true,message:target?"発射：着弾を追跡中":"発射：弾道を追跡中"};
  }
  fire(eligible=true){
   if(!eligible)return {ok:false,message:"操縦席に着席し、宇宙航行中に使用してください"};

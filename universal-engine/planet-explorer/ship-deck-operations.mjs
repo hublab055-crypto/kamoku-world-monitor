@@ -117,7 +117,7 @@ export class ShipDeckOperations{
    autoCycle:a?.autoCycle!==false,yaw:finite(a?.yaw,0),pitch:clamp(finite(a?.pitch,0),-Math.PI/2,Math.PI/2),
    ammo:clamp(Math.floor(finite(a?.ammo,60)),0,999),
    chamber:["empty","loaded","spent"].includes(a?.chamber)?a.chamber:"empty",
-   cooldown:0,flash:0,recoil:0,shotAt:null}];}));
+   cooldown:0,flash:0,recoil:0,shotAt:null,reloadRequested:false}];}));
   this.groundCooldown=0;this.attackCooldown=0;this.groundCursor=0;
  }
  snapshot(){return {autoLanding:this.autoLanding,barrierOn:this.barrierOn,selected:this.selected,
@@ -134,12 +134,24 @@ export class ShipDeckOperations{
    t.cooldown=Math.max(0,t.cooldown-step);if(t.cooldown<1e-8)t.cooldown=0;
    t.flash=Math.max(0,t.flash-step);t.recoil=Math.max(0,t.recoil-step);
    if(t.flash<1e-8)t.flash=0;if(t.recoil<1e-8){t.recoil=0;t.shotAt=null;}
-   if(t.mode==="manual"&&t.autoCycle&&t.chamber==="spent"&&t.cooldown===0&&this.ready(id)){
-    t.chamber="empty";if(t.ammo>0){t.ammo--;t.chamber="loaded";}
-   }
+   this.completeReload(id);
   }
  }
- markShot(id,now=visualNow()){const t=this.turrets[id];if(!t)return;t.cooldown=SHOT_RECOVERY;t.recoil=SHOT_RECOVERY;t.flash=SHOT_FLASH;t.shotAt=now;}
+ // The physical breech also recovers if the game clock or render step stalled.
+ settleMechanism(id,now=visualNow()){
+  const t=this.turrets[id];if(!t)return;
+  if(Number.isFinite(t.shotAt)&&now-t.shotAt>=SHOT_RECOVERY*1000){
+   t.cooldown=0;t.recoil=0;t.flash=0;t.shotAt=null;
+  }
+  this.completeReload(id);
+ }
+ completeReload(id){
+  const t=this.turrets[id];
+  if(t.mode==="manual"&&(t.autoCycle||t.reloadRequested)&&t.chamber==="spent"&&t.cooldown===0&&this.ready(id)){
+   t.reloadRequested=false;t.chamber="empty";if(t.ammo>0){t.ammo--;t.chamber="loaded";}
+  }
+ }
+ markShot(id,now=visualNow()){const t=this.turrets[id];if(!t)return;t.cooldown=SHOT_RECOVERY;t.recoil=SHOT_RECOVERY;t.flash=SHOT_FLASH;t.shotAt=now;t.reloadRequested=false;}
 
  service(id,action,station,combat){
   const p=this.modules[id];if(!p)return no("部品が見つかりません");
@@ -167,13 +179,22 @@ export class ShipDeckOperations{
  }
  manual(id,action,value){
   const t=this.turrets[id];if(!t)return no("砲塔がありません");
-  if(action==="mode"){t.mode=value==="auto"?"auto":"manual";return ok("砲塔 "+t.mode);}
+  this.settleMechanism(id);
+  if(action==="mode"){t.mode=value==="auto"?"auto":"manual";if(t.mode==="auto")t.reloadRequested=false;return ok("砲塔 "+t.mode);}
   if(t.mode!=="manual")return no("手動へ切り替えてください");
   if(!this.ready(id))return no("砲塔を整備してください");
   if(action==="auto-cycle"){t.autoCycle=Boolean(value);return ok(t.autoCycle?"自動排莢・再装填 ON":"自動排莢・再装填 OFF");}
   if(action==="yaw"||action==="pitch"){if(!Number.isFinite(value))return no("角度が無効です");t[action]=action==="yaw"?Math.atan2(Math.sin(value),Math.cos(value)):clamp(value,-Math.PI/2,Math.PI/2);return ok("照準を変更");}
-  if(action==="load"){if(t.chamber!=="empty"||t.ammo<=0)return no("空の薬室と残弾を確認");t.ammo--;t.chamber="loaded";return ok("装填完了");}
-  if(action==="eject"){if(t.chamber==="empty")return no("薬室は空です");if(t.chamber==="loaded")t.ammo++;t.chamber="empty";return ok("排莢完了");}
+  if(action==="load"){
+   if(t.chamber==="loaded")return ok(t.cooldown>0?"装填済み：復座待ち":"装填済み：発射可能");
+   if(t.ammo<=0)return no("残弾がありません");
+   if(t.chamber==="spent"){
+    t.reloadRequested=true;this.completeReload(id);
+    return ok(t.chamber==="loaded"?"排莢・次弾装填完了":"復座後に次弾を装填します");
+   }
+   t.ammo--;t.chamber="loaded";return ok("装填完了");
+  }
+  if(action==="eject"){t.reloadRequested=false;if(t.chamber==="empty")return no("薬室は空です");if(t.chamber==="loaded")t.ammo++;t.chamber="empty";return ok("排莢完了");}
   if(action==="fire"){if(t.chamber!=="loaded"||t.cooldown>0)return no("装填・復座を確認してください");t.chamber="spent";this.markShot(id);return ok("発射");}
   return no("無効な操作");
  }

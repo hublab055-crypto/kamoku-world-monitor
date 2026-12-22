@@ -1,14 +1,14 @@
 import {restoreArmPrograms} from "./excavator-teach.mjs";
 import {restoreService} from "./fleet-service.mjs?v=20261220-fleet-service";
 import {CAROUSEL_SLOTS,HangarCarousel} from "./hangar-carousel.mjs?v=20261222-turret-direct";
-import {restoreSurfacePose,surfacePoseSnapshot,surfaceHeight} from "./buggy-surface-drive.mjs?v=20261222-turret-direct";
+import {restoreSurfacePose,surfacePoseSnapshot,surfaceHeight} from "./buggy-surface-drive.mjs?v=20261222-next-round";
 import {geoLocal} from "./geo.mjs";
-import {PURCHASED_TYPES,purchasedSpec,purchasedVehicleVisual,restoreArm} from "./purchased-vehicle.mjs?v=20261222-turret-direct";
+import {PURCHASED_TYPES,purchasedSpec,purchasedVehicleVisual,restoreArm} from "./purchased-vehicle.mjs?v=20261222-next-round";
 import {FloorFabrication,engineVisual} from "./floor-fabrication.mjs?v=20261222-turret-direct";
 import {newWorkpieceId} from "./workshop-parts.mjs?v=20261206-identity";
-import {stepDrive,footprint,drivingSurface,vehiclePoint} from "./buggy-drive.mjs?v=20261222-turret-direct";
+import {stepDrive,footprint,drivingSurface,vehiclePoint} from "./buggy-drive.mjs?v=20261222-next-round";
 import {driveSpec,vehiclePerformanceLimits} from "./buggy-spec.mjs?v=20261220-free-bike";
-import {PARKING,SERVICE_BAY} from "./ship-hangar-layout.mjs?v=20261222-turret-direct";
+import {PARKING,SERVICE_BAY} from "./ship-hangar-layout.mjs?v=20261222-next-round";
 export const VEHICLE_BAYS=Object.freeze(CAROUSEL_SLOTS.slice(1));
 export const compatibleBay=(kind,index)=>kind==="excavator"?index===2:!!VEHICLE_BAYS[index]&&index!==2;
 const copy=v=>JSON.parse(JSON.stringify(v)),fail=m=>{throw Error(m);},finite=Number.isFinite;
