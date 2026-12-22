@@ -1,4 +1,4 @@
-import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261222-spherical-radar";
+import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261222-walk-clearance";
 import {shipWorldToLocal,shipLocalToWorld} from "./shipboard.mjs";
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 // Ship interior forward is -Z; the planet controller's forward is +north.

@@ -1,7 +1,7 @@
-import {boltCandidates,boltGhostAxis,disassemblyTargets,verticalSwipe,zoomFactor,iconButton,assemblyIcon} from "./assembly-palette.mjs?v=20261221-center-lock";
+import {boltCandidates,boltGhostAxis,disassemblyTargets,verticalSwipe,zoomFactor,iconButton,assemblyIcon} from "./assembly-palette.mjs?v=20261222-walk-clearance";
 import {worldPartPoint,partBounds} from "./assembly-pose.mjs";
-import {boreFeature,shaftFeature} from "./workshop-joints.mjs?v=20261221-center-lock";
-import {localFaceFrame} from "./ship-modeling-bench.mjs?v=20261221-center-lock";
+import {boreFeature,shaftFeature} from "./workshop-joints.mjs?v=20261222-walk-clearance";
+import {localFaceFrame} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 // Coplanar exterior mesh facets only; never fill a bore opening or a curved side.
 const faceCache=new Map();
 export function assemblyFaceFacets(p,axis){

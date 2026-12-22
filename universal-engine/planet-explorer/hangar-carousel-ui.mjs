@@ -1,5 +1,5 @@
-import {CAROUSEL,atHub,SLOT_NAMES} from "./hangar-carousel.mjs?v=20261221-center-lock";
-import {salvageCandidates} from "./vehicle-salvage.mjs?v=20261222-spherical-radar";
+import {CAROUSEL,atHub,SLOT_NAMES} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
+import {salvageCandidates} from "./vehicle-salvage.mjs?v=20261222-walk-clearance";
 export function installCarouselUI({container,onHatch,model,ledger,getVoyage,getBodyId,log}){
  const root=document.createElement("div");root.id="hangar-carousel-panel";
  root.style.cssText="position:absolute;right:8px;top:74px;z-index:3602;max-width:min(320px,85vw);max-height:min(65vh,460px);overflow:auto;background:#10232ff2;color:#eaffff;border:1px solid #76b4c7;border-radius:8px;padding:8px";
@@ -22,7 +22,7 @@ export function installCarouselUI({container,onHatch,model,ledger,getVoyage,getB
  <label>サルベージ <select data-recover></select></label><div data-quote></div><button data-confirm>有料回収・格納</button><output data-result style="display:block"></output></details>`;
  const details=root.querySelector("details");root.hidden=true;
  const $=k=>root.querySelector("[data-"+k+"]"),fmt=n=>n.toLocaleString("ja-JP")+" UC";
- const near=()=>{const v=getVoyage(),i=v?.interior;return !!v?.active&&!v.seated&&!v.carrierDocking?.visitor&&i?.deck==="lower"&&!i.buggyMounted&&!model.drive&&!model.fleet.drive&&Math.hypot(i.x-CAROUSEL.x,i.z-CAROUSEL.z)<9.5;};
+ const near=()=>{const v=getVoyage(),i=v?.interior;return !!v?.active&&!v.seated&&!v.carrierDocking?.visitor&&i?.deck==="lower"&&!i.buggyMounted&&!model.drive&&!model.fleet.drive&&Math.hypot(i.x-CAROUSEL.x,i.z-CAROUSEL.z)<CAROUSEL.radius+2.7;};
  let stamp="",quoteStamp="";
  function update(){
   const v=getVoyage(),i=v?.interior;root.hidden=!near();if(root.hidden){details.open=false;return;}

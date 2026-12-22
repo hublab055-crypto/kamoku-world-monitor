@@ -7,7 +7,7 @@ import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {findLand} from "./geo.mjs?v=0.8y-harbor";
 import {Earthworks} from "./earthworks.mjs";
 import {OwnerWorld} from "./owner-world.mjs?v=0.9c-asset-v2";
-import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=2";
+import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
 
 export function prepareShipArrivalTerrain({destinationId,visitedSave=null,days=0,preferredSite=null}={}){
  const body=bodyById(destinationId);

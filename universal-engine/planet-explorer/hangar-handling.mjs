@@ -1,9 +1,9 @@
-import {transportTargets,resolveTarget,installTargetMarkers} from "./gantry-targets.mjs?v=20261222-spherical-radar";
-import {BUGGY_PARTS_RACK} from "./ship-hangar-layout.mjs?v=20261222-spherical-radar";
-import {GANTRY_STATIONS,GANTRY_BOUNDS,CRANE_HANDS,SAFE_HEAD_Y,cargoItem,cargoGeometry,cargoVisual,pickCargo,placeCargo} from "./gantry-cargo.mjs?v=20261222-spherical-radar";
+import {transportTargets,resolveTarget,installTargetMarkers} from "./gantry-targets.mjs?v=20261222-walk-clearance";
+import {BUGGY_PARTS_RACK} from "./ship-hangar-layout.mjs?v=20261222-walk-clearance";
+import {GANTRY_STATIONS,GANTRY_BOUNDS,CRANE_HANDS,SAFE_HEAD_Y,cargoItem,cargoGeometry,cargoVisual,pickCargo,placeCargo} from "./gantry-cargo.mjs?v=20261222-walk-clearance";
 import {axisQuat,rotateVec} from "./assembly-pose.mjs";
-import {checkedOrientation,gantryJointPose,validatedGantryAxes,gantryExtents,gantryPartAt,uprightGantryYaw} from "./gantry-pose.mjs?v=20261221-center-lock";
-import {FLOOR,transactFloor} from "./floor-fabrication.mjs?v=20261221-center-lock";
+import {checkedOrientation,gantryJointPose,validatedGantryAxes,gantryExtents,gantryPartAt,uprightGantryYaw} from "./gantry-pose.mjs?v=20261222-walk-clearance";
+import {FLOOR,transactFloor} from "./floor-fabrication.mjs?v=20261222-walk-clearance";
 export const LIFT=Object.freeze({x:-1,z:-6.75,w:1.55,d:1.5,max:.95});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),eps=1e-6;
 const fail=m=>{throw Error(m);};

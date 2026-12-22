@@ -1,7 +1,7 @@
 // XYZ are operator coordinates: X=ship X, Y=ship Z, Z=ship Y.
 // A/B/C are nested wrist axes at neutral: X/Z/Y. Quaternions are ship-local, Y-up.
 import {axisQuat,quatMul,quatValid,rotateVec,partHalfExtents,partBounds,boundsOverlap,withOrientation} from "./assembly-pose.mjs";
-import {stockGrid} from "./manual-machining.mjs?v=20261221-center-lock";
+import {stockGrid} from "./manual-machining.mjs?v=20261222-walk-clearance";
 import {decodeStock,encodeStock} from "./workshop-parts.mjs";
 export const GANTRY_NEUTRAL=Object.freeze([0,0,0,1]);
 const EPS=1e-7;

@@ -72,7 +72,8 @@ test("centre staircase, its landing and full rotation sweep remain separate from
  const {HOTPLATE}=await import("../wax-hotplate.mjs"),{FLOOR,FloorFabrication}=await import("../floor-fabrication.mjs");
  const {LIFT}=await import("../hangar-handling.mjs"),{WORKPIECE_SHELF}=await import("../ship-workshop-layout.mjs");
  const {SERVICE_BAY,MACHINING_BAY,ENGINE_SERVICE_BENCH,BUGGY_PARTS_RACK}=await import("../ship-hangar-layout.mjs");
- assert.ok(CAROUSEL.z>5&&CAROUSEL.z<8);
+ assert.ok(CAROUSEL.z-CAROUSEL.radius>-1);
+ assert.ok(CAROUSEL.z+CAROUSEL.radius<18.9);
  assert.ok(atHub({x:DECK_RAMP.x,z:DECK_RAMP.start}));
  assert.ok(atHub({x:DECK_RAMP.x,z:DECK_RAMP.end}));
  for(const f of [SERVICE_BAY,MACHINING_BAY,ENGINE_SERVICE_BENCH,BUGGY_PARTS_RACK,FLOOR,LIFT,...Object.values(MACHINES),MODELING_BENCH,ASSEMBLY_BENCH,HOTPLATE,WORKPIECE_SHELF]){

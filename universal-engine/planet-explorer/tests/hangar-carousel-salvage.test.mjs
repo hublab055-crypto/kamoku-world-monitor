@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {HangarBuggy} from "../hangar-buggy.mjs";
+import {SHIP_HALF_WIDTH} from "../ship-workshop-layout.mjs";
 import {CAROUSEL,CAROUSEL_SLOTS,HangarCarousel,carouselClear} from "../hangar-carousel.mjs";
 import {recoverVehicle,SAMPLE_ID,salvageCandidates} from "../vehicle-salvage.mjs";
 import {restoreMarket} from "../workshop-market.mjs";
@@ -12,7 +13,7 @@ import {drivingSurface,footprint} from "../buggy-drive.mjs";
 const surface={bodyId:"earth",lat:10,lon:20,yaw:0,wheelAngle:0};
 test("six independent child pads fit main turntable and remain inside lower deck",()=>{
  const c=new HangarCarousel();
- for(const angle of [0,Math.PI/3,Math.PI,Math.PI*1.7]){c.angle=angle;for(let i=0;i<6;i++){const a=c.slot(i);assert.ok(Math.hypot(a.x-CAROUSEL.x,a.z-CAROUSEL.z)+CAROUSEL.padRadius<=CAROUSEL.radius);assert.ok(Math.abs(a.x)+CAROUSEL.padRadius<7);
+ for(const angle of [0,Math.PI/3,Math.PI,Math.PI*1.7]){c.angle=angle;for(let i=0;i<6;i++){const a=c.slot(i);assert.ok(Math.hypot(a.x-CAROUSEL.x,a.z-CAROUSEL.z)+CAROUSEL.padRadius<=CAROUSEL.radius);assert.ok(Math.abs(a.x)+CAROUSEL.padRadius<SHIP_HALF_WIDTH);
  for(let j=i+1;j<6;j++)assert.ok(Math.hypot(a.x-c.slot(j).x,a.z-c.slot(j).z)>2*CAROUSEL.padRadius);}}
 });
 test("parent rotates complete parked vehicles and all face the hatch; reload preserves indexed positions",()=>{

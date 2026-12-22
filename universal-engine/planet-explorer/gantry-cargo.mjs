@@ -1,11 +1,11 @@
 // Ship-local Y is vertical. Operator Z is vertical; operator Y maps to local Z.
-import {ENGINE_SERVICE_BENCH as B,SERVICE_BAY} from "./ship-hangar-layout.mjs?v=20261222-spherical-radar";
-import {ASSEMBLY_LOCATION,WORKPIECE_SHELF,SHIP_WALK_LIMIT} from "./ship-workshop-layout.mjs?v=20261221-center-lock";
-import {MACHINES,ManualMachine} from "./manual-machining.mjs?v=20261221-center-lock";
-import {FLOOR} from "./floor-fabrication.mjs?v=20261221-center-lock";
+import {ENGINE_SERVICE_BENCH as B,SERVICE_BAY} from "./ship-hangar-layout.mjs?v=20261222-walk-clearance";
+import {ASSEMBLY_LOCATION,WORKPIECE_SHELF,SHIP_WALK_LIMIT} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
+import {MACHINES,ManualMachine} from "./manual-machining.mjs?v=20261222-walk-clearance";
+import {FLOOR} from "./floor-fabrication.mjs?v=20261222-walk-clearance";
 import {axisQuat} from "./assembly-pose.mjs";
-import {checkedOrientation,gantryExtents,gantryPartAt,stockForGantryPose,uprightGantryYaw} from "./gantry-pose.mjs?v=20261221-center-lock";
-import {shelfSlot} from "./workshop-cell.mjs?v=20261221-center-lock";
+import {checkedOrientation,gantryExtents,gantryPartAt,stockForGantryPose,uprightGantryYaw} from "./gantry-pose.mjs?v=20261222-walk-clearance";
+import {shelfSlot} from "./workshop-cell.mjs?v=20261222-walk-clearance";
 export const GANTRY_STATIONS=Object.freeze({
  floor:{label:"床上整備",x:FLOOR.x,z:FLOOR.z},
  vehicle:{label:"車両整備",x:SERVICE_BAY.x,z:SERVICE_BAY.z},
