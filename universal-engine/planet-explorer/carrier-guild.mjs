@@ -1,3 +1,4 @@
+import {ShipFirstOfficer} from "./ship-first-officer.mjs";
 import {ConquestSystem,BUILTIN_FACTIONS,contribution,solPay} from "./conquest-system.mjs?v=20261219-conquest";
 // All records are local single-player state, shared across planet saves.
 // Proofs are written by actual gameplay events, not a "complete quest" button.
@@ -11,11 +12,12 @@ export class CarrierGuild{
  constructor(data={}){
   this.data={version:1,discoveries:{},defeats:{},missions:{},receipts:{},history:[],membership:null,sectors:{},conquests:{},sequence:0,...copy(data||{})};
   this.conquest=new ConquestSystem(this.data.conquestV2,this.data.sectors);this.data.conquestV2=this.conquest.data;this.data.version=2;
+  this.firstOfficer=new ShipFirstOfficer(this.data.firstOfficer);
   for(const m of [...this.data.history,...(this.data.membership?[this.data.membership]:[])]){
    m.conquests=Number(m.conquests)||0;m.payId??="legacy-"+m.id+"-"+String(m.start);m.paidSol=Number(m.paidSol)||0;
   }
  }
- snapshot(){return copy(this.data);}
+ snapshot(){return copy({...this.data,firstOfficer:this.firstOfficer.snapshot()});}
  get factions(){return this.conquest.factions;}
  get current(){return this.conquest.faction(this.data.membership?.id);}
  get rate(){return contribution(this.data.membership);}
