@@ -1,4 +1,4 @@
-import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261222-walk-clearance";
+import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261222-turret-direct";
 /** Single mobile spacecraft: a parked geodetic footprint; only one planet can own it. */
 const finite=n=>Number.isFinite(n);
 const radians=Math.PI/180;

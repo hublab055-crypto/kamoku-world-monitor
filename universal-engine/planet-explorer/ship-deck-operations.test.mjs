@@ -220,11 +220,24 @@ test("auto landing defense alternates independent available gun mounts",()=>{
 });
 test("recoil kicks along the animated barrel and returns at half a second",async()=>{
  const {turretShotVisual}=await import("./ship-deck-operations.mjs");
- const o=new ShipDeckOperations(),t=o.turrets.port;o.markShot("port");
- assert.equal(turretShotVisual(t).flash,1);
- o.tick(0,.055);const peak=turretShotVisual(t);assert.ok(peak.recoil>.30);
- o.tick(0,.12);assert.ok(turretShotVisual(t).recoil<peak.recoil);assert.equal(turretShotVisual(t).flash,0);
- for(let k=0;k<4;k++)o.tick(0,.12);assert.equal(turretShotVisual(t).recoil,0);assert.equal(turretShotVisual(t).smoke,0);
+ const o=new ShipDeckOperations(),t=o.turrets.port;o.markShot("port",1000);
+ assert.equal(turretShotVisual(t,1000).flash,1);
+ o.tick(0,.055);const peak=turretShotVisual(t,1055);assert.ok(peak.recoil>.30);
+ o.tick(0,.12);assert.ok(turretShotVisual(t,1175).recoil<peak.recoil);assert.equal(turretShotVisual(t,1175).flash,0);
+ for(let k=0;k<4;k++)o.tick(0,.12);assert.equal(turretShotVisual(t,1655).recoil,0);assert.equal(turretShotVisual(t,1655).smoke,0);
+});
+test("shot visuals expire without frames and never survive a save or legacy snapshot",async()=>{
+ const {turretShotVisual}=await import("./ship-deck-operations.mjs");
+ const o=new ShipDeckOperations(),t=o.turrets.port;
+ o.markShot("port",1000);const stale={...t};
+ assert.ok(turretShotVisual(stale,1060).flash>0);
+ assert.equal(turretShotVisual(stale,1121).flash,0);
+ for(const k of ["recoil","flash","smoke"])assert.equal(turretShotVisual(stale,1501)[k],0,k);
+ const saved=o.snapshot();for(const k of ["recoil","flash","shotAt"])assert.equal(k in saved.turrets.port,false);
+ const restored=new ShipDeckOperations({turrets:{port:{recoil:.5,flash:.12}}});
+ assert.equal(turretShotVisual(restored.turrets.port,2000).smoke,0);
+ assert.equal(turretShotVisual({recoil:.5,flash:.12},2000).flash,0);
+ o.markShot("port",2000);assert.equal(turretShotVisual(t,2000).flash,1);
 });
 test("manual roof controls keep C/B side-by-side and unlock the same fire button after recovery",async t=>{
  const {installDeckOperationsUI}=await import("./ship-deck-operations-ui.mjs");
@@ -240,20 +253,25 @@ test("manual roof controls keep C/B side-by-side and unlock the same fire button
  const host=new Element();globalThis.document={querySelector:()=>host,createElement:()=>new Element()};
  t.after(()=>{delete globalThis.document;});
  const v=new ShipJourney({originId:"terra",status:"landed",interior:{deck:"roof",x:4.1,z:4.4,suitOn:true}}),c=new SpaceCombat(),o=c.deckOps,id="starboard-aft";
- o.manual(id,"mode","manual");o.manual(id,"load");
  const ui=installDeckOperationsUI({getVoyage:()=>v,getCombat:()=>c,notify(){},onFire:id=>o.manual(id,"fire")});
- ui.update();const root=host.children[0],content=root.querySelector("[data-content]");
- assert.ok(root.open);assert.equal(o.selected,id);
+ ui.update();const root=host.children[0],content=host.children[1];
+ assert.equal(root.hidden,true);assert.equal(content.hidden,false);assert.equal(o.selected,id);assert.equal(o.turrets[id].mode,"auto");
  const all=()=>{const get=e=>[e,...e.children.flatMap(get)];return get(content);};
  const knob=all().find(e=>e.attrs["aria-label"]==="C 旋回 ダイヤル");
  const pitch=all().find(e=>e.attrs["aria-label"]==="B 仰角 ダイヤル");assert.ok(knob&&pitch);
+ const actions=content.children[1];assert.deepEqual(actions.children.map(e=>e.textContent),["装填","発射","排莢","整備"]);
+ assert.equal(content.children[2].hidden,true);assert.equal(content.children[3].hidden,true);
  const evt=(x,y)=>({button:0,pointerId:1,clientX:x,clientY:y,preventDefault(){},stopPropagation(){}});
  knob.onpointerdown(evt(39,0));knob.onpointermove(evt(78,39));knob.onpointerup(evt(78,39));
- assert.ok(Math.abs(o.turrets[id].yaw-Math.PI/2)<.001);
+ assert.ok(Math.abs(o.turrets[id].yaw-Math.PI/2)<.001);assert.equal(o.turrets[id].mode,"manual");
  pitch.onkeydown({key:"ArrowUp",preventDefault(){},stopPropagation(){}});assert.ok(o.turrets[id].pitch>0);
  const fire=()=>all().find(e=>e.textContent==="発射");const click=()=>fire().onclick({stopPropagation(){}});
- assert.equal(fire().disabled,false);click();assert.equal(fire().disabled,true);
- for(let k=0;k<5;k++)o.tick(0,.1);ui.update();assert.equal(fire().disabled,false);click();assert.equal(o.turrets[id].chamber,"spent");
+ const load=actions.children[0];assert.equal(fire().disabled,true);load.onclick({stopPropagation(){}});
+ const original=fire();assert.equal(fire().disabled,false);click();assert.equal(fire().disabled,true);
+ for(let k=0;k<5;k++)o.tick(0,.1);ui.update();assert.equal(fire(),original);assert.equal(fire().disabled,false);click();assert.equal(o.turrets[id].chamber,"spent");
+ actions.children[3].onclick({stopPropagation(){}});assert.equal(content.children[2].hidden,false);
+ const auto=all().find(e=>e.textContent==="自動へ");auto.onclick({stopPropagation(){}});assert.equal(o.turrets[id].mode,"auto");
+ v.interior.x=0;v.interior.z=12;ui.update();assert.equal(content.hidden,true);assert.equal(content.children.length,0);
 });
 
 test("radar/optical equipment are independent physical modules and migrate through old saves",async()=>{

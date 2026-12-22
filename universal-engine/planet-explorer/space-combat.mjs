@@ -1,7 +1,7 @@
 import {radarPoint,opticalPoint,normalizeRadarRange,SENSOR_IDS} from "./ship-radar.mjs?v=20261222-spherical-radar";
-import {ShipDeckOperations,stationNear,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261222-spherical-radar";
+import {ShipDeckOperations,stationNear,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261222-turret-direct";
 import {CARRIER_ID} from "./carrier-docking.mjs?v=20261219-carrier-port";
-import {normalizeTurrets,aimTurret,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261222-walk-clearance";
+import {normalizeTurrets,aimTurret,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261222-turret-direct";
 import {ASTEROID_CONTACTS,SpaceIndustry} from "./space-resource-industry.mjs?v=20261116";
 /** Shipboard targeting core. No DOM/WebXR dependency; one combat session per voyage.
  * Contacts share the integrated voyage route frame; this is a local encounter

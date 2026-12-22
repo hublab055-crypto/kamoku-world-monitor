@@ -1,5 +1,5 @@
 // Ship-local Y is vertical. Operator Z is vertical; operator Y maps to local Z.
-import {ENGINE_SERVICE_BENCH as B,SERVICE_BAY} from "./ship-hangar-layout.mjs?v=20261222-walk-clearance";
+import {ENGINE_SERVICE_BENCH as B,SERVICE_BAY} from "./ship-hangar-layout.mjs?v=20261222-turret-direct";
 import {ASSEMBLY_LOCATION,WORKPIECE_SHELF,SHIP_WALK_LIMIT} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 import {MACHINES,ManualMachine} from "./manual-machining.mjs?v=20261222-walk-clearance";
 import {FLOOR} from "./floor-fabrication.mjs?v=20261222-walk-clearance";

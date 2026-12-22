@@ -1,5 +1,5 @@
 import {createFactoryMachine} from "./factory-machine.mjs?v=20261220-factory";
-import {recoverVehicle} from "./vehicle-salvage.mjs?v=20261222-walk-clearance";
+import {recoverVehicle} from "./vehicle-salvage.mjs?v=20261222-turret-direct";
 import {buyIndustrial} from "./uc-catalog.mjs?v=20261220-free-bike";
 import {coordinateState} from "./machining-coordinates.mjs?v=20261207-probe-buttons";
 import {installHandFinishing} from "./hand-finishing-ui.mjs?v=20261211-hand";
