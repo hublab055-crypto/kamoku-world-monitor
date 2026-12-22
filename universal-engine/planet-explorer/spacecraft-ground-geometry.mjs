@@ -1,4 +1,4 @@
-import {SHIP_STERN,EXIT_RAMP,SHIP_ROOF_Y,HATCH_HEIGHT} from "./ship-hangar-layout.mjs?v=20261221-center-lock";
+import {SHIP_STERN,EXIT_RAMP,SHIP_ROOF_Y,HATCH_HEIGHT} from "./ship-hangar-layout.mjs?v=20261222-spherical-radar";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261221-center-lock";
 /** Procedural reusable exterior mesh; forward is local -Z and rear hatch follows SHIP_STERN. */
 const unit=v=>{const l=Math.hypot(...v)||1;return v.map(n=>n/l);};

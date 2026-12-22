@@ -64,10 +64,10 @@ test("second-deck airlock, sloped roof access and local equipment service",()=>{
  assert.equal(v.roofAirlockAction("suit").ok,false);
  const save=new ShipJourney(v.snapshot());assert.equal(save.interior.deck,"roof");assert.equal(save.roofHatchOpen,true);
  // Walk around the slope cutout and approach the starboard turret.
- walk(0,1,20);walk(1,0,196);
+ walk(0,1,35);walk(1,0,196);walk(0,-1,8);
  assert.equal(roofEquipmentNear(i,v.turrets),"starboard");assert.equal(stationNear(i),"turret");
  // Return using the identical slope, then seal and repressurize.
- walk(-1,0,200);walk(0,-1,20);walk(1,0,45);
+ walk(0,1,8);walk(-1,0,200);walk(0,-1,35);walk(1,0,45);
  assert.equal(i.deck,"upper");assert.ok(v.roofChamber());
  assert.equal(v.roofAirlockAction("outer").ok,true);
  assert.equal(v.roofAirlockAction("press").ok,true);
@@ -178,3 +178,148 @@ test("airlock HUD does not depend on combat and exposes outbound and return cont
  assert.ok(content.children.some(e=>e.textContent==="減圧室へ戻る"));
 });
 
+
+test("four individually serviceable AA mounts plus existing launcher, including legacy saved IDs",()=>{
+ const old=[{id:"port",x:-2.4,z:-2,enabled:false},{id:"starboard",x:2.4,z:-3},{id:"launcher",x:.25,z:6}];
+ const m=normalizeTurrets(old);assert.equal(m.length,5);assert.equal(m.filter(q=>q.weapon==="pulse").length,4);
+ assert.equal(m.find(q=>q.id==="launcher").z,6);assert.equal(m[0].enabled,false);
+ const o=new ShipDeckOperations({modules:{port:{integrity:53}},turrets:{port:{ammo:17,mode:"manual"}}});
+ for(const id of ["port-aft","starboard-aft"]){assert.equal(o.ready(id),true);assert.equal(o.turrets[id].ammo,60);}
+ assert.equal(o.modules.port.integrity,53);assert.equal(o.turrets.port.ammo,17);
+ for(const mount of m.filter(q=>q.weapon==="pulse")){
+  const i=new ShipInterior({deck:"roof",suitOn:true,x:mount.x+(mount.x<0?-1.4:1.4),z:mount.z,roofMounts:m});
+  assert.equal(i.canOccupy(i.x,i.z),true);assert.equal(roofEquipmentNear(i,m),mount.id);assert.equal(i.canOccupy(mount.x,mount.z),false);
+ }
+});
+test("manual launcher cycle runs on real frame time with world paused and conserves rounds",()=>{
+ const c=new SpaceCombat({deckOps:{turrets:{"port-aft":{mode:"manual",ammo:3}}}}),o=c.deckOps,id="port-aft";
+ assert.ok(o.manual(id,"load").ok);assert.equal(o.turrets[id].ammo,2);
+ for(let n=0;n<3;n++){
+  assert.ok(o.manual(id,"fire").ok);assert.equal(o.turrets[id].chamber,"spent");
+  assert.equal(o.manual(id,"fire").ok,false);
+  for(let k=0;k<5;k++)c.syncVisibility([],0,{eligible:false,mechanismDt:.1});
+  assert.equal(o.turrets[id].cooldown,0);
+  assert.equal(o.turrets[id].chamber,n===2?"empty":"loaded");
+ }
+ assert.equal(o.turrets[id].ammo,0);assert.equal(c.elapsed,0);
+ assert.equal(o.manual(id,"fire").ok,false);
+});
+test("optional manual-only ejection and reload remain separate",()=>{
+ const o=new ShipDeckOperations(),id="starboard-aft";assert.ok(o.manual(id,"mode","manual").ok);
+ assert.ok(o.manual(id,"auto-cycle",false).ok);assert.ok(o.manual(id,"load").ok);assert.ok(o.manual(id,"fire").ok);
+ for(let k=0;k<10;k++)o.tick(0,.1);
+ assert.equal(o.turrets[id].chamber,"spent");
+ assert.ok(o.manual(id,"eject").ok);assert.ok(o.manual(id,"load").ok);assert.ok(o.manual(id,"fire").ok);
+ assert.equal(new ShipDeckOperations(o.snapshot()).turrets[id].autoCycle,false);
+});
+test("auto landing defense alternates independent available gun mounts",()=>{
+ const o=new ShipDeckOperations(),m=normalizeTurrets().filter(m=>m.weapon==="pulse"),target={hp:100,local:[0,2,-50]},fired=[];
+ for(let k=0;k<80&&fired.length<4;k++){o.tick(.12);const hit=o.autoShot(m,[target],aimTurret);if(hit)fired.push(hit.mount.id);}
+ assert.equal(new Set(fired).size,4);
+ for(const mount of m)assert.equal(o.turrets[mount.id].ammo,59);
+});
+test("recoil kicks along the animated barrel and returns at half a second",async()=>{
+ const {turretShotVisual}=await import("./ship-deck-operations.mjs");
+ const o=new ShipDeckOperations(),t=o.turrets.port;o.markShot("port");
+ assert.equal(turretShotVisual(t).flash,1);
+ o.tick(0,.055);const peak=turretShotVisual(t);assert.ok(peak.recoil>.30);
+ o.tick(0,.12);assert.ok(turretShotVisual(t).recoil<peak.recoil);assert.equal(turretShotVisual(t).flash,0);
+ for(let k=0;k<4;k++)o.tick(0,.12);assert.equal(turretShotVisual(t).recoil,0);assert.equal(turretShotVisual(t).smoke,0);
+});
+test("manual roof controls keep C/B side-by-side and unlock the same fire button after recovery",async t=>{
+ const {installDeckOperationsUI}=await import("./ship-deck-operations-ui.mjs");
+ class Element{
+  style={};children=[];selectors=new Map();hidden=false;open=false;textContent="";attrs={};
+  append(...items){this.children.push(...items);}
+  replaceChildren(){this.children=[];}
+  querySelector(key){if(!this.selectors.has(key))this.selectors.set(key,new Element());return this.selectors.get(key);}
+  setAttribute(k,v){this.attrs[k]=v;}
+  getBoundingClientRect(){return {left:0,top:0,width:78,height:78};}
+  setPointerCapture(){}
+ }
+ const host=new Element();globalThis.document={querySelector:()=>host,createElement:()=>new Element()};
+ t.after(()=>{delete globalThis.document;});
+ const v=new ShipJourney({originId:"terra",status:"landed",interior:{deck:"roof",x:4.1,z:4.4,suitOn:true}}),c=new SpaceCombat(),o=c.deckOps,id="starboard-aft";
+ o.manual(id,"mode","manual");o.manual(id,"load");
+ const ui=installDeckOperationsUI({getVoyage:()=>v,getCombat:()=>c,notify(){},onFire:id=>o.manual(id,"fire")});
+ ui.update();const root=host.children[0],content=root.querySelector("[data-content]");
+ assert.ok(root.open);assert.equal(o.selected,id);
+ const all=()=>{const get=e=>[e,...e.children.flatMap(get)];return get(content);};
+ const knob=all().find(e=>e.attrs["aria-label"]==="C 旋回 ダイヤル");
+ const pitch=all().find(e=>e.attrs["aria-label"]==="B 仰角 ダイヤル");assert.ok(knob&&pitch);
+ const evt=(x,y)=>({button:0,pointerId:1,clientX:x,clientY:y,preventDefault(){},stopPropagation(){}});
+ knob.onpointerdown(evt(39,0));knob.onpointermove(evt(78,39));knob.onpointerup(evt(78,39));
+ assert.ok(Math.abs(o.turrets[id].yaw-Math.PI/2)<.001);
+ pitch.onkeydown({key:"ArrowUp",preventDefault(){},stopPropagation(){}});assert.ok(o.turrets[id].pitch>0);
+ const fire=()=>all().find(e=>e.textContent==="発射");const click=()=>fire().onclick({stopPropagation(){}});
+ assert.equal(fire().disabled,false);click();assert.equal(fire().disabled,true);
+ for(let k=0;k<5;k++)o.tick(0,.1);ui.update();assert.equal(fire().disabled,false);click();assert.equal(o.turrets[id].chamber,"spent");
+});
+
+test("radar/optical equipment are independent physical modules and migrate through old saves",async()=>{
+ const {RADAR_MOUNT,OPTICAL_MOUNT}=await import("./ship-deck-operations.mjs");
+ const c=new SpaceCombat(),o=c.deckOps;
+ for(const m of [RADAR_MOUNT,OPTICAL_MOUNT]){
+  const x=m.id==="radar"?m.x+1.5:1.5;
+  const i=new ShipInterior({deck:"roof",suitOn:true,x,z:m.z,roofMounts:normalizeTurrets()});
+  assert.equal(roofEquipmentNear(i),m.id);assert.equal(stationNear(i),m.id);
+  assert.equal(i.canOccupy(m.x,m.z),false);
+  o.damage(m.id,100);assert.equal(c.lockSensorsReady(),false);
+  assert.equal(o.service(m.id,"remove",m.id,c).ok,true);
+  assert.equal(c.repairPart(m.id).ok,false);assert.equal(o.service(m.id,"repair","workshop",c).ok,true);
+  assert.equal(o.service(m.id,"install",m.id,c).ok,true);assert.equal(c.lockSensorsReady(),true);
+  assert.equal(o.modules[m.id].integrity,35);
+ }
+ const v=new ShipJourney({originId:"terra",radarHologram:false,radarRange:5000});
+ const restored=new ShipJourney(v.snapshot());assert.equal(restored.radarHologram,false);assert.equal(restored.radarRange,5000);
+ const re=new SpaceCombat(c.systemSnapshot());assert.equal(re.deckOps.modules.radar.integrity,35);assert.equal(re.deckOps.modules.optical.integrity,35);
+});
+test("each sensor failure breaks an existing lock and blocks auto, gaze, manual-assisted lock, and automatic ground defense",()=>{
+ for(const part of ["radar","optical"]){
+  const v=new ShipJourney({originId:"terra",status:"origin-orbit",seated:true}),c=new SpaceCombat();
+  c.advance(.1,v);c.fireControl=true;
+  c.syncVisibility([],0,{eligible:true,voyage:v});assert.ok(c.locked.length>0);
+  const id=c.locked[0];
+  c.deckOps.damage(part,100);
+  c.syncVisibility([{id,onScreen:true,u:.5,v:.5}],.12,{vr:true,eligible:true,voyage:v});
+  for(let k=0;k<10;k++)c.syncVisibility([{id,onScreen:true,u:.5,v:.5}],.12,{vr:true,eligible:true,voyage:v});
+  assert.equal(c.locked.length,0);assert.equal(c.acquire(id),false);assert.equal(c.lockContact(id,v),false);assert.equal(c.fire(true).ok,false);
+  assert.equal(c.deckOps.autoShot(normalizeTurrets(),[{hp:100,local:[0,0,-50]}],aimTurret),null);
+  // If only the optical tracker is broken the radar still sees contacts.
+  assert.equal(c.radarContacts(v,5000).length>0,part==="optical");
+  const m=c.turrets[0],i=v.interior;i.seated=false;v.seated=false;i.deck="roof";i.suitOn=true;i.x=m.x-1.4;i.z=m.z;
+  c.deckOps.manual(m.id,"mode","manual");c.deckOps.manual(m.id,"load");
+  assert.equal(c.manualSpaceShot(m.id,v).ok,true);
+  assert.equal(c.repairPart(part).ok,true);assert.equal(c.lockSensorsReady(v),true);
+ }
+});
+test("radar points use three-dimensional ship-relative coordinates and filter by true radial distance",async()=>{
+ const {radarPoint,radarGridGeometry,RADAR_RADIUS,opticalPoint}=await import("./ship-radar.mjs");
+ const {shipPointToEncounter}=await import("./space-combat.mjs");
+ const v=new ShipJourney({originId:"terra",status:"origin-orbit",attitudeYawDeg:46,pitchDeg:20,seated:true}),c=new SpaceCombat();
+ const target=c.targets[0];target.position=shipPointToEncounter([300,402,-200],v);
+ let hits=c.radarContacts(v,1500),hit=hits.find(h=>h.id===target.id);assert.ok(hit);
+ assert.ok(Math.abs(hit.point[0]-.06)<1e-8);assert.ok(Math.abs(hit.point[1]-.08)<1e-8);assert.ok(Math.abs(hit.point[2]+.04)<1e-8);
+ assert.equal(c.radarContacts(v,500).some(h=>h.id===target.id),false);
+ assert.equal(radarPoint([0,0,1501],1500),null);
+ assert.deepEqual(radarPoint([0,0,1500],1500).point,[0,0,RADAR_RADIUS]);
+ const grid=radarGridGeometry();assert.ok(grid.indices.length>1000);
+ for(let k=0;k<grid.positions.length;k+=3)assert.ok(Math.abs(Math.hypot(...grid.positions.slice(k,k+3))-RADAR_RADIUS)<1e-8);
+ assert.deepEqual(opticalPoint([0,0,-100]),{x:0,y:-0,distance:100});
+ assert.equal(opticalPoint([0,0,100]),null);assert.ok(Math.abs(opticalPoint([-100,0,0],Math.PI/2).x)<1e-8);
+});
+test("ground radar does not show unrelated space contacts; power and warp block sensors",()=>{
+ const v=new ShipJourney({originId:"terra",status:"landed"}),c=new SpaceCombat();
+ c.groundRadarContacts=[{id:"raid",hp:30,name:"奪還兵",relative:[20,0,8],faction:"hostile"},{id:"dead",hp:0,relative:[1,0,1]}];
+ assert.deepEqual(c.radarContacts(v,1500).map(c=>c.id),["raid"]);
+ v.powerOn=false;assert.equal(c.radarContacts(v,1500).length,0);assert.equal(c.lockSensorsReady(v),false);
+ v.powerOn=true;const warp=new ShipJourney({originId:"terra",status:"cruise",warpEngaged:true});assert.equal(c.radarContacts(warp,1500).length,0);assert.equal(c.lockSensorsReady(warp),false);
+});
+test("unshielded combat damage can destroy either sensor and repair consumes a finite kit",()=>{
+ for(const [id,elapsed] of [["radar",.4],["optical",.5]]){
+  const c=new SpaceCombat();c.elapsed=elapsed;c.player.shield=0;c.locked=["pirate-alpha"];
+  c.applyDamage(c.player,70,"player");
+  assert.equal(c.deckOps.modules[id].integrity,0);assert.equal(c.lockSensorsReady(),false);assert.equal(c.locked.length,0);
+  const kits=c.supplies.kits;assert.ok(c.repairPart(id).ok);assert.equal(c.supplies.kits,kits-1);assert.equal(c.deckOps.modules[id].integrity,35);
+ }
+});

@@ -1,7 +1,7 @@
 /** Original low-poly fictional turret visual meshes. Forward = -Z.
  * Base is hull-fixed, housing follows yaw, emitter follows yaw and pitch.
  */
-import {TURRET_BASE_RADIUS_Y} from "./ship-turrets.mjs?v=20261221-center-lock";
+import {TURRET_BASE_RADIUS_Y} from "./ship-turrets.mjs?v=20261222-spherical-radar";
 const mesh=()=>({positions:[],normals:[],colors:[],indices:[]});
 const sub=(a,b)=>a.map((v,i)=>v-b[i]);
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -15,6 +15,7 @@ function rings(g,r0,r1,col){
  for(let i=1;i<r0.length-1;i++){tri(g,r0[0],r0[i],r0[i+1],col);tri(g,r1[0],r1[i+1],r1[i],col);}
 }
 const oct=(y,rx,rz)=>Array.from({length:8},(_,i)=>{const a=(i+.5)*Math.PI/4;return [Math.cos(a)*rx,y,Math.sin(a)*rz];});
+const tube=(z,x,r,n=12)=>Array.from({length:n},(_,i)=>{const a=i*2*Math.PI/n;return [x+r*Math.cos(a),r*Math.sin(a),z];});
 const rect=(y,x,z,rx,rz)=>[[x-rx,y,z-rz],[x+rx,y,z-rz],[x+rx,y,z+rz],[x-rx,y,z+rz]];
 function box(g,x,y,z,rx,h,rz,c){rings(g,rect(y,x,z,rx,rz),rect(y+h,x,z,rx,rz),c);}
 const armor=[.51,.62,.70],dark=[.13,.20,.27],metal=[.31,.42,.51],edge=[.68,.76,.80],glow=[.13,.80,.91],amber=[.95,.68,.22];
@@ -39,10 +40,10 @@ export function shipTurretGeometry(kind="pulse"){
  }else{
   for(const x of small?[0]:[-.39,.39]){
    const r=small?.17:.20;
-   box(emitter,x,-r,-.45,r,r*2,.44,metal);
-   box(emitter,x,-r*.64,-1.50,r*.68,r*1.28,1.1,armor);
-   box(emitter,x,-r,-2.40,r,r*2,.21,dark);
-   box(emitter,x,-r*.55,-2.63,r*.60,r*1.1,.035,glow);
+   rings(emitter,tube(-.01,x,r),tube(-.9,x,r),metal);
+   rings(emitter,tube(-.9,x,r*.72),tube(-2.43,x,r*.72),armor);
+   rings(emitter,tube(-2.43,x,r),tube(-2.63,x,r),dark);
+   rings(emitter,tube(-2.631,x,r*.58),tube(-2.635,x,r*.58),glow);
   }
  }
  return {base,housing,emitter,indicator};

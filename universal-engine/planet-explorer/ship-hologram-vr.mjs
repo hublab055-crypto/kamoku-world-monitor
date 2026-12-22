@@ -1,11 +1,12 @@
-import {PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261221-center-lock";
-import {snapHologramLever} from "./ship-cockpit-hologram.mjs?v=20261221-center-lock";
+import {PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261222-spherical-radar";
+import {snapHologramLever} from "./ship-cockpit-hologram.mjs?v=20261222-spherical-radar";
 
 /** Pilot-relative metres. All opaque controls remain below the seated pilot eye line (Y=1.25). */
 export const XR_HOLO_Z=PILOT_SEAT_Z-.48;
 export const XR_HOLO_READOUT_X=Object.freeze([-1.04,-.88,-.72,-.56]);
 export const XR_HOLO_READOUT_Y=1.16;
 export const XR_HOLO_PANELS=Object.freeze([
+ Object.freeze({side:"center",x:0,y:.30,z:XR_HOLO_Z,width:.30,height:.54}),
  Object.freeze({side:"left",x:-.76,y:.78,z:XR_HOLO_Z,width:.78,height:.84}),
  Object.freeze({side:"right",x:.76,y:.78,z:XR_HOLO_Z,width:.78,height:.84})
 ]);
@@ -14,6 +15,8 @@ export const XR_HOLO_SLIDERS=Object.freeze([
  Object.freeze({id:"vol",x:-.57,minY:.64,maxY:.81,z:XR_HOLO_Z,vol:true})
 ]);
 export const XR_HOLO_BUTTONS=Object.freeze([
+ Object.freeze({id:"radar",x:0,y:.44,z:XR_HOLO_Z,label:"RADAR"}),
+ Object.freeze({id:"radar-range",x:0,y:.19,z:XR_HOLO_Z,label:"RANGE"}),
  Object.freeze({id:"gear",x:-.96,y:1.04,z:XR_HOLO_Z,label:"GEAR"}),
  Object.freeze({id:"hatch",x:-.57,y:1.04,z:XR_HOLO_Z,label:"HATCH"}),
  Object.freeze({id:"primary",x:-.96,y:.55,z:XR_HOLO_Z,label:"GO"}),
