@@ -1,3 +1,4 @@
+import {scoopArm,loadArm,approachArm,miningWorkDecision} from "./crew-mining-work.mjs";
 /** NPC duties call the same game systems as the player; no simulated rewards or
  * damage are issued outside those systems. Runtime orders are local to a session. */
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -18,11 +19,11 @@ export function crewGroundFireReady(v){
 export class CrewDuties {
  constructor(saved={}){
   this.fire=saved?.fire!==false;
-  this.engineer=saved?.engineer!==false;
+  this.engineer=saved?.engineer!==false;this.navigator=saved?.navigator!==false;
   this.airlock=null;this.engineOrder=null;this.clock=0;this.serviceClock=0;
-  this.status={engineer:"監視",companion:"待機",security:"監視"};
+  this.status={engineer:"監視",companion:"待機",security:"監視",navigator:"待機"};
  }
- snapshot(){return {fire:this.fire,engineer:this.engineer};}
+ snapshot(){return {fire:this.fire,engineer:this.engineer,navigator:this.navigator};}
  requestAirlock(action,execute){
   if(this.airlock)return {ok:false,message:"保安員が操作中です"};
   if(typeof execute!=="function")return {ok:false,message:"操作できません"};
@@ -43,10 +44,10 @@ export class CrewDuties {
   for(const m of interior.crew){m.duty=null;m.dutyTime=this.clock;}
   if(!v||v.carrierDocking?.visitor)return;
   const combat=context.combat;
-  const busy=m=>m.following||interior.greetings.pair?.member===m;
+  const busy=m=>m.following||interior.greetings.pair?.member===m||interior.greetings.formal?.member===m;
   const assign=(id,duty,label)=>{
    const member=interior.crew.find(m=>m.id===id),home=homes.find(m=>m.id===id);
-   if(!member||busy(member))return false;
+   if(!member||busy(member)){this.status[id]="同行・交流中";return false;}
    // Resume a duty from a walk or conversation, without teleporting the NPC.
    interior.routine.endIfParticipant(interior,id);
    if(!atDutyStation(member,home)){
@@ -57,6 +58,12 @@ export class CrewDuties {
    if(home.seated)member.seated=true;
    this.status[id]=label;return true;
   };
+  if(this.navigator&&v.powerOn&&context.firstOfficer){
+   if(assign("navigator","navigator","航法・通信")){
+    context.firstOfficer.tick(dt,v,combat,context.officerContext);
+    this.status.navigator=context.firstOfficer.activity;
+   }
+  }else this.status.navigator="待機";
   if(this.fire&&(space.has(v.status)||context.conquest)){
    if(assign("companion","fire",context.conquest?"地上防衛・砲塔管制":"索敵・火器管制")){
     // Firing itself is owned by SpaceCombat / ShipDeckOperations.
@@ -133,9 +140,9 @@ export function advanceGroundCrew(squad,battle,{enabled,conquest=false}={}){
  * Existing surface collision and resource hit callbacks decide every outcome. */
 export class CrewMining {
  constructor(){this.enabled=false;this.clear();}
- clear(){this.id=null;this.origin=null;this.pose=null;this.target=null;this.phase=0;this.saveTime=0;this.stalled=0;this.status="待機";}
+ clear(){this.id=null;this.origin=null;this.pose=null;this.target=null;this.phase=0;this.saveTime=0;this.stalled=0;this.status="待機";this.workGoal=null;this.workKind=null;this.haulSide=null;}
  stop(){this.enabled=false;this.clear();}
- tick(dt,{fleet,ctx,nodes,visual,hit,stepDrive,snapshot,ground,blocked,persist}){
+ tick(dt,{fleet,ctx,nodes,visual,hit,stepDrive,snapshot,ground,blocked,persist,work}){
   if(!this.enabled||!(dt>0)||!ctx?.canDrive)return;
   const v=fleet?.vehicles.find(q=>q.kind==="excavator"&&q.surfacePose?.bodyId===ctx.bodyId&&!q.service?.removed);
   if(!v){this.clear();this.status="採掘車を地表へ配置してください";return;}
@@ -147,6 +154,10 @@ export class CrewMining {
    this.pose={...p,engine:true,speed:0,rpm:0,steer:0};
   }
   const p=this.pose, step=Math.min(.12,dt);
+  if(work){
+   this.tickWork(step,v,{ctx,nodes,visual,stepDrive,snapshot,ground,blocked,persist,work});
+   return;
+  }
   if(distance(p,ctx.controller)>120){this.status="採掘車から離れています";this.pose.speed=0;return;}
   const candidates=(nodes||[]).filter(n=>n.kind==="stone"&&distance(n,p)<35).map(visual).filter(Boolean);
   let target=candidates.find(n=>n.id===this.target);
@@ -183,4 +194,59 @@ export class CrewMining {
   this.saveTime+=step;
   if(this.saveTime>=2){this.saveTime=0;persist?.();}
  }
+ /** Cargo-aware autonomous work cycle. Real vehicle pose, arm rates and ledger
+  * are shared with manual operation. Surface staging does not move the player. */
+ tickWork(step,v,{ctx,nodes,visual,stepDrive,snapshot,ground,blocked,persist,work}){
+  let p=this.pose;
+  if(distance(p,ctx.controller)>120){p.speed=0;this.status="採掘車から離れています";return;}
+  const candidates=(nodes||[]).filter(n=>n.kind==="stone"&&distance(n,p)<35).map(visual).filter(Boolean);
+  let target=candidates.find(n=>n.id===this.target);
+  if(!target){target=candidates.sort((a,b)=>distance(a,p)-distance(b,p))[0];this.target=target?.id;if(this.workKind==="scoop")this.workGoal=null;}
+  const mode=miningWorkDecision(work.cargo(v.id),!!target);
+  if(mode!==this.workKind){this.workKind=mode;this.workGoal=null;}
+  this.phase+=step;
+  const drive=(to,radius,label)=>{
+   const d=distance(to,this.pose),heading=Math.atan2(to.x-this.pose.x,this.pose.z-to.z);
+   const err=angle(heading-this.pose.yaw);this.status=label;this.workGoal=null;
+   let remaining=step;
+   while(remaining>1e-6){
+    const delta=Math.min(.025,remaining),old=this.pose;
+    this.pose=stepDrive(old,{throttle:d>radius?Math.min(.45,Math.max(.16,(d-radius)*.22)):0,brake:d<=radius?1:0,steer:clamp(err*1.8,-1,1)},delta,{ground,blocked});
+    if(d>radius&&distance(old,this.pose)<.0001)this.stalled+=delta;else this.stalled=0;
+    remaining-=delta;
+   }
+   if(this.stalled>5){this.enabled=false;this.pose.speed=0;this.status="走行経路に障害物・停止";}
+  };
+  const operate=(kind,goal,label)=>{
+   if(!goal){this.enabled=false;this.status="作業範囲外のため停止";return;}
+   this.status=label;
+   const a=approachArm(v.arm||{},goal,step);v.arm=a.arm;
+   if(a.ready){
+    const r=work.perform(kind,v,this.pose);
+    this.workGoal=null;
+    if(!r?.ok){this.enabled=false;this.status=r?.message||"作業停止";}
+    if(kind==="scoop"&&r?.result?.stage==="collected")this.target=null;
+   }
+  };
+  if(mode==="haul"){
+   const to=work.haulTarget(p,this);
+   if(!to){this.enabled=false;this.status="船の荷下ろし地点が未設定";}
+   else if(distance(to,p)>1.4||Math.abs(p.speed)>.05)drive(to,1.4,"積荷を船の地表集積場へ運搬");
+   else if(!to.final){this.status="集積場へ進行中";}
+   else operate("unload",this.workGoal||={...v.arm,dump:42},"ダンプ荷下ろし");
+  }else if(mode==="load"){
+   if(Math.abs(p.speed)>.05)drive(p,1,"荷積み前に停車");
+   else operate("load",this.workGoal||=loadArm(p),"バケットから荷台へ積載");
+  }else if(mode==="scoop"){
+   // Return the dump bed to horizontal before the next digging cycle.
+   if((v.arm?.dump||0)>0){v.arm=approachArm(v.arm,{...v.arm,dump:0},step).arm;this.status="荷台を水平へ戻す";}
+   else if(distance(target,p)>2.45||Math.abs(p.speed)>.05)drive(target,2.45,"鉱床へ走行");
+   else operate("scoop",this.workGoal||=scoopArm(p,target,ground),"バケットで採掘");
+  }else{p.speed=0;if((v.arm?.dump||0)>0)v.arm=approachArm(v.arm,{...v.arm,dump:0},step).arm;this.status="採掘可能な鉱床を探索中";}
+  p=this.pose;
+  v.surfacePose={...snapshot(p,ctx.controller,ctx.bodyId),trailerAngle:p.trailerAngle??0};
+  this.saveTime+=step;
+  if(this.saveTime>=2||!this.enabled){this.saveTime=0;persist?.();}
+ }
+
 }
