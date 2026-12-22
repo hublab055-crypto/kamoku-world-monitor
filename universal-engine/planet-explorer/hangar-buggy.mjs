@@ -11,8 +11,8 @@ import {restoreSurfacePose,parkedSurfacePose,surfacePoseSnapshot,surfaceHeight,s
 import {restoredFasteners,restoredFastenerTypes,FASTENER_TYPES,rackPose,partsRackVisuals,removalPose,boltRemovalPose,fastenerMeshes,pickMaintenanceTarget,craneDragPoint,snapCraneTarget} from "./buggy-maintenance-gestures.mjs?v=20261222-turret-direct";
 import {installFactoryUI} from "./factory-ui.mjs?v=20261222-turret-direct";
 import {HangarHandling,installHandling,craneHeadPosition} from "./hangar-handling.mjs?v=20261222-turret-direct";
-import {VehicleFleet,collides,vehicleVisual,ensureMiningVehicle,ensureMotorcycle} from "./vehicle-fleet.mjs?v=20261222-turret-direct";
-import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=20261222-turret-direct";
+import {VehicleFleet,collides,vehicleVisual,ensureMiningVehicle,ensureMotorcycle} from "./vehicle-fleet.mjs?v=20261222-excavator-teach";
+import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=20261222-excavator-teach";
 import {FloorFabrication,engineVisual,frameVisual} from "./floor-fabrication.mjs?v=20261222-walk-clearance";
 import {installFloorFabrication} from "./floor-fabrication-ui.mjs?v=20261222-walk-clearance";
 import {platePreview,exchangeBuggyPlate,DRIVE_PART_SLOTS,drivePartPreview,exchangeBuggyDrivePart} from "./buggy-workpiece.mjs?v=20261222-walk-clearance";
