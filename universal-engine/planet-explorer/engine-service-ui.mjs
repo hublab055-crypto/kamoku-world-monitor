@@ -1,6 +1,6 @@
-import {ENGINE_SERVICE_BENCH as B} from "./ship-hangar-layout.mjs?v=20261222-quad-turrets";
-import {ENGINE_PARTS} from "./engine-service.mjs?v=20261222-quad-turrets";
-import {pickMaintenanceTarget} from "./buggy-maintenance-gestures.mjs?v=20261222-quad-turrets";
+import {ENGINE_SERVICE_BENCH as B} from "./ship-hangar-layout.mjs?v=20261222-spherical-radar";
+import {ENGINE_PARTS} from "./engine-service.mjs?v=20261222-spherical-radar";
+import {pickMaintenanceTarget} from "./buggy-maintenance-gestures.mjs?v=20261222-spherical-radar";
 
 export function installEngineServiceUI({container,model,getVoyage,save,log}){
  const hud=document.createElement("div");

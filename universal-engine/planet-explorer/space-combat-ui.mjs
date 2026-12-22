@@ -1,13 +1,14 @@
+import {nextRadarRange,normalizeRadarRange} from "./ship-radar.mjs?v=20261222-spherical-radar";
 import {CARRIER_ID,carrierDockingLabel,requestCarrierDocking,toggleCarrierAssist,cancelCarrierDocking,departCarrier} from "./carrier-docking.mjs?v=20261219-carrier-port";
 import {pickShipContact} from "./ship-view-gestures.mjs?v=20261109-cabin-tap";
-import {installShipService} from "./ship-service-ui.mjs?v=20261108-ciws-captain";
-import {installTurretEditor} from "./ship-turret-editor.mjs?v=20261222-quad-turrets";
-import {normalizeTurrets} from "./ship-turrets.mjs?v=20261222-quad-turrets";
-import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261222-quad-turrets";
-import {xrCockpitControlHit} from "./ship-control-hit.mjs?v=20261222-quad-turrets";
-import {xrHologramControlHit} from "./ship-hologram-vr.mjs?v=20261222-quad-turrets";
-import {installCockpitDashboard} from "./ship-cockpit-dashboard-ui.mjs?v=20261222-quad-turrets";
-import {installSpaceIndustryUI} from "./space-resource-industry-ui.mjs?v=20261222-quad-turrets";
+import {installShipService} from "./ship-service-ui.mjs?v=20261222-spherical-radar";
+import {installTurretEditor} from "./ship-turret-editor.mjs?v=20261222-spherical-radar";
+import {normalizeTurrets} from "./ship-turrets.mjs?v=20261222-spherical-radar";
+import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261222-spherical-radar";
+import {xrCockpitControlHit} from "./ship-control-hit.mjs?v=20261222-spherical-radar";
+import {xrHologramControlHit} from "./ship-hologram-vr.mjs?v=20261222-spherical-radar";
+import {installCockpitDashboard} from "./ship-cockpit-dashboard-ui.mjs?v=20261222-spherical-radar";
+import {installSpaceIndustryUI} from "./space-resource-industry-ui.mjs?v=20261222-spherical-radar";
 
 /** Screen-space markers share the real WebGL ship projection. XR uses the
  * same projected contacts for gaze dwell, but no DOM markers in the headset.
@@ -98,6 +99,7 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
  lockButton.onclick=()=>{
   const v=getVoyage(),model=getCombat();
   if(!model||!combatEligible(v)){feedbackWhenUnavailable();return;}
+  if(!model.lockSensorsReady(v)){notify(model.sensorFault(v)+"：ロック停止");return;}
   const contacts=model.combatTargets.map(target=>({target,range:shipContactDistance(target,v)}))
    .filter(({range})=>range<=1500).sort((a,b)=>a.range-b.range);
   const nearest=contacts[0]?.target;
@@ -107,7 +109,7 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
  consolePanel.append(lockButton);
  const fireControl=document.createElement("button");
  fireControl.type="button";
- fireControl.onclick=()=>{const m=getCombat();if(m)m.fireControl=!m.fireControl;};
+ fireControl.onclick=()=>{const m=getCombat(),v=getVoyage();if(m&&m.lockSensorsReady(v)){m.fireControl=!m.fireControl;if(v)v.autoLockOn=m.fireControl;}else if(m)notify(m.sensorFault(v)+"：ロック停止");};
  consolePanel.append(fireControl);
  const industryUI=installSpaceIndustryUI({root,consolePanel,getCombat,getVoyage,notify,selectResource:selectNavigation,fireMine:fire});
  const targetNodes=new Map();
@@ -273,7 +275,9 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
     {ok:false,message:"目的地を選択してから航行を開始してください"};
    else if(v.status==="atmosphere"||v.readyToLand)result=onLand();
    else result={ok:false,message:"この飛行段階では離着陸を開始できません"};
-  }else if(id==="hatch")result=onHatch();
+  }else if(id==="radar"){v.radarHologram=v.radarHologram===false;result={ok:true,message:"球形レーダー "+(v.radarHologram?"ON":"OFF")};}
+  else if(id==="radar-range"){v.radarRange=nextRadarRange(v.radarRange);result={ok:true,message:"レーダー "+v.radarRange+" m"};}
+  else if(id==="hatch")result=onHatch();
   else if(id==="gear"){
    v.cycleGear();result={ok:true,message:"ランディングギア："+v.gearMode.toUpperCase()};
   }else if(id==="autopilot"){
@@ -281,7 +285,7 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
   }else if(id==="weapon"){
    setWeapon();return true;
   }else if(model){
-   if(id==="lock"){model.fireControl=!model.fireControl;v.autoLockOn=model.fireControl;result={ok:true,message:"自動ロック "+(model.fireControl?"ON":"OFF")};}
+   if(id==="lock"){if(!model.lockSensorsReady(v))result={ok:false,message:model.sensorFault(v)+"：自動ロック停止"};else{model.fireControl=!model.fireControl;v.autoLockOn=model.fireControl;result={ok:true,message:"自動ロック "+(model.fireControl?"ON":"OFF")};}}
    else if(id==="autoFire"){
     model.autoFire=!model.autoFire;v.autoFire=model.autoFire;
     result={ok:true,message:"自動火器管制 "+(model.autoFire?"ON":"OFF")};
@@ -304,8 +308,9 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
   update(0,{vr:isVR()});
  }
  function scan(){
-  const model=getCombat();if(!model||!active()){feedbackWhenUnavailable();return false;}
-  scannedIds=new Set(model.allContacts.filter(t=>shipContactDistance(t,getVoyage())<=5000).map(t=>t.id));
+  const model=getCombat(),v=getVoyage();if(!model||!v?.seated){feedbackWhenUnavailable();return false;}
+  if(!model.sensorReady("radar",v)){notify("レーダー故障・停止");return false;}
+  scannedIds=new Set(model.radarContacts(v,5000).map(t=>t.id));
   const viewer=getRenderer();if(viewer)viewer.shipScannedIds=scannedIds;
   scanUntil=Date.now()+30000;
   const msg="📡 周囲スキャン："+scannedIds.size+"件の船舶・鉱床を捕捉（自動スキャン継続中）";
@@ -370,6 +375,7 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
    industryUI.refresh(true);return;
   }
   if(contact.faction==="hostile"){
+   if(!model.lockSensorsReady(v)){notify(model.sensorFault(v)+"：自動ロック停止");return;}
    if(!combatEligible(v)){notify("🪑 攻撃ロックは操縦席に着席して宇宙航行中に使用してください");return;}
    const locked=model.lockContact(id,v);
    notify(locked?"🎯 攻撃ロック："+contact.name:"🎯 航行目標："+contact.name+"／攻撃ロック射程外（1.5km）");return;
@@ -419,7 +425,7 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
   model?.syncVisibility(projections,dt,{vr,eligible:engage,voyage:v,mechanismDt});
   // Quest centre-gaze can acquire an ore target without a flat DOM panel.
   // Hostile dwell locking remains owned by SpaceCombat.syncVisibility.
-  if(vr&&engage&&model){
+  if(vr&&engage&&model?.lockSensorsReady(v)){
    const candidate=projections.filter(p=>p.onScreen&&
     model.nonHostiles.some(c=>c.id===p.id&&(c.faction==="resource"||c.id===CARRIER_ID))).map(p=>({
       ...p,delta:Math.hypot(p.u-.5,p.v-.5)
@@ -433,14 +439,16 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
   const show=Boolean(v?.active&&!v.carrierDocking?.visitor&&!vr);
   // Continuous sensors include friendlies/resources after the last hostile is gone.
   if(model&&v?.active){
-   scannedIds=new Set(model.allContacts.filter(t=>shipContactDistance(t,v)<=5000).map(t=>t.id));
+   scannedIds=new Set(model.radarContacts(v,5000).map(t=>t.id));
    scanUntil=Infinity;v.shipSystems=model.systemSnapshot();
   }
   if(viewer)viewer.shipScannedIds=scannedIds;
   fireControl.hidden=!engage;
-  fireControl.textContent="火器管制 "+(model?.fireControl?"ON":"OFF");
-  fireControl.setAttribute("aria-pressed",String(Boolean(model?.fireControl)));
-  lockButton.hidden=!engage;
+  const sensorReady=model?.lockSensorsReady(v);
+  fireControl.textContent="火器管制 "+(sensorReady?(model?.fireControl?"ON":"OFF"):"故障");
+  fireControl.disabled=!sensorReady;
+  fireControl.setAttribute("aria-pressed",String(Boolean(sensorReady&&model?.fireControl)));
+  lockButton.hidden=!engage;lockButton.disabled=!sensorReady;
   dashboard.refresh({visible:show,model,v});turretEditor.refresh(show);service.refresh(show);industryUI.refresh();
   if(!show){radio.hidden=true;radioExpanded=false;radioToggle.setAttribute("aria-expanded","false");}
   if(viewer)viewer.shipControlLayout=dashboard.layout;

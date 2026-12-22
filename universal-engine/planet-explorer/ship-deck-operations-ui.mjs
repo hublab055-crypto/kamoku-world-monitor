@@ -1,11 +1,12 @@
-import {MODULES,stationNear,INNER_HATCH_Z,roofAirlockNear,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261222-quad-turrets";
+import {paintOpticalScope} from "./ship-radar.mjs?v=20261222-spherical-radar";
+import {MODULES,stationNear,INNER_HATCH_Z,roofAirlockNear,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261222-spherical-radar";
 export function installDeckOperationsUI({getVoyage,getCombat,notify,onAirlock,onRoofAirlock,onOuter,onFire}){
  const host=document.querySelector(".canvas-wrap");if(!host)return {update(){}};
  const root=document.createElement("details");root.id="ship-deck-ops";root.hidden=true;
  root.style.cssText="position:absolute;z-index:3604;right:8px;top:120px;max-width:min(300px,72vw);max-height:58vh;overflow:auto;background:#102c3aee;border:1px solid #6a9eab;border-radius:8px;color:#e4f7ff;font:12px system-ui;padding:8px;touch-action:manipulation";
  root.innerHTML='<summary></summary><div data-content></div>';host.append(root);
  const content=root.querySelector("[data-content]");const title=root.querySelector("summary");
- let key="",status=null,lastPlace=null,fireButton=null,shotStatus=null;
+ let key="",status=null,lastPlace=null,fireButton=null,shotStatus=null,scope=null;
  const run=fn=>{const result=fn();if(result?.message)notify(result.message);const v=getVoyage(),c=getCombat(v);if(v&&c)v.shipSystems=c.systemSnapshot();update(true);};
  const button=(name,fn,disabled=false)=>{const b=document.createElement("button");b.type="button";b.textContent=name;b.disabled=disabled;b.style.cssText="min-height:40px;margin:2px;padding:5px;border:1px solid #6c97a5;border-radius:6px;background:#20566b;color:white";b.onclick=e=>{e.stopPropagation();run(fn);};content.append(b);return b;};
  const line=t=>{const el=document.createElement("div");el.textContent=t;content.append(el);return el;};
@@ -37,12 +38,12 @@ export function installDeckOperationsUI({getVoyage,getCombat,notify,onAirlock,on
   const air=i&&!i.seated&&i.deck==="lower"&&(Math.abs(i.z-INNER_HATCH_Z)<5.4||i.orbitalExterior&&i.z>INNER_HATCH_Z);
   const station=stationNear(i),roof=roofAirlockNear(i)||v?.airlockWalk?.which==="roof",place=roof?"roof-air":air||v?.airlockWalk?.which==="hangar"?"air":station||(v?.seated?"landing":null);
   const airPlace=place==="air"||place==="roof-air";
-  const localId=roofEquipmentNear(i,c?.turrets);if(ops&&localId&&localId!=="barrier")ops.selected=localId;
+  const localId=roofEquipmentNear(i,c?.turrets);if(ops&&localId&&ops.turrets[localId])ops.selected=localId;
   root.hidden=!v?.active||v.carrierDocking?.visitor||!place||(!ops&&!airPlace);
   if(root.hidden){root.open=false;key="";lastPlace=null;return;}
-  if((airPlace||place==="turret")&&lastPlace!==place)root.open=true;
+  if((airPlace||["turret","radar","optical"].includes(place))&&lastPlace!==place)root.open=true;
   lastPlace=place;
-  title.textContent={air:"格納庫減圧室", "roof-air":"2階与圧室・上部甲板",turret:"上部甲板・艦装操作",barrier:"上部甲板・バリア発生器",workshop:"艦装部品整備",landing:"火器管制", "fire-control":"火器管制"}[place];
+  title.textContent={air:"格納庫減圧室", "roof-air":"2階与圧室・上部甲板",turret:"上部甲板・艦装操作",barrier:"上部甲板・バリア発生器",radar:"上部甲板・レーダー",optical:"上部甲板・光学照準器",workshop:"艦装部品整備",landing:"火器管制", "fire-control":"火器管制"}[place];
   if(airPlace){
    const action=roof?onRoofAirlock:onAirlock,which=roof?"roof":"hangar",lock=roof?v.roofAirlock:v.airlock,outer=roof?v.roofHatchOpen:v.hatchOpen;
    if(!lock)return;
@@ -64,19 +65,31 @@ export function installDeckOperationsUI({getVoyage,getCombat,notify,onAirlock,on
    button("減圧",()=>action("depress"),lock.cycle!==null||!chamber||lock.inner||outer);
    button("再与圧",()=>action("press"),lock.cycle!==null||!chamber||lock.inner||outer);return;
   }
+  if(["radar","optical"].includes(place)){
+   const m=ops.modules[place],next=[place,m.integrity,m.installed,m.spare,m.removed].join("/");
+   if(!force&&key===next)return;
+   key=next;content.replaceChildren();scope=null;fireButton=null;shotStatus=null;
+   line(MODULES[place]+" "+m.integrity+"% ／ "+(m.installed?(m.integrity>0?"稼働":"故障"):"取り外し"));
+   line("自動ロック "+(c.lockSensorsReady(v)?"使用可能":"停止"));
+   for(const [a,label] of [["remove","取り外し"],["replace","予備部品"],["install","再取付"]])button(label,()=>ops.service(place,a,place,c));
+   return;
+  }
   const id=ops.selected,t=ops.turrets[id],p=ops.modules[id];
-  const next=[place,id,t.mode,t.autoCycle,t.chamber,t.ammo,p.installed,p.integrity,p.spare,p.removed,ops.autoLanding,c.autoFire,ops.barrierOn,ops.modules.barrier.integrity].join("/");
+  const next=[place,id,t.mode,t.autoCycle,t.chamber,t.ammo,p.installed,p.integrity,p.spare,p.removed,ops.autoLanding,c.autoFire,ops.barrierOn,ops.modules.barrier.integrity,ops.ready("radar"),ops.ready("optical"),ops.modules.radar.integrity,ops.modules.optical.integrity].join("/");
   const shotReady=t.chamber==="loaded"&&t.cooldown===0&&ops.ready(id)&&v.powerOn;
   const state=t.cooldown>0?"復座中 "+t.cooldown.toFixed(1)+"秒":t.chamber==="loaded"?"発射可能":t.chamber==="spent"?"排莢待ち":t.ammo>0?"装填待ち":"残弾なし";
-  if(!force&&key===next){if(fireButton)fireButton.disabled=!shotReady;if(shotStatus)shotStatus.textContent=state;return;}
-  key=next;content.replaceChildren();fireButton=null;shotStatus=null;
+  if(!force&&key===next){if(fireButton)fireButton.disabled=!shotReady;if(shotStatus)shotStatus.textContent=state;if(scope)paintOpticalScope(scope.getContext?.("2d"),scope.width,scope.height,c.opticalContacts?.(id,v)||[],c.sensorReady?.("optical",v));return;}
+  key=next;content.replaceChildren();fireButton=null;shotStatus=null;scope=null;
   if(place==="landing"||place==="turret"||place==="fire-control"){
+   line("自動ロック："+(c.lockSensorsReady(v)?"使用可能":c.sensorFault(v)+" 停止"));
    button("着陸自動防衛 "+(ops.autoLanding?"ON":"OFF"),()=>{ops.autoLanding=!ops.autoLanding;return {ok:true,message:"着陸防衛モードを変更"};});
    if(!v.isGrounded())button("航行自動射撃 "+(c.autoFire?"ON":"OFF"),()=>{c.autoFire=!c.autoFire;c.fireControl=c.autoFire;v.autoFire=c.autoFire;v.autoLockOn=c.fireControl;return {ok:true,message:"自動射撃を変更"};});
    if(place!=="turret"){for(const [name,m] of Object.entries(ops.modules))line(MODULES[name]+" "+m.integrity+"%");return;}
    line(MODULES[id]+" "+p.integrity+"% ／ "+(p.installed?"搭載":"取り外し")+" ／ 残弾 "+t.ammo+" ／ "+({empty:"空",loaded:"装填済",spent:"排莢待ち"}[t.chamber]));
    button(t.mode==="manual"?"自動へ":"手動へ",()=>ops.manual(id,"mode",t.mode==="manual"?"auto":"manual"));
    if(t.mode==="manual"){
+    scope=document.createElement("canvas");scope.width=240;scope.height=110;scope.setAttribute("aria-label","光学照準器・現在の砲塔照準方向");scope.style.cssText="display:block;width:100%;height:auto;max-height:120px;border:1px solid #4e8991;border-radius:4px";content.append(scope);
+    paintOpticalScope(scope.getContext?.("2d"),scope.width,scope.height,c.opticalContacts?.(id,v)||[],c.sensorReady?.("optical",v));
     const row=document.createElement("div");row.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0";content.append(row);
     dial(row,"C 旋回",t.yaw*180/Math.PI,-180,180,value=>ops.manual(id,"yaw",value));
     dial(row,"B 仰角",t.pitch*180/Math.PI,-90,90,value=>ops.manual(id,"pitch",value));

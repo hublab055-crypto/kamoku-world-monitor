@@ -1,6 +1,7 @@
-import {ShipDeckOperations,stationNear,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261222-quad-turrets";
+import {radarPoint,opticalPoint,normalizeRadarRange,SENSOR_IDS} from "./ship-radar.mjs?v=20261222-spherical-radar";
+import {ShipDeckOperations,stationNear,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261222-spherical-radar";
 import {CARRIER_ID} from "./carrier-docking.mjs?v=20261219-carrier-port";
-import {normalizeTurrets,aimTurret,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261222-quad-turrets";
+import {normalizeTurrets,aimTurret,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261222-spherical-radar";
 import {ASTEROID_CONTACTS,SpaceIndustry} from "./space-resource-industry.mjs?v=20261116";
 /** Shipboard targeting core. No DOM/WebXR dependency; one combat session per voyage.
  * Contacts share the integrated voyage route frame; this is a local encounter
@@ -104,7 +105,7 @@ export class SpaceCombat{
   this.defenseBursts=[];this.defenseTraces=[];this.flares=[];this.missileSequence=0;
   this.deckOps=new ShipDeckOperations(saved?.deckOps);this.turrets=normalizeTurrets();this.autoFire=false;this.fireControl=saved?.fireControl===true;this.voyage=null;
   this.weapon=Object.hasOwn(SHIP_WEAPONS,saved?.weapon)?saved.weapon:"pulse";this.missiles=SHIP_WEAPONS.missile.ammo;
-  this.locked=[];this.visible=new Set();this.dwellId=null;this.dwellSeconds=0;
+  this.locked=[];this.visible=new Set();this.groundRadarContacts=[];this.dwellId=null;this.dwellSeconds=0;
   this.cooldown=0;this.flashes=[];this.projectiles=[];this.explosions=[];this.player={hp:100,maxHp:100,shield:100,maxShield:100,shieldFlash:0};this.enemyCooldown=3;this.lastMessage="";this.elapsed=0;
   this.parts={engine:100,hull:100,weapons:100,shield:100,...saved?.parts};
   this.industry=new SpaceIndustry(saved?.industry);
@@ -242,8 +243,9 @@ export class SpaceCombat{
   target.hp=Math.max(0,target.hp-(damage-absorbed));
   if(id==="player"){
    this.lastHit=this.elapsed;
-   const keys=Object.keys(this.parts),key=keys[Math.floor(this.elapsed*10)%keys.length];
-   this.parts[key]=Math.max(0,this.parts[key]-(damage-absorbed)*1.5);
+   const keys=[...Object.keys(this.parts),...SENSOR_IDS],key=keys[Math.floor(this.elapsed*10)%keys.length];
+   if(SENSOR_IDS.includes(key)){this.deckOps.damage(key,(damage-absorbed)*1.5);this.enforceSensors();}
+   else this.parts[key]=Math.max(0,this.parts[key]-(damage-absorbed)*1.5);
    if(key==="shield")this.deckOps.damage("barrier",(damage-absorbed)*1.5);
    if(key==="weapons")this.deckOps.damage(this.turrets[Math.floor(this.elapsed)%this.turrets.length].id,(damage-absorbed)*1.5);
   }
@@ -257,7 +259,7 @@ export class SpaceCombat{
   return {id,hp:target.hp,shield:target.shield,destroyed};
  }
  lockContact(id,voyage=this.voyage){
-  if(!combatEligible(voyage))return false;
+  if(!combatEligible(voyage)||!this.lockSensorsReady(voyage))return false;
   const target=this.combatTargets.find(t=>t.id===id);
   if(!target||shipContactDistance(target,voyage)>1500)return false;
   this.visible.add(id);
@@ -371,6 +373,14 @@ export class SpaceCombat{
   voyage.shipSystems=this.systemSnapshot();return {ok:true,message:rescue?"🚚 救援補給で燃料20%を受領":"⛽ 予備燃料を補給しました"};
  }
  repairPart(key){
+  if(SENSOR_IDS.includes(key)){
+   const part=this.deckOps.modules[key];
+   if(!part?.installed)return {ok:false,message:"取り外し部品は整備室で修理し再取付してください"};
+   if(part.integrity>=100)return {ok:false,message:"修理の必要はありません"};
+   if(this.supplies.kits<=0)return {ok:false,message:"修理キットがありません"};
+   this.supplies.kits--;part.integrity=Math.min(100,part.integrity+35);
+   return {ok:true,message:"センサー修理 "+part.integrity+"%"};
+  }
   if(!Object.hasOwn(this.parts,key)||this.parts[key]>=100&&this.player.hp>=100)return {ok:false,message:"修理の必要はありません"};
   if(this.supplies.kits<=0)return {ok:false,message:"修理キットがありません"};
   this.supplies.kits--;this.parts[key]=Math.min(100,this.parts[key]+35);this.player.hp=Math.min(100,this.player.hp+20);
@@ -383,6 +393,40 @@ export class SpaceCombat{
  }
  get combatTargets(){return this.liveTargets.filter(t=>t.faction==="hostile"&&!t.surrendered);}
  get allContacts(){return [...this.liveTargets,...this.nonHostiles];}
+ sensorReady(id,v=this.voyage){return v?.powerOn!==false&&!v?.inWarp&&this.deckOps.ready(id);}
+ lockSensorsReady(v=this.voyage){return SENSOR_IDS.every(id=>this.sensorReady(id,v));}
+ sensorFault(v=this.voyage){
+  if(v?.powerOn===false)return "主電源 OFF";
+  if(v?.inWarp)return "ワープ中";
+  return SENSOR_IDS.filter(id=>!this.deckOps.ready(id)).map(id=>id==="radar"?"レーダー":"光学照準器").join("・")||"";
+ }
+ enforceSensors(v=this.voyage){
+  if(this.lockSensorsReady(v))return true;
+  this.locked=[];this.visible.clear();this.dwellId=null;this.dwellSeconds=0;return false;
+ }
+ // Radar uses the encounter coordinate transform, minus the display origin's
+ // 2 m offset. On the surface only real active ground contacts are shown.
+ localSensorContacts(v=this.voyage){
+  if(v?.inWarp)return [];
+  if(v&&["docked","landed","preflight","touchdown","atmosphere","vtol","entry","ascent"].includes(v.status)){
+   return v.isGrounded?.()?this.groundRadarContacts.filter(c=>c.hp>0):[];
+  }
+  return this.allContacts.filter(c=>c.hp>0).map(c=>{const relative=shipContactPosition(c,v);relative[1]-=2;return {...c,relative};});
+ }
+ radarContacts(v=this.voyage,range=5000){
+  if(!this.sensorReady("radar",v))return [];
+  const r=normalizeRadarRange(range);
+  return this.localSensorContacts(v).flatMap(c=>{const p=radarPoint(c.relative,r);return p?[{id:c.id,name:c.name,faction:c.faction||"hostile",locked:this.lockSensorsReady(v)&&this.locked.includes(c.id),...p}]:[];});
+ }
+ opticalContacts(id,v=this.voyage){
+  if(!this.sensorReady("optical",v))return [];
+  const m=this.turrets.find(t=>t.id===id),t=this.deckOps.turrets[id];if(!m||!t)return [];
+  return this.localSensorContacts(v).filter(c=>c.faction==="hostile"&&!c.surrendered).flatMap(c=>{
+   const relative=c.relative.map((n,k)=>n-[m.x,m.y-2,m.z][k]),p=opticalPoint(relative,t.yaw,t.pitch);
+   return p?[{id:c.id,...p}]:[];
+  });
+ }
+
  demandSurrender(id=null){
   if(this.playerSurrendered)return {ok:false,message:"降伏中は交渉を開始できません"};
   const target=this.combatTargets.find(t=>t.id===(id||this.locked[0]))||
@@ -438,11 +482,12 @@ export class SpaceCombat{
   this.cooldown=Math.max(0,this.cooldown-clamp(Number.isFinite(dt)?dt:0,0,.12));
   for(const f of this.flashes)f.seconds=Math.max(0,f.seconds-clamp(dt||0,0,.12));
   this.flashes=this.flashes.filter(f=>f.seconds>0);
-  this.visible=new Set(eligible?projected.filter(p=>p.onScreen&&
+  this.visible=new Set(eligible&&this.lockSensorsReady(voyage)?projected.filter(p=>p.onScreen&&
    Number.isFinite(p.u)&&Number.isFinite(p.v)&&
    p.u>=0&&p.u<=1&&p.v>=0&&p.v<=1&&
    this.combatTargets.some(t=>t.id===p.id&&t.hp>0)).map(p=>p.id):[]);
-  if(turretStation||crew)for(const target of this.combatTargets)if(shipContactDistance(target,voyage)<=1500)this.visible.add(target.id);
+  if(this.lockSensorsReady(voyage)&&(turretStation||crew||this.fireControl))for(const target of this.combatTargets)if(shipContactDistance(target,voyage)<=1500)this.visible.add(target.id);
+  if(!this.enforceSensors(voyage)){this.updateTurrets(dt,voyage);return;}
   this.locked=this.locked.filter(id=>canEngage&&this.combatTargets.some(t=>t.id===id&&shipContactDistance(t,voyage)<=1500));
   if((this.fireControl||crew)&&canEngage&&!this.playerSurrendered){
    const candidates=this.combatTargets.filter(t=>this.visible.has(t.id)&&!this.locked.includes(t.id))
@@ -468,7 +513,7 @@ export class SpaceCombat{
   }
  }
  acquire(id){
-  if(!this.visible.has(id)||!this.combatTargets.some(t=>t.id===id&&t.hp>0))return false;
+  if(!this.lockSensorsReady()||!this.visible.has(id)||!this.combatTargets.some(t=>t.id===id&&t.hp>0))return false;
   if(this.locked.includes(id))return true;
   if(this.config.locks===1)this.locked=[id];
   else{
@@ -506,6 +551,7 @@ export class SpaceCombat{
  }
  fire(eligible=true){
   if(!eligible)return {ok:false,message:"操縦席に着席し、宇宙航行中に使用してください"};
+  if(!this.enforceSensors())return {ok:false,message:"センサー故障・停止：手動砲塔で照準してください"};
   if(this.playerSurrendered)return {ok:false,message:"降伏中は発射できません。通信メニューから降伏を撤回してください"};
   if(this.parts.weapons<=0)return {ok:false,message:"兵装が損傷しています。整備メニューから修理してください"};
   if(this.cooldown>0)return {ok:false,message:"兵装を再装填しています"};

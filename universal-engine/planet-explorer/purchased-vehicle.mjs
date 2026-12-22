@@ -1,6 +1,6 @@
 import {armLinkPoints,bucketDetailPoint,cargoMass,BUCKET_LIMIT_KG,BED_LIMIT_KG} from "./excavator-work.mjs";
 import {driveSpec,vehiclePerformanceLimits} from "./buggy-spec.mjs?v=20261220-free-bike";
-import {vehiclePoint} from "./buggy-drive.mjs?v=20261222-quad-turrets";
+import {vehiclePoint} from "./buggy-drive.mjs?v=20261222-spherical-radar";
 export const PURCHASED_TYPES=Object.freeze(["buggy","excavator","motorcycle"]);
 export const EXCAVATOR_SPEC=Object.freeze({name:"車輪式シャベルカー＋ダンプ",displacement:1200,torque:180,ratio:16,mass:1500,wheelRadius:.35,wheelbase:1.45,halfWidth:.84,halfLength:2.65,maxSpeed:5,idleRPM:800,maxRPM:3000,maxSteer:.48,suspensionTravel:.15});
 const bikeBase={name:"探査バイク",displacement:350,torque:24,ratio:8,mass:155,wheelRadius:.32,wheelbase:1.44,halfWidth:.44,halfLength:1.10,idleRPM:900,maxRPM:8000,maxSteer:.62,suspensionTravel:.18,eyeHeight:1.55,twoWheeler:true};

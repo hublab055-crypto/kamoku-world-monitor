@@ -1,4 +1,4 @@
-import {accessDeck,accessHeight,ROOF_DECK_Y,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261222-quad-turrets";
+import {accessDeck,accessHeight,ROOF_DECK_Y,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261222-spherical-radar";
 import {CAROUSEL,CAROUSEL_SLOTS,STERN_Z} from "./hangar-carousel.mjs?v=20261221-center-lock";
 // Ship-local metres, floor of the lower deck at Y=0.
 export const UPPER_Y=3.2;

@@ -10,6 +10,9 @@ export const ROOF_RAMP=Object.freeze({x:0,halfWidth:1.12,start:ROOF_OUTER_Z,end:
 export const ROOF_MIN_Z=-6.65;
 export const FIRE_CONTROL=Object.freeze({x:3.75,z:-9.9,reach:2.0});
 export const BARRIER_MOUNT=Object.freeze({x:-2.8,z:9.0});
+export const RADAR_MOUNT=Object.freeze({id:"radar",x:2.8,z:10.4});
+export const OPTICAL_MOUNT=Object.freeze({id:"optical",x:0,z:-5.3});
+export const SENSOR_MOUNTS=Object.freeze([RADAR_MOUNT,OPTICAL_MOUNT]);
 export const ROOF_CIWS=Object.freeze({x:0,z:-2});
 export const ROOF_TURRET_MOUNTS=Object.freeze([
  {id:"port",weapon:"pulse",x:-2.7,z:-3},{id:"starboard",weapon:"pulse",x:2.7,z:-3},
@@ -19,12 +22,12 @@ export const ROOF_TURRET_MOUNTS=Object.freeze([
 const DEFAULT_MOUNTS=ROOF_TURRET_MOUNTS;
 export function roofEquipmentNear(i,mounts=i?.roofMounts||DEFAULT_MOUNTS){
  if(!i||i.deck!=="roof"||i.seated||!i.suitOn)return null;
- return [...mounts,{...BARRIER_MOUNT,id:"barrier"}].filter(m=>Math.hypot(i.x-m.x,i.z-m.z)<=2.15)
+ return [...mounts,{...BARRIER_MOUNT,id:"barrier"},...SENSOR_MOUNTS].filter(m=>Math.hypot(i.x-m.x,i.z-m.z)<=2.15)
   .sort((a,b)=>Math.hypot(i.x-a.x,i.z-a.z)-Math.hypot(i.x-b.x,i.z-b.z))[0]?.id||null;
 }
 export function roofFixtureBlocked(i,x,z){
  const mounts=i?.roofMounts||DEFAULT_MOUNTS;
- return [...mounts,{...BARRIER_MOUNT,id:"barrier"},{...ROOF_CIWS,id:"ciws"}].some(m=>Math.hypot(x-m.x,z-m.z)<(m.id==="ciws"?.85:1.18));
+ return [...mounts,{...BARRIER_MOUNT,id:"barrier"},...SENSOR_MOUNTS,{...ROOF_CIWS,id:"ciws"}].some(m=>Math.hypot(x-m.x,z-m.z)<(m.id==="ciws"?.85:1.18));
 }
 export function accessHeight(deck,z){
  if(deck==="roof")return ROOF_DECK_Y;
@@ -53,7 +56,7 @@ export function accessDeck(deck,x,z,nx,nz){
 export function stationNear(i){
  if(!i||i.seated||i.buggyMounted)return null;
  const roof=roofEquipmentNear(i);
- if(roof)return roof==="barrier"?"barrier":"turret";
+ if(roof)return ["barrier","radar","optical"].includes(roof)?roof:"turret";
  if(i.deck==="upper"&&Math.hypot(i.x-FIRE_CONTROL.x,i.z-FIRE_CONTROL.z)<=FIRE_CONTROL.reach)return "fire-control";
  if(i.deck==="lower"&&Math.hypot(i.x+3.45,i.z+6.05)<2.35)return "workshop";
  return null;
@@ -88,7 +91,7 @@ export class ShipAirlock{
  }
 }
 const ids=ROOF_TURRET_MOUNTS.map(m=>m.id);
-export const MODULES=Object.freeze({port:"左舷前部砲塔",starboard:"右舷前部砲塔",launcher:"発射機","port-aft":"左舷後部砲塔","starboard-aft":"右舷後部砲塔",barrier:"バリア発生器"});
+export const MODULES=Object.freeze({port:"左舷前部砲塔",starboard:"右舷前部砲塔",launcher:"発射機","port-aft":"左舷後部砲塔","starboard-aft":"右舷後部砲塔",barrier:"バリア発生器",radar:"レーダー",optical:"光学照準器"});
 export const SHOT_RECOVERY=.5,SHOT_FLASH=.12;
 export function turretShotVisual(t){
  const remaining=clamp(finite(t?.recoil,0),0,SHOT_RECOVERY),age=SHOT_RECOVERY-remaining;
@@ -141,8 +144,8 @@ export class ShipDeckOperations{
    if(!(combat.supplies.kits>0))return no("修理キットがありません");
    combat.supplies.kits--;p.removed=Math.min(100,p.removed+35);return ok(MODULES[id]+" 修理 "+p.removed+"%");
   }
-  if(station!==(id==="barrier"?"barrier":"turret"))return no("対象の操作室へ移動してください");
-  if(id!=="barrier"&&this.turrets[id].mode!=="manual")return no("手動に切り替えてから整備してください");
+  if(station!==(this.turrets[id]?"turret":id))return no("対象の操作室へ移動してください");
+  if(this.turrets[id]&&this.turrets[id].mode!=="manual")return no("手動に切り替えてから整備してください");
   if(id==="barrier"&&this.barrierOn)return no("バリアを停止してください");
   if(action==="remove"){
    if(!p.installed||p.removed!==null)return no("既に取り外し済み、または整備待ち部品があります");
@@ -171,7 +174,7 @@ export class ShipDeckOperations{
  }
  // Auto defense uses only the active in-game conquest wave, never unrelated NPCs.
  autoShot(mounts,enemies,aim){
-  if(!this.autoLanding)return null;
+  if(!this.autoLanding||!this.ready("radar")||!this.ready("optical"))return null;
   const target=enemies.find(e=>e.hp>0&&e.local&&Math.hypot(e.local[0],e.local[2])>=9&&Math.hypot(e.local[0],e.local[2])<=180);
   if(!target)return null;
   const available=mounts.filter(m=>{const t=this.turrets[m.id];return m.enabled&&t?.mode==="auto"&&this.ready(m.id)&&(t.ammo>0||t.chamber==="loaded");});

@@ -1,11 +1,12 @@
-import {ShipAirlock,INNER_HATCH_Z,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,roofAirlockNear} from "./ship-deck-operations.mjs?v=20261222-quad-turrets";
+import {normalizeRadarRange} from "./ship-radar.mjs?v=20261222-spherical-radar";
+import {ShipAirlock,INNER_HATCH_Z,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,roofAirlockNear} from "./ship-deck-operations.mjs?v=20261222-spherical-radar";
 import {restoreCarrierDocking,carrierDockingLabel,tickCarrierDocking} from "./carrier-docking.mjs?v=20261219-carrier-port";
 import {atHub} from "./hangar-carousel.mjs?v=20261221-center-lock";
-import {SHIP_STERN,EXIT_RAMP,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261222-quad-turrets";
+import {SHIP_STERN,EXIT_RAMP,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261222-spherical-radar";
 import {bodyById,systemIdFor} from "./solar-system.mjs?v=20261112-warp";
-import {SpaceVoyage} from "./space-voyage.mjs?v=20261222-quad-turrets";
-import {ShipInterior,PILOT_SEAT_Z,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=20261222-quad-turrets";
-import {normalizeTurrets} from "./ship-turrets.mjs?v=20261222-quad-turrets";
+import {SpaceVoyage} from "./space-voyage.mjs?v=20261222-spherical-radar";
+import {ShipInterior,PILOT_SEAT_Z,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=20261222-spherical-radar";
+import {normalizeTurrets} from "./ship-turrets.mjs?v=20261222-spherical-radar";
 import {advanceManualRoute,advanceRouteMotion,routeIntercept,remainingRouteFraction} from "./ship-route-motion.mjs?v=20261110-brake";
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const finite=n=>Number.isFinite(n);
@@ -34,7 +35,7 @@ export class ShipJourney{
   this.airSpeed=finite(data.airSpeed)?Math.max(0,data.airSpeed):0;
   this.airVerticalVelocity=finite(data.airVerticalVelocity)?data.airVerticalVelocity:0;
   this.turrets=normalizeTurrets(data.turrets);
-  this.autoFire=Boolean(data.autoFire);
+  this.autoFire=Boolean(data.autoFire);this.radarHologram=data.radarHologram!==false;this.radarRange=normalizeRadarRange(data.radarRange);
   this.shipSystems=data.shipSystems||null;
   this.carrierDocking=this.canTranslate?restoreCarrierDocking(data.carrierDocking):null;
   this.navigationTarget=data.navigationTarget?.position?.length===3?data.navigationTarget:null;
@@ -626,7 +627,7 @@ export class ShipJourney{
    powerOn:this.powerOn,engineRunning:this.engineRunning,hatchLocked:this.hatchLocked,autoLockOn:this.autoLockOn,radioEnabled:this.radioEnabled,radioFrequencyKHz:this.radioFrequencyKHz,
    carrierDocking:this.carrierDocking?{...this.carrierDocking,carrier:[...this.carrierDocking.carrier]}:null,
    navigationTarget:this.navigationTarget,shipSystems:this.shipSystems,airAltitude:this.airAltitude,airEast:this.airEast,airNorth:this.airNorth,airSpeed:this.airSpeed,airVerticalVelocity:this.airVerticalVelocity,
-   turrets:normalizeTurrets(this.turrets),autoFire:this.autoFire,routeVertical:this.routeVertical,verticalVelocity:this.verticalVelocity,
+   turrets:normalizeTurrets(this.turrets),autoFire:this.autoFire,radarHologram:this.radarHologram,radarRange:this.radarRange,routeVertical:this.routeVertical,verticalVelocity:this.verticalVelocity,
    routeAlong:this.routeAlong,crossTrack:this.crossTrack,routeVelocity:{...this.routeVelocity},
    seated:this.seated,interior:this.interior.snapshot()};
  }
