@@ -1,5 +1,5 @@
 import {RADAR_RANGES,normalizeRadarRange} from "./ship-radar.mjs?v=20261222-spherical-radar";
-import {SHIP_WEAPONS} from "./space-combat.mjs?v=20261222-walk-clearance";
+import {SHIP_WEAPONS} from "./space-combat.mjs?v=20261222-turret-direct";
 
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const near=(n,target,radius)=>Math.abs(n-target)<=radius;

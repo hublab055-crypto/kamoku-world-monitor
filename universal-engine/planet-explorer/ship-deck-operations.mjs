@@ -93,11 +93,15 @@ export class ShipAirlock{
 const ids=ROOF_TURRET_MOUNTS.map(m=>m.id);
 export const MODULES=Object.freeze({port:"左舷前部砲塔",starboard:"右舷前部砲塔",launcher:"発射機","port-aft":"左舷後部砲塔","starboard-aft":"右舷後部砲塔",barrier:"バリア発生器",radar:"レーダー",optical:"光学照準器"});
 export const SHOT_RECOVERY=.5,SHOT_FLASH=.12;
-export function turretShotVisual(t){
- const remaining=clamp(finite(t?.recoil,0),0,SHOT_RECOVERY),age=SHOT_RECOVERY-remaining;
+const visualNow=()=>globalThis.performance?.now?.()??Date.now();
+export function turretShotVisual(t,now=visualNow()){
+ // Effects belong to a live shot, not the saved ship or the world/SOL clock.
+ // Expire even if simulation updates stop or a render keeps an old copy.
+ const elapsed=Number.isFinite(t?.shotAt)&&now>=t.shotAt?(now-t.shotAt)/1000:Infinity;
+ const remaining=clamp(Math.min(finite(t?.recoil,0),SHOT_RECOVERY-elapsed),0,SHOT_RECOVERY),age=SHOT_RECOVERY-remaining;
  // Fast kick back, then damped return to the initial position.
  const x=age<.055?age/.055:Math.pow(Math.max(0,remaining/(SHOT_RECOVERY-.055)),1.6);
- return {recoil:remaining>0?.32*x:0,flash:clamp(finite(t?.flash,0)/SHOT_FLASH,0,1),smoke:remaining>0?remaining/SHOT_RECOVERY:0,age};
+ return {recoil:remaining>0?.32*x:0,flash:clamp(Math.min(finite(t?.flash,0),SHOT_FLASH-elapsed)/SHOT_FLASH,0,1),smoke:remaining>0?remaining/SHOT_RECOVERY:0,age};
 }
 
 export class ShipDeckOperations{
@@ -113,12 +117,12 @@ export class ShipDeckOperations{
    autoCycle:a?.autoCycle!==false,yaw:finite(a?.yaw,0),pitch:clamp(finite(a?.pitch,0),-Math.PI/2,Math.PI/2),
    ammo:clamp(Math.floor(finite(a?.ammo,60)),0,999),
    chamber:["empty","loaded","spent"].includes(a?.chamber)?a.chamber:"empty",
-   cooldown:0,flash:0,recoil:0}];}));
+   cooldown:0,flash:0,recoil:0,shotAt:null}];}));
   this.groundCooldown=0;this.attackCooldown=0;this.groundCursor=0;
  }
  snapshot(){return {autoLanding:this.autoLanding,barrierOn:this.barrierOn,selected:this.selected,
   modules:Object.fromEntries(Object.entries(this.modules).map(([id,p])=>[id,{...p,removed:p.removed===null?null:{integrity:p.removed}}])),
-  turrets:Object.fromEntries(Object.entries(this.turrets).map(([id,p])=>[id,{mode:p.mode,autoCycle:p.autoCycle,yaw:p.yaw,pitch:p.pitch,ammo:p.ammo,chamber:p.chamber,flash:p.flash,recoil:p.recoil}]))};}
+  turrets:Object.fromEntries(Object.entries(this.turrets).map(([id,p])=>[id,{mode:p.mode,autoCycle:p.autoCycle,yaw:p.yaw,pitch:p.pitch,ammo:p.ammo,chamber:p.chamber}]))};}
  ready(id){const p=this.modules[id];return !!p?.installed&&p.integrity>0;}
  effectiveShield(){return this.barrierOn&&this.ready("barrier");}
  damage(id,amount){const p=this.modules[id];if(p?.installed&&amount>0)p.integrity=Math.max(0,p.integrity-amount);}
@@ -129,12 +133,13 @@ export class ShipDeckOperations{
   for(const [id,t] of Object.entries(this.turrets)){
    t.cooldown=Math.max(0,t.cooldown-step);if(t.cooldown<1e-8)t.cooldown=0;
    t.flash=Math.max(0,t.flash-step);t.recoil=Math.max(0,t.recoil-step);
+   if(t.flash<1e-8)t.flash=0;if(t.recoil<1e-8){t.recoil=0;t.shotAt=null;}
    if(t.mode==="manual"&&t.autoCycle&&t.chamber==="spent"&&t.cooldown===0&&this.ready(id)){
     t.chamber="empty";if(t.ammo>0){t.ammo--;t.chamber="loaded";}
    }
   }
  }
- markShot(id){const t=this.turrets[id];if(!t)return;t.cooldown=SHOT_RECOVERY;t.recoil=SHOT_RECOVERY;t.flash=SHOT_FLASH;}
+ markShot(id,now=visualNow()){const t=this.turrets[id];if(!t)return;t.cooldown=SHOT_RECOVERY;t.recoil=SHOT_RECOVERY;t.flash=SHOT_FLASH;t.shotAt=now;}
 
  service(id,action,station,combat){
   const p=this.modules[id];if(!p)return no("部品が見つかりません");

@@ -2,13 +2,13 @@ import {nextRadarRange,normalizeRadarRange} from "./ship-radar.mjs?v=20261222-sp
 import {CARRIER_ID,carrierDockingLabel,requestCarrierDocking,toggleCarrierAssist,cancelCarrierDocking,departCarrier} from "./carrier-docking.mjs?v=20261219-carrier-port";
 import {pickShipContact} from "./ship-view-gestures.mjs?v=20261109-cabin-tap";
 import {installShipService} from "./ship-service-ui.mjs?v=20261222-spherical-radar";
-import {installTurretEditor} from "./ship-turret-editor.mjs?v=20261222-walk-clearance";
-import {normalizeTurrets} from "./ship-turrets.mjs?v=20261222-walk-clearance";
-import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261222-walk-clearance";
-import {xrCockpitControlHit} from "./ship-control-hit.mjs?v=20261222-walk-clearance";
-import {xrHologramControlHit} from "./ship-hologram-vr.mjs?v=20261222-walk-clearance";
-import {installCockpitDashboard} from "./ship-cockpit-dashboard-ui.mjs?v=20261222-walk-clearance";
-import {installSpaceIndustryUI} from "./space-resource-industry-ui.mjs?v=20261222-walk-clearance";
+import {installTurretEditor} from "./ship-turret-editor.mjs?v=20261222-turret-direct";
+import {normalizeTurrets} from "./ship-turrets.mjs?v=20261222-turret-direct";
+import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261222-turret-direct";
+import {xrCockpitControlHit} from "./ship-control-hit.mjs?v=20261222-turret-direct";
+import {xrHologramControlHit} from "./ship-hologram-vr.mjs?v=20261222-turret-direct";
+import {installCockpitDashboard} from "./ship-cockpit-dashboard-ui.mjs?v=20261222-turret-direct";
+import {installSpaceIndustryUI} from "./space-resource-industry-ui.mjs?v=20261222-turret-direct";
 
 /** Screen-space markers share the real WebGL ship projection. XR uses the
  * same projected contacts for gaze dwell, but no DOM markers in the headset.
