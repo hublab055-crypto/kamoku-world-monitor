@@ -1,6 +1,6 @@
-import {ShipDeckOperations,stationNear,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261221-center-lock";
+import {ShipDeckOperations,stationNear,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261222-quad-turrets";
 import {CARRIER_ID} from "./carrier-docking.mjs?v=20261219-carrier-port";
-import {normalizeTurrets,aimTurret,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261221-center-lock";
+import {normalizeTurrets,aimTurret,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261222-quad-turrets";
 import {ASTEROID_CONTACTS,SpaceIndustry} from "./space-resource-industry.mjs?v=20261116";
 /** Shipboard targeting core. No DOM/WebXR dependency; one combat session per voyage.
  * Contacts share the integrated voyage route frame; this is a local encounter
@@ -117,10 +117,11 @@ export class SpaceCombat{
  }
  /** Local enemy maneuver prototype: independent targets weave, pass and re-engage.
   * This is deliberately not yet a network-authoritative physics simulation. */
- advance(dt,voyage=null){
+ advance(dt,voyage=null,mechanismDt=dt){
   const step=clamp(Number.isFinite(dt)?dt:0,0,.12);
+  this.deckOps.tick(step,mechanismDt);
   if(!step)return;
-  this.elapsed+=step;this.voyage=voyage;this.deckOps.tick(step);
+  this.elapsed+=step;this.voyage=voyage;
   const carrier=this.nonHostiles.find(c=>c.id===CARRIER_ID);
   if(carrier&&voyage?.carrierDocking){carrier.position=[...voyage.carrierDocking.carrier];carrier.distance=shipContactDistance(carrier,voyage);
    if(!this.encounterAnchored){this.encounterOrigin=shipEncounterPosition(voyage);for(const c of [...this.targets,...this.nonHostiles])if(c!==carrier)c.position=c.position.map((n,i)=>n+this.encounterOrigin[i]);this.encounterAnchored=true;}
@@ -431,8 +432,8 @@ export class SpaceCombat{
   this.weapon=type;this.locked=this.locked.slice(0,this.config.locks);
   this.dwellId=null;this.dwellSeconds=0;return true;
  }
- syncVisibility(projected=[],dt=0,{vr=false,eligible=true,voyage=null}={}){
-  this.advance(dt,voyage);
+ syncVisibility(projected=[],dt=0,{vr=false,eligible=true,voyage=null,mechanismDt=dt}={}){
+  this.advance(dt,voyage,mechanismDt);
   const crew=crewFireReady(voyage),turretStation=this.manualEligible(voyage),canEngage=eligible||turretStation||crew;
   this.cooldown=Math.max(0,this.cooldown-clamp(Number.isFinite(dt)?dt:0,0,.12));
   for(const f of this.flashes)f.seconds=Math.max(0,f.seconds-clamp(dt||0,0,.12));
@@ -487,6 +488,7 @@ export class SpaceCombat{
     const seconds=mount.weapon==="pulse"?shipContactDistance(target,voyage)/900:0;
     const predicted={...target,position:target.position.map((n,i)=>n+target.velocity[i]*seconds)};
     aimTurret(mount,shipContactPosition(predicted,voyage),dt);
+    if(manual){manual.yaw=mount.yaw;manual.pitch=mount.pitch;}
    }
   }
  }
@@ -515,12 +517,14 @@ export class SpaceCombat{
   for(const id of shots){
    const target=this.targets.find(t=>t.id===id);
    if(!target||target.hp<=0||target.surrendered||shipContactDistance(target,this.voyage)>1500)continue;
-   const mount=this.turrets.find(m=>m.enabled&&this.deckOps.ready(m.id)&&this.deckOps.turrets[m.id]?.mode==="auto"&&(m.weapon===this.weapon||this.weapon==="rapid"&&m.weapon==="pulse")&&m.aligned&&m.targetId===(this.weapon==="missile"?this.locked[0]:id));
+   const mounts=this.turrets.filter(m=>m.enabled&&this.deckOps.ready(m.id)&&this.deckOps.turrets[m.id]?.mode==="auto"&&(m.weapon===this.weapon||this.weapon==="rapid"&&m.weapon==="pulse")&&m.aligned&&m.targetId===(this.weapon==="missile"?this.locked[0]:id));
+   const mount=mounts[this.weapon==="missile"?0:(this.turretCursor||0)%Math.max(1,mounts.length)];
    if(this.voyage&&!mount)continue;
    const seconds=this.weapon==="missile"?Math.max(.35,target.distance/250):Math.max(.08,target.distance/900);
    this.projectiles.push({id,weapon:this.weapon,seconds,total:seconds,damage:this.config.damage,enemy:false,muzzle:mount?[mount.x,mount.y,mount.z]:[0,2,-7],
     origin:this.voyage?shipPointToEncounter(mount?[mount.x,mount.y,mount.z]:[0,2,-7],this.voyage):null,
     impact:this.voyage&&this.weapon!=="missile"?target.position.map((n,i)=>n+target.velocity[i]*seconds):null});
+   if(mount){this.deckOps.markShot(mount.id);if(this.weapon!=="missile")this.turretCursor=(this.turretCursor||0)+1;}
    hits.push({id,name:target.name,pending:true,hp:target.hp});
   }
   if(!hits.length)return {ok:false,message:"砲塔旋回中、または対応する兵装が無効です"};

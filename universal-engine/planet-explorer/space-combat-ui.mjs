@@ -1,13 +1,13 @@
 import {CARRIER_ID,carrierDockingLabel,requestCarrierDocking,toggleCarrierAssist,cancelCarrierDocking,departCarrier} from "./carrier-docking.mjs?v=20261219-carrier-port";
 import {pickShipContact} from "./ship-view-gestures.mjs?v=20261109-cabin-tap";
 import {installShipService} from "./ship-service-ui.mjs?v=20261108-ciws-captain";
-import {installTurretEditor} from "./ship-turret-editor.mjs?v=20261221-center-lock";
-import {normalizeTurrets} from "./ship-turrets.mjs?v=20261221-center-lock";
-import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261221-center-lock";
-import {xrCockpitControlHit} from "./ship-control-hit.mjs?v=20261221-center-lock";
-import {xrHologramControlHit} from "./ship-hologram-vr.mjs?v=20261221-center-lock";
-import {installCockpitDashboard} from "./ship-cockpit-dashboard-ui.mjs?v=20261221-center-lock";
-import {installSpaceIndustryUI} from "./space-resource-industry-ui.mjs?v=20261221-center-lock";
+import {installTurretEditor} from "./ship-turret-editor.mjs?v=20261222-quad-turrets";
+import {normalizeTurrets} from "./ship-turrets.mjs?v=20261222-quad-turrets";
+import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261222-quad-turrets";
+import {xrCockpitControlHit} from "./ship-control-hit.mjs?v=20261222-quad-turrets";
+import {xrHologramControlHit} from "./ship-hologram-vr.mjs?v=20261222-quad-turrets";
+import {installCockpitDashboard} from "./ship-cockpit-dashboard-ui.mjs?v=20261222-quad-turrets";
+import {installSpaceIndustryUI} from "./space-resource-industry-ui.mjs?v=20261222-quad-turrets";
 
 /** Screen-space markers share the real WebGL ship projection. XR uses the
  * same projected contacts for gaze dwell, but no DOM markers in the headset.
@@ -403,7 +403,7 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
    return;
   event.preventDefault();fire();
  },true);
- function update(dt=0,{vr=isVR()}={}){
+ function update(dt=0,{vr=isVR(),mechanismDt=dt}={}){
   const v=getVoyage(),model=getCombat(v),engage=combatEligible(v);
   // Physical gamepad right trigger also works on desktop/tablet.
   const pads=typeof navigator!=="undefined"&&navigator.getGamepads?.();
@@ -416,7 +416,7 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
   const viewer=getRenderer();
   if(viewer){viewer.shipCombat=model;viewer.selectShipNavigation=selectNavigation;viewer.handleShipTap=handleShipTap;}
   const projections=viewer?.shipTargets||[];
-  model?.syncVisibility(projections,dt,{vr,eligible:engage,voyage:v});
+  model?.syncVisibility(projections,dt,{vr,eligible:engage,voyage:v,mechanismDt});
   // Quest centre-gaze can acquire an ore target without a flat DOM panel.
   // Hostile dwell locking remains owned by SpaceCombat.syncVisibility.
   if(vr&&engage&&model){

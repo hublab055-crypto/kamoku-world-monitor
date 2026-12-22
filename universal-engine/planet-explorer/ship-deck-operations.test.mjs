@@ -64,10 +64,10 @@ test("second-deck airlock, sloped roof access and local equipment service",()=>{
  assert.equal(v.roofAirlockAction("suit").ok,false);
  const save=new ShipJourney(v.snapshot());assert.equal(save.interior.deck,"roof");assert.equal(save.roofHatchOpen,true);
  // Walk around the slope cutout and approach the starboard turret.
- walk(0,1,20);walk(1,0,196);
+ walk(0,1,35);walk(1,0,196);walk(0,-1,8);
  assert.equal(roofEquipmentNear(i,v.turrets),"starboard");assert.equal(stationNear(i),"turret");
  // Return using the identical slope, then seal and repressurize.
- walk(-1,0,200);walk(0,-1,20);walk(1,0,45);
+ walk(0,1,8);walk(-1,0,200);walk(0,-1,35);walk(1,0,45);
  assert.equal(i.deck,"upper");assert.ok(v.roofChamber());
  assert.equal(v.roofAirlockAction("outer").ok,true);
  assert.equal(v.roofAirlockAction("press").ok,true);
@@ -178,3 +178,80 @@ test("airlock HUD does not depend on combat and exposes outbound and return cont
  assert.ok(content.children.some(e=>e.textContent==="減圧室へ戻る"));
 });
 
+
+test("four individually serviceable AA mounts plus existing launcher, including legacy saved IDs",()=>{
+ const old=[{id:"port",x:-2.4,z:-2,enabled:false},{id:"starboard",x:2.4,z:-3},{id:"launcher",x:.25,z:6}];
+ const m=normalizeTurrets(old);assert.equal(m.length,5);assert.equal(m.filter(q=>q.weapon==="pulse").length,4);
+ assert.equal(m.find(q=>q.id==="launcher").z,6);assert.equal(m[0].enabled,false);
+ const o=new ShipDeckOperations({modules:{port:{integrity:53}},turrets:{port:{ammo:17,mode:"manual"}}});
+ for(const id of ["port-aft","starboard-aft"]){assert.equal(o.ready(id),true);assert.equal(o.turrets[id].ammo,60);}
+ assert.equal(o.modules.port.integrity,53);assert.equal(o.turrets.port.ammo,17);
+ for(const mount of m.filter(q=>q.weapon==="pulse")){
+  const i=new ShipInterior({deck:"roof",suitOn:true,x:mount.x+(mount.x<0?-1.4:1.4),z:mount.z,roofMounts:m});
+  assert.equal(i.canOccupy(i.x,i.z),true);assert.equal(roofEquipmentNear(i,m),mount.id);assert.equal(i.canOccupy(mount.x,mount.z),false);
+ }
+});
+test("manual launcher cycle runs on real frame time with world paused and conserves rounds",()=>{
+ const c=new SpaceCombat({deckOps:{turrets:{"port-aft":{mode:"manual",ammo:3}}}}),o=c.deckOps,id="port-aft";
+ assert.ok(o.manual(id,"load").ok);assert.equal(o.turrets[id].ammo,2);
+ for(let n=0;n<3;n++){
+  assert.ok(o.manual(id,"fire").ok);assert.equal(o.turrets[id].chamber,"spent");
+  assert.equal(o.manual(id,"fire").ok,false);
+  for(let k=0;k<5;k++)c.syncVisibility([],0,{eligible:false,mechanismDt:.1});
+  assert.equal(o.turrets[id].cooldown,0);
+  assert.equal(o.turrets[id].chamber,n===2?"empty":"loaded");
+ }
+ assert.equal(o.turrets[id].ammo,0);assert.equal(c.elapsed,0);
+ assert.equal(o.manual(id,"fire").ok,false);
+});
+test("optional manual-only ejection and reload remain separate",()=>{
+ const o=new ShipDeckOperations(),id="starboard-aft";assert.ok(o.manual(id,"mode","manual").ok);
+ assert.ok(o.manual(id,"auto-cycle",false).ok);assert.ok(o.manual(id,"load").ok);assert.ok(o.manual(id,"fire").ok);
+ for(let k=0;k<10;k++)o.tick(0,.1);
+ assert.equal(o.turrets[id].chamber,"spent");
+ assert.ok(o.manual(id,"eject").ok);assert.ok(o.manual(id,"load").ok);assert.ok(o.manual(id,"fire").ok);
+ assert.equal(new ShipDeckOperations(o.snapshot()).turrets[id].autoCycle,false);
+});
+test("auto landing defense alternates independent available gun mounts",()=>{
+ const o=new ShipDeckOperations(),m=normalizeTurrets().filter(m=>m.weapon==="pulse"),target={hp:100,local:[0,2,-50]},fired=[];
+ for(let k=0;k<80&&fired.length<4;k++){o.tick(.12);const hit=o.autoShot(m,[target],aimTurret);if(hit)fired.push(hit.mount.id);}
+ assert.equal(new Set(fired).size,4);
+ for(const mount of m)assert.equal(o.turrets[mount.id].ammo,59);
+});
+test("recoil kicks along the animated barrel and returns at half a second",async()=>{
+ const {turretShotVisual}=await import("./ship-deck-operations.mjs");
+ const o=new ShipDeckOperations(),t=o.turrets.port;o.markShot("port");
+ assert.equal(turretShotVisual(t).flash,1);
+ o.tick(0,.055);const peak=turretShotVisual(t);assert.ok(peak.recoil>.30);
+ o.tick(0,.12);assert.ok(turretShotVisual(t).recoil<peak.recoil);assert.equal(turretShotVisual(t).flash,0);
+ for(let k=0;k<4;k++)o.tick(0,.12);assert.equal(turretShotVisual(t).recoil,0);assert.equal(turretShotVisual(t).smoke,0);
+});
+test("manual roof controls keep C/B side-by-side and unlock the same fire button after recovery",async t=>{
+ const {installDeckOperationsUI}=await import("./ship-deck-operations-ui.mjs");
+ class Element{
+  style={};children=[];selectors=new Map();hidden=false;open=false;textContent="";attrs={};
+  append(...items){this.children.push(...items);}
+  replaceChildren(){this.children=[];}
+  querySelector(key){if(!this.selectors.has(key))this.selectors.set(key,new Element());return this.selectors.get(key);}
+  setAttribute(k,v){this.attrs[k]=v;}
+  getBoundingClientRect(){return {left:0,top:0,width:78,height:78};}
+  setPointerCapture(){}
+ }
+ const host=new Element();globalThis.document={querySelector:()=>host,createElement:()=>new Element()};
+ t.after(()=>{delete globalThis.document;});
+ const v=new ShipJourney({originId:"terra",status:"landed",interior:{deck:"roof",x:4.1,z:4.4,suitOn:true}}),c=new SpaceCombat(),o=c.deckOps,id="starboard-aft";
+ o.manual(id,"mode","manual");o.manual(id,"load");
+ const ui=installDeckOperationsUI({getVoyage:()=>v,getCombat:()=>c,notify(){},onFire:id=>o.manual(id,"fire")});
+ ui.update();const root=host.children[0],content=root.querySelector("[data-content]");
+ assert.ok(root.open);assert.equal(o.selected,id);
+ const all=()=>{const get=e=>[e,...e.children.flatMap(get)];return get(content);};
+ const knob=all().find(e=>e.attrs["aria-label"]==="C 旋回 ダイヤル");
+ const pitch=all().find(e=>e.attrs["aria-label"]==="B 仰角 ダイヤル");assert.ok(knob&&pitch);
+ const evt=(x,y)=>({button:0,pointerId:1,clientX:x,clientY:y,preventDefault(){},stopPropagation(){}});
+ knob.onpointerdown(evt(39,0));knob.onpointermove(evt(78,39));knob.onpointerup(evt(78,39));
+ assert.ok(Math.abs(o.turrets[id].yaw-Math.PI/2)<.001);
+ pitch.onkeydown({key:"ArrowUp",preventDefault(){},stopPropagation(){}});assert.ok(o.turrets[id].pitch>0);
+ const fire=()=>all().find(e=>e.textContent==="発射");const click=()=>fire().onclick({stopPropagation(){}});
+ assert.equal(fire().disabled,false);click();assert.equal(fire().disabled,true);
+ for(let k=0;k<5;k++)o.tick(0,.1);ui.update();assert.equal(fire().disabled,false);click();assert.equal(o.turrets[id].chamber,"spent");
+});

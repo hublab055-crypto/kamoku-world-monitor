@@ -1,5 +1,5 @@
 import {CAROUSEL,atHub,SLOT_NAMES} from "./hangar-carousel.mjs?v=20261221-center-lock";
-import {salvageCandidates} from "./vehicle-salvage.mjs?v=20261221-center-lock";
+import {salvageCandidates} from "./vehicle-salvage.mjs?v=20261222-quad-turrets";
 export function installCarouselUI({container,onHatch,model,ledger,getVoyage,getBodyId,log}){
  const root=document.createElement("div");root.id="hangar-carousel-panel";
  root.style.cssText="position:absolute;right:8px;top:74px;z-index:3602;max-width:min(320px,85vw);max-height:min(65vh,460px);overflow:auto;background:#10232ff2;color:#eaffff;border:1px solid #76b4c7;border-radius:8px;padding:8px";

@@ -1,4 +1,4 @@
-import {SHIP_WEAPONS} from "./space-combat.mjs?v=20261221-center-lock";
+import {SHIP_WEAPONS} from "./space-combat.mjs?v=20261222-quad-turrets";
 
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const near=(n,target,radius)=>Math.abs(n-target)<=radius;

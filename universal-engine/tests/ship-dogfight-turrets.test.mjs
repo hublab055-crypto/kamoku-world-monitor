@@ -79,7 +79,7 @@ test('manual approach enters atmosphere and reaches ground with the pilot still 
 test('off-axis flyby cannot trigger direct entry and old saves default to safe weapon settings',()=>{
  const v=journey({status:'flyby',routeAlong:1,crossTrack:.2});assert.equal(v.canDirectEntry,false);
  const old=v.snapshot();delete old.turrets;delete old.autoFire;
- const restored=ShipJourney.fromSnapshot(old);assert.equal(restored.turrets.length,3);assert.equal(restored.autoFire,false);
+ const restored=ShipJourney.fromSnapshot(old);assert.equal(restored.turrets.length,5);assert.equal(restored.turrets.filter(m=>m.weapon==="pulse").length,4);assert.equal(restored.autoFire,false);
 });
 
 test('aligned guided launcher supports three locked targets in one salvo',()=>{

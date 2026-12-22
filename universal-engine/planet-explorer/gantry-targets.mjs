@@ -1,4 +1,4 @@
-import {GANTRY_STATIONS,sourceItems} from "./gantry-cargo.mjs?v=20261221-center-lock";
+import {GANTRY_STATIONS,sourceItems} from "./gantry-cargo.mjs?v=20261222-quad-turrets";
 
 // Keep only identity and marker coordinates. Re-read the live object at pickup.
 export function transportTargets(model,ledger){

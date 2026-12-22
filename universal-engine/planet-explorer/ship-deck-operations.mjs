@@ -11,7 +11,12 @@ export const ROOF_MIN_Z=-6.65;
 export const FIRE_CONTROL=Object.freeze({x:3.75,z:-9.9,reach:2.0});
 export const BARRIER_MOUNT=Object.freeze({x:-2.8,z:9.0});
 export const ROOF_CIWS=Object.freeze({x:0,z:-2});
-const DEFAULT_MOUNTS=Object.freeze([{id:"port",x:-2.7,z:-3},{id:"starboard",x:2.7,z:-3},{id:"launcher",x:0,z:5}]);
+export const ROOF_TURRET_MOUNTS=Object.freeze([
+ {id:"port",weapon:"pulse",x:-2.7,z:-3},{id:"starboard",weapon:"pulse",x:2.7,z:-3},
+ {id:"launcher",weapon:"missile",x:0,z:5},
+ {id:"port-aft",weapon:"pulse",x:-2.7,z:4.4},{id:"starboard-aft",weapon:"pulse",x:2.7,z:4.4}
+].map(Object.freeze));
+const DEFAULT_MOUNTS=ROOF_TURRET_MOUNTS;
 export function roofEquipmentNear(i,mounts=i?.roofMounts||DEFAULT_MOUNTS){
  if(!i||i.deck!=="roof"||i.seated||!i.suitOn)return null;
  return [...mounts,{...BARRIER_MOUNT,id:"barrier"}].filter(m=>Math.hypot(i.x-m.x,i.z-m.z)<=2.15)
@@ -82,8 +87,16 @@ export class ShipAirlock{
   if(Math.abs(this.pressure-target)<.001){this.pressure=target;this.cycle=null;}
  }
 }
-const ids=["port","starboard","launcher"];
-export const MODULES=Object.freeze({port:"左舷砲塔",starboard:"右舷砲塔",launcher:"発射機",barrier:"バリア発生器"});
+const ids=ROOF_TURRET_MOUNTS.map(m=>m.id);
+export const MODULES=Object.freeze({port:"左舷前部砲塔",starboard:"右舷前部砲塔",launcher:"発射機","port-aft":"左舷後部砲塔","starboard-aft":"右舷後部砲塔",barrier:"バリア発生器"});
+export const SHOT_RECOVERY=.5,SHOT_FLASH=.12;
+export function turretShotVisual(t){
+ const remaining=clamp(finite(t?.recoil,0),0,SHOT_RECOVERY),age=SHOT_RECOVERY-remaining;
+ // Fast kick back, then damped return to the initial position.
+ const x=age<.055?age/.055:Math.pow(Math.max(0,remaining/(SHOT_RECOVERY-.055)),1.6);
+ return {recoil:remaining>0?.32*x:0,flash:clamp(finite(t?.flash,0)/SHOT_FLASH,0,1),smoke:remaining>0?remaining/SHOT_RECOVERY:0,age};
+}
+
 export class ShipDeckOperations{
  constructor(saved={}){
   this.autoLanding=saved?.autoLanding!==false;
@@ -94,20 +107,32 @@ export class ShipDeckOperations{
     spare:clamp(Math.floor(finite(a?.spare,1)),0,99)}];
   }));
   this.turrets=Object.fromEntries(ids.map(id=>{const a=saved?.turrets?.[id];return [id,{mode:a?.mode==="manual"?"manual":"auto",
-   yaw:finite(a?.yaw,0),pitch:clamp(finite(a?.pitch,0),-Math.PI/2,Math.PI/2),
+   autoCycle:a?.autoCycle!==false,yaw:finite(a?.yaw,0),pitch:clamp(finite(a?.pitch,0),-Math.PI/2,Math.PI/2),
    ammo:clamp(Math.floor(finite(a?.ammo,60)),0,999),
    chamber:["empty","loaded","spent"].includes(a?.chamber)?a.chamber:"empty",
-   cooldown:0,flash:0}];}));
-  this.groundCooldown=0;this.attackCooldown=0;
+   cooldown:0,flash:0,recoil:0}];}));
+  this.groundCooldown=0;this.attackCooldown=0;this.groundCursor=0;
  }
  snapshot(){return {autoLanding:this.autoLanding,barrierOn:this.barrierOn,selected:this.selected,
   modules:Object.fromEntries(Object.entries(this.modules).map(([id,p])=>[id,{...p,removed:p.removed===null?null:{integrity:p.removed}}])),
-  turrets:Object.fromEntries(Object.entries(this.turrets).map(([id,p])=>[id,{mode:p.mode,yaw:p.yaw,pitch:p.pitch,ammo:p.ammo,chamber:p.chamber,flash:p.flash}]))};}
+  turrets:Object.fromEntries(Object.entries(this.turrets).map(([id,p])=>[id,{mode:p.mode,autoCycle:p.autoCycle,yaw:p.yaw,pitch:p.pitch,ammo:p.ammo,chamber:p.chamber,flash:p.flash,recoil:p.recoil}]))};}
  ready(id){const p=this.modules[id];return !!p?.installed&&p.integrity>0;}
  effectiveShield(){return this.barrierOn&&this.ready("barrier");}
  damage(id,amount){const p=this.modules[id];if(p?.installed&&amount>0)p.integrity=Math.max(0,p.integrity-amount);}
- tick(dt){const step=clamp(finite(dt,0),0,.12);this.groundCooldown=Math.max(0,this.groundCooldown-step);this.attackCooldown=Math.max(0,this.attackCooldown-step);
-  for(const t of Object.values(this.turrets)){t.cooldown=Math.max(0,t.cooldown-step);t.flash=Math.max(0,t.flash-step);}}
+ tick(dt,mechanismDt=dt){const step=clamp(finite(dt,0),0,.12);this.groundCooldown=Math.max(0,this.groundCooldown-step);this.attackCooldown=Math.max(0,this.attackCooldown-step);
+  this.tickMechanisms(mechanismDt);}
+ tickMechanisms(dt){
+  const step=clamp(finite(dt,0),0,.12);if(!step)return;
+  for(const [id,t] of Object.entries(this.turrets)){
+   t.cooldown=Math.max(0,t.cooldown-step);if(t.cooldown<1e-8)t.cooldown=0;
+   t.flash=Math.max(0,t.flash-step);t.recoil=Math.max(0,t.recoil-step);
+   if(t.mode==="manual"&&t.autoCycle&&t.chamber==="spent"&&t.cooldown===0&&this.ready(id)){
+    t.chamber="empty";if(t.ammo>0){t.ammo--;t.chamber="loaded";}
+   }
+  }
+ }
+ markShot(id){const t=this.turrets[id];if(!t)return;t.cooldown=SHOT_RECOVERY;t.recoil=SHOT_RECOVERY;t.flash=SHOT_FLASH;}
+
  service(id,action,station,combat){
   const p=this.modules[id];if(!p)return no("部品が見つかりません");
   if(action==="repair"){
@@ -137,21 +162,29 @@ export class ShipDeckOperations{
   if(action==="mode"){t.mode=value==="auto"?"auto":"manual";return ok("砲塔 "+t.mode);}
   if(t.mode!=="manual")return no("手動へ切り替えてください");
   if(!this.ready(id))return no("砲塔を整備してください");
-  if(action==="yaw"||action==="pitch"){t[action]=action==="yaw"?Math.atan2(Math.sin(value),Math.cos(value)):clamp(value,-Math.PI/2,Math.PI/2);return ok("照準を変更");}
+  if(action==="auto-cycle"){t.autoCycle=Boolean(value);return ok(t.autoCycle?"自動排莢・再装填 ON":"自動排莢・再装填 OFF");}
+  if(action==="yaw"||action==="pitch"){if(!Number.isFinite(value))return no("角度が無効です");t[action]=action==="yaw"?Math.atan2(Math.sin(value),Math.cos(value)):clamp(value,-Math.PI/2,Math.PI/2);return ok("照準を変更");}
   if(action==="load"){if(t.chamber!=="empty"||t.ammo<=0)return no("空の薬室と残弾を確認");t.ammo--;t.chamber="loaded";return ok("装填完了");}
   if(action==="eject"){if(t.chamber==="empty")return no("薬室は空です");if(t.chamber==="loaded")t.ammo++;t.chamber="empty";return ok("排莢完了");}
-  if(action==="fire"){if(t.chamber!=="loaded"||t.cooldown>0)return no("装填・復座を確認してください");t.chamber="spent";t.cooldown=.5;t.flash=.5;return ok("発射");}
+  if(action==="fire"){if(t.chamber!=="loaded"||t.cooldown>0)return no("装填・復座を確認してください");t.chamber="spent";this.markShot(id);return ok("発射");}
   return no("無効な操作");
  }
  // Auto defense uses only the active in-game conquest wave, never unrelated NPCs.
  autoShot(mounts,enemies,aim){
-  if(!this.autoLanding||this.groundCooldown>0)return null;
-  for(const m of mounts){
-   const t=this.turrets[m.id];if(!m.enabled||!t||t.mode!=="auto"||!this.ready(m.id)||t.ammo<=0&&t.chamber!=="loaded")continue;
-   const target=enemies.find(e=>e.hp>0&&e.local&&Math.hypot(e.local[0],e.local[2])>=9&&Math.hypot(e.local[0],e.local[2])<=180);
-   if(!target)continue;
-   aim(m,target.local,.12);if(!m.aligned)continue;
-   t.yaw=m.yaw;t.pitch=m.pitch;if(t.chamber!=="loaded")t.ammo--;t.chamber="empty";t.flash=.5;this.groundCooldown=.6;return {target,damage:25,mount:m};
-  }return null;
+  if(!this.autoLanding)return null;
+  const target=enemies.find(e=>e.hp>0&&e.local&&Math.hypot(e.local[0],e.local[2])>=9&&Math.hypot(e.local[0],e.local[2])<=180);
+  if(!target)return null;
+  const available=mounts.filter(m=>{const t=this.turrets[m.id];return m.enabled&&t?.mode==="auto"&&this.ready(m.id)&&(t.ammo>0||t.chamber==="loaded");});
+  // Track every automatic mount, even between shots. Keep the existing shared
+  // cadence, alternating available mounts rather than draining the first one.
+  for(const m of available){aim(m,target.local,.12);Object.assign(this.turrets[m.id],{yaw:m.yaw,pitch:m.pitch});}
+  if(this.groundCooldown>0)return null;
+  for(let k=0;k<mounts.length;k++){
+   const index=(this.groundCursor+k)%mounts.length,m=mounts[index],t=this.turrets[m.id];
+   if(!available.includes(m)||!m.aligned||t.cooldown>0)continue;
+   if(t.chamber!=="loaded")t.ammo--;t.chamber="empty";this.markShot(m.id);
+   this.groundCursor=(index+1)%mounts.length;this.groundCooldown=.6;return {target,damage:25,mount:m};
+  }
+  return null;
  }
 }

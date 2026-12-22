@@ -1,9 +1,9 @@
 import {inCarousel} from "./hangar-carousel.mjs?v=20261221-center-lock";
-import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261221-center-lock";
-import {INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261221-center-lock";
-import {drivingSurface,footprint} from "./buggy-drive.mjs?v=20261221-center-lock";
-import {collides,workshopObstacles} from "./vehicle-fleet.mjs?v=20261221-center-lock";
-import {DEFAULT_ARM} from "./purchased-vehicle.mjs?v=20261221-center-lock";
+import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261222-quad-turrets";
+import {INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261222-quad-turrets";
+import {drivingSurface,footprint} from "./buggy-drive.mjs?v=20261222-quad-turrets";
+import {collides,workshopObstacles} from "./vehicle-fleet.mjs?v=20261222-quad-turrets";
+import {DEFAULT_ARM} from "./purchased-vehicle.mjs?v=20261222-quad-turrets";
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 function ready(model,v,automatic){
  const p=model.drive??model.fleet.drive;

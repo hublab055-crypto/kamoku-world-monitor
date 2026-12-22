@@ -1,5 +1,5 @@
-import {PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261221-center-lock";
-import {snapHologramLever} from "./ship-cockpit-hologram.mjs?v=20261221-center-lock";
+import {PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261222-quad-turrets";
+import {snapHologramLever} from "./ship-cockpit-hologram.mjs?v=20261222-quad-turrets";
 
 /** Pilot-relative metres. All opaque controls remain below the seated pilot eye line (Y=1.25). */
 export const XR_HOLO_Z=PILOT_SEAT_Z-.48;

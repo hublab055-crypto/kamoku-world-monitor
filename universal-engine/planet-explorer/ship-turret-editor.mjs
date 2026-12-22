@@ -1,4 +1,4 @@
-import {normalizeTurrets} from "./ship-turrets.mjs?v=20261221-center-lock";
+import {normalizeTurrets} from "./ship-turrets.mjs?v=20261222-quad-turrets";
 /** Touch-friendly hardpoint editing; preferences also travel in journey saves. */
 export function installTurretEditor({root,panel,getCombat,getVoyage,notify=()=>{}}){
  const button=document.createElement("button");button.type="button";button.textContent="🔧 砲塔";
@@ -11,7 +11,7 @@ export function installTurretEditor({root,panel,getCombat,getVoyage,notify=()=>{
  const label=document.createElement("label"),auto=document.createElement("input");auto.type="checkbox";
  label.append("ロックオン中の自動射撃",auto);editor.append(label);
  const select=document.createElement("select");select.setAttribute("aria-label","編集する砲塔");
- for(const [i,name] of ["左舷パルス砲","右舷パルス砲","ミサイル発射機"].entries()){
+ for(const [i,name] of ["左舷前部砲塔","右舷前部砲塔","ミサイル発射機","左舷後部砲塔","右舷後部砲塔"].entries()){
   const option=document.createElement("option");option.value=i;option.textContent=name;select.append(option);
  }
  editor.append(select);
