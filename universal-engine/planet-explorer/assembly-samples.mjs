@@ -1,4 +1,4 @@
-import {ShipModelingBench,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261221-center-lock";
+import {ShipModelingBench,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 import {packCadMesh} from "./cad-mesh-geometry.mjs";
 import {newWorkpieceId} from "./workshop-parts.mjs?v=20261206-identity";
 export const ASSEMBLY_SAMPLES=Object.freeze([

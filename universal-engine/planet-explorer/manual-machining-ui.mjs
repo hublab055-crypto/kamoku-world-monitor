@@ -1,5 +1,5 @@
 import {createFactoryMachine} from "./factory-machine.mjs?v=20261220-factory";
-import {recoverVehicle} from "./vehicle-salvage.mjs?v=20261222-spherical-radar";
+import {recoverVehicle} from "./vehicle-salvage.mjs?v=20261222-walk-clearance";
 import {buyIndustrial} from "./uc-catalog.mjs?v=20261220-free-bike";
 import {coordinateState} from "./machining-coordinates.mjs?v=20261207-probe-buttons";
 import {installHandFinishing} from "./hand-finishing-ui.mjs?v=20261211-hand";
@@ -14,17 +14,17 @@ import {TeachProgram,TEACH_OPS,sampleMachineLoad,validateTeach} from "./machinin
 import {restoreCraft,craftAction} from "./workshop-craft-orders.mjs?v=20261219-uc-market";
 import {restoreMarket,tradeWorkshop,creditCarrierReward,creditCarrierPayroll} from "./workshop-market.mjs?v=20261220-free-bike";
 import {THREADS} from "./workshop-threads.mjs?v=20261205-fasteners";
-import {assemblyDropPoint} from "./ship-modeling-bench.mjs?v=20261221-center-lock";
+import {assemblyDropPoint} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 import {WorkshopParts,encodeStock} from "./workshop-parts.mjs?v=20261205-starter";
 import {restoreStarter,seedCubes,stockSave} from "./workshop-starter-stock.mjs?v=20261205-starter";
-import {rackPoint,GAUGES} from "./machining-metrology.mjs?v=20261221-center-lock";
-import {canInspect,canPreview,installInspection,inspectionGrip,moveInspectionGrip,releaseInspectionGrip} from "./machining-inspection.mjs?v=20261221-center-lock";
-import {machinePoseFor,stockPoint} from "./manual-machining-visual.mjs?v=20261221-center-lock";
-import {installWorkshopHUD,machineButtonPoints} from "./workshop-view-hud.mjs?v=20261221-center-lock";
-import {installMetrology} from "./machining-metrology-ui.mjs?v=20261221-center-lock";
-import {installMachiningDials,dialAngle} from "./manual-machining-dials.mjs?v=20261221-center-lock";
-import {ManualMachine,FiveAxisMachine,FIVE_AXIS_HOLDERS,MACHINES,nearMachine,handwheelPoints,wheelAngle,wheelDelta,toolsFor,TOOL_NAMES,isTurning,isLive,spindleHandwheelPoints,moveMachineDial,moveMachineAxis,machineAxisValue} from "./manual-machining.mjs?v=20261221-center-lock";
-import {nextItem,selectedItem,canLocalAction,canLocalDial,cycleTool,takeStoredWorkpiece,detachMountedWorkpiece,selectableTools,exchangeMountedWorkpiece} from "./workshop-local-controls.mjs?v=20261221-center-lock";
+import {rackPoint,GAUGES} from "./machining-metrology.mjs?v=20261222-walk-clearance";
+import {canInspect,canPreview,installInspection,inspectionGrip,moveInspectionGrip,releaseInspectionGrip} from "./machining-inspection.mjs?v=20261222-walk-clearance";
+import {machinePoseFor,stockPoint} from "./manual-machining-visual.mjs?v=20261222-walk-clearance";
+import {installWorkshopHUD,machineButtonPoints} from "./workshop-view-hud.mjs?v=20261222-walk-clearance";
+import {installMetrology} from "./machining-metrology-ui.mjs?v=20261222-walk-clearance";
+import {installMachiningDials,dialAngle} from "./manual-machining-dials.mjs?v=20261222-walk-clearance";
+import {ManualMachine,FiveAxisMachine,FIVE_AXIS_HOLDERS,MACHINES,nearMachine,handwheelPoints,wheelAngle,wheelDelta,toolsFor,TOOL_NAMES,isTurning,isLive,spindleHandwheelPoints,moveMachineDial,moveMachineAxis,machineAxisValue} from "./manual-machining.mjs?v=20261222-walk-clearance";
+import {nextItem,selectedItem,canLocalAction,canLocalDial,cycleTool,takeStoredWorkpiece,detachMountedWorkpiece,selectableTools,exchangeMountedWorkpiece} from "./workshop-local-controls.mjs?v=20261222-walk-clearance";
 export function installManualMachining({getVoyage,getWorld,onCommit,log,onAssemblyDrop,taxQuote,taxCommit}){
  const machines={lathe:new FiveAxisMachine(),mill:new ManualMachine("mill")};machines.lathe.setToolPostAttached(false);const hotplate=new WaxHotplate(machines.mill);const nearPlate=()=>{const v=getVoyage();return !!v?.active&&!v.carrierDocking?.visitor&&!v.seated&&nearHotplate(v.interior);};const teach=new TeachProgram(machines.lathe);const factoryState={locked:false,result:null};let loadSample={};let active=null,held=null,selectedId=null;const key="ue-workshop-parts-v1";let savedInventory=null,inventoryReadFailed=false;try{savedInventory=JSON.parse(localStorage.getItem(key)||"null");}catch{inventoryReadFailed=true;}const inventory=new WorkshopParts(Array.isArray(savedInventory)?savedInventory:savedInventory?.items),starter=restoreStarter(savedInventory,inventory);starter.market=restoreMarket(savedInventory?.market);starter.craft=restoreCraft(savedInventory?.craft);starter.bench=savedInventory?.bench??null;starter.buggy=savedInventory?.buggy??null;// Preserve crane-delivered machine stock at the most recent successful ledger save.
  const craneTracked=new Set(),craneRecovery={};

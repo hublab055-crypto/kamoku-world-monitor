@@ -1,5 +1,5 @@
-import {compoundTablePoint,physicalBAngle,isLive,TOOL_NAMES} from "./manual-machining.mjs?v=20261221-center-lock";
-import {faceDistance,selectedDiameter} from "./machining-metrology.mjs?v=20261221-center-lock";
+import {compoundTablePoint,physicalBAngle,isLive,TOOL_NAMES} from "./manual-machining.mjs?v=20261222-walk-clearance";
+import {faceDistance,selectedDiameter} from "./machining-metrology.mjs?v=20261222-walk-clearance";
 import {cadMeshGeometry} from "./cad-mesh-geometry.mjs";
 export function canPreview(m){return !!m&&!m.waxHotplate&&!m.automation&&!m.cRunning&&!m.pendingHolder&&!m.running&&!m.inspectionGrip&&m.count()>0;}
 export function canInspect(m){return !!m&&!m.waxHotplate&&!m.automation&&!m.cRunning&&!m.pendingHolder&&!m.running&&!m.clamped&&m.count()>0;}

@@ -1,5 +1,5 @@
 import {newWorkpieceId} from "./workshop-parts.mjs?v=20261206-identity";
-import {ShipModelingBench,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261221-center-lock";
+import {ShipModelingBench,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 const clone=v=>JSON.parse(JSON.stringify(v));
 export function assemblyStock(bench){
  if(bench.grip||!bench.parts.length)throw Error("組立台の部品を配置し、グリップを離してください");

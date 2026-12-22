@@ -1,8 +1,9 @@
 // Seam between the ship's -Z nose / metre frame and planetary east/north.
 import {geoLocal,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
 import {shipLocalToWorld,shipWorldToLocal} from "./shipboard.mjs?v=0.8n-crew-walking";
-import {footprint,drivePose,stepDrive} from "./buggy-drive.mjs?v=20261222-spherical-radar";
-import {EXIT_RAMP,SHIP_STERN,SHIP_NOSE} from "./ship-hangar-layout.mjs?v=20261222-spherical-radar";
+import {footprint,drivePose,stepDrive} from "./buggy-drive.mjs?v=20261222-walk-clearance";
+import {EXIT_RAMP,SHIP_STERN,SHIP_NOSE} from "./ship-hangar-layout.mjs?v=20261222-walk-clearance";
+import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export const SURFACE_HANDOFF_Z=EXIT_RAMP.end+2;
 export function shipFrame(controller,site){
@@ -38,7 +39,7 @@ export function surfaceHullBlocked(p,frame){
  return footprint(p).some(([x,z])=>{
   const q=shipWorldToLocal(frame.x,frame.z,frame.yaw,x,z);
   // The ramp belongs to the ship scene; enter only through its far end.
-  return Math.abs(q.x)<=7.25&&q.z>=SHIP_NOSE-.3&&q.z<=SHIP_STERN+.15||
+  return Math.abs(q.x)<=SHIP_HALF_WIDTH+.25&&q.z>=SHIP_NOSE-.3&&q.z<=SHIP_STERN+.15||
    Math.abs(q.x)<=EXIT_RAMP.halfWidth+.10&&q.z>SHIP_STERN&&q.z<EXIT_RAMP.end;
  });
 }

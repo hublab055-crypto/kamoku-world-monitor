@@ -1,6 +1,6 @@
-import {ManualMachine} from "./manual-machining.mjs?v=20261221-center-lock";
+import {ManualMachine} from "./manual-machining.mjs?v=20261222-walk-clearance";
 import {newWorkpieceId} from "./workshop-parts.mjs?v=20261206-identity";
-import {boreFeature,shaftFeature} from "./workshop-joints.mjs?v=20261221-center-lock";
+import {boreFeature,shaftFeature} from "./workshop-joints.mjs?v=20261222-walk-clearance";
 import {validateBuggySpec} from "./buggy-spec.mjs";
 export const FLOOR={x:0,z:-7.4,width:4.0,depth:3.0,height:2.4};
 export const ROLES=["block","crank","rod","piston","cylinder","head"];
