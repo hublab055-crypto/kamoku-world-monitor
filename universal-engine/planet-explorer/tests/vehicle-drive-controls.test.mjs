@@ -67,3 +67,48 @@ for(const kind of ["motorcycle","excavator"])test(kind+" shared HUD drives witho
  v.active=true;fleet.surfaceActive=false;item.surfacePose=null;fleet.drive.speed=0;
  ui.driveAction("park");assert.equal(fleet.drive,null);assert.ok(!interior.buggyQuickDrive);
 });
+
+test("excavator independent buttons teach, replay once, and stop on manual override or engine off",t=>{
+ globalThis.document={createElement:()=>new Element(),hidden:false};
+ globalThis.Option=class{constructor(name,value){this.value=value;}};
+ t.after(()=>{delete globalThis.document;delete globalThis.Option;});
+ const model=new HangarBuggy(),fleet=model.fleet,item=fleet.get(fleet.purchase("excavator"));
+ const v={interior:{deck:"lower",...fleet.bayPose(item.bay)},active:true,isGrounded:()=>true,hatchOpen:true};
+ const panel=new Element(),container=new Element(),calls=[],messages=[];
+ let saveFails=false;
+ const ctx={controller:{locationAt:()=>({lat:1,lon:1})},bodyId:"earth",canDrive:true,steer:0,placePlayer(){},
+  excavation:{perform:(command,id)=>{calls.push([command,id]);return {ok:true,message:"完了"}},cargo:()=>({})}};
+ const ui=installVehicleFleet(panel,model,{save(){if(saveFails)throw Error("quota");}},()=>v,()=>0,msg=>messages.push(msg),null,{
+  container,getSurfaceContext:()=>ctx,getSteer:()=>0,halt(){},readPedals:(p,steer,blocked)=>pedalInput(p,{accel:false,brake:true},steer,blocked)
+ });
+ ui.update(.01);
+ const popup=container.children.find(el=>el.id==="fleet-approach");
+ popup.click({stopPropagation(){},target:{closest:()=>popup.querySelector("[data-mount]")}});
+ ui.driveAction("arm");ui.update(.04);
+ const arm=container.children.find(el=>typeof el.pointerdown==="function"&&typeof el.pointercancel==="function");
+ const click=(selector,dataset={},textContent="")=>arm.click({stopPropagation(){},target:{closest:s=>s===selector?{dataset,textContent}:null}});
+ const lever={dataset:{armAxis:"boom",armDir:"-1"},setPointerCapture(){}};
+ const event={target:{closest:s=>s==="[data-arm-axis]"?lever:null},pointerId:7,preventDefault(){},stopPropagation(){}};
+ click("[data-teach]");arm.pointerdown(event);ui.update(.1);ui.update(.1);arm.pointerup(event);
+ const taught=item.arm.boom;ui.update(.1);assert.equal(item.arm.boom,taught);
+ click("[data-work]",{work:"scoop"},"すくう");assert.equal(calls.length,1);
+ assert.equal(item.armPrograms.scoop.length,2);assert.equal(item.armPrograms.scoop.at(-1).boom,taught);
+ assert.deepEqual(model.snapshot().fleet.find(v=>v.id===item.id).armPrograms,item.armPrograms);
+ ui.driveAction("stow");assert.equal(item.arm.boom,22);
+ click("[data-auto-work]",{autoWork:"scoop"});assert.equal(calls.length,1);
+ for(let i=0;i<20;i++)ui.update(.05);
+ assert.equal(item.arm.boom,taught);assert.equal(calls.length,2);assert.deepEqual(calls[1],["scoop",item.id]);
+ ui.driveAction("stow");click("[data-auto-work]",{autoWork:"scoop"});ui.update(.05);
+ arm.pointerdown(event);ui.update(.05);arm.pointercancel(event);
+ const stopped=item.arm.boom;for(let i=0;i<20;i++)ui.update(.05);
+ assert.equal(item.arm.boom,stopped);assert.equal(calls.length,2);
+ ui.driveAction("stow");click("[data-auto-work]",{autoWork:"scoop"});ui.update(.05);ui.driveAction("engine");
+ const off=item.arm.boom;for(let i=0;i<20;i++)ui.update(.05);
+ assert.equal(item.arm.boom,off);assert.equal(calls.length,2);
+ ui.driveAction("engine");ui.driveAction("stow");click("[data-auto-work]",{autoWork:"scoop"});ui.update(.05);
+ document.hidden=true;ui.update(.05);document.hidden=false;for(let i=0;i<20;i++)ui.update(.05);
+ assert.equal(calls.length,2);
+ ui.driveAction("stow");click("[data-auto-work]",{autoWork:"scoop"});saveFails=true;
+ for(let i=0;i<20;i++)ui.update(.05);
+ assert.equal(calls.length,2);assert.equal(item.arm.boom,22);assert(messages.some(s=>s.includes("保存に失敗")));
+});
