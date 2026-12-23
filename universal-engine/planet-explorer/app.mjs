@@ -1,4 +1,6 @@
-import {PORTABLE_GEAR,encounterAltitude} from "./surface-security.mjs?v=20261224-security";
+import {playerPortableZone,playerPortableTargets} from "./player-portable.mjs?v=20261224-player";
+import {installPlayerPortableUI} from "./player-portable-ui.mjs?v=20261224-player";
+import {PORTABLE_GEAR,encounterAltitude} from "./surface-security.mjs?v=20261224-player";
 import {SECURITY_IDS,securityMount} from "./ship-security.mjs?v=20261223-defense-watch";
 import {CrewSortie} from "./crew-sortie.mjs?v=20261223-defense-watch";
 import {collides,workshopObstacles,vehicleVisual} from "./vehicle-fleet.mjs?v=20261223-defense-watch";
@@ -43,7 +45,7 @@ import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
 import {ShipJourney} from "./ship-journey.mjs?v=20261223-defense-watch";
 import {SHIP_CREW} from "./ship-interior.mjs?v=20261223-defense-watch";
-import {SurfaceStarship} from "./surface-starship.mjs?v=20261224-security";
+import {SurfaceStarship} from "./surface-starship.mjs?v=20261224-player";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261222-walk-clearance";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
@@ -56,7 +58,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261224-security";
+import {ExplorerRenderer} from "./render.mjs?v=20261224-player";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -163,7 +165,7 @@ const PREVIOUS_SAVE_KEY="universal-engine:explorer:v0.7a";
 const LEGACY_SAVE_KEY="universal-engine:explorer:v1";
 let planet,terrain,weather,controller,renderer,universe,simWorld,actions,squad,access,battle,projectiles,harvest,earthworks,constructions;
 let mobileUI=null,pilotPanel=null,mobileStarshipHUD=null;
-const crewMining=new CrewMining(),crewSortie=new CrewSortie();let sortieNodes=null;let groundCrewFollow=false,crewPanel=null;
+const crewMining=new CrewMining(),crewSortie=new CrewSortie();let sortieNodes=null;let groundCrewFollow=false,crewPanel=null,playerPortableUI=null;
 let excavation=new ExcavationLedger(),excavationApplied={};
 let carrierGuild=new CarrierGuild(),carrierPortUI=null,conquestUI=null,conquestDirty=false,lastConquestSave=0;
 let deckOperationsUI=null,parkedCombat=null,parkedCombatShip=null;
@@ -386,6 +388,57 @@ function groundRadarCandidates(){
   const p=shipWorldToLocal(ship.x,ship.z,surfaceShip.yaw,e.x,e.z);
   return {id:e.id,name:e.conquestAssault?e.name:e.faction&&e.faction!=="unknown"?e.name:"未識別勢力",faction:e.conquestAssault?"hostile":e.faction||"unknown",hp:e.hp,relative:[p.x,0,p.z]};
  }),...encounterCandidates()];
+}
+// Player interactions use current game state, not stale DOM or radar data.
+function portablePlayerZone(){
+ const v=voyage;
+ const blocked=!!(crewTestState||v?.carrierDocking?.visitor||law?.custody||law?.pendingDeath||law?.gameOver||railwaySecurity?.jailed||battle?.playerHp<=0||v?.interior?.greetings?.pair||v?.interior?.greetings?.formal);
+ return playerPortableZone({interior:v?.interior,shipActive:!!v?.active,grounded:!!(v?.isGrounded?.()&&!v.carrierDocking&&surfaceShip?.present(solarSystem?.currentId)),guest:!!v?.carrierDocking?.visitor,blocked,
+  groundAllowed:!!(conquestGround()&&!access?.inside&&!fauna?.mount&&!hangarBuggy?.surfaceDriving&&!(controller?.jumpY>.01))});
+}
+function portablePlayerState(){
+ const armory=surfaceShip?.securityArmory,zone=portablePlayerZone(),v=voyage;
+ const canAct=zone==="combat"&&!xrUI?.active&&(wristTime?.worldDelta(1)??1)>0&&(v?.active||running)&&!(v?.active&&shipCombatUI?.getCombat(v)?.player.hp<=0);
+ let targets=[];
+ if(zone==="combat"&&armory?.player.ready){
+  const candidates=[];
+  let position;
+  if(v?.active){
+   position=v.interior;
+   for(const t of conquestShipTargets())candidates.push({...t,id:t.patrol?"patrol:"+t.id:"conquest:"+t.id,name:t.patrol?.name||t.enemy?.name,kind:t.patrol?.kind||"infantry",faction:"hostile",x:t.local[0],z:t.local[2]});
+  }else{
+   position=controller;
+   const site=surfaceShip?.present(solarSystem?.currentId)?surfaceShip:null;
+   const offset=site?.offsetFromCoords(controller.origin,controller.x,controller.z,planet.radiusM);
+   if(offset)for(const u of site.surfaceEncounter.living){
+    const p=shipLocalToWorld(offset.x,offset.z,site.yaw||0,u.x,u.z);
+    candidates.push({id:"patrol:"+u.id,patrol:u,name:u.name,hp:u.hp,kind:u.kind,faction:u.faction,x:p.x,z:p.z});
+   }
+   const a=carrierGuild.conquest.active;
+   if(a?.body===solarSystem.currentId)for(const e of battle.enemies){
+    if(e.hp>0&&e.conquestAssault===a.id&&a.units.some(u=>u.id===e.conquestUnit&&u.hp>0))candidates.push({id:"conquest:"+e.id,enemy:e,name:e.name,hp:e.hp,kind:"infantry",faction:"hostile",x:e.x,z:e.z});
+   }
+  }
+  targets=playerPortableTargets(candidates,position,armory.player.equipped);
+ }
+ return {zone,canAct:Boolean(canAct),player:armory?.player,stock:armory?.stock,targets};
+}
+function playerPortableChange(action,key){
+ const armory=surfaceShip?.securityArmory;if(!armory)return {ok:false,message:"武器庫を確認してください"};
+ const state=portablePlayerState(),atRack=state.zone==="rack"&&!xrUI?.active,combat=state.canAct;
+ let result;
+ switch(action){
+  case "equip":result=armory.playerEquip(key,{atRack});break;
+  case "return":result=armory.playerReturn({atRack});break;
+  case "ready":return armory.playerReady(!!key,{combat});
+  case "reload":result=armory.playerReload({combat});break;
+  case "fire":{
+   const target=state.targets.find(t=>String(t.id)===key);
+   result=armory.playerFire(target,{combat,damage:shipDefenseShot});break;
+  }
+ }
+ if(result?.ok)conquestDirty=true;
+ return result;
 }
 function advanceSurfaceSecurity(v,combat,dt){
  if(crewTestState||!surfaceShip?.present(solarSystem.currentId)||v?.carrierDocking||!(dt>0))return;
@@ -1103,6 +1156,9 @@ function doFrame(t,source="window",xrFrameInput=null){
  shipModeling?.update();hangarBuggy?.update(dt);deckOperationsUI?.update();
  pilotPanel?.update(Boolean(voyage?.seated&&!xrUI?.active));
  updateAvatarDaily(dt);
+ const portableZone=portablePlayerZone();
+ surfaceShip?.securityArmory?.playerTick(voyage?.active?shipWorldDt:worldDt,{combat:portableZone==="combat"});
+ playerPortableUI?.update();
  if(!voyage?.active)crewVoice?.observe(null);
  if(voyage?.active){
   if(!conquestContext().ground&&carrierGuild.conquest.active){
@@ -3772,6 +3828,9 @@ hangarBuggy=installHangarBuggy({getSurfaceContext:buggySurfaceContext,onSurfaceE
  return shipGroundHeight(terrain,surfaceShip,x,z);
 }});hangarBuggy.update();
 crewPanel=installCrewDutyPanel();
+playerPortableUI=installPlayerPortableUI({host:document.querySelector(".canvas-wrap"),getState:portablePlayerState,notify:log,
+ onEquip:key=>playerPortableChange("equip",key),onReturn:()=>playerPortableChange("return"),onReady:ready=>playerPortableChange("ready",ready),
+ onReload:()=>playerPortableChange("reload"),onFire:id=>playerPortableChange("fire",id),onTarget:id=>{if(renderer)renderer.playerPortableTargetId=id;}});
 function installCrewDutyPanel(){
  const host=document.querySelector(".canvas-wrap"),root=document.createElement("details");
  root.style.cssText="position:absolute;right:8px;bottom:88px;z-index:3590;width:min(245px,70vw);max-height:46vh;overflow:auto;background:#102635ed;color:#e8f7ff;border:1px solid #568798;border-radius:9px;padding:7px;font:12px/1.4 system-ui";
