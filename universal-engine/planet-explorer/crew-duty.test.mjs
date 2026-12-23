@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {CrewDuties,crewFireReady,crewGroundFireReady,CrewMining,advanceGroundCrew} from "./crew-duty.mjs";
-import {ShipJourney} from "./ship-journey.mjs";
-import {SHIP_CREW} from "./ship-interior.mjs";
-import {SpaceCombat} from "./space-combat.mjs";
+import {CrewDuties,crewFireReady,crewGroundFireReady,CrewMining,advanceGroundCrew} from "./crew-duty.mjs?v=20261223-defense-watch";
+import {ShipJourney} from "./ship-journey.mjs?v=20261223-defense-watch";
+import {SHIP_CREW} from "./ship-interior.mjs?v=20261223-defense-watch";
+import {SpaceCombat} from "./space-combat.mjs?v=20261223-defense-watch";
 import {ResourceHarvest} from "./resource-harvest.mjs";
 const tick=(v,c,seconds=1)=>{for(let t=0;t<seconds;t+=.1)v.interior.advanceCrew(.1,{status:v.status,voyage:v,combat:c});};
 test("engineer performs real finite supply and repair transactions only on duty",()=>{

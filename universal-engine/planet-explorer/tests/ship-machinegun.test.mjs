@@ -10,7 +10,7 @@ import {installDeckOperationsUI} from "../ship-deck-operations-ui.mjs";
 
 const id="machinegun";
 function stationed(status="landed",ammo=4){
- const v=new ShipJourney({originId:"terra",status,interior:{deck:"roof",x:1.3,z:1.5,suitOn:true}});
+ const v=new ShipJourney({originId:"terra",status,interior:{deck:"roof",x:-5.4,z:2.15,suitOn:true}});
  v.seated=false;v.interior.seated=false;
  const c=new SpaceCombat({deckOps:{turrets:{machinegun:{ammo,mode:"manual"}}}});
  return {v,c,o:c.deckOps,t:c.deckOps.turrets[id]};
@@ -19,7 +19,7 @@ test("machinegun is a new accessible and repairable mount; four AA, launcher and
  const mounts=normalizeTurrets(),gun=mounts.find(m=>m.id===id);
  assert.equal(mounts.filter(m=>m.weapon==="pulse").length,4);
  assert.equal(mounts.filter(m=>m.weapon==="missile").length,1);
- assert.equal(mounts.filter(m=>m.weapon==="machinegun").length,1);
+ assert.equal(mounts.filter(m=>m.weapon==="machinegun").length,4);
  assert.notEqual(gun.z,CIWS_MOUNT.z);
  const {v,c,o}=stationed();assert.equal(roofEquipmentNear(v.interior,mounts),id);
  assert.equal(v.interior.canOccupy(gun.x,gun.z),false);assert.equal(v.interior.canOccupy(v.interior.x,v.interior.z),true);
@@ -64,7 +64,7 @@ test("automatic landed machinegun is independent from the slower AA cycle and st
  o.modules.optical.integrity=100;o.manual(id,"mode","manual");assert.equal(o.autoMachineGunShot(c.turrets,[target],aimTurret),null);
 });
 test("pilot rapid selection consumes the same machinegun ammunition and uses its own hardpoint",()=>{
- const v=new ShipJourney({originId:"terra",status:"origin-orbit",seated:true}),c=new SpaceCombat({deckOps:{turrets:{machinegun:{ammo:1}}}});
+ const v=new ShipJourney({originId:"terra",status:"origin-orbit",seated:true}),c=new SpaceCombat({deckOps:{turrets:{machinegun:{ammo:1},"machinegun-starboard":{ammo:0},"machinegun-port-aft":{ammo:0},"machinegun-starboard-aft":{ammo:0}}}});
  const mount=c.turrets.find(m=>m.id===id),target=c.targets[0];c.voyage=v;c.locked=[target.id];c.weapon="rapid";
  target.position=shipPointToEncounter([0,mount.y+.63,-50],v);target.distance=50;
  c.updateTurrets(.12,v);assert.ok(mount.aligned);
@@ -99,6 +99,16 @@ test("touch hold repeats only while pressed; release, cancel, walk away, and los
  fire.onpointerup(e);fire.onclick(e);tick();assert.equal(c.turretFlights.sequence,3);
  fire.onpointerdown(e);assert.equal(c.turretFlights.sequence,4);fire.onpointercancel(e);tick();assert.equal(c.turretFlights.sequence,4);
  fire.onpointerdown(e);assert.equal(c.turretFlights.sequence,5);v.interior.z=12;tick();assert.equal(direct.hidden,true);assert.equal(c.turretFlights.sequence,5);
- v.interior.z=1.5;ui.update();fire=buttons()[1];fire.onpointerdown(e);assert.equal(c.turretFlights.sequence,6);
+ v.interior.z=2.15;ui.update();fire=buttons()[1];fire.onpointerdown(e);assert.equal(c.turretFlights.sequence,6);
  v.powerOn=false;tick();v.powerOn=true;tick();assert.equal(c.turretFlights.sequence,6);assert.equal(state.ammo+(state.chamber==="loaded"?1:0),6);
+ o.manual(id,"burst",true);ui.update();assert.equal(fire.textContent,"短連射");
+ fire.onpointerdown(e);fire.onpointerup(e);fire.onclick(e);tick();tick();tick();
+ assert.equal(c.turretFlights.sequence,9);
+ fire.onpointerdown(e);fire.onpointercancel(e);tick();tick();
+ assert.equal(c.turretFlights.sequence,10);
+});
+test("short burst setting is persisted independently per gun",()=>{
+ const {c,o}=stationed();assert.ok(o.manual(id,"burst",true).ok);
+ assert.equal(o.turrets[id].burst,true);assert.equal(o.turrets["machinegun-starboard"].burst,false);
+ assert.equal(new SpaceCombat(c.systemSnapshot()).deckOps.turrets[id].burst,true);
 });

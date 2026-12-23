@@ -1,5 +1,5 @@
-import {SHIP_STERN} from "./ship-hangar-layout.mjs?v=20261223-machinegun";
-import {PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261223-machinegun";
+import {SHIP_STERN} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
+import {PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261223-defense-watch";
 /** Shared physical ship controls and XR ray picking (column-major metres).
  * Does not depend on WebXR globals; safe to test in Node.
  */

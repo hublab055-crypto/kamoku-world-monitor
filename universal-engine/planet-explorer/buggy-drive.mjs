@@ -1,7 +1,7 @@
-import {INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261223-machinegun";
-import {rampContactHeight} from "./ship-ramp-ground.mjs?v=20261223-machinegun";
+import {INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261223-defense-watch";
+import {rampContactHeight} from "./ship-ramp-ground.mjs?v=20261223-defense-watch";
 import {driveSpec} from "./buggy-spec.mjs?v=20261220-free-bike";
-import {DECK_RAMP,EXIT_RAMP,PARKING,SERVICE_BAY,SHIP_STERN,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261223-machinegun";
+import {DECK_RAMP,EXIT_RAMP,PARKING,SERVICE_BAY,SHIP_STERN,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const DRIVE=Object.freeze({wheelRadius:.32,wheelbase:1.52,primaryRatio:3,chainRatio:3,mass:260,maxRPM:6000,idleRPM:900,maxSteer:.55,range:100});

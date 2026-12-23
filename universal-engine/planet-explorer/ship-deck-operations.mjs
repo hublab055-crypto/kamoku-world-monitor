@@ -18,8 +18,13 @@ export const ROOF_TURRET_MOUNTS=Object.freeze([
  {id:"port",weapon:"pulse",x:-2.7,z:-3},{id:"starboard",weapon:"pulse",x:2.7,z:-3},
  {id:"launcher",weapon:"missile",x:0,z:5},
  {id:"port-aft",weapon:"pulse",x:-2.7,z:4.4},{id:"starboard-aft",weapon:"pulse",x:2.7,z:4.4},
- {id:"machinegun",weapon:"machinegun",x:0,z:1.5}
+ {id:"machinegun",weapon:"machinegun",x:-5.4,z:.8},
+ {id:"machinegun-starboard",weapon:"machinegun",x:5.4,z:.8},
+ {id:"machinegun-port-aft",weapon:"machinegun",x:-5.4,z:7.8},
+ {id:"machinegun-starboard-aft",weapon:"machinegun",x:5.4,z:7.8}
 ].map(Object.freeze));
+export const MACHINEGUN_IDS=Object.freeze(ROOF_TURRET_MOUNTS.filter(m=>m.weapon==="machinegun").map(m=>m.id));
+export const isMachineGun=id=>MACHINEGUN_IDS.includes(id);
 const DEFAULT_MOUNTS=ROOF_TURRET_MOUNTS;
 export function roofEquipmentNear(i,mounts=i?.roofMounts||DEFAULT_MOUNTS){
  if(!i||i.deck!=="roof"||i.seated||!i.suitOn)return null;
@@ -28,7 +33,7 @@ export function roofEquipmentNear(i,mounts=i?.roofMounts||DEFAULT_MOUNTS){
 }
 export function roofFixtureBlocked(i,x,z){
  const mounts=i?.roofMounts||DEFAULT_MOUNTS;
- return [...mounts,{...BARRIER_MOUNT,id:"barrier"},...SENSOR_MOUNTS,{...ROOF_CIWS,id:"ciws"}].some(m=>Math.hypot(x-m.x,z-m.z)<((m.id==="ciws"||m.id==="machinegun") ? .85 : 1.18));
+ return [...mounts,{...BARRIER_MOUNT,id:"barrier"},...SENSOR_MOUNTS,{...ROOF_CIWS,id:"ciws"}].some(m=>Math.hypot(x-m.x,z-m.z)<((m.id==="ciws"||isMachineGun(m.id)) ? .85 : 1.18));
 }
 export function accessHeight(deck,z){
  if(deck==="roof")return ROOF_DECK_Y;
@@ -92,11 +97,11 @@ export class ShipAirlock{
  }
 }
 const ids=ROOF_TURRET_MOUNTS.map(m=>m.id);
-export const MODULES=Object.freeze({port:"左舷前部砲塔",starboard:"右舷前部砲塔",launcher:"発射機",machinegun:"機銃","port-aft":"左舷後部砲塔","starboard-aft":"右舷後部砲塔",barrier:"バリア発生器",radar:"レーダー",optical:"光学照準器"});
+export const MODULES=Object.freeze({port:"左舷前部砲塔",starboard:"右舷前部砲塔",launcher:"発射機",machinegun:"左舷前部機銃","machinegun-starboard":"右舷前部機銃","machinegun-port-aft":"左舷後部機銃","machinegun-starboard-aft":"右舷後部機銃","port-aft":"左舷後部砲塔","starboard-aft":"右舷後部砲塔",barrier:"バリア発生器",radar:"レーダー",optical:"光学照準器"});
 export const SHOT_RECOVERY=.5,SHOT_FLASH=.12;
 // Game-balance settings for the additional fictional rapid-fire deck mount.
 export const MACHINEGUN_RECOVERY=.16,MACHINEGUN_AMMO=300,MACHINEGUN_DAMAGE=6;
-const recoveryFor=id=>id==="machinegun"?MACHINEGUN_RECOVERY:SHOT_RECOVERY;
+const recoveryFor=id=>isMachineGun(id)?MACHINEGUN_RECOVERY:SHOT_RECOVERY;
 const visualNow=()=>globalThis.performance?.now?.()??Date.now();
 export function turretShotVisual(t,now=visualNow()){
  const rapid=t?.weapon==="machinegun",recovery=rapid?MACHINEGUN_RECOVERY:SHOT_RECOVERY;
@@ -119,15 +124,15 @@ export class ShipDeckOperations{
     spare:clamp(Math.floor(finite(a?.spare,1)),0,99)}];
   }));
   this.turrets=Object.fromEntries(ids.map(id=>{const a=saved?.turrets?.[id];return [id,{mode:a?.mode==="manual"?"manual":"auto",
-   autoCycle:a?.autoCycle!==false,yaw:finite(a?.yaw,0),pitch:clamp(finite(a?.pitch,0),-Math.PI/2,Math.PI/2),
-   ammo:clamp(Math.floor(finite(a?.ammo,id==="machinegun"?MACHINEGUN_AMMO:60)),0,999),
+   autoCycle:a?.autoCycle!==false,burst:isMachineGun(id)&&Boolean(a?.burst),yaw:finite(a?.yaw,0),pitch:clamp(finite(a?.pitch,0),-Math.PI/2,Math.PI/2),
+   ammo:clamp(Math.floor(finite(a?.ammo,isMachineGun(id)?MACHINEGUN_AMMO:60)),0,999),
    chamber:["empty","loaded","spent"].includes(a?.chamber)?a.chamber:"empty",
    cooldown:0,flash:0,recoil:0,shotAt:null,reloadRequested:false}];}));
   this.groundCooldown=0;this.attackCooldown=0;this.groundCursor=0;
  }
  snapshot(){return {autoLanding:this.autoLanding,barrierOn:this.barrierOn,selected:this.selected,
   modules:Object.fromEntries(Object.entries(this.modules).map(([id,p])=>[id,{...p,removed:p.removed===null?null:{integrity:p.removed}}])),
-  turrets:Object.fromEntries(Object.entries(this.turrets).map(([id,p])=>[id,{mode:p.mode,autoCycle:p.autoCycle,yaw:p.yaw,pitch:p.pitch,ammo:p.ammo,chamber:p.chamber}]))};}
+  turrets:Object.fromEntries(Object.entries(this.turrets).map(([id,p])=>[id,{mode:p.mode,autoCycle:p.autoCycle,...(isMachineGun(id)?{burst:p.burst}:{}),yaw:p.yaw,pitch:p.pitch,ammo:p.ammo,chamber:p.chamber}]))};}
  ready(id){const p=this.modules[id];return !!p?.installed&&p.integrity>0;}
  effectiveShield(){return this.barrierOn&&this.ready("barrier");}
  damage(id,amount){const p=this.modules[id];if(p?.installed&&amount>0)p.integrity=Math.max(0,p.integrity-amount);}
@@ -188,6 +193,7 @@ export class ShipDeckOperations{
   if(action==="mode"){t.mode=value==="auto"?"auto":"manual";if(t.mode==="auto")t.reloadRequested=false;return ok("砲塔 "+t.mode);}
   if(t.mode!=="manual")return no("手動へ切り替えてください");
   if(!this.ready(id))return no("砲塔を整備してください");
+  if(action==="burst"&&isMachineGun(id)){t.burst=Boolean(value);return ok(t.burst?"短連射":"連射");}
   if(action==="auto-cycle"){t.autoCycle=Boolean(value);return ok(t.autoCycle?"自動排莢・再装填 ON":"自動排莢・再装填 OFF");}
   if(action==="yaw"||action==="pitch"){if(!Number.isFinite(value))return no("角度が無効です");t[action]=action==="yaw"?Math.atan2(Math.sin(value),Math.cos(value)):clamp(value,-Math.PI/2,Math.PI/2);return ok("照準を変更");}
   if(action==="load"){
@@ -205,25 +211,33 @@ export class ShipDeckOperations{
  }
  // Automatic and manual controls consume the same persistent game rounds.
  automaticMachineGun(mount){
-  const t=this.turrets.machinegun;
-  this.settleMechanism("machinegun");
-  if(!mount?.enabled||!this.ready("machinegun")||t.mode!=="auto"||t.cooldown>0||(!t.ammo&&t.chamber!=="loaded"))return false;
-  if(t.chamber!=="loaded")t.ammo--;t.chamber="empty";this.markShot("machinegun");return true;
+  const id=mount?.id,t=this.turrets[id];
+  if(!isMachineGun(id)||!t)return false;
+  this.settleMechanism(id);
+  if(!mount.enabled||!this.ready(id)||t.mode!=="auto"||t.cooldown>0||(!t.ammo&&t.chamber!=="loaded"))return false;
+  if(t.chamber!=="loaded")t.ammo--;t.chamber="empty";this.markShot(id);return true;
  }
+ autoMachineGunShots(mounts,enemies,aim,allowed=null){
+  if(!this.autoLanding||!this.ready("radar")||!this.ready("optical"))return [];
+  const target=enemies.find(e=>e.hp>0&&!["unknown","neutral","friendly"].includes(e.faction)&&e.local&&Math.hypot(e.local[0],e.local[2])>=9&&Math.hypot(e.local[0],e.local[2])<=180);
+  if(!target)return [];
+  const shots=[];
+  for(const m of mounts.filter(m=>m.weapon==="machinegun")){
+   const t=this.turrets[m.id];
+   if(allowed&&!allowed.has(m.id)||!m.enabled||!this.ready(m.id)||t.mode!=="auto"||(!t.ammo&&t.chamber!=="loaded"))continue;
+   aim(m,target.local,.12);Object.assign(t,{yaw:m.yaw,pitch:m.pitch});
+   if(m.aligned&&this.automaticMachineGun(m))shots.push({target,damage:MACHINEGUN_DAMAGE,mount:m});
+  }
+  return shots;
+ }
+ // Legacy single-mount callers still use the original saved gun ID.
  autoMachineGunShot(mounts,enemies,aim){
-  if(!this.autoLanding||!this.ready("radar")||!this.ready("optical"))return null;
-  const m=mounts.find(m=>m.id==="machinegun"),t=this.turrets.machinegun;
-  if(!m?.enabled||!this.ready(m.id)||t.mode!=="auto"||(!t.ammo&&t.chamber!=="loaded"))return null;
-  const target=enemies.find(e=>e.hp>0&&e.local&&Math.hypot(e.local[0],e.local[2])>=9&&Math.hypot(e.local[0],e.local[2])<=180);
-  if(!target)return null;
-  aim(m,target.local,.12);Object.assign(t,{yaw:m.yaw,pitch:m.pitch});
-  if(!m.aligned||!this.automaticMachineGun(m))return null;
-  return {target,damage:MACHINEGUN_DAMAGE,mount:m};
+  return this.autoMachineGunShots(mounts.filter(m=>m.id==="machinegun"),enemies,aim)[0]||null;
  }
  // Auto defense uses only the active in-game conquest wave, never unrelated NPCs.
  autoShot(mounts,enemies,aim){
   if(!this.autoLanding||!this.ready("radar")||!this.ready("optical"))return null;
-  const target=enemies.find(e=>e.hp>0&&e.local&&Math.hypot(e.local[0],e.local[2])>=9&&Math.hypot(e.local[0],e.local[2])<=180);
+  const target=enemies.find(e=>e.hp>0&&!["unknown","neutral","friendly"].includes(e.faction)&&e.local&&Math.hypot(e.local[0],e.local[2])>=9&&Math.hypot(e.local[0],e.local[2])<=180);
   if(!target)return null;
   const available=mounts.filter(m=>{const t=this.turrets[m.id];return m.weapon!=="machinegun"&&m.enabled&&t?.mode==="auto"&&this.ready(m.id)&&(t.ammo>0||t.chamber==="loaded");});
   // Track every automatic mount, even between shots. Keep the existing shared

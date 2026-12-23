@@ -3,7 +3,7 @@
 export const RADAR_RANGES=Object.freeze([500,1500,5000]);
 export const RADAR_RADIUS=.30;
 export const SENSOR_IDS=Object.freeze(["radar","optical"]);
-export const SENSOR_COLORS=Object.freeze({hostile:[1,.52,.20],friendly:[.25,.77,1],neutral:[.32,1,.55],resource:[.95,.8,.25],locked:[1,.15,.19]});
+export const SENSOR_COLORS=Object.freeze({unknown:[1,.85,.25],hostile:[1,.52,.20],friendly:[.25,.77,1],neutral:[.32,1,.55],resource:[.95,.8,.25],locked:[1,.15,.19]});
 export const normalizeRadarRange=n=>RADAR_RANGES.includes(Number(n))?Number(n):1500;
 export function nextRadarRange(n){return RADAR_RANGES[(RADAR_RANGES.indexOf(normalizeRadarRange(n))+1)%RADAR_RANGES.length];}
 export function radarPoint(relative,range=1500,radius=RADAR_RADIUS){

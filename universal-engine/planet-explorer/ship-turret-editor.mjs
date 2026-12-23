@@ -1,4 +1,4 @@
-import {normalizeTurrets} from "./ship-turrets.mjs?v=20261223-machinegun";
+import {normalizeTurrets} from "./ship-turrets.mjs?v=20261223-defense-watch";
 /** Touch-friendly hardpoint editing; preferences also travel in journey saves. */
 export function installTurretEditor({root,panel,getCombat,getVoyage,notify=()=>{}}){
  const button=document.createElement("button");button.type="button";button.textContent="🔧 砲塔";
@@ -11,7 +11,7 @@ export function installTurretEditor({root,panel,getCombat,getVoyage,notify=()=>{
  const label=document.createElement("label"),auto=document.createElement("input");auto.type="checkbox";
  label.append("ロックオン中の自動射撃",auto);editor.append(label);
  const select=document.createElement("select");select.setAttribute("aria-label","編集する砲塔");
- for(const [i,name] of ["左舷前部砲塔","右舷前部砲塔","ミサイル発射機","左舷後部砲塔","右舷後部砲塔","機銃"].entries()){
+ for(const [i,name] of ["左舷前部砲塔","右舷前部砲塔","ミサイル発射機","左舷後部砲塔","右舷後部砲塔","左舷前部機銃","右舷前部機銃","左舷後部機銃","右舷後部機銃"].entries()){
   const option=document.createElement("option");option.value=i;option.textContent=name;select.append(option);
  }
  editor.append(select);
@@ -34,7 +34,7 @@ export function installTurretEditor({root,panel,getCombat,getVoyage,notify=()=>{
  function refresh(){
   const m=getCombat();if(!m)return;
   const mount=m.turrets[Number(select.value)];auto.checked=m.autoFire;enabled.checked=mount.enabled;
-  for(const {axis,name,text,slider} of sliders){slider.value=mount[axis];text.textContent=name+" "+mount[axis].toFixed(1);}
+  for(const {axis,name,text,slider} of sliders){if(axis==="x"){slider.min=mount.weapon==="machinegun"?-7:-2.8;slider.max=mount.weapon==="machinegun"?7:2.8;}slider.value=mount[axis];text.textContent=name+" "+mount[axis].toFixed(1);}
   state.textContent=mount.targetId?(mount.aligned?"🎯 照準一致":"↻ 目標へ旋回中"):"目標をロックオンすると砲塔が旋回します";
  }
  select.addEventListener("change",refresh);

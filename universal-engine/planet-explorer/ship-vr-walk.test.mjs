@@ -4,8 +4,8 @@ import {SHIP_WALK_LIMIT} from "./ship-workshop-layout.mjs";
 import {ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {ShipInterior} from "./ship-interior.mjs";
-import {applyShipVRWalk} from "./ship-vr-walk.mjs";
+import {ShipInterior} from "./ship-interior.mjs?v=20261223-defense-watch";
+import {applyShipVRWalk} from "./ship-vr-walk.mjs?v=20261223-defense-watch";
 
 const newShip=(options={})=>({
  interior:new ShipInterior({x:0,z:0,yaw:0,...options}),

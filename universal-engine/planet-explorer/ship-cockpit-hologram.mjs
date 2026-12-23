@@ -1,5 +1,6 @@
-import {RADAR_RANGES,normalizeRadarRange} from "./ship-radar.mjs?v=20261222-spherical-radar";
-import {SHIP_WEAPONS} from "./space-combat.mjs?v=20261223-machinegun";
+import {paintGroundRadar} from "./ground-defense-radar.mjs?v=20261223-defense-watch";
+import {RADAR_RANGES,normalizeRadarRange} from "./ship-radar.mjs?v=20261223-defense-watch";
+import {SHIP_WEAPONS} from "./space-combat.mjs?v=20261223-defense-watch";
 
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const near=(n,target,radius)=>Math.abs(n-target)<=radius;
@@ -84,7 +85,7 @@ export function installShipCockpitHologram({
  '<small class="ship-holo-status" data-flight-note></small></div></section>'+
  '<section class="ship-holo-panel" data-side="right"><button type="button" class="ship-holo-toggle" aria-expanded="true">SYS / 兵装 ▶</button><div class="ship-holo-body">'+
  '<button type="button" data-action="radar" aria-pressed="true">📡 球形レーダー ON</button>'+
- '<label>探知範囲<select data-radar-range aria-label="レーダー表示範囲">'+RADAR_RANGES.map(n=>'<option value="'+n+'">'+(n/1000)+' km</option>').join("")+'</select></label>'+
+ '<canvas data-ground-radar width="220" height="180" aria-label="対地レーダー" style="width:100%;max-width:220px;height:auto" hidden></canvas><label>探知範囲<select data-radar-range aria-label="レーダー表示範囲">'+RADAR_RANGES.map(n=>'<option value="'+n+'">'+(n/1000)+' km</option>').join("")+'</select></label>'+
  '<small class="ship-holo-status" data-sensors></small>'+
  '<label>兵装<select data-weapon aria-label="兵装切り替え"></select></label>'+
  '<button type="button" data-action="lock" aria-pressed="false">🎯 自動ロック OFF</button><button type="button" data-action="autoFire" aria-pressed="false">🔴 自動火器 OFF</button>'+
@@ -187,6 +188,7 @@ export function installShipCockpitHologram({
   const readySensors=m?.lockSensorsReady(v);
   txt("[data-action=radar]","📡 球形レーダー "+(v.radarHologram!==false?"ON":"OFF"));press("radar",v.radarHologram!==false);
   range.value=String(normalizeRadarRange(v.radarRange));
+  const ground=pick("[data-ground-radar]");if(ground){ground.hidden=!v.isGrounded?.()||v.radarHologram===false;if(!ground.hidden)paintGroundRadar(ground.getContext?.("2d"),ground.width,ground.height,m?.groundRadar);}
   txt("[data-sensors]",m?"レーダー "+Math.round(m.deckOps.modules.radar.integrity)+"% / 光学 "+Math.round(m.deckOps.modules.optical.integrity)+"%"+(readySensors?"":" ／ LOCK停止"):"機体システム接続待ち");
   txt("[data-action=lock]","🎯 自動ロック "+(readySensors?(m?.fireControl?"ON":"OFF"):"使用不可"));press("lock",readySensors&&m?.fireControl);
   txt("[data-action=autoFire]","🔴 自動火器 "+(m?.autoFire?"ON":"OFF"));press("autoFire",m?.autoFire);

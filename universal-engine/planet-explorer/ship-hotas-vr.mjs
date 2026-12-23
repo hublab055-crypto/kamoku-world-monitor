@@ -1,4 +1,4 @@
-import {PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261223-machinegun";
+import {PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261223-defense-watch";
 
 /** Real-world reach targets for Quest 3S grip-operated HOTAS, ship-local metres. */
 export const XR_HOTAS=Object.freeze({

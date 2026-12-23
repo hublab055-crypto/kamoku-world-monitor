@@ -1,12 +1,12 @@
-import {normalizeRadarRange} from "./ship-radar.mjs?v=20261222-spherical-radar";
-import {ShipAirlock,INNER_HATCH_Z,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,roofAirlockNear} from "./ship-deck-operations.mjs?v=20261223-machinegun";
+import {normalizeRadarRange} from "./ship-radar.mjs?v=20261223-defense-watch";
+import {ShipAirlock,INNER_HATCH_Z,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,roofAirlockNear} from "./ship-deck-operations.mjs?v=20261223-defense-watch";
 import {restoreCarrierDocking,carrierDockingLabel,tickCarrierDocking} from "./carrier-docking.mjs?v=20261219-carrier-port";
 import {atHub} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
-import {SHIP_STERN,EXIT_RAMP,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261223-machinegun";
+import {SHIP_STERN,EXIT_RAMP,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
 import {bodyById,systemIdFor} from "./solar-system.mjs?v=20261112-warp";
-import {SpaceVoyage} from "./space-voyage.mjs?v=20261223-machinegun";
-import {ShipInterior,PILOT_SEAT_Z,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=20261223-machinegun";
-import {normalizeTurrets} from "./ship-turrets.mjs?v=20261223-machinegun";
+import {SpaceVoyage} from "./space-voyage.mjs?v=20261223-defense-watch";
+import {ShipInterior,PILOT_SEAT_Z,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=20261223-defense-watch";
+import {normalizeTurrets} from "./ship-turrets.mjs?v=20261223-defense-watch";
 import {advanceManualRoute,advanceRouteMotion,routeIntercept,remainingRouteFraction} from "./ship-route-motion.mjs?v=20261110-brake";
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const finite=n=>Number.isFinite(n);
@@ -206,6 +206,7 @@ export class ShipJourney{
  roofChamber(){const i=this.interior;return i.deck==="upper"&&i.z>ROOF_INNER_Z+.28&&i.z<ROOF_OUTER_Z-.28&&Math.abs(i.x)<=ROOF_RAMP.halfWidth-.27;}
  roofAirlockAction(action){
   const i=this.interior,a=this.roofAirlock;
+  if(this.securityTransit&&action!=="suit")return {ok:false,message:"保安班が上部与圧室を使用中です"};
   if(action==="cancel-walk")return this.cancelAirlockWalk();
   if(action==="auto-exit")return this.requestAirlockExit("roof");
   if(action==="walk-out"||action==="walk-in")return this.startAirlockWalk("roof",action==="walk-out");
@@ -407,6 +408,7 @@ export class ShipJourney{
  canDisembark(){return !this.carrierDocking?.visitor&&!this.interior.buggyMounted&&this.canOpenHatch()&&!this.seated&&this.hatchOpen&&this.interior.deck==="lower"&&
   (this.isNearHatch()||this.interior.z>=EXIT_RAMP.end-.9);}
  launch(){
+  if(this.interior.security?.outside(this.interior)){this.interior.security.request("recall");return {ok:false,message:"保安班の帰艦を待ってください"};}
   if(!this.powerOn||!this.engineRunning)return {ok:false,message:"主電源とエンジンを起動してください"};
   if(!["docked","landed"].includes(this.status))return {ok:false,message:"現在は地表から離陸できません"};
   if(this.hatchOpen||this.roofHatchOpen||this.airlock.cycle!==null||this.airlock.pressure<.99)return {ok:false,message:"外ハッチを閉じて再与圧してから離陸してください"};

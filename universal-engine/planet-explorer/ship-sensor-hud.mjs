@@ -1,5 +1,5 @@
-import {shipCameraPose} from "./ship-view-controls.mjs?v=20261223-machinegun";
-import {shipSensorContacts,projectShipHudTarget} from "./ship-space-visuals.mjs?v=20261223-machinegun";
+import {shipCameraPose} from "./ship-view-controls.mjs?v=20261223-defense-watch";
+import {shipSensorContacts,projectShipHudTarget} from "./ship-space-visuals.mjs?v=20261223-defense-watch";
 
 /** Transparent in-scene contact typography, never a boxed viewport/window.
  * Reads exactly the same world positions and ranges as WebGL ship meshes.

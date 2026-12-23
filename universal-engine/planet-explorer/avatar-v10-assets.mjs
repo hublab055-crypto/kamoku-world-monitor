@@ -1,5 +1,5 @@
-import {fetchAvatarV10} from "./avatar-v10.mjs?v=20261118-medical";
-import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20261221-crew-duty";
+import {fetchAvatarV10} from "./avatar-v10.mjs?v=20261223-defense-watch";
+import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20261223-defense-watch";
 
 export class AvatarV10Assets {
  constructor(gl) {

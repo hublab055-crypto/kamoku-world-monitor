@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {SurfaceStarship} from "./surface-starship.mjs";
-import {ShipJourney} from "./ship-journey.mjs";
-import {ShipInterior} from "./ship-interior.mjs";
+import {SurfaceStarship} from "./surface-starship.mjs?v=20261223-defense-watch";
+import {ShipJourney} from "./ship-journey.mjs?v=20261223-defense-watch";
+import {ShipInterior} from "./ship-interior.mjs?v=20261223-defense-watch";
 import {normalizeShipViewSettings} from "./ship-dashboard-layout.mjs";
-import {spacecraftCockpitCrewWindowGeometry} from "./spacecraft-ground-geometry.mjs";
+import {spacecraftCockpitCrewWindowGeometry} from "./spacecraft-ground-geometry.mjs?v=20261223-defense-watch";
 
 const pad={lat:35.50,lon:139.50,yaw:0.25,padElevationM:12};
 test("old screen HUD can be selected; window-attached is the default",()=>{

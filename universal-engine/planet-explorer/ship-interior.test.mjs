@@ -1,9 +1,9 @@
-import {SHIP_STERN,DECK_RAMP,deckHeight} from "./ship-hangar-layout.mjs";
+import {SHIP_STERN,DECK_RAMP,deckHeight} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
 import {SHIP_WALK_LIMIT} from "./ship-workshop-layout.mjs";
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {ShipInterior,SHIP_CREW,SHIP_STATIONS} from "./ship-interior.mjs";
-import {SpaceVoyage} from "./space-voyage.mjs";
+import {ShipInterior,SHIP_CREW,SHIP_STATIONS} from "./ship-interior.mjs?v=20261223-defense-watch";
+import {SpaceVoyage} from "./space-voyage.mjs?v=20261223-defense-watch";
 
 test("living-room stairs lead to the fixed central hub, with return along the same ramp",()=>{
  const s=new ShipInterior(),walk=(f,d,n)=>{for(let i=0;i<n;i++)s.walk(f,d,.05);};
