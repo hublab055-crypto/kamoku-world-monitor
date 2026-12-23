@@ -1,5 +1,5 @@
 import {RADAR_RANGES,normalizeRadarRange} from "./ship-radar.mjs?v=20261222-spherical-radar";
-import {SHIP_WEAPONS} from "./space-combat.mjs?v=20261223-turret-fire";
+import {SHIP_WEAPONS} from "./space-combat.mjs?v=20261223-machinegun";
 
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const near=(n,target,radius)=>Math.abs(n-target)<=radius;
@@ -191,7 +191,7 @@ export function installShipCockpitHologram({
   txt("[data-action=lock]","🎯 自動ロック "+(readySensors?(m?.fireControl?"ON":"OFF"):"使用不可"));press("lock",readySensors&&m?.fireControl);
   txt("[data-action=autoFire]","🔴 自動火器 "+(m?.autoFire?"ON":"OFF"));press("autoFire",m?.autoFire);
   txt("[data-action=ciws]","CIWS "+(m?.ciwsEnabled?"ON":"OFF"));press("ciws",m?.ciwsEnabled);
-  txt("[data-supplies]",m?"燃料パック "+m.supplies.fuel+" / 修理キット "+m.supplies.kits:"機体システム接続待ち");
+  txt("[data-supplies]",m?"燃料パック "+m.supplies.fuel+" / 修理キット "+m.supplies.kits+(Number.isFinite(m.machineGunRounds)?" / 機銃 "+m.machineGunRounds:""):"機体システム接続待ち");
   txt("[data-main]",v.warpEngaged?"WARP":Math.round(v.throttle*100)+"%");
   txt("[data-vol]",Math.round((v.volThrottle||0)*100)+"%");
   const dragging=el=>el.matches?.(":active")||document.activeElement===el;

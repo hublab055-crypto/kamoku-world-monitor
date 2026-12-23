@@ -1,5 +1,5 @@
-import {UPPER_BULKHEADS,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,ROOF_MIN_Z,roofFixtureBlocked,FIRE_CONTROL,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261222-next-round";
-import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,CAROUSEL_CONSOLE,SERVICE_BAY,PARKING,SHIP_STERN,EXIT_RAMP,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261222-next-round";
+import {UPPER_BULKHEADS,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,ROOF_MIN_Z,roofFixtureBlocked,FIRE_CONTROL,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261223-machinegun";
+import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,CAROUSEL_CONSOLE,SERVICE_BAY,PARKING,SHIP_STERN,EXIT_RAMP,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261223-machinegun";
 import {SHIP_WIDTH,SHIP_WALK_LIMIT,LIVING_FURNITURE,footprint} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20261221-crew-duty";
 import {ShipCrewSocial} from "./ship-crew-social.mjs?v=20261117-oasis-consent";

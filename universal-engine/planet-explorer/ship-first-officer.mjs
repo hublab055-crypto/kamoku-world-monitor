@@ -3,7 +3,7 @@
 const num=n=>Number.isFinite(n)?Math.max(0,Math.round(n)):null;
 const copy=x=>JSON.parse(JSON.stringify(x));
 const bounded=(x,n)=>Array.isArray(x)?x.filter(r=>r&&typeof r.text==="string"&&Number.isFinite(r.day)).slice(-n):[];
-const partNames={engine:"機関",hull:"船体",weapons:"兵装",shield:"シールド",port:"左舷前部砲塔",starboard:"右舷前部砲塔","port-aft":"左舷後部砲塔","starboard-aft":"右舷後部砲塔",launcher:"発射機",barrier:"バリア発生器",radar:"レーダー",optical:"光学照準器",optics:"光学照準器"};
+const partNames={engine:"機関",hull:"船体",weapons:"兵装",shield:"シールド",port:"左舷前部砲塔",starboard:"右舷前部砲塔","port-aft":"左舷後部砲塔","starboard-aft":"右舷後部砲塔",launcher:"発射機",machinegun:"機銃",barrier:"バリア発生器",radar:"レーダー",optical:"光学照準器",optics:"光学照準器"};
 const phaseNames={docked:"停泊",landed:"着陸完了",ascent:"上昇",atmosphere:"大気圏内航行","origin-orbit":"出発天体の軌道",cruise:"巡航",approach:"接近",flyby:"フライバイ",orbit:"周回軌道",entry:"大気圏突入",vtol:"垂直着陸",touchdown:"接地"};
 const show=n=>n===null?"未確認":n;
 export function inspectShip(v,combat){

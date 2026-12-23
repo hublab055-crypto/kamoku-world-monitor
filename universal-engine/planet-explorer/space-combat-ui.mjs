@@ -1,14 +1,14 @@
 import {nextRadarRange,normalizeRadarRange} from "./ship-radar.mjs?v=20261222-spherical-radar";
 import {CARRIER_ID,carrierDockingLabel,requestCarrierDocking,toggleCarrierAssist,cancelCarrierDocking,departCarrier} from "./carrier-docking.mjs?v=20261219-carrier-port";
 import {pickShipContact} from "./ship-view-gestures.mjs?v=20261109-cabin-tap";
-import {installShipService} from "./ship-service-ui.mjs?v=20261222-spherical-radar";
-import {installTurretEditor} from "./ship-turret-editor.mjs?v=20261222-next-round";
-import {normalizeTurrets} from "./ship-turrets.mjs?v=20261222-next-round";
-import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261223-turret-fire";
-import {xrCockpitControlHit} from "./ship-control-hit.mjs?v=20261222-next-round";
-import {xrHologramControlHit} from "./ship-hologram-vr.mjs?v=20261223-turret-fire";
-import {installCockpitDashboard} from "./ship-cockpit-dashboard-ui.mjs?v=20261222-next-round";
-import {installSpaceIndustryUI} from "./space-resource-industry-ui.mjs?v=20261223-turret-fire";
+import {installShipService} from "./ship-service-ui.mjs?v=20261223-machinegun";
+import {installTurretEditor} from "./ship-turret-editor.mjs?v=20261223-machinegun";
+import {normalizeTurrets} from "./ship-turrets.mjs?v=20261223-machinegun";
+import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261223-machinegun";
+import {xrCockpitControlHit} from "./ship-control-hit.mjs?v=20261223-machinegun";
+import {xrHologramControlHit} from "./ship-hologram-vr.mjs?v=20261223-machinegun";
+import {installCockpitDashboard} from "./ship-cockpit-dashboard-ui.mjs?v=20261223-machinegun";
+import {installSpaceIndustryUI} from "./space-resource-industry-ui.mjs?v=20261223-machinegun";
 
 /** Screen-space markers share the real WebGL ship projection. XR uses the
  * same projected contacts for gaze dwell, but no DOM markers in the headset.

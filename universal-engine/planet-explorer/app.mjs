@@ -1,35 +1,35 @@
-import {CrewSortie} from "./crew-sortie.mjs";
-import {collides,workshopObstacles,vehicleVisual} from "./vehicle-fleet.mjs?v=20261223-crew-sortie";
+import {CrewSortie} from "./crew-sortie.mjs?v=20261223-machinegun";
+import {collides,workshopObstacles,vehicleVisual} from "./vehicle-fleet.mjs?v=20261223-machinegun";
 import {planWorldScenery} from "./world-scenery.mjs?v=0.8x-rail-safety";
-import {shipStatusText} from "./ship-first-officer.mjs";
+import {shipStatusText} from "./ship-first-officer.mjs?v=20261223-machinegun";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 import {ExcavationLedger,excavationCounts,reachableNode,cargoMass} from "./excavator-work.mjs";
-import {installDeckOperationsUI} from "./ship-deck-operations-ui.mjs?v=20261223-turret-fire";
-import {INNER_HATCH_Z,stationNear,roofAirlockNear} from "./ship-deck-operations.mjs?v=20261222-next-round";
+import {installDeckOperationsUI} from "./ship-deck-operations-ui.mjs?v=20261223-machinegun";
+import {INNER_HATCH_Z,stationNear,roofAirlockNear} from "./ship-deck-operations.mjs?v=20261223-machinegun";
 import {CrewMining,advanceGroundCrew,crewGroundFireReady,atDutyStation} from "./crew-duty.mjs?v=20261223-crew-sortie";
-import {stepSurfaceDrive as crewSurfaceStep,shipFrame as crewShipFrame,surfaceHullBlocked as crewHullBlocked,surfaceHeight as crewSurfaceHeight,surfacePoseSnapshot as crewSurfaceSnapshot} from "./buggy-surface-drive.mjs?v=20261222-next-round";
-import {SpaceCombat} from "./space-combat.mjs?v=20261223-turret-fire";
-import {aimTurret} from "./ship-turrets.mjs?v=20261222-next-round";
+import {stepSurfaceDrive as crewSurfaceStep,shipFrame as crewShipFrame,surfaceHullBlocked as crewHullBlocked,surfaceHeight as crewSurfaceHeight,surfacePoseSnapshot as crewSurfaceSnapshot} from "./buggy-surface-drive.mjs?v=20261223-machinegun";
+import {SpaceCombat} from "./space-combat.mjs?v=20261223-machinegun";
+import {aimTurret} from "./ship-turrets.mjs?v=20261223-machinegun";
 import {CAPTURE_RADIUS,TAX_RADIUS} from "./conquest-system.mjs?v=20261219-conquest";
 import {installConquestUI} from "./conquest-ui.mjs?v=20261219-conquest";
-import {CarrierGuild} from "./carrier-guild.mjs?v=20261222-officer";
+import {CarrierGuild} from "./carrier-guild.mjs?v=20261223-machinegun";
 import {enterCarrierDeck,leaveCarrierDeck,portNearby,issueVisitPass} from "./carrier-port.mjs?v=20261219-carrier-port";
 import {installCarrierPortUI} from "./carrier-port-ui.mjs?v=20261219-conquest";
-import {pedestrianRampEntry,pedestrianRampExit,walkingShipYaw} from "./pedestrian-ship-ramp.mjs?v=20261222-next-round";
+import {pedestrianRampEntry,pedestrianRampExit,walkingShipYaw} from "./pedestrian-ship-ramp.mjs?v=20261223-machinegun";
 import {blockedByStoneWall} from "./construction-system.mjs";
-import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261222-next-round";
-import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261222-next-round";
-import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261222-next-round";
-import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261222-next-round";
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261223-crew-sortie";
+import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261223-machinegun";
+import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261223-machinegun";
+import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261223-machinegun";
+import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261223-machinegun";
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261223-machinegun";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261122-v05-natural";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
 import {installHenshinUI} from "./henshin-ui.mjs?v=20261121-native";
 import {AVATAR_V10_STORAGE,normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261220-security";
 import {AVATAR_DAILY_ACTIONS} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
-import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=20261223-turret-fire";
-import {shipContactDistance} from "./space-combat.mjs?v=20261223-turret-fire";
+import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=20261223-machinegun";
+import {shipContactDistance} from "./space-combat.mjs?v=20261223-machinegun";
 import {installShipPilotPanel} from "./ship-pilot-panel.mjs?v=20261201-mobile-hud";
 import {installMobileStarshipHUD} from "./mobile-starship-hud.mjs?v=20261219-carrier-port";
 import {installMobilePlayUI} from "./mobile-play-ui.mjs?v=20261205-fasteners";
@@ -39,22 +39,22 @@ import {SolarSystem,BODIES,STAR_SYSTEMS,bodyById,createCelestialPlanet,applyCele
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
-import {ShipJourney} from "./ship-journey.mjs?v=20261223-crew-sortie";
-import {SHIP_CREW} from "./ship-interior.mjs?v=20261223-crew-sortie";
-import {SurfaceStarship} from "./surface-starship.mjs?v=20261222-next-round";
+import {ShipJourney} from "./ship-journey.mjs?v=20261223-machinegun";
+import {SHIP_CREW} from "./ship-interior.mjs?v=20261223-machinegun";
+import {SurfaceStarship} from "./surface-starship.mjs?v=20261223-machinegun";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261222-walk-clearance";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
-import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261222-next-round";
-import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261223-turret-fire";
-import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261223-turret-fire";
-import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20261222-next-round";
+import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261223-machinegun";
+import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261223-machinegun";
+import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261223-machinegun";
+import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20261223-machinegun";
 import {installCelestialSkyViewport} from "./celestial-sky-viewport.mjs?v=20261112-warp";
 import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261223-crew-sortie";
+import {ExplorerRenderer} from "./render.mjs?v=20261223-machinegun";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -70,7 +70,7 @@ import {FactionStrategy} from "./faction-strategy.mjs?v=0.9g-strategy";
 import {installStrategyUI} from "./faction-strategy-ui.mjs?v=0.9g-strategy";
 import {installTerritoryUI} from "./territory-ui.mjs?v=0.9o-public-bonds";
 import {installOwnerEditor} from "./owner-editor-ui.mjs?v=0.9c-asset-v2";
-import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261222-next-round";
+import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261223-machinegun";
 import {installDesignStudio} from "./design-studio-ui.mjs?v=20261127-carry";
 import {installAssetStudio} from "./asset-studio-ui.mjs?v=0.9c-asset-v2";
 import {BattleTest} from "./battle-test.mjs?v=20261219-conquest";
@@ -125,7 +125,7 @@ import {WHARVES} from "./harbor-geometry.mjs?v=0.8y-harbor";
 import {LawSystem,GUARD_POSTS} from "./law-system.mjs?v=0.9l-release-wanted";
 import {installLawUI} from "./law-ui.mjs?v=0.9h-dialogue";
 import {installXRUI} from "./xr-ui.mjs?v=20261219-carrier-port";
-import {applyShipVRWalk} from "./ship-vr-walk.mjs?v=20261222-next-round";
+import {applyShipVRWalk} from "./ship-vr-walk.mjs?v=20261223-machinegun";
 import {FW_WEIGHTS} from "./frontier-bridge.mjs";
 import {vrLoadSpeedFactor,vrCanCarry} from "./xr-backpack.mjs?v=0.9t-bag";
 import {installMediaUI} from "./media-ui.mjs?v=0.9n-media-culture";
@@ -398,8 +398,11 @@ function landedDefense(dt,combat){
  // A staffed fire-control order requires the officer to actually reach the
  // console. With crew control disabled the previous automatic defense remains.
  const staffed=voyage?.active&&voyage.interior?.duties?.fire;
- const shot=combat.lockSensorsReady(voyage)&&(!staffed||crewGroundFireReady(voyage))?ops.autoShot(combat.turrets,targets,aimTurret):null;
- if(shot)launchGroundDeckShot(combat,shot.mount,false,shot.target,shot.damage);
+ if(combat.lockSensorsReady(voyage)&&(!staffed||crewGroundFireReady(voyage))){
+  for(const shot of [ops.autoShot(combat.turrets,targets,aimTurret),ops.autoMachineGunShot(combat.turrets,targets,aimTurret)]){
+   if(shot)launchGroundDeckShot(combat,shot.mount,false,shot.target,shot.damage);
+  }
+ }
  if(ops.attackCooldown<=0){ops.attackCooldown=3;combat.applyDamage(combat.player,6,"player");conquestDirty=true;}
  if(voyage){voyage.shipSystems=combat.systemSnapshot();}
  surfaceShip.shipSystems=combat.systemSnapshot();

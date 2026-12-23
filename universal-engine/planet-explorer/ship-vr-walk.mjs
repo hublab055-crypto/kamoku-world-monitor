@@ -1,4 +1,4 @@
-import {SHIP_STERN} from "./ship-hangar-layout.mjs?v=20261222-next-round";
+import {SHIP_STERN} from "./ship-hangar-layout.mjs?v=20261223-machinegun";
 /** Apply the immersive WebXR frame's thumbstick axes to the ship-local actor.
  * All positions remain in the existing ship interior's collision-checked map.
  * Do not touch the vessel motion controls while the pilot is seated.
