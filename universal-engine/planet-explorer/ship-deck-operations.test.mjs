@@ -179,9 +179,9 @@ test("airlock HUD does not depend on combat and exposes outbound and return cont
 });
 
 
-test("four individually serviceable AA mounts plus existing launcher, including legacy saved IDs",()=>{
+test("four individually serviceable AA mounts, four machineguns plus existing launcher, including legacy saved IDs",()=>{
  const old=[{id:"port",x:-2.4,z:-2,enabled:false},{id:"starboard",x:2.4,z:-3},{id:"launcher",x:.25,z:6}];
- const m=normalizeTurrets(old);assert.equal(m.length,6);assert.equal(m.filter(q=>q.weapon==="pulse").length,4);
+ const m=normalizeTurrets(old);assert.equal(m.length,9);assert.equal(m.filter(q=>q.weapon==="machinegun").length,4);assert.equal(m.filter(q=>q.weapon==="missile").length,1);assert.equal(m.filter(q=>q.weapon==="pulse").length,4);
  assert.equal(m.find(q=>q.id==="launcher").z,6);assert.equal(m[0].enabled,false);
  const o=new ShipDeckOperations({modules:{port:{integrity:53}},turrets:{port:{ammo:17,mode:"manual"}}});
  for(const id of ["port-aft","starboard-aft"]){assert.equal(o.ready(id),true);assert.equal(o.turrets[id].ammo,60);}
