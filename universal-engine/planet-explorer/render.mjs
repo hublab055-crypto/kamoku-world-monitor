@@ -1,3 +1,4 @@
+import {encounterAltitude} from "./surface-security.mjs?v=20261224-security";
 import {deckFlightVisuals} from "./turret-flight.mjs?v=20261223-machinegun";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 import {radarGridGeometry,RADAR_RADIUS,normalizeRadarRange,SENSOR_COLORS} from "./ship-radar.mjs?v=20261223-defense-watch";
@@ -1787,6 +1788,59 @@ export class ExplorerRenderer{
   if(!this.shipCrewFallbacks.has("buggy-driver"))this.shipCrewFallbacks.set("buggy-driver",new Mesh(this.gl,triangleSoupToIndexed(createShipCrewStandIn({id:"player"},true))));
   this.drawMesh(this.shipCrewFallbacks.get("buggy-driver"),multiply4(vp,multiply4(seat,translate(0,seatTop-cushionTop(CREW_CUSHION),0))),light,1,.85);
  }
+ // Stylised original game-unit meshes; reuse pooled primitive geometry.
+ drawSurfaceSecurityUnit(vp,base,unit){
+  const light=[.64,.89,.42],root=multiply4(vp,multiply4(base,rotateY(unit.yaw))),tint=unit.flash>0?[1,.48,.34]:unit.faction==="hostile"?[.50,.24,.17]:[.48,.53,.34];
+  const part=(kind,x,y,z,w,h,d,col=tint)=>this.drawMesh(this.ownerPrimitiveMeshes[kind],multiply4(root,multiply4(translate(x,y,z),scale3(w,h,d))),light,1,.88,col);
+  if(unit.kind==="infantry"){
+   part("cube",0,1.12,0,.52,.65,.34);part("sphere",0,1.63,0,.37,.37,.37,[.42,.44,.46]);
+   const stride=Math.sin(Math.hypot(unit.x,unit.z)*3)*.19;
+   for(const side of [-1,1]){part("cube",side*.15,.44,side*stride,.22,.82,.24);part("cube",side*.36,1.10,-side*stride,.18,.62,.18);}
+  }else if(unit.kind==="armor"||unit.kind==="light"){
+   const heavy=unit.kind==="armor",w=heavy?2.7:1.8,d=heavy?4.6:3.1;
+   part("cube",0,.8,0,w,1.15,d);part("cube",0,1.55,0,w*.66,.56,d*.48,[.32,.36,.38]);
+   for(const side of [-1,1])part("cube",side*w*.51,.44,0,.43,.75,d,[.15,.18,.20]);
+  }else{
+   const size=unit.kind==="ship"?5:unit.kind==="aircraft"?3:1.2;
+   part("sphere",0,0,0,size*.55,size*.22,size,[.28,.35,.43]);
+   part("cube",0,0,0,size,.12,size*.36);for(const side of [-1,1])part("sphere",side*size*.41,0,0,size*.20,.25,size*.20,[.32,.70,.78]);
+  }
+  const flying=encounterAltitude(unit.kind)>0;
+  part("cube",0,flying?1.4:2.10,0,Math.max(.03,unit.hp/unit.maxHp)*1.2,.075,.075,[.95,.61,.27]);
+ }
+ drawSurfaceSecurity(vp,{shipLocal=false,state=null}={}){
+  const site=this.surfaceStarship;if(!site?.present(this.planet.id))return;
+  const pad=site.padElevationM??terrainSurface(this.terrain,site.lat,site.lon).elevationM;
+  const offset=shipLocal?null:geoLocal(state.origin.lat,state.origin.lon,site.lat,site.lon,this.planet.radiusM);
+  for(const unit of site.surfaceEncounter?.living||[]){
+   const h=shipGroundHeight(this.terrain,site,unit.x,unit.z),y=(Number.isFinite(h)?h:-2)+encounterAltitude(unit.kind);
+   if(shipLocal)this.drawSurfaceSecurityUnit(vp,translate(unit.x,y,unit.z),unit);
+   else{const world=shipLocalToWorld(offset.eastM,offset.northM,site.yaw||0,unit.x,unit.z);
+    if(Math.hypot(world.x-state.x,world.z-state.z)>650)continue;
+    this.drawSurfaceSecurityUnit(vp,multiply4(translate(world.x-this.cx,y+pad+2,world.z-this.cz),rotateY(site.yaw||0)),unit);}
+  }
+ }
+ drawSecurityArmory(vp,person){
+  if(person.deck!=="upper"||!this.surfaceStarship?.securityArmory)return;
+  // Wall rack above the existing security console, inside its collision footprint.
+  const base=multiply4(vp,translate(-5.35,UPPER_Y+1.65,14.7)),light=[.7,.9,1];
+  const part=(x,y,z,w,h,d,c)=>this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(base,multiply4(translate(x,y,z),scale3(w,h,d))),light,1,.85,c);
+  part(-.44,.10,0,.08,.78,1.64,[.24,.31,.36]);
+  for(const z of [-.66,-.33,0,.33,.66]){part(-.34,.12,z,.14,.55,.24,[.34,.41,.46]);part(-.25,-.16,z,.08,.08,.18,[.30,.67,.76]);}
+  part(-.30,-.31,0,.32,.10,1.66,[.19,.25,.30]);
+ }
+ drawSecurityGear(vp,transform,actor,light){
+  const m=this.surfaceStarship?.securityArmory?.members[actor.id];if(!m?.equipped)return;
+  const key=m.equipped,flash=m.flash>0,root=multiply4(vp,transform),part=(shape,x,y,z,w,h,d,color)=>this.drawMesh(this.ownerPrimitiveMeshes[shape],multiply4(root,multiply4(translate(x,y,z),scale3(w,h,d))),light,1,.9,color);
+  const color=[.21,.31,.38];
+  if(key==="drone"){
+   part("sphere",.46,flash?1.75:1.30,-.34,.34,.16,.32,color);part("cube",.46,flash?1.75:1.30,-.34,.65,.07,.24,color);
+  }else{
+   const long=key==="sniper"||key==="aa"||key==="at";
+   part("cube",.30,flash?1.30:1.10,flash?.22:-.18,.13,.15,long?.76:.42,color);
+  }
+  if(flash)part("sphere",.33,1.32,.60,.19,.19,.19,[1,.72,.29]);
+ }
  drawShipAvatars(vp,person,dt,showPlayer){
   const light=[-.30,.9,.52];
   const actors=person.greetings.actors(person);
@@ -1825,6 +1879,7 @@ export class ExplorerRenderer{
     const mark=multiply4(vp,translate(actor.x,floatY,actor.z));
     this.drawMesh(this.shipCrewTalkMarker,mark,light,1,.98);
    }
+   if(!player)this.drawSecurityGear(vp,transform,actor,light);
    if(asset)continue;
    if(player){
      // XR renders one authored player plus tracked hands, never the old rig.
@@ -2640,6 +2695,7 @@ export class ExplorerRenderer{
      for(const mesh of this.trees.slice(0,20))this.drawInstancedMesh(mesh,groundVP,[.65,.88,.46],1,.63);
     }
    }
+   if(v.isGrounded?.()&&phase.showGround&&!arrival)this.drawSurfaceSecurity(vp,{shipLocal:true});
    this.shipTargets=[];
    if(phase.showGlobe){
     const progress=v.progress||0;
@@ -2883,6 +2939,7 @@ export class ExplorerRenderer{
     const npcPose=this.crewSortie?.();if(npcPose){if(npcPose.parts?.length){const buggy=this.hangarBuggy?.();if(buggy)this.drawBuggyParts(vp,npcPose.parts,buggy);}this.drawMiningCrewDriver(vp,npcPose,[.72,.9,1],dt,0,0,npcPose.time);}
     if(buggyDriver)this.drawBuggyDriver(vp,buggyDriver,[.72,.9,1],dt);
     const xrBody=xr?.mode==="vr",playerV10Ready=this.avatarV10Assets.get(this.avatarV10.player.model);
+   this.drawSecurityArmory(vp,person);
    this.drawShipAvatars(vp,person,dt,!person.buggyMounted&&(xrBody?Boolean(xr.showAvatar||playerV10Ready):Boolean(crewCamera)));
     const cockpitVP=multiply4(vp,translate(0,UPPER_Y,0));
     if(v.seated)this.drawCockpitRadar(cockpitVP,v);
@@ -4446,6 +4503,7 @@ export class ExplorerRenderer{
    }
   }
   this.drawTestEnemies(vp,light,s,radius);
+  this.drawSurfaceSecurity(vp,{state:s});
   this.drawLawGuards(vp,light,s,radius);
   this.drawPhysicalArrows(vp,light);
   this.drawLifestyle(vp,light,s,radius);
