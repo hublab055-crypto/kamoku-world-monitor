@@ -1,4 +1,4 @@
-import {SecurityArmory,SurfaceEncounter} from "./surface-security.mjs?v=20261224-security";
+import {SecurityArmory,SurfaceEncounter} from "./surface-security.mjs?v=20261224-player";
 import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
 /** Single mobile spacecraft: a parked geodetic footprint; only one planet can own it. */
 const finite=n=>Number.isFinite(n);

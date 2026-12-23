@@ -15,18 +15,69 @@ export class SecurityArmory{
  constructor(saved={}){
   this.portable=!!saved?.portable;
   this.stock=Object.fromEntries(Object.entries(PORTABLE_GEAR).map(([k,g])=>[k,whole(saved?.stock?.[k],g.stock,g.stock)]));
+  const player=saved?.player,gear=Object.hasOwn(PORTABLE_GEAR,player?.equipped)?player.equipped:null,capacity=gear?PORTABLE_GEAR[gear].charges:0;
+  this.player={equipped:gear,ammo:whole(player?.ammo,capacity),reserve:whole(player?.reserve,capacity*2),ready:false,cooldown:valid(player?.cooldown,0,2.5,0),flash:0};
   this.members=Object.fromEntries(IDS.map((id,i)=>{
    const s=saved?.members?.[id],preferred=Object.hasOwn(PORTABLE_GEAR,s?.preferred)?s.preferred:['smg','aa','at','sniper'][i];
    const equipped=Object.hasOwn(PORTABLE_GEAR,s?.equipped)?s.equipped:null;
    return [id,{preferred,equipped,ammo:equipped?whole(s?.ammo,PORTABLE_GEAR[equipped].charges):0,cooldown:0,flash:0}];
   }));
  }
- snapshot(){return {portable:this.portable,stock:{...this.stock},members:Object.fromEntries(IDS.map(id=>{const {preferred,equipped,ammo}=this.members[id];return [id,{preferred,equipped,ammo}];}))};}
+ snapshot(){return {portable:this.portable,stock:{...this.stock},player:{equipped:this.player.equipped,ammo:this.player.ammo,reserve:this.player.reserve,cooldown:this.player.cooldown},members:Object.fromEntries(IDS.map(id=>{const {preferred,equipped,ammo}=this.members[id];return [id,{preferred,equipped,ammo}];}))};}
  select(id,key){const m=this.members[id];if(!m||m.equipped||!Object.hasOwn(PORTABLE_GEAR,key))return false;m.preferred=key;return true;}
  // Only the caller's verified in-armory crew may checkout/return. Stock holds
  // actual unused charges; switching or returning cannot duplicate them.
  checkout(id){const m=this.members[id];if(!m||m.equipped)return false;const key=m.preferred,amount=Math.min(this.stock[key],PORTABLE_GEAR[key].charges);if(!amount)return false;this.stock[key]-=amount;Object.assign(m,{equipped:key,ammo:amount});return true;}
  putBack(id){const m=this.members[id];if(!m?.equipped)return false;this.stock[m.equipped]=Math.min(PORTABLE_GEAR[m.equipped].stock,this.stock[m.equipped]+m.ammo);Object.assign(m,{equipped:null,ammo:0,cooldown:0,flash:0});return true;}
+ // The player owns one carried game item independently of the NPC loadouts.
+ // All five use the same finite store; reserve charges are transferred, not copied.
+ playerEquip(key,{atRack=false}={}){
+  const g=PORTABLE_GEAR[key],p=this.player;
+  if(!atRack)return {ok:false,message:'武器庫の近くで操作してください'};
+  if(!Object.hasOwn(PORTABLE_GEAR,key))return {ok:false,message:'装備を選択してください'};
+  if(p.equipped===key)return this.playerResupply({atRack});
+  if(this.stock[key]<=0)return {ok:false,message:'武器庫の予備がありません'};
+  this.playerReturn({atRack});
+  Object.assign(p,{equipped:key,ammo:0,reserve:0,ready:false,cooldown:0,flash:0});
+  return this.playerResupply({atRack});
+ }
+ playerResupply({atRack=false}={}){
+  const p=this.player,g=PORTABLE_GEAR[p.equipped];
+  if(!atRack||!g)return {ok:false,message:'武器庫で装備を選んでください'};
+  const loaded=Math.min(g.charges-p.ammo,p.reserve+this.stock[p.equipped]);
+  const moved=Math.min(p.reserve,loaded);p.reserve-=moved;p.ammo+=loaded;this.stock[p.equipped]-=loaded-moved;
+  const extra=Math.min(g.charges*2-p.reserve,this.stock[p.equipped]);p.reserve+=extra;this.stock[p.equipped]-=extra;
+  p.ready=false;return {ok:true,message:g.name+' を携行中（残 '+p.ammo+'／予備 '+p.reserve+'）'};
+ }
+ playerReturn({atRack=false}={}){
+  const p=this.player,g=PORTABLE_GEAR[p.equipped];
+  if(!atRack||!g)return {ok:false,message:'返却する携行装備がありません'};
+  this.stock[p.equipped]=Math.min(g.stock,this.stock[p.equipped]+p.ammo+p.reserve);
+  Object.assign(p,{equipped:null,ammo:0,reserve:0,ready:false,cooldown:0,flash:0});return {ok:true,message:'装備と残弾を武器庫へ返却しました'};
+ }
+ playerReady(ready,{combat=false}={}){
+  if(!ready){this.player.ready=false;this.player.flash=0;return true;}
+  if(!combat||!this.player.equipped)return false;
+  this.player.ready=true;return true;
+ }
+ playerReload({combat=false}={}){
+  const p=this.player,g=PORTABLE_GEAR[p.equipped];
+  if(!combat||!p.ready||!g||p.cooldown>0||p.ammo===g.charges||!p.reserve)return {ok:false,message:'今は補充できません'};
+  const count=Math.min(g.charges-p.ammo,p.reserve);p.ammo+=count;p.reserve-=count;p.cooldown=1;return {ok:true,message:'携行予備弾から補充しました'};
+ }
+ playerTick(dt,{combat=false}={}){
+  const p=this.player,step=valid(dt,0,.12,0);if(!combat){p.ready=false;p.flash=0;}
+  p.cooldown=Math.max(0,p.cooldown-step);p.flash=Math.max(0,p.flash-step);
+ }
+ playerFire(target,{combat=false,damage=()=>false}={}){
+  const p=this.player,g=PORTABLE_GEAR[p.equipped];
+  if(!combat||!p.ready||!g)return {ok:false,message:'甲板または地表で構えてください'};
+  if(p.cooldown>0)return {ok:false,message:'装備の準備中'};
+  if(!p.ammo)return {ok:false,message:'残弾がありません'};
+  if(!target||!Number.isFinite(target.hp)||target.hp<=0||target.faction!=='hostile'||!g.targets.includes(target.kind))return {ok:false,message:'対応する敵対目標を選択してください'};
+  if(!damage(target,g.effect))return {ok:false,message:'目標を確認できません'};
+  p.ammo--;p.cooldown=2.5;p.flash=.22;return {ok:true,message:g.name+'：'+target.name+' に命中'};
+ }
  advance(dt,crew,targets,{enabled=false,damage=()=>false}={}){
   const step=valid(dt,0,.12,0);if(!step)return;
   for(const m of Object.values(this.members)){m.cooldown=Math.max(0,m.cooldown-step);m.flash=Math.max(0,m.flash-step);}

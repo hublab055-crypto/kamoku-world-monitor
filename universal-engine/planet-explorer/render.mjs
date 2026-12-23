@@ -1,4 +1,4 @@
-import {encounterAltitude} from "./surface-security.mjs?v=20261224-security";
+import {encounterAltitude} from "./surface-security.mjs?v=20261224-player";
 import {deckFlightVisuals} from "./turret-flight.mjs?v=20261223-machinegun";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 import {radarGridGeometry,RADAR_RADIUS,normalizeRadarRange,SENSOR_COLORS} from "./ship-radar.mjs?v=20261223-defense-watch";
@@ -1497,7 +1497,7 @@ export class ExplorerRenderer{
    if(enemy.hp>0){
     const screen=projectScreen(vp,[enemy.x-this.cx,height+(enemy.height||1.8)*.67,enemy.z-this.cz]);
     if(screen)this.screenEnemies.push({...screen,id:enemy.id,name:enemy.name,hp:enemy.hp});
-    if(enemy.id===this.combatTargetId){
+    if(enemy.id===this.combatTargetId||this.playerPortableTargetId==="conquest:"+enemy.id){
      this.drawMesh(this.selectionRing,multiply4(vp,translate(enemy.x-this.cx,height+.04,enemy.z-this.cz)),light,1,.96,[1,.68,.25]);
     }
    }
@@ -1807,6 +1807,7 @@ export class ExplorerRenderer{
   }
   const flying=encounterAltitude(unit.kind)>0;
   part("cube",0,flying?1.4:2.10,0,Math.max(.03,unit.hp/unit.maxHp)*1.2,.075,.075,[.95,.61,.27]);
+  if(this.playerPortableTargetId==="patrol:"+unit.id)part("sphere",0,flying?1.8:2.55,0,.27,.27,.27,[.35,1,.87]);
  }
  drawSurfaceSecurity(vp,{shipLocal=false,state=null}={}){
   const site=this.surfaceStarship;if(!site?.present(this.planet.id))return;
@@ -1830,14 +1831,14 @@ export class ExplorerRenderer{
   part(-.30,-.31,0,.32,.10,1.66,[.19,.25,.30]);
  }
  drawSecurityGear(vp,transform,actor,light){
-  const m=this.surfaceStarship?.securityArmory?.members[actor.id];if(!m?.equipped)return;
-  const key=m.equipped,flash=m.flash>0,root=multiply4(vp,transform),part=(shape,x,y,z,w,h,d,color)=>this.drawMesh(this.ownerPrimitiveMeshes[shape],multiply4(root,multiply4(translate(x,y,z),scale3(w,h,d))),light,1,.9,color);
+  const armory=this.surfaceStarship?.securityArmory,m=actor.id==="player"?armory?.player:armory?.members[actor.id];if(!m?.equipped)return;
+  const key=m.equipped,flash=m.flash>0,raised=flash||actor.id==="player"&&m.ready,root=multiply4(vp,transform),part=(shape,x,y,z,w,h,d,color)=>this.drawMesh(this.ownerPrimitiveMeshes[shape],multiply4(root,multiply4(translate(x,y,z),scale3(w,h,d))),light,1,.9,color);
   const color=[.21,.31,.38];
   if(key==="drone"){
-   part("sphere",.46,flash?1.75:1.30,-.34,.34,.16,.32,color);part("cube",.46,flash?1.75:1.30,-.34,.65,.07,.24,color);
+   part("sphere",.46,raised?1.75:1.30,-.34,.34,.16,.32,color);part("cube",.46,raised?1.75:1.30,-.34,.65,.07,.24,color);
   }else{
    const long=key==="sniper"||key==="aa"||key==="at";
-   part("cube",.30,flash?1.30:1.10,flash?.22:-.18,.13,.15,long?.76:.42,color);
+   part("cube",.30,raised?1.30:1.10,raised?.22:-.18,.13,.15,long?.76:.42,color);
   }
   if(flash)part("sphere",.33,1.32,.60,.19,.19,.19,[1,.72,.29]);
  }
@@ -1879,7 +1880,7 @@ export class ExplorerRenderer{
     const mark=multiply4(vp,translate(actor.x,floatY,actor.z));
     this.drawMesh(this.shipCrewTalkMarker,mark,light,1,.98);
    }
-   if(!player)this.drawSecurityGear(vp,transform,actor,light);
+   this.drawSecurityGear(vp,transform,actor,light);
    if(asset)continue;
    if(player){
      // XR renders one authored player plus tracked hands, never the old rig.
@@ -2941,6 +2942,11 @@ export class ExplorerRenderer{
     const xrBody=xr?.mode==="vr",playerV10Ready=this.avatarV10Assets.get(this.avatarV10.player.model);
    this.drawSecurityArmory(vp,person);
    this.drawShipAvatars(vp,person,dt,!person.buggyMounted&&(xrBody?Boolean(xr.showAvatar||playerV10Ready):Boolean(crewCamera)));
+   // Desktop roof view: show the same stylised carried game prop in first person.
+   if(!xr&&!crewCamera&&!person.buggyMounted&&person.deck==="roof"&&this.surfaceStarship?.securityArmory?.player.ready){
+    const dx=camera.target[0]-camera.eye[0],dz=camera.target[2]-camera.eye[2],yaw=Math.atan2(dx,dz);
+    this.drawSecurityGear(vp,multiply4(translate(camera.eye[0]+Math.sin(yaw)*.51,camera.eye[1]-1.52,camera.eye[2]+Math.cos(yaw)*.51),rotateY(yaw)),{id:"player"},[.72,.9,1]);
+   }
     const cockpitVP=multiply4(vp,translate(0,UPPER_Y,0));
     if(v.seated)this.drawCockpitRadar(cockpitVP,v);
     // Quest stereoscopic holograms share the same ship-local space and cockpit
@@ -4536,6 +4542,7 @@ export class ExplorerRenderer{
     !this.drawGroundAvatarV10(vp,transform,viewS,light,dt,playerMotion)&&
     !this.drawFrontierAvatar(this.glbFor.player,vp,transform,viewS,light,dt,playerMotion,'player'))
    this.drawArticulated(vp,transform,viewS,light,dt,this.animator,this.expression,playerMotion,playerTint,"player");
+  if(!drivingBuggy&&!capture&&(this.xrView?.mode!=="vr"||this.xrView.showAvatar))this.drawSecurityGear(vp,multiply4(transform,rotateY(viewS.yaw||0)),{id:"player"},light);
   // A temporary visual pickup prop follows the demonstrated hand/lifting pose.
   // It is never added to inventory until a real resource interaction succeeds.
   if(["pickup","lift"].includes(playerMotion.action)&&!capture&&this.avatarActionProp){
