@@ -1,4 +1,4 @@
-import {TurretFlights,turretMuzzle,aimedContact,flightPoint} from "./turret-flight.mjs?v=20261222-next-round";
+import {TurretFlights,turretMuzzle,aimedContact,flightPoint,groundFlightEnd,validFlight} from "./turret-flight.mjs?v=20261223-turret-fire";
 import {radarPoint,opticalPoint,normalizeRadarRange,SENSOR_IDS} from "./ship-radar.mjs?v=20261222-spherical-radar";
 import {ShipDeckOperations,stationNear,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261222-next-round";
 import {CARRIER_ID} from "./carrier-docking.mjs?v=20261219-carrier-port";
@@ -557,20 +557,53 @@ export class SpaceCombat{
    }
   }
  }
- manualEligible(v){return !!v?.active&&!v.inWarp&&!v.carrierDocking&&["turret","fire-control"].includes(stationNear(v.interior))&&["origin-orbit","cruise","approach","flyby","orbit"].includes(v.status);}
- manualSpaceShot(id,v){
-  if(!this.manualEligible(v)||roofEquipmentNear(v.interior,this.turrets)!==id||this.playerSurrendered||!v.powerOn)return {ok:false,message:"砲塔から射撃可能な航行状態ではありません"};
-  const mount=this.turrets.find(m=>m.id===id),t=this.deckOps.turrets[id];
-  if(!mount?.enabled||!t)return {ok:false,message:"砲塔無効"};
-  const r=this.deckOps.manual(id,"fire");if(!r.ok)return r;
-  const side=mount.weapon==="missile"?0:this.turretFlights.sequence%2===0?-.39:.39;
+ manualEligible(v){
+  const id=roofEquipmentNear(v?.interior,this.turrets);
+  return !!v?.active&&!v.inWarp&&!v.carrierDocking&&(!!this.deckOps.turrets[id]||stationNear(v.interior)==="fire-control")&&
+   ["origin-orbit","cruise","approach","flyby","orbit"].includes(v.status);
+ }
+ groundShotSpec(mount,{contacts=[],height=null,chosen=null,manual=false,damage=25}={}){
+  const t=this.deckOps.turrets[mount.id],side=mount.weapon==="missile"?0:this.turretFlights.sequence%2===0?-.39:.39;
   const {origin,direction}=turretMuzzle(mount,t.yaw,t.pitch,side);
-  const contacts=this.combatTargets.map(target=>({id:target.id,hp:target.hp,local:shipContactPosition(target,v),target}));
-  const target=aimedContact(origin,direction,contacts,1500);
-  const end=target?target.local:origin.map((n,k)=>n+direction[k]*1500);
-  const weapon=mount.weapon==="missile"?"missile":"pulse";
-  this.turretFlights.launch({scene:"space",origin:shipPointToEncounter(origin,v),end:shipPointToEncounter(end,v),weapon,targetId:target?.id,damage:weapon==="missile"?65:25,manual:true,mountId:id});
-  return {ok:true,message:target?"発射：着弾を追跡中":"発射：弾道を追跡中"};
+  const target=chosen||aimedContact(origin,direction,contacts,180);
+  const destination=target?target.local:origin.map((n,k)=>n+direction[k]*180);
+  const flight=groundFlightEnd(origin,destination,height);
+  return {scene:"ground",origin,end:flight.end,weapon:mount.weapon,targetId:flight.ground?null:target?.id,damage,ground:flight.ground,manual,mountId:mount.id};
+ }
+ launchGroundShot(mount,options){return this.turretFlights.launch(this.groundShotSpec(mount,options));}
+ manualDeckShot(id,v,{contacts=[],height=null}={}){
+  if(!v?.active||roofEquipmentNear(v.interior,this.turrets)!==id||v.inWarp||v.carrierDocking||this.playerSurrendered||!v.powerOn)
+   return {ok:false,message:"対象の上部甲板砲塔・電源・航行状態を確認してください"};
+  const ground=v.isGrounded?.()===true;
+  if(!ground&&!this.manualEligible(v))return {ok:false,message:"砲塔から射撃可能な航行状態ではありません"};
+  const mount=this.turrets.find(m=>m.id===id),t=this.deckOps.turrets[id];
+  if(!mount?.enabled||!t)return {ok:false,message:"砲塔が無効です"};
+  this.deckOps.settleMechanism(id);
+  if(!this.deckOps.ready(id))return {ok:false,message:"砲塔を整備してください"};
+  if(t.mode!=="manual")return {ok:false,message:"手動へ切り替えてください"};
+  if(t.chamber!=="loaded"||t.cooldown>0)return {ok:false,message:"装填・復座を確認してください"};
+  let spec;
+  if(ground){
+   spec=this.groundShotSpec(mount,{contacts,height,manual:true});
+  }else{
+   const side=mount.weapon==="missile"?0:this.turretFlights.sequence%2===0?-.39:.39;
+   const {origin,direction}=turretMuzzle(mount,t.yaw,t.pitch,side);
+   const candidates=this.combatTargets.map(target=>({id:target.id,hp:target.hp,local:shipContactPosition(target,v)}));
+   const target=aimedContact(origin,direction,candidates,1500);
+   const end=target?target.local:origin.map((n,k)=>n+direction[k]*1500);
+   const weapon=mount.weapon==="missile"?"missile":"pulse";
+   spec={scene:"space",origin:shipPointToEncounter(origin,v),end:shipPointToEncounter(end,v),weapon,targetId:target?.id,damage:weapon==="missile"?65:25,manual:true,mountId:id};
+  }
+  // Prepare the path before consuming the loaded round. A valid, successful
+  // trigger always generates one projectile, including when nothing is locked.
+  if(!validFlight(spec))return {ok:false,message:"弾道を生成できません。砲塔を確認してください"};
+  const result=this.deckOps.manual(id,"fire");if(!result.ok)return result;
+  const shot=this.turretFlights.launch(spec);
+  return {ok:true,shotId:shot.id,message:shot.targetId!=null?"発射：着弾を追跡中":"発射：弾道を追跡中"};
+ }
+ manualSpaceShot(id,v){
+  if(v?.isGrounded?.())return {ok:false,message:"宇宙航行中ではありません"};
+  return this.manualDeckShot(id,v);
  }
  fire(eligible=true){
   if(!eligible)return {ok:false,message:"操縦席に着席し、宇宙航行中に使用してください"};

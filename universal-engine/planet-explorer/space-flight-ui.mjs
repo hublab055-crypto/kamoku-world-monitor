@@ -1,14 +1,14 @@
 import {CREW_GESTURES} from "./ship-crew-greetings.mjs?v=20261117-crew-life";
-import {shipEncounterPosition} from "./space-combat.mjs?v=20261222-next-round";
+import {shipEncounterPosition} from "./space-combat.mjs?v=20261223-turret-fire";
 import {departCarrier,cancelCarrierDocking} from "./carrier-docking.mjs?v=20261219-carrier-port";
 import {pickShipContact,installShipViewGestures} from "./ship-view-gestures.mjs?v=20261219-screw-rack";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
-import {installShipInterior3D} from "./ship-interior-3d.mjs?v=20261222-next-round";
-import {groundScenePhase} from "./ship-shared-scene.mjs?v=20261222-next-round";
+import {installShipInterior3D} from "./ship-interior-3d.mjs?v=20261223-turret-fire";
+import {groundScenePhase} from "./ship-shared-scene.mjs?v=20261223-turret-fire";
 import {shipTouchAxes,shipTouchPilot} from "./ship-view-controls.mjs?v=20261222-next-round";
 import {normalizeShipViewSettings,shipCameraStickDelta} from "./ship-dashboard-layout.mjs?v=20261116-crew-recall-v1";
-import {installShipSensorHUD} from "./ship-sensor-hud.mjs?v=20261222-next-round";
-import {installShipCockpitHologram} from "./ship-cockpit-hologram.mjs?v=20261222-next-round";
+import {installShipSensorHUD} from "./ship-sensor-hud.mjs?v=20261223-turret-fire";
+import {installShipCockpitHologram} from "./ship-cockpit-hologram.mjs?v=20261223-turret-fire";
 import {windshieldTelemetry,windshieldBodyId,paintWindshieldHUD} from "./ship-windshield-hud.mjs?v=20261116-pitch-ladder";
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function disk(ctx,x,y,r,color){
