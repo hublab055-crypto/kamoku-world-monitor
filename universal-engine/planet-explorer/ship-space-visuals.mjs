@@ -1,5 +1,5 @@
 import {AU_M,orbitalPosition,bodyById,STAR_SYSTEMS,systemIdFor} from "./solar-system.mjs?v=20261112-warp";
-import {shipContactPosition,shipContactDistance} from "./space-combat.mjs?v=20261222-next-round";
+import {shipContactPosition,shipContactDistance} from "./space-combat.mjs?v=20261223-turret-fire";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const finite=n=>typeof n==="number"&&Number.isFinite(n);
 const norm=v=>{const d=Math.hypot(...v)||1;return v.map(x=>x/d);};

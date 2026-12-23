@@ -11,7 +11,7 @@ export function installDeckOperationsUI({getVoyage,getCombat,notify,onAirlock,on
  direct.style.cssText="position:absolute;z-index:3604;right:8px;top:clamp(60px,17%,120px);max-width:calc(100% - 16px);color:#e4f7ff;font:12px system-ui;pointer-events:none";
  host.append(direct);
  let key="",status=null,lastPlace=null,turretView=null;
- const run=fn=>{const result=fn();if(result?.message)notify(result.message);const v=getVoyage(),c=getCombat(v);if(v&&c)v.shipSystems=c.systemSnapshot();update(true);};
+ const run=fn=>{const result=fn();if(result?.message)notify(result.message);const v=getVoyage(),c=getCombat(v);if(v&&c)v.shipSystems=c.systemSnapshot();update(true);return result;};
  const button=(name,fn,disabled=false)=>{const b=document.createElement("button");b.type="button";b.textContent=name;b.disabled=disabled;b.style.cssText="min-height:40px;margin:2px;padding:5px;border:1px solid #6c97a5;border-radius:6px;background:#20566b;color:white";b.onclick=e=>{e.stopPropagation();run(fn);};content.append(b);return b;};
  const line=t=>{const el=document.createElement("div");el.textContent=t;content.append(el);return el;};
  // Like the machine-tool C/B handwheels: relative circular movement,
@@ -36,7 +36,7 @@ export function installDeckOperationsUI({getVoyage,getCombat,notify,onAirlock,on
   refresh();wrap.append(out,knob);row.append(wrap);
   return {sync(next){if(!drag&&Number.isFinite(next)){rotation+=((next-value+540)%360)-180;value=next;refresh();}}};
  };
- const directButton=(parent,name,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=name;b.style.cssText="pointer-events:auto;min-height:44px;min-width:66px;padding:6px 9px;border:1px solid #8cbac9;border-radius:8px;background:#20566bee;color:#fff;font:inherit;touch-action:manipulation";b.onclick=e=>{e.stopPropagation();if(!b.disabled)fn();};parent.append(b);return b;};
+ const directButton=(parent,name,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=name;b.style.cssText="pointer-events:auto;min-height:44px;min-width:66px;padding:6px 9px;border:1px solid #8cbac9;border-radius:8px;background:#20566bee;color:#fff;font:inherit;touch-action:manipulation";b.onpointerdown=b.onpointerup=e=>e.stopPropagation();b.onclick=e=>{e.stopPropagation();if(!b.disabled)fn();};parent.append(b);return b;};
  function hideTurret(){direct.hidden=true;if(turretView){direct.replaceChildren();turretView=null;}}
  function updateTurret(v,c,id){
   const ops=c.deckOps,t=ops.turrets[id],part=ops.modules[id];
@@ -51,7 +51,14 @@ export function installDeckOperationsUI({getVoyage,getCombat,notify,onAirlock,on
    const pitch=dial(row,"B 仰角",t.pitch*180/Math.PI,-90,90,value=>rotate("pitch",value));
    const actions=document.createElement("div");actions.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px";direct.append(actions);
    const load=directButton(actions,"装填",()=>run(()=>manual("load")));
-   const fire=directButton(actions,"発射",()=>run(()=>manual("fire")));fire.style.background="#974329ee";
+   const fire=directButton(actions,"発射",()=>{
+    let result;
+    try{result=run(()=>manual("fire"));}catch(error){result={ok:false,message:"発射処理に失敗しました"};notify(result.message);console.error(error);}
+    if(turretView?.id!==id)return;
+    turretView.feedback.textContent=result?.message||"発射できませんでした";
+    turretView.feedback.style.color=result?.ok?"#fff2c5":"#ffc3ad";
+    turretView.feedback.hidden=false;turretView.feedbackUntil=performance.now()+2000;
+   });fire.style.background="#974329ee";
    const eject=directButton(actions,"排莢",()=>run(()=>manual("eject")));
    const maintenance=directButton(actions,"整備",()=>{turretView.service.hidden=!turretView.service.hidden;maintenance.setAttribute("aria-expanded",String(!turretView.service.hidden));if(turretView.service.hidden)turretView.scope.hidden=true;});maintenance.setAttribute("aria-expanded","false");
    const service=document.createElement("div");service.hidden=true;service.style.cssText="margin-top:6px;max-width:174px";direct.append(service);
@@ -61,10 +68,12 @@ export function installDeckOperationsUI({getVoyage,getCombat,notify,onAirlock,on
    const scope=document.createElement("canvas");scope.width=240;scope.height=110;scope.hidden=true;scope.setAttribute("aria-label","光学照準器・現在の砲塔照準方向");scope.style.cssText="width:100%;max-width:174px;height:auto;border:1px solid #4e8991;border-radius:4px;margin-top:6px";direct.append(scope);
    const scopeButton=directButton(service,"光学照準",()=>{scope.hidden=!scope.hidden;update();});
    const tracking=directButton(service,"弾道追跡",()=>{if(c.turretFlights)c.turretFlights.track=!c.turretFlights.track;update();});
-   turretView={v,c,id,yaw,pitch,load,fire,eject,maintenance,service,mode,cycle,scope,scopeButton,tracking};
+   const feedback=document.createElement("output");feedback.hidden=true;feedback.setAttribute("aria-live","polite");feedback.style.cssText="font-weight:600;text-shadow:0 1px 3px #000,0 0 3px #000;max-width:180px";direct.append(feedback);
+   turretView={v,c,id,yaw,pitch,load,fire,eject,maintenance,service,mode,cycle,scope,scopeButton,tracking,feedback,feedbackUntil:0};
   }
   ops.settleMechanism(id);
   const w=turretView,ready=ops.ready(id),shotReady=t.chamber==="loaded"&&t.cooldown===0&&ready&&v.powerOn;
+  if(performance.now()>=w.feedbackUntil)w.feedback.hidden=true;
   w.yaw.sync(t.yaw*180/Math.PI);w.pitch.sync(t.pitch*180/Math.PI);
   w.load.disabled=t.chamber==="loaded"||t.reloadRequested||t.ammo<=0||!ready;
   w.fire.disabled=!shotReady;w.eject.disabled=t.chamber==="empty"||!ready;
