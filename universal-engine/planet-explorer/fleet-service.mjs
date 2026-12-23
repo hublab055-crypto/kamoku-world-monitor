@@ -14,7 +14,7 @@ export function restoreService(kind,raw){
 }
 export function nearbyVehicle(model,i){
  const f=model.fleet;
- if(!i||i.deck!=="lower"||i.buggyMounted||model.drive||f.drive||model.carousel.moving||model.turntableMotion||model.fleetError)return null;
+ if(f.npcId||!i||i.deck!=="lower"||i.buggyMounted||model.drive||f.drive||model.carousel.moving||model.turntableMotion||model.fleetError)return null;
  let best=null,range=2.5;
  for(const item of f.vehicles){
   if(item.surfacePose||!serviceParts[item.kind])continue;
@@ -78,3 +78,4 @@ export function installFleetActions({container,model,getVoyage,mount,save,log}){
  q("part").onchange=update;
  return {update,get visible(){return !root.hidden;}};
 }
+

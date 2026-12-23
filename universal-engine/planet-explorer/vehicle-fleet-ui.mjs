@@ -1,10 +1,10 @@
 import {advanceArmProgram,rememberArmPoint,restoreArmPrograms,WORK_COMMANDS} from "./excavator-teach.mjs";
 import {stepExcavatorArm,cargoMass,BUCKET_LIMIT_KG,BED_LIMIT_KG} from "./excavator-work.mjs";
 import {usesDriveHUD,equipmentExtended} from "./vehicle-drive-controls.mjs";
-import {installFleetActions} from "./fleet-service.mjs?v=20261220-fleet-service";
+import {installFleetActions} from "./fleet-service.mjs?v=20261223-crew-sortie";
 import {shipFrame,shipToSurfacePose,surfaceToShipPose,canExitRamp,approachingRamp,surfaceHeight,surfaceHullBlocked} from "./buggy-surface-drive.mjs?v=20261222-next-round";
 import {SHIP_STERN} from "./ship-hangar-layout.mjs?v=20261222-next-round";
-import {transactFleet,VEHICLE_BAYS,workshopObstacles} from "./vehicle-fleet.mjs?v=20261222-next-round";
+import {transactFleet,VEHICLE_BAYS,workshopObstacles} from "./vehicle-fleet.mjs?v=20261223-crew-sortie";
 export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,onHatch,{container,readPedals,getSteer,halt,getSurfaceContext=()=>null,onSurfaceExit=()=>false,onSurfaceReturn=()=>false,cameraMode=null,syncCameraButton=()=>{}}={}){
  const section=document.createElement("details");section.innerHTML=`<summary>購入・新造車両の運転</summary><small>探査バイクと採掘車両は各1台を無料初期配備。既存バギーとは別に小型4台・採掘車1台まで保有。</small>
  <details data-v-build><summary>新規製造</summary><label>車名 <input data-v-name value="自作探査車" maxlength="40"></label>
@@ -222,7 +222,7 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
  parkSurface(){return stopSurface(false);},
  update(dt){
  actions.update();
- const v=getVoyage(),i=v?.interior,fleet=model.fleet,outside=!v?.active,nearby=outside?nearbySurface():[],showOutside=outside&&!model.surfaceActive&&(fleet.surfaceActive||nearby.length>0);
+ const v=getVoyage(),i=v?.interior,fleet=model.fleet;if(fleet.npcId){section.hidden=true;section.open=false;surfacePanel.hidden=true;arm.hidden=true;cancelProgram();return;}const outside=!v?.active,nearby=outside?nearbySurface():[],showOutside=outside&&!model.surfaceActive&&(fleet.surfaceActive||nearby.length>0);
  const quick=quickActive();
  surfacePanel.hidden=quick||!showOutside;
  if(showOutside&&!quick&&section.parentNode!==surfacePanel){surfacePanel.append(section);section.open=true;if(!fleet.drive&&nearby[0])q("vehicle").value=nearby[0].id;}

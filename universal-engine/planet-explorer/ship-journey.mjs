@@ -5,7 +5,7 @@ import {atHub} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
 import {SHIP_STERN,EXIT_RAMP,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261222-next-round";
 import {bodyById,systemIdFor} from "./solar-system.mjs?v=20261112-warp";
 import {SpaceVoyage} from "./space-voyage.mjs?v=20261222-next-round";
-import {ShipInterior,PILOT_SEAT_Z,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=20261222-next-round";
+import {ShipInterior,PILOT_SEAT_Z,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=20261223-crew-sortie";
 import {normalizeTurrets} from "./ship-turrets.mjs?v=20261222-next-round";
 import {advanceManualRoute,advanceRouteMotion,routeIntercept,remainingRouteFraction} from "./ship-route-motion.mjs?v=20261110-brake";
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -341,7 +341,21 @@ export class ShipJourney{
   const moved=i.walk(1,0,Math.min(dt,d/2.6));
   if(!moved){this.airlockWalk=null;this.airlockMessage="通路に障害物があります。中央に寄って手動で進むか再試行してください";}
  }
- toggleHatch({remote=false,consoleControl=false}={}){
+ crewCargoGate(which,open){
+  const member=this.interior.crew.find(c=>c.id==="security");
+  if(!this.active||!this.isGrounded()||this.carrierDocking||!this.powerOn||member?.duty!=="panel")return {ok:false,message:"保安員・着陸・電源を確認してください"};
+  if(this.hatchLocked)return {ok:false,message:"ハッチロックを解除してください"};
+  if(which==="outer"){
+   if(this.hatchOpen===open)return {ok:true,message:"外ハッチ操作済み"};
+   return this.toggleHatch({crewControl:true});
+  }
+  if(which!=="inner")return {ok:false,message:"扉の指定が不正です"};
+  if(this.airlock.inner===open)return {ok:true,message:"内ハッチ操作済み"};
+  if(open&&this.airlock.pressure<.99)return {ok:false,message:"再与圧完了までお待ちください"};
+  const occupied=Boolean(this.interior.airlockGateOccupied?.())||this.interior.deck==="lower"&&Math.abs(this.interior.z-INNER_HATCH_Z)<.45;
+  const r=this.airlock.toggleInner({outer:this.hatchOpen,ground:true,occupied});this.syncAirlock();return r;
+ }
+ toggleHatch({remote=false,consoleControl=false,crewControl=false}={}){
   if(this.hatchLocked)return {ok:false,message:"ハッチロックを解除してください"};
   const ground=this.canOpenHatch();
   if(!ground){
@@ -351,13 +365,15 @@ export class ShipJourney{
    return {ok:true,message:this.hatchOpen?"外ハッチ開：船外足場へ歩いて出られます":"外ハッチ閉：再与圧してください"};
   }
   if(this.carrierDocking?.visitor)return {ok:false,message:"自艦内で操作してください"};
-  if(remote){
+  if(crewControl){
+   if(!this.isGrounded()||this.carrierDocking||!this.powerOn||this.interior.crew.find(c=>c.id==="security")?.duty!=="panel")return {ok:false,message:"保安員の操作権限を確認してください"};
+  }else if(remote){
    if(!this.seated)return {ok:false,message:"遠隔ハッチ操作は操縦席への着席が必要です"};
   }else{
    if(this.seated)return {ok:false,message:"立ち上がってハッチに近づいてください"};
    if(!this.isNearHatch()&&!this.inChamber()&&!(consoleControl&&this.interior.deck==="lower"&&atHub(this.interior)))return {ok:false,message:"船尾のハッチまで歩いてください"};
   }
-  if(this.hatchOpen&&this.interior.z>SHIP_STERN-.2)return {ok:false,message:"ランプ上にいるためハッチを閉じられません"};
+  if(this.hatchOpen&&this.interior.deck==="lower"&&this.interior.z>SHIP_STERN-.2)return {ok:false,message:"ランプ上にいるためハッチを閉じられません"};
   if(!this.hatchOpen&&this.airlock.inner)return {ok:false,message:"先に内ハッチを閉じてください"};
   if(this.airlock.cycle!==null)return {ok:false,message:"気圧調整が完了するまでお待ちください"};
   this.hatchOpen=!this.hatchOpen;
