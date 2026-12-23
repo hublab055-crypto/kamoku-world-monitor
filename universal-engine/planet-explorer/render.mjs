@@ -23,7 +23,7 @@ import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
-import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261222-next-round";
+import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261223-crew-sortie";
 import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261221-crew-duty";
 import {normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261220-security";
 import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261223-turret-fire";
@@ -1767,6 +1767,15 @@ export class ExplorerRenderer{
   }
  }
  // Driver is rendered only in the desktop/mobile third-person view.
+ drawMiningCrewDriver(vp,p,light,dt,cx=0,cz=0,time=0){
+  const root=multiply4(translate(p.x-cx,p.y,p.z-cz),rotateY(-p.yaw));
+  const seat=multiply4(root,multiply4(translate(.38,0,-.86),rotateY(Math.PI)));
+  const gesture={motion:"crew_engine",time};
+  if(!this.drawAvatarV10("engineer",vp,seat,light,dt,{motion:"Seated",shipSeatTop:1.16,gesture,time})){
+   const key="crew-miner";if(!this.shipCrewFallbacks.has(key))this.shipCrewFallbacks.set(key,new Mesh(this.gl,triangleSoupToIndexed(createShipCrewStandIn({id:"engineer"},true))));
+   this.drawMesh(this.shipCrewFallbacks.get(key),multiply4(vp,multiply4(seat,translate(0,1.16-cushionTop(CREW_CUSHION),0))),light,1,.85);
+  }
+ }
  drawBuggyDriver(vp,driver,light,dt,cx=0,cz=0){
   const p=driver.pose,pitch=p.pitch??0;
   const seatZ=driver.kind==="sample"?.35:driver.kind==="motorcycle"?.26:-.19;
@@ -2871,6 +2880,7 @@ export class ExplorerRenderer{
     if(v.airlock&&!v.airlock.inner){const gate=multiply4(translate(0,1.45,INNER_HATCH_Z),scale3(EXIT_RAMP.halfWidth*2,2.9,.22));this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(vp,gate),[.75,.9,1],1,.86,[.24,.34,.40]);}
     this.drawShipModelingBench(vp,xr?.mode==="vr"?workshopControls:[]);
     this.drawHangarBuggy(vp);
+    const npcPose=this.crewSortie?.();if(npcPose){if(npcPose.parts?.length){const buggy=this.hangarBuggy?.();if(buggy)this.drawBuggyParts(vp,npcPose.parts,buggy);}this.drawMiningCrewDriver(vp,npcPose,[.72,.9,1],dt,0,0,npcPose.time);}
     if(buggyDriver)this.drawBuggyDriver(vp,buggyDriver,[.72,.9,1],dt);
     const xrBody=xr?.mode==="vr",playerV10Ready=this.avatarV10Assets.get(this.avatarV10.player.model);
    this.drawShipAvatars(vp,person,dt,!person.buggyMounted&&(xrBody?Boolean(xr.showAvatar||playerV10Ready):Boolean(crewCamera)));
@@ -4420,13 +4430,7 @@ export class ExplorerRenderer{
   if(buggyDriver)this.drawBuggyDriver(vp,buggyDriver,light,dt,this.cx,this.cz);
   const miner=this.crewMining?.();
   if(miner?.enabled&&miner.pose&&Math.hypot(miner.pose.x-s.x,miner.pose.z-s.z)<radius){
-   const p=miner.pose,root=multiply4(translate(p.x-this.cx,p.y,p.z-this.cz),rotateY(-p.yaw));
-   const seat=multiply4(root,multiply4(translate(.38,0,-.86),rotateY(Math.PI)));
-   const gesture={motion:"crew_engine",time:miner.phase};
-   if(!this.drawAvatarV10("engineer",vp,seat,light,dt,{motion:"Seated",shipSeatTop:1.16,gesture,time:miner.phase})){
-    const key="crew-miner";if(!this.shipCrewFallbacks.has(key))this.shipCrewFallbacks.set(key,new Mesh(this.gl,triangleSoupToIndexed(createShipCrewStandIn({id:"engineer"},true))));
-    this.drawMesh(this.shipCrewFallbacks.get(key),multiply4(vp,multiply4(seat,translate(0,1.16-cushionTop(CREW_CUSHION),0))),light,1,.85);
-   }
+   this.drawMiningCrewDriver(vp,miner.pose,light,dt,this.cx,this.cz,miner.phase);
   }
   if(this.conquestPoint){
    const mark=this.conquestPoint,offset=geoLocal(s.origin.lat,s.origin.lon,mark.lat,mark.lon,this.planet.radiusM);

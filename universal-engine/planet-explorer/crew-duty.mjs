@@ -198,11 +198,12 @@ export class CrewMining {
   * are shared with manual operation. Surface staging does not move the player. */
  tickWork(step,v,{ctx,nodes,visual,stepDrive,snapshot,ground,blocked,persist,work}){
   let p=this.pose;
-  if(distance(p,ctx.controller)>120){p.speed=0;this.status="採掘車から離れています";return;}
+  if(distance(p,work.center||ctx.controller)>120){p.speed=0;this.status="採掘車が作業範囲外です";if(work.center)this.enabled=false;return;}
   const candidates=(nodes||[]).filter(n=>n.kind==="stone"&&distance(n,p)<35).map(visual).filter(Boolean);
   let target=candidates.find(n=>n.id===this.target);
   if(!target){target=candidates.sort((a,b)=>distance(a,p)-distance(b,p))[0];this.target=target?.id;if(this.workKind==="scoop")this.workGoal=null;}
-  const mode=miningWorkDecision(work.cargo(v.id),!!target);
+  const load=work.cargo(v.id);
+  const mode=miningWorkDecision(load,!!target&&!work.returnRequested);
   if(mode!==this.workKind){this.workKind=mode;this.workGoal=null;}
   this.phase+=step;
   const drive=(to,radius,label)=>{
@@ -226,6 +227,7 @@ export class CrewMining {
     this.workGoal=null;
     if(!r?.ok){this.enabled=false;this.status=r?.message||"作業停止";}
     if(kind==="scoop"&&r?.result?.stage==="collected")this.target=null;
+    if(kind==="unload"&&r?.ok)work.onUnload?.();
    }
   };
   if(mode==="haul"){
@@ -242,7 +244,7 @@ export class CrewMining {
    if((v.arm?.dump||0)>0){v.arm=approachArm(v.arm,{...v.arm,dump:0},step).arm;this.status="荷台を水平へ戻す";}
    else if(distance(target,p)>2.45||Math.abs(p.speed)>.05)drive(target,2.45,"鉱床へ走行");
    else operate("scoop",this.workGoal||=scoopArm(p,target,ground),"バケットで採掘");
-  }else{p.speed=0;if((v.arm?.dump||0)>0)v.arm=approachArm(v.arm,{...v.arm,dump:0},step).arm;this.status="採掘可能な鉱床を探索中";}
+  }else{p.speed=0;if((v.arm?.dump||0)>0)v.arm=approachArm(v.arm,{...v.arm,dump:0},step).arm;this.status="採掘可能な鉱床を探索中";work.onSearch?.();}
   p=this.pose;
   v.surfacePose={...snapshot(p,ctx.controller,ctx.bodyId),trailerAngle:p.trailerAngle??0};
   this.saveTime+=step;

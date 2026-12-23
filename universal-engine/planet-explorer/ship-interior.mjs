@@ -3,7 +3,7 @@ import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,CAROUSEL_CONSOLE,SERVIC
 import {SHIP_WIDTH,SHIP_WALK_LIMIT,LIVING_FURNITURE,footprint} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20261221-crew-duty";
 import {ShipCrewSocial} from "./ship-crew-social.mjs?v=20261117-oasis-consent";
-import {CrewDuties} from "./crew-duty.mjs?v=20261222-officer";
+import {CrewDuties} from "./crew-duty.mjs?v=20261223-crew-sortie";
 import {ShipCrewAutonomy} from "./ship-crew-autonomy.mjs?v=20261221-crew-duty";
 
 /** Local ship coordinates: forward -Z; lower floor Y=0. */
