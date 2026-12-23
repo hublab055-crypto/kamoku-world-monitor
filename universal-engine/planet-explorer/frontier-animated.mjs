@@ -1,4 +1,4 @@
-import {poseAvatarV10Gesture,poseAvatarV10MotionActor,poseAvatarV10Mining} from "./avatar-v10-motion.mjs?v=20261221-crew-duty";
+import {poseAvatarV10Gesture,poseAvatarV10MotionActor,poseAvatarV10Mining} from "./avatar-v10-motion.mjs?v=20261223-defense-watch";
 import {samplePose} from "./rig.mjs?v=0.8p-fishing-motion";
 import {sampleAvatarDailyPose} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
 import {swimStroke,isAquaticAction} from "./swim-motion.mjs?v=0.8q-splash";

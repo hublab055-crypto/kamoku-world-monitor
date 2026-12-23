@@ -53,7 +53,7 @@ test("touchdown cancels NPC chats and returns crew to seats",()=>{
  assert.equal(s.routine.phase,"return");
  for(let i=0;i<1200;i++)step(s,{status:"touchdown",autopilot:true});
  assert.equal(s.routine.phase,"idle");
- assert.equal(s.crew.every(c=>c.id==="security"?!c.seated:c.seated),true);
+ assert.equal(s.crew.every(c=>c.id.startsWith("security")?!c.seated:c.seated),true);
 });
 test("player following command overrides crew routine",()=>{
  const s=new ShipInterior();for(let i=0;i<120;i++)step(s);

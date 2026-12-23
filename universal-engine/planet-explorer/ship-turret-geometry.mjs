@@ -1,7 +1,7 @@
 /** Original low-poly fictional turret visual meshes. Forward = -Z.
  * Base is hull-fixed, housing follows yaw, emitter follows yaw and pitch.
  */
-import {TURRET_BASE_RADIUS_Y} from "./ship-turrets.mjs?v=20261222-next-round";
+import {TURRET_BASE_RADIUS_Y} from "./ship-turrets.mjs?v=20261223-defense-watch";
 const mesh=()=>({positions:[],normals:[],colors:[],indices:[]});
 const sub=(a,b)=>a.map((v,i)=>v-b[i]);
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -21,7 +21,7 @@ function box(g,x,y,z,rx,h,rz,c){rings(g,rect(y,x,z,rx,rz),rect(y+h,x,z,rx,rz),c)
 const armor=[.51,.62,.70],dark=[.13,.20,.27],metal=[.31,.42,.51],edge=[.68,.76,.80],glow=[.13,.80,.91],amber=[.95,.68,.22];
 export function shipTurretGeometry(kind="pulse"){
  const base=mesh(),housing=mesh(),emitter=mesh(),indicator=mesh();
- const small=kind==="ciws",pod=kind==="missile",w=small?.56:pod?1.12:1.06;
+ const rapid=kind==="machinegun",small=kind==="ciws"||rapid,pod=kind==="missile",w=small?.56:pod?1.12:1.06;
  const bottom=-TURRET_BASE_RADIUS_Y;
  rings(base,oct(bottom,w,w),oct(bottom+.16,w,w),dark);
  rings(base,oct(bottom+.16,w,w),oct(.07,w*.76,w*.76),metal);
@@ -38,12 +38,13 @@ export function shipTurretGeometry(kind="pulse"){
    box(emitter,x,-.10,-1.82,.15,.22,.035,amber);
   }
  }else{
+  if(rapid){box(emitter,.34,-.25,-.30,.24,.50,.36,metal);box(emitter,.34,-.14,-.30,.25,.28,.37,dark);}
   for(const x of small?[0]:[-.39,.39]){
-   const r=small?.17:.20;
+   const r=rapid?.11:small?.17:.20,tip=rapid?1.95:2.65;
    rings(emitter,tube(-.01,x,r),tube(-.9,x,r),metal);
-   rings(emitter,tube(-.9,x,r*.72),tube(-2.43,x,r*.72),armor);
-   rings(emitter,tube(-2.43,x,r),tube(-2.63,x,r),dark);
-   rings(emitter,tube(-2.631,x,r*.58),tube(-2.635,x,r*.58),glow);
+   rings(emitter,tube(-.9,x,r*.72),tube(-tip+.22,x,r*.72),armor);
+   rings(emitter,tube(-tip+.22,x,r),tube(-tip+.02,x,r),dark);
+   rings(emitter,tube(-tip+.019,x,r*.58),tube(-tip+.015,x,r*.58),glow);
   }
  }
  return {base,housing,emitter,indicator};

@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {SurfaceStarship} from "./surface-starship.mjs";
-import {ShipJourney} from "./ship-journey.mjs";
-import {ShipInterior} from "./ship-interior.mjs";
+import {SurfaceStarship} from "./surface-starship.mjs?v=20261223-defense-watch";
+import {ShipJourney} from "./ship-journey.mjs?v=20261223-defense-watch";
+import {ShipInterior} from "./ship-interior.mjs?v=20261223-defense-watch";
 import {normalizeShipViewSettings} from "./ship-dashboard-layout.mjs";
-import {spacecraftCockpitCrewWindowGeometry} from "./spacecraft-ground-geometry.mjs";
+import {spacecraftCockpitCrewWindowGeometry} from "./spacecraft-ground-geometry.mjs?v=20261223-defense-watch";
 
 const pad={lat:35.50,lon:139.50,yaw:0.25,padElevationM:12};
 test("old screen HUD can be selected; window-attached is the default",()=>{
@@ -63,8 +63,9 @@ test("gravity turn banks the hull, release levels it and roll persists",()=>{
 });
 test("crew get duty seats, can stand and follow without losing saved state",()=>{
  const interior=new ShipInterior();
- assert.equal(interior.crew.length,4);
- assert.equal(interior.crew.every(c=>c.id==="security"?!c.seated:c.seated),true);
+ assert.equal(interior.crew.length,7);
+ assert.equal(interior.crew.filter(c=>/^security(?:-[234])?$/.test(c.id)).length,4);
+ assert.equal(interior.crew.every(c=>/^security(?:-[234])?$/.test(c.id)?!c.seated:c.seated),true);
  interior.x=-2.3;interior.z=-8.5;
  const first=interior.crew.find(c=>c.id==="navigator");
  assert.ok(interior.setCrewSeated("navigator",false).ok);

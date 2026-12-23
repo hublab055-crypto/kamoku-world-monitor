@@ -1,5 +1,5 @@
 import {DASHBOARD_ACTIONS,DEFAULT_DASHBOARD_SLOTS,normalizeDashboardSlots} from "./ship-dashboard-layout.mjs?v=20261108-ciws-captain";
-import {COCKPIT_SWITCHES} from "./ship-control-hit.mjs?v=20261222-next-round";
+import {COCKPIT_SWITCHES} from "./ship-control-hit.mjs?v=20261223-defense-watch";
 
 /** One editable mapping drives touchscreen buttons and the four physical 3D caps.
  * DOM is built from whitelisted options only; preferences never run arbitrary code.
@@ -117,7 +117,8 @@ export function installCockpitDashboard({root,onAction=()=>{},getViewSettings=()
    const button=buttons[i],id=layout[i];
    button.hidden=id==="none";button.className="ship-dashboard-action "+(id==="fire"?"ship-fire-trigger":id==="scan"?"ship-scan-trigger":id==="hatch"?"ship-hatch-trigger":"ship-weapon-switch");
    button.textContent=id==="weapon"&&model?"🎯 "+model.config.name:
-    id==="fire"&&model?.weapon==="missile"?"🚀 発射 ("+model.missiles+")":labels[id]||id;
+    id==="fire"&&model?.weapon==="missile"?"🚀 発射 ("+model.missiles+")":
+    id==="fire"&&model?.weapon==="rapid"&&Number.isFinite(model.machineGunRounds)?"🔴 発射 ("+model.machineGunRounds+")":labels[id]||id;
    button.setAttribute("aria-label",DASHBOARD_ACTIONS.find(a=>a.id===id)?.label||id);
    if(id==="hatch")button.title="停泊・着陸中のみ遠隔開閉できます";
   }

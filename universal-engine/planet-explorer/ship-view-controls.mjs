@@ -1,4 +1,4 @@
-import {deckHeight} from "./ship-hangar-layout.mjs?v=20261222-next-round";
+import {deckHeight} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
 /** Touch control & wide/third-person camera geometry for the existing ship renderer.
  * The ship always faces local -Z. Camera changes never mutate the ship or its save.
  */

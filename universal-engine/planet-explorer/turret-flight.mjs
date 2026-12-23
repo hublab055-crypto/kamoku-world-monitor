@@ -5,7 +5,7 @@ const lerp=(a,b,f)=>a.map((n,k)=>n+(b[k]-n)*f);
 const distance=(a,b)=>Math.hypot(...a.map((n,k)=>n-b[k]));
 export function turretMuzzle(mount,yaw=0,pitch=0,side=0){
  const d=[-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)];
- const length=mount.weapon==="missile"?1.88:2.65;
+ const length=mount.weapon==="missile"?1.88:mount.weapon==="machinegun"?1.95:2.65;
  return {direction:d,origin:[mount.x+Math.cos(yaw)*side+d[0]*length,mount.y+.63+d[1]*length,mount.z-Math.sin(yaw)*side+d[2]*length]};
 }
 export function aimedContact(origin,direction,contacts,range){
@@ -37,12 +37,13 @@ export function validFlight({origin,end}){
 // The flight age advances only on visual frames, so frame stalls cannot consume
 // the entire flash before it has been displayed.
 export function deckFlightVisuals(shot){
- const age=shot.age??Math.max(0,shot.duration-shot.remaining),progress=1-shot.remaining/shot.duration,r=shot.weapon==="missile"?.85:.48;
+ const age=shot.age??Math.max(0,shot.duration-shot.remaining),progress=1-shot.remaining/shot.duration,r=shot.weapon==="missile"?.85:shot.weapon==="machinegun"?.22:.48;
  const dots=[];
- if(age<.22){
-  const a=Math.max(.15,1-age/.22);
-  dots.push({position:shot.origin,radius:.65+.65*a,color:[1,.55,.12],alpha:a,kind:"muzzle"});
-  dots.push({position:shot.origin,radius:.3+.3*a,color:[1,.98,.72],alpha:1,kind:"muzzle-core"});
+ const flash=shot.weapon==="machinegun"?.18:.22;
+ if(age<flash){
+  const a=Math.max(.15,1-age/flash),scale=shot.weapon==="machinegun"?.55:1;
+  dots.push({position:shot.origin,radius:(.65+.65*a)*scale,color:[1,.55,.12],alpha:a,kind:"muzzle"});
+  dots.push({position:shot.origin,radius:(.3+.3*a)*scale,color:[1,.98,.72],alpha:1,kind:"muzzle-core"});
  }
  for(let k=12;k>=1;k--){
   const f=progress-k*.14/12/shot.duration;if(f<0)continue;
@@ -57,7 +58,7 @@ export class TurretFlights{
   if(!validFlight({origin,end}))return null;
   const duration=clamp(distance(origin,end)/(scene==="ground"?150:600),.28,2.5);
   const shot={id:++this.sequence,scene,origin:[...origin],end:[...end],duration,remaining:duration,age:0,weapon,targetId,damage,ground,manual,mountId};
-  this.shots.push(shot);if(manual)this.lastManual=shot.id;return shot;
+  this.shots.push(shot);if(manual&&(weapon!=="machinegun"||!this.shots.some(s=>s.id===this.lastManual&&s.mountId===mountId)))this.lastManual=shot.id;return shot;
  }
  advance(scene,dt,resolve,before){
   const step=clamp(Number.isFinite(dt)?dt:0,0,.12);if(!step)return;

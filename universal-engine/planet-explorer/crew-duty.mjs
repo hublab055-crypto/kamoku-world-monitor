@@ -41,10 +41,10 @@ export class CrewDuties {
   if(!(dt>0))return;
   this.clock+=Math.min(.16,dt);
   const v=context.voyage;
-  for(const m of interior.crew){m.duty=null;m.dutyTime=this.clock;}
+  for(const m of interior.crew){if(m.securityManaged)continue;m.duty=null;m.dutyTime=this.clock;}
   if(!v||v.carrierDocking?.visitor)return;
   const combat=context.combat;
-  const busy=m=>m.following||interior.greetings.pair?.member===m||interior.greetings.formal?.member===m;
+  const busy=m=>m.securityManaged||m.following||interior.greetings.pair?.member===m||interior.greetings.formal?.member===m;
   const assign=(id,duty,label)=>{
    const member=interior.crew.find(m=>m.id===id),home=homes.find(m=>m.id===id);
    if(!member||busy(member)){this.status[id]="同行・交流中";return false;}
@@ -113,10 +113,10 @@ export class CrewDuties {
 export function advanceGroundCrew(squad,battle,{enabled,conquest=false}={}){
  if(!enabled||!squad||!battle)return;
  const leader=squad.get("player")?.control;if(!leader?.nearGround)return;
- for(const [id,offset] of [["crew-companion",2],["crew-security",-2]]){
+ for(const [id,offset] of [["crew-companion",2],["crew-security",-2],["crew-security-2",4],["crew-security-3",-4],["crew-security-4",6]]){
   const a=squad.get(id);
   if(!a||a.hp<=0||a.task||a.manualHarvest||!a.control.nearGround||a.auto)continue;
-  const nearest=battle.enemies.filter(e=>e.hp>0&&(conquest?!!e.conquestAssault:distance(e,leader)<18))
+  const nearest=battle.enemies.filter(e=>e.hp>0&&!["unknown","neutral","friendly"].includes(e.faction)&&(conquest?!!e.conquestAssault:distance(e,leader)<18))
    .map(e=>({e,d:distance(e,a.control)})).filter(q=>q.d<24).sort((x,y)=>x.d-y.d)[0];
   if(nearest){
    const {e,d}=nearest;

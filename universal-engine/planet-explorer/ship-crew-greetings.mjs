@@ -145,7 +145,7 @@ export class ShipCrewGreetings {
   const player={id:"player",x:interior.x,z:interior.z,yaw:this.pair?this.playerYaw:(Math.PI-interior.yaw),
    motion:interior.seated?"Seated":this.playerMoving?"walk":"idle",time:null};
   const crew=this.crew.map(member=>({
-   id:member.id,x:member.x,z:member.z,
+   id:member.id,x:member.x,z:member.z,deck:member.deck,suitOn:member.suitOn,
    yaw:interior.routine?.phase==="talk"&&interior.routine.pair.includes(member.id)?
     face(member,this.crew.find(c=>c.id!==member.id&&interior.routine.pair.includes(c.id))):
     member.duty?member.yaw:interior.distance(member)<3.4?face(member,interior):member.yaw,

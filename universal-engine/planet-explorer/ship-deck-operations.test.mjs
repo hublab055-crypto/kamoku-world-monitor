@@ -1,14 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {ShipAirlock,ShipDeckOperations,INNER_HATCH_Z,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,ROOF_DECK_Y,roofEquipmentNear,stationNear} from "./ship-deck-operations.mjs";
-import {ShipJourney} from "./ship-journey.mjs";
-import {normalizeAvatarRoster,AVATAR_V10_MODELS} from "./avatar-v10.mjs";
-import {SHIP_CREW,ShipInterior} from "./ship-interior.mjs";
-import {DECK_RAMP,SHIP_STERN,EXIT_RAMP,deckHeight} from "./ship-hangar-layout.mjs";
-import {SpaceCombat} from "./space-combat.mjs";
-import {normalizeTurrets,aimTurret} from "./ship-turrets.mjs";
-import {drivingSurface,drivePose} from "./buggy-drive.mjs";
-import {sharedShipInteriorGeometry} from "./ship-shared-scene.mjs";
+import {ShipAirlock,ShipDeckOperations,INNER_HATCH_Z,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,ROOF_DECK_Y,roofEquipmentNear,stationNear} from "./ship-deck-operations.mjs?v=20261223-defense-watch";
+import {ShipJourney} from "./ship-journey.mjs?v=20261223-defense-watch";
+import {normalizeAvatarRoster,AVATAR_V10_MODELS} from "./avatar-v10.mjs?v=20261223-defense-watch";
+import {SHIP_CREW,ShipInterior} from "./ship-interior.mjs?v=20261223-defense-watch";
+import {DECK_RAMP,SHIP_STERN,EXIT_RAMP,deckHeight} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
+import {SpaceCombat} from "./space-combat.mjs?v=20261223-defense-watch";
+import {normalizeTurrets,aimTurret} from "./ship-turrets.mjs?v=20261223-defense-watch";
+import {drivingSurface,drivePose} from "./buggy-drive.mjs?v=20261223-defense-watch";
+import {sharedShipInteriorGeometry} from "./ship-shared-scene.mjs?v=20261223-defense-watch";
 test("airlock requires sealed doors, suit check and complete pressure cycle",()=>{
  const a=new ShipAirlock();assert.equal(a.startCycle(0,{outer:false,ground:false,suit:true}).ok,false);
  assert.equal(a.toggleInner({outer:false,ground:false}).ok,true);
@@ -156,7 +156,7 @@ test("ground pressure chamber exit walks all the way along the existing ground r
 });
 
 test("airlock HUD does not depend on combat and exposes outbound and return controls",async t=>{
- const {installDeckOperationsUI}=await import("./ship-deck-operations-ui.mjs");
+ const {installDeckOperationsUI}=await import("./ship-deck-operations-ui.mjs?v=20261223-defense-watch");
  class Element{
   style={};children=[];selectors=new Map();hidden=false;open=false;textContent="";
   append(...items){this.children.push(...items);}
@@ -179,9 +179,9 @@ test("airlock HUD does not depend on combat and exposes outbound and return cont
 });
 
 
-test("four individually serviceable AA mounts plus existing launcher, including legacy saved IDs",()=>{
+test("four individually serviceable AA mounts, four machineguns plus existing launcher, including legacy saved IDs",()=>{
  const old=[{id:"port",x:-2.4,z:-2,enabled:false},{id:"starboard",x:2.4,z:-3},{id:"launcher",x:.25,z:6}];
- const m=normalizeTurrets(old);assert.equal(m.length,5);assert.equal(m.filter(q=>q.weapon==="pulse").length,4);
+ const m=normalizeTurrets(old);assert.equal(m.length,9);assert.equal(m.filter(q=>q.weapon==="machinegun").length,4);assert.equal(m.filter(q=>q.weapon==="missile").length,1);assert.equal(m.filter(q=>q.weapon==="pulse").length,4);
  assert.equal(m.find(q=>q.id==="launcher").z,6);assert.equal(m[0].enabled,false);
  const o=new ShipDeckOperations({modules:{port:{integrity:53}},turrets:{port:{ammo:17,mode:"manual"}}});
  for(const id of ["port-aft","starboard-aft"]){assert.equal(o.ready(id),true);assert.equal(o.turrets[id].ammo,60);}
@@ -219,7 +219,7 @@ test("auto landing defense alternates independent available gun mounts",()=>{
  for(const mount of m)assert.equal(o.turrets[mount.id].ammo,59);
 });
 test("recoil kicks along the animated barrel and returns at half a second",async()=>{
- const {turretShotVisual}=await import("./ship-deck-operations.mjs");
+ const {turretShotVisual}=await import("./ship-deck-operations.mjs?v=20261223-defense-watch");
  const o=new ShipDeckOperations(),t=o.turrets.port;o.markShot("port",1000);
  assert.equal(turretShotVisual(t,1000).flash,1);
  o.tick(0,.055);const peak=turretShotVisual(t,1055);assert.ok(peak.recoil>.30);
@@ -227,7 +227,7 @@ test("recoil kicks along the animated barrel and returns at half a second",async
  for(let k=0;k<4;k++)o.tick(0,.12);assert.equal(turretShotVisual(t,1655).recoil,0);assert.equal(turretShotVisual(t,1655).smoke,0);
 });
 test("shot visuals expire without frames and never survive a save or legacy snapshot",async()=>{
- const {turretShotVisual}=await import("./ship-deck-operations.mjs");
+ const {turretShotVisual}=await import("./ship-deck-operations.mjs?v=20261223-defense-watch");
  const o=new ShipDeckOperations(),t=o.turrets.port;
  o.markShot("port",1000);const stale={...t};
  assert.ok(turretShotVisual(stale,1060).flash>0);
@@ -240,7 +240,7 @@ test("shot visuals expire without frames and never survive a save or legacy snap
  o.markShot("port",2000);assert.equal(turretShotVisual(t,2000).flash,1);
 });
 test("manual roof controls keep C/B side-by-side and unlock the same fire button after recovery",async t=>{
- const {installDeckOperationsUI}=await import("./ship-deck-operations-ui.mjs");
+ const {installDeckOperationsUI}=await import("./ship-deck-operations-ui.mjs?v=20261223-defense-watch");
  class Element{
   style={};children=[];selectors=new Map();hidden=false;open=false;textContent="";attrs={};
   append(...items){this.children.push(...items);}
@@ -276,7 +276,7 @@ test("manual roof controls keep C/B side-by-side and unlock the same fire button
 });
 
 test("radar/optical equipment are independent physical modules and migrate through old saves",async()=>{
- const {RADAR_MOUNT,OPTICAL_MOUNT}=await import("./ship-deck-operations.mjs");
+ const {RADAR_MOUNT,OPTICAL_MOUNT}=await import("./ship-deck-operations.mjs?v=20261223-defense-watch");
  const c=new SpaceCombat(),o=c.deckOps;
  for(const m of [RADAR_MOUNT,OPTICAL_MOUNT]){
   const x=m.id==="radar"?m.x+1.5:1.5;
@@ -313,8 +313,8 @@ test("each sensor failure breaks an existing lock and blocks auto, gaze, manual-
  }
 });
 test("radar points use three-dimensional ship-relative coordinates and filter by true radial distance",async()=>{
- const {radarPoint,radarGridGeometry,RADAR_RADIUS,opticalPoint}=await import("./ship-radar.mjs");
- const {shipPointToEncounter}=await import("./space-combat.mjs");
+ const {radarPoint,radarGridGeometry,RADAR_RADIUS,opticalPoint}=await import("./ship-radar.mjs?v=20261223-defense-watch");
+ const {shipPointToEncounter}=await import("./space-combat.mjs?v=20261223-defense-watch");
  const v=new ShipJourney({originId:"terra",status:"origin-orbit",attitudeYawDeg:46,pitchDeg:20,seated:true}),c=new SpaceCombat();
  const target=c.targets[0];target.position=shipPointToEncounter([300,402,-200],v);
  let hits=c.radarContacts(v,1500),hit=hits.find(h=>h.id===target.id);assert.ok(hit);
@@ -363,7 +363,7 @@ test("request next round during recoil, recover even with no frame update, repea
  assert.equal(t.ammo,0);assert.equal(o.manual("port","load").ok,false);
 });
 test("manual roof shot remains visible and reaches its impact after leaving the station, even without lock",async()=>{
- const {shipPointToEncounter}=await import("./space-combat.mjs"),{turretMuzzle,flightPoint}=await import("./turret-flight.mjs");
+ const {shipPointToEncounter}=await import("./space-combat.mjs?v=20261223-defense-watch"),{turretMuzzle,flightPoint}=await import("./turret-flight.mjs");
  const v=new ShipJourney({originId:"terra",status:"origin-orbit",interior:{deck:"roof",x:-4.1,z:-3,suitOn:true}});
  v.seated=false;v.interior.seated=false;const c=new SpaceCombat(),t=c.deckOps.turrets.port,m=c.turrets.find(m=>m.id==="port");
  assert.equal(c.manualEligible(v),true);
@@ -387,7 +387,7 @@ test("manual roof shot remains visible and reaches its impact after leaving the 
  assert.equal(c.turretFlights.shots[0].scene,"space");
 });
 test("manual launcher preserves enemy interception and produces an impact effect",async()=>{
- const {shipPointToEncounter}=await import("./space-combat.mjs"),{turretMuzzle}=await import("./turret-flight.mjs");
+ const {shipPointToEncounter}=await import("./space-combat.mjs?v=20261223-defense-watch"),{turretMuzzle}=await import("./turret-flight.mjs");
  const v=new ShipJourney({originId:"terra",status:"origin-orbit",interior:{deck:"roof",x:1.25,z:5,suitOn:true}});
  v.seated=false;v.interior.seated=false;const c=new SpaceCombat(),mount=c.turrets.find(m=>m.id==="launcher"),t=c.deckOps.turrets.launcher;
  c.deckOps.manual("launcher","mode","manual");c.deckOps.manual("launcher","load");

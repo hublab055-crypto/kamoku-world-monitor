@@ -79,7 +79,7 @@ test('manual approach enters atmosphere and reaches ground with the pilot still 
 test('off-axis flyby cannot trigger direct entry and old saves default to safe weapon settings',()=>{
  const v=journey({status:'flyby',routeAlong:1,crossTrack:.2});assert.equal(v.canDirectEntry,false);
  const old=v.snapshot();delete old.turrets;delete old.autoFire;
- const restored=ShipJourney.fromSnapshot(old);assert.equal(restored.turrets.length,5);assert.equal(restored.turrets.filter(m=>m.weapon==="pulse").length,4);assert.equal(restored.autoFire,false);
+ const restored=ShipJourney.fromSnapshot(old);assert.equal(restored.turrets.length,9);assert.equal(restored.turrets.filter(m=>m.weapon==="pulse").length,4);assert.equal(restored.autoFire,false);
 });
 
 test('aligned guided launcher supports three locked targets in one salvo',()=>{
@@ -106,7 +106,7 @@ test('atmospheric pilot can cruise, turn, climb and save before choosing VTOL',(
 });
 test('every configured hardpoint stays on the hull roof',()=>{
  for(const m of normalizeTurrets([{x:100,y:100,z:100},{x:-100,y:-100,z:-100}])){
-  assert.ok(Math.abs(m.x)<=2.8);assert.equal(m.y,TURRET_MOUNT_Y);assert.ok(m.z>=-8&&m.z<=9);
+  assert.ok(Math.abs(m.x)<=(m.weapon==="machinegun"?7:2.8));assert.equal(m.y,TURRET_MOUNT_Y);assert.ok(m.z>=-8&&m.z<=9);
  }
 });
 

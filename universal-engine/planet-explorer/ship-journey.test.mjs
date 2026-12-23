@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {ShipJourney} from "./ship-journey.mjs";
+import {ShipJourney} from "./ship-journey.mjs?v=20261223-defense-watch";
 
 const newShip=()=>new ShipJourney({originId:"terra",launchDay:.24,
  interior:{schemaVersion:1,x:0,z:11.4,yaw:0,mode:"interior"}});

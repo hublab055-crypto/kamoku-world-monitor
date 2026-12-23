@@ -1,10 +1,10 @@
-import {UPPER_BULKHEADS,ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261222-next-round";
-import {UPPER_Y,DECK_RAMP,CAROUSEL_CONSOLE,MACHINING_BAY,SERVICE_BAY,PARKING,deckHeight,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261222-next-round";
+import {UPPER_BULKHEADS,ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261223-defense-watch";
+import {UPPER_Y,DECK_RAMP,CAROUSEL_CONSOLE,MACHINING_BAY,SERVICE_BAY,PARKING,deckHeight,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
 import {SHIP_WIDTH,SHIP_HALF_WIDTH,LIVING_FURNITURE} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
-import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261222-next-round";
-import {XR_HOTAS} from "./ship-hotas-vr.mjs?v=20261222-next-round";
-import {shipCelestialPosition} from "./ship-view-controls.mjs?v=20261222-next-round";
-import {starDirections,inertialToShip,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261223-turret-fire";
+import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261223-defense-watch";
+import {XR_HOTAS} from "./ship-hotas-vr.mjs?v=20261223-defense-watch";
+import {shipCelestialPosition} from "./ship-view-controls.mjs?v=20261223-defense-watch";
+import {starDirections,inertialToShip,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261223-defense-watch";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {CREW_CUSHION,PILOT_CUSHION,crewSeatYaw,cushionTop} from "./ship-seat-alignment.mjs";
 const rad=Math.PI/180;
@@ -112,7 +112,7 @@ function sphere(data,x,y,z,r,c){
 }
 export function createShipCrewStandIn(crew,seated=false){
  const a=[];
- const c=crew.id==="security"?[.24,.30,.40]:crew.id==="engineer"?"uniform2":"uniform";
+ const c=crew.id.startsWith("security")?[.24,.30,.40]:crew.id==="engineer"?"uniform2":"uniform";
  if(seated){
   const y=cushionTop(CREW_CUSHION);
   box(a,0,y+.29,0,.49,.55,.32,c);
@@ -252,7 +252,7 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2){
  // Crew duty seats: navigator on the bridge, engineer at engines,
  // companion in the common area. The captain's helm stays independent.
  for(const crew of SHIP_CREW){
-  if(crew.id==="security")continue;
+  if(crew.id.startsWith("security"))continue;
   const cx=crew.x,cz=crew.z,yaw=crewSeatYaw(crew),c=Math.cos(yaw),s=Math.sin(yaw),start=a.length;
   box(a,0,CREW_CUSHION.centerY,0,.72,CREW_CUSHION.height,.70,"seat");
   box(a,0,1.04,-.31,.75,.98,.15,"seat");

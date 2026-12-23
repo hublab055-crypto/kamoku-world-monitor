@@ -1,15 +1,15 @@
-import {deckFlightVisuals} from "./turret-flight.mjs?v=20261223-turret-fire";
+import {deckFlightVisuals} from "./turret-flight.mjs?v=20261223-machinegun";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
-import {radarGridGeometry,RADAR_RADIUS,normalizeRadarRange,SENSOR_COLORS} from "./ship-radar.mjs?v=20261222-spherical-radar";
-import {RADAR_MOUNT,OPTICAL_MOUNT,ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,BARRIER_MOUNT,INNER_HATCH_Z,turretShotVisual,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261222-next-round";
+import {radarGridGeometry,RADAR_RADIUS,normalizeRadarRange,SENSOR_COLORS} from "./ship-radar.mjs?v=20261223-defense-watch";
+import {RADAR_MOUNT,OPTICAL_MOUNT,ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,BARRIER_MOUNT,INNER_HATCH_Z,turretShotVisual,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261223-defense-watch";
 import {buggyChaseCamera,cameraInRenderPatch} from "./buggy-camera.mjs?v=20261220-free-bike";
 import {PORT_BERTHS,PORT_FLOOR,officerFor} from "./carrier-port.mjs?v=20261219-carrier-port";
 import {CAROUSEL,CAROUSEL_SLOTS} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
 import {fastenerGeometry,FASTENER_SHAPES} from "./buggy-fastener-geometry.mjs";
-import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261222-next-round";
-import {normalizeTurrets,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261222-next-round";
-import {shipTurretGeometry,TURRET_TRUNNION_Y} from "./ship-turret-geometry.mjs?v=20261222-next-round";
-import {UPPER_Y,deckHeight,lowerDeck,BUGGY_TURNTABLE,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT} from "./ship-hangar-layout.mjs?v=20261222-next-round";
+import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261223-defense-watch";
+import {normalizeTurrets,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261223-defense-watch";
+import {shipTurretGeometry,TURRET_TRUNNION_Y} from "./ship-turret-geometry.mjs?v=20261223-defense-watch";
+import {UPPER_Y,deckHeight,lowerDeck,BUGGY_TURNTABLE,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
 import {partQuat,quaternionMatrix} from "./assembly-pose.mjs";
 import {WORKPIECE_SHELF,shelfSlot,chainTravel,GRIPPER} from "./workshop-cell.mjs?v=20261222-walk-clearance";
 import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261222-walk-clearance";
@@ -23,10 +23,10 @@ import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
-import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261223-crew-sortie";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261221-crew-duty";
-import {normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261220-security";
-import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261223-turret-fire";
+import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261223-defense-watch";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261223-defense-watch";
+import {normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261223-defense-watch";
+import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261223-defense-watch";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs";
 import {geoNormal,geoOffset,geoLocal,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
 import {buildRiverWaterPatch} from "./landscape-relief.mjs";
@@ -65,7 +65,7 @@ import {ExpressionController,makeFaceParts,expressionPoseValues} from "./express
 import {rotZ} from "./rig.mjs?v=0.8p-fishing-motion";
 import {CameraController} from "./camera-controller.mjs";
 import {fogForGround,normalizeFogMode,sceneryRadiusForQuality,AdaptiveTerrainLOD} from "./atmosphere-lod.mjs";
-import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20261221-crew-duty";
+import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20261223-defense-watch";
 import {CATALOG} from "./lifestyle.mjs";
 import {enemyMotion,HUMANOID_MONSTERS} from "./enemy-motion.mjs";
 import {furnitureGeometry,campGeometry,flameGeometry,dishGeometry} from "./lifestyle-geometry.mjs";
@@ -81,16 +81,16 @@ import {trackGeometry,trackFenceGeometry,trackCrossingGeometry,wheelSpokesGeomet
 import {guardGeometry,guardPostGeometry} from "./guard-geometry.mjs?v=0.9e-guard";
 import {carrierGeometry,carrierGateGeometry,carrierOfficerGeometry} from "./carrier-geometry.mjs?v=20261219-carrier-port";
 import {CARRIER_ID,CARRIER_GATE,dockingPosition,dockingPoint} from "./carrier-docking.mjs?v=20261219-carrier-port";
-import {spacecraftGroundGeometry,spacecraftCockpitCrewWindowGeometry} from "./spacecraft-ground-geometry.mjs?v=20261222-next-round";
-import {COCKPIT_SWITCHES,COCKPIT_LEVER} from "./ship-control-hit.mjs?v=20261222-next-round";
-import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT_X,XR_HOLO_READOUT_Y,xrHologramReadouts} from "./ship-hologram-vr.mjs?v=20261223-turret-fire";
-import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20261222-next-round";
+import {spacecraftGroundGeometry,spacecraftCockpitCrewWindowGeometry} from "./spacecraft-ground-geometry.mjs?v=20261223-defense-watch";
+import {COCKPIT_SWITCHES,COCKPIT_LEVER} from "./ship-control-hit.mjs?v=20261223-defense-watch";
+import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT_X,XR_HOLO_READOUT_Y,xrHologramReadouts} from "./ship-hologram-vr.mjs?v=20261223-defense-watch";
+import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20261223-defense-watch";
 import {windshieldTelemetry,windshieldBodyId,compassLabel,pitchLadderOffset} from "./ship-windshield-hud.mjs?v=20261116-pitch-ladder";
 import {starshipDescentHeight} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
-import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261223-turret-fire";
-import {shipCameraPose} from "./ship-view-controls.mjs?v=20261222-next-round";
-import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261223-turret-fire";
-import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261223-turret-fire";
+import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261223-defense-watch";
+import {shipCameraPose} from "./ship-view-controls.mjs?v=20261223-defense-watch";
+import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261223-defense-watch";
+import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261223-defense-watch";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {CAPTURE_DURATION_SECONDS,capturePose,captureStars,captureStarGeometry} from "./custody-effects.mjs?v=0.9i-capture";
 import {GUARD_POSTS} from "./law-system.mjs?v=0.9e-guard";
@@ -956,7 +956,7 @@ export class ExplorerRenderer{
     new Mesh(gl,sharedShipInteriorGeometry(true,0))
    ];
    this.shipPlanetSphere=new Mesh(gl,celestialBallGeometry([1,1,1]));
-   this.shipTurretMeshes=Object.fromEntries(["pulse","missile","ciws"].map(kind=>
+   this.shipTurretMeshes=Object.fromEntries(["pulse","missile","ciws","machinegun"].map(kind=>
     [kind,Object.fromEntries(Object.entries(shipTurretGeometry(kind)).map(([part,g])=>[part,new Mesh(gl,g)]))]));
    this.defaultGroundTurrets=normalizeTurrets();
    this.shipCrewWindow=new Mesh(gl,spacecraftCockpitCrewWindowGeometry());
@@ -1658,7 +1658,7 @@ export class ExplorerRenderer{
   this.drawMesh(parts.emitter,pitch,light,1,.9);
   this.drawMesh(parts.indicator,yaw,light,1,mount.aligned?1:.62);
   if(effect.flash>0||effect.smoke>0){
-   const primitive=this.ownerPrimitiveMeshes.sphere,muzzles=mount.weapon==="missile"?[0]:mount.weapon==="ciws"?[0]:[-.39,.39],z=mount.weapon==="missile"?-1.88:-2.65;
+   const primitive=this.ownerPrimitiveMeshes.sphere,muzzles=mount.weapon==="missile"?[0]:["ciws","machinegun"].includes(mount.weapon)?[0]:[-.39,.39],z=mount.weapon==="missile"?-1.88:mount.weapon==="machinegun"?-1.95:-2.65;
    const draw=(x,y,mz,w,h,d,alpha,color)=>this.drawMesh(primitive,multiply4(pitch,multiply4(translate(x,y,mz),scale3(w,h,d))),[1,1,1],alpha,1,color);
    for(const x of muzzles){
     if(effect.flash>0){const a=effect.flash;draw(x,0,z-.25,.50*a+.18,.50*a+.18,.90*a+.20,.96,[1,.68,.17]);draw(x,0,z-.50,.24,.24,1.1*a+.35,.95,[1,.96,.76]);}
@@ -1718,8 +1718,8 @@ export class ExplorerRenderer{
   const mini=multiply4(scale3(.0027,.0027,.0027),translate(0,-4,-5));
   this.drawMesh(this.shipGearUpMesh,multiply4(center,mini),[1,1,1],1,1,[.35,.94,1]);
   if(online){
-   const sweep=(v.elapsedSeconds||0)*1.2;
-   const marker=multiply4(translate(Math.cos(sweep)*RADAR_RADIUS,0,Math.sin(sweep)*RADAR_RADIUS),scale3(.012,.012,.012));
+   const sweep=m.radarAngle||0;
+   const marker=multiply4(translate(-Math.sin(sweep)*RADAR_RADIUS,0,-Math.cos(sweep)*RADAR_RADIUS),scale3(.012,.012,.012));
    this.drawMesh(this.shipContactGem,multiply4(center,marker),[1,1,1],1,1,[.62,1,.91]);
    for(const c of contacts){
     const tint=SENSOR_COLORS[c.locked?"locked":c.faction]||SENSOR_COLORS.neutral;
@@ -1727,10 +1727,10 @@ export class ExplorerRenderer{
     this.drawMesh(this.shipContactGem,multiply4(center,multiply4(translate(...c.point),scale3(size,size,size))),[1,1,1],1,1,tint);
    }
   }
-  const key=[range,contacts.length,online,lock,m.sensorReady("optical",v)].join("/");
+  const key=[range,contacts.length,online,lock,m.sensorReady("optical",v),v.isGrounded?.(),m.groundRadar?.active].join("/");
   if(key!==this.shipRadarKey){
    this.shipRadarReadout?.destroy();const b=builder();
-   holoLetters(b,online?"RADAR "+String(contacts.length):"RADAR OFF",0,-.34,.16,{size:.0058,color:online?[.6,1,1]:[1,.35,.24]});
+   holoLetters(b,online?(m.groundRadar?.active?"GROUND ALERT ":v.isGrounded?.()?"GROUND ":"RADAR ")+String(contacts.length):"RADAR OFF",0,-.34,.16,{size:.0058,color:online?[.6,1,1]:[1,.35,.24]});
    holoLetters(b,String(range)+"M "+(lock?"LOCK":"OFF"),0,-.38,.16,{size:.0055,color:lock?[.6,1,.8]:[1,.46,.32]});
    this.shipRadarReadout=new Mesh(this.gl,b);this.shipRadarKey=key;
   }
@@ -1794,13 +1794,13 @@ export class ExplorerRenderer{
    const player=actor.id==="player";
    if(player&&!showPlayer)continue;
    const distance=Math.hypot(actor.x-person.x,actor.z-person.z);
-   const sameRoom=person.canReachCrew(actor);
+   const sameRoom=person.canReachCrew(actor)||!player&&actor.deck==="roof"&&person.deck==="roof";
    if(!player&&!sameRoom&&distance>6&&!this.shipRemotePilot)continue;
    if(!player){
-    const screen=projectScreen(vp,[actor.x,UPPER_Y+1.33,actor.z]);
+    const screen=projectScreen(vp,[actor.x,deckHeight(actor.deck||"upper",actor.z)+1.33,actor.z]);
     if(screen?.onScreen&&sameRoom)this.shipCrewHitPoints.push({...screen,id:actor.id});
    }
-   const y=player?deckHeight(person.deck??"upper",person.z,person.hatchPassable,person.rampEndY):UPPER_Y;
+   const y=player?deckHeight(person.deck??"upper",person.z,person.hatchPassable,person.rampEndY):deckHeight(actor.deck||"upper",actor.z);
    const seated=actor.motion==="Seated"||actor.seated===true;
    const home=!player&&seated?SHIP_CREW.find(item=>item.id===actor.id):null;
    const yaw=home?crewSeatYaw(home):player&&seated?Math.PI:actor.yaw;
@@ -1819,9 +1819,9 @@ export class ExplorerRenderer{
    const asset=this.drawAvatarV10(actor.id,vp,transform,light,dt,{motion:actor.motion,
     talking:Boolean(actor.speaking||voiceSpeaking),time:actor.time,gesture,lookAt:gaze,
     shipSeatTop:seated?cushionTop(player?PILOT_CUSHION:CREW_CUSHION):undefined,
-    spaceSuit:player&&person.suitOn,firstPerson:player&&this.xrView?.mode==="vr"&&!this.xrView.showAvatar});
+    spaceSuit:player?person.suitOn:actor.suitOn,firstPerson:player&&this.xrView?.mode==="vr"&&!this.xrView.showAvatar});
    if(!player&&(actor.speaking||this.shipVoiceSpeakerId===actor.id)){
-    const floatY=UPPER_Y+2.18+.055*Math.sin((person.routine?.clock||0)*3);
+    const floatY=y+2.18+.055*Math.sin((person.routine?.clock||0)*3);
     const mark=multiply4(vp,translate(actor.x,floatY,actor.z));
     this.drawMesh(this.shipCrewTalkMarker,mark,light,1,.98);
    }
@@ -2701,7 +2701,7 @@ export class ExplorerRenderer{
    if(chase||this.shipCombat){
     for(const mount of this.shipCombat?.turrets||v.turrets||this.defaultGroundTurrets){const t=this.shipCombat?.deckOps?.turrets?.[mount.id];this.drawShipTurret(mountVP,{...mount,...(t?.mode==="manual"?{yaw:t.yaw,pitch:t.pitch}:{}),enabled:mount.enabled&&this.shipCombat?.deckOps?.modules?.[mount.id]?.installed!==false,flash:t?.flash||0,recoil:t?.recoil||0,shotAt:t?.shotAt});}
     this.drawRoofBarrier(chase?mountVP:vp,this.shipCombat?.deckOps,chase);
-    this.drawRoofSensors(chase?mountVP:vp,this.shipCombat?.deckOps,chase,v.elapsedSeconds||0);
+    this.drawRoofSensors(chase?mountVP:vp,this.shipCombat?.deckOps,chase,(this.shipCombat?.radarAngle??(performance.now()/1000*1.45))/1.45);
     if(!this.shipCombat)this.drawShipTurret(mountVP,CIWS_MOUNT);
    }
    if(this.shipCombat){
@@ -4298,7 +4298,7 @@ export class ExplorerRenderer{
     this.drawShipTurret(deckVP,CIWS_MOUNT,light);
     this.drawDeckFlights(deckVP,liveCombat,"ground");
     this.drawRoofBarrier(deckVP,starship.shipSystems?.deckOps,true);
-    this.drawRoofSensors(deckVP,starship.shipSystems?.deckOps,true,this.mechanismElapsed||0);
+    this.drawRoofSensors(deckVP,starship.shipSystems?.deckOps,true,performance.now()/1000);
     this.drawShipWindowCrew(vp,matrix,light,dt);
     }
    }
@@ -4530,7 +4530,7 @@ export class ExplorerRenderer{
    const model=translate(x,elevation+(unit.jumpY||0),z);
    const motion=crewPose?{action:crewPose.task==="rest"?"sit":"idle",progress:0}:
     this.squad.getMotion(agent);
-   const crewModel=agent.id==="crew-companion"?"companion":agent.id==="crew-security"?"security":null;
+   const crewModel=agent.id==="crew-companion"?"companion":/^crew-security(?:-[234])?$/.test(agent.id)?agent.id.slice(5):null;
    if(crewModel&&["idle","sword"].includes(motion.action)){
     const posed=multiply4(model,rotateY(unit.yaw||0)),attack=motion.action==="sword";
     const opts=attack?{motion:"crew_sword",gesture:{motion:"crew_sword",time:motion.progress},time:motion.progress}:{motion:unit.moving?"walk":"idle",moving:unit.moving};

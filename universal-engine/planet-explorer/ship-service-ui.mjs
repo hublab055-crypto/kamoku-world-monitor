@@ -1,3 +1,4 @@
+import {MACHINEGUN_AMMO,MACHINEGUN_IDS} from "./ship-deck-operations.mjs?v=20261223-defense-watch";
 export function installShipService({root,panel,getCombat,getVoyage,notify}){
  const toggle=document.createElement('button');toggle.type='button';toggle.textContent='🔧 整備・補給';panel.append(toggle);
  const editor=document.createElement('section');editor.className='ship-dashboard-editor';editor.hidden=true;
@@ -10,7 +11,9 @@ export function installShipService({root,panel,getCombat,getVoyage,notify}){
  const parts={engine:'推進機',hull:'船体',weapons:'兵装',shield:'バリア発生器',radar:'レーダー',optical:'光学照準器'};
  for(const [key,label] of Object.entries(parts))action('🔧 '+label+'を修理',m=>m.repairPart(key));
  action('📦 着陸地で整備物資を補充',(m,v)=>{if(!['landed','docked'].includes(v.status))return {message:'着陸してから物資を補充してください'};
- m.supplies={fuel:3,kits:12};m.ciwsAmmo=600;m.flareAmmo=8;return {message:'予備燃料3本・修理キット12個を補充しました'};});
+ m.supplies={fuel:3,kits:12};m.ciwsAmmo=600;m.flareAmmo=8;
+ for(const id of MACHINEGUN_IDS){const gun=m.deckOps.turrets[id];gun.ammo=MACHINEGUN_AMMO-(gun.chamber==="loaded"?1:0);}
+ return {message:'予備燃料3本・修理キット12個・機銃弾を補充しました'};});
  const hint=document.createElement('p');hint.textContent='被弾後8秒でバリア再充電。損傷した箇所はキットで修理できます。';editor.append(hint);root.append(editor);
  toggle.onclick=()=>{editor.hidden=!editor.hidden;refresh(true);};close.onclick=()=>editor.hidden=true;
  function refresh(visible){toggle.hidden=!visible;if(!visible)editor.hidden=true;if(editor.hidden)return;

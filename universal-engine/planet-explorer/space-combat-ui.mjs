@@ -1,14 +1,14 @@
-import {nextRadarRange,normalizeRadarRange} from "./ship-radar.mjs?v=20261222-spherical-radar";
+import {nextRadarRange,normalizeRadarRange} from "./ship-radar.mjs?v=20261223-defense-watch";
 import {CARRIER_ID,carrierDockingLabel,requestCarrierDocking,toggleCarrierAssist,cancelCarrierDocking,departCarrier} from "./carrier-docking.mjs?v=20261219-carrier-port";
 import {pickShipContact} from "./ship-view-gestures.mjs?v=20261109-cabin-tap";
-import {installShipService} from "./ship-service-ui.mjs?v=20261222-spherical-radar";
-import {installTurretEditor} from "./ship-turret-editor.mjs?v=20261222-next-round";
-import {normalizeTurrets} from "./ship-turrets.mjs?v=20261222-next-round";
-import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261223-turret-fire";
-import {xrCockpitControlHit} from "./ship-control-hit.mjs?v=20261222-next-round";
-import {xrHologramControlHit} from "./ship-hologram-vr.mjs?v=20261223-turret-fire";
-import {installCockpitDashboard} from "./ship-cockpit-dashboard-ui.mjs?v=20261222-next-round";
-import {installSpaceIndustryUI} from "./space-resource-industry-ui.mjs?v=20261223-turret-fire";
+import {installShipService} from "./ship-service-ui.mjs?v=20261223-defense-watch";
+import {installTurretEditor} from "./ship-turret-editor.mjs?v=20261223-defense-watch";
+import {normalizeTurrets} from "./ship-turrets.mjs?v=20261223-defense-watch";
+import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261223-defense-watch";
+import {xrCockpitControlHit} from "./ship-control-hit.mjs?v=20261223-defense-watch";
+import {xrHologramControlHit} from "./ship-hologram-vr.mjs?v=20261223-defense-watch";
+import {installCockpitDashboard} from "./ship-cockpit-dashboard-ui.mjs?v=20261223-defense-watch";
+import {installSpaceIndustryUI} from "./space-resource-industry-ui.mjs?v=20261223-defense-watch";
 
 /** Screen-space markers share the real WebGL ship projection. XR uses the
  * same projected contacts for gaze dwell, but no DOM markers in the headset.
@@ -83,6 +83,9 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
  const gaze=document.createElement("div");gaze.className="combat-gaze";markers.append(gaze);
  const playerHud=document.createElement("div");playerHud.className="combat-player-hud";markers.append(playerHud);
  const shotNodes=[];
+ const alarm=document.createElement("div");alarm.hidden=true;alarm.setAttribute("role","alert");
+ alarm.style.cssText="position:fixed;z-index:80;top:18%;left:50%;transform:translateX(-50%);max-width:85vw;padding:6px 10px;color:#fff4cf;background:#9b2d23ed;border:1px solid #ffb986;border-radius:6px;text-align:center;font:600 13px system-ui;pointer-events:none";
+ document.body.append(alarm);
  document.body.append(markers);
  const dashboard=installCockpitDashboard({root,onAction:handleDashboardAction,
   getViewSettings,setViewSettings});
@@ -454,6 +457,7 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
   dashboard.refresh({visible:show,model,v});turretEditor.refresh(show);service.refresh(show);industryUI.refresh();
   if(!show){radio.hidden=true;radioExpanded=false;radioToggle.setAttribute("aria-expanded","false");}
   if(viewer)viewer.shipControlLayout=dashboard.layout;
+  alarm.hidden=!show||!model?.groundRadar?.active;alarm.textContent=model?.groundRadar?.alert||"";
   markers.hidden=!show;
   if(!show){for(const node of targetNodes.values())node.hidden=true;for(const n of shotNodes)n.remove();shotNodes.length=0;return;}
   const rect=viewer?.canvas?.getBoundingClientRect();
