@@ -1,5 +1,5 @@
 import {paintOpticalScope} from "./ship-radar.mjs?v=20261222-spherical-radar";
-import {MODULES,stationNear,INNER_HATCH_Z,roofAirlockNear,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261222-turret-direct";
+import {MODULES,stationNear,INNER_HATCH_Z,roofAirlockNear,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261222-next-round";
 export function installDeckOperationsUI({getVoyage,getCombat,notify,onAirlock,onRoofAirlock,onOuter,onFire}){
  const host=document.querySelector(".canvas-wrap");if(!host)return {update(){}};
  const root=document.createElement("details");root.id="ship-deck-ops";root.hidden=true;
@@ -60,15 +60,18 @@ export function installDeckOperationsUI({getVoyage,getCombat,notify,onAirlock,on
    for(const [a,label] of [["remove","取り外し"],["replace","予備部品"],["install","再取付"]])directButton(service,label,()=>run(()=>{if(!here())return null;if(t.mode!=="manual")ops.manual(id,"mode","manual");return ops.service(id,a,"turret",c);}));
    const scope=document.createElement("canvas");scope.width=240;scope.height=110;scope.hidden=true;scope.setAttribute("aria-label","光学照準器・現在の砲塔照準方向");scope.style.cssText="width:100%;max-width:174px;height:auto;border:1px solid #4e8991;border-radius:4px;margin-top:6px";direct.append(scope);
    const scopeButton=directButton(service,"光学照準",()=>{scope.hidden=!scope.hidden;update();});
-   turretView={v,c,id,yaw,pitch,load,fire,eject,maintenance,service,mode,cycle,scope,scopeButton};
+   const tracking=directButton(service,"弾道追跡",()=>{if(c.turretFlights)c.turretFlights.track=!c.turretFlights.track;update();});
+   turretView={v,c,id,yaw,pitch,load,fire,eject,maintenance,service,mode,cycle,scope,scopeButton,tracking};
   }
+  ops.settleMechanism(id);
   const w=turretView,ready=ops.ready(id),shotReady=t.chamber==="loaded"&&t.cooldown===0&&ready&&v.powerOn;
   w.yaw.sync(t.yaw*180/Math.PI);w.pitch.sync(t.pitch*180/Math.PI);
-  w.load.disabled=t.chamber!=="empty"||t.ammo<=0||!ready;
+  w.load.disabled=t.chamber==="loaded"||t.reloadRequested||t.ammo<=0||!ready;
   w.fire.disabled=!shotReady;w.eject.disabled=t.chamber==="empty"||!ready;
-  w.load.title="残弾 "+t.ammo;w.fire.title=t.cooldown>0?"復座中":shotReady?"発射可能":"装填・電源を確認";
+  w.load.textContent=t.reloadRequested?"装填中":t.chamber==="spent"?"次弾装填":"装填";
+  w.load.title=t.reloadRequested?"復座後に装填します":"残弾 "+t.ammo;w.fire.title=t.cooldown>0?"復座中":shotReady?"発射可能":"装填・電源を確認";
   w.maintenance.title=MODULES[id]+"　"+part.integrity+"% ／ "+(part.installed?"搭載":"取り外し");
-  w.mode.textContent=t.mode==="manual"?"自動へ":"手動へ";w.cycle.textContent="自動装填 "+(t.autoCycle?"ON":"OFF");
+  w.mode.textContent=t.mode==="manual"?"自動へ":"手動へ";w.cycle.textContent="自動装填 "+(t.autoCycle?"ON":"OFF");w.tracking.textContent="弾道追跡 "+(c.turretFlights?.track?"ON":"OFF");
   if(!w.scope.hidden)paintOpticalScope(w.scope.getContext?.("2d"),w.scope.width,w.scope.height,c.opticalContacts?.(id,v)||[],c.sensorReady?.("optical",v));
  }
  function update(force=false){

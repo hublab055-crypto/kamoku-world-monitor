@@ -1,32 +1,33 @@
+import {turretMuzzle,aimedContact,groundFlightEnd} from "./turret-flight.mjs?v=20261222-next-round";
 import {shipStatusText} from "./ship-first-officer.mjs";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 import {ExcavationLedger,excavationCounts,reachableNode,cargoMass} from "./excavator-work.mjs";
-import {installDeckOperationsUI} from "./ship-deck-operations-ui.mjs?v=20261222-turret-direct";
-import {INNER_HATCH_Z,stationNear,roofEquipmentNear,roofAirlockNear} from "./ship-deck-operations.mjs?v=20261222-turret-direct";
+import {installDeckOperationsUI} from "./ship-deck-operations-ui.mjs?v=20261222-next-round";
+import {INNER_HATCH_Z,stationNear,roofEquipmentNear,roofAirlockNear} from "./ship-deck-operations.mjs?v=20261222-next-round";
 import {CrewMining,advanceGroundCrew,crewGroundFireReady,atDutyStation} from "./crew-duty.mjs?v=20261222-officer";
-import {stepSurfaceDrive as crewSurfaceStep,shipFrame as crewShipFrame,surfaceHullBlocked as crewHullBlocked,surfaceHeight as crewSurfaceHeight,surfacePoseSnapshot as crewSurfaceSnapshot} from "./buggy-surface-drive.mjs?v=20261222-turret-direct";
-import {SpaceCombat} from "./space-combat.mjs?v=20261222-turret-direct";
-import {aimTurret} from "./ship-turrets.mjs?v=20261222-turret-direct";
+import {stepSurfaceDrive as crewSurfaceStep,shipFrame as crewShipFrame,surfaceHullBlocked as crewHullBlocked,surfaceHeight as crewSurfaceHeight,surfacePoseSnapshot as crewSurfaceSnapshot} from "./buggy-surface-drive.mjs?v=20261222-next-round";
+import {SpaceCombat} from "./space-combat.mjs?v=20261222-next-round";
+import {aimTurret} from "./ship-turrets.mjs?v=20261222-next-round";
 import {CAPTURE_RADIUS,TAX_RADIUS} from "./conquest-system.mjs?v=20261219-conquest";
 import {installConquestUI} from "./conquest-ui.mjs?v=20261219-conquest";
 import {CarrierGuild} from "./carrier-guild.mjs?v=20261222-officer";
 import {enterCarrierDeck,leaveCarrierDeck,portNearby,issueVisitPass} from "./carrier-port.mjs?v=20261219-carrier-port";
 import {installCarrierPortUI} from "./carrier-port-ui.mjs?v=20261219-conquest";
-import {pedestrianRampEntry,pedestrianRampExit,walkingShipYaw} from "./pedestrian-ship-ramp.mjs?v=20261222-turret-direct";
+import {pedestrianRampEntry,pedestrianRampExit,walkingShipYaw} from "./pedestrian-ship-ramp.mjs?v=20261222-next-round";
 import {blockedByStoneWall} from "./construction-system.mjs";
-import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261222-turret-direct";
-import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261222-turret-direct";
-import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261222-turret-direct";
-import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261222-turret-direct";
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261222-excavator-teach";
+import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261222-next-round";
+import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261222-next-round";
+import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261222-next-round";
+import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261222-next-round";
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261222-next-round";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261122-v05-natural";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
 import {installHenshinUI} from "./henshin-ui.mjs?v=20261121-native";
 import {AVATAR_V10_STORAGE,normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261220-security";
 import {AVATAR_DAILY_ACTIONS} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
-import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=20261222-turret-direct";
-import {shipContactDistance} from "./space-combat.mjs?v=20261222-turret-direct";
+import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=20261222-next-round";
+import {shipContactDistance} from "./space-combat.mjs?v=20261222-next-round";
 import {installShipPilotPanel} from "./ship-pilot-panel.mjs?v=20261201-mobile-hud";
 import {installMobileStarshipHUD} from "./mobile-starship-hud.mjs?v=20261219-carrier-port";
 import {installMobilePlayUI} from "./mobile-play-ui.mjs?v=20261205-fasteners";
@@ -36,22 +37,22 @@ import {SolarSystem,BODIES,STAR_SYSTEMS,bodyById,createCelestialPlanet,applyCele
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
-import {ShipJourney} from "./ship-journey.mjs?v=20261222-turret-direct";
-import {SHIP_CREW} from "./ship-interior.mjs?v=20261222-turret-direct";
-import {SurfaceStarship} from "./surface-starship.mjs?v=20261222-turret-direct";
+import {ShipJourney} from "./ship-journey.mjs?v=20261222-next-round";
+import {SHIP_CREW} from "./ship-interior.mjs?v=20261222-next-round";
+import {SurfaceStarship} from "./surface-starship.mjs?v=20261222-next-round";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261222-walk-clearance";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
-import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261222-turret-direct";
-import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261222-turret-direct";
-import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261222-turret-direct";
-import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20261222-turret-direct";
+import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261222-next-round";
+import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261222-next-round";
+import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261222-next-round";
+import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20261222-next-round";
 import {installCelestialSkyViewport} from "./celestial-sky-viewport.mjs?v=20261112-warp";
 import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261222-turret-direct";
+import {ExplorerRenderer} from "./render.mjs?v=20261222-next-round";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -67,7 +68,7 @@ import {FactionStrategy} from "./faction-strategy.mjs?v=0.9g-strategy";
 import {installStrategyUI} from "./faction-strategy-ui.mjs?v=0.9g-strategy";
 import {installTerritoryUI} from "./territory-ui.mjs?v=0.9o-public-bonds";
 import {installOwnerEditor} from "./owner-editor-ui.mjs?v=0.9c-asset-v2";
-import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261222-turret-direct";
+import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261222-next-round";
 import {installDesignStudio} from "./design-studio-ui.mjs?v=20261127-carry";
 import {installAssetStudio} from "./asset-studio-ui.mjs?v=0.9c-asset-v2";
 import {BattleTest} from "./battle-test.mjs?v=20261219-conquest";
@@ -122,7 +123,7 @@ import {WHARVES} from "./harbor-geometry.mjs?v=0.8y-harbor";
 import {LawSystem,GUARD_POSTS} from "./law-system.mjs?v=0.9l-release-wanted";
 import {installLawUI} from "./law-ui.mjs?v=0.9h-dialogue";
 import {installXRUI} from "./xr-ui.mjs?v=20261219-carrier-port";
-import {applyShipVRWalk} from "./ship-vr-walk.mjs?v=20261222-turret-direct";
+import {applyShipVRWalk} from "./ship-vr-walk.mjs?v=20261222-next-round";
 import {FW_WEIGHTS} from "./frontier-bridge.mjs";
 import {vrLoadSpeedFactor,vrCanCarry} from "./xr-backpack.mjs?v=0.9t-bag";
 import {installMediaUI} from "./media-ui.mjs?v=0.9n-media-culture";
@@ -361,13 +362,29 @@ function conquestShipTargets(){
  const ship=surfaceShip.offsetFromCoords(controller.origin,controller.x,controller.z,planet.radiusM);if(!ship)return [];
  return battle.enemies.filter(e=>e.hp>0&&e.conquestAssault===a.id&&a.units.some(u=>u.id===e.conquestUnit&&u.hp>0)).map(e=>{
   const pos=shipWorldToLocal(ship.x,ship.z,surfaceShip.yaw,e.x,e.z);
-  return {enemy:e,hp:e.hp,local:[pos.x,1.4,pos.z]};
+  const h=shipGroundHeight(terrain,surfaceShip,pos.x,pos.z);
+  return {id:e.id,enemy:e,hp:e.hp,local:[pos.x,(Number.isFinite(h)?h+2:0)+1.4,pos.z]};
  });
 }
 function shipDefenseShot(target,damage){
  const a=carrierGuild.conquest.active;if(!a||!target?.enemy||target.enemy.conquestAssault!==a.id)return false;
  battle.damage(target.enemy,damage);carrierGuild.conquest.updateUnit(target.enemy.conquestUnit,target.enemy.hp,carrierGuild.data.membership);
  conquestDirty=true;return true;
+}
+function launchGroundDeckShot(combat,mount,manual=false,chosen=null,damage=25){
+ const t=combat.deckOps.turrets[mount.id],side=mount.weapon==="missile"?0:combat.turretFlights.sequence%2===0?-.39:.39;
+ const {origin,direction}=turretMuzzle(mount,t.yaw,t.pitch,side);
+ const target=chosen||aimedContact(origin,direction,conquestShipTargets(),180);
+ const destination=target?target.local:origin.map((n,k)=>n+direction[k]*180);
+ const flight=groundFlightEnd(origin,destination,(x,z)=>{const h=shipGroundHeight(terrain,surfaceShip,x,z);return Number.isFinite(h)?h+2:null;});
+ return combat.turretFlights.launch({scene:"ground",origin,end:flight.end,weapon:mount.weapon,targetId:flight.ground?null:target?.id,damage,ground:flight.ground,manual,mountId:mount.id});
+}
+function advanceGroundDeckShots(combat,dt){
+ combat?.turretFlights.advance("ground",dt,shot=>{
+  const target=conquestShipTargets().find(t=>t.id===shot.targetId);
+  if(!target||Math.hypot(...shot.end.map((n,k)=>n-target.local[k]))>5)return false;
+  return shipDefenseShot(target,shot.damage);
+ });
 }
 function landedDefense(dt,combat){
  const targets=conquestShipTargets(),ops=combat?.deckOps;
@@ -376,7 +393,7 @@ function landedDefense(dt,combat){
  // console. With crew control disabled the previous automatic defense remains.
  const staffed=voyage?.active&&voyage.interior?.duties?.fire;
  const shot=combat.lockSensorsReady(voyage)&&(!staffed||crewGroundFireReady(voyage))?ops.autoShot(combat.turrets,targets,aimTurret):null;
- if(shot)shipDefenseShot(shot.target,shot.damage);
+ if(shot)launchGroundDeckShot(combat,shot.mount,false,shot.target,shot.damage);
  if(ops.attackCooldown<=0){ops.attackCooldown=3;combat.applyDamage(combat.player,6,"player");conquestDirty=true;}
  if(voyage){voyage.shipSystems=combat.systemSnapshot();}
  surfaceShip.shipSystems=combat.systemSnapshot();
@@ -384,14 +401,13 @@ function landedDefense(dt,combat){
 function manualDeckFire(id){
  const v=voyage,c=conquestShipCombat();if(!v||roofEquipmentNear(v.interior,c?.turrets)!==id||!c||!v.powerOn)return {ok:false,message:"上部甲板の対象艦装と電源を確認してください"};
  if(!v.isGrounded())return c.manualSpaceShot(id,v);
+ if(crewTestState||!conquestContext().ground)return {ok:false,message:"地表に着陸した船で操作してください"};
  const mount=c.turrets.find(m=>m.id===id),t=c.deckOps.turrets[id];
  if(!mount?.enabled||!t)return {ok:false,message:"砲塔が無効です"};
  const result=c.deckOps.manual(id,"fire");if(!result.ok)return result;
- const direction=[-Math.sin(t.yaw)*Math.cos(t.pitch),Math.sin(t.pitch),-Math.cos(t.yaw)*Math.cos(t.pitch)];
- const target=conquestShipTargets().map(e=>{const p=e.local.map((n,k)=>n-[mount.x,mount.y,mount.z][k]),range=Math.hypot(...p);return {e,range,dot:p.reduce((a,n,k)=>a+n*direction[k],0)/Math.max(1,range)};}).filter(q=>q.range<=180&&q.dot>.995).sort((a,b)=>a.range-b.range)[0];
- if(target)shipDefenseShot(target.e,25);
+ const shot=launchGroundDeckShot(c,mount,true);
  v.shipSystems=c.systemSnapshot();if(surfaceShip)surfaceShip.shipSystems=v.shipSystems;
- return {ok:true,message:target?"発射：奪還部隊に命中":"発射：照準外"};
+ return {ok:true,message:shot?.targetId!=null?"発射：着弾を追跡中":"発射：弾道を追跡中"};
 }
 function officerContext(v=voyage){
  const body=v?.active&&["orbit","entry","atmosphere","vtol","touchdown","landed"].includes(v.status)?v.flightBodyId:solarSystem?.currentId;
@@ -431,7 +447,10 @@ function conquestDefense(delta,worldActive,dt=0,mechanismDt=dt){
  if(!voyage?.active&&(a||parkedCombat||surfaceShip?.shipSystems?.deckOps)){
   const combat=conquestShipCombat();if(combat){combat.deckOps.tick(worldActive?dt:0,mechanismDt);if(surfaceShip)surfaceShip.shipSystems=combat.systemSnapshot();}
  }
- if(worldActive&&a){const combat=conquestShipCombat();landedDefense(dt,combat);}
+ if(surfaceShip?.present(solarSystem.currentId)&&(!voyage?.active||voyage.isGrounded?.())&&(voyage?.active||parkedCombat||a||surfaceShip?.shipSystems?.deckOps)){
+  const combat=conquestShipCombat();advanceGroundDeckShots(combat,mechanismDt);
+  if(worldActive&&a&&ctx.ground)landedDefense(dt,combat);
+ }
  renderer.conquestPoint=ctx.ground&&p?.distance<750?{...p,radius:CAPTURE_RADIUS,hostile:!!member&&p.owner!==member.id,active:!!a}:null;
  if(event?.kind==="captured"){renderer.conquestPoint={...renderer.conquestPoint,hostile:false,active:false};const r=saveCelestialVoyage();if(r.ok)conquestDirty=false;}
  conquestUI?.update();
@@ -1093,7 +1112,7 @@ function doFrame(t,source="window",xrFrameInput=null){
     const advance=gameDaysForRealSeconds(shipWorldDt,$("days-per-second").value);
     const eligible=carrierGuild.data.membership&&conquestContext().nearest?.distance<=CAPTURE_RADIUS;
     if(eligible){planet.advance(advance);solarSystem.sync(planet.timeDays);}
-    conquestDefense(eligible?advance:0,shipWorldDt>0,shipWorldDt);
+    conquestDefense(eligible?advance:0,shipWorldDt>0,shipWorldDt,dt);
    }
    if(source==="window"){
     renderer.frame(controller,dt);
@@ -2144,7 +2163,9 @@ function shipEgress(){
    groundCrewFollow=squad.ensureShipGroundCrew().ok;
   }
   carrierGuild.land(solarSystem.currentId);
-  surfaceShip.shipSystems=shipCombatUI?.getCombat(voyage)?.systemSnapshot()||voyage.shipSystems;
+  const live=shipCombatUI?.getCombat(voyage);
+  surfaceShip.shipSystems=live?.systemSnapshot()||voyage.shipSystems;
+  if(live){parkedCombat=live;parkedCombatShip=surfaceShip;renderer.parkedShipCombat=live;renderer.parkedShipCombatShip=surfaceShip;}
   renderer.patchKey=null;lastTime=0;
   voyage=null;renderer.shipVoyage=null;running=true;simWorld.clock.paused=false;
   voyageUI?.close();surfaceShipUI?.update(true);updateHUD();
