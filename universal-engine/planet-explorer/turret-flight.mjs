@@ -14,13 +14,15 @@ export function aimedContact(origin,direction,contacts,range){
 }
 export function groundFlightEnd(origin,end,height){
  if(!height)return {end,ground:false};
- const span=distance(origin,end),steps=Math.max(1,Math.ceil(span/3));
+ const span=distance(origin,end),steps=Math.max(1,Math.min(30,Math.ceil(span/3)));
+ // A missing/temporarily unavailable terrain sample must never swallow a shot.
+ const sample=(x,z)=>{try{return height(x,z);}catch(_){return null;}};
  let last=origin;
  for(let k=1;k<=steps;k++){
-  const p=lerp(origin,end,k/steps),h=height(p[0],p[2]);
+  const p=lerp(origin,end,k/steps),h=sample(p[0],p[2]);
   if(Number.isFinite(h)&&p[1]<=h){
    let a=last,b=p;
-   for(let n=0;n<8;n++){const mid=lerp(a,b,.5),y=height(mid[0],mid[2]);if(Number.isFinite(y)&&mid[1]<=y)b=mid;else a=mid;}
+   for(let n=0;n<8;n++){const mid=lerp(a,b,.5),y=sample(mid[0],mid[2]);if(Number.isFinite(y)&&mid[1]<=y)b=mid;else a=mid;}
    return {end:b,ground:true};
   }
   last=p;
@@ -28,12 +30,33 @@ export function groundFlightEnd(origin,end,height){
  return {end,ground:false};
 }
 export function flightPoint(shot,f=1-shot.remaining/shot.duration){return lerp(shot.origin,shot.end,clamp(f,0,1));}
+export function validFlight({origin,end}){
+ return [origin,end].every(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite));
+}
+// Render the initial muzzle burst from the same live flight as the shell.
+// The flight age advances only on visual frames, so frame stalls cannot consume
+// the entire flash before it has been displayed.
+export function deckFlightVisuals(shot){
+ const age=shot.age??Math.max(0,shot.duration-shot.remaining),progress=1-shot.remaining/shot.duration,r=shot.weapon==="missile"?.85:.48;
+ const dots=[];
+ if(age<.22){
+  const a=Math.max(.15,1-age/.22);
+  dots.push({position:shot.origin,radius:.65+.65*a,color:[1,.55,.12],alpha:a,kind:"muzzle"});
+  dots.push({position:shot.origin,radius:.3+.3*a,color:[1,.98,.72],alpha:1,kind:"muzzle-core"});
+ }
+ for(let k=12;k>=1;k--){
+  const f=progress-k*.14/12/shot.duration;if(f<0)continue;
+  dots.push({position:flightPoint(shot,f),radius:r*(1.25-k*.06),color:[1,.64,.16],alpha:1-k*.064,kind:"trail"});
+ }
+ dots.push({position:flightPoint(shot),radius:r,color:[1,.96,.62],alpha:1,kind:"shell"});
+ return dots;
+}
 export class TurretFlights{
- constructor(){this.shots=[];this.impacts=[];this.sequence=0;this.lastManual=null;this.track=false;}
+ constructor(){this.shots=[];this.impacts=[];this.sequence=0;this.lastManual=null;this.track=true;}
  launch({scene,origin,end,weapon="pulse",targetId=null,damage=25,ground=false,manual=false,mountId=null}){
-  if(![origin,end].every(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite)))return null;
+  if(!validFlight({origin,end}))return null;
   const duration=clamp(distance(origin,end)/(scene==="ground"?150:600),.28,2.5);
-  const shot={id:++this.sequence,scene,origin:[...origin],end:[...end],duration,remaining:duration,weapon,targetId,damage,ground,manual,mountId};
+  const shot={id:++this.sequence,scene,origin:[...origin],end:[...end],duration,remaining:duration,age:0,weapon,targetId,damage,ground,manual,mountId};
   this.shots.push(shot);if(manual)this.lastManual=shot.id;return shot;
  }
  advance(scene,dt,resolve,before){
@@ -44,6 +67,7 @@ export class TurretFlights{
   for(const shot of this.shots){
    if(shot.scene!==scene){keep.push(shot);continue;}
    before?.(shot);
+   shot.age+=step;
    shot.remaining=Math.max(0,shot.remaining-step);
    if(shot.remaining>1e-8){keep.push(shot);continue;}
    const hit=shot.targetId!=null&&Boolean(resolve?.(shot));
@@ -56,8 +80,8 @@ export class TurretFlights{
  tracked(scene){
   if(!this.track||this.lastManual===null)return null;
   const shot=this.shots.find(s=>s.id===this.lastManual&&s.scene===scene);
-  if(shot)return {position:flightPoint(shot),end:shot.end,origin:shot.origin,impact:false};
+  if(shot)return {position:flightPoint(shot),end:shot.end,origin:shot.origin,mountId:shot.mountId,impact:false};
   const effect=this.impacts.find(e=>e.id===this.lastManual&&e.scene===scene);
-  return effect?{position:effect.position,end:effect.position,impact:true}:null;
+  return effect?{position:effect.position,end:effect.position,mountId:effect.mountId,impact:true}:null;
  }
 }

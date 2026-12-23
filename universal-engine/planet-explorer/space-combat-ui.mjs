@@ -4,11 +4,11 @@ import {pickShipContact} from "./ship-view-gestures.mjs?v=20261109-cabin-tap";
 import {installShipService} from "./ship-service-ui.mjs?v=20261222-spherical-radar";
 import {installTurretEditor} from "./ship-turret-editor.mjs?v=20261222-next-round";
 import {normalizeTurrets} from "./ship-turrets.mjs?v=20261222-next-round";
-import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261222-next-round";
+import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261223-turret-fire";
 import {xrCockpitControlHit} from "./ship-control-hit.mjs?v=20261222-next-round";
-import {xrHologramControlHit} from "./ship-hologram-vr.mjs?v=20261222-next-round";
+import {xrHologramControlHit} from "./ship-hologram-vr.mjs?v=20261223-turret-fire";
 import {installCockpitDashboard} from "./ship-cockpit-dashboard-ui.mjs?v=20261222-next-round";
-import {installSpaceIndustryUI} from "./space-resource-industry-ui.mjs?v=20261222-next-round";
+import {installSpaceIndustryUI} from "./space-resource-industry-ui.mjs?v=20261223-turret-fire";
 
 /** Screen-space markers share the real WebGL ship projection. XR uses the
  * same projected contacts for gaze dwell, but no DOM markers in the headset.
@@ -42,6 +42,8 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
  #ship-combat-markers .combat-bars b{height:3px;background:#fa6666}
  #ship-combat-markers .combat-contact.shield .combat-ring{background:#64caff70;box-shadow:0 0 18px 10px #69bfff80}
  #ship-combat-markers .combat-shot{position:absolute;width:8px;height:8px;border-radius:50%;background:#ffde80;box-shadow:0 0 18px 5px #ff6c2e;pointer-events:none}
+ #ship-combat-markers .deck-projectile{transform:translate(-50%,-50%);width:7px;height:7px;background:#fff9d6;box-shadow:0 0 9px 3px #ff9d39}
+ #ship-combat-markers .deck-muzzle{transform:translate(-50%,-50%);width:16px;height:16px;background:#fff6bd;box-shadow:0 0 24px 9px #ff9a2b}
  #ship-combat-markers .combat-shot.missile{width:14px;height:5px;border-radius:2px;background:#fff;box-shadow:0 0 20px 6px #ff9b34}
  #ship-combat-markers .combat-shot.enemy{background:#ff4444}
  #ship-combat-markers .combat-impact{position:absolute;width:35px;height:35px;border-radius:50%;background:radial-gradient(circle,#fff 0%,#ffda4b 25%,#ff6522 50%,transparent 75%);transform:translate(-50%,-50%);pointer-events:none}
@@ -467,6 +469,14 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
   // Missile trails, impact fire and destruction shards are real WebGL meshes
   // projected by the renderer in cockpit, chase and stereoscopic Quest views.
   for(const n of shotNodes)n.remove();shotNodes.length=0;
+  // Keep distant deck projectiles visible on a small screen using the exact
+  // WebGL projection; the roof view alone supplies these markers.
+  for(const p of viewer?.shipDeckShotMarkers||[]){
+   if(!p.onScreen)continue;
+   const n=document.createElement("span");n.className=p.kind==="impact"?"combat-impact":p.kind==="muzzle"?"combat-shot deck-muzzle":"combat-shot deck-projectile";
+   n.style.left=(rect.left+rect.width*p.u)+"px";n.style.top=(rect.top+rect.height*p.v)+"px";n.style.opacity=String(p.alpha);
+   n.setAttribute("aria-hidden","true");markers.append(n);shotNodes.push(n);
+  }
   const recent=model.radioEvents.filter(event=>event.id>lastRadioId);
   for(const message of recent)notify(message.message);
   if(recent.length)lastRadioId=recent.at(-1).id;

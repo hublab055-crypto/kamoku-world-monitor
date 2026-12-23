@@ -1,4 +1,4 @@
-import {flightPoint} from "./turret-flight.mjs?v=20261222-next-round";
+import {deckFlightVisuals} from "./turret-flight.mjs?v=20261223-turret-fire";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 import {radarGridGeometry,RADAR_RADIUS,normalizeRadarRange,SENSOR_COLORS} from "./ship-radar.mjs?v=20261222-spherical-radar";
 import {RADAR_MOUNT,OPTICAL_MOUNT,ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,BARRIER_MOUNT,INNER_HATCH_Z,turretShotVisual,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261222-next-round";
@@ -26,7 +26,7 @@ import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
 import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261222-next-round";
 import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261221-crew-duty";
 import {normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261220-security";
-import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261222-next-round";
+import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261223-turret-fire";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs";
 import {geoNormal,geoOffset,geoLocal,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
 import {buildRiverWaterPatch} from "./landscape-relief.mjs";
@@ -83,14 +83,14 @@ import {carrierGeometry,carrierGateGeometry,carrierOfficerGeometry} from "./carr
 import {CARRIER_ID,CARRIER_GATE,dockingPosition,dockingPoint} from "./carrier-docking.mjs?v=20261219-carrier-port";
 import {spacecraftGroundGeometry,spacecraftCockpitCrewWindowGeometry} from "./spacecraft-ground-geometry.mjs?v=20261222-next-round";
 import {COCKPIT_SWITCHES,COCKPIT_LEVER} from "./ship-control-hit.mjs?v=20261222-next-round";
-import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT_X,XR_HOLO_READOUT_Y,xrHologramReadouts} from "./ship-hologram-vr.mjs?v=20261222-next-round";
+import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT_X,XR_HOLO_READOUT_Y,xrHologramReadouts} from "./ship-hologram-vr.mjs?v=20261223-turret-fire";
 import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20261222-next-round";
 import {windshieldTelemetry,windshieldBodyId,compassLabel,pitchLadderOffset} from "./ship-windshield-hud.mjs?v=20261116-pitch-ladder";
 import {starshipDescentHeight} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
-import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261222-next-round";
+import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261223-turret-fire";
 import {shipCameraPose} from "./ship-view-controls.mjs?v=20261222-next-round";
-import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261222-next-round";
-import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261222-next-round";
+import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261223-turret-fire";
+import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261223-turret-fire";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {CAPTURE_DURATION_SECONDS,capturePose,captureStars,captureStarGeometry} from "./custody-effects.mjs?v=0.9i-capture";
 import {GUARD_POSTS} from "./law-system.mjs?v=0.9e-guard";
@@ -1666,23 +1666,22 @@ export class ExplorerRenderer{
    }
   }
  }
- drawDeckFlights(vp,combat,scene,transform=p=>p){
+ drawDeckFlights(vp,combat,scene,transform=p=>p,project=false){
   const flights=combat?.turretFlights;if(!flights)return;
-  const dot=(p,r,color,alpha=1)=>this.drawMesh(this.shipPlanetSphere,multiply4(vp,multiply4(translate(...transform(p)),scale3(r,r,r))),[1,1,1],alpha,1,color);
+  const dot=(p,r,color,alpha=1,kind)=>{
+   const local=transform(p),screen=projectScreen(vp,local);
+   const radius=Math.max(r,screen?.depth?screen.depth*.002:0);
+   this.drawMesh(this.shipPlanetSphere,multiply4(vp,multiply4(translate(...local),scale3(radius,radius,radius))),[1,1,1],alpha,1,color);
+   if(project&&screen?.onScreen&&["shell","muzzle","impact"].includes(kind))this.shipDeckShotMarkers.push({...screen,kind,alpha});
+  };
   for(const shot of flights.shots.filter(s=>s.scene===scene)){
-   const progress=1-shot.remaining/shot.duration,r=shot.weapon==="missile"?.75:.38;
-   // A moving head and a tapered trail, visible from both roof and exterior.
-   for(let k=9;k>=1;k--){
-    const f=progress-k*.11/9/shot.duration;if(f<0)continue;
-    dot(flightPoint(shot,f),r*(1.1-k*.075),[1,.68,.22],.95-k*.085);
-   }
-   dot(flightPoint(shot),r,[1,.93,.60]);
+   for(const d of deckFlightVisuals(shot))dot(d.position,d.radius,d.color,d.alpha,d.kind);
   }
   for(const e of flights.impacts.filter(e=>e.scene===scene)){
    const alpha=e.remaining/e.duration,age=1-alpha;
-   if(e.kind==="range"){dot(e.position,.48+age*.25,[1,.85,.42],alpha*.65);continue;}
+   if(e.kind==="range"){dot(e.position,.48+age*.25,[1,.85,.42],alpha*.65,"impact");continue;}
    dot(e.position,.65+age*2.7,[1,.52,.16],alpha*.72);
-   dot(e.position,.35+age*.95,[1,.93,.61],alpha);
+   dot(e.position,.35+age*.95,[1,.93,.61],alpha,"impact");
    for(let k=0;k<7;k++){const a=k*2.4;const q=e.position.map((n,i)=>n+(i===0?Math.cos(a):i===2?Math.sin(a):.3+Math.abs(Math.cos(a)))*age*2.2);dot(q,.22+age*.4,[.72,.65,.52],alpha*.48);}
   }
  }
@@ -2490,7 +2489,7 @@ export class ExplorerRenderer{
   }
   renderUnifiedShip(asp,dt=1/60){
    const gl=this.gl,v=this.shipVoyage;
-   this.shipCrewHitPoints=[];
+   this.shipCrewHitPoints=[];this.shipDeckShotMarkers=[];
    if(!v?.interior)return "ground";
    if(v.carrierDocking?.visitor)return this.renderCarrierDeck(asp);
    const phase=groundScenePhase(v),person=v.interior,sky=phase.sky;
@@ -2556,7 +2555,7 @@ export class ExplorerRenderer{
    // the user's physical VR head pose are never overridden.
    const followScene=v.isGrounded?.()?"ground":"space",nearTurret=roofEquipmentNear(person,this.shipCombat?.turrets);
    const follow=!xr&&!chase&&!remote&&nearTurret&&this.shipCombat?.deckOps?.turrets?.[nearTurret]&&this.shipCombat.turretFlights?.tracked(followScene);
-   if(follow){
+   if(follow&&follow.mountId===nearTurret){
     const local=followScene==="ground"?follow.position:encounterPointToShip(follow.position.map((n,k)=>n-shipEncounterPosition(v)[k]),v);
     const point=[local[0],local[1]-2,local[2]];
     if(Math.hypot(...point.map((n,k)=>n-camera.eye[k]))>.25){
@@ -2698,7 +2697,7 @@ export class ExplorerRenderer{
    }
    if(this.shipCombat){
     const encounterVisible=combatEligible(v)||this.shipCombat.manualEligible(v)||(!v.isGrounded?.()&&!v.inWarp&&!v.carrierDocking&&person.deck==="roof");
-    this.drawDeckFlights(mountVP,this.shipCombat,v.isGrounded?.()?"ground":"space",v.isGrounded?.()?p=>p:p=>encounterPointToShip(p.map((n,k)=>n-shipEncounterPosition(v)[k]),v));
+    this.drawDeckFlights(mountVP,this.shipCombat,v.isGrounded?.()?"ground":"space",v.isGrounded?.()?p=>p:p=>encounterPointToShip(p.map((n,k)=>n-shipEncounterPosition(v)[k]),v),!xr&&person.deck==="roof");
     for(const contact of encounterVisible?this.shipCombat.allContacts:[]){
      const pos=shipContactPosition(contact,v);
      const category=contact.faction||"hostile";
