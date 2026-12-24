@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {ShipJourney} from "./ship-journey.mjs?v=20261223-defense-watch";
-import {SurfaceStarship} from "./surface-starship.mjs?v=20261223-defense-watch";
+import {SurfaceStarship} from "./surface-starship.mjs?v=20261224-deck-sight";
 import {ShipInterior} from "./ship-interior.mjs?v=20261223-defense-watch";
 
 function advanceUntil(v,status,max=5000){

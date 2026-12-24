@@ -1,3 +1,5 @@
+import {segmentContact} from "./deck-targeting.mjs?v=20261224-deck-sight";
+import {flightPoint,groundFlightEnd} from "./turret-flight.mjs?v=20261224-deck-sight";
 import {playerPortableZone,playerPortableTargets} from "./player-portable.mjs?v=20261224-wave";
 import {installPlayerPortableUI} from "./player-portable-ui.mjs?v=20261224-wave";
 import {PORTABLE_GEAR,encounterAltitude} from "./surface-security.mjs?v=20261224-wave";
@@ -8,11 +10,11 @@ import {planWorldScenery} from "./world-scenery.mjs?v=0.8x-rail-safety";
 import {shipStatusText} from "./ship-first-officer.mjs?v=20261223-defense-watch";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 import {ExcavationLedger,excavationCounts,reachableNode,cargoMass} from "./excavator-work.mjs";
-import {installDeckOperationsUI} from "./ship-deck-operations-ui.mjs?v=20261223-defense-watch";
+import {installDeckOperationsUI} from "./ship-deck-operations-ui.mjs?v=20261224-deck-sight";
 import {INNER_HATCH_Z,stationNear,roofAirlockNear} from "./ship-deck-operations.mjs?v=20261223-defense-watch";
 import {CrewMining,advanceGroundCrew,crewGroundFireReady,atDutyStation} from "./crew-duty.mjs?v=20261223-defense-watch";
 import {stepSurfaceDrive as crewSurfaceStep,shipFrame as crewShipFrame,surfaceHullBlocked as crewHullBlocked,surfaceHeight as crewSurfaceHeight,surfacePoseSnapshot as crewSurfaceSnapshot} from "./buggy-surface-drive.mjs?v=20261223-defense-watch";
-import {SpaceCombat} from "./space-combat.mjs?v=20261223-defense-watch";
+import {SpaceCombat} from "./space-combat.mjs?v=20261224-deck-sight";
 import {aimTurret} from "./ship-turrets.mjs?v=20261223-defense-watch";
 import {CAPTURE_RADIUS,TAX_RADIUS} from "./conquest-system.mjs?v=20261219-conquest";
 import {installConquestUI} from "./conquest-ui.mjs?v=20261219-conquest";
@@ -32,8 +34,8 @@ import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
 import {installHenshinUI} from "./henshin-ui.mjs?v=20261121-native";
 import {AVATAR_V10_STORAGE,normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261223-defense-watch";
 import {AVATAR_DAILY_ACTIONS} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
-import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=20261223-defense-watch";
-import {shipContactDistance} from "./space-combat.mjs?v=20261223-defense-watch";
+import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=20261224-deck-sight";
+import {shipContactDistance} from "./space-combat.mjs?v=20261224-deck-sight";
 import {installShipPilotPanel} from "./ship-pilot-panel.mjs?v=20261201-mobile-hud";
 import {installMobileStarshipHUD} from "./mobile-starship-hud.mjs?v=20261219-carrier-port";
 import {installMobilePlayUI} from "./mobile-play-ui.mjs?v=20261205-fasteners";
@@ -45,20 +47,20 @@ import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
 import {ShipJourney} from "./ship-journey.mjs?v=20261223-defense-watch";
 import {SHIP_CREW} from "./ship-interior.mjs?v=20261223-defense-watch";
-import {SurfaceStarship} from "./surface-starship.mjs?v=20261224-wave";
+import {SurfaceStarship} from "./surface-starship.mjs?v=20261224-deck-sight";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261222-walk-clearance";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
 import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261223-defense-watch";
-import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261223-defense-watch";
-import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261223-defense-watch";
+import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261224-deck-sight";
+import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261224-deck-sight";
 import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20261223-defense-watch";
 import {installCelestialSkyViewport} from "./celestial-sky-viewport.mjs?v=20261112-warp";
 import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261224-wave";
+import {ExplorerRenderer} from "./render.mjs?v=20261224-deck-sight";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -368,7 +370,9 @@ function conquestShipTargets(){
  if(!surfaceShip?.present(solarSystem.currentId))return [];
  const patrol=surfaceShip.surfaceEncounter.living.filter(u=>u.faction==="hostile").map(u=>{
   const h=shipGroundHeight(terrain,surfaceShip,u.x,u.z);
-  return {id:u.id,patrol:u,hp:u.hp,faction:u.faction,local:[u.x,(Number.isFinite(h)?h+2:0)+encounterAltitude(u.kind)+1,u.z]};
+  const collision={infantry:[.45,.93,.45],light:[1.25,1.1,1.85],armor:[1.7,1.2,2.55],drone:[.68,.35,.65],aircraft:[1.65,.50,1.5],ship:[2.75,.75,2.55]}[u.kind]||[.8,1,.8];
+  const flying=encounterAltitude(u.kind)>0;
+  return {id:u.id,patrol:u,hp:u.hp,faction:u.faction,radii:collision,local:[u.x,(Number.isFinite(h)?h+2:0)+encounterAltitude(u.kind)+(flying?0:collision[1]),u.z]};
  });
  const a=carrierGuild.conquest.active;
  if(!a||a.body!==solarSystem.currentId)return patrol;
@@ -510,11 +514,26 @@ function launchGroundDeckShot(combat,mount,manual=false,chosen=null,damage=25){
  return combat.launchGroundShot(mount,{contacts:conquestShipTargets(),height:deckGroundHeight(deckGroundSite()),chosen,manual,damage});
 }
 function advanceGroundDeckShots(combat,dt,allowDamage=true){
- combat?.turretFlights.advance("ground",dt,allowDamage?shot=>{
-  const target=conquestShipTargets().find(t=>t.id===shot.targetId);
-  if(!target||Math.hypot(...shot.end.map((n,k)=>n-target.local[k]))>5)return false;
-  return shipDefenseShot(target,shot.damage);
- }:null);
+ if(!combat)return;
+ const flights=combat.turretFlights,height=deckGroundHeight(deckGroundSite()),previous=new Set(flights.impacts.map(e=>e.id));
+ const candidates=()=>allowDamage?conquestShipTargets():[];
+ flights.advance("ground",dt,shot=>{
+  const target=candidates().find(t=>t.id===shot.targetId);return target?shipDefenseShot(target,shot.damage):false;
+ },shot=>{
+  if(shot.weapon!=="missile"||!shot.guided||!shot.targetId)return;
+  const target=candidates().find(t=>t.id===shot.targetId);
+  if(!target){shot.guided=false;return;}
+  // Continue from the current visual position, not the old launch point.
+  const from=flightPoint(shot);shot.origin=from;shot.duration=Math.max(.001,shot.remaining);shot.end=[...target.local];shot.ground=false;
+ },(shot,a,b)=>{
+  const contact=segmentContact(a,b,candidates()),land=groundFlightEnd(a,b,height);
+  if(land.ground&&(!contact||Math.hypot(...land.end.map((n,k)=>n-a[k]))<=Math.hypot(...contact.point.map((n,k)=>n-a[k]))))return {point:land.end,ground:true};
+  return contact?{point:contact.point,targetId:contact.target.id}:null;
+ });
+ if(allowDamage&&surfaceShip?.present(solarSystem.currentId))for(const e of flights.impacts){
+  if(previous.has(e.id)||e.kind!=="ground")continue;
+  surfaceShip.addImpactScar(e.position,e.weapon);conquestDirty=true;
+ }
 }
 function landedDefense(dt,combat){
  const detected=new Set(combat?.groundRadar.contacts.filter(c=>c.faction==="hostile").map(c=>c.id)||[]);
@@ -526,8 +545,9 @@ function landedDefense(dt,combat){
  if(combat.lockSensorsReady(voyage)&&(!staffed||crewGroundFireReady(voyage))){
   const assigned=voyage?.active?voyage.interior.security.occupied(voyage,combat.turrets):null;
   if(assigned&&surfaceShip.securityArmory.portable)for(const id of SECURITY_IDS)if(surfaceShip.securityArmory.members[id].ammo>0)assigned.delete(securityMount(id));
-  const guns=voyage?.active&&voyage.interior.security.mode==="recall"?[]:ops.autoMachineGunShots(combat.turrets,targets,aimTurret,assigned);
-  for(const shot of [ops.autoShot(combat.turrets,targets,aimTurret),...guns]){
+  const aimGround=(m,p,dt)=>aimTurret(m,[p[0],p[1]-.63,p[2]],dt);
+  const guns=voyage?.active&&voyage.interior.security.mode==="recall"?[]:ops.autoMachineGunShots(combat.turrets,targets,aimGround,assigned);
+  for(const shot of [ops.autoShot(combat.turrets,targets,aimGround),...guns]){
    if(shot)launchGroundDeckShot(combat,shot.mount,false,shot.target,shot.damage);
   }
  }
@@ -5248,7 +5268,7 @@ shipCombatUI=installSpaceCombatUI({getVoyage:()=>voyage,getRenderer:()=>renderer
  crewSocialOpen.addEventListener("click",()=>{crewSocialPanel.style.display=crewSocialPanel.style.display==="none"?"block":"none";refreshCrewSocial();});
  crewVoice?.installControls({panel:crewSocialPanel,flightHeader:document.querySelector("#space-flight .flight-head")});
 
- deckOperationsUI=installDeckOperationsUI({getVoyage:()=>voyage,getCombat:v=>shipCombatUI?.getCombat(v),notify:log,onAirlock:shipAirlock,onRoofAirlock:action=>voyage?.roofAirlockAction(action),onOuter:()=>{if(voyage?.canOpenHatch()&&voyage.hatchOpen)return shipToggleHatch();const r=voyage?.toggleHatch();if(r?.ok&&voyage?.canOpenHatch()&&!voyage.isCarrierDocked?.()&&surfaceShip?.present(solarSystem.currentId)){surfaceShip.hatchOpen=voyage.hatchOpen;renderer.patchKey=null;}return r;},onFire:manualDeckFire});
+ deckOperationsUI=installDeckOperationsUI({getVoyage:()=>voyage,getCombat:v=>shipCombatUI?.getCombat(v),notify:log,onAirlock:shipAirlock,onRoofAirlock:action=>voyage?.roofAirlockAction(action),onOuter:()=>{if(voyage?.canOpenHatch()&&voyage.hatchOpen)return shipToggleHatch();const r=voyage?.toggleHatch();if(r?.ok&&voyage?.canOpenHatch()&&!voyage.isCarrierDocked?.()&&surfaceShip?.present(solarSystem.currentId)){surfaceShip.hatchOpen=voyage.hatchOpen;renderer.patchKey=null;}return r;},onFire:manualDeckFire,getTargets:()=>conquestShipTargets()});
  shipInteractionUI=installShipInteractionUI({get:()=>voyage,
  getRoutes:shipRoutes,onSit:shipSit,onStand:shipStand,onHatch:shipToggleHatch,
  onExit:shipEgress,onTransfer:startShipTransfer,onChooseRoute:setShipDestination,notify:log});

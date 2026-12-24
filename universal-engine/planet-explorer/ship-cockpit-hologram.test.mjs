@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {snapHologramLever,hologramTelemetry} from "./ship-cockpit-hologram.mjs?v=20261223-defense-watch";
+import {snapHologramLever,hologramTelemetry} from "./ship-cockpit-hologram.mjs?v=20261224-deck-sight";
 
 test("main throttle and VOL snap to zero and mechanical end stops",()=>{
  assert.equal(snapHologramLever(3),0);

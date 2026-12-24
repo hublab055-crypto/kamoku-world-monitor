@@ -10,6 +10,7 @@ const headingDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 export class SurfaceStarship{
  constructor(data=null){
   this.securityArmory=new SecurityArmory(data?.securityArmory);this.surfaceEncounter=new SurfaceEncounter(data?.surfaceEncounter);
+  this.impactScars=(Array.isArray(data?.impactScars)?data.impactScars:[]).filter(q=>Array.isArray(q?.position)&&q.position.length===3&&q.position.every(finite)&&["pulse","machinegun","missile"].includes(q.weapon)).slice(-60).map(q=>({position:[...q.position],weapon:q.weapon}));
   this.shipSystems=data?.shipSystems||null;this.fuel=finite(data?.fuel)?data.fuel:100;
   this.bodyId=typeof data?.bodyId==="string"?data.bodyId:null;
   this.lat=finite(data?.lat)?Math.max(-89,Math.min(89,data.lat)):null;
@@ -27,7 +28,7 @@ export class SurfaceStarship{
  }
  place(bodyId,lat,lon,yaw=0,padElevationM=null){
   if(!bodyId||![lat,lon,yaw].every(finite)||Math.abs(lat)>89.9)throw Error("Invalid landing pose");
-  this.surfaceEncounter.reset();
+  this.surfaceEncounter.reset();this.impactScars=[];
   this.bodyId=bodyId;this.lat=lat;this.lon=lon;this.yaw=yaw;
   this.flight="parked";this.hatchOpen=false;this.landingProgress=1;
   this.recallProgress=1;this.recallFrom=null;this.recallTo=null;this.remotePilotId=null;
@@ -128,6 +129,7 @@ export class SurfaceStarship{
   const hz=northM+Math.cos(this.yaw)*(EXIT_RAMP.end-1.5);
   return {x:eastM,z:northM,hatchX:hx,hatchZ:hz,distanceM:Math.hypot(hx-x,hz-z),hullDistanceM:Math.hypot(dx,dz)};
  }
- snapshot(){return {schemaVersion:2,securityArmory:this.securityArmory.snapshot(),surfaceEncounter:this.surfaceEncounter.snapshot(),shipSystems:this.shipSystems,fuel:this.fuel,bodyId:this.bodyId,lat:this.lat,lon:this.lon,yaw:this.yaw,hatchOpen:this.hatchOpen,flight:this.flight,landingProgress:this.landingProgress,padElevationM:this.padElevationM,recallProgress:this.recallProgress,recallFrom:this.recallFrom,recallTo:this.recallTo,recallDuration:this.recallDuration,remotePilotId:this.remotePilotId};}
+ addImpactScar(position,weapon){if(!Array.isArray(position)||position.length!==3||!position.every(finite)||!["pulse","machinegun","missile"].includes(weapon))return;this.impactScars.push({position:[...position],weapon});this.impactScars=this.impactScars.slice(-60);}
+ snapshot(){return {schemaVersion:2,impactScars:this.impactScars.map(q=>({position:[...q.position],weapon:q.weapon})),securityArmory:this.securityArmory.snapshot(),surfaceEncounter:this.surfaceEncounter.snapshot(),shipSystems:this.shipSystems,fuel:this.fuel,bodyId:this.bodyId,lat:this.lat,lon:this.lon,yaw:this.yaw,hatchOpen:this.hatchOpen,flight:this.flight,landingProgress:this.landingProgress,padElevationM:this.padElevationM,recallProgress:this.recallProgress,recallFrom:this.recallFrom,recallTo:this.recallTo,recallDuration:this.recallDuration,remotePilotId:this.remotePilotId};}
  static fromSnapshot(data){return new SurfaceStarship([1,2].includes(data?.schemaVersion)?data:null);}
 }

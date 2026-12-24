@@ -4,11 +4,11 @@ import {pickShipContact} from "./ship-view-gestures.mjs?v=20261109-cabin-tap";
 import {installShipService} from "./ship-service-ui.mjs?v=20261223-defense-watch";
 import {installTurretEditor} from "./ship-turret-editor.mjs?v=20261223-defense-watch";
 import {normalizeTurrets} from "./ship-turrets.mjs?v=20261223-defense-watch";
-import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261223-defense-watch";
+import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261224-deck-sight";
 import {xrCockpitControlHit} from "./ship-control-hit.mjs?v=20261223-defense-watch";
-import {xrHologramControlHit} from "./ship-hologram-vr.mjs?v=20261223-defense-watch";
+import {xrHologramControlHit} from "./ship-hologram-vr.mjs?v=20261224-deck-sight";
 import {installCockpitDashboard} from "./ship-cockpit-dashboard-ui.mjs?v=20261223-defense-watch";
-import {installSpaceIndustryUI} from "./space-resource-industry-ui.mjs?v=20261223-defense-watch";
+import {installSpaceIndustryUI} from "./space-resource-industry-ui.mjs?v=20261224-deck-sight";
 
 /** Screen-space markers share the real WebGL ship projection. XR uses the
  * same projected contacts for gaze dwell, but no DOM markers in the headset.

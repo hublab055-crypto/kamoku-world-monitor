@@ -45,7 +45,12 @@ export function deckFlightVisuals(shot){
   dots.push({position:shot.origin,radius:(.65+.65*a)*scale,color:[1,.55,.12],alpha:a,kind:"muzzle"});
   dots.push({position:shot.origin,radius:(.3+.3*a)*scale,color:[1,.98,.72],alpha:1,kind:"muzzle-core"});
  }
- for(let k=12;k>=1;k--){
+ if(shot.weapon==="missile"){
+  const head=flightPoint(shot),delta=shot.end.map((n,k)=>n-shot.origin[k]),len=Math.hypot(...delta)||1,dir=delta.map(n=>n/len);
+  // Engine plume is attached to the moving game model on every frame.
+  for(let k=9;k>=1;k--){const f=k/9,p=head.map((n,i)=>n-dir[i]*(.65+5*f));dots.push({position:p,radius:.27+f*.5,color:f<.36?[.55,.88,1]:[1,.54,.13],alpha:(1-f*.82),kind:"exhaust"});}
+  for(let k=12;k>=1;k--){const f=progress-k*.28/12/shot.duration;if(f<0)continue;dots.push({position:flightPoint(shot,f),radius:.55+k*.065,color:[.67,.71,.75],alpha:(1-k/13)*.28,kind:"smoke"});}
+ }else for(let k=12;k>=1;k--){
   const f=progress-k*.14/12/shot.duration;if(f<0)continue;
   dots.push({position:flightPoint(shot,f),radius:r*(1.25-k*.06),color:[1,.64,.16],alpha:1-k*.064,kind:"trail"});
  }
@@ -54,13 +59,13 @@ export function deckFlightVisuals(shot){
 }
 export class TurretFlights{
  constructor(){this.shots=[];this.impacts=[];this.sequence=0;this.lastManual=null;this.track=true;}
- launch({scene,origin,end,weapon="pulse",targetId=null,damage=25,ground=false,manual=false,mountId=null}){
+ launch({scene,origin,end,weapon="pulse",targetId=null,damage=25,ground=false,manual=false,mountId=null,guided=false}){
   if(!validFlight({origin,end}))return null;
   const duration=clamp(distance(origin,end)/(scene==="ground"?150:600),.28,2.5);
-  const shot={id:++this.sequence,scene,origin:[...origin],end:[...end],duration,remaining:duration,age:0,weapon,targetId,damage,ground,manual,mountId};
+  const shot={id:++this.sequence,scene,origin:[...origin],end:[...end],duration,remaining:duration,age:0,weapon,targetId,damage,ground,manual,mountId,guided};
   this.shots.push(shot);if(manual&&(weapon!=="machinegun"||!this.shots.some(s=>s.id===this.lastManual&&s.mountId===mountId)))this.lastManual=shot.id;return shot;
  }
- advance(scene,dt,resolve,before){
+ advance(scene,dt,resolve,before,collision){
   const step=clamp(Number.isFinite(dt)?dt:0,0,.12);if(!step)return;
   for(const e of this.impacts)if(e.scene===scene)e.remaining-=step;
   this.impacts=this.impacts.filter(e=>e.remaining>0);
@@ -68,12 +73,16 @@ export class TurretFlights{
   for(const shot of this.shots){
    if(shot.scene!==scene){keep.push(shot);continue;}
    before?.(shot);
+   const from=flightPoint(shot);
    shot.age+=step;
    shot.remaining=Math.max(0,shot.remaining-step);
+   const to=flightPoint(shot);
+   const event=collision?.(shot,from,to);
+   if(event){shot.end=[...event.point];shot.targetId=event.targetId??null;shot.ground=!!event.ground;shot.remaining=0;}
    if(shot.remaining>1e-8){keep.push(shot);continue;}
-   const hit=shot.targetId!=null&&Boolean(resolve?.(shot));
+   const hit=shot.targetId!=null&&(!collision||!!event?.targetId)&&Boolean(resolve?.(shot));
    const kind=hit?"hit":shot.impactKind|| (shot.ground?"ground":"range");
-   this.impacts.push({id:shot.id,scene,position:[...shot.end],kind,remaining:.65,duration:.65,manual:shot.manual,mountId:shot.mountId});
+   this.impacts.push({id:shot.id,scene,position:[...shot.end],kind,weapon:shot.weapon,remaining:.65,duration:.65,manual:shot.manual,mountId:shot.mountId});
   }
   this.shots=keep;
  }
