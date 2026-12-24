@@ -1,3 +1,4 @@
+import {installOfficerCommandDialog,canOpenOfficerCommand,assignOfficerCompanion,officerCargoGateAvailable} from "./officer-command-ui.mjs?v=20261224-officer-rts";
 import {segmentContact} from "./deck-targeting.mjs?v=20261224-deck-sight";
 import {flightPoint,groundFlightEnd} from "./turret-flight.mjs?v=20261224-deck-sight";
 import {playerPortableZone,playerPortableTargets} from "./player-portable.mjs?v=20261224-access";
@@ -12,7 +13,7 @@ import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-cleara
 import {ExcavationLedger,excavationCounts,reachableNode,cargoMass} from "./excavator-work.mjs";
 import {installDeckOperationsUI} from "./ship-deck-operations-ui.mjs?v=20261224-access";
 import {INNER_HATCH_Z,stationNear,roofAirlockNear} from "./ship-deck-operations.mjs?v=20261224-access";
-import {CrewMining,advanceGroundCrew,crewGroundFireReady,atDutyStation} from "./crew-duty.mjs?v=20261223-defense-watch";
+import {CrewMining,advanceGroundCrew,crewGroundFireReady,atDutyStation} from "./crew-duty.mjs?v=20261224-officer-rts";
 import {stepSurfaceDrive as crewSurfaceStep,shipFrame as crewShipFrame,surfaceHullBlocked as crewHullBlocked,surfaceHeight as crewSurfaceHeight,surfacePoseSnapshot as crewSurfaceSnapshot} from "./buggy-surface-drive.mjs?v=20261223-defense-watch";
 import {SpaceCombat} from "./space-combat.mjs?v=20261224-deck-sight";
 import {aimTurret} from "./ship-turrets.mjs?v=20261223-defense-watch";
@@ -25,7 +26,7 @@ import {pedestrianRampEntry,pedestrianRampExit,walkingShipYaw} from "./pedestria
 import {blockedByStoneWall} from "./construction-system.mjs";
 import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261223-defense-watch";
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261223-defense-watch";
-import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
+import {SHIP_NOSE,SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
 import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261223-defense-watch";
 import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261223-defense-watch";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261122-v05-natural";
@@ -46,13 +47,13 @@ import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
 import {ShipJourney} from "./ship-journey.mjs?v=20261224-access";
-import {SHIP_CREW} from "./ship-interior.mjs?v=20261224-access";
+import {SHIP_CREW,SHIP_STATIONS} from "./ship-interior.mjs?v=20261224-access";
 import {SurfaceStarship} from "./surface-starship.mjs?v=20261224-deck-sight";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261222-walk-clearance";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
 import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261223-defense-watch";
-import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261224-deck-sight";
+import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261224-officer-rts";
 import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261224-deck-sight";
 import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20261223-defense-watch";
 import {installCelestialSkyViewport} from "./celestial-sky-viewport.mjs?v=20261112-warp";
@@ -167,7 +168,7 @@ const PREVIOUS_SAVE_KEY="universal-engine:explorer:v0.7a";
 const LEGACY_SAVE_KEY="universal-engine:explorer:v1";
 let planet,terrain,weather,controller,renderer,universe,simWorld,actions,squad,access,battle,projectiles,harvest,earthworks,constructions;
 let mobileUI=null,pilotPanel=null,mobileStarshipHUD=null;
-const crewMining=new CrewMining(),crewSortie=new CrewSortie();let sortieNodes=null;let groundCrewFollow=false,crewPanel=null,playerPortableUI=null;
+const crewMining=new CrewMining(),crewSortie=new CrewSortie();let sortieNodes=null,sortiePreferred=null;let groundCrewFollow=false,crewPanel=null,playerPortableUI=null;
 let excavation=new ExcavationLedger(),excavationApplied={};
 let carrierGuild=new CarrierGuild(),carrierPortUI=null,conquestUI=null,conquestDirty=false,lastConquestSave=0;
 let deckOperationsUI=null,parkedCombat=null,parkedCombatShip=null;
@@ -713,7 +714,7 @@ function guardGroundPassable(fx,fz,tx,tz){
 }
 let scenario=null,familyLife=null,familyLifeUI=null,lastFamilyUIEpoch=-1;
 function init(saved=null){
- crewMining.stop();crewSortie.reset();sortieNodes=null;groundCrewFollow=false;
+ crewMining.stop();crewSortie.reset();sortieNodes=null;sortiePreferred=null;groundCrewFollow=false;
  hangarBuggy?.parkSurface?.();
  designStudio?.cancel();
  try{
@@ -1175,6 +1176,7 @@ function doFrame(t,source="window",xrFrameInput=null){
  if(familyLife&&Math.floor(familyLife.day)!==lastFamilyUIEpoch){
   lastFamilyUIEpoch=Math.floor(familyLife.day);familyLifeUI?.refresh();
  }
+ crewPanel?.validateOfficer();
  mobileUI?.update(dt);
  mobileStarshipHUD?.update();
   const socialButton=document.getElementById("ship-crew-social-open");
@@ -2676,7 +2678,7 @@ $("reset").addEventListener("click",()=>{
   running=true;init();updateHUD();
  });
 window.addEventListener("keydown",e=>{
- if(e.target?.closest?.("input,select,textarea,[contenteditable=true]"))return;
+ if(crewPanel?.officerOpen||e.target?.closest?.("input,select,textarea,[contenteditable=true]"))return;
  const k=e.key.toLowerCase();
  if(k==="shift"){keys.add("shift");return;}
  if(k==="c"&&!e.repeat&&!e.ctrlKey&&!e.metaKey){
@@ -3734,7 +3736,7 @@ function advanceCrewMining(dt,{sortie=false,nodes=null,returnRequested=false}={}
   stepDrive:crewSurfaceStep,snapshot:crewSurfaceSnapshot,ground:(x,z)=>crewSurfaceHeight(controller,x,z),
   blocked:(a,b)=>crewHullBlocked(b,frame)||ctx.blocked(a,b)||!sortie&&Math.hypot(b.x-controller.x,b.z-controller.z)<3,
   work:{cargo:id=>excavation.cargo(id),perform:(action,item,p)=>performExcavation(action,item.id,item,p,true,"crew-miner",source),
-   ...(sortie?{center:frame,returnRequested,onSearch:()=>{done=true;},onUnload:()=>{
+   ...(sortie?{center:frame,preferredTarget:sortiePreferred,returnRequested,onSearch:()=>{done=true;},onUnload:()=>{
     const cargo=excavation.cargo(crewMining.id);
     if(!cargoMass(cargo.bucket)&&!cargoMass(cargo.bed))done=true;
    }}:{}),
@@ -3778,7 +3780,7 @@ function advanceCrewSortie(dt){
     if(r?.done||r?.blocked){crewMining.stop();}
     return r;
    },
-   complete:()=>{crewMining.stop();sortieNodes=null;log("採掘班：自動帰庫完了。車両を駐機しました");saveCelestialVoyage();}
+   complete:()=>{crewMining.stop();sortieNodes=null;sortiePreferred=null;log("採掘班：自動帰庫完了。車両を駐機しました");saveCelestialVoyage();}
   });
  }catch(error){crewMining.stop();crewSortie.pause("採掘任務停止："+error.message);log(crewSortie.status);}
 }
@@ -3861,32 +3863,138 @@ playerPortableUI=installPlayerPortableUI({host:document.querySelector(".canvas-w
  onReload:()=>playerPortableChange("reload"),onFire:id=>playerPortableChange("fire",id),onTarget:id=>{if(renderer)renderer.playerPortableTargetId=id;}});
 function installCrewDutyPanel(){
  const host=document.querySelector(".canvas-wrap"),root=document.createElement("details");
+ root.id="crew-duty-panel";
  root.style.cssText="position:absolute;right:8px;bottom:88px;z-index:3590;width:min(245px,70vw);max-height:46vh;overflow:auto;background:#102635ed;color:#e8f7ff;border:1px solid #568798;border-radius:9px;padding:7px;font:12px/1.4 system-ui";
- root.innerHTML='<summary data-title style="cursor:pointer;padding:6px">クルー指揮</summary><div data-wave hidden><output data-wave-status aria-live="polite"></output><button data-wave-start>仮WAVE開始</button><button data-wave-stop hidden>中止</button><small>弾薬・艦の損傷は通常通り。報酬なし。</small></div><div data-ship><label><input type="checkbox" data-fire> 火器管制</label><label><input type="checkbox" data-engine> 機関士・自動補給整備</label><output data-status></output><div data-security><button data-sec-deploy>保安班 警戒配置</button><button data-sec-recall>帰艦</button><button data-sec-auto>自動警戒</button><output data-sec-status></output><details data-armory><summary>武器庫・接近警戒</summary><label><input type="checkbox" data-patrol-auto> 自動接近イベント</label><button data-patrol-start>接近イベント開始</button><output data-patrol-status></output><label><input type="checkbox" data-portable> 携行装備を使用</label><div data-gear></div><output data-stock style="white-space:pre-line"></output></details></div><div data-sortie><button data-sortie-start>採掘車 自動出庫・帰庫</button><button data-sortie-recall>帰庫指示</button><button data-sortie-pause>一時停止</button><button data-sortie-release>手動回収へ切替</button><output data-sortie-status></output></div><label><input type="checkbox" data-navigator> 副官・航法通信</label><details data-officer><summary>副官の業務報告・点検</summary><output data-inspection style="white-space:pre-line"></output><button data-report>所属勢力へ業務報告</button><details><summary>航行・業務日誌</summary><output data-journal style="white-space:pre-line"></output></details><details><summary>勢力宛て報告履歴</summary><output data-reports style="white-space:pre-line"></output></details></details><div data-reactor><button data-engine-order="power">主電源</button><button data-engine-order="engine">機関起動／停止</button></div><div data-lock><button data-order="inner">内ハッチ</button><button data-order="depress">減圧</button><button data-order="press">再与圧</button><button data-order="outer">外ハッチ</button></div></div><div data-ground><label><input type="checkbox" data-follow> 地上班・追従戦闘</label><label><input type="checkbox" data-mining> 採掘車 自律採掘・運搬</label><output data-mining-status></output></div>';
+ root.innerHTML=`<summary data-title style="cursor:pointer;padding:6px">クルー指揮</summary>
+ <div data-wave hidden><output data-wave-status aria-live="polite"></output><button data-wave-start>仮WAVE開始</button><button data-wave-stop hidden>中止</button><small>弾薬・艦の損傷は通常通り。報酬なし。</small></div>
+ <div data-ship><output data-status></output><div data-role-grid>
+ <fieldset><legend>同行者・火器管制</legend><output data-companion-status></output>
+ <label><input type="checkbox" data-fire> 火器管制</label>
+ <div data-companion-orders hidden><button type="button" data-companion-follow>艦内追従</button><button type="button" data-companion-standby>持ち場待機</button></div></fieldset>
+ <fieldset><legend>機関士・リアクター</legend><label><input type="checkbox" data-engine> 自動補給・整備</label><output data-engine-status></output>
+ <div data-reactor><button data-engine-order="power">主電源</button><button data-engine-order="engine">機関起動／停止</button></div></fieldset>
+ <fieldset><legend>採掘班・資源回収</legend><div data-sortie><output data-sortie-status></output><button data-sortie-start>採掘車 自動出庫・帰庫</button><button data-sortie-recall>帰庫指示</button><button data-sortie-pause>一時停止</button><button data-sortie-release>手動回収へ切替</button></div><output data-sortie-unavailable hidden>着陸した自艦で指示できます。</output></fieldset>
+ <fieldset><legend>保安班・警戒防衛</legend><div data-security><output data-sec-status></output><button data-sec-deploy>警戒配置</button><button data-sec-recall>帰艦</button><button data-sec-auto>自動警戒</button>
+ <details data-armory><summary>武器庫・接近警戒</summary><label><input type="checkbox" data-patrol-auto> 自動接近イベント</label><button data-patrol-start>接近イベント開始</button><output data-patrol-status></output><label><input type="checkbox" data-portable> 携行装備を使用</label><div data-gear></div><output data-stock style="white-space:pre-line"></output></details></div><output data-security-unavailable hidden>地上警戒は着陸中に指示できます。</output>
+ <div data-remote-lock hidden><output data-remote-state></output><button type="button" data-cargo-gate="inner">船尾・内ハッチ</button><button type="button" data-cargo-gate="outer">船尾・外ハッチ</button></div>
+ <div data-lock><button data-order="inner">内ハッチ</button><button data-order="depress">減圧</button><button data-order="press">再与圧</button><button data-order="outer">外ハッチ</button></div></fieldset>
+ <fieldset data-officer-role><legend>副官・航行記録と報告</legend><label><input type="checkbox" data-navigator> 航法・通信</label><output data-navigator-status></output>
+ <details data-officer><summary>業務報告・点検</summary><output data-inspection style="white-space:pre-line"></output><button data-report>所属勢力へ業務報告</button><details><summary>航行・業務日誌</summary><output data-journal style="white-space:pre-line"></output></details><details><summary>勢力宛て報告履歴</summary><output data-reports style="white-space:pre-line"></output></details></details></fieldset>
+ </div></div><div data-ground><label><input type="checkbox" data-follow> 地上班・追従戦闘</label><label><input type="checkbox" data-mining> 採掘車 自律採掘・運搬</label><output data-mining-status></output></div>`;
+ for(const el of root.querySelectorAll("fieldset")){el.style.padding="5px";el.style.margin="4px 0";el.style.minWidth="0";el.style.border="1px solid #456575";el.style.borderRadius="6px";}
  for(const el of root.querySelectorAll("label,output"))el.style.display="block";
  for(const el of root.querySelectorAll("button"))el.style.cssText="min-height:36px;margin:2px";
  host?.append(root);
  root.addEventListener("pointerdown",e=>e.stopPropagation());
  root.addEventListener("keydown",e=>e.stopPropagation());
  const q=s=>root.querySelector("[data-"+s+"]");
+ const command=installOfficerCommandDialog({host,controls:root,getVoyage:()=>voyage,
+  getState:officerState,runOrder:rtsOrder,
+  onConversation:(question,answer)=>{const o=carrierGuild.firstOfficer;o.append("conversation","艦長："+question+"／副官："+answer,officerContext(voyage));},
+  onOpen:()=>{keys.clear();touches.clear();releaseStick();voyageUI?.resetBuggySteering?.();q("officer").open=true;officerRefresh=0;update();},
+  onClose:()=>{q("companion-orders").hidden=true;q("remote-lock").hidden=true;}});
+ const notice=message=>{log(message);command.feedback(message);};
+ const dirty=()=>{conquestDirty=true;};
+ const orderNotice=message=>{if(command.isOpen&&voyage?.active)carrierGuild.firstOfficer.append("order",message,officerContext(voyage));notice(message);};
+ // Read the same live actors, fleet, sensors and campaign as the world renderer.
+ function officerState(v,mode){
+  if(v!==voyage||!canOpenOfficerCommand(v))return null;
+  const i=v.interior,d=i.duties,o=carrierGuild.firstOfficer,c=renderer.shipCombat,a=carrierGuild.conquest.active;
+  const landed=!!(v.isGrounded()&&!v.isCarrierDocked?.()&&surfaceShip?.present(solarSystem.currentId));
+  const faction=carrierGuild.current,ctx=officerContext(v),status=m=>m.securityStatus||(m.following?"追従中":m.returning?"持ち場へ移動":d.status[m.id]||(m.moving?"移動中":m.seated?"着席":"待機"));
+  const state={landed,spaceAvailable:!!c&&!v.carrierDocking&&!v.inWarp&&!["docked","landed","preflight","touchdown","atmosphere","vtol","entry","ascent"].includes(v.status),
+   hull:{halfWidth:SHIP_HALF_WIDTH,front:SHIP_NOSE,rear:SHIP_STERN},entities:[],
+   duties:[...i.crew.map(m=>({name:m.name,status:status(m)})),{name:"採掘班",status:crewSortie.status}],
+   navigation:(v.phase||v.status)+"｜"+(ctx.bodyName||"現在地未確認")+(ctx.destinationName?" → "+ctx.destinationName:""),
+   inspection:(!v.powerOn||!d.navigator?"最終点検記録（更新停止）\n":"")+shipStatusText(o.status),
+   warnings:o.status?.warnings||[],lastLog:o.data.logs.filter(r=>r.kind==="navigation").at(-1)?.text,
+   alert:!!c?.groundRadar?.active,activeConquest:!!a,miningActive:crewSortie.active,
+   conquestText:(faction?"所属："+faction.name:"無所属")+"\n"+(a?"攻略地点 "+a.site+"｜滞在 "+a.held.toFixed(2)+" / 10 SOL｜第"+(a.wave+1)+"波｜残存敵 "+a.units.filter(u=>u.hp>0).length:"攻略任務なし。所属勢力で敵対拠点の攻略圏に入ると開始します。")};
+  if(mode==="brief")return state;
+  const add=(p,map,meta)=>{if(p&&Number.isFinite(p.x)&&Number.isFinite(p.z))state.entities.push({x:p.x,z:p.z,map,...meta});};
+  const deck=m=>m.deck==="roof-ramp"?"roof":m.deck==="ramp"?"lower":m.deck;
+  if(["upper","lower","roof"].includes(mode)){
+   add(i,deck(i),{id:"captain",name:"艦長",kind:"captain",status:"現在位置"});
+   for(const m of i.crew)add(m,deck(m),{id:m.id,name:m.name,kind:"crew",role:SECURITY_IDS.includes(m.id)?"security":m.id,status:status(m)});
+   for(const p of SHIP_STATIONS)add(p,p.id==="hatch"?"lower":"upper",{id:"station:"+p.id,name:p.name,kind:"station",role:p.id==="engine"?"engineer":p.id==="hatch"?"security":p.id==="navigation"?"navigator":null});
+   if(mode==="roof")for(const m of c?.turrets||[])add(m,"roof",{id:"turret:"+m.id,name:m.name||m.id,kind:"station",role:"security",status:"甲板兵装"});
+  }
+  const fleet=hangarBuggy?.model?.fleet;
+  const vehicleMeta=item=>({id:"vehicle:"+item.id,name:item.spec?.name||item.kind||"車両",kind:"vehicle",role:item.kind==="excavator"?"miner":null,status:item.kind==="excavator"?crewSortie.status:item.surfacePose?"地表":"駐機"});
+  if(mode==="lower"&&fleet)for(const item of fleet.vehicles.filter(q=>!q.surfacePose))add(item.id===fleet.activeId&&fleet.drive?fleet.drive:item.hangarPose||fleet.bayPose(item.bay),"lower",vehicleMeta(item));
+  if((mode==="ground"||mode==="conquest")&&landed){
+   const sc=buggySurfaceContext(),frame=sc?.site&&crewShipFrame(controller,sc.site);
+   if(frame){
+    const local=p=>shipWorldToLocal(frame.x,frame.z,frame.yaw,p.x,p.z);
+    add({x:0,z:0},"ground",{id:"ship",name:"自艦",kind:"ship"});
+    for(const item of fleet?.vehicles||[]){const p=fleet.surfacePosition(item,sc);if(p)add(local(item.id===crewMining.id&&crewMining.pose?crewMining.pose:p),"ground",vehicleMeta(item));}
+    for(const m of i.crew.filter(m=>m.deck==="roof"))add(m,"ground",{id:m.id,name:m.name,kind:"crew",role:SECURITY_IDS.includes(m.id)?"security":m.id,status:status(m)});
+    if(mode==="ground"){
+     const seen=(sortieNodes||renderer.resourceNodes||[]).filter(n=>n.kind==="stone"&&Math.hypot(n.x-frame.x,n.z-frame.z)<=110).map(n=>harvest.visual(n)).filter(Boolean).sort((x,y)=>Math.hypot(x.x-frame.x,x.z-frame.z)-Math.hypot(y.x-frame.x,y.z-frame.z)).slice(0,24);
+     for(const n of seen)add(local(n),"ground",{id:"resource:"+n.id,nodeId:n.id,name:n.name||"鉱床",kind:"resource",role:crewSortie.active&&sortieNodes?.some(q=>q.id===n.id)?"resource":null,status:sortiePreferred===n.id?"優先指定中":crewMining.target===n.id?"採掘対象":Math.round(Math.hypot(n.x-frame.x,n.z-frame.z))+" m"});
+    }
+    if(mode==="conquest"){
+     const point=conquestContext().points.find(p=>p.id===a?.site)||conquestContext().nearest;
+     if(point&&point.distance<=750){
+      const p=geoLocal(controller.origin.lat,controller.origin.lon,point.lat,point.lon,planet.radiusM);
+      add(local({x:p.eastM,z:p.northM}),"conquest",{id:"point:"+point.id,name:point.name||point.id,kind:"conquest",role:"conquest",status:(a?.site===point.id?a.held.toFixed(2)+" / 10 SOL":"攻略圏まで "+Math.round(point.distance)+" m")});
+      state.conquestRange=point.distance+50;
+     }
+    }
+   }
+  }
+  // Do not reveal undetected enemies. Contacts are the actual powered sensor feed.
+  if(mode==="space"&&state.spaceAvailable)add({x:0,z:0},"space",{id:"ship",name:"自艦",kind:"ship"});
+  if(c?.sensorReady("radar",v)&&((landed&&["ground","conquest"].includes(mode))||state.spaceAvailable&&mode==="space")){
+   const map=landed?"ground":"space";
+   for(const t of c.localSensorContacts(v)){
+    if(!Array.isArray(t.relative))continue;
+    const enemy=t.faction==="hostile"&&!t.surrendered;
+    add({x:t.relative[0],z:t.relative[2]},map,{id:"contact:"+t.id,name:t.name||"レーダー接触",kind:enemy?"hostile":"contact",role:enemy?(landed?"hostile":"space-hostile"):null,status:(c.locked.includes(t.id)?"ロック中｜":"")+Math.round(Math.hypot(...t.relative))+" m"});
+   }
+  }
+  return state;
+ }
+ function rtsOrder(id,p){
+  if(!command.isOpen||!canOpenOfficerCommand(voyage))return;
+  if(id==="mine-target"){
+   const ctx=buggySurfaceContext(),frame=ctx?.site&&crewShipFrame(controller,ctx.site),n=sortieNodes?.find(n=>n.id===p.nodeId);
+   if(!crewSortie.active||crewSortie.returnRequested||!frame||!n||!harvest.visual(n)||Math.hypot(n.x-frame.x,n.z-frame.z)>110){notice("副官：採掘中の鉱床を確認してください");return;}
+   sortiePreferred=n.id;orderNotice("副官：指定鉱床を優先するよう採掘班に指示しました");return;
+  }
+  const toggle={"fire":["fire",true],"engine-on":["engine",true],"engine-off":["engine",false],"nav-on":["navigator",true],"nav-off":["navigator",false]}[id];
+  const buttons={follow:"companion-follow",standby:"companion-standby",deploy:"sec-deploy",auto:"sec-auto",recall:"sec-recall",report:"report","mine-start":"sortie-start","mine-recall":"sortie-recall","mine-pause":"sortie-pause"};
+  let el=toggle?q(toggle[0]):buttons[id]?q(buttons[id]):["power","engine"].includes(id)?root.querySelector('[data-engine-order="'+id+'"]'):["inner","outer"].includes(id)?root.querySelector('[data-cargo-gate="'+id+'"]'):null;
+  // Hidden by tab is fine; an unavailable duty section is not. Never bypass
+  // a disabled button or a game's own door, drive, membership or station check.
+  for(let parent=el;parent&&parent!==root;parent=parent.parentElement)if(parent.hidden){notice("副官：現在はその任務を指示できません");return;}
+  if(!el||el.disabled){notice("副官：現在はその任務を指示できません");return;}
+  if(toggle){el.checked=toggle[1];el.dispatchEvent(new Event("change",{bubbles:true}));}else el.click();
+  update();
+ }
+ const companionOrder=task=>{const r=assignOfficerCompanion(voyage,task);if(r.ok){dirty();orderNotice(r.message);}else notice(r.message);update();};
  const gearRows=SECURITY_IDS.map((id,i)=>{
   const label=document.createElement("label");label.textContent="保安員"+(i+1)+" ";const select=document.createElement("select");
   for(const [key,g] of Object.entries(PORTABLE_GEAR)){const option=document.createElement("option");option.value=key;option.textContent=g.name;select.append(option);}
   const out=document.createElement("span");label.append(select,out);q("gear").append(label);
   select.onchange=()=>{if(surfaceShip?.securityArmory.select(id,select.value))conquestDirty=true;};return {id,select,out};
  });
- q("portable").onchange=()=>{if(surfaceShip){surfaceShip.securityArmory.portable=q("portable").checked;if(voyage?.interior.security.outside(voyage.interior)||voyage?.interior.security.activeId){voyage.interior.security.request("recall");log("装備を変更しました。帰艦後に再警戒してください");}conquestDirty=true;}};
+ q("portable").onchange=()=>{if(surfaceShip){surfaceShip.securityArmory.portable=q("portable").checked;if(voyage?.interior.security.outside(voyage.interior)||voyage?.interior.security.activeId){voyage.interior.security.request("recall");notice("装備を変更しました。帰艦後に再警戒してください");}conquestDirty=true;}};
  q("patrol-auto").onchange=()=>{if(surfaceShip){surfaceShip.surfaceEncounter.auto=q("patrol-auto").checked;conquestDirty=true;}};
- q("patrol-start").onclick=()=>{if(voyage?.isGrounded()&&surfaceShip?.present(solarSystem.currentId)&&surfaceShip.surfaceEncounter.start()){conquestDirty=true;log("対地警戒イベント開始：未識別接触が接近中");}};
- q("wave-start").onclick=()=>{const w=enemyWaveState();if(w.canStart&&w.encounter.startWaves()){conquestDirty=true;log("仮WAVE 1/3 開始");}};
- q("wave-stop").onclick=()=>{const w=enemyWaveState();if(w.canStop&&w.encounter.stopWaves()){conquestDirty=true;log("仮WAVE 中止");}};
- q("sec-deploy").onclick=()=>voyage?.interior?.security.request("deploy");
- q("sec-recall").onclick=()=>voyage?.interior?.security.request("recall");
- q("sec-auto").onclick=()=>voyage?.interior?.security.request("auto");
- q("fire").onchange=()=>{if(voyage?.interior?.duties)voyage.interior.duties.fire=q("fire").checked;};
- q("engine").onchange=()=>{if(voyage?.interior?.duties)voyage.interior.duties.engineer=q("engine").checked;};
- q("navigator").onchange=()=>{if(voyage?.interior?.duties)voyage.interior.duties.navigator=q("navigator").checked;};
- q("report").onclick=()=>{if(!carrierGuild.current){log("副官：無所属のため勢力宛て報告はありません");return;}carrierGuild.firstOfficer.request();log("副官：業務報告を指示しました");};
+ q("patrol-start").onclick=()=>{if(voyage?.isGrounded()&&surfaceShip?.present(solarSystem.currentId)&&surfaceShip.surfaceEncounter.start()){conquestDirty=true;notice("対地警戒イベント開始：未識別接触が接近中");}};
+ q("wave-start").onclick=()=>{const w=enemyWaveState();if(w.canStart&&w.encounter.startWaves()){conquestDirty=true;notice("仮WAVE 1/3 開始");}};
+ q("wave-stop").onclick=()=>{const w=enemyWaveState();if(w.canStop&&w.encounter.stopWaves()){conquestDirty=true;notice("仮WAVE 中止");}};
+ for(const [key,mode,label] of [["sec-deploy","deploy","警戒配置"],["sec-recall","recall","帰艦"],["sec-auto","auto","自動警戒"]]){
+  q(key).onclick=()=>{if(!voyage?.isGrounded?.()||voyage.carrierDocking)return;voyage.interior.security.request(mode);dirty();orderNotice("副官：保安班に"+label+"を指示しました");update();};
+ }
+ q("fire").onchange=()=>{if(!voyage?.interior?.duties)return;
+  if(command.isOpen&&q("fire").checked){companionOrder("fire");return;}
+  voyage.interior.duties.fire=q("fire").checked;dirty();orderNotice(q("fire").checked?"副官：火器管制を指示しました":"副官：火器管制を停止しました");};
+ q("companion-follow").onclick=()=>companionOrder("follow");
+ q("companion-standby").onclick=()=>companionOrder("standby");
+ q("engine").onchange=()=>{if(voyage?.interior?.duties){voyage.interior.duties.engineer=q("engine").checked;dirty();orderNotice(q("engine").checked?"副官：機関・補給整備を指示しました":"副官：自動補給整備を停止しました");}};
+ q("navigator").onchange=()=>{if(voyage?.interior?.duties){voyage.interior.duties.navigator=q("navigator").checked;dirty();orderNotice(q("navigator").checked?"副官：航法・通信を再開します":"副官：航法・通信を待機します");}};
+ q("report").onclick=()=>{if(!carrierGuild.current){notice("副官：無所属のため勢力宛て報告はありません");return;}if(!voyage?.powerOn||!voyage.interior.duties.navigator){notice("副官：主電源と航法・通信の稼働を確認してください");return;}carrierGuild.firstOfficer.request();notice("副官：業務報告を指示しました");};
  let officerRefresh=0;
  q("follow").onchange=()=>{
   if(!q("follow").checked){
@@ -3895,39 +4003,55 @@ function installCrewDutyPanel(){
    return;
   }
   if(!squad?.get("crew-companion")||SECURITY_IDS.some(id=>!squad?.get("crew-"+id))){
-   const at=currentShipHatch();if(!at||at.distanceM>40){q("follow").checked=false;log("宇宙船の近くで地上班に出動を指示してください");return;}
+   const at=currentShipHatch();if(!at||at.distanceM>40){q("follow").checked=false;notice("宇宙船の近くで地上班に出動を指示してください");return;}
   }
-  const r=squad.ensureShipGroundCrew();groundCrewFollow=r.ok;log(r.message);
+  const r=squad.ensureShipGroundCrew();groundCrewFollow=r.ok;notice(r.message);
  };
  q("sortie-start").onclick=()=>{
   const model=hangarBuggy?.model,fleet=model?.fleet,v=voyage,item=fleet?.vehicles.find(c=>c.kind==="excavator");
-  if(!v?.active||!v.isGrounded?.()||v.carrierDocking||!v.powerOn||v.hatchLocked||!surfaceShip?.present(solarSystem.currentId)||model?.drive||!item||item.surfacePose&&item.surfacePose.bodyId!==solarSystem.currentId){log("採掘班：着陸、電源、ハッチロック、採掘車の位置を確認してください");return;}
-  if(!crewSortie.begin(item,fleet)){log("採掘車の状態を確認してください");return;}
-  crewMining.stop();sortieNodes=null;
-  try{shipModeling.buggyLedger.save(model.snapshot());conquestDirty=true;}catch{crewSortie.pause("任務の保存に失敗しました");}
+  if(!v?.active||!v.isGrounded?.()||v.carrierDocking||!v.powerOn||v.hatchLocked||!surfaceShip?.present(solarSystem.currentId)||model?.drive||!item||item.surfacePose&&item.surfacePose.bodyId!==solarSystem.currentId){notice("採掘班：着陸、電源、ハッチロック、採掘車の位置を確認してください");return;}
+  if(!crewSortie.begin(item,fleet)){notice("採掘車の状態を確認してください");return;}
+  crewMining.stop();sortieNodes=null;sortiePreferred=null;
+  try{shipModeling.buggyLedger.save(model.snapshot());conquestDirty=true;orderNotice("副官：採掘班に自律作業を指示しました");}catch{crewSortie.pause("任務の保存に失敗しました");notice(crewSortie.status);}
  };
- q("sortie-recall").onclick=()=>{crewSortie.recall();const model=hangarBuggy.model,item=model.fleet.get(crewSortie.itemId);if(item){item.crewRecall=true;try{shipModeling.buggyLedger.save(model.snapshot());}catch{log("帰庫指示の保存に失敗しました");}}log("採掘班：荷下ろし後の帰庫を指示しました");};
- q("sortie-pause").onclick=()=>{crewMining.stop();crewSortie.pause();try{shipModeling.buggyLedger.save(hangarBuggy.model.snapshot());}catch{log("車両台帳の保存に失敗");}};
+ q("sortie-recall").onclick=()=>{crewSortie.recall();const model=hangarBuggy.model,item=model.fleet.get(crewSortie.itemId);if(item){item.crewRecall=true;try{shipModeling.buggyLedger.save(model.snapshot());}catch{notice("帰庫指示の保存に失敗しました");}}notice("採掘班：荷下ろし後の帰庫を指示しました");};
+ q("sortie-pause").onclick=()=>{crewMining.stop();crewSortie.pause();try{shipModeling.buggyLedger.save(hangarBuggy.model.snapshot());}catch{notice("車両台帳の保存に失敗");}};
  q("sortie-release").onclick=()=>{
   const fleet=hangarBuggy?.model?.fleet,item=fleet?.get(fleet.npcId);
-  if(crewSortie.active||!item||item.hangarPose||fleet.carousel.moving||voyage?.interior?.duties.airlock){log("車両が通路上、または扉操作中です。再開して安全な場所へ移動してください");return;}
-  item.crewStage=null;item.crewRecall=false;fleet.npcId=null;crewSortie.reset();crewMining.stop();sortieNodes=null;
-  try{shipModeling.buggyLedger.save(hangarBuggy.model.snapshot());conquestDirty=true;log("採掘車の予約を解除しました");}catch{log("保存できませんでした");}
+  if(crewSortie.active||!item||item.hangarPose||fleet.carousel.moving||voyage?.interior?.duties.airlock){notice("車両が通路上、または扉操作中です。再開して安全な場所へ移動してください");return;}
+  item.crewStage=null;item.crewRecall=false;fleet.npcId=null;crewSortie.reset();crewMining.stop();sortieNodes=null;sortiePreferred=null;
+  try{shipModeling.buggyLedger.save(hangarBuggy.model.snapshot());conquestDirty=true;notice("採掘車の予約を解除しました");}catch{notice("保存できませんでした");}
  };
- q("mining").onchange=()=>{if(hangarBuggy?.model?.fleet?.npcId){q("mining").checked=false;log("船内クルー指揮から任務を再開してください");return;}if(q("mining").checked){crewMining.clear();crewMining.enabled=true;}else{crewMining.stop();try{shipModeling.buggyLedger.save(hangarBuggy.model.snapshot());}catch{log("採掘車の保存失敗");}}};
+ q("mining").onchange=()=>{if(hangarBuggy?.model?.fleet?.npcId){q("mining").checked=false;notice("船内クルー指揮から任務を再開してください");return;}if(q("mining").checked){crewMining.clear();crewMining.enabled=true;}else{crewMining.stop();try{shipModeling.buggyLedger.save(hangarBuggy.model.snapshot());}catch{notice("採掘車の保存失敗");}}};
  q("reactor").onclick=e=>{
   const order=e.target.dataset.engineOrder,v=voyage;if(!order||!v?.interior?.duties)return;
   const power=order==="power",on=power?!v.powerOn:!v.engineRunning;
   const r=v.interior.duties.requestEngine((power?"主電源":"機関")+(on?"起動":"停止"),()=>voyage===v?(power?v.setPower(on):v.setEngineRunning(on)):{ok:false,message:"船内状態が変わりました"});
-  log(r.message);
+  notice(r.message);
  };
  q("lock").onclick=e=>{
   const action=e.target.dataset.order,v=voyage;if(!action||!v?.interior?.duties)return;
   const roof=roofAirlockNear(v.interior),label={inner:"内ハッチ操作",depress:"減圧",press:"再与圧",outer:"外ハッチ操作"}[action];
   const r=v.interior.duties.requestAirlock(label,()=>voyage!==v?{ok:false,message:"船内状態が変わりました"}:roof?v.roofAirlockAction(action):action==="outer"?(v.airlock.inner&&!v.hatchOpen?{ok:false,message:"先に内ハッチを閉じてください"}:shipToggleHatch()):shipAirlock(action));
-  log(r.message);
+  notice(r.message);
  };
- return {update(){
+ // The officer can delegate guarded cargo doors from the bridge on land;
+ // opening is never simulated and the same crew-order/vehicle checks apply.
+ const cargoContext=()=>{const model=hangarBuggy?.model;return {reserved:!!model?.fleet?.npcId,manual:!!(model?.drive||model?.fleet?.drive)};};
+ q("remote-lock").onclick=e=>{
+  const which=e.target.dataset.cargoGate,v=voyage;
+  if(!command.isOpen||!canOpenOfficerCommand(v)||!["inner","outer"].includes(which)||!officerCargoGateAvailable(v,cargoContext()))return;
+  const d=v.interior.duties,open=!(which==="inner"?v.airlock.inner:v.hatchOpen);
+  const r=d.requestAirlock((which==="inner"?"船尾内ハッチ":"船尾外ハッチ")+(open?"開放":"閉鎖"),()=>{
+   if(voyage!==v||!officerCargoGateAvailable(v,cargoContext()))return {ok:false,message:"艦内状態または車両の安全を確認してください"};
+   const result=v.crewCargoGate(which,open);
+   if(result.ok){if(surfaceShip?.present(solarSystem.currentId)){surfaceShip.hatchOpen=v.hatchOpen;renderer.patchKey=null;}dirty();}
+   command.feedback("保安員："+result.message);return result;
+  });
+  if(r.ok)orderNotice(r.message);else notice(r.message);update();
+ };
+ function update(){
+  command.update();
   const v=voyage,ship=Boolean(v?.active&&!v.carrierDocking?.visitor&&!crewTestState),ground=!voyage?.active&&conquestGround();
   root.hidden=!ship&&!ground;q("ship").hidden=!ship;q("ground").hidden=!ground;
   const w=enemyWaveState(),enc=w.encounter;
@@ -3941,7 +4065,7 @@ function installCrewDutyPanel(){
    if(q("wave-status").textContent!==status)q("wave-status").textContent=status;
   }
   if(ship){
-   const security=v.interior.security;q("security").hidden=!v.isGrounded();q("sec-status").textContent=security.status+"｜"+v.interior.crew.filter(m=>SECURITY_IDS.includes(m.id)).map(m=>m.name+" "+(m.securityStatus||"待機")).join("／");
+   const security=v.interior.security;q("security").hidden=!v.isGrounded()||!!v.carrierDocking;q("security-unavailable").hidden=!q("security").hidden;q("sec-status").textContent="指示："+({auto:"自動警戒",deploy:"警戒配置",recall:"帰艦"}[security.mode]||"待機")+"｜"+security.status+"｜"+v.interior.crew.filter(m=>SECURITY_IDS.includes(m.id)).map(m=>m.name+" "+(m.securityStatus||"待機")).join("／");
    const armory=surfaceShip?.securityArmory,encounter=surfaceShip?.surfaceEncounter;
    q("armory").hidden=!surfaceShip?.present(solarSystem.currentId);
    if(armory&&encounter&&root.open&&q("armory").open){
@@ -3950,8 +4074,19 @@ function installCrewDutyPanel(){
     for(const {id,select,out} of gearRows){const m=armory.members[id];select.value=m.preferred;select.disabled=!!m.equipped;out.textContent=m.equipped?" 装備中・残 "+m.ammo:" 保管中";}
     q("stock").textContent=Object.entries(PORTABLE_GEAR).map(([k,g])=>g.name+"：予備 "+armory.stock[k]).join("\n");
    }
-   const d=v.interior.duties;q("fire").checked=d.fire;q("engine").checked=d.engineer;q("navigator").checked=d.navigator;
-   q("status").textContent="機関士："+d.status.engineer+"（燃料 "+Math.round(v.fuel)+"%）｜火器："+d.status.companion+"｜保安："+d.status.security+"｜副官："+d.status.navigator;
+   const d=v.interior.duties,companion=v.interior.crew.find(c=>c.id==="companion");
+   q("companion-orders").hidden=!command.isOpen;
+   q("companion-status").textContent=companion?.following?"艦内追従中":companion?.returning?"持ち場へ移動":d.status.companion;
+   q("companion-follow").disabled=!!companion?.following;
+   q("companion-standby").disabled=!companion?.following&&!d.fire;
+   q("engine-status").textContent=d.status.engineer+"｜燃料 "+Math.round(v.fuel)+"%｜主電源 "+(v.powerOn?"ON":"OFF")+"／機関 "+(v.engineRunning?"ON":"OFF");
+   q("navigator-status").textContent=d.status.navigator;
+   q("remote-lock").hidden=!command.isOpen||!v.isGrounded()||!!v.carrierDocking;
+   const gateAvailable=officerCargoGateAvailable(v,cargoContext())&&!d.airlock;
+   q("remote-state").textContent="船尾二重ロック：内 "+(v.airlock?.inner?"開":"閉")+"｜外 "+(v.hatchOpen?"開":"閉")+"｜"+(gateAvailable?"操作可能":d.airlock?"操作中":"保安員・車両・電源状態を確認");
+   for(const el of q("remote-lock").querySelectorAll("button")){el.disabled=!gateAvailable;const inner=el.dataset.cargoGate==="inner";el.textContent=(inner?"内ハッチ":"外ハッチ")+((inner?v.airlock?.inner:v.hatchOpen)?"閉鎖":"開放");}
+   q("fire").checked=d.fire;q("engine").checked=d.engineer;q("navigator").checked=d.navigator;
+   q("status").hidden=command.isOpen;q("status").textContent="機関士："+d.status.engineer+"（燃料 "+Math.round(v.fuel)+"%）｜火器："+d.status.companion+"｜保安："+d.status.security+"｜副官："+d.status.navigator;
    if(root.open&&q("officer").open&&performance.now()>officerRefresh){
     officerRefresh=performance.now()+500;
     const o=carrierGuild.firstOfficer;
@@ -3961,18 +4096,19 @@ function installCrewDutyPanel(){
     q("journal").textContent=rows(o.data.logs);q("reports").textContent=rows(o.data.reports);
    }
    const fleet=hangarBuggy?.model?.fleet,item=fleet?.vehicles.find(c=>c.kind==="excavator");
-   q("sortie").hidden=!v.isGrounded()||v.isCarrierDocked?.();
+   q("sortie").hidden=!v.isGrounded()||v.isCarrierDocked?.();q("sortie-unavailable").hidden=!q("sortie").hidden;
    q("sortie-start").disabled=crewSortie.active||!item||!v.powerOn||!!fleet?.drive||v.hatchLocked;
    q("sortie-start").textContent=fleet?.npcId?"自動任務を再開":"採掘車 自動出庫・帰庫";
    q("sortie-recall").disabled=!crewSortie.active;q("sortie-pause").disabled=!crewSortie.active;
    q("sortie-release").disabled=crewSortie.active||!fleet?.npcId||!!item?.hangarPose||!!fleet?.carousel.moving||!!d.airlock;
    q("sortie-status").textContent=(fleet?.npcId&&!crewSortie.active&&crewSortie.status==="待機"?"保存済み任務・再開待ち":crewSortie.status)+(item?"｜荷台 "+cargoMass(excavation.cargo(item.id).bed)+"kg":"");
    q("reactor").hidden=!v.isGrounded();
-   for(const el of q("reactor").querySelectorAll("button"))el.disabled=!!d.engineOrder;
-   q("lock").hidden=v.seated||!(roofAirlockNear(v.interior)||v.interior.deck==="lower"&&Math.abs(v.interior.z-INNER_HATCH_Z)<5.4);
+   for(const el of q("reactor").querySelectorAll("button")){el.disabled=!!d.engineOrder;el.textContent=el.dataset.engineOrder==="power"?"主電源 "+(v.powerOn?"停止":"起動"):"機関 "+(v.engineRunning?"停止":"起動");}
+   q("lock").hidden=command.isOpen||v.seated||!(roofAirlockNear(v.interior)||v.interior.deck==="lower"&&Math.abs(v.interior.z-INNER_HATCH_Z)<5.4);
    for(const el of q("lock").querySelectorAll("button"))el.disabled=!!d.airlock||!!fleet?.npcId;
   }else if(ground){q("follow").checked=groundCrewFollow;q("mining").checked=crewMining.enabled;q("mining-status").textContent=crewMining.status+(crewMining.id?"｜バケット "+cargoMass(excavation.cargo(crewMining.id).bucket)+"kg／荷台 "+cargoMass(excavation.cargo(crewMining.id).bed)+"kg":"");}
- }};
+ }
+ return {update,validateOfficer:()=>command.update(),openOfficer:v=>command.open(v),get officerOpen(){return command.isOpen;}};
 }
 function vitalsActor(){
  return rtsMode?(squad.selectedAgents()?.[0]||squad.get("player")):squad.get("player");
@@ -5190,7 +5326,8 @@ voyageUI=installSpaceFlightUI({get:()=>voyage,
  getWorldCanvas:()=>$("world"),getWorldRenderer:()=>renderer,notify:log,
  getCombat:()=>shipCombatUI?.getCombat(),switchWeapon:id=>shipCombatUI?.switchWeapon(id),onHatch:shipCockpitHatch,
  onEditAvatar:id=>avatarEditor?.open(id),onExitCrewTest:exitCrewTest,crewAvatarReady,
- onCrewSpeech:(id,text,interior)=>crewVoice?.sayReport(interior,id,text)});
+ onCrewSpeech:(id,text,interior)=>crewVoice?.sayReport(interior,id,text),
+ onOfficerCommand:v=>crewPanel?.openOfficer(v)});
 shipCombatUI=installSpaceCombatUI({getVoyage:()=>voyage,getRenderer:()=>renderer,
  isVR:()=>xrUI?.mode==="vr",notify:log,onHatch:shipCockpitHatch,
  onLaunch:launchCelestialVoyage,onTransfer:startShipTransfer,onLand:finishCelestialVoyage,
@@ -5225,6 +5362,7 @@ shipCombatUI=installSpaceCombatUI({getVoyage:()=>voyage,getRenderer:()=>renderer
   button.style.cssText="padding:6px;border-radius:5px;background:#27546b;color:white;border:1px solid #81b5c2";
   button.addEventListener("click",()=>{const result=run(crewPerson.value);if(result?.message)log(result.message);
    if(result?.ok&&["会話","雑談","プレゼント"].includes(label))crewVoice?.sayInteraction(voyage?.interior,crewPerson.value,label==="プレゼント"?"gift":"talk");
+   if(result?.ok&&label==="会話"&&crewPerson.value==="navigator")crewPanel?.openOfficer(voyage);
    refreshCrewSocial();});
   crewActions.append(button);
  };

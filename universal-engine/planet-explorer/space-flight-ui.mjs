@@ -19,7 +19,7 @@ function disk(ctx,x,y,r,color){
  ctx.strokeStyle="#b3c8e08a";ctx.lineWidth=1;ctx.stroke();
 }
 import {driverSteeringInput} from "./buggy-drive.mjs?v=20261223-defense-watch";
-export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,onSave,getCargo,getCompanions,getWorldCanvas,getWorldRenderer,notify,onEditAvatar,onExitCrewTest,crewAvatarReady=()=>true,getCombat=()=>null,switchWeapon=()=>{},onHatch=()=>{},onCrewSpeech=()=>{}}){
+export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,onSave,getCargo,getCompanions,getWorldCanvas,getWorldRenderer,notify,onEditAvatar,onExitCrewTest,crewAvatarReady=()=>true,getCombat=()=>null,switchWeapon=()=>{},onHatch=()=>{},onCrewSpeech=()=>{},onOfficerCommand=()=>false}){
  const style=document.createElement("style");
  style.textContent=`
  #space-flight[hidden]{display:none!important}
@@ -304,8 +304,14 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
  const gestureIcons={salute:"🫡",handshake:"🤝",thumbsUp:"👍",doubleThumbs:"👍👍",hug:"🫂"};
  let crewTarget=null,crewView=false,activeVoyage=null;
  function showCrew(id){
-  const interior=get()?.interior;
+  const current=get(),interior=current?.interior;
   if(!interior||interior.mode!=="interior"||interior.seated||!interior.nearCrew().some(person=>person.id===id))return false;
+  if(id==="navigator"&&!current.isCrewTest){
+   const reply=interior.talk(id,current);
+   if(reply?.ok&&onOfficerCommand(current)){
+    crewTarget=id;held.clear();resetShipStick();resetLookStick();updateNearby();return true;
+   }
+  }
   crewTarget=crewTarget===id?null:id;
   updateNearby();
   return true;
@@ -380,6 +386,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
     if(reply?.message)$("flight-dialogue").textContent=reply.ok?
      (person.title||person.name)+"「"+reply.message+"」":reply.message;
     if(reply?.ok&&reply.message)onCrewSpeech(person.id,reply.message,current?.interior);
+    if(reply?.ok&&person.id==="navigator"&&!current.isCrewTest)onOfficerCommand(current);
    });
    row.append(talk);
    for(const [id,move] of Object.entries(CREW_GESTURES)){
@@ -455,7 +462,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
  });
  function applyMove(dt){
   const v=get(),state=v?.interior;
-  if(!state||!Number.isFinite(dt)||dt<=0||document.querySelector("#avatar-v10-dialog[open]"))return;
+  if(!state||!Number.isFinite(dt)||dt<=0||document.querySelector("#avatar-v10-dialog[open],#officer-command-dialog[open]"))return;
   if(lookPointer!==null){
    const d=shipCameraStickDelta(lookStick,dt);
    if(chase&&canPilot(v)){
