@@ -1,4 +1,4 @@
-import {PORTABLE_GEAR} from './surface-security.mjs?v=20261224-player';
+import {PORTABLE_GEAR} from './surface-security.mjs?v=20261224-wave';
 // The interaction locations and distance are game-scene eligibility checks,
 // not real weapon range or performance. All attacks are abstract HP actions.
 export const PLAYER_ARMORY_POSITION=Object.freeze({x:-5.35,z:14.7,radius:2.4});

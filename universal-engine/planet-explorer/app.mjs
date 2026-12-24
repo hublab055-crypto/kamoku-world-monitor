@@ -1,6 +1,6 @@
-import {playerPortableZone,playerPortableTargets} from "./player-portable.mjs?v=20261224-player";
-import {installPlayerPortableUI} from "./player-portable-ui.mjs?v=20261224-player";
-import {PORTABLE_GEAR,encounterAltitude} from "./surface-security.mjs?v=20261224-player";
+import {playerPortableZone,playerPortableTargets} from "./player-portable.mjs?v=20261224-wave";
+import {installPlayerPortableUI} from "./player-portable-ui.mjs?v=20261224-wave";
+import {PORTABLE_GEAR,encounterAltitude} from "./surface-security.mjs?v=20261224-wave";
 import {SECURITY_IDS,securityMount} from "./ship-security.mjs?v=20261223-defense-watch";
 import {CrewSortie} from "./crew-sortie.mjs?v=20261223-defense-watch";
 import {collides,workshopObstacles,vehicleVisual} from "./vehicle-fleet.mjs?v=20261223-defense-watch";
@@ -45,7 +45,7 @@ import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
 import {ShipJourney} from "./ship-journey.mjs?v=20261223-defense-watch";
 import {SHIP_CREW} from "./ship-interior.mjs?v=20261223-defense-watch";
-import {SurfaceStarship} from "./surface-starship.mjs?v=20261224-player";
+import {SurfaceStarship} from "./surface-starship.mjs?v=20261224-wave";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261222-walk-clearance";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
@@ -58,7 +58,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261224-player";
+import {ExplorerRenderer} from "./render.mjs?v=20261224-wave";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -440,13 +440,21 @@ function playerPortableChange(action,key){
  if(result?.ok)conquestDirty=true;
  return result;
 }
+// Practice uses the landed ship's existing fictional encounter and armory.
+function enemyWaveState(){
+ const v=voyage,site=surfaceShip?.present(solarSystem?.currentId)?surfaceShip:null;
+ const nearby=!!site&&!crewTestState&&!v?.carrierDocking&&(v?.active?v.isGrounded?.():conquestGround()&&!access?.inside&&!fauna?.mount&&!hangarBuggy?.surfaceDriving&&site.offsetFromCoords(controller.origin,controller.x,controller.z,planet.radiusM)?.hullDistanceM<650);
+ const encounter=nearby?site.surfaceEncounter:null,conflict=!!carrierGuild.conquest.active;
+ return {encounter,canStart:!!encounter&&!conflict&&!encounter.waveRunning&&!encounter.living.length,canStop:!!encounter?.waveRunning,conflict};
+}
 function advanceSurfaceSecurity(v,combat,dt){
  if(crewTestState||!surfaceShip?.present(solarSystem.currentId)||v?.carrierDocking||!(dt>0))return;
  const encounter=surfaceShip.surfaceEncounter,armory=surfaceShip.securityArmory;
- encounter.advance(dt,{autoAllowed:!!v?.active,passable:(x,z,u)=>encounterAltitude(u.kind)>0||Number.isFinite(shipGroundHeight(terrain,surfaceShip,x,z))});
- if(encounter.living.length||!encounter.started&&encounter.auto&&v?.active)conquestDirty=true;
+ const event=encounter.advance(dt,{autoAllowed:!!v?.active,passable:(x,z,u)=>encounterAltitude(u.kind)>0||Number.isFinite(shipGroundHeight(terrain,surfaceShip,x,z))});
+ if(event)log(event.message);
+ if(event||encounter.waveRunning||encounter.living.length||!encounter.started&&encounter.auto&&v?.active)conquestDirty=true;
  if(!v?.active||!v.isGrounded())return;
- const security=v.interior.security,alert=!!combat?.groundRadar.active;
+ const security=v.interior.security,alert=!!combat?.groundRadar.active||encounter.waveRunning;
  const wanted=security.mode==="deploy"||security.mode==="auto"&&alert;
  const crew=v.interior.crew.filter(m=>SECURITY_IDS.includes(m.id));
  for(const m of crew){
@@ -1200,10 +1208,10 @@ function doFrame(t,source="window",xrFrameInput=null){
    if(source==="window"){renderer.frame(controller,dt);shipCombatUI?.update(0,{vr:false,mechanismDt:dt});requestAnimationFrame(doFrame);}
    return shipMove||{traveledM:0,altitudeM:1.62,blocked:false,indoor:true,onShip:true};
   }
-  if(!$("avatar-v10-dialog").open)voyage.interior?.greetings.advance(voyage.interior,shipWorldDt,crewAvatarReady,{status:voyage.status,autopilot:voyage.autopilot,voyage,combat,conquest:!!carrierGuild.conquest.active||!!combat?.groundRadar.active,notify:log,firstOfficer:carrierGuild.firstOfficer,officerContext:officerContext()});
+  if(!$("avatar-v10-dialog").open)voyage.interior?.greetings.advance(voyage.interior,shipWorldDt,crewAvatarReady,{status:voyage.status,autopilot:voyage.autopilot,voyage,combat,conquest:!!carrierGuild.conquest.active||!!combat?.groundRadar.active||!!enemyWaveState().encounter?.waveRunning,notify:log,firstOfficer:carrierGuild.firstOfficer,officerContext:officerContext()});
   if(voyage.isGrounded?.()&&!crewTestState){
    advanceSurfaceSecurity(voyage,combat,shipWorldDt);
-   voyage.interior.security.advance(dt,voyage,combat,SHIP_CREW,{alert:!!combat?.groundRadar.active});
+   voyage.interior.security.advance(dt,voyage,combat,SHIP_CREW,{alert:!!combat?.groundRadar.active||!!enemyWaveState().encounter?.waveRunning});
    if(surfaceShip?.securityArmory.portable)for(const m of voyage.interior.crew){const g=surfaceShip.securityArmory.members[m.id];if(g?.flash>0)m.securityStatus=PORTABLE_GEAR[g.equipped].name+" 使用中";}
    advanceCrewSortie(shipWorldDt);
   }
@@ -3834,7 +3842,7 @@ playerPortableUI=installPlayerPortableUI({host:document.querySelector(".canvas-w
 function installCrewDutyPanel(){
  const host=document.querySelector(".canvas-wrap"),root=document.createElement("details");
  root.style.cssText="position:absolute;right:8px;bottom:88px;z-index:3590;width:min(245px,70vw);max-height:46vh;overflow:auto;background:#102635ed;color:#e8f7ff;border:1px solid #568798;border-radius:9px;padding:7px;font:12px/1.4 system-ui";
- root.innerHTML='<summary style="cursor:pointer;padding:6px">クルー指揮</summary><div data-ship><label><input type="checkbox" data-fire> 火器管制</label><label><input type="checkbox" data-engine> 機関士・自動補給整備</label><output data-status></output><div data-security><button data-sec-deploy>保安班 警戒配置</button><button data-sec-recall>帰艦</button><button data-sec-auto>自動警戒</button><output data-sec-status></output><details data-armory><summary>武器庫・接近警戒</summary><label><input type="checkbox" data-patrol-auto> 自動接近イベント</label><button data-patrol-start>接近イベント開始</button><output data-patrol-status></output><label><input type="checkbox" data-portable> 携行装備を使用</label><div data-gear></div><output data-stock style="white-space:pre-line"></output></details></div><div data-sortie><button data-sortie-start>採掘車 自動出庫・帰庫</button><button data-sortie-recall>帰庫指示</button><button data-sortie-pause>一時停止</button><button data-sortie-release>手動回収へ切替</button><output data-sortie-status></output></div><label><input type="checkbox" data-navigator> 副官・航法通信</label><details data-officer><summary>副官の業務報告・点検</summary><output data-inspection style="white-space:pre-line"></output><button data-report>所属勢力へ業務報告</button><details><summary>航行・業務日誌</summary><output data-journal style="white-space:pre-line"></output></details><details><summary>勢力宛て報告履歴</summary><output data-reports style="white-space:pre-line"></output></details></details><div data-reactor><button data-engine-order="power">主電源</button><button data-engine-order="engine">機関起動／停止</button></div><div data-lock><button data-order="inner">内ハッチ</button><button data-order="depress">減圧</button><button data-order="press">再与圧</button><button data-order="outer">外ハッチ</button></div></div><div data-ground><label><input type="checkbox" data-follow> 地上班・追従戦闘</label><label><input type="checkbox" data-mining> 採掘車 自律採掘・運搬</label><output data-mining-status></output></div>';
+ root.innerHTML='<summary data-title style="cursor:pointer;padding:6px">クルー指揮</summary><div data-wave hidden><output data-wave-status aria-live="polite"></output><button data-wave-start>仮WAVE開始</button><button data-wave-stop hidden>中止</button><small>弾薬・艦の損傷は通常通り。報酬なし。</small></div><div data-ship><label><input type="checkbox" data-fire> 火器管制</label><label><input type="checkbox" data-engine> 機関士・自動補給整備</label><output data-status></output><div data-security><button data-sec-deploy>保安班 警戒配置</button><button data-sec-recall>帰艦</button><button data-sec-auto>自動警戒</button><output data-sec-status></output><details data-armory><summary>武器庫・接近警戒</summary><label><input type="checkbox" data-patrol-auto> 自動接近イベント</label><button data-patrol-start>接近イベント開始</button><output data-patrol-status></output><label><input type="checkbox" data-portable> 携行装備を使用</label><div data-gear></div><output data-stock style="white-space:pre-line"></output></details></div><div data-sortie><button data-sortie-start>採掘車 自動出庫・帰庫</button><button data-sortie-recall>帰庫指示</button><button data-sortie-pause>一時停止</button><button data-sortie-release>手動回収へ切替</button><output data-sortie-status></output></div><label><input type="checkbox" data-navigator> 副官・航法通信</label><details data-officer><summary>副官の業務報告・点検</summary><output data-inspection style="white-space:pre-line"></output><button data-report>所属勢力へ業務報告</button><details><summary>航行・業務日誌</summary><output data-journal style="white-space:pre-line"></output></details><details><summary>勢力宛て報告履歴</summary><output data-reports style="white-space:pre-line"></output></details></details><div data-reactor><button data-engine-order="power">主電源</button><button data-engine-order="engine">機関起動／停止</button></div><div data-lock><button data-order="inner">内ハッチ</button><button data-order="depress">減圧</button><button data-order="press">再与圧</button><button data-order="outer">外ハッチ</button></div></div><div data-ground><label><input type="checkbox" data-follow> 地上班・追従戦闘</label><label><input type="checkbox" data-mining> 採掘車 自律採掘・運搬</label><output data-mining-status></output></div>';
  for(const el of root.querySelectorAll("label,output"))el.style.display="block";
  for(const el of root.querySelectorAll("button"))el.style.cssText="min-height:36px;margin:2px";
  host?.append(root);
@@ -3850,6 +3858,8 @@ function installCrewDutyPanel(){
  q("portable").onchange=()=>{if(surfaceShip){surfaceShip.securityArmory.portable=q("portable").checked;if(voyage?.interior.security.outside(voyage.interior)||voyage?.interior.security.activeId){voyage.interior.security.request("recall");log("装備を変更しました。帰艦後に再警戒してください");}conquestDirty=true;}};
  q("patrol-auto").onchange=()=>{if(surfaceShip){surfaceShip.surfaceEncounter.auto=q("patrol-auto").checked;conquestDirty=true;}};
  q("patrol-start").onclick=()=>{if(voyage?.isGrounded()&&surfaceShip?.present(solarSystem.currentId)&&surfaceShip.surfaceEncounter.start()){conquestDirty=true;log("対地警戒イベント開始：未識別接触が接近中");}};
+ q("wave-start").onclick=()=>{const w=enemyWaveState();if(w.canStart&&w.encounter.startWaves()){conquestDirty=true;log("仮WAVE 1/3 開始");}};
+ q("wave-stop").onclick=()=>{const w=enemyWaveState();if(w.canStop&&w.encounter.stopWaves()){conquestDirty=true;log("仮WAVE 中止");}};
  q("sec-deploy").onclick=()=>voyage?.interior?.security.request("deploy");
  q("sec-recall").onclick=()=>voyage?.interior?.security.request("recall");
  q("sec-auto").onclick=()=>voyage?.interior?.security.request("auto");
@@ -3900,12 +3910,22 @@ function installCrewDutyPanel(){
  return {update(){
   const v=voyage,ship=Boolean(v?.active&&!v.carrierDocking?.visitor&&!crewTestState),ground=!voyage?.active&&conquestGround();
   root.hidden=!ship&&!ground;q("ship").hidden=!ship;q("ground").hidden=!ground;
+  const w=enemyWaveState(),enc=w.encounter;
+  q("wave").hidden=!enc;
+  const summary="クルー指揮"+(enc?.wave?"｜"+enc.status:"");
+  if(q("title").textContent!==summary)q("title").textContent=summary;
+  if(enc){
+   q("wave-start").hidden=w.canStop;q("wave-start").disabled=!w.canStart;
+   q("wave-start").textContent=enc.wave?"再演習":"仮WAVE開始";q("wave-stop").hidden=!w.canStop;
+   const status=enc.wave?enc.status:w.conflict?"コンクエスト中は演習不可":enc.living.length?"接近イベント終了後に開始":"仮WAVE：全3段階";
+   if(q("wave-status").textContent!==status)q("wave-status").textContent=status;
+  }
   if(ship){
    const security=v.interior.security;q("security").hidden=!v.isGrounded();q("sec-status").textContent=security.status+"｜"+v.interior.crew.filter(m=>SECURITY_IDS.includes(m.id)).map(m=>m.name+" "+(m.securityStatus||"待機")).join("／");
    const armory=surfaceShip?.securityArmory,encounter=surfaceShip?.surfaceEncounter;
    q("armory").hidden=!surfaceShip?.present(solarSystem.currentId);
    if(armory&&encounter&&root.open&&q("armory").open){
-    q("portable").checked=armory.portable;q("patrol-auto").checked=encounter.auto;q("patrol-start").disabled=!!encounter.living.length;
+    q("portable").checked=armory.portable;q("patrol-auto").checked=encounter.auto;q("patrol-start").disabled=!!encounter.living.length||encounter.waveRunning;
     q("patrol-status").textContent=encounter.status;
     for(const {id,select,out} of gearRows){const m=armory.members[id];select.value=m.preferred;select.disabled=!!m.equipped;out.textContent=m.equipped?" 装備中・残 "+m.ammo:" 保管中";}
     q("stock").textContent=Object.entries(PORTABLE_GEAR).map(([k,g])=>g.name+"：予備 "+armory.stock[k]).join("\n");
