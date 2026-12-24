@@ -1,8 +1,9 @@
+import {ARMORY_SHELVES,ARMORY_SLOTS} from "./ship-armory-layout.mjs?v=20261224-access";
 import {encounterAltitude} from "./surface-security.mjs?v=20261224-wave";
 import {deckFlightVisuals,turretMuzzle} from "./turret-flight.mjs?v=20261224-deck-sight";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 import {radarGridGeometry,RADAR_RADIUS,normalizeRadarRange,SENSOR_COLORS} from "./ship-radar.mjs?v=20261223-defense-watch";
-import {RADAR_MOUNT,OPTICAL_MOUNT,ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,BARRIER_MOUNT,INNER_HATCH_Z,turretShotVisual,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261223-defense-watch";
+import {RADAR_MOUNT,OPTICAL_MOUNT,ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,BARRIER_MOUNT,INNER_HATCH_Z,turretShotVisual,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261224-access";
 import {buggyChaseCamera,cameraInRenderPatch} from "./buggy-camera.mjs?v=20261220-free-bike";
 import {PORT_BERTHS,PORT_FLOOR,officerFor} from "./carrier-port.mjs?v=20261219-carrier-port";
 import {CAROUSEL,CAROUSEL_SLOTS} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
@@ -24,10 +25,10 @@ import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
-import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261223-defense-watch";
+import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261224-access";
 import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261223-defense-watch";
 import {normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261223-defense-watch";
-import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261224-deck-sight";
+import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261224-access";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs";
 import {geoNormal,geoOffset,geoLocal,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
 import {buildRiverWaterPatch} from "./landscape-relief.mjs";
@@ -88,7 +89,7 @@ import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT
 import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20261223-defense-watch";
 import {windshieldTelemetry,windshieldBodyId,compassLabel,pitchLadderOffset} from "./ship-windshield-hud.mjs?v=20261116-pitch-ladder";
 import {starshipDescentHeight} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
-import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261224-deck-sight";
+import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261224-access";
 import {shipCameraPose} from "./ship-view-controls.mjs?v=20261223-defense-watch";
 import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261224-deck-sight";
 import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261224-deck-sight";
@@ -1833,13 +1834,33 @@ export class ExplorerRenderer{
   }
  }
  drawSecurityArmory(vp,person){
-  if(person.deck!=="upper"||!this.surfaceStarship?.securityArmory)return;
-  // Wall rack above the existing security console, inside its collision footprint.
-  const base=multiply4(vp,translate(-5.35,UPPER_Y+1.65,14.7)),light=[.7,.9,1];
-  const part=(x,y,z,w,h,d,c)=>this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(base,multiply4(translate(x,y,z),scale3(w,h,d))),light,1,.85,c);
-  part(-.44,.10,0,.08,.78,1.64,[.24,.31,.36]);
-  for(const z of [-.66,-.33,0,.33,.66]){part(-.34,.12,z,.14,.55,.24,[.34,.41,.46]);part(-.25,-.16,z,.08,.08,.18,[.30,.67,.76]);}
-  part(-.30,-.31,0,.32,.10,1.66,[.19,.25,.30]);
+  const armory=this.surfaceStarship?.securityArmory;
+  if(person.deck!=="upper"||!armory||Math.abs(person.z-14.97)>8)return;
+  // Stylised fictional inventory props and sealed supply cases; the stock
+  // counter remains the authoritative quantity (cases are visual markers).
+  const weaponZ=ARMORY_SHELVES[0].z,ammoZ=ARMORY_SHELVES[1].z,light=[.7,.9,1];
+  const part=(shape,x,y,z,w,h,d,c)=>this.drawMesh(this.ownerPrimitiveMeshes[shape],multiply4(vp,multiply4(translate(x,UPPER_Y+y,z),scale3(w,h,d))),light,1,.85,c);
+  const colors=[[.23,.39,.48],[.34,.44,.27],[.48,.30,.24],[.29,.37,.46],[.24,.62,.65]],dark=[.17,.22,.27];
+  ARMORY_SLOTS.forEach(({key,x},i)=>{
+   const color=colors[i],stock=armory.stock[key]||0;
+   // Equipment models on display, distinct from ammunition stock.
+   for(const y of [1.22,1.99]){
+    if(key==="drone"){
+     part("sphere",x,y,weaponZ,.36,.19,.30,color);part("cube",x,y,weaponZ,.70,.06,.27,dark);
+     for(const dx of [-.30,.30])part("sphere",x+dx,y,weaponZ,.17,.07,.20,color);
+    }else{
+     const long=key==="sniper"||key==="aa"||key==="at";
+     part("cube",x,y,weaponZ,long?.83:.66,.15,.20,color);
+     part("cube",x-.28,y-.095,weaponZ,.14,.16,.16,dark);
+     part("cube",x+.29,y+.10,weaponZ,.12,.05,.16,dark);
+    }
+   }
+   const crates=Math.min(4,Math.ceil(stock/Math.max(1,({smg:30,aa:5,at:5,sniper:12,drone:8})[key])));
+   for(let n=0;n<crates;n++){
+    const cx=x+(n%2-.5)*.47,y=n<2?.48:1.21;
+    part("cube",cx,y,ammoZ,.43,.43,.49,color);part("cube",cx,y+.22,ammoZ,.45,.055,.51,dark);part("cube",cx,y,ammoZ+.25,.23,.10,.02,[.83,.76,.43]);
+   }
+  });
  }
  drawSecurityGear(vp,transform,actor,light){
   const armory=this.surfaceStarship?.securityArmory,m=actor.id==="player"?armory?.player:armory?.members[actor.id];if(!m?.equipped)return;

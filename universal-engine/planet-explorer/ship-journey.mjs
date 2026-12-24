@@ -1,11 +1,11 @@
 import {normalizeRadarRange} from "./ship-radar.mjs?v=20261223-defense-watch";
-import {ShipAirlock,INNER_HATCH_Z,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,roofAirlockNear} from "./ship-deck-operations.mjs?v=20261223-defense-watch";
+import {ShipAirlock,INNER_HATCH_Z,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,roofAirlockNear} from "./ship-deck-operations.mjs?v=20261224-access";
 import {restoreCarrierDocking,carrierDockingLabel,tickCarrierDocking} from "./carrier-docking.mjs?v=20261219-carrier-port";
 import {atHub} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
 import {SHIP_STERN,EXIT_RAMP,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
 import {bodyById,systemIdFor} from "./solar-system.mjs?v=20261112-warp";
 import {SpaceVoyage} from "./space-voyage.mjs?v=20261223-defense-watch";
-import {ShipInterior,PILOT_SEAT_Z,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=20261223-defense-watch";
+import {ShipInterior,PILOT_SEAT_Z,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=20261224-access";
 import {normalizeTurrets} from "./ship-turrets.mjs?v=20261223-defense-watch";
 import {advanceManualRoute,advanceRouteMotion,routeIntercept,remainingRouteFraction} from "./ship-route-motion.mjs?v=20261110-brake";
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -92,7 +92,12 @@ export class ShipJourney{
   this.interior.seated=this.seated;
   if(this.seated){this.interior.z=PILOT_SEAT_Z;this.interior.deck="upper";}
   if(!this.canOpenHatch()&&!(orbitalSaved&&this.interior.deck==="lower"&&this.interior.z>INNER_HATCH_Z+.3))this.hatchOpen=false;
-  this.airlockWalk=null;this.airlockSequence=null;this.airlockMessage="";this.syncAirlock();
+  this.airlockWalk=null;this.airlockSequence=null;this.airlockMessage="";
+  // Restore the crew's ownership if an NPC was actually in the lock or slope
+  // at save time, before permitting a competing return request.
+  const transitCrew=this.interior.crew.find(m=>m.id===this.interior.security.activeId);
+  this.securityTransit=!!transitCrew&&(transitCrew.deck==="roof-ramp"||transitCrew.deck==="upper"&&transitCrew.z>ROOF_INNER_Z+.28);
+  this.syncAirlock();
   if(this.isCarrierDocked())this.interior.rampEndY=-2;
  }
  get active(){return true;}
@@ -206,8 +211,9 @@ export class ShipJourney{
  roofChamber(){const i=this.interior;return i.deck==="upper"&&i.z>ROOF_INNER_Z+.28&&i.z<ROOF_OUTER_Z-.28&&Math.abs(i.x)<=ROOF_RAMP.halfWidth-.27;}
  roofAirlockAction(action){
   const i=this.interior,a=this.roofAirlock;
-  if(this.securityTransit&&action!=="suit")return {ok:false,message:"保安班が上部与圧室を使用中です"};
   if(action==="cancel-walk")return this.cancelAirlockWalk();
+  if(action==="auto-return")return this.requestRoofReturn();
+  if(this.securityTransit&&action!=="suit")return {ok:false,message:"保安班が上部与圧室を使用中です"};
   if(action==="auto-exit")return this.requestAirlockExit("roof");
   if(action==="walk-out"||action==="walk-in")return this.startAirlockWalk("roof",action==="walk-out");
   if(!roofAirlockNear(i)||this.carrierDocking?.visitor)return {ok:false,message:"2階の与圧室へ移動してください"};
@@ -225,7 +231,10 @@ export class ShipJourney{
   }else if(action==="outer"){
    if(!this.roofAccessAllowed()||!i.suitOn||a.inner||a.pressure>.01||a.cycle!==null)
     return {ok:false,message:"安全な航行状態・宇宙服・内ハッチ閉・減圧完了を確認してください"};
-   if(i.deck!=="upper"||!this.roofChamber())return {ok:false,message:"外ハッチの近くで操作してください"};
+   // Exterior panel: reopening a safely depressurized chamber is permitted.
+   // Closing from outside is not permitted; occupants must be clear.
+   const exterior=!this.roofHatchOpen&&["roof","roof-ramp"].includes(i.deck)&&roofAirlockNear(i);
+   if(!exterior&&!this.roofChamber())return {ok:false,message:"外ハッチの近くで操作してください"};
    if(Math.abs(i.z-ROOF_OUTER_Z)<.45)return {ok:false,message:"ハッチの可動範囲から離れてください"};
    this.roofHatchOpen=!this.roofHatchOpen;result={ok:true,message:"上部甲板ハッチ "+(this.roofHatchOpen?"開":"閉")};
   }else return {ok:false,message:"操作不明"};
@@ -268,6 +277,56 @@ export class ShipJourney{
    [[0,i.z],[0,out?(i.orbitalExterior?EXIT_RAMP.end-.35:EXIT_RAMP.end):INNER_HATCH_Z+2.5]];
   this.airlockWalk={which,out,points};return {ok:true,message:out?"船外へ移動します":"減圧室へ戻ります"};
  }
+ canRequestRoofReturn(){
+  const i=this.interior;
+  return !this.seated&&!i.buggyMounted&&!this.carrierDocking?.visitor&&!this.airlockSequence&&!this.airlockWalk&&this.roofAccessAllowed()&&i.suitOn&&["roof","roof-ramp"].includes(i.deck)&&roofAirlockNear(i);
+ }
+ requestRoofReturn(){
+  if(!this.canRequestRoofReturn())return {ok:false,message:"宇宙服を装着し甲板後端の帰艦口へ移動してください"};
+  this.airlockSequence={which:"roof",returning:true,phase:"prepare",center:(ROOF_INNER_Z+ROOF_OUTER_Z)/2};
+  this.airlockMessage="帰艦手順を開始します";return {ok:true,message:this.airlockMessage};
+ }
+ advanceRoofReturn(job,dt){
+  const i=this.interior,a=this.roofAirlock,exit=ROOF_RAMP.end+.32;
+  const stop=message=>{this.airlockSequence=null;this.airlockMessage=message;};
+  if(!i.suitOn||i.seated||i.buggyMounted||!this.roofAccessAllowed()){stop("宇宙服と航行状態を確認してください");return;}
+  const go=(x,z)=>{const before=[i.x,i.z],r=this.moveAirlockPoint(x,z,dt);if(r===false||r===null&&Math.hypot(i.x-before[0],i.z-before[1])<1e-7)stop("通路に障害物があります。通路脇へ移動して再試行してください");return r;};
+  if(job.phase==="prepare"){
+   // A crew-owned transit must finish first. Wait beside the roof opening
+   // rather than occupying its narrow centre path.
+   if(this.securityTransit){
+    this.airlockMessage="保安班の通過を待機中";
+    if(i.deck==="roof-ramp"){go(0,exit);return;}
+    if(i.deck==="roof"&&i.z<exit-.035){go(i.x,exit);return;}
+    if(i.deck==="roof"&&Math.abs(i.x)<1.8){go(i.x<0?-2.2:2.2,exit);return;}
+    return;
+   }
+   if(a.cycle!==null){this.airlockMessage="気圧調整中";return;}
+   if(!this.roofHatchOpen){
+    if(a.inner){const r=a.toggleInner({outer:false,ground:false});if(!r.ok){stop(r.message);return;}this.syncAirlock();}
+    if(a.pressure>.01){const r=a.startCycle(0,{outer:false,ground:false,suit:i.suitOn});if(!r.ok){stop(r.message);return;}this.airlockMessage="帰艦前に減圧中";return;}
+    this.roofHatchOpen=true;this.syncAirlock();
+   }
+   if(a.inner||a.pressure>.01){stop("減圧室の状態を確認してください");return;}
+   job.points=i.deck==="roof"?[[i.x,exit],[0,exit],[0,job.center]]:[[0,i.z],[0,job.center]];
+   job.phase="walk";this.airlockMessage="減圧室へ移動中";
+  }
+  if(job.phase==="walk"){
+   if(!this.roofHatchOpen||a.inner||a.pressure>.01){stop("外ハッチの状態が変わりました");return;}
+   const p=job.points[0];if(p){if(go(...p)===true)job.points.shift();return;}
+   if(!this.roofChamber()){stop("減圧室内の位置を確認してください");return;}
+   job.phase="seal";
+  }
+  if(job.phase==="seal"){
+   if(!this.roofChamber()){stop("減圧室内の位置を確認してください");return;}
+   if(this.roofHatchOpen){const r=this.roofAirlockAction("outer");if(!r.ok){stop(r.message);return;}}
+   if(a.cycle!==null){this.airlockMessage="再与圧中";return;}
+   if(a.pressure<.99){const r=this.roofAirlockAction("press");if(!r.ok){stop(r.message);return;}this.airlockMessage="再与圧中";return;}
+   if(!a.inner){const r=this.roofAirlockAction("inner");if(!r.ok){stop(r.message);return;}}
+   job.phase="exit";this.airlockMessage="艦内へ移動中";
+  }
+  if(job.phase==="exit"&&go(0,ROOF_INNER_Z-.85)===true)stop("帰艦完了・再与圧済み");
+ }
  // The dedicated button completes the normal safe sequence from inside the
  // chamber; it never overrides a sealed door or moves the avatar through it.
  canRequestAirlockExit(which){
@@ -291,6 +350,7 @@ export class ShipJourney{
  }
  advanceAirlockSequence(dt){
   const job=this.airlockSequence;if(!job||!(dt>0))return;
+  if(job.returning){this.advanceRoofReturn(job,dt);return;}
   const roof=job.which==="roof",i=this.interior,a=roof?this.roofAirlock:this.airlock,ground=!roof&&this.canOpenHatch();
   const stop=message=>{this.airlockSequence=null;this.airlockMessage=message;};
   if(i.seated||i.buggyMounted||!(roof?this.roofAccessAllowed():ground||this.orbitalAirlockAllowed())){stop("減圧室内の位置と航行状態を確認してください");return;}

@@ -1,11 +1,11 @@
-import {ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,MACHINEGUN_IDS,roofFixtureBlocked} from "./ship-deck-operations.mjs?v=20261223-defense-watch";
+import {ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,MACHINEGUN_IDS,roofFixtureBlocked} from "./ship-deck-operations.mjs?v=20261224-access";
 // NPC game roles and assigned stations, separate from the captain and officer.
 export const SECURITY_IDS=Object.freeze(["security","security-2","security-3","security-4"]);
 export const isSecurity=id=>SECURITY_IDS.includes(id);
 export const securityMount=id=>MACHINEGUN_IDS[SECURITY_IDS.indexOf(id)];
 const center=(ROOF_INNER_Z+ROOF_OUTER_Z)/2,approach=ROOF_INNER_Z-.65,exit=ROOF_RAMP.end+.32;
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
-const doorNear=i=>i.deck==="roof-ramp"||i.deck==="upper"&&i.z>ROOF_INNER_Z-.72||i.deck==="roof"&&i.z>ROOF_RAMP.end-.55&&Math.abs(i.x)<1.7;
+const doorNear=i=>i.deck==="roof-ramp"||i.deck==="upper"&&i.z>ROOF_INNER_Z-.72&&Math.abs(i.x)<1.15||i.deck==="roof"&&i.z>ROOF_RAMP.end-.55&&Math.abs(i.x)<1.15;
 const point=(x,z)=>({x,z});
 const stageFor=(m,going)=>m.deck==="roof"?(going?"out-lane":"in-lane"):m.deck==="roof-ramp"?(going?"out-ramp":"in-ramp"):m.z>ROOF_INNER_Z+.3?(going?"out-depress":"in-press"):going?"out-align":"in-home";
 const safeDeck=m=>m.deck==="upper"&&m.z<ROOF_INNER_Z-.3;
@@ -75,18 +75,19 @@ export class ShipSecurity{
   // Never take the shared airlock from the player or a separate walk sequence.
   const lockPhase=/^(out-(enter|depress|ramp)|in-(prepare|ramp|press|exit))$/.test(phase);
   if(lockPhase&&(doorNear(i)||v.airlockSequence||v.airlockWalk)&&!v.securityTransit){this.status="与圧室の空きを待機";return;}
-  if(lockPhase&&doorNear(i)){this.status="与圧室の空きを待機";return;}
   v.securityTransit=lockPhase;
   this.status=m.name+" "+(phase.startsWith("out")?"甲板へ移動":"帰艦中");
-  const closed=()=>{if(v.roofHatchOpen){v.roofHatchOpen=false;v.syncAirlock();}return true;};
+  const playerInside=()=>i.deck==="roof-ramp"||i.deck==="upper"&&i.z>ROOF_INNER_Z-.3&&Math.abs(i.x)<ROOF_RAMP.halfWidth;
+  const closed=()=>{if(v.roofHatchOpen){if(playerInside())return false;v.roofHatchOpen=false;v.syncAirlock();}return true;};
   const innerOpen=()=>{
-   if(v.roofHatchOpen)closed();
+   if(v.roofHatchOpen&&!closed())return false;
    if(a.cycle!==null)return false;
    if(a.pressure<.99){if(a.inner)a.toggleInner({outer:false,ground:false});a.startCycle(1,{outer:false,ground:false,suit:true});return false;}
    if(!a.inner){const r=a.toggleInner({outer:false,ground:false});if(!r.ok)return false;v.syncAirlock();}
    return true;
   };
   const outerOpen=()=>{
+   if(playerInside())return false;
    if(a.inner){const r=a.toggleInner({outer:false,ground:false});if(!r.ok)return false;v.syncAirlock();}
    if(a.cycle!==null)return false;
    if(a.pressure>.01){a.startCycle(0,{outer:false,ground:false,suit:true});return false;}
@@ -98,7 +99,7 @@ export class ShipSecurity{
    case "out-approach":if(move(0,approach))this.phase="out-enter";break;
    case "out-enter":if(innerOpen()&&move(0,center,"transit")){m.suitOn=true;this.phase="out-depress";}break;
    case "out-depress":if(outerOpen())this.phase="out-ramp";break;
-   case "out-ramp":if(v.roofHatchOpen&&move(0,exit,"transit")){closed();this.phase="out-lane";v.securityTransit=false;}break;
+   case "out-ramp":if(v.roofHatchOpen&&move(0,exit,"transit")&&closed()){this.phase="out-lane";v.securityTransit=false;}break;
    case "out-lane":if(move(lane,exit))this.phase="out-length";break;
    case "out-length":if(move(lane,mount.z+1.35))this.phase="out-station";break;
    case "out-station":if(move(mount.x,mount.z+1.35)){m.securityStatus="機銃配置";finish();}break;
@@ -106,7 +107,7 @@ export class ShipSecurity{
    case "in-length":if(move(lane,exit))this.phase="in-align";break;
    case "in-align":if(move(0,exit))this.phase="in-prepare";break;
    case "in-prepare":m.suitOn=true;if(outerOpen())this.phase="in-ramp";break;
-   case "in-ramp":if(v.roofHatchOpen&&move(0,center,"transit")){closed();this.phase="in-press";}break;
+   case "in-ramp":if(v.roofHatchOpen&&move(0,center,"transit")&&closed()){this.phase="in-press";}break;
    case "in-press":if(innerOpen())this.phase="in-exit";break;
    case "in-exit":if(move(0,approach,"transit")){m.suitOn=false;this.phase="in-home";v.securityTransit=false;}break;
    case "in-home":if(move(0,home.z))this.phase="in-home-side";break;
