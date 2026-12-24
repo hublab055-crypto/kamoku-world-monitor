@@ -1,5 +1,6 @@
-import {ShipSecurity,isSecurity} from "./ship-security.mjs?v=20261223-defense-watch";
-import {UPPER_BULKHEADS,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,ROOF_MIN_Z,roofFixtureBlocked,FIRE_CONTROL,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261223-defense-watch";
+import {ARMORY_SHELVES} from "./ship-armory-layout.mjs?v=20261224-access";
+import {ShipSecurity,isSecurity} from "./ship-security.mjs?v=20261224-access";
+import {UPPER_BULKHEADS,upperDoorHalfWidth,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,ROOF_MIN_Z,roofFixtureBlocked,FIRE_CONTROL,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261224-access";
 import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,CAROUSEL_CONSOLE,SERVICE_BAY,PARKING,SHIP_STERN,EXIT_RAMP,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
 import {SHIP_WIDTH,SHIP_WALK_LIMIT,LIVING_FURNITURE,footprint} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20261223-defense-watch";
@@ -16,9 +17,9 @@ export const SHIP_CREW=Object.freeze([
  {id:"navigator",name:"航法士",title:"副官",role:"航法・通信",x:-2.3,z:-10.8,yaw:0,seated:true},
  {id:"engineer",name:"機関士",role:"機関・整備",x:3.4,z:9.8,yaw:-Math.PI/2,seated:true},
  {id:"companion",name:"同行者",role:"火器管制・通信",x:2.3,z:-10.8,yaw:0,seated:true},
- {id:"security",name:"保安員1",role:"左舷前部機銃・与圧室",x:-3.5,z:14.7,yaw:Math.PI/2,seated:false},
+ {id:"security",name:"保安員1",role:"左舷前部機銃・与圧室",x:-3.5,z:14.1,yaw:Math.PI/2,seated:false},
  {id:"security-2",name:"保安員2",role:"右舷前部機銃",x:3.5,z:14.7,yaw:-Math.PI/2,seated:false},
- {id:"security-3",name:"保安員3",role:"左舷後部機銃",x:-2.1,z:15.3,yaw:Math.PI/2,seated:false},
+ {id:"security-3",name:"保安員3",role:"左舷後部機銃",x:-2.1,z:15.65,yaw:Math.PI/2,seated:false},
  {id:"security-4",name:"保安員4",role:"右舷後部機銃",x:2.1,z:15.3,yaw:-Math.PI/2,seated:false}
 ]);
 export const SHIP_STATIONS=Object.freeze([
@@ -34,7 +35,7 @@ import {HOTPLATE} from "./wax-hotplate.mjs?v=20261221-center-lock";
 import {WORKPIECE_SHELF} from "./workshop-cell.mjs?v=20261222-walk-clearance";
 const upperBlockers=[
  ...LIVING_FURNITURE.map(footprint),
- ...UPPER_BULKHEADS.flatMap(z=>[-1,1].map(side=>({x1:side<0?-SHIP_WIDTH/2:1.425,x2:side<0?-1.425:SHIP_WIDTH/2,z1:z-.13,z2:z+.13}))),
+ ...UPPER_BULKHEADS.flatMap(z=>[-1,1].map(side=>({x1:side<0?-SHIP_WIDTH/2:upperDoorHalfWidth(z),x2:side<0?-upperDoorHalfWidth(z):SHIP_WIDTH/2,z1:z-.13,z2:z+.13}))),
 ];
 const lowerBlockers=[
  footprint(BUGGY_PARTS_RACK),footprint(ENGINE_SERVICE_BENCH),footprint(CAROUSEL_CONSOLE),
@@ -45,7 +46,7 @@ const lowerBlockers=[
 upperBlockers.push(
  {x1:-5.75,x2:-2.95,z1:7.72,z2:11.9}, // reactor housing
  {x1:4.4,x2:6.4,z1:7.85,z2:11.65}, // monitoring console
- {x1:-5.9,x2:-4.7,z1:13.7,z2:15.7}, // security console
+ ...ARMORY_SHELVES.map(footprint), // weapon racks and ammunition shelving, separate clear aisle
  {x1:-1.0,x2:1.0,z1:PILOT_SEAT_Z-.65,z2:PILOT_SEAT_Z+.8}, // captain chair
  {x1:4.8,x2:6.1,z1:-11.25,z2:-9.6}
 );
@@ -69,7 +70,9 @@ export class ShipInterior{
     const prior=Array.isArray(data.crew)?data.crew.find(v=>v?.id===c.id):null;
     const migrate=prior?.seated&&![2,3,4,5].includes(data.layoutVersion);
     const x=!migrate&&valid(prior?.x)?clamp(prior.x,-SHIP_WALK_LIMIT,SHIP_WALK_LIMIT):c.x;
-    const z=!migrate&&valid(prior?.z)?clamp(prior.z,-12.4,SHIP_STERN-.3):c.z;
+    const oldArmoryHome=c.id==="security"?{x:-3.5,z:14.7}:c.id==="security-3"?{x:-2.1,z:15.3}:null;
+    const moveHome=oldArmoryHome&&prior&&!prior.securityManaged&&!prior.following&&(!prior.deck||prior.deck==="upper")&&Math.hypot(prior.x-oldArmoryHome.x,prior.z-oldArmoryHome.z)<.30;
+    const z=moveHome?c.z:!migrate&&valid(prior?.z)?clamp(prior.z,-12.4,SHIP_STERN-.3):c.z;
     return {...c,x,z,deck:isSecurity(c.id)&&["upper","roof","roof-ramp"].includes(prior?.deck)?prior.deck:"upper",suitOn:isSecurity(c.id)&&Boolean(prior?.suitOn),securityManaged:isSecurity(c.id)&&Boolean(prior?.securityManaged),yaw:!migrate&&valid(prior?.yaw)?prior.yaw:c.yaw,
      following:Boolean(prior?.following),
      seated:prior?.seated===undefined?Boolean(c.seated)&&!prior?.following:Boolean(prior.seated),
@@ -157,7 +160,7 @@ export class ShipInterior{
   return UPPER_BULKHEADS.every(wall=>{
    if((this.z-wall)*(crew.z-wall)>=0)return true;
    const x=this.x+(crew.x-this.x)*(wall-this.z)/(crew.z-this.z);
-   return Math.abs(x)<1.15;
+   return Math.abs(x)<upperDoorHalfWidth(wall)-.27;
   });
  }
  nearCrew(radius=CREW_REACH){
@@ -198,8 +201,8 @@ export class ShipInterior{
     member.routineTarget??{x:this.x+(i-1)*.65,z:this.z+1.25};
    if(this.deck!=="upper"&&member.following)continue;
    const crossing=UPPER_BULKHEADS.find(w=>(member.z-w)*(target.z-w)<0);
-   if(crossing!==undefined)target={x:0,z:crossing+(member.z<crossing ? .45 : -.45)};
-   const r=DECK_RAMP,side=member.x<0?-1:1,lane=side*1.08;
+   if(crossing!==undefined)target={x:crossing===7.6?(member.x<0?-1.5:1.5):0,z:crossing+(member.z<crossing ? .45 : -.45)};
+   const r=DECK_RAMP,side=member.x<0?-1:1,lane=side*1.5;
    // The stair occupies the centreline, use a level lane beside its opening.
    if(Math.max(member.z,target.z)>r.start&&Math.min(member.z,target.z)<r.openingEnd){
     if(member.z<r.start-.22&&target.z>r.start&&Math.abs(member.x-lane)>.12)target={x:lane,z:Math.min(member.z,r.start-.34)};

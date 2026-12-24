@@ -1,5 +1,5 @@
 import {paintOpticalScope} from "./ship-radar.mjs?v=20261223-defense-watch";
-import {MODULES,isMachineGun,stationNear,INNER_HATCH_Z,roofAirlockNear,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261223-defense-watch";
+import {MODULES,isMachineGun,stationNear,INNER_HATCH_Z,roofAirlockNear,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261224-access";
 export function installDeckOperationsUI({getVoyage,getCombat,notify,onAirlock,onRoofAirlock,onOuter,onFire,getTargets=()=>[]}){
  const host=document.querySelector(".canvas-wrap");if(!host)return {update(){}};
  const root=document.createElement("details");root.id="ship-deck-ops";root.hidden=true;
@@ -142,7 +142,7 @@ export function installDeckOperationsUI({getVoyage,getCombat,notify,onAirlock,on
  function update(force=false){
   const v=getVoyage(),c=getCombat(v),ops=c?.deckOps,i=v?.interior;
   const air=i&&!i.seated&&i.deck==="lower"&&(Math.abs(i.z-INNER_HATCH_Z)<5.4||i.orbitalExterior&&i.z>INNER_HATCH_Z);
-  const localId=roofEquipmentNear(i,c?.turrets),station=localId&&ops?.turrets[localId]?"turret":stationNear(i),roof=roofAirlockNear(i)||v?.airlockWalk?.which==="roof",place=roof?"roof-air":air||v?.airlockWalk?.which==="hangar"?"air":station||(v?.seated?"landing":null);
+  const localId=roofEquipmentNear(i,c?.turrets),station=localId&&ops?.turrets[localId]?"turret":stationNear(i),roof=roofAirlockNear(i)||v?.airlockWalk?.which==="roof"||v?.airlockSequence?.which==="roof",place=roof?"roof-air":air||v?.airlockWalk?.which==="hangar"?"air":station||(v?.seated?"landing":null);
   const airPlace=place==="air"||place==="roof-air";
   if(v?.active&&!v.carrierDocking?.visitor&&place==="turret"&&ops?.turrets[localId]&&!i.buggyMounted){
    ops.selected=localId;root.hidden=true;root.open=false;key="";lastPlace=null;updateTurret(v,c,localId);return;
@@ -157,12 +157,13 @@ export function installDeckOperationsUI({getVoyage,getCombat,notify,onAirlock,on
    const action=roof?onRoofAirlock:onAirlock,which=roof?"roof":"hangar",lock=roof?v.roofAirlock:v.airlock,outer=roof?v.roofHatchOpen:v.hatchOpen;
    if(!lock)return;
    const out=v.airlockWalkAllowed?.(which,true),back=v.airlockWalkAllowed?.(which,false),chamber=roof?v.roofChamber?.():v.inChamber?.();
-   const next=[place,lock.inner,outer,i.suitOn,lock.cycle,lock.pressure<=.01,lock.pressure>=.99,out,back,chamber,v.canRequestAirlockExit?.(which),!!v.airlockWalk,!!v.airlockSequence,v.hatchLocked,v.airlockMessage].join("/");
+   const next=[place,lock.inner,outer,i.suitOn,lock.cycle,lock.pressure<=.01,lock.pressure>=.99,out,back,chamber,v.canRequestAirlockExit?.(which),!!v.airlockWalk,!!v.airlockSequence,v.canRequestRoofReturn?.(),v.securityTransit,v.hatchLocked,v.airlockMessage].join("/");
    if(!force&&key===next){if(status)status.textContent="気圧 "+Math.round(lock.pressure*100)+"% "+(lock.cycle!==null?"調整中":"");return;}
    key=next;content.replaceChildren();status=line("気圧 "+Math.round(lock.pressure*100)+"%");
    line("内 "+(lock.inner?"開":"閉")+" / 外 "+(outer?"開":"閉")+" / 宇宙服 "+(i.suitOn?"装着":"なし"));
    if(v.airlockMessage)line(v.airlockMessage);
    if(v.airlockWalk||v.airlockSequence){button("自動歩行を中止",()=>action("cancel-walk"));return;}
+   if(roof&&v.canRequestRoofReturn?.())button("帰艦（安全手順）",()=>action("auto-return")).style.background="#197453";
    if(out)button(roof?"上部甲板へ":"船外へ",()=>action("walk-out")).style.background="#197453";
    else if(v.canRequestAirlockExit?.(which)&&!outer)button(roof?"上部甲板へ（安全手順）":"船外へ（安全手順）",()=>action("auto-exit")).style.background="#197453";
    else if(back)button("減圧室へ戻る",()=>action("walk-in")).style.background="#197453";
