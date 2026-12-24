@@ -200,8 +200,13 @@ export class CrewMining {
   let p=this.pose;
   if(distance(p,work.center||ctx.controller)>120){p.speed=0;this.status="採掘車が作業範囲外です";if(work.center)this.enabled=false;return;}
   const candidates=(nodes||[]).filter(n=>n.kind==="stone"&&distance(n,p)<35).map(visual).filter(Boolean);
-  let target=candidates.find(n=>n.id===this.target);
-  if(!target){target=candidates.sort((a,b)=>distance(a,p)-distance(b,p))[0];this.target=target?.id;if(this.workKind==="scoop")this.workGoal=null;}
+  // An RTS priority is a real, still available node within the sortie
+  // envelope. Cargo loading/return orders retain precedence.
+  const preferred=work.center&&!work.returnRequested&&work.preferredTarget?
+   (nodes||[]).find(n=>n.kind==="stone"&&n.id===work.preferredTarget&&distance(n,work.center)<=110):null;
+  let target=(preferred&&visual(preferred))||candidates.find(n=>n.id===this.target);
+  if(!target)target=candidates.sort((a,b)=>distance(a,p)-distance(b,p))[0];
+  if(this.target!==target?.id){this.target=target?.id;if(this.workKind==="scoop")this.workGoal=null;}
   const load=work.cargo(v.id);
   const mode=miningWorkDecision(load,!!target&&!work.returnRequested);
   if(mode!==this.workKind){this.workKind=mode;this.workGoal=null;}

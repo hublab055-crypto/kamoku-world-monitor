@@ -1,12 +1,13 @@
+import {ARMORY_POSITION,armoryNear} from "./ship-armory-layout.mjs?v=20261224-access";
 import {PORTABLE_GEAR} from './surface-security.mjs?v=20261224-wave';
 // The interaction locations and distance are game-scene eligibility checks,
 // not real weapon range or performance. All attacks are abstract HP actions.
-export const PLAYER_ARMORY_POSITION=Object.freeze({x:-5.35,z:14.7,radius:2.4});
+export const PLAYER_ARMORY_POSITION=ARMORY_POSITION;
 export function playerPortableZone({interior=null,shipActive=false,grounded=false,guest=false,groundAllowed=false,blocked=false}={}){
  if(guest||blocked)return 'none';
  if(shipActive){
   if(!interior||interior.seated||interior.buggyMounted)return 'none';
-  if(interior.deck==='upper'&&Math.hypot(interior.x-PLAYER_ARMORY_POSITION.x,interior.z-PLAYER_ARMORY_POSITION.z)<=PLAYER_ARMORY_POSITION.radius)return 'rack';
+  if(armoryNear(interior))return 'rack';
   if(grounded&&interior.deck==='roof'&&interior.suitOn)return 'combat';
   return 'none';
  }

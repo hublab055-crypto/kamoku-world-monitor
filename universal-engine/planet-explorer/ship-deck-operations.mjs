@@ -4,6 +4,8 @@ const ok=message=>({ok:true,message}), no=message=>({ok:false,message});
 export const INNER_HATCH_Z=18.9;
 // Upper deck is arranged in bow-to-stern order, with a separate rooftop airlock.
 export const UPPER_BULKHEADS=Object.freeze([-4.8,7.6,13.45]);
+// The reactor-room entrance straddles the hangar stair opening.
+export const upperDoorHalfWidth=z=>z===7.6?2.40:1.425;
 export const ROOF_INNER_Z=16.5,ROOF_OUTER_Z=19.35;
 export const ROOF_DECK_Y=6.5; // interior-local y; exterior frame is 2m higher
 export const ROOF_RAMP=Object.freeze({x:0,halfWidth:1.12,start:ROOF_OUTER_Z,end:23.75});
@@ -69,7 +71,7 @@ export function stationNear(i){
 }
 export function roofAirlockNear(i){
  return !!i&&!i.seated&&!i.buggyMounted&&(i.deck==="upper"&&i.z>=ROOF_INNER_Z-2&&i.z<=ROOF_OUTER_Z+.1||
-  i.deck==="roof-ramp"||i.deck==="roof"&&i.z>=ROOF_RAMP.end-1.1&&Math.abs(i.x)<2.1);
+  i.deck==="roof-ramp"||i.deck==="roof"&&i.z>=ROOF_RAMP.end-1.1&&Math.abs(i.x)<3.2);
 }
 export class ShipAirlock{
  constructor(saved={},outer=false){

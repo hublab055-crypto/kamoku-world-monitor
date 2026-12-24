@@ -1,10 +1,11 @@
-import {UPPER_BULKHEADS,ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261223-defense-watch";
+import {ARMORY_SHELVES,ARMORY_SLOTS} from "./ship-armory-layout.mjs?v=20261224-access";
+import {UPPER_BULKHEADS,upperDoorHalfWidth,ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261224-access";
 import {UPPER_Y,DECK_RAMP,CAROUSEL_CONSOLE,MACHINING_BAY,SERVICE_BAY,PARKING,deckHeight,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
 import {SHIP_WIDTH,SHIP_HALF_WIDTH,LIVING_FURNITURE} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
-import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261223-defense-watch";
+import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261224-access";
 import {XR_HOTAS} from "./ship-hotas-vr.mjs?v=20261223-defense-watch";
 import {shipCelestialPosition} from "./ship-view-controls.mjs?v=20261223-defense-watch";
-import {starDirections,inertialToShip,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261223-defense-watch";
+import {starDirections,inertialToShip,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261224-deck-sight";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {CREW_CUSHION,PILOT_CUSHION,crewSeatYaw,cushionTop} from "./ship-seat-alignment.mjs";
 const rad=Math.PI/180;
@@ -72,16 +73,17 @@ function bridgeDetail(a){
    box(a,s*6.86,.94,z,.045,.035,.84,cyan);
   }
  }
- // Existing passage openings stay 2.85m wide; trim is outside the opening.
+ // The wider stair-side doorway and its trim match the walk collision opening.
  for(const z of UPPER_BULKHEADS){
+  const half=upperDoorHalfWidth(z);
   for(const s of [-1,1]){
-   box(a,s*1.56,1.52,z,.16,2.88,.38,alloy);
-   box(a,s*1.56,1.58,z-.205,.045,2.34,.035,cyan);
-   box(a,s*1.56,1.58,z+.205,.045,2.34,.035,cyan);
-   rib(a,s*1.54,2.98,s*1.95,3.28,z,.15,.40,alloy);
-   box(a,s*2.05,3.20,z-.17,.22,.11,.07,warm);
+   box(a,s*(half+.135),1.52,z,.16,2.88,.38,alloy);
+   box(a,s*(half+.135),1.58,z-.205,.045,2.34,.035,cyan);
+   box(a,s*(half+.135),1.58,z+.205,.045,2.34,.035,cyan);
+   rib(a,s*(half+.115),2.98,s*(half+.525),3.28,z,.15,.40,alloy);
+   box(a,s*(half+.625),3.20,z-.17,.22,.11,.07,warm);
   }
-  box(a,0,3.21,z,2.84,.12,.39,alloy);
+  box(a,0,3.21,z,half*2-.01,.12,.39,alloy);
   box(a,0,3.13,z-.21,1.32,.035,.045,pale);
   box(a,0,3.13,z+.21,1.32,.035,.045,pale);
  }
@@ -163,13 +165,14 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2){
  box(a,(SHIP_HALF_WIDTH+3.2)/2,1.7,-13.08,SHIP_HALF_WIDTH-3.2,3.5,.32,"wall");
  box(a,0,.045,-13.08,6.4,.09,.32,"frame");
  box(a,0,3.30,-13.08,6.4,.70,.32,"wall");
- // Cockpit/corridor and cargo partitions have a central 2.6m doorway.
+ // Keep collision and geometry in sync, including the broad stair-side entrance.
  for(const z of UPPER_BULKHEADS){
-  box(a,-(SHIP_HALF_WIDTH+1.425)/2,1.72,z,SHIP_HALF_WIDTH-1.425,3.48,.26,"wall");
-  box(a,(SHIP_HALF_WIDTH+1.425)/2,1.72,z,SHIP_HALF_WIDTH-1.425,3.48,.26,"wall");
-  box(a,0,3.23,z,2.85,.50,.32,"frame");
-  box(a,-1.37,1.75,z,.13,2.75,.20,"frame");
-  box(a,1.37,1.75,z,.13,2.75,.20,"frame");
+  const half=upperDoorHalfWidth(z);
+  box(a,-(SHIP_HALF_WIDTH+half)/2,1.72,z,SHIP_HALF_WIDTH-half,3.48,.26,"wall");
+  box(a,(SHIP_HALF_WIDTH+half)/2,1.72,z,SHIP_HALF_WIDTH-half,3.48,.26,"wall");
+  box(a,0,3.23,z,half*2,.50,.32,"frame");
+  box(a,-half+.055,1.75,z,.13,2.75,.20,"frame");
+  box(a,half-.055,1.75,z,.13,2.75,.20,"frame");
  }
  // Corridor strips guide player to the sections.
  for(const x of [-1.52,1.52]){
@@ -239,7 +242,19 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2){
  box(a,5.4,.64,9.75,1.9,1.28,3.7,"dark");
  for(const z of [8.15,9.15,10.15,11.15])box(a,4.61,1.30,z,.18,.55,.80,"screen");
  // Security checkpoint between reactor and the upper pressure chamber.
- box(a,-5.3,.62,14.7,1.2,1.24,2.0,"dark");box(a,-4.80,1.39,14.7,.18,.36,1.35,"screen");
+ // Armory: two facing open rows, no furniture or door across the aisle.
+ for(const rack of ARMORY_SHELVES){
+  const back=rack.z+(rack.kind==='weapons'?.26:-.26);
+  box(a,rack.x,1.25,back,rack.width,2.5,.07,"dark");
+  for(const y of [.16,.90,1.64,2.45])box(a,rack.x,y,rack.z,rack.width,.08,rack.depth,"frame");
+  for(let n=0;n<=ARMORY_SLOTS.length;n++){
+   const x=rack.x-rack.width/2+n*rack.width/ARMORY_SLOTS.length;
+   box(a,x,1.25,rack.z,.065,2.5,rack.depth,"frame");
+  }
+  for(const slot of ARMORY_SLOTS)box(a,slot.x,2.32,rack.z+(rack.kind==='weapons'?-.31:.31),.78,.13,.035,"line");
+ }
+ // Painted floor strip indicates the walk-in aisle from the security corridor.
+ box(a,-5.25,.016,14.97,8.1,.018,.12,"line");
  box(a,4.9,.90,14.75,1.5,1.80,2.2,"frame");
  for(const z of [14.15,14.75,15.35])box(a,4.11,1.45,z,.07,.46,.38,"light");
  // Dedicated upper-deck pressure room: both bulkheads have independent doors.

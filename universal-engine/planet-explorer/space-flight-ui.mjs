@@ -1,14 +1,14 @@
 import {CREW_GESTURES} from "./ship-crew-greetings.mjs?v=20261223-defense-watch";
-import {shipEncounterPosition} from "./space-combat.mjs?v=20261223-defense-watch";
+import {shipEncounterPosition} from "./space-combat.mjs?v=20261224-deck-sight";
 import {departCarrier,cancelCarrierDocking} from "./carrier-docking.mjs?v=20261219-carrier-port";
 import {pickShipContact,installShipViewGestures} from "./ship-view-gestures.mjs?v=20261219-screw-rack";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
-import {installShipInterior3D} from "./ship-interior-3d.mjs?v=20261223-defense-watch";
-import {groundScenePhase} from "./ship-shared-scene.mjs?v=20261223-defense-watch";
+import {installShipInterior3D} from "./ship-interior-3d.mjs?v=20261224-deck-sight";
+import {groundScenePhase} from "./ship-shared-scene.mjs?v=20261224-deck-sight";
 import {shipTouchAxes,shipTouchPilot} from "./ship-view-controls.mjs?v=20261223-defense-watch";
 import {normalizeShipViewSettings,shipCameraStickDelta} from "./ship-dashboard-layout.mjs?v=20261116-crew-recall-v1";
-import {installShipSensorHUD} from "./ship-sensor-hud.mjs?v=20261223-defense-watch";
-import {installShipCockpitHologram} from "./ship-cockpit-hologram.mjs?v=20261223-defense-watch";
+import {installShipSensorHUD} from "./ship-sensor-hud.mjs?v=20261224-deck-sight";
+import {installShipCockpitHologram} from "./ship-cockpit-hologram.mjs?v=20261224-deck-sight";
 import {windshieldTelemetry,windshieldBodyId,paintWindshieldHUD} from "./ship-windshield-hud.mjs?v=20261116-pitch-ladder";
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function disk(ctx,x,y,r,color){

@@ -1,3 +1,4 @@
+import {installOfficerRTS,officerBriefing} from "./officer-rts.mjs?v=20261224-officer-rts";
 // The captain must be beside the actual navigator: no remote commands from
 // another ship, a crew test, a seated pilot, or an inaccessible deck.
 export function canOpenOfficerCommand(v){
@@ -31,10 +32,10 @@ export function officerCargoGateAvailable(v,{reserved=false,manual=false}={}){
 }
 // One DOM instance is shared with the compact crew HUD. While briefing, move
 // that existing panel into the dialog so it keeps its live state/listeners.
-export function installOfficerCommandDialog({host,controls,getVoyage,onOpen=()=>{},onClose=()=>{}}){
+export function installOfficerCommandDialog({host,controls,getVoyage,onOpen=()=>{},onClose=()=>{},getState=null,runOrder=()=>{},onConversation=()=>{}}){
  const doc=host.ownerDocument,dialog=doc.createElement("dialog"),style=doc.createElement("style");
  dialog.id="officer-command-dialog";dialog.setAttribute("aria-labelledby","officer-command-heading");
- dialog.innerHTML='<header><div><h2 id="officer-command-heading">副官 ｜ 任務指揮</h2><p data-brief>艦長、各班への任務をご指示ください。</p></div><button type="button" data-close aria-label="任務指揮画面を閉じる">閉じる</button></header><output data-feedback role="status" aria-live="polite"></output><div data-controls></div>';
+ dialog.innerHTML='<header><div><h2 id="officer-command-heading">副官 ｜ 艦長指揮室</h2><p data-brief>航法・通信 / 任務管理</p></div><button type="button" data-close aria-label="任務指揮画面を閉じる">閉じる</button></header><output data-feedback role="status" aria-live="polite"></output><nav data-tabs aria-label="指揮室"></nav><section data-conversation hidden><p data-dialogue aria-live="polite"></p><div data-questions></div></section><section data-rts hidden></section><div data-controls></div>';
  style.textContent=`
  #officer-command-dialog{box-sizing:border-box;width:min(760px,calc(100vw - 24px));max-height:86vh;max-height:86dvh;overflow:auto;overscroll-behavior:contain;border:1px solid #548797;border-radius:14px;padding:14px;background:#101f2b;color:#e8f7ff;box-shadow:0 12px 48px #000a;font:14px/1.5 system-ui}
  #officer-command-dialog::backdrop{background:#031018b0}
@@ -44,6 +45,14 @@ export function installOfficerCommandDialog({host,controls,getVoyage,onOpen=()=>
  #officer-command-dialog button:disabled,#officer-command-dialog select:disabled{opacity:.45}
  #officer-command-dialog input[type=checkbox]{width:18px;height:18px;vertical-align:middle;accent-color:#66c8b8}
  #officer-command-dialog button:focus-visible,#officer-command-dialog input:focus-visible,#officer-command-dialog select:focus-visible{outline:2px solid #9be4d9;outline-offset:2px}
+ #officer-command-dialog [data-tabs],#officer-command-dialog [data-questions],#officer-command-dialog [data-modes],#officer-command-dialog [data-actions],#officer-command-dialog [data-units]{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+ #officer-command-dialog [aria-pressed="true"]{background:#34766e;border-color:#a4f4df}
+ #officer-command-dialog [data-dialogue]{white-space:pre-line;border:1px solid #365a69;border-radius:8px;padding:12px;background:#162b39;line-height:1.65}
+ #officer-command-dialog [data-rts] canvas{width:100%;height:auto;max-height:45dvh;object-fit:contain;display:block;border:1px solid #365a69;border-radius:8px;touch-action:manipulation}
+ #officer-command-dialog [data-units]{max-height:180px;overflow:auto;align-items:start}
+ #officer-command-dialog [data-units] button{font-size:12px;min-height:36px!important}
+ #officer-command-dialog [data-selected],#officer-command-dialog [data-map-status]{color:#b8d9de;margin:6px 0}
+ #officer-command-dialog [data-controls].officer-report-view fieldset:not([data-officer-role]),#officer-command-dialog [data-controls].officer-report-view [data-wave]{display:none!important}
  #officer-command-dialog [data-feedback]:not(:empty){display:block;margin:8px 0;padding:7px 9px;border-left:3px solid #79d6c2;background:#173842}
  #officer-command-dialog .officer-command-content{position:static!important;width:100%!important;max-height:none!important;overflow:visible!important;background:none!important;border:0!important;padding:0!important;font-size:14px!important}
  #officer-command-dialog .officer-command-content>summary{display:none}
@@ -58,9 +67,34 @@ export function installOfficerCommandDialog({host,controls,getVoyage,onOpen=()=>
  doc.head.append(style);host.append(dialog);
  let active=null,previousOpen=false;
  const feedback=dialog.querySelector("[data-feedback]"),target=dialog.querySelector("[data-controls]");
+ const get=key=>dialog.querySelector("[data-"+key+"]");
+ let mode="tasks",rts=null,selectMode=()=>{};
+ if(getState){
+  const tabs=get("tabs"),conversation=get("conversation"),rtsRoot=get("rts"),dialogue=get("dialogue");
+  const makeButton=(label,fn)=>{const b=doc.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",fn);return b;};
+  const state=which=>active?getState(active,which):null;
+  rts=installOfficerRTS({root:rtsRoot,getState:state,runOrder:(id,p)=>{if(active===getVoyage()&&canOpenOfficerCommand(active))runOrder(id,p);}});
+  const buttons=[["conversation","会話"],["tasks","任務指揮"],["rts","RTS指揮"],["report","業務報告"]].map(([id,label])=>{
+   const b=makeButton(label,()=>selectMode(id));tabs.append(b);return [id,b];
+  });
+  selectMode=next=>{
+   mode=next;for(const [id,b] of buttons)b.setAttribute("aria-pressed",String(id===mode));
+   conversation.hidden=mode!=="conversation";rtsRoot.hidden=mode!=="rts";target.hidden=mode!=="tasks"&&mode!=="report";
+   if(mode==="report")target.classList.add("officer-report-view");else target.classList.remove("officer-report-view");
+   if(mode==="rts")rts.refresh(true);
+  };
+  for(const [id,label] of [["duties","現在の任務は？"],["condition","船の状態は？"],["navigation","航行状況は？"],["conquest","コンクエストの状況は？"],["priority","何を優先する？"]]){
+   get("questions").append(makeButton(label,()=>{
+    if(active!==getVoyage()||!canOpenOfficerCommand(active))return;
+    const answer=officerBriefing(state("brief"),id);dialogue.textContent="艦長： "+label+"\n副官： "+answer;onConversation(label,answer);
+   }));
+  }
+  const oldOpen=onOpen;
+  onOpen=()=>{oldOpen();rts.reset();dialogue.textContent="副官： "+officerBriefing(state("brief"),"hello");selectMode("conversation");};
+ }
  function restore(){
   if(!active)return;
-  active=null;controls.classList.remove("officer-command-content");controls.open=previousOpen;
+  active=null;target.hidden=false;target.classList.remove("officer-report-view");controls.classList.remove("officer-command-content");controls.open=previousOpen;
   host.append(controls);onClose();
  }
  function close(){if(dialog.open)dialog.close();restore();}
@@ -81,7 +115,7 @@ export function installOfficerCommandDialog({host,controls,getVoyage,onOpen=()=>
    onOpen();return true;
   },
   feedback(message){if(active)feedback.textContent=String(message||"");},
-  update(){if(active&&(active!==getVoyage()||!canOpenOfficerCommand(active)))close();},
+  update(){if(active&&(active!==getVoyage()||!canOpenOfficerCommand(active)))close();else if(active&&mode==="rts")rts?.refresh();},
   close
  };
 }
