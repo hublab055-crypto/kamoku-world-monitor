@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
  XR_HOLO_Z,XR_HOLO_SLIDERS,XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_READOUT_Y,xrHologramControlHit,
  xrHologramPlaneHit,xrHologramReadouts
-} from "./ship-hologram-vr.mjs?v=20261223-defense-watch";
+} from "./ship-hologram-vr.mjs?v=20261224-deck-sight";
 
 function identityAt(x=0,y=0,z=0){
  return [1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1];

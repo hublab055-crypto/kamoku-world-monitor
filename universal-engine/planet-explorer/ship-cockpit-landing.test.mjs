@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {ShipJourney} from "./ship-journey.mjs?v=20261223-defense-watch";
-import {groundScenePhase} from "./ship-shared-scene.mjs?v=20261223-defense-watch";
+import {groundScenePhase} from "./ship-shared-scene.mjs?v=20261224-deck-sight";
 
 const landingSite=Object.freeze({
  bodyId:"cinder",lat:22.4,lon:18.5,yaw:.5,padElevationM:317.24

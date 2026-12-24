@@ -1,5 +1,6 @@
+import {deckLookAngles,deckTargetAngles} from "./deck-targeting.mjs?v=20261224-deck-sight";
 import {GroundDefenseRadar,RADAR_SWEEP_RATE} from "./ground-defense-radar.mjs?v=20261223-defense-watch";
-import {TurretFlights,turretMuzzle,aimedContact,flightPoint,groundFlightEnd,validFlight} from "./turret-flight.mjs?v=20261223-machinegun";
+import {TurretFlights,turretMuzzle,aimedContact,flightPoint,groundFlightEnd,validFlight} from "./turret-flight.mjs?v=20261224-deck-sight";
 import {radarPoint,opticalPoint,normalizeRadarRange,SENSOR_IDS} from "./ship-radar.mjs?v=20261223-defense-watch";
 import {ShipDeckOperations,stationNear,roofEquipmentNear,MACHINEGUN_RECOVERY,MACHINEGUN_DAMAGE,MACHINEGUN_AMMO,MACHINEGUN_IDS} from "./ship-deck-operations.mjs?v=20261223-defense-watch";
 import {CARRIER_ID} from "./carrier-docking.mjs?v=20261219-carrier-port";
@@ -105,7 +106,7 @@ export class SpaceCombat{
   this.ciwsEnabled=saved?.ciwsEnabled!==false;this.ciwsAmmo=saved?.ciwsAmmo??600;
   this.flareAmmo=saved?.flareAmmo??8;this.flareCooldown=0;this.ciwsCooldown=0;
   this.defenseBursts=[];this.defenseTraces=[];this.flares=[];this.missileSequence=0;
-  this.deckOps=new ShipDeckOperations(saved?.deckOps);this.turretFlights=new TurretFlights();this.turrets=normalizeTurrets();this.autoFire=false;this.fireControl=saved?.fireControl===true;this.voyage=null;
+  this.deckOps=new ShipDeckOperations(saved?.deckOps);this.turretFlights=new TurretFlights();this.deckSight=null;this.turrets=normalizeTurrets();this.autoFire=false;this.fireControl=saved?.fireControl===true;this.voyage=null;
   this.weapon=Object.hasOwn(SHIP_WEAPONS,saved?.weapon)?saved.weapon:"pulse";this.missiles=SHIP_WEAPONS.missile.ammo;
   this.locked=[];this.visible=new Set();this.groundRadarContacts=[];this.groundRadar=new GroundDefenseRadar();this.radarAngle=0;this.dwellId=null;this.dwellSeconds=0;
   this.cooldown=0;this.flashes=[];this.projectiles=[];this.explosions=[];this.player={hp:100,maxHp:100,shield:100,maxShield:100,shieldFlash:0};this.enemyCooldown=3;this.lastMessage="";this.elapsed=0;
@@ -438,7 +439,7 @@ export class SpaceCombat{
  radarContacts(v=this.voyage,range=5000){
   if(!this.sensorReady("radar",v))return [];
   const r=normalizeRadarRange(range);
-  return this.localSensorContacts(v).flatMap(c=>{const p=radarPoint(c.relative,r);return p?[{id:c.id,name:c.name,faction:c.faction||"hostile",locked:this.lockSensorsReady(v)&&this.locked.includes(c.id),...p}]:[];});
+  return this.localSensorContacts(v).flatMap(c=>{const p=radarPoint(c.relative,r);return p?[{id:c.id,name:c.name,faction:c.faction||"hostile",locked:this.lockSensorsReady(v)&&(this.locked.includes(c.id)||String(this.deckSight?.lockId)===String(c.id)),...p}]:[];});
  }
  opticalContacts(id,v=this.voyage){
   if(!this.sensorReady("optical",v))return [];
@@ -561,6 +562,32 @@ export class SpaceCombat{
    }
   }
  }
+ deckLockTargets(v,groundTargets=[]){
+  if(!this.lockSensorsReady(v))return [];
+  const visible=this.localSensorContacts(v).filter(c=>c.faction==="hostile"&&!c.surrendered&&c.hp>0);
+  if(v?.isGrounded?.())return groundTargets.filter(t=>t.hp>0&&visible.some(c=>c.id===t.id)).map(t=>({...t,name:visible.find(c=>c.id===t.id)?.name||t.id}));
+  return visible.map(t=>({id:t.id,name:t.name,hp:t.hp,local:t.relative.map((n,k)=>n+(k===1?2:0))}));
+ }
+ setDeckSight(id,mode,view=true){
+  if(!this.deckOps.turrets[id])return;
+  if(this.deckSight?.id!==id)this.deckSight={id,mode,view,lockId:null};
+  else Object.assign(this.deckSight,{mode,view});
+ }
+ setDeckLock(id,targetId,v,contacts=[]){
+  if(this.deckSight?.id!==id)return false;
+  if(targetId==null){this.deckSight.lockId=null;return true;}
+  if(!this.deckLockTargets(v,contacts).some(t=>String(t.id)===String(targetId)))return false;
+  this.deckSight.lockId=targetId;return true;
+ }
+ updateDeckSight(id,v,contacts=[]){
+  const s=this.deckSight,t=this.deckOps.turrets[id],m=this.turrets.find(q=>q.id===id);
+  if(!s||s.id!==id||!t||!m||roofEquipmentNear(v?.interior,this.turrets)!==id)return;
+  const target=s.lockId==null?null:this.deckLockTargets(v,contacts).find(q=>String(q.id)===String(s.lockId));
+  if(s.lockId!=null&&!target)s.lockId=null;
+  if(t.mode!=="manual"||!this.deckOps.ready(id)||!v.powerOn)return;
+  const angles=target?deckTargetAngles(m,target.local):s.mode==="camera"?deckLookAngles(v.interior.yaw,v.interior.pitch):null;
+  if(angles){Object.assign(t,angles);Object.assign(m,angles);}
+ }
  manualEligible(v){
   const id=roofEquipmentNear(v?.interior,this.turrets);
   return !!v?.active&&!v.inWarp&&!v.carrierDocking&&(!!this.deckOps.turrets[id]||stationNear(v.interior)==="fire-control")&&
@@ -569,10 +596,12 @@ export class SpaceCombat{
  groundShotSpec(mount,{contacts=[],height=null,chosen=null,manual=false,damage=25}={}){
   const t=this.deckOps.turrets[mount.id],side=["missile","machinegun"].includes(mount.weapon)?0:this.turretFlights.sequence%2===0?-.39:.39;
   const {origin,direction}=turretMuzzle(mount,t.yaw,t.pitch,side);
-  const target=chosen||aimedContact(origin,direction,contacts,180);
-  const destination=target?target.local:origin.map((n,k)=>n+direction[k]*180);
+  const lock=manual&&this.deckSight?.id===mount.id?this.deckSight.lockId:null;
+  const guided=mount.weapon==="missile"&&(chosen!=null||lock!=null);
+  const target=chosen||contacts.find(q=>lock!=null&&String(q.id)===String(lock))||aimedContact(origin,direction,contacts,180);
+  const destination=guided&&target?target.local:origin.map((n,k)=>n+direction[k]*180);
   const flight=groundFlightEnd(origin,destination,height);
-  return {scene:"ground",origin,end:flight.end,weapon:mount.weapon,targetId:flight.ground?null:target?.id,damage:mount.weapon==="machinegun"?MACHINEGUN_DAMAGE:damage,ground:flight.ground,manual,mountId:mount.id};
+  return {scene:"ground",origin,end:flight.end,weapon:mount.weapon,targetId:flight.ground&&!guided?null:target?.id,damage:mount.weapon==="machinegun"?MACHINEGUN_DAMAGE:mount.weapon==="missile"?65:damage,ground:flight.ground,manual,mountId:mount.id,guided};
  }
  launchGroundShot(mount,options){return this.turretFlights.launch(this.groundShotSpec(mount,options));}
  manualDeckShot(id,v,{contacts=[],height=null}={}){
@@ -582,6 +611,7 @@ export class SpaceCombat{
   if(!ground&&!this.manualEligible(v))return {ok:false,message:"砲塔から射撃可能な航行状態ではありません"};
   const mount=this.turrets.find(m=>m.id===id),t=this.deckOps.turrets[id];
   if(!mount?.enabled||!t)return {ok:false,message:"砲塔が無効です"};
+  this.updateDeckSight(id,v,contacts);
   this.deckOps.settleMechanism(id);
   if(!this.deckOps.ready(id))return {ok:false,message:"砲塔を整備してください"};
   if(t.mode!=="manual")return {ok:false,message:"手動へ切り替えてください"};
@@ -593,10 +623,11 @@ export class SpaceCombat{
    const side=["missile","machinegun"].includes(mount.weapon)?0:this.turretFlights.sequence%2===0?-.39:.39;
    const {origin,direction}=turretMuzzle(mount,t.yaw,t.pitch,side);
    const candidates=this.combatTargets.map(target=>({id:target.id,hp:target.hp,local:shipContactPosition(target,v)}));
-   const target=aimedContact(origin,direction,candidates,1500);
+   const locked=this.deckSight?.id===id?this.deckSight.lockId:null;
+   const target=candidates.find(q=>locked!=null&&String(q.id)===String(locked))||aimedContact(origin,direction,candidates,1500);
    const end=target?target.local:origin.map((n,k)=>n+direction[k]*1500);
    const weapon=mount.weapon;
-   spec={scene:"space",origin:shipPointToEncounter(origin,v),end:shipPointToEncounter(end,v),weapon,targetId:target?.id,damage:weapon==="missile"?65:weapon==="machinegun"?MACHINEGUN_DAMAGE:25,manual:true,mountId:id};
+   spec={scene:"space",origin:shipPointToEncounter(origin,v),end:shipPointToEncounter(end,v),weapon,targetId:target?.id,guided:weapon==="missile"&&!!target,damage:weapon==="missile"?65:weapon==="machinegun"?MACHINEGUN_DAMAGE:25,manual:true,mountId:id};
   }
   // Prepare the path before consuming the loaded round. A valid, successful
   // trigger always generates one projectile, including when nothing is locked.
