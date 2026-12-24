@@ -1,4 +1,4 @@
-import {encounterAltitude} from "./surface-security.mjs?v=20261224-player";
+import {encounterAltitude} from "./surface-security.mjs?v=20261224-wave";
 import {deckFlightVisuals} from "./turret-flight.mjs?v=20261223-machinegun";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 import {radarGridGeometry,RADAR_RADIUS,normalizeRadarRange,SENSOR_COLORS} from "./ship-radar.mjs?v=20261223-defense-watch";

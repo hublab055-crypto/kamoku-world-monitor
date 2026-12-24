@@ -9,6 +9,13 @@ export const PORTABLE_GEAR=Object.freeze({
  drone:{name:'ドローン',charges:8,stock:32,effect:10,targets:['infantry','drone','light']}
 });
 const TYPES={infantry:{name:'敵性歩兵',hp:36},drone:{name:'偵察ドローン',hp:28},light:{name:'軽装甲車',hp:48},armor:{name:'重装甲車',hp:76},aircraft:{name:'敵性航空機',hp:64},ship:{name:'敵性小型艦',hp:90}};
+// Provisional game-only encounter presets; no economy reward is attached.
+export const PROVISIONAL_WAVES=Object.freeze([
+ Object.freeze(['infantry','infantry','infantry']),
+ Object.freeze(['infantry','light','armor','drone']),
+ Object.freeze(['infantry','drone','light','armor','aircraft','ship'])
+]);
+export const WAVE_BREAK_SECONDS=8;
 const valid=(n,min,max,fallback)=>Number.isFinite(n)?Math.max(min,Math.min(max,n)):fallback;
 const whole=(n,max,fallback=0)=>Math.floor(valid(n,0,max,fallback));
 export class SecurityArmory{
@@ -93,15 +100,53 @@ export class SurfaceEncounter{
  constructor(saved={}){
   this.auto=saved?.auto!==false;this.elapsed=valid(saved?.elapsed,0,60,0);this.started=!!saved?.started;this.sequence=whole(saved?.sequence,1e6);
   this.units=(Array.isArray(saved?.units)?saved.units:[]).slice(0,6).filter(u=>Object.hasOwn(TYPES,u?.kind)&&Number.isFinite(u.x)&&Number.isFinite(u.z)).map((u,i)=>this.make(u.kind,u.x,u.z,u.id??`patrol-${this.sequence}-${i}`,u));
+  const wave=saved?.wave,phase=wave?.phase;
+  this.wave=['active','intermission','complete','aborted'].includes(phase)&&Number.isInteger(wave?.index)&&wave.index>=0&&wave.index<PROVISIONAL_WAVES.length?{phase,index:wave.index,rest:phase==='intermission'?valid(wave.rest,0,WAVE_BREAK_SECONDS,0):0}:null;
+  if(this.wave)this.started=true;
   this.hazardTime=0;
  }
  make(kind,x,z,id,old={}){const d=TYPES[kind];return {id:String(id),kind,name:d.name,x:valid(x,-900,900,0),z:valid(z,-900,900,0),hp:whole(old.hp,d.hp,d.hp),maxHp:d.hp,faction:old.faction==='hostile'?'hostile':'unknown',yaw:valid(old.yaw,-7,7,0),flash:0};}
- snapshot(){return {auto:this.auto,elapsed:this.elapsed,started:this.started,sequence:this.sequence,units:this.units.map(({flash,...u})=>({...u}))};}
- reset(){this.units=[];this.elapsed=0;this.started=false;this.hazardTime=0;}
+ snapshot(){return {auto:this.auto,elapsed:this.elapsed,started:this.started,sequence:this.sequence,wave:this.wave?{...this.wave}:null,units:this.units.map(({flash,...u})=>({...u}))};}
+ reset(){this.units=[];this.elapsed=0;this.started=false;this.wave=null;this.hazardTime=0;}
  get living(){return this.units.filter(u=>u.hp>0);}
- start(){if(this.living.length)return false;this.started=true;this.sequence++;this.units=Object.keys(TYPES).map((kind,i)=>{const bearing=i*Math.PI/3+.38;return this.make(kind,Math.sin(bearing)*135,Math.cos(bearing)*135,`patrol-${this.sequence}-${i}`);});return true;}
+ get waveRunning(){return this.wave?.phase==='active'||this.wave?.phase==='intermission';}
+ get waveInfo(){
+  if(!this.wave)return null;
+  const {phase,index,rest}=this.wave;
+  return {phase,number:index+1,total:PROVISIONAL_WAVES.length,remaining:this.living.length,initial:PROVISIONAL_WAVES[index].length,
+   cleared:phase==='complete'?PROVISIONAL_WAVES.length:phase==='intermission'?index+1:index,seconds:Math.ceil(rest)};
+ }
+ spawnKinds(kinds,practice=false){
+  this.started=true;this.sequence++;
+  this.units=kinds.map((kind,i)=>{const bearing=i*Math.PI*2/kinds.length+.38,radius=practice?80:135;
+   return this.make(kind,Math.sin(bearing)*radius,Math.cos(bearing)*radius,`patrol-${this.sequence}-${i}`,practice?{faction:'hostile'}:{});
+  });
+ }
+ start(){if(this.living.length||this.waveRunning)return false;this.wave=null;this.spawnKinds(Object.keys(TYPES));return true;}
+ startWaves(){
+  if(this.living.length||this.waveRunning)return false;
+  this.wave={phase:'active',index:0,rest:0};this.spawnKinds(PROVISIONAL_WAVES[0],true);return true;
+ }
+ stopWaves(){
+  if(!this.waveRunning)return false;
+  this.wave={...this.wave,phase:'aborted',rest:0};this.units=[];return true;
+ }
+ advanceWave(step){
+  if(this.wave?.phase==='active'&&!this.living.length){
+   if(this.wave.index+1===PROVISIONAL_WAVES.length){this.wave.phase='complete';return {kind:'wave-complete',message:'仮WAVE：全ウェーブクリア！'};}
+   this.wave.phase='intermission';this.wave.rest=WAVE_BREAK_SECONDS;
+   return {kind:'wave-clear',message:`WAVE ${this.wave.index+1} クリア・次のWAVEを待機`};
+  }
+  if(this.wave?.phase==='intermission'){
+   this.wave.rest=Math.max(0,this.wave.rest-step);
+   if(this.wave.rest<=1e-8){this.wave={phase:'active',index:this.wave.index+1,rest:0};this.spawnKinds(PROVISIONAL_WAVES[this.wave.index],true);
+    return {kind:'wave-start',message:`WAVE ${this.wave.index+1}/${PROVISIONAL_WAVES.length} 開始`};}
+  }
+  return null;
+ }
  advance(dt,{enabled=true,autoAllowed=true,passable=()=>true}={}){
-  const step=valid(dt,0,.12,0);if(!enabled||!step)return;
+  const step=valid(dt,0,.12,0);if(!enabled||!step)return null;
+  const event=this.advanceWave(step);
   if(this.auto&&autoAllowed&&!this.started){this.elapsed=Math.min(60,this.elapsed+step);if(this.elapsed>=60)this.start();}
   for(const u of this.living){
    u.flash=Math.max(0,u.flash-step);
@@ -111,8 +156,9 @@ export class SurfaceEncounter{
    u.yaw=Math.atan2(-u.x,-u.z);
    if(passable(x,z,u)){u.x=x;u.z=z;}else if(u.faction==='unknown')u.faction='hostile';
   }
+  return event;
  }
  damage(unit,effect){const u=this.units.find(t=>t===unit||t.id===unit?.id);if(!u||u.hp<=0||u.faction!=='hostile'||!Number.isFinite(effect)||effect<=0)return false;u.hp=Math.max(0,u.hp-effect);u.flash=.22;return true;}
- get status(){return this.living.length?`${this.living.length}接触（敵対 ${this.living.filter(u=>u.faction==='hostile').length}）`:this.started?'警戒解除':this.auto?'自動接近待機':'接近イベント停止';}
+ get status(){if(this.wave){const w=this.waveInfo;return w.phase==='complete'?'仮WAVE 全クリア':w.phase==='aborted'?'仮WAVE 中止':w.phase==='intermission'?`WAVE ${w.number}/${w.total} クリア・次まで ${w.seconds}秒`:`WAVE ${w.number}/${w.total}・残り ${w.remaining}/${w.initial}`;}return this.living.length?`${this.living.length}接触（敵対 ${this.living.filter(u=>u.faction==='hostile').length}）`:this.started?'警戒解除':this.auto?'自動接近待機':'接近イベント停止';}
 }
 export const encounterAltitude=kind=>kind==='aircraft'?18:kind==='ship'?24:kind==='drone'?5:0;

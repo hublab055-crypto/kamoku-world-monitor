@@ -1,4 +1,4 @@
-import {PORTABLE_GEAR} from './surface-security.mjs?v=20261224-player';
+import {PORTABLE_GEAR} from './surface-security.mjs?v=20261224-wave';
 /** Compact mobile-friendly game controls. Model callbacks revalidate the current
  * scene and selected contact at the instant of every action. */
 export function installPlayerPortableUI({host,getState,onEquip,onReturn,onReady,onReload,onFire,onTarget,notify}){
