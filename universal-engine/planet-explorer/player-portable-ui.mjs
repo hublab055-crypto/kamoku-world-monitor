@@ -5,7 +5,7 @@ import {GEAR_DESIGNS,GEAR_FINISHES,GEAR_ACCENTS,GEAR_OWNERS,appearanceLabel,gear
 export function installPlayerPortableUI({host,getState,onEquip,onReturn,onReady,onReload,onFire,onTarget,onCustomize,notify}){
  const root=document.createElement('section');root.id='player-portable';root.hidden=true;
  root.style.cssText='position:absolute;left:8px;top:23%;z-index:3585;max-width:min(250px,68vw);max-height:60vh;overflow:auto;color:#edf8ff;background:#102635ed;border:1px solid #568798;border-radius:9px;padding:6px;font:12px/1.35 system-ui';
- root.innerHTML=`<details data-rack><summary>プレイヤー武器庫</summary><div data-shelves></div><button data-return>返却</button><details data-custom><summary>外装カスタマイズ</summary><label>装備者 <select data-owner aria-label="装備者"></select></label><label>モデル種別 <select data-item aria-label="モデル種別"></select></label><label>デザイン <select data-design aria-label="デザイン"></select></label><label>外装色 <select data-finish aria-label="外装色"></select></label><label>識別色 <select data-accent aria-label="識別色"></select></label><output data-preview></output><button data-apply>外装を保存</button><button data-reset>標準外装</button><output data-custom-status></output></details></details><div data-carry><output data-ammo></output><div data-combat><button data-ready>構える</button><div data-controls><select data-target aria-label="敵対目標"></select><div><button data-fire>発射</button><button data-reload>リロード</button></div></div></div></div><output data-message aria-live="polite"></output>`;
+ root.innerHTML=`<details data-rack><summary>武器庫（陳列品をタップ）</summary><div data-shelves></div><button data-return>返却</button><details data-custom><summary>外装カスタマイズ</summary><label>装備者 <select data-owner aria-label="装備者"></select></label><label>モデル種別 <select data-item aria-label="モデル種別"></select></label><label>デザイン <select data-design aria-label="デザイン"></select></label><label>外装色 <select data-finish aria-label="外装色"></select></label><label>識別色 <select data-accent aria-label="識別色"></select></label><output data-preview></output><button data-apply>外装を保存</button><button data-reset>標準外装</button><output data-custom-status></output></details></details><div data-carry><output data-ammo></output><div data-combat><button data-ready>構える</button><div data-controls><select data-target aria-label="敵対目標"></select><div><button data-fire>発射</button><button data-reload>リロード</button></div></div></div></div><output data-message aria-live="polite"></output>`;
  const q=s=>root.querySelector('[data-'+s+']'),target=q('target');
  const options=(el,list)=>{el.replaceChildren();for(const [value,name] of list){const option=document.createElement('option');option.value=value;option.textContent=name;el.append(option);}};
  options(q('owner'),GEAR_OWNERS.map((id,i)=>[id,i?'保安員'+i:'プレイヤー']));
@@ -35,17 +35,22 @@ export function installPlayerPortableUI({host,getState,onEquip,onReturn,onReady,
  q('ready').onclick=()=>{const s=getState();onReady(!s.player?.ready);};
  q('reload').onclick=()=>result(onReload());q('fire').onclick=()=>result(onFire(selected));
  target.onchange=()=>{selected=target.value;onTarget(selected);};
- return {update(){
+ const equipDisplayed=key=>{
+  const s=getState();if(s.zone!=='rack'||!Object.hasOwn(PORTABLE_GEAR,key))return false;
+  if(s.player?.equipped===key){result({ok:true,message:appearanceLabel(key,s.appearances?.player?.[key])+' は携行中です'});return true;}
+  result(onEquip(key));return true;
+ };
+ return {equipDisplayed,update(){
   const {zone,player,stock,appearances,targets=[],canAct}=getState(),gear=PORTABLE_GEAR[player?.equipped];
   root.hidden=zone!=='rack'&&!gear;
   q('rack').hidden=zone!=='rack';q('carry').hidden=!gear;q('combat').hidden=zone!=='combat';
-  if(lastZone!==zone){q('message').textContent='';if(zone==='rack')q('rack').open=true;if(zone!=='rack')q('rack').open=false;if(zone!=='combat'){selected='';onTarget('');}lastZone=zone;}
+  if(lastZone!==zone){q('message').textContent='';q('rack').open=false;if(zone!=='combat'){selected='';onTarget('');}lastZone=zone;}
   if(root.hidden)return;
   if(zone==='rack'){
    if(q('custom').open)syncCustom();
    for(const {key,g,button} of rows){
     const count=stock?.[key]??0,held=player?.equipped===key;
-    const label=appearanceLabel(key,appearances?.player?.[key])+' ｜ '+g.name+' ｜ 在庫 '+count+(held?' ・補給':' ・取得');
+    const label=appearanceLabel(key,appearances?.player?.[key])+' ｜ '+g.name+' ｜ 在庫 '+count+(held?' ・携行中／補給':' ・携行');
     if(button.textContent!==label)button.textContent=label;button.disabled=!held&&count<=0;
    }
    q('return').disabled=!gear;

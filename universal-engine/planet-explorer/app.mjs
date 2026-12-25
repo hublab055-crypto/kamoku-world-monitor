@@ -3,7 +3,8 @@ import {installOfficerCommandDialog,canOpenOfficerCommand,assignOfficerCompanion
 import {segmentContact} from "./deck-targeting.mjs?v=20261224-deck-sight";
 import {flightPoint,groundFlightEnd} from "./turret-flight.mjs?v=20261224-deck-sight";
 import {playerPortableZone,playerPortableTargets} from "./player-portable.mjs?v=20261225-custom";
-import {installPlayerPortableUI} from "./player-portable-ui.mjs?v=20261225-custom";
+import {installPlayerPortableUI} from "./player-portable-ui.mjs?v=20261225-rack-select";
+import {pickArmoryDisplay} from "./armory-display.mjs?v=20261225-rack-select";
 import {PORTABLE_GEAR,encounterAltitude} from "./surface-security.mjs?v=20261225-custom";
 import {appearanceLabel} from "./gear-appearance.mjs?v=20261225-custom";
 import {SECURITY_IDS,securityMount} from "./ship-security.mjs?v=20261224-access";
@@ -55,7 +56,7 @@ import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mj
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261222-walk-clearance";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
 import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261223-defense-watch";
-import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261225-station";
+import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261225-rack-select";
 import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261225-station";
 import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20261223-defense-watch";
 import {installCelestialSkyViewport} from "./celestial-sky-viewport.mjs?v=20261112-warp";
@@ -63,7 +64,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261225-station";
+import {ExplorerRenderer} from "./render.mjs?v=20261225-rack-select";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -5330,7 +5331,12 @@ voyageUI=installSpaceFlightUI({get:()=>voyage,
  getCombat:()=>shipCombatUI?.getCombat(),switchWeapon:id=>shipCombatUI?.switchWeapon(id),onHatch:shipCockpitHatch,
  onEditAvatar:id=>avatarEditor?.open(id),onExitCrewTest:exitCrewTest,crewAvatarReady,
  onCrewSpeech:(id,text,interior)=>crewVoice?.sayReport(interior,id,text),
- onOfficerCommand:v=>crewPanel?.openOfficer(v)});
+ onOfficerCommand:v=>crewPanel?.openOfficer(v),
+ onArmoryTap:(x,y)=>{
+  if(portablePlayerZone()!=="rack"||xrUI?.active||!renderer?.canvas)return false;
+  const key=pickArmoryDisplay(renderer.shipArmoryHitPoints,renderer.canvas.getBoundingClientRect(),x,y);
+  return key?!!playerPortableUI?.equipDisplayed(key):false;
+ }});
 shipCombatUI=installSpaceCombatUI({getVoyage:()=>voyage,getRenderer:()=>renderer,
  isVR:()=>xrUI?.mode==="vr",notify:log,onHatch:shipCockpitHatch,
  onLaunch:launchCelestialVoyage,onTransfer:startShipTransfer,onLand:finishCelestialVoyage,
