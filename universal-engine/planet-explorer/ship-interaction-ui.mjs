@@ -1,3 +1,4 @@
+import {STATION_ID,dockPortId} from "./space-station.mjs?v=20261225-station";
 import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
 /** Adds ship-specific navigation and proximity controls to the existing voyage HUD. */
 export function installShipInteractionUI({get,getRoutes,onSit,onStand,onHatch,onExit,onTransfer,onChooseRoute,notify}){
@@ -50,8 +51,9 @@ export function installShipInteractionUI({get,getRoutes,onSit,onStand,onHatch,on
    else if(nearSeat)action("🪑 操縦席に座る",onSit);
    if(!v.seated&&nearbyHatch&&v.canOpenHatch()){
     action(v.hatchOpen?"🔒 ハッチを閉じる":"🚪 ハッチを開ける",onHatch);
-    if(v.canDisembark()&&v.interior.z>=EXIT_RAMP.end-.10)action(v.isCarrierDocked()?"🚶 空母デッキへ":"🚶 地表へ",onExit);
+    
    }
+   if(!v.seated&&v.canDisembark()&&v.interior.z>=EXIT_RAMP.end-.15)action(v.isCarrierDocked()?(dockPortId(v.carrierDocking)===STATION_ID?"🚶 ステーションへ下船":"🚶 空母デッキへ"):"🚶 地表へ",onExit);
    const instructions={
     docked:"船内を歩き、外ハッチを閉じ、内ハッチを開けて入室し、操縦席の後ろか横で「操縦席に座る」を押して離陸してください。",
     ascent:"ハッチを閉じたまま大気圏を上昇します。操作中も船内を歩けます。",
@@ -63,7 +65,7 @@ export function installShipInteractionUI({get,getRoutes,onSit,onStand,onHatch,on
     touchdown:"🛬 着陸脚が接地しました。エンジン停止と着陸地点の確定を確認中です。",
     landed:"着陸しました。立ち上がって船尾の減圧室へ移動し、内ハッチ閉→外ハッチ開で降りてください。"
    };
-   $("ship-instructions").textContent=instructions[v.status]||"";
+   $("ship-instructions").textContent=v.isCarrierDocked()?"着艦完了。立ち上がり、船尾の内ハッチを閉じて外ハッチを開き、ランプの先まで歩くと下船できます。":instructions[v.status]||"";
   }
   const navVisible=v.status==="origin-orbit"&&v.seated;
   $("ship-navigation").hidden=!navVisible;
@@ -80,3 +82,4 @@ export function installShipInteractionUI({get,getRoutes,onSit,onStand,onHatch,on
  }
  return {update,open(){root.setAttribute("data-ui-open","true");update(true);}};
 }
+

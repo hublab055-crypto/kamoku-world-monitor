@@ -1,17 +1,18 @@
-import {restoreShipyard} from "./shipyard.mjs?v=20261225-large-ship";
+import {restoreCityMarket} from "./station-city-market.mjs?v=20261226-city";
+import {restoreShipyard} from "./shipyard.mjs?v=20261226-city";
 import {restoreIndustrialAssets} from "./uc-catalog.mjs?v=20261220-free-bike";
 import {cubeStock100} from "./workshop-starter-stock.mjs?v=20261205-starter";
 // Single-player exchange: one save record contains wallet, goods and delivery receipts.
 const clone=x=>JSON.parse(JSON.stringify(x));
 const integer=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 export function restoreMarket(saved){
- const m={balance:10000,stock:{cube100:100},pressure:{},listings:[],industrial:{},carrierReceipts:{},carrierPayroll:{},shipyard:restoreShipyard(),last:""};
+ const m={balance:10000,stock:{cube100:100},pressure:{},listings:[],industrial:{},carrierReceipts:{},carrierPayroll:{},shipyard:restoreShipyard(),stationCity:restoreCityMarket(),last:""};
  if(!saved||typeof saved!=="object")return m;
  if(integer(saved.balance,0,1000000000))m.balance=saved.balance;
  for(const [k,v] of Object.entries(saved.stock??{}))if(/^(cube100|round200|bolt[0-9.]+|nut[0-9.]+)$/.test(k)&&integer(v,0,100000))m.stock[k]=v;
  for(const [k,v] of Object.entries(saved.pressure??{}))if(/^(cube100|round200|bolt[0-9.]+|nut[0-9.]+|parts)$/.test(k)&&integer(v,-40,40))m.pressure[k]=v;
  if(Array.isArray(saved.listings))m.listings=saved.listings.filter(i=>i&&typeof i.id==="string"&&typeof i.name==="string"&&i.stock?.version===1&&integer(i.base,1,100000)).slice(0,24);
- m.industrial=restoreIndustrialAssets(saved.industrial);m.shipyard=restoreShipyard(saved.shipyard);
+ m.industrial=restoreIndustrialAssets(saved.industrial);m.shipyard=restoreShipyard(saved.shipyard);m.stationCity=restoreCityMarket(saved.stationCity);
  for(const [k,v] of Object.entries(saved.carrierReceipts||{}))if(k.startsWith("carrier:")&&v===true)m.carrierReceipts[k]=true;
  for(const [k,v] of Object.entries(saved.carrierPayroll||{}))if(typeof k==="string"&&integer(v,0,10000000))m.carrierPayroll[k]=v;
  if(typeof saved.last==="string")m.last=saved.last.slice(0,200);

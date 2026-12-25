@@ -1,5 +1,6 @@
+import {restoreCityPauses} from "./station-city.mjs?v=20261226-city";
 import {STATION_ID,STATION_OCCUPIED,isDockPort,dockPortId,dockPortName} from "./space-station.mjs?v=20261225-station";
-import {PORT_BERTHS,PORT_OCCUPIED,PORT_AISLE_Y,berthById,restoreVisitor} from "./carrier-port.mjs?v=20261225-large-ship";
+import {PORT_BERTHS,PORT_OCCUPIED,PORT_AISLE_Y,berthById,restoreVisitor} from "./carrier-port.mjs?v=20261226-city";
 /** Local encounter docking coordinates in metres. The carrier is stationary
  * in this encounter frame; ship +Z in the encounter points forward while
  * mesh-local +Z points aft. No planetary landing or scene replacement. */
@@ -30,7 +31,7 @@ export function restoreCarrierDocking(data){
  const berthId=PORT_BERTHS.some(b=>b.id===data.berthId)?data.berthId:PORT_BERTHS[0].id;
  const portId=dockPortId(data);
  const occupied=(Array.isArray(data.occupied)?data.occupied:portId===STATION_ID?STATION_OCCUPIED:PORT_OCCUPIED).filter(id=>id!==berthId&&PORT_BERTHS.some(b=>b.id===id));
- return {portId,stage:!data.berthId&&!["countdown","approach","docked"].includes(data.stage)?"approach":data.stage,carrier:[...data.carrier],countdown:clamp(Number(data.countdown)||0,0,COUNTDOWN),assist:data.assist!==false,berthId,occupied,visitor:data.stage==="docked"?restoreVisitor(data.visitor):null,visitElapsed:Math.max(0,Number(data.visitElapsed)||0),visitPass:data.visitPass||null};
+ return {portId,stage:!data.berthId&&!["countdown","approach","docked"].includes(data.stage)?"approach":data.stage,carrier:[...data.carrier],countdown:clamp(Number(data.countdown)||0,0,COUNTDOWN),assist:data.assist!==false,berthId,occupied,visitor:data.stage==="docked"?restoreVisitor(data.visitor,portId):null,visitElapsed:Math.max(0,Number(data.visitElapsed)||0),visitPass:data.visitPass||null,visitCityPauses:restoreCityPauses(data.visitCityPauses,data.visitElapsed)};
 }
 export function carrierDockingLabel(v){
  const d=v?.carrierDocking;if(!d)return "";

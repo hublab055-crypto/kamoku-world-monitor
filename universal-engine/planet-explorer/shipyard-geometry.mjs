@@ -1,4 +1,4 @@
-import {YARD_CENTER,YARD_TEMPLATES,YARD_SLOTS,shipLength,shipDesign} from "./shipyard.mjs?v=20261225-large-ship";
+import {YARD_CENTER,YARD_TEMPLATES,YARD_SLOTS,shipLength,shipDesign} from "./shipyard.mjs?v=20261226-city";
 export const mesh=()=>({positions:[],normals:[],colors:[],indices:[]});
 function tri(g,a,b,c,col){
  const u=b.map((n,i)=>n-a[i]),v=c.map((n,i)=>n-a[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n)||1,k=g.positions.length/3;

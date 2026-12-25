@@ -1,4 +1,4 @@
-import {createLargeSession,restoreLargeSession,largeAction,canLeaveLargeShip} from "./large-ship.mjs?v=20261225-large-ship";
+import {createLargeSession,restoreLargeSession,largeAction,canLeaveLargeShip} from "./large-ship.mjs?v=20261226-city";
 // ASTRA-01 large-ship construction. All quantities, duration and costs are
 // fictional game balance values; materials are bulk kits, not real kg.
 export const YARD_CENTER=Object.freeze([410,0,0]);
