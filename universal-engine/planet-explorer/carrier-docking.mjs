@@ -1,4 +1,5 @@
-import {PORT_BERTHS,PORT_OCCUPIED,PORT_AISLE_Y,berthById,restoreVisitor} from "./carrier-port.mjs?v=20261219-carrier-port";
+import {STATION_ID,STATION_OCCUPIED,isDockPort,dockPortId,dockPortName} from "./space-station.mjs?v=20261225-station";
+import {PORT_BERTHS,PORT_OCCUPIED,PORT_AISLE_Y,berthById,restoreVisitor} from "./carrier-port.mjs?v=20261225-station";
 /** Local encounter docking coordinates in metres. The carrier is stationary
  * in this encounter frame; ship +Z in the encounter points forward while
  * mesh-local +Z points aft. No planetary landing or scene replacement. */
@@ -27,29 +28,30 @@ export const carrierAisle=d=>[0,PORT_AISLE_Y,carrierBerth(d)[2]];
 export function restoreCarrierDocking(data){
  if(!data||!stages.has(data.stage)||!vec(data.carrier))return null;
  const berthId=PORT_BERTHS.some(b=>b.id===data.berthId)?data.berthId:PORT_BERTHS[0].id;
- const occupied=(Array.isArray(data.occupied)?data.occupied:PORT_OCCUPIED).filter(id=>id!==berthId&&PORT_BERTHS.some(b=>b.id===id));
- return {stage:!data.berthId&&!["countdown","approach","docked"].includes(data.stage)?"approach":data.stage,carrier:[...data.carrier],countdown:clamp(Number(data.countdown)||0,0,COUNTDOWN),assist:data.assist!==false,berthId,occupied,visitor:data.stage==="docked"?restoreVisitor(data.visitor):null,visitElapsed:Math.max(0,Number(data.visitElapsed)||0),visitPass:data.visitPass||null};
+ const portId=dockPortId(data);
+ const occupied=(Array.isArray(data.occupied)?data.occupied:portId===STATION_ID?STATION_OCCUPIED:PORT_OCCUPIED).filter(id=>id!==berthId&&PORT_BERTHS.some(b=>b.id===id));
+ return {portId,stage:!data.berthId&&!["countdown","approach","docked"].includes(data.stage)?"approach":data.stage,carrier:[...data.carrier],countdown:clamp(Number(data.countdown)||0,0,COUNTDOWN),assist:data.assist!==false,berthId,occupied,visitor:data.stage==="docked"?restoreVisitor(data.visitor):null,visitElapsed:Math.max(0,Number(data.visitElapsed)||0),visitPass:data.visitPass||null};
 }
 export function carrierDockingLabel(v){
  const d=v?.carrierDocking;if(!d)return "";
  const distance=Math.round(len(sub(dockingPoint(d,CARRIER_GATE),dockingPosition(v))));
- return {countdown:"着艦許可・進入開始まで "+Math.ceil(d.countdown)+" 秒",
+ return (dockPortId(d)===STATION_ID?"ASTRA-01 ｜ ":"")+({countdown:"着艦許可・進入開始まで "+Math.ceil(d.countdown)+" 秒",
   approach:"ドック "+d.berthId+" 進入点まで "+distance+" m / "+Math.round(len(dockingVelocity(v)))+" m/s"+(d.assist?"・誘導中":"・手動進入"),
   align:"自動着艦・艦内中央通路",berth:"自動着艦・割当ドックへ",descend:"自動着艦・垂直降下",
-  docked:"着艦完了・ドック "+d.berthId, "depart-rise":"発艦・上昇中","depart-align":"発艦・中央通路へ","depart-exit":"発艦・離脱中"}[d.stage];
+  docked:"着艦完了・ドック "+d.berthId, "depart-rise":"発艦・上昇中","depart-align":"発艦・中央通路へ","depart-exit":"発艦・離脱中"}[d.stage]);
 }
 export function requestCarrierDocking(v,contact){
  if(v?.carrierDocking)return {ok:false,message:"着艦手続き中です"};
  if(!v?.canTranslate||!v.seated||v.inWarp||v.isCrewTest||v.powerOn===false||v.engineRunning===false||v.radioEnabled===false||v.hatchOpen||v.roofHatchOpen||v.fuel<2)
   return {ok:false,message:"宇宙航行中、着席・通信ON・ハッチ閉・燃料2%以上で申請してください"};
  if(len(dockingVelocity(v))>150)return {ok:false,message:"相対速度150m/s以下に減速して着艦申請してください"};
- if(contact?.id!==CARRIER_ID||contact.faction!=="friendly"||!vec(contact.position)||len(sub(contact.position,dockingPosition(v)))>CARRIER_RANGE)
-  return {ok:false,message:"連邦空母との通信圏（5km）に入ってください"};
- const occupied=(Array.isArray(contact.occupiedBerths)?contact.occupiedBerths:PORT_OCCUPIED).filter(id=>PORT_BERTHS.some(b=>b.id===id));
+ if(!isDockPort(contact?.id)||contact.faction!=="friendly"||!vec(contact.position)||len(sub(contact.position,dockingPosition(v)))>CARRIER_RANGE)
+  return {ok:false,message:"対象の港との通信圏（5km）に入ってください"};
+ const occupied=(Array.isArray(contact.occupiedBerths)?contact.occupiedBerths:contact.id===STATION_ID?STATION_OCCUPIED:PORT_OCCUPIED).filter(id=>PORT_BERTHS.some(b=>b.id===id));
  const berth=PORT_BERTHS.find(b=>!occupied.includes(b.id));if(!berth)return {ok:false,message:"全6ドックが使用中です。空きを待ってください"};
- v.carrierDocking={stage:"countdown",carrier:[...contact.position],countdown:COUNTDOWN,assist:true,berthId:berth.id,occupied,visitor:null};
+ v.carrierDocking={portId:contact.id,stage:"countdown",carrier:[...contact.position],countdown:COUNTDOWN,assist:true,berthId:berth.id,occupied,visitor:null};
  v.navigationTarget=null;v.autopilot=false;v.throttle=0;v.volThrottle=0;
- return {ok:true,message:"連邦空母管制：着艦を許可。ドック "+berth.id+"、5秒後に進入開始"};
+ return {ok:true,message:dockPortName(contact.id)+" 管制：着艦を許可。ドック "+berth.id+"、5秒後に進入開始"};
 }
 export function toggleCarrierAssist(v){
  const d=v?.carrierDocking;
@@ -73,7 +75,7 @@ export function departCarrier(v){
  if(d?.stage!=="docked"||d.visitor||!v.seated||v.hatchOpen||v.roofHatchOpen||v.fuel<2||v.powerOn===false||v.engineRunning===false)
   return {ok:false,message:"着席・ハッチ閉・燃料を確認して発艦してください"};
  d.stage="depart-rise";v.throttle=0;v.volThrottle=0;
- return {ok:true,message:"連邦空母管制：発艦許可。自動離脱開始"};
+ return {ok:true,message:dockPortName(dockPortId(d))+" 管制：出港許可。自動離脱開始"};
 }
 function setPose(v,p,vel){
  [v.crossTrack,v.routeVertical,v.routeAlong]=scale(p,1/UNIT);

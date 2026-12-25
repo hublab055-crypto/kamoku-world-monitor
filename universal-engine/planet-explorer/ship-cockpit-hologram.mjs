@@ -1,6 +1,6 @@
 import {paintGroundRadar} from "./ground-defense-radar.mjs?v=20261223-defense-watch";
 import {RADAR_RANGES,normalizeRadarRange} from "./ship-radar.mjs?v=20261223-defense-watch";
-import {SHIP_WEAPONS} from "./space-combat.mjs?v=20261224-deck-sight";
+import {SHIP_WEAPONS} from "./space-combat.mjs?v=20261225-station";
 
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const near=(n,target,radius)=>Math.abs(n-target)<=radius;

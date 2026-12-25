@@ -1,7 +1,8 @@
-import {portNearby,issueVisitPass,leaveCarrierDeck,validPass,walkCarrier,PORT_BERTHS} from "./carrier-port.mjs?v=20261219-carrier-port";
+import {STATION_ID,STATION_NAME,dockPortId} from "./space-station.mjs?v=20261225-station";
+import {portNearby,issueVisitPass,leaveCarrierDeck,validPass,walkCarrier,PORT_BERTHS,stationService} from "./carrier-port.mjs?v=20261225-station";
 import {QUESTS,PORT_FACTIONS} from "./carrier-guild.mjs?v=20261219-conquest";
 import {marketPrice} from "./workshop-market.mjs?v=20261219-conquest";
-export function installCarrierPortUI({getVoyage,getGuild,getLedger,getDay,getBody,getBodies,getDestinations,getName,deliveryContext,save,notify,rampEnd}){
+export function installCarrierPortUI({getVoyage,getCombat,getGuild,getLedger,getDay,getBody,getBodies,getDestinations,getName,deliveryContext,save,notify,rampEnd}){
  const panel=document.createElement("section");panel.id="carrier-port";panel.hidden=true;
  const style=document.createElement("style");style.textContent=`
  #carrier-port{position:absolute;inset:0;z-index:38;pointer-events:none;color:#e7f6fc;font:13px system-ui}
@@ -44,9 +45,16 @@ export function installCarrierPortUI({getVoyage,getGuild,getLedger,getDay,getBod
   open=id;dialog.hidden=false;dialog.replaceChildren();
   const g=getGuild(),ledger=getLedger();
   button(dialog,"閉じる",close);
-  if(id==="officer"){heading("甲板管理官");line(dialog,"ようこそ。艦内取引区画と任務受付の入艦許可を発行します。指令区域には入れません。");button(dialog,"一時入艦証を申請",()=>{run(()=>issueVisitPass(d));showService(id);});return;}
+  if(id==="officer"){
+   const station=dockPortId(d)===STATION_ID;
+   heading(station?"港湾管理官":"甲板管理官");
+   line(dialog,station?"ようこそ ASTRA-01 へ。入港証を発行し、ドックで自艦の整備・補給を承ります。":"ようこそ。艦内取引区画と任務受付の入艦許可を発行します。指令区域には入れません。");
+   button(dialog,station?"一時入港証を申請":"一時入艦証を申請",()=>{run(()=>issueVisitPass(d));showService(id);});
+   if(station){line(dialog,"燃料 "+Math.round(getVoyage().fuel)+"%");button(dialog,"船体整備・燃料補給（試用無料）",()=>{run(()=>stationService(getVoyage(),getCombat?.()));showService(id);},!validPass(p));}
+   return;
+  }
   if(id==="market"){
-   heading("艦内マーケット");line(dialog,"残高 "+(ledger?.market.balance??0).toLocaleString()+" UC");
+   heading(dockPortId(d)===STATION_ID?"ステーション市場":"艦内マーケット");line(dialog,"残高 "+(ledger?.market.balance??0).toLocaleString()+" UC");
    for(const s of ledger?.stacks||[]){const r=row(s.name+" / 所持 "+s.count);for(const buy of [true,false])button(r,(buy?"買 ":"売 ")+marketPrice(ledger.market,s.id,s.base,buy)+" UC",()=>{run(()=>ledger.trade(buy?"buy-stack":"sell-stack",s.id));showService(id);});}
    for(const item of ledger?.inventory.items||[]){const r=row(item.name);button(r,"売却",()=>{run(()=>ledger.trade("sell-part",item.id));showService(id);});}
    for(const item of ledger?.market.listings||[]){const r=row(item.name);button(r,"購入 "+marketPrice(ledger.market,"parts",item.base,true)+" UC",()=>{run(()=>ledger.trade("buy-part",item.id));showService(id);});}
@@ -85,7 +93,7 @@ export function installCarrierPortUI({getVoyage,getGuild,getLedger,getDay,getBod
   if(open&&!nearby.find(s=>s.id===open)?.available)close();
   const stamp=nearby.map(n=>n.id+":"+Math.floor(n.distance)+":"+n.available).join(",")+"|"+Math.floor(p.elapsed)+"|"+Math.round(p.yaw*12)+"|"+validPass(p);
   if(stamp!==last){last=stamp;
-   top.textContent="空母艦内｜"+d.berthId+"｜"+(d.occupied.length+1)+"/"+PORT_BERTHS.length+" 隻収容｜"+(validPass(p)?"入艦証 "+Math.ceil((p.pass.expires-p.elapsed)/60)+"分":"入艦証なし")+"｜"+getGuild().displayName(getName());
+   top.textContent=(dockPortId(d)===STATION_ID?STATION_NAME:"空母艦内")+"｜"+d.berthId+"｜"+(d.occupied.length+1)+"/"+PORT_BERTHS.length+" 隻収容｜"+(validPass(p)?(dockPortId(d)===STATION_ID?"入港証 ":"入艦証 ")+Math.ceil((p.pass.expires-p.elapsed)/60)+"分":dockPortId(d)===STATION_ID?"入港証なし":"入艦証なし")+"｜"+getGuild().displayName(getName());
    line(top,nearby.map(n=>{const a=Math.atan2(n.x-p.x,-(n.z-p.z))-p.yaw;const dirs=["↑","↗","→","↘","↓","↙","←","↖"];return dirs[((Math.round(a/(Math.PI/4))%8)+8)%8]+" "+n.name+" "+Math.ceil(n.distance)+"m";}).join("　"));
    if(p.z>=-132)line(top,"取引区画への入口：中央通路・艦首側");
    const active=nearby.filter(n=>n.available).map(n=>n.id).join("|");

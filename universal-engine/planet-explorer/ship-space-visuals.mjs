@@ -1,5 +1,6 @@
+import {STATION_ID,isDockPort} from "./space-station.mjs?v=20261225-station";
 import {AU_M,orbitalPosition,bodyById,STAR_SYSTEMS,systemIdFor} from "./solar-system.mjs?v=20261112-warp";
-import {shipContactPosition,shipContactDistance} from "./space-combat.mjs?v=20261224-deck-sight";
+import {shipContactPosition,shipContactDistance} from "./space-combat.mjs?v=20261225-station";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const finite=n=>typeof n==="number"&&Number.isFinite(n);
 const norm=v=>{const d=Math.hypot(...v)||1;return v.map(x=>x/d);};
@@ -107,11 +108,11 @@ export function shipSensorContacts(v,combat=null){
   // One authoritative encounter list: WebGL, scan, lock-on and HUD all read
   // the same object positions. No independent "fake pirate/trader" objects.
   for(const c of combat.allContacts||[]){
-   if(c.id==="fleet-carrier"&&!v.canTranslate&&!v.carrierDocking)continue;
+   if(isDockPort(c.id)&&!v.canTranslate&&!v.carrierDocking)continue;
    const d=shipContactDistance(c,v);
    const category=c.faction==="friendly"?"friendly":
     c.faction==="neutral"?"neutral":c.faction==="resource"?"resource":"hostile";
-   const icon={friendly:"🔹",neutral:"🟢",resource:"♦",hostile:"🔸"}[category];
+   const icon=c.id===STATION_ID?"🛰️":{friendly:"🔹",neutral:"🟢",resource:"♦",hostile:"🔸"}[category];
    contacts.push({id:c.id,name:c.name,type:c.type||"ship",hull:c.hull,faction:category,icon,
     position:shipContactPosition(c,v),distance:d.toFixed(d<1000?0:1)+" m",
     rangeM:d,estimate:false,visual:true,
