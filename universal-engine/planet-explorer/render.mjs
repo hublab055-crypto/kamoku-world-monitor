@@ -4,6 +4,7 @@ import {YARD_CENTER,activeYardShip,jobProgress,shipRatings} from "./shipyard.mjs
 import {shipyardGeometry,shipyardCraneGeometry,shipyardShipGeometry} from "./shipyard-geometry.mjs?v=20261225-large-ship";
 import {STATION_ID,STATION_OCCUPIED,isDockPort,dockPortId} from "./space-station.mjs?v=20261225-station";
 import {ARMORY_SHELVES,ARMORY_SLOTS} from "./ship-armory-layout.mjs?v=20261224-access";
+import {armoryDisplayHits} from "./armory-display.mjs?v=20261225-rack-select";
 import {encounterAltitude} from "./surface-security.mjs?v=20261225-custom";
 import {appearanceColors} from "./gear-appearance.mjs?v=20261225-custom";
 import {deckFlightVisuals,turretMuzzle} from "./turret-flight.mjs?v=20261224-deck-sight";
@@ -956,7 +957,7 @@ export class ExplorerRenderer{
    this.avatarV10Assets=new AvatarV10Assets(gl);
    this.shipCrewFallbacks=new Map();
    this.shipCrewView=false;
-   this.shipCrewHitPoints=[];
+   this.shipCrewHitPoints=[];this.shipArmoryHitPoints=[];
    this.shipCrewCamera=null;
    this.shipUnifiedMeshes=[
     new Mesh(gl,sharedShipInteriorGeometry(false)),
@@ -1839,7 +1840,7 @@ export class ExplorerRenderer{
     this.drawSurfaceSecurityUnit(vp,multiply4(translate(world.x-this.cx,y+pad+2,world.z-this.cz),rotateY(site.yaw||0)),unit);}
   }
  }
- drawSecurityArmory(vp,person){
+ drawSecurityArmory(vp,person,interactive=false){
   const armory=this.surfaceStarship?.securityArmory;
   if(person.deck!=="upper"||!armory||Math.abs(person.z-14.97)>8)return;
   // Stylised fictional inventory props and sealed supply cases; the stock
@@ -1847,8 +1848,12 @@ export class ExplorerRenderer{
   const weaponZ=ARMORY_SHELVES[0].z,ammoZ=ARMORY_SHELVES[1].z,light=[.7,.9,1];
   const part=(shape,x,y,z,w,h,d,c)=>this.drawMesh(this.ownerPrimitiveMeshes[shape],multiply4(vp,multiply4(translate(x,UPPER_Y+y,z),scale3(w,h,d))),light,1,.85,c);
   const dark=[.17,.22,.27];
+  if(interactive)this.shipArmoryHitPoints=armoryDisplayHits(p=>projectScreen(vp,p),person,UPPER_Y);
   ARMORY_SLOTS.forEach(({key,x},i)=>{
    const style=appearanceColors(key,armory.appearance('player',key)),color=style.body,accent=style.accent,stock=armory.stock[key]||0;
+   // Green = carried, cyan = available, grey = unavailable. This is a shelf status indicator.
+   const carried=armory.player.equipped===key;
+   part("cube",x,2.32,weaponZ-.34,.70,.08,.025,carried?[.23,.95,.53]:stock?[.22,.69,.83]:[.22,.28,.32]);
    // Equipment models on display, distinct from ammunition stock.
    for(const y of [1.22,1.99]){
     if(key==="drone"){
@@ -2641,7 +2646,7 @@ export class ExplorerRenderer{
   }
   renderUnifiedShip(asp,dt=1/60){
    const gl=this.gl,v=this.shipVoyage;
-   this.shipCrewHitPoints=[];this.shipDeckShotMarkers=[];
+   this.shipCrewHitPoints=[];this.shipDeckShotMarkers=[];this.shipArmoryHitPoints=[];
    if(!v?.interior)return "ground";
    if(v.carrierDocking?.visitor)return this.renderCarrierDeck(asp);
    const phase=groundScenePhase(v),person=v.interior,sky=phase.sky;
@@ -3038,7 +3043,7 @@ export class ExplorerRenderer{
     const npcPose=this.crewSortie?.();if(npcPose){if(npcPose.parts?.length){const buggy=this.hangarBuggy?.();if(buggy)this.drawBuggyParts(vp,npcPose.parts,buggy);}this.drawMiningCrewDriver(vp,npcPose,[.72,.9,1],dt,0,0,npcPose.time);}
     if(buggyDriver)this.drawBuggyDriver(vp,buggyDriver,[.72,.9,1],dt);
     const xrBody=xr?.mode==="vr",playerV10Ready=this.avatarV10Assets.get(this.avatarV10.player.model);
-   this.drawSecurityArmory(vp,person);
+   this.drawSecurityArmory(vp,person,!xr&&!crewCamera&&!chase&&!remote&&!v.seated);
    this.drawShipAvatars(vp,person,dt,!person.buggyMounted&&(xrBody?Boolean(xr.showAvatar||playerV10Ready):Boolean(crewCamera)));
    // Desktop roof view: show the same stylised carried game prop in first person.
    if(!xr&&!crewCamera&&!person.buggyMounted&&person.deck==="roof"&&this.surfaceStarship?.securityArmory?.player.ready){
