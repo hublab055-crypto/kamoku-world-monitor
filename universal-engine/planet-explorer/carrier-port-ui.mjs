@@ -1,7 +1,9 @@
+import {renderShipyardPanel,yardJobText} from "./shipyard-ui.mjs?v=20261225-shipyard";
+import {jobProgress} from "./shipyard.mjs?v=20261225-shipyard";
 import {STATION_ID,STATION_NAME,dockPortId} from "./space-station.mjs?v=20261225-station";
-import {portNearby,issueVisitPass,leaveCarrierDeck,validPass,walkCarrier,PORT_BERTHS,stationService} from "./carrier-port.mjs?v=20261225-station";
+import {portNearby,issueVisitPass,leaveCarrierDeck,validPass,walkCarrier,PORT_BERTHS,stationService} from "./carrier-port.mjs?v=20261225-shipyard";
 import {QUESTS,PORT_FACTIONS} from "./carrier-guild.mjs?v=20261219-conquest";
-import {marketPrice} from "./workshop-market.mjs?v=20261219-conquest";
+import {marketPrice} from "./workshop-market.mjs?v=20261225-shipyard";
 export function installCarrierPortUI({getVoyage,getCombat,getGuild,getLedger,getDay,getBody,getBodies,getDestinations,getName,deliveryContext,save,notify,rampEnd}){
  const panel=document.createElement("section");panel.id="carrier-port";panel.hidden=true;
  const style=document.createElement("style");style.textContent=`
@@ -13,6 +15,8 @@ export function installCarrierPortUI({getVoyage,getCombat,getGuild,getLedger,get
  #carrier-port .port-controls button{height:45px;font-size:19px;user-select:none}
  #carrier-port .port-actions{position:absolute;right:12px;bottom:20px;display:grid;gap:6px;max-width:49%;pointer-events:auto}
  #carrier-port .port-dialog{position:absolute;top:23%;right:12px;max-width:min(420px,calc(100% - 24px));max-height:63%;overflow:auto;background:#0b202ff5;border:1px solid #567c90;border-radius:10px;padding:12px;pointer-events:auto;box-shadow:0 8px 28px #0009} 
+ #carrier-port.yard-preview .port-top,#carrier-port.yard-preview .port-controls,#carrier-port.yard-preview .port-actions{display:none}
+ @media(max-width:620px){#carrier-port.yard-preview .port-dialog{top:auto;bottom:8px;max-height:43%;width:calc(100% - 48px)}}
  #carrier-port .port-dialog h3{margin:10px 0 5px}#carrier-port .port-dialog p{margin:5px 0}#carrier-port .port-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}#carrier-port .port-row span{flex:1;min-width:95px}
  #carrier-delivery{position:absolute;right:12px;top:18%;z-index:35;max-width:180px}
  `;
@@ -20,13 +24,13 @@ export function installCarrierPortUI({getVoyage,getCombat,getGuild,getLedger,get
  panel.innerHTML='<div class="port-top"></div><div class="port-controls"></div><div class="port-actions"></div><div class="port-dialog" hidden></div>';
  const top=panel.querySelector(".port-top"),controls=panel.querySelector(".port-controls"),actions=panel.querySelector(".port-actions"),dialog=panel.querySelector(".port-dialog");
  const delivery=document.createElement("button");delivery.id="carrier-delivery";delivery.hidden=true;(document.querySelector(".canvas-wrap")||document.body).append(delivery);
- const pressed=new Set();let open=null,last="",lastVisit=null;
+ const pressed=new Set();let open=null,last="",lastVisit=null,yardTab="build",yardShown=null;
  const button=(host,label,fn,disabled=false)=>{const b=document.createElement("button");b.textContent=label;b.disabled=disabled;b.onclick=fn;host.append(b);return b;};
  const line=(host,value)=>{const e=document.createElement("p");e.textContent=value;host.append(e);return e;};
  const heading=label=>{const h=document.createElement("h3");h.textContent=label;dialog.append(h);};
  const row=label=>{const r=document.createElement("div");r.className="port-row";const t=document.createElement("span");t.textContent=label;r.append(t);dialog.append(r);return r;};
  const run=(fn,{persist=true}={})=>{const r=fn();if(r?.message)notify(r.message);if(r?.ok&&persist){const saved=save();if(saved?.ok===false)notify(saved.message);}last="";return r;};
- const close=()=>{open=null;dialog.hidden=true;dialog.replaceChildren();};
+ const close=()=>{if(lastVisit)lastVisit.yardView="";open=null;yardShown=null;panel.classList.remove("yard-preview");dialog.hidden=true;dialog.replaceChildren();};
  const select=(host,options)=>{const el=document.createElement("select");el.replaceChildren(...options.map(o=>new Option(o.name,o.id)));host.append(el);return el;};
  const bodyName=id=>getBodies().find(b=>b.id===id)?.name||id;
  for(const [label,key] of [["↶","left"],["▲","forward"],["↷","right"],["◀","strafe-left"],["▼","back"],["▶","strafe-right"]]){
@@ -45,6 +49,17 @@ export function installCarrierPortUI({getVoyage,getCombat,getGuild,getLedger,get
   open=id;dialog.hidden=false;dialog.replaceChildren();
   const g=getGuild(),ledger=getLedger();
   button(dialog,"閉じる",close);
+  if(id==="shipyard"){
+   if(dockPortId(d)!==STATION_ID)return close();
+   yardShown=ledger?.market?.shipyard;
+   renderShipyardPanel(dialog,{market:ledger?.market,tab:yardTab,view:p.yardView||"",
+    setTab:t=>{yardTab=t;showService(id);},
+    setView:view=>{p.yardView=view;pressed.clear();showService(id);},
+    act:(action,args)=>{const current=getVoyage()?.carrierDocking;if(current!==d||!portNearby(current,rampEnd).some(n=>n.id===id&&n.available))return close();
+     run(()=>ledger.shipyard(action,args));showService(id);}});
+   return;
+  }
+  p.yardView="";
   if(id==="officer"){
    const station=dockPortId(d)===STATION_ID;
    heading(station?"港湾管理官":"甲板管理官");
@@ -85,19 +100,28 @@ export function installCarrierPortUI({getVoyage,getCombat,getGuild,getLedger,get
  delivery.onclick=()=>{const c=deliveryContext();if(c)run(()=>getGuild().deliver(c.body,c.destination,c.distance));};
  function update(dt,input={},vr=false){
   const v=getVoyage(),d=v?.carrierDocking,p=d?.visitor;
-  panel.hidden=!p;delivery.hidden=true;
+  panel.hidden=!p;delivery.hidden=true;panel.classList.toggle("yard-preview",!!p?.yardView&&!vr);
   if(!p){if(lastVisit){close();pressed.clear();lastVisit=null;}const c=deliveryContext();if(c?.distance<=25&&getGuild()?.activeDelivery){delivery.hidden=false;delivery.textContent="配送品を引き渡す";}return 0;}
   if(lastVisit!==p){lastVisit=p;last="";actions.dataset.key="";close();}
-  const moved=walkCarrier(d,dt,{forward:(input.forward||0)+(pressed.has("forward")?1:0)-(pressed.has("back")?1:0),strafe:(input.strafe||0)+(pressed.has("strafe-right")?1:0)-(pressed.has("strafe-left")?1:0),turn:(input.turn||0)+(pressed.has("right")?1:0)-(pressed.has("left")?1:0)});
+  const moved=p.yardView&&!vr?walkCarrier(d,dt):walkCarrier(d,dt,{forward:(input.forward||0)+(pressed.has("forward")?1:0)-(pressed.has("back")?1:0),strafe:(input.strafe||0)+(pressed.has("strafe-right")?1:0)-(pressed.has("strafe-left")?1:0),turn:(input.turn||0)+(pressed.has("right")?1:0)-(pressed.has("left")?1:0)});
   const nearby=portNearby(d,rampEnd);
   if(open&&!nearby.find(s=>s.id===open)?.available)close();
+  if(open==="shipyard"){
+   const stock=getLedger()?.market?.shipyard;
+   if(stock!==yardShown)showService("shipyard");
+   else {
+    const progress=dialog.querySelector("[data-yard-progress]"),bar=dialog.querySelector("[data-yard-bar]");
+    if(progress)progress.textContent=yardJobText(stock);
+    if(bar){bar.hidden=!stock?.job;bar.value=jobProgress(stock?.job);}
+   }
+  }
   const stamp=nearby.map(n=>n.id+":"+Math.floor(n.distance)+":"+n.available).join(",")+"|"+Math.floor(p.elapsed)+"|"+Math.round(p.yaw*12)+"|"+validPass(p);
   if(stamp!==last){last=stamp;
    top.textContent=(dockPortId(d)===STATION_ID?STATION_NAME:"空母艦内")+"｜"+d.berthId+"｜"+(d.occupied.length+1)+"/"+PORT_BERTHS.length+" 隻収容｜"+(validPass(p)?(dockPortId(d)===STATION_ID?"入港証 ":"入艦証 ")+Math.ceil((p.pass.expires-p.elapsed)/60)+"分":dockPortId(d)===STATION_ID?"入港証なし":"入艦証なし")+"｜"+getGuild().displayName(getName());
    line(top,nearby.map(n=>{const a=Math.atan2(n.x-p.x,-(n.z-p.z))-p.yaw;const dirs=["↑","↗","→","↘","↓","↙","←","↖"];return dirs[((Math.round(a/(Math.PI/4))%8)+8)%8]+" "+n.name+" "+Math.ceil(n.distance)+"m";}).join("　"));
    if(p.z>=-132)line(top,"取引区画への入口：中央通路・艦首側");
    const active=nearby.filter(n=>n.available).map(n=>n.id).join("|");
-   if(actions.dataset.key!==active){actions.dataset.key=active;actions.replaceChildren();for(const n of nearby.filter(n=>n.available))button(actions,n.name+(n.id==="ship"?"へ戻る":"と話す"),()=>n.id==="ship"?run(()=>leaveCarrierDeck(v,rampEnd)):showService(n.id));button(actions,"保存",()=>{const r=save();notify(r.message);});}
+   if(actions.dataset.key!==active){actions.dataset.key=active;actions.replaceChildren();for(const n of nearby.filter(n=>n.available))button(actions,n.name+(n.id==="ship"?"へ戻る":n.id==="shipyard"?"を操作":"と話す"),()=>n.id==="ship"?run(()=>leaveCarrierDeck(v,rampEnd)):showService(n.id));button(actions,"保存",()=>{const r=save();notify(r.message);});}
   }
   return moved;
  }

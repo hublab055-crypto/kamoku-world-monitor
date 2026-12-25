@@ -1,4 +1,4 @@
-import {PORT_BERTHS,PORT_SERVICES,PORT_ACCESS_Z,officerFor} from "./carrier-port.mjs?v=20261225-station";
+import {PORT_BERTHS,portServices,PORT_ACCESS_Z,officerFor} from "./carrier-port.mjs?v=20261225-shipyard";
 import {CARRIER_DECK_Y,CARRIER_GATE} from "./carrier-docking.mjs?v=20261225-station";
 /** Dedicated 360 m carrier hull (local -Z bow). A clear central deck
  * is bounded by independent outboard propulsion and service structures. */
@@ -69,10 +69,10 @@ export function carrierGeometry(station=false){
   const o=officerFor({berthId:b.id});box(g,o.x,12,o.z,1.3,.95,.65,dark);box(g,o.x,12.95,o.z,.8,.12,.45,blue);
  }
  for(let z=-124;z<=168;z+=13)box(g,0,12.03,z,.24,.09,3,metal);
- for(const service of PORT_SERVICES){
+ for(const service of portServices({portId:station?"orbital-station":"fleet-carrier"})){
   box(g,service.x,12,service.z-2,9,1.15,1.6,dark);
-  box(g,service.x,13.15,service.z-2,9,.15,1.6,service.id==="market"?green:blue);
-  box(g,service.x,17,service.z-5,8,.9,.25,service.id==="market"?green:blue);
+  box(g,service.x,13.15,service.z-2,9,.15,1.6,service.id==="market"?green:service.id==="shipyard"?amber:blue);
+  box(g,service.x,17,service.z-5,8,.9,.25,service.id==="market"?green:service.id==="shipyard"?amber:blue);
  }
  return g;
 }
