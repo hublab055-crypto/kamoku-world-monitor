@@ -2,10 +2,11 @@ import {dockPortId,dockPortName} from "./space-station.mjs?v=20261225-station";
 import {installOfficerCommandDialog,canOpenOfficerCommand,assignOfficerCompanion,officerCargoGateAvailable} from "./officer-command-ui.mjs?v=20261224-officer-rts";
 import {segmentContact} from "./deck-targeting.mjs?v=20261224-deck-sight";
 import {flightPoint,groundFlightEnd} from "./turret-flight.mjs?v=20261224-deck-sight";
-import {playerPortableZone,playerPortableTargets} from "./player-portable.mjs?v=20261225-custom";
-import {installPlayerPortableUI} from "./player-portable-ui.mjs?v=20261225-rack-select";
+import {playerPortableZone,playerPortableTargets} from "./player-portable.mjs?v=20261226-aim";
+import {portableViewContact} from "./portable-view-aim.mjs?v=20261226-aim";
+import {installPlayerPortableUI} from "./player-portable-ui.mjs?v=20261226-aim";
 import {pickArmoryDisplay} from "./armory-display.mjs?v=20261225-rack-select";
-import {PORTABLE_GEAR,encounterAltitude} from "./surface-security.mjs?v=20261225-custom";
+import {PORTABLE_GEAR,encounterAltitude} from "./surface-security.mjs?v=20261226-aim";
 import {appearanceLabel} from "./gear-appearance.mjs?v=20261225-custom";
 import {SECURITY_IDS,securityMount} from "./ship-security.mjs?v=20261224-access";
 import {CrewSortie} from "./crew-sortie.mjs?v=20261223-defense-watch";
@@ -51,7 +52,7 @@ import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
 import {ShipJourney} from "./ship-journey.mjs?v=20261225-large-ship";
 import {SHIP_CREW,SHIP_STATIONS} from "./ship-interior.mjs?v=20261224-access";
-import {SurfaceStarship} from "./surface-starship.mjs?v=20261225-custom";
+import {SurfaceStarship} from "./surface-starship.mjs?v=20261226-aim";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261222-walk-clearance";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
@@ -64,7 +65,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261225-large-ship";
+import {ExplorerRenderer} from "./render.mjs?v=20261226-aim";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -429,7 +430,8 @@ function portablePlayerState(){
   }
   targets=playerPortableTargets(candidates,position,armory.player.equipped);
  }
- return {zone,canAct:Boolean(canAct),player:armory?.player,stock:armory?.stock,members:armory?.members,appearances:armory?.appearances,targets};
+ const viewTargetId=zone==="combat"&&armory?.player.ready&&renderer?.playerPortableAimActive?portableViewContact(renderer.playerPortableScreenContacts,targets,renderer.canvas.clientWidth,renderer.canvas.clientHeight):null;
+ return {zone,canAct:Boolean(canAct),player:armory?.player,stock:armory?.stock,members:armory?.members,appearances:armory?.appearances,targets,viewTargetId};
 }
 function playerPortableChange(action,key){
  const armory=surfaceShip?.securityArmory;if(!armory)return {ok:false,message:"武器庫を確認してください"};
@@ -439,11 +441,16 @@ function playerPortableChange(action,key){
   case "equip":result=armory.playerEquip(key,{atRack});break;
   case "customize":result=armory.customize(key.owner,key.gear,key.style,{atRack});break;
   case "return":result=armory.playerReturn({atRack});break;
-  case "ready":return armory.playerReady(!!key,{combat});
+  case "ready":{
+   const ok=armory.playerReady(!!key,{combat});
+   if(ok&&renderer){renderer.playerPortableAimActive=!!key;renderer.playerPortablePitch=0;renderer.playerPortableScreenContacts=[];}
+   return ok;
+  }
   case "reload":result=armory.playerReload({combat});break;
   case "fire":{
-   const target=state.targets.find(t=>String(t.id)===key);
-   result=armory.playerFire(target,{combat,damage:shipDefenseShot});break;
+   const id=key?.mode==="view"?state.viewTargetId:key?.id;
+   const target=state.targets.find(t=>String(t.id)===id&&t.compatible);
+   result=id?armory.playerFire(target,{combat,damage:shipDefenseShot}):armory.playerFireEmpty({combat});break;
   }
  }
  if(result?.ok)conquestDirty=true;
@@ -1192,6 +1199,7 @@ function doFrame(t,source="window",xrFrameInput=null){
  updateAvatarDaily(dt);
  const portableZone=portablePlayerZone();
  surfaceShip?.securityArmory?.playerTick(voyage?.active?shipWorldDt:worldDt,{combat:portableZone==="combat"});
+ if(renderer)renderer.playerPortableAimActive=portableZone==="combat"&&!!surfaceShip?.securityArmory?.player.ready&&!xrUI?.active;
  playerPortableUI?.update();
  if(!voyage?.active)crewVoice?.observe(null);
  if(voyage?.active){
@@ -1449,7 +1457,7 @@ function doFrame(t,source="window",xrFrameInput=null){
     }
    }else renderer.custodyCell=walkCustodyCell(renderer.custodyCell,input,dt);
    controller.update(dt,{forward:0,strafe:0,turn:0});
-  }else if(renderer.cameraController.mode==="free"&&xrUI?.mode!=="vr"){
+  }else if(renderer.cameraController.mode==="free"&&!renderer.playerPortableAimActive&&xrUI?.mode!=="vr"){
    renderer.cameraController.pan(dt,marine?.cabinId||townLife.inside||inConcourse||onFerry?0:input.forward,marine?.cabinId||townLife.inside||inConcourse||onFerry?0:input.strafe);
    controller.update(dt,onShip?{...travelInput,turn:0}:{
     forward:running&&ship?.cruise&&!ship.anchor?1:0,strafe:0,turn:0
@@ -4194,6 +4202,7 @@ viewportGestures=bindViewportGestures($("world"),{
  deferTap:true,onTap:handleSceneTap,onDoubleTap:handleSceneDoubleTap,
  onDrag:(dx,dy)=>{
   if(!renderer||!controller||voyage?.active)return;
+  if(renderer.playerPortableAimActive){controller.turn(dx*.006);renderer.playerPortablePitch=Math.max(-1.2,Math.min(1.2,(renderer.playerPortablePitch||0)-dy*.004));return;}
   if(hangarBuggy?.turnSurface(dx,dy))return;
   if(constructionUI?.dragging())return;
   if(controller.altitudeM>ORBIT_GROUND_CUTOFF_M)renderer.panOrbit(dx,dy);
