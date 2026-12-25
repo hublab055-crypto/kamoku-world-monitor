@@ -1,5 +1,6 @@
 import {ARMORY_SHELVES,ARMORY_SLOTS} from "./ship-armory-layout.mjs?v=20261224-access";
-import {encounterAltitude} from "./surface-security.mjs?v=20261224-wave";
+import {encounterAltitude} from "./surface-security.mjs?v=20261225-custom";
+import {appearanceColors} from "./gear-appearance.mjs?v=20261225-custom";
 import {deckFlightVisuals,turretMuzzle} from "./turret-flight.mjs?v=20261224-deck-sight";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 import {radarGridGeometry,RADAR_RADIUS,normalizeRadarRange,SENSOR_COLORS} from "./ship-radar.mjs?v=20261223-defense-watch";
@@ -1840,19 +1841,20 @@ export class ExplorerRenderer{
   // counter remains the authoritative quantity (cases are visual markers).
   const weaponZ=ARMORY_SHELVES[0].z,ammoZ=ARMORY_SHELVES[1].z,light=[.7,.9,1];
   const part=(shape,x,y,z,w,h,d,c)=>this.drawMesh(this.ownerPrimitiveMeshes[shape],multiply4(vp,multiply4(translate(x,UPPER_Y+y,z),scale3(w,h,d))),light,1,.85,c);
-  const colors=[[.23,.39,.48],[.34,.44,.27],[.48,.30,.24],[.29,.37,.46],[.24,.62,.65]],dark=[.17,.22,.27];
+  const dark=[.17,.22,.27];
   ARMORY_SLOTS.forEach(({key,x},i)=>{
-   const color=colors[i],stock=armory.stock[key]||0;
+   const style=appearanceColors(key,armory.appearance('player',key)),color=style.body,accent=style.accent,stock=armory.stock[key]||0;
    // Equipment models on display, distinct from ammunition stock.
    for(const y of [1.22,1.99]){
     if(key==="drone"){
-     part("sphere",x,y,weaponZ,.36,.19,.30,color);part("cube",x,y,weaponZ,.70,.06,.27,dark);
+     part("sphere",x,y,weaponZ,.36,.19,.30,color);part("cube",x,y,weaponZ,.70,.06,.27,dark);part("sphere",x,y+.08,weaponZ-.13,.07,.07,.07,accent);
      for(const dx of [-.30,.30])part("sphere",x+dx,y,weaponZ,.17,.07,.20,color);
     }else{
-     const long=key==="sniper"||key==="aa"||key==="at";
-     part("cube",x,y,weaponZ,long?.83:.66,.15,.20,color);
-     part("cube",x-.28,y-.095,weaponZ,.14,.16,.16,dark);
-     part("cube",x+.29,y+.10,weaponZ,.12,.05,.16,dark);
+     const long=key==="sniper"||key==="aa"||key==="at",size=long?.83:style.design==="ward"?.38:style.design==="bastion"?.86:.66;
+     part("cube",x,y,weaponZ,size,style.design==="bastion"?.22:.15,.20,color);
+     part("cube",x,y+.045,weaponZ-.105,size*.55,.035,.02,accent);
+     part("cube",x-size*.30,y-.095,weaponZ,.14,.16,.16,dark);
+     part("cube",x+size*.35,y+.10,weaponZ,.12,.05,.16,dark);
     }
    }
    const crates=Math.min(4,Math.ceil(stock/Math.max(1,({smg:30,aa:5,at:5,sniper:12,drone:8})[key])));
@@ -1865,12 +1867,16 @@ export class ExplorerRenderer{
  drawSecurityGear(vp,transform,actor,light){
   const armory=this.surfaceStarship?.securityArmory,m=actor.id==="player"?armory?.player:armory?.members[actor.id];if(!m?.equipped)return;
   const key=m.equipped,flash=m.flash>0,raised=flash||actor.id==="player"&&m.ready,root=multiply4(vp,transform),part=(shape,x,y,z,w,h,d,color)=>this.drawMesh(this.ownerPrimitiveMeshes[shape],multiply4(root,multiply4(translate(x,y,z),scale3(w,h,d))),light,1,.9,color);
-  const color=[.21,.31,.38];
+  const style=appearanceColors(key,armory.appearance(actor.id,key)),color=style.body,accent=style.accent;
   if(key==="drone"){
    part("sphere",.46,raised?1.75:1.30,-.34,.34,.16,.32,color);part("cube",.46,raised?1.75:1.30,-.34,.65,.07,.24,color);
+   part("sphere",.46,raised?1.82:1.37,-.34,.09,.07,.09,accent);
   }else{
-   const long=key==="sniper"||key==="aa"||key==="at";
-   part("cube",.30,raised?1.30:1.10,raised?.22:-.18,.13,.15,long?.76:.42,color);
+   const long=key==="sniper"||key==="aa"||key==="at",ward=style.design==="ward",bastion=style.design==="bastion";
+   const y=raised?1.30:1.10,z=raised?.22:-.18,length=long?.76:ward?.25:bastion?.60:.42,width=bastion?.21:.13,height=bastion?.21:.15;
+   // Abstract decorative game silhouettes; strictly presentation only.
+   part("cube",.30,y,z,width,height,length,color);
+   part("cube",.30,y+height*.5,z,width*.65,.025,length*.58,accent);
   }
   if(flash)part("sphere",.33,1.32,.60,.19,.19,.19,[1,.72,.29]);
  }
