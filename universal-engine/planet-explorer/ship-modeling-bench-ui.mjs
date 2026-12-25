@@ -6,13 +6,13 @@ import {installSpatialAssembly,assemblyBenchInView} from "./assembly-spatial-ui.
 import {shelfSlot,WORKPIECE_SHELF} from "./workshop-cell.mjs?v=20261222-walk-clearance";
 import {changeAssembly,storePhysical,physicalAssemblyPreview} from "./workshop-assembly-stock.mjs?v=20261222-walk-clearance";
 import {installCraftMarket} from "./workshop-craft-ui.mjs?v=20261219-uc-market";
-import {marketPrice,marketStock,partBase} from "./workshop-market.mjs?v=20261225-shipyard";
+import {marketPrice,marketStock,partBase} from "./workshop-market.mjs?v=20261225-large-ship";
 import {installAssemblyDrag} from "./assembly-drag-ui.mjs?v=20261222-walk-clearance";
 import {THREADS} from "./workshop-threads.mjs?v=20261205-fasteners";
 import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
 import {faceMate} from "./workshop-parts.mjs?v=20261205-fasteners";
 import {ManualMachine} from "./manual-machining.mjs?v=20261222-walk-clearance";
-import {installManualMachining} from "./manual-machining-ui.mjs?v=20261225-shipyard";
+import {installManualMachining} from "./manual-machining-ui.mjs?v=20261225-large-ship";
 import {ShipModelingBench,MODELING_BENCH,ASSEMBLY_BENCH,nearBench,nearestWorkshopBench,assemblyDropPoint,freeBenchPosition} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 const key="ue-ship-modeling-bench-v1";
 export function installShipModelingBench({getVoyage,getWorld,onCommit,log,taxQuote,taxCommit}){

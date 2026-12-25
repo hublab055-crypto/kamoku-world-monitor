@@ -1,3 +1,4 @@
+import {createLargeSession,restoreLargeSession,largeAction,canLeaveLargeShip} from "./large-ship.mjs?v=20261225-large-ship";
 // ASTRA-01 large-ship construction. All quantities, duration and costs are
 // fictional game balance values; materials are bulk kits, not real kg.
 export const YARD_CENTER=Object.freeze([410,0,0]);
@@ -32,36 +33,40 @@ const safeName=(n,fallback)=>typeof n==="string"&&n.trim()?n.trim().slice(0,36):
 const no=message=>({ok:false,message});
 const ok=message=>({ok:true,message,changed:true});
 const recipe=(r,factor=1)=>Object.fromEntries(Object.entries(r).map(([k,n])=>[k,Math.ceil(n*factor)]));
-export const shipLength=s=>YARD_TEMPLATES[s?.template]?.length+30*(s?.extensions||0);
+export function shipDesign(s){
+ const t=YARD_TEMPLATES[s.template],d=s.design;
+ return d&&int(d.length,150,330)&&d.length%10===0&&int(d.width,42,84)&&int(d.bow,30,100)&&int(d.stern,50,100)?{length:d.length,width:d.width,bow:d.bow,stern:d.stern}:{length:t.length,width:t.width,bow:32,stern:66};
+}
+export const shipLength=s=>s&&YARD_TEMPLATES[s.template]?shipDesign(s).length+30*(s.extensions||0):0;
 export const shipName=s=>YARD_TEMPLATES[s?.template]?.name||"大型艦";
 export const allInstalled=s=>!!s&&s.structure===3&&Object.keys(YARD_SLOTS).every(k=>s.modules?.[k]?.slot===k);
 export const activeYardShip=y=>y?.ships?.find(s=>s.id===y.dockId)||null;
 export const moduleRecipe=(slot,variant="standard")=>own(YARD_SLOTS,slot)?recipe(YARD_SLOTS[slot].recipe,variant==="enhanced"?2:1):null;
-export const phaseRecipe=s=>s&&phases[s.structure]?recipe(phases[s.structure].cost,YARD_TEMPLATES[s.template].scale):null;
+export const phaseRecipe=s=>s&&phases[s.structure]?recipe(phases[s.structure].cost,YARD_TEMPLATES[s.template].scale*shipDesign(s).length/YARD_TEMPLATES[s.template].length*shipDesign(s).width/YARD_TEMPLATES[s.template].width-1e-9):null;
 export const extensionRecipe=Object.freeze({structural:6,equipment:2});
 export const reinforcementRecipe=Object.freeze({structural:8,equipment:1});
 export const hasMaterials=(y,needs)=>!!needs&&Object.entries(needs).every(([k,n])=>y.materials[k]>=n);
 export function shipRatings(s){
- const base={length:shipLength(s),width:YARD_TEMPLATES[s.template].width,propulsion:0,power:0,crew:0,cargo:0,integrity:100+(s.reinforced?35:0)};
+ const base={id:s.id,length:shipLength(s),width:shipDesign(s).width,propulsion:0,power:0,crew:0,cargo:0,integrity:100+(s.reinforced?35:0)};
  for(const [key,p] of Object.entries(s.modules||{})){if(!p)continue;const n=YARD_SLOTS[key].rating*(p.variant==="enhanced"?1.5:1);if(key==="propulsion")base.propulsion=n;if(key==="reactor")base.power=n;if(key==="habitation")base.crew=Math.round(n+40*s.extensions);if(key==="cargo")base.cargo=Math.round(n+1500*s.extensions);}
  return base;
 }
 export function newShipyard(){
  // One trial medium-size build kit. Later materials are purchased with UC.
- return {version:1,sequence:0,materials:{structural:24,equipment:12,electronics:8},ships:[],spares:[],dockId:null,job:null};
+ return {version:1,sequence:0,materials:{structural:24,equipment:12,electronics:8},ships:[],spares:[],dockId:null,job:null,session:null};
 }
 const partOk=p=>p&&typeof p.id==="string"&&/^Y-P-\d+$/.test(p.id)&&own(YARD_SLOTS,p.slot)&&["standard","enhanced"].includes(p.variant);
 const cleanPart=p=>({id:p.id,slot:p.slot,variant:p.variant});
 export function restoreShipyard(raw){
  if(!raw||raw.version!==1)return newShipyard();
- const y={version:1,sequence:int(raw.sequence,0,1e9)?raw.sequence:0,materials:{},ships:[],spares:[],dockId:null,job:null};
+ const y={version:1,sequence:int(raw.sequence,0,1e9)?raw.sequence:0,materials:{},ships:[],spares:[],dockId:null,job:null,session:null};
  for(const k of Object.keys(YARD_MATERIALS))y.materials[k]=int(raw.materials?.[k],0,10000)?raw.materials[k]:0;
  const ids=new Set();let highest=y.sequence;
  const register=id=>{if(ids.has(id))return false;ids.add(id);highest=Math.max(highest,Number(id.split("-").at(-1))||0);return true;};
  for(const s of (Array.isArray(raw.ships)?raw.ships:[]).slice(0,8)){
   if(!s||!/^Y-S-\d+$/.test(s.id)||!own(YARD_TEMPLATES,s.template)||!int(s.structure,0,3)||!register(s.id))continue;
-  const extensions=int(s.extensions,0,5)&&YARD_TEMPLATES[s.template].length+30*s.extensions<=YARD_MAX_LENGTH?s.extensions:0;
-  const ship={id:s.id,template:s.template,name:safeName(s.name,shipName(s)),structure:s.structure,extensions,reinforced:!!s.reinforced,commissioned:!!s.commissioned&&s.structure===3,modules:{}};
+  const extensions=int(s.extensions,0,5)&&shipDesign(s).length+30*s.extensions<=YARD_MAX_LENGTH?s.extensions:0;
+  const ship={id:s.id,template:s.template,name:safeName(s.name,shipName(s)),structure:s.structure,design:shipDesign(s),fuel:Number.isFinite(s.fuel)?Math.min(100,Math.max(0,s.fuel)):100,extensions,reinforced:!!s.reinforced,commissioned:!!s.commissioned&&s.structure===3,modules:{}};
   for(const k of Object.keys(YARD_SLOTS)){const p=s.modules?.[k];if(ship.structure===3&&partOk(p)&&p.slot===k&&register(p.id))ship.modules[k]=cleanPart(p);}
   y.ships.push(ship);
  }
@@ -82,6 +87,7 @@ export function restoreShipyard(raw){
    if(j.kind==="reinforce"&&s.commissioned&&!s.reinforced)y.job=base;
   }
  }
+ if(!y.job&&s?.commissioned&&allInstalled(s))y.session=restoreLargeSession(raw.session,shipRatings(s));
  y.sequence=Math.min(1e9,highest);return y;
 }
 export const jobProgress=(j,now=Date.now())=>j?Math.max(0,Math.min(1,(now-j.start)/Math.max(1,j.end-j.start))):0;
@@ -109,19 +115,33 @@ export function shipyardAction(market,action,args={},persist=()=>{},now=Date.now
  if(!market||!Number.isFinite(now))return no("造船所に接続できません");
  const old=market.shipyard||newShipyard(),oldBalance=market.balance;
  if(action==="tick"&&(!old.job||now<old.job.end))return {ok:true,changed:false};
+ if(action==="large-save"){
+  if(!old.session)return no("乗船中の大型艦がありません");
+  try{persist();return {ok:true,changed:false};}catch(e){return no(e.message);}
+ }
  const y=copy(old);let balance=oldBalance,msg="";
  try{
   if(action==="tick"){msg=finish(y);}
   else {
    if(y.job)throw Error("現在の工程が完了するまでお待ちください");
-   if(action==="buy"){
+   if(y.session&&!["board","large-action","large-leave"].includes(action))throw Error("先に大型艦を帰港させ下船してください");
+   if(action==="board"){
+    const s=dockedRequired(y);if(!s.commissioned||!allInstalled(s))throw Error("竣工済みの全ユニット装着艦のみ乗船できます");
+    if(!y.session)y.session=createLargeSession(shipRatings(s),s.fuel??100);msg="大型艦へ乗船："+s.name;
+   }else if(action==="large-action"){
+    const s=dockedRequired(y);if(!y.session)throw Error("大型艦に乗船してください");
+    const r=largeAction(y.session,shipRatings(s),args.action,args);if(!r.ok)throw Error(r.message);msg=r.message;
+   }else if(action==="large-leave"){
+    const s=dockedRequired(y);if(!y.session||!canLeaveLargeShip(y.session,shipRatings(s)))throw Error("乾ドックの乗降ハッチまで戻ってください");
+    s.fuel=y.session.fuel;y.session=null;msg="造船所管制盤へ戻りました";
+   }else if(action==="buy"){
     const k=args.material,n=args.quantity;if(!own(YARD_MATERIALS,k)||!int(n,1,100))throw Error("資材・購入数を確認");
     if(y.materials[k]+n>10000)throw Error("造船倉庫上限");
     const cost=YARD_MATERIALS[k].price*n;if(!int(balance,0,1e9)||balance<cost)throw Error("UC残高不足");
     balance-=cost;y.materials[k]+=n;msg=YARD_MATERIALS[k].name+" × "+n+" 搬入";
    }else if(action==="new"){
     if(y.dockId||y.ships.length>=8||!own(YARD_TEMPLATES,args.template))throw Error("空き乾ドック・設計を確認");
-    const s={id:nextId(y,"S"),template:args.template,name:safeName(args.name,YARD_TEMPLATES[args.template].name),structure:0,extensions:0,reinforced:false,commissioned:false,modules:{}};
+    const s={id:nextId(y,"S"),template:args.template,name:safeName(args.name,YARD_TEMPLATES[args.template].name),structure:0,fuel:100,extensions:0,reinforced:false,commissioned:false,modules:{}};
     y.ships.push(s);y.dockId=s.id;msg="建造計画登録："+s.name;
    }else if(action==="fabricate"){
     if(y.spares.length>=100||!own(YARD_SLOTS,args.slot)||!["standard","enhanced"].includes(args.variant))throw Error("部品規格・保管容量を確認");
@@ -132,7 +152,10 @@ export function shipyardAction(market,action,args={},persist=()=>{},now=Date.now
     y.dockId=args.id;msg="艦船を乾ドックへ移送";
    }else {
     const s=dockedRequired(y);const shipId=s.id;
-    if(action==="structure"){
+    if(action==="design"){
+     if(s.structure!==0||!int(args.length,150,330)||args.length%10||!int(args.width,42,84)||!int(args.bow,30,100)||!int(args.stern,50,100))throw Error("着工前に寸法・船首船尾形状を確認してください");
+     s.design={length:args.length,width:args.width,bow:args.bow,stern:args.stern};msg="船体基本設計更新";
+    }else if(action==="structure"){
      if(s.structure>=3)throw Error("船殻完成済み");
      consume(y,phaseRecipe(s));schedule(y,"structure",now,phases[s.structure].seconds,{shipId});msg=phases[s.structure].name+"開始";
     }else if(action==="fit"){

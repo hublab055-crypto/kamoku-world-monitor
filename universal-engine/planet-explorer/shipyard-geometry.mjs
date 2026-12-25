@@ -1,5 +1,5 @@
-import {YARD_CENTER,YARD_TEMPLATES,YARD_SLOTS,shipLength} from "./shipyard.mjs?v=20261225-shipyard";
-const mesh=()=>({positions:[],normals:[],colors:[],indices:[]});
+import {YARD_CENTER,YARD_TEMPLATES,YARD_SLOTS,shipLength,shipDesign} from "./shipyard.mjs?v=20261225-large-ship";
+export const mesh=()=>({positions:[],normals:[],colors:[],indices:[]});
 function tri(g,a,b,c,col){
  const u=b.map((n,i)=>n-a[i]),v=c.map((n,i)=>n-a[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n)||1,k=g.positions.length/3;
  g.positions.push(...a,...b,...c);g.normals.push(...n.map(x=>x/l),...n.map(x=>x/l),...n.map(x=>x/l));g.colors.push(...col,...col,...col);g.indices.push(k,k+1,k+2);
@@ -9,7 +9,7 @@ function prism(g,rings,col){
  for(let j=1;j<rings.length;j++)for(let i=0;i<rings[j].length;i++){const k=(i+1)%rings[j].length;quad(g,rings[j-1][i],rings[j][i],rings[j][k],rings[j-1][k],col);}
  for(let i=1;i<rings[0].length-1;i++){tri(g,rings[0][0],rings[0][i+1],rings[0][i],col);const e=rings.at(-1);tri(g,e[0],e[i],e[i+1],col);}
 }
-const box=(g,x,y,z,rx,h,rz,col)=>{const f=p=>[[x-rx,y,p],[x+rx,y,p],[x+rx,y+h,p],[x-rx,y+h,p]];prism(g,[f(z-rz),f(z+rz)],col);};
+export const box=(g,x,y,z,rx,h,rz,col)=>{const f=p=>[[x-rx,y,p],[x+rx,y,p],[x+rx,y+h,p],[x-rx,y+h,p]];prism(g,[f(z-rz),f(z+rz)],col);};
 const ring=(x,y,z,w,h)=>[[x-w*.7,y-h,z],[x+w*.7,y-h,z],[x+w,y-h*.55,z],[x+w,y+h*.55,z],[x+w*.7,y+h,z],[x-w*.7,y+h,z],[x-w,y+h*.55,z],[x-w,y-h*.55,z]];
 const steel=[.42,.50,.57],dark=[.13,.21,.27],light=[.70,.75,.78],amber=[1,.66,.13],blue=[.12,.69,.98],green=[.15,.78,.55],white=[.85,.86,.83];
 /** Separate open orbital construction bay and industrial truss, length 380m.
@@ -46,7 +46,7 @@ export function shipyardCraneGeometry(){
  * the persistent individual ship data. Geometry updates when a job commits. */
 export function shipyardShipGeometry(s){
  const g=mesh();if(!s||s.structure===0)return g;
- const half=shipLength(s)/2,w=YARD_TEMPLATES[s.template].width/2,h=11+YARD_TEMPLATES[s.template].scale*3;
+ const half=shipLength(s)/2,w=shipDesign(s).width/2,h=11+YARD_TEMPLATES[s.template].scale*3;
  box(g,0,-2,0,w*.27,5,half*.94,dark);
  if(s.structure>=2){
   for(let z=-half*.8;z<=half*.85;z+=20){
@@ -57,7 +57,7 @@ export function shipyardShipGeometry(s){
   for(const side of [-1,1])box(g,side*w*.92,h*1.4+2,0,1.2,1.5,half*.87,light);
  }
  if(s.structure>=3){
-  prism(g,[ring(0,h*.58,-half,w*.32,h*.45),ring(0,h*.58,-half*.72,w,h),ring(0,h*.58,half*.74,w,h),ring(0,h*.58,half,w*.66,h*.65)],steel);
+  prism(g,[ring(0,h*.58,-half,w*shipDesign(s).bow/100,h*.45),ring(0,h*.58,-half*.72,w,h),ring(0,h*.58,half*.74,w,h),ring(0,h*.58,half,w*shipDesign(s).stern/100,h*.65)],steel);
   box(g,0,h*1.56,0,w*.68,1.5,half*.66,light);
   for(const side of [-1,1]){
    box(g,side*w*.83,h*.80,0,w*.13,2,half*.69,s.reinforced?dark:blue);

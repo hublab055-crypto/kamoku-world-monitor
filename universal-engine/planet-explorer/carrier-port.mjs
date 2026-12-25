@@ -13,7 +13,7 @@ const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function validPass(v){return !!v?.pass&&v.pass.expires>v.elapsed;}
 export function restoreVisitor(v){
  if(!v||![v.x,v.z,v.yaw,v.pitch].every(Number.isFinite)||Math.abs(v.x)>64||v.z< -166||v.z>170)return null;
- return {x:v.x,z:v.z,yaw:v.yaw,pitch:Math.max(-1.4,Math.min(1.4,v.pitch)),elapsed:Math.max(0,Number(v.elapsed)||0),pass:Number.isFinite(v.pass?.expires)?{expires:v.pass.expires}:null};
+ return {x:v.x,z:v.z,yaw:v.yaw,pitch:Math.max(-1.4,Math.min(1.4,v.pitch)),elapsed:Math.max(0,Number(v.elapsed)||0),largeShipBoarded:!!v.largeShipBoarded,pass:Number.isFinite(v.pass?.expires)?{expires:v.pass.expires}:null};
 }
 export function enterCarrierDeck(v,rampEnd){
  const d=v?.carrierDocking;
@@ -23,7 +23,7 @@ export function enterCarrierDeck(v,rampEnd){
 }
 export function leaveCarrierDeck(v,rampEnd){
  const d=v?.carrierDocking,p=d?.visitor;
- if(!p||gap(p,rampFor(d,rampEnd))>3)return {ok:false,message:"自艦のランプへ戻ってください"};
+ if(!p||p.largeShipBoarded||gap(p,rampFor(d,rampEnd))>3)return {ok:false,message:"自艦のランプへ戻ってください"};
  d.visitElapsed=p.elapsed;d.visitPass=p.pass;d.visitor=null;v.interior.x=0;v.interior.z=rampEnd-.4;v.interior.yaw=0;v.interior.rampEndY=-2;
  return {ok:true,message:"自艦に戻りました"};
 }
