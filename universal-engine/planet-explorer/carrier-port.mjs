@@ -5,13 +5,15 @@ export const PORT_OCCUPIED=Object.freeze(["D-04","D-06"]);
 export const berthById=id=>PORT_BERTHS.find(b=>b.id===id)||PORT_BERTHS[0];
 export const PORT_FLOOR=12, PORT_AISLE_Y=28, PORT_ACCESS_Z=-132;
 export const PORT_SERVICES=Object.freeze([{id:"market",name:"艦内マーケット",x:-28,z:-151},{id:"guild",name:"任務・勢力受付",x:28,z:-151}]);
+export const SHIPYARD_SERVICE=Object.freeze({id:"shipyard",name:"宇宙造船所・管制盤",x:0,z:-159});
+export const portServices=d=>dockPortId(d)===STATION_ID?[...PORT_SERVICES,SHIPYARD_SERVICE]:PORT_SERVICES;
 export const officerFor=d=>{const b=berthById(d.berthId);return {id:"officer",name:dockPortId(d)===STATION_ID?"港湾管理官":"甲板管理官",x:b.x-Math.sign(b.x)*15,z:b.z+32};};
 export const rampFor=(d,rampEnd)=>{const b=berthById(d.berthId);return {x:b.x,z:b.z+rampEnd+.8};};
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function validPass(v){return !!v?.pass&&v.pass.expires>v.elapsed;}
 export function restoreVisitor(v){
  if(!v||![v.x,v.z,v.yaw,v.pitch].every(Number.isFinite)||Math.abs(v.x)>64||v.z< -166||v.z>170)return null;
- return {x:v.x,z:v.z,yaw:v.yaw,pitch:Math.max(-1.4,Math.min(1.4,v.pitch)),elapsed:Math.max(0,Number(v.elapsed)||0),pass:Number.isFinite(v.pass?.expires)?{expires:v.pass.expires}:null};
+ return {x:v.x,z:v.z,yaw:v.yaw,pitch:Math.max(-1.4,Math.min(1.4,v.pitch)),elapsed:Math.max(0,Number(v.elapsed)||0),largeShipBoarded:!!v.largeShipBoarded,pass:Number.isFinite(v.pass?.expires)?{expires:v.pass.expires}:null};
 }
 export function enterCarrierDeck(v,rampEnd){
  const d=v?.carrierDocking;
@@ -21,17 +23,17 @@ export function enterCarrierDeck(v,rampEnd){
 }
 export function leaveCarrierDeck(v,rampEnd){
  const d=v?.carrierDocking,p=d?.visitor;
- if(!p||gap(p,rampFor(d,rampEnd))>3)return {ok:false,message:"自艦のランプへ戻ってください"};
+ if(!p||p.largeShipBoarded||gap(p,rampFor(d,rampEnd))>3)return {ok:false,message:"自艦のランプへ戻ってください"};
  d.visitElapsed=p.elapsed;d.visitPass=p.pass;d.visitor=null;v.interior.x=0;v.interior.z=rampEnd-.4;v.interior.yaw=0;v.interior.rampEndY=-2;
  return {ok:true,message:"自艦に戻りました"};
 }
 export function portNearby(d,rampEnd){
  const p=d?.visitor;if(!p)return [];
- return [{id:"ship",name:"自艦ランプ",...rampFor(d,rampEnd)},officerFor(d),...PORT_SERVICES.map(s=>dockPortId(d)===STATION_ID&&s.id==="market"?{...s,name:"ステーション市場"}:s)].map(s=>({...s,distance:gap(p,s),available:gap(p,s)<=4&&(s.id==="ship"||s.id==="officer"||validPass(p))})).sort((a,b)=>a.distance-b.distance);
+ return [{id:"ship",name:"自艦ランプ",...rampFor(d,rampEnd)},officerFor(d),...portServices(d).map(s=>dockPortId(d)===STATION_ID&&s.id==="market"?{...s,name:"ステーション市場"}:s)].map(s=>({...s,distance:gap(p,s),available:gap(p,s)<=4&&(s.id==="ship"||s.id==="officer"||validPass(p))})).sort((a,b)=>a.distance-b.distance);
 }
 export function issueVisitPass(d){
  const p=d?.visitor;if(!p||gap(p,officerFor(d))>4)return {ok:false,message:"甲板管理官へ近づいてください"};
- p.pass={expires:p.elapsed+1800};return {ok:true,message:(dockPortId(d)===STATION_ID?"一時入港証":"一時入艦証")+"発行：マーケット・任務受付へのアクセスを30分間許可します。"};
+ p.pass={expires:p.elapsed+1800};return {ok:true,message:(dockPortId(d)===STATION_ID?"一時入港証":"一時入艦証")+"発行：マーケット・任務受付" +(dockPortId(d)===STATION_ID?"・造船所":"")+"へのアクセスを30分間許可します。"};
 }
 export function walkCarrier(d,dt,{forward=0,strafe=0,turn=0,pitch=0}={}){
  const p=d?.visitor;if(!p)return 0;
@@ -42,7 +44,7 @@ export function walkCarrier(d,dt,{forward=0,strafe=0,turn=0,pitch=0}={}){
   if((p.z>=PORT_ACCESS_Z&&z<PORT_ACCESS_Z)&&(!validPass(p)||Math.abs(x)>5))return false;
   if((p.z<PORT_ACCESS_Z&&z>=PORT_ACCESS_Z)&&Math.abs(x)>5)return false;
   if(Math.abs(z-PORT_ACCESS_Z)<.65&&Math.abs(x)>5)return false;
-  for(const desk of PORT_SERVICES)if(Math.abs(x-desk.x)<9.3&&Math.abs(z-(desk.z-2))<1.9)return false;
+  for(const desk of portServices(d))if(Math.abs(x-desk.x)<9.3&&Math.abs(z-(desk.z-2))<1.9)return false;
   for(const b of PORT_BERTHS.filter(b=>b.id===d.berthId||d.occupied.includes(b.id)))if(Math.abs(x-b.x)<12&&z>b.z-20&&z<b.z+24)return false;
   return true;
  };

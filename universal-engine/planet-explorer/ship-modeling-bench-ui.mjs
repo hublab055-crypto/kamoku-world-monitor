@@ -6,13 +6,13 @@ import {installSpatialAssembly,assemblyBenchInView} from "./assembly-spatial-ui.
 import {shelfSlot,WORKPIECE_SHELF} from "./workshop-cell.mjs?v=20261222-walk-clearance";
 import {changeAssembly,storePhysical,physicalAssemblyPreview} from "./workshop-assembly-stock.mjs?v=20261222-walk-clearance";
 import {installCraftMarket} from "./workshop-craft-ui.mjs?v=20261219-uc-market";
-import {marketPrice,marketStock,partBase} from "./workshop-market.mjs?v=20261220-free-bike";
+import {marketPrice,marketStock,partBase} from "./workshop-market.mjs?v=20261225-large-ship";
 import {installAssemblyDrag} from "./assembly-drag-ui.mjs?v=20261222-walk-clearance";
 import {THREADS} from "./workshop-threads.mjs?v=20261205-fasteners";
 import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
 import {faceMate} from "./workshop-parts.mjs?v=20261205-fasteners";
 import {ManualMachine} from "./manual-machining.mjs?v=20261222-walk-clearance";
-import {installManualMachining} from "./manual-machining-ui.mjs?v=20261223-defense-watch";
+import {installManualMachining} from "./manual-machining-ui.mjs?v=20261225-large-ship";
 import {ShipModelingBench,MODELING_BENCH,ASSEMBLY_BENCH,nearBench,nearestWorkshopBench,assemblyDropPoint,freeBenchPosition} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 const key="ue-ship-modeling-bench-v1";
 export function installShipModelingBench({getVoyage,getWorld,onCommit,log,taxQuote,taxCommit}){
@@ -150,6 +150,6 @@ export function installShipModelingBench({getVoyage,getWorld,onCommit,log,taxQuo
   restore(s){assembly.parts=s.parts;assembly.joints=s.joints;assembly.selected=s.selected;assembly.next=s.next;workshop.craneMachine.restore(s.machine);},
   save(buggy){workshop.saveGantry(buggy,{...design.snapshot(),assembly:assembly.snapshot()});}
  };
- return {model:design,assembly,update,buggyLedger:{gantry,factory:workshop.factoryMachine,inventory:workshop.inventory,taxQuote,trade:(action,id)=>workshop.trade(action,id),credit:(amount,id)=>workshop.creditCarrier(amount,id),payroll:(key,through,rate)=>workshop.creditPayroll(key,through,rate),get market(){return workshop.starter.market;},get stacks(){return workshop.starter.stacks;},buy:(id,qty,size,model)=>workshop.buyIndustrial(id,qty,size,model),salvage:(id,body,model,avatar)=>workshop.salvage(id,body,model,avatar),get saved(){return workshop.starter.buggy;},save:data=>workshop.saveBuggy(data),refresh:()=>{workshop.refreshInventory();updateShelf();refresh(true);}},get assemblyZoom(){return model===assembly&&near()&&panel.hidden&&dock.hidden?spatial.zoom:1;},updateSpatial:p=>{if(model===assembly&&near()&&p){assemblyView=assemblyBenchInView(p.baseProject??p,assembly.station);open.hidden=!assemblyView;if(!assemblyView&&!panel.hidden){close();if(panel.contains(document.activeElement))document.activeElement.blur();}}else if(!p)assemblyView=null;spatial.update(p);},close,grab,move,moveGrips,release,releaseAll,updateHUD:points=>workshop.updateHUD(!panel.hidden||!dock.hidden?[]:points),get workshopGrip(){return workshop.held;}};
+ return {model:design,assembly,update,buggyLedger:{gantry,factory:workshop.factoryMachine,inventory:workshop.inventory,taxQuote,trade:(action,id)=>workshop.trade(action,id),credit:(amount,id)=>workshop.creditCarrier(amount,id),shipyard:(action,args)=>workshop.shipyard(action,args),payroll:(key,through,rate)=>workshop.creditPayroll(key,through,rate),get market(){return workshop.starter.market;},get stacks(){return workshop.starter.stacks;},buy:(id,qty,size,model)=>workshop.buyIndustrial(id,qty,size,model),salvage:(id,body,model,avatar)=>workshop.salvage(id,body,model,avatar),get saved(){return workshop.starter.buggy;},save:data=>workshop.saveBuggy(data),refresh:()=>{workshop.refreshInventory();updateShelf();refresh(true);}},get assemblyZoom(){return model===assembly&&near()&&panel.hidden&&dock.hidden?spatial.zoom:1;},updateSpatial:p=>{if(model===assembly&&near()&&p){assemblyView=assemblyBenchInView(p.baseProject??p,assembly.station);open.hidden=!assemblyView;if(!assemblyView&&!panel.hidden){close();if(panel.contains(document.activeElement))document.activeElement.blur();}}else if(!p)assemblyView=null;spatial.update(p);},close,grab,move,moveGrips,release,releaseAll,updateHUD:points=>workshop.updateHUD(!panel.hidden||!dock.hidden?[]:points),get workshopGrip(){return workshop.held;}};
 }
 

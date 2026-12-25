@@ -1,7 +1,7 @@
-import {isDockPort} from "./space-station.mjs?v=20261225-station";
+import {STATION_ID,isDockPort} from "./space-station.mjs?v=20261225-station";
 import {normalizeRadarRange} from "./ship-radar.mjs?v=20261223-defense-watch";
 import {ShipAirlock,INNER_HATCH_Z,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,roofAirlockNear} from "./ship-deck-operations.mjs?v=20261224-access";
-import {restoreCarrierDocking,carrierDockingLabel,tickCarrierDocking} from "./carrier-docking.mjs?v=20261225-station";
+import {restoreCarrierDocking,carrierDockingLabel,tickCarrierDocking} from "./carrier-docking.mjs?v=20261225-large-ship";
 import {atHub} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
 import {SHIP_STERN,EXIT_RAMP,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
 import {bodyById,systemIdFor} from "./solar-system.mjs?v=20261112-warp";
@@ -539,7 +539,7 @@ export class ShipJourney{
  guideToTarget(step){
   const target=this.navigationTarget||{id:"planet",position:[0,0,12000]};
   const delta=[target.position[0]/12000-this.crossTrack,target.position[1]/12000-this.routeVertical,target.position[2]/12000-this.routeAlong];
-  const distance=Math.hypot(...delta),stop=target.id==="planet"?0:(isDockPort(target.id)?350:80)/12000;
+  const distance=Math.hypot(...delta),stop=target.id==="planet"?0:(target.id===STATION_ID?650:isDockPort(target.id)?350:80)/12000;
   const speed=Math.min(.035,Math.max(0,distance-stop)*.35);
   const desired=delta.map(n=>n/(distance||1)*speed);
   const velocity=[this.routeVelocity.cross,this.verticalVelocity,this.routeVelocity.along];

@@ -23,8 +23,8 @@ import {aimTurret} from "./ship-turrets.mjs?v=20261223-defense-watch";
 import {CAPTURE_RADIUS,TAX_RADIUS} from "./conquest-system.mjs?v=20261219-conquest";
 import {installConquestUI} from "./conquest-ui.mjs?v=20261219-conquest";
 import {CarrierGuild} from "./carrier-guild.mjs?v=20261223-defense-watch";
-import {enterCarrierDeck,leaveCarrierDeck,portNearby,issueVisitPass} from "./carrier-port.mjs?v=20261225-station";
-import {installCarrierPortUI} from "./carrier-port-ui.mjs?v=20261225-station";
+import {enterCarrierDeck,leaveCarrierDeck,portNearby,issueVisitPass} from "./carrier-port.mjs?v=20261225-large-ship";
+import {installCarrierPortUI} from "./carrier-port-ui.mjs?v=20261225-large-ship";
 import {pedestrianRampEntry,pedestrianRampExit,walkingShipYaw} from "./pedestrian-ship-ramp.mjs?v=20261223-defense-watch";
 import {blockedByStoneWall} from "./construction-system.mjs";
 import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261223-defense-watch";
@@ -49,7 +49,7 @@ import {SolarSystem,BODIES,STAR_SYSTEMS,bodyById,createCelestialPlanet,applyCele
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
-import {ShipJourney} from "./ship-journey.mjs?v=20261225-station";
+import {ShipJourney} from "./ship-journey.mjs?v=20261225-large-ship";
 import {SHIP_CREW,SHIP_STATIONS} from "./ship-interior.mjs?v=20261224-access";
 import {SurfaceStarship} from "./surface-starship.mjs?v=20261225-custom";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
@@ -64,7 +64,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261225-rack-select";
+import {ExplorerRenderer} from "./render.mjs?v=20261225-large-ship";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -80,7 +80,7 @@ import {FactionStrategy} from "./faction-strategy.mjs?v=0.9g-strategy";
 import {installStrategyUI} from "./faction-strategy-ui.mjs?v=0.9g-strategy";
 import {installTerritoryUI} from "./territory-ui.mjs?v=0.9o-public-bonds";
 import {installOwnerEditor} from "./owner-editor-ui.mjs?v=0.9c-asset-v2";
-import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261223-defense-watch";
+import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261225-large-ship";
 import {installDesignStudio} from "./design-studio-ui.mjs?v=20261127-carry";
 import {installAssetStudio} from "./asset-studio-ui.mjs?v=0.9c-asset-v2";
 import {BattleTest} from "./battle-test.mjs?v=20261219-conquest";
@@ -173,7 +173,7 @@ let planet,terrain,weather,controller,renderer,universe,simWorld,actions,squad,a
 let mobileUI=null,pilotPanel=null,mobileStarshipHUD=null;
 const crewMining=new CrewMining(),crewSortie=new CrewSortie();let sortieNodes=null,sortiePreferred=null;let groundCrewFollow=false,crewPanel=null,playerPortableUI=null;
 let excavation=new ExcavationLedger(),excavationApplied={};
-let carrierGuild=new CarrierGuild(),carrierPortUI=null,conquestUI=null,conquestDirty=false,lastConquestSave=0;
+let carrierGuild=new CarrierGuild(),carrierPortUI=null,conquestUI=null,conquestDirty=false,lastConquestSave=0,lastYardRetry=0;
 let deckOperationsUI=null,parkedCombat=null,parkedCombatShip=null;
 let solarSystem=null,solarUI=null,voyage=null,voyageUI=null,celestialSky=null,surfaceShip=null,surfaceShipUI=null,shipInteractionUI=null,shipArrivalPreview=null,shipCombatUI=null;
 let xrUI=null,mediaUI=null,footVoyage=null,wristTime=null,wristUI=null,crewVoice=null;
@@ -1201,6 +1201,9 @@ function doFrame(t,source="window",xrFrameInput=null){
   }
   conquestUI?.update();conquestPayroll();
   renderer.shipVoyage=voyage;
+  const yardLedger=shipModeling?.buggyLedger,job=yardLedger?.market?.shipyard?.job;
+  if(job&&Date.now()>=job.end&&Date.now()>=lastYardRetry){lastYardRetry=Date.now()+5000;const result=yardLedger.shipyard("tick");if(result.message)log(result.message);}
+  renderer.shipyardState=yardLedger?.market?.shipyard;
   parkedCombat=null;parkedCombatShip=null;renderer.parkedShipCombat=null;renderer.parkedShipCombatShip=null;
   renderer.shipCombat=shipCombatUI?.getCombat(voyage)||null;
   if(surfaceShip&&!crewTestState){surfaceShip.shipSystems=renderer.shipCombat?.systemSnapshot()||voyage.shipSystems;surfaceShip.fuel=voyage.fuel;}
@@ -5458,6 +5461,7 @@ xrUI=installXRUI({
  onVRGroundStart:()=>{
   // VR cabin starts at the current crew-test or starship position. Never
   // teleport the ground controller to a settlement while a ship is active.
+  if(voyage?.carrierDocking?.visitor?.largeShipBoarded)return {ok:false,message:"大型艦は現在PC・スマートフォンで操作してください"};
   if(voyage?.active)return {ok:true,message:voyage.seated?"🥽 船内VR：Xで操縦席から立ち上がれます":"🥽 船内VR：スティックで歩行、Xで着席できます"};
   if(law?.custody||railwaySecurity?.jailed||law?.pendingDeath||law?.gameOver)
    return {ok:false,message:"現在は勾留・継承中です。釈放や継承を完了してから屋外へ出てください"};
@@ -5474,7 +5478,7 @@ xrUI=installXRUI({
   onVRShipCombatActive:()=>Boolean(shipCombatUI?.active()),
   onVRShipTrigger:()=>Boolean(shipCombatUI?.fire()),
   onVRShipWeapon:()=>shipCombatUI?.switchWeapon(),
-  onVRShipButton:ray=>{if(voyage?.carrierDocking?.visitor){const d=voyage.carrierDocking,near=portNearby(d,EXIT_RAMP.end).find(n=>n.available&&(n.id==="ship"||n.id==="officer"));if(near){const r=near.id==="ship"?leaveCarrierDeck(voyage,EXIT_RAMP.end):issueVisitPass(d);log(r.message);if(r.ok)saveCelestialVoyage();return true;}return true;}return Boolean(shipCombatUI?.pressVRButton(ray));},
+  onVRShipButton:ray=>{if(voyage?.carrierDocking?.visitor?.largeShipBoarded)return true;if(voyage?.carrierDocking?.visitor){const d=voyage.carrierDocking,near=portNearby(d,EXIT_RAMP.end).find(n=>n.available&&(n.id==="ship"||n.id==="officer"));if(near){const r=near.id==="ship"?leaveCarrierDeck(voyage,EXIT_RAMP.end):issueVisitPass(d);log(r.message);if(r.ok)saveCelestialVoyage();return true;}return true;}return Boolean(shipCombatUI?.pressVRButton(ray));},
   onVRShipLaunch:()=>launchCelestialVoyage(),
   onVRShipFrame:dt=>shipCombatUI?.update(dt,{vr:true}),
   onVRSurfaceHatch:vrExteriorHatchTrigger,
