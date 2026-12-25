@@ -1,3 +1,4 @@
+import {dockPortId,dockPortName} from "./space-station.mjs?v=20261225-station";
 import {installOfficerCommandDialog,canOpenOfficerCommand,assignOfficerCompanion,officerCargoGateAvailable} from "./officer-command-ui.mjs?v=20261224-officer-rts";
 import {segmentContact} from "./deck-targeting.mjs?v=20261224-deck-sight";
 import {flightPoint,groundFlightEnd} from "./turret-flight.mjs?v=20261224-deck-sight";
@@ -16,13 +17,13 @@ import {installDeckOperationsUI} from "./ship-deck-operations-ui.mjs?v=20261224-
 import {INNER_HATCH_Z,stationNear,roofAirlockNear} from "./ship-deck-operations.mjs?v=20261224-access";
 import {CrewMining,advanceGroundCrew,crewGroundFireReady,atDutyStation} from "./crew-duty.mjs?v=20261224-officer-rts";
 import {stepSurfaceDrive as crewSurfaceStep,shipFrame as crewShipFrame,surfaceHullBlocked as crewHullBlocked,surfaceHeight as crewSurfaceHeight,surfacePoseSnapshot as crewSurfaceSnapshot} from "./buggy-surface-drive.mjs?v=20261223-defense-watch";
-import {SpaceCombat} from "./space-combat.mjs?v=20261224-deck-sight";
+import {SpaceCombat} from "./space-combat.mjs?v=20261225-station";
 import {aimTurret} from "./ship-turrets.mjs?v=20261223-defense-watch";
 import {CAPTURE_RADIUS,TAX_RADIUS} from "./conquest-system.mjs?v=20261219-conquest";
 import {installConquestUI} from "./conquest-ui.mjs?v=20261219-conquest";
 import {CarrierGuild} from "./carrier-guild.mjs?v=20261223-defense-watch";
-import {enterCarrierDeck,leaveCarrierDeck,portNearby,issueVisitPass} from "./carrier-port.mjs?v=20261219-carrier-port";
-import {installCarrierPortUI} from "./carrier-port-ui.mjs?v=20261219-conquest";
+import {enterCarrierDeck,leaveCarrierDeck,portNearby,issueVisitPass} from "./carrier-port.mjs?v=20261225-station";
+import {installCarrierPortUI} from "./carrier-port-ui.mjs?v=20261225-station";
 import {pedestrianRampEntry,pedestrianRampExit,walkingShipYaw} from "./pedestrian-ship-ramp.mjs?v=20261223-defense-watch";
 import {blockedByStoneWall} from "./construction-system.mjs";
 import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261223-defense-watch";
@@ -37,7 +38,7 @@ import {installHenshinUI} from "./henshin-ui.mjs?v=20261121-native";
 import {AVATAR_V10_STORAGE,normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261223-defense-watch";
 import {AVATAR_DAILY_ACTIONS} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
 import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=20261224-deck-sight";
-import {shipContactDistance} from "./space-combat.mjs?v=20261224-deck-sight";
+import {shipContactDistance} from "./space-combat.mjs?v=20261225-station";
 import {installShipPilotPanel} from "./ship-pilot-panel.mjs?v=20261201-mobile-hud";
 import {installMobileStarshipHUD} from "./mobile-starship-hud.mjs?v=20261219-carrier-port";
 import {installMobilePlayUI} from "./mobile-play-ui.mjs?v=20261205-fasteners";
@@ -47,22 +48,22 @@ import {SolarSystem,BODIES,STAR_SYSTEMS,bodyById,createCelestialPlanet,applyCele
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
-import {ShipJourney} from "./ship-journey.mjs?v=20261224-access";
+import {ShipJourney} from "./ship-journey.mjs?v=20261225-station";
 import {SHIP_CREW,SHIP_STATIONS} from "./ship-interior.mjs?v=20261224-access";
 import {SurfaceStarship} from "./surface-starship.mjs?v=20261225-custom";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261222-walk-clearance";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
 import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261223-defense-watch";
-import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261224-officer-rts";
-import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261224-deck-sight";
+import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261225-station";
+import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261225-station";
 import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20261223-defense-watch";
 import {installCelestialSkyViewport} from "./celestial-sky-viewport.mjs?v=20261112-warp";
 import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261225-custom";
+import {ExplorerRenderer} from "./render.mjs?v=20261225-station";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -1259,12 +1260,12 @@ function doFrame(t,source="window",xrFrameInput=null){
    }
    const previousOffset=voyage.planetOffset;
    const wasWarping=voyage.inWarp;
-   const before=voyage.status,dockBefore=voyage.carrierDocking?.stage,advanced=voyage.tick(shipWorldDt,{...voyageUI?.translationInput(),airlockDt:dt});
+   const before=voyage.status,dockBefore=voyage.carrierDocking?.stage,portBefore=dockPortId(voyage.carrierDocking),advanced=voyage.tick(shipWorldDt,{...voyageUI?.translationInput(),airlockDt:dt});
    if(voyage.canOpenHatch?.()&&!voyage.isCarrierDocked?.()&&surfaceShip?.present(solarSystem.currentId)&&surfaceShip.hatchOpen!==voyage.hatchOpen){surfaceShip.hatchOpen=voyage.hatchOpen;renderer.patchKey=null;}
    if(dockBefore!==voyage.carrierDocking?.stage){
     const stage=voyage.carrierDocking?.stage;
-    if(stage)log("連邦空母管制："+voyage.phase);
-    else if(dockBefore==="depart-exit")log("連邦空母管制：発艦完了。手動航行へ復帰しました");
+    if(stage)log(dockPortName(dockPortId(voyage.carrierDocking))+" 管制："+voyage.phase);
+    else if(dockBefore==="depart-exit")log(dockPortName(portBefore)+" 管制：出港完了。手動航行へ復帰しました");
    }
    if(!dockBefore&&!voyage.carrierDocking&&previousOffset&&!wasWarping&&!["entry","atmosphere","vtol","touchdown","landed"].includes(before))voyage.capturePlanetApproach(previousOffset);
    if(!dockBefore&&voyage?.kind==="surface-to-surface"&&voyage.canDirectEntry){
@@ -3700,7 +3701,7 @@ designStudio=installDesignStudio({getWorld:()=>ownerWorld,canPlace:designCanPlac
  getDefaultGround:parts=>{if(!designCanPlace())return null;const d=Math.max(5,...parts.map(p=>Math.hypot(p.x,p.z)+Math.max(p.width,p.depth)/2+3));const g=controller.locationAt(controller.x+Math.sin(controller.yaw)*d,controller.z+Math.cos(controller.yaw)*d);return {...g,surface:terrainSurface(terrain,g.lat,g.lon)};},
  onCommit:()=>{ownerUI?.reset();if(renderer)renderer.patchKey=null;saveOwnerJournal();},log});
 shipModeling=installShipModelingBench({getVoyage:()=>voyage,getWorld:()=>ownerWorld,onCommit:saveOwnerJournal,log,taxQuote:gross=>quoteConquestTrade(gross,"UC"),taxCommit:commitConquestTrade});
-carrierPortUI=installCarrierPortUI({getVoyage:()=>voyage,getGuild:()=>carrierGuild,getLedger:()=>shipModeling.buggyLedger,
+carrierPortUI=installCarrierPortUI({getVoyage:()=>voyage,getCombat:()=>shipCombatUI?.getCombat(voyage),getGuild:()=>carrierGuild,getLedger:()=>shipModeling.buggyLedger,
  getDay:()=>planet.timeDays,getBody:()=>voyage?.status==="origin-orbit"?voyage.originId:voyage?.flightBodyId||solarSystem.currentId,
  getBodies:()=>BODIES.filter(b=>b.landable),getDestinations:()=>DESTINATIONS,getName:()=>squad?.get("player")?.name||"自分",
  deliveryContext:()=>{const m=carrierGuild.activeDelivery;if(!m||voyage||!controller?.nearGround||solarSystem?.currentId!==m.body||townLife?.inside)return null;const place=(settlementLocations||=settlementDestinations(terrain)).find(d=>d.id===m.destination);return place?{body:m.body,destination:m.destination,distance:seaDistance({lat:controller.lat,lon:controller.lon},place,planet.radiusM)}:null;},

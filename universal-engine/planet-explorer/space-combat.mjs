@@ -1,9 +1,9 @@
+import {STATION_CONTACT,isDockPort,dockPortId} from "./space-station.mjs?v=20261225-station";
 import {deckLookAngles,deckTargetAngles} from "./deck-targeting.mjs?v=20261224-deck-sight";
 import {GroundDefenseRadar,RADAR_SWEEP_RATE} from "./ground-defense-radar.mjs?v=20261223-defense-watch";
 import {TurretFlights,turretMuzzle,aimedContact,flightPoint,groundFlightEnd,validFlight} from "./turret-flight.mjs?v=20261224-deck-sight";
 import {radarPoint,opticalPoint,normalizeRadarRange,SENSOR_IDS} from "./ship-radar.mjs?v=20261223-defense-watch";
 import {ShipDeckOperations,stationNear,roofEquipmentNear,MACHINEGUN_RECOVERY,MACHINEGUN_DAMAGE,MACHINEGUN_AMMO,MACHINEGUN_IDS} from "./ship-deck-operations.mjs?v=20261223-defense-watch";
-import {CARRIER_ID} from "./carrier-docking.mjs?v=20261219-carrier-port";
 import {normalizeTurrets,aimTurret,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261223-defense-watch";
 import {ASTEROID_CONTACTS,SpaceIndustry} from "./space-resource-industry.mjs?v=20261116";
 /** Shipboard targeting core. No DOM/WebXR dependency; one combat session per voyage.
@@ -22,6 +22,7 @@ const NON_HOSTILES=Object.freeze([
  {id:"trade-caravan",hull:"cargo",name:"貨物船オリオン",type:"ship",faction:"neutral",bearing:32,pitch:-4,distance:650,phase:2.1},
  {id:"trade-wing-1",hull:"cargo",name:"貨物船ヴェガ",type:"ship",faction:"neutral",bearing:35,pitch:-4,distance:665,phase:2.1},
  {id:"trade-wing-2",hull:"cargo",name:"貨物船ノヴァ",type:"ship",faction:"neutral",bearing:29,pitch:-4,distance:665,phase:2.1},
+ STATION_CONTACT,
  ...ASTEROID_CONTACTS
 ]);
 const HOSTILES=Object.freeze([
@@ -119,6 +120,13 @@ export class SpaceCombat{
   this.radioEvents=[];this.radioSequence=0;this.playerSurrendered=false;
   this.ceasefireUntil=0;this.warningSent=false;
  }
+ /** Restore the selected port and reconstruct the original encounter anchor.
+  * This keeps the other port independent, including after a saved dock reload. */
+ restoreDockContact(v){
+  const d=v?.carrierDocking;if(!d)return;const port=this.nonHostiles.find(c=>c.id===dockPortId(d));if(!port)return;
+  if(!this.encounterAnchored){this.encounterOrigin=d.carrier.map((n,i)=>n-port.position[i]);for(const c of [...this.targets,...this.nonHostiles])c.position=c.position.map((n,i)=>n+this.encounterOrigin[i]);this.encounterAnchored=true;}
+  port.position=[...d.carrier];port.distance=shipContactDistance(port,v);
+ }
  /** Local enemy maneuver prototype: independent targets weave, pass and re-engage.
   * This is deliberately not yet a network-authoritative physics simulation. */
  advance(dt,voyage=null,mechanismDt=dt){
@@ -146,10 +154,7 @@ export class SpaceCombat{
   }else if(voyage)this.turretFlights.clear("space");
   if(!step)return;
   this.elapsed+=step;this.voyage=voyage;
-  const carrier=this.nonHostiles.find(c=>c.id===CARRIER_ID);
-  if(carrier&&voyage?.carrierDocking){carrier.position=[...voyage.carrierDocking.carrier];carrier.distance=shipContactDistance(carrier,voyage);
-   if(!this.encounterAnchored){this.encounterOrigin=shipEncounterPosition(voyage);for(const c of [...this.targets,...this.nonHostiles])if(c!==carrier)c.position=c.position.map((n,i)=>n+this.encounterOrigin[i]);this.encounterAnchored=true;}
-  }
+  this.restoreDockContact(voyage);
   if(this.elapsed-this.lastHit>8&&this.parts.shield>0&&this.deckOps.effectiveShield())this.player.shield=Math.min(100,this.player.shield+step*4*this.parts.shield/100);
   if(voyage&&!combatEligible(voyage)&&!crewFireReady(voyage)&&!this.manualEligible(voyage)){if(voyage.carrierDocking){this.lastShipPosition=shipEncounterPosition(voyage);this.shipPosition=this.lastShipPosition;this.shipVelocity=[0,0,0];}return;}
   if(voyage&&!this.lastShipPosition){
@@ -238,7 +243,7 @@ export class SpaceCombat{
   }
   // Merchant, allied and mineral contacts occupy that SAME encounter frame.
   for(const c of this.nonHostiles){
-   if(c.id===CARRIER_ID){c.distance=shipContactDistance(c,voyage);continue;}
+   if(isDockPort(c.id)){c.distance=shipContactDistance(c,voyage);continue;}
    const t=this.elapsed*.12+c.phase;
    c.position=[Math.sin(c.bearing*Math.PI/180)*c.baseDistance+Math.sin(t)*9,
     Math.sin(c.pitch*Math.PI/180)*c.baseDistance+Math.cos(t*.8)*4,
