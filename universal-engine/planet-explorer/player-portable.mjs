@@ -1,5 +1,5 @@
 import {ARMORY_POSITION,armoryNear} from "./ship-armory-layout.mjs?v=20261224-access";
-import {PORTABLE_GEAR} from './surface-security.mjs?v=20261225-custom';
+import {PORTABLE_GEAR} from './surface-security.mjs?v=20261226-aim';
 // The interaction locations and distance are game-scene eligibility checks,
 // not real weapon range or performance. All attacks are abstract HP actions.
 export const PLAYER_ARMORY_POSITION=ARMORY_POSITION;
