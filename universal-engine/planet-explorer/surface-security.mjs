@@ -1,5 +1,6 @@
 // Fictional game encounter and portable equipment. All combat values are
 // abstract HP/charge/cooldown balance, not real weapon performance.
+import {GEAR_OWNERS,gearAppearance,normalizeGearAppearances,validAppearance,appearanceLabel} from './gear-appearance.mjs?v=20261225-custom';
 const IDS=['security','security-2','security-3','security-4'];
 export const PORTABLE_GEAR=Object.freeze({
  smg:{name:'小型機関銃',charges:12,stock:120,effect:8,targets:['infantry']},
@@ -21,6 +22,7 @@ const whole=(n,max,fallback=0)=>Math.floor(valid(n,0,max,fallback));
 export class SecurityArmory{
  constructor(saved={}){
   this.portable=!!saved?.portable;
+  this.appearances=normalizeGearAppearances(saved?.appearances);
   this.stock=Object.fromEntries(Object.entries(PORTABLE_GEAR).map(([k,g])=>[k,whole(saved?.stock?.[k],g.stock,g.stock)]));
   const player=saved?.player,gear=Object.hasOwn(PORTABLE_GEAR,player?.equipped)?player.equipped:null,capacity=gear?PORTABLE_GEAR[gear].charges:0;
   this.player={equipped:gear,ammo:whole(player?.ammo,capacity),reserve:whole(player?.reserve,capacity*2),ready:false,cooldown:valid(player?.cooldown,0,2.5,0),flash:0};
@@ -30,7 +32,15 @@ export class SecurityArmory{
    return [id,{preferred,equipped,ammo:equipped?whole(s?.ammo,PORTABLE_GEAR[equipped].charges):0,cooldown:0,flash:0}];
   }));
  }
- snapshot(){return {portable:this.portable,stock:{...this.stock},player:{equipped:this.player.equipped,ammo:this.player.ammo,reserve:this.player.reserve,cooldown:this.player.cooldown},members:Object.fromEntries(IDS.map(id=>{const {preferred,equipped,ammo}=this.members[id];return [id,{preferred,equipped,ammo}];}))};}
+ snapshot(){return {portable:this.portable,appearances:normalizeGearAppearances(this.appearances),stock:{...this.stock},player:{equipped:this.player.equipped,ammo:this.player.ammo,reserve:this.player.reserve,cooldown:this.player.cooldown},members:Object.fromEntries(IDS.map(id=>{const {preferred,equipped,ammo}=this.members[id];return [id,{preferred,equipped,ammo}];}))};}
+ appearance(owner,key){return gearAppearance(key,this.appearances[owner]?.[key]);}
+ customize(owner,key,value,{atRack=false}={}){
+  if(!atRack)return {ok:false,message:'武器庫の近くで操作してください'};
+  if(!GEAR_OWNERS.includes(owner)||!validAppearance(key,value))return {ok:false,message:'外装の選択を確認してください'};
+  if(owner!=='player'&&this.members[owner]?.equipped)return {ok:false,message:'保安員が装備を返却してから変更してください'};
+  this.appearances[owner][key]=gearAppearance(key,value);
+  return {ok:true,message:appearanceLabel(key,value)+' の外装を保存しました'};
+ }
  select(id,key){const m=this.members[id];if(!m||m.equipped||!Object.hasOwn(PORTABLE_GEAR,key))return false;m.preferred=key;return true;}
  // Only the caller's verified in-armory crew may checkout/return. Stock holds
  // actual unused charges; switching or returning cannot duplicate them.

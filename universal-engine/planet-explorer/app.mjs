@@ -1,9 +1,10 @@
 import {installOfficerCommandDialog,canOpenOfficerCommand,assignOfficerCompanion,officerCargoGateAvailable} from "./officer-command-ui.mjs?v=20261224-officer-rts";
 import {segmentContact} from "./deck-targeting.mjs?v=20261224-deck-sight";
 import {flightPoint,groundFlightEnd} from "./turret-flight.mjs?v=20261224-deck-sight";
-import {playerPortableZone,playerPortableTargets} from "./player-portable.mjs?v=20261224-access";
-import {installPlayerPortableUI} from "./player-portable-ui.mjs?v=20261224-access";
-import {PORTABLE_GEAR,encounterAltitude} from "./surface-security.mjs?v=20261224-wave";
+import {playerPortableZone,playerPortableTargets} from "./player-portable.mjs?v=20261225-custom";
+import {installPlayerPortableUI} from "./player-portable-ui.mjs?v=20261225-custom";
+import {PORTABLE_GEAR,encounterAltitude} from "./surface-security.mjs?v=20261225-custom";
+import {appearanceLabel} from "./gear-appearance.mjs?v=20261225-custom";
 import {SECURITY_IDS,securityMount} from "./ship-security.mjs?v=20261224-access";
 import {CrewSortie} from "./crew-sortie.mjs?v=20261223-defense-watch";
 import {collides,workshopObstacles,vehicleVisual} from "./vehicle-fleet.mjs?v=20261223-defense-watch";
@@ -48,7 +49,7 @@ import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
 import {ShipJourney} from "./ship-journey.mjs?v=20261224-access";
 import {SHIP_CREW,SHIP_STATIONS} from "./ship-interior.mjs?v=20261224-access";
-import {SurfaceStarship} from "./surface-starship.mjs?v=20261224-deck-sight";
+import {SurfaceStarship} from "./surface-starship.mjs?v=20261225-custom";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261222-walk-clearance";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
@@ -61,7 +62,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261224-access";
+import {ExplorerRenderer} from "./render.mjs?v=20261225-custom";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -426,7 +427,7 @@ function portablePlayerState(){
   }
   targets=playerPortableTargets(candidates,position,armory.player.equipped);
  }
- return {zone,canAct:Boolean(canAct),player:armory?.player,stock:armory?.stock,targets};
+ return {zone,canAct:Boolean(canAct),player:armory?.player,stock:armory?.stock,members:armory?.members,appearances:armory?.appearances,targets};
 }
 function playerPortableChange(action,key){
  const armory=surfaceShip?.securityArmory;if(!armory)return {ok:false,message:"武器庫を確認してください"};
@@ -434,6 +435,7 @@ function playerPortableChange(action,key){
  let result;
  switch(action){
   case "equip":result=armory.playerEquip(key,{atRack});break;
+  case "customize":result=armory.customize(key.owner,key.gear,key.style,{atRack});break;
   case "return":result=armory.playerReturn({atRack});break;
   case "ready":return armory.playerReady(!!key,{combat});
   case "reload":result=armory.playerReload({combat});break;
@@ -3860,7 +3862,7 @@ hangarBuggy=installHangarBuggy({getSurfaceContext:buggySurfaceContext,onSurfaceE
 crewPanel=installCrewDutyPanel();
 playerPortableUI=installPlayerPortableUI({host:document.querySelector(".canvas-wrap"),getState:portablePlayerState,notify:log,
  onEquip:key=>playerPortableChange("equip",key),onReturn:()=>playerPortableChange("return"),onReady:ready=>playerPortableChange("ready",ready),
- onReload:()=>playerPortableChange("reload"),onFire:id=>playerPortableChange("fire",id),onTarget:id=>{if(renderer)renderer.playerPortableTargetId=id;}});
+ onCustomize:(owner,gear,style)=>playerPortableChange("customize",{owner,gear,style}),onReload:()=>playerPortableChange("reload"),onFire:id=>playerPortableChange("fire",id),onTarget:id=>{if(renderer)renderer.playerPortableTargetId=id;}});
 function installCrewDutyPanel(){
  const host=document.querySelector(".canvas-wrap"),root=document.createElement("details");
  root.id="crew-duty-panel";
@@ -3975,7 +3977,7 @@ function installCrewDutyPanel(){
  const companionOrder=task=>{const r=assignOfficerCompanion(voyage,task);if(r.ok){dirty();orderNotice(r.message);}else notice(r.message);update();};
  const gearRows=SECURITY_IDS.map((id,i)=>{
   const label=document.createElement("label");label.textContent="保安員"+(i+1)+" ";const select=document.createElement("select");
-  for(const [key,g] of Object.entries(PORTABLE_GEAR)){const option=document.createElement("option");option.value=key;option.textContent=g.name;select.append(option);}
+  for(const [key,g] of Object.entries(PORTABLE_GEAR)){const option=document.createElement("option");option.value=key;option.textContent=appearanceLabel(key)+" / "+g.name;select.append(option);}
   const out=document.createElement("span");label.append(select,out);q("gear").append(label);
   select.onchange=()=>{if(surfaceShip?.securityArmory.select(id,select.value))conquestDirty=true;};return {id,select,out};
  });
@@ -4071,7 +4073,7 @@ function installCrewDutyPanel(){
    if(armory&&encounter&&root.open&&q("armory").open){
     q("portable").checked=armory.portable;q("patrol-auto").checked=encounter.auto;q("patrol-start").disabled=!!encounter.living.length||encounter.waveRunning;
     q("patrol-status").textContent=encounter.status;
-    for(const {id,select,out} of gearRows){const m=armory.members[id];select.value=m.preferred;select.disabled=!!m.equipped;out.textContent=m.equipped?" 装備中・残 "+m.ammo:" 保管中";}
+    for(const {id,select,out} of gearRows){const m=armory.members[id];select.value=m.preferred;select.disabled=!!m.equipped;out.textContent=" "+appearanceLabel(m.equipped||m.preferred,armory.appearance(id,m.equipped||m.preferred))+(m.equipped?" 装備中・残 "+m.ammo:" 保管中");}
     q("stock").textContent=Object.entries(PORTABLE_GEAR).map(([k,g])=>g.name+"：予備 "+armory.stock[k]).join("\n");
    }
    const d=v.interior.duties,companion=v.interior.crew.find(c=>c.id==="companion");
