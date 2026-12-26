@@ -25,7 +25,7 @@ import {CAPTURE_RADIUS,TAX_RADIUS} from "./conquest-system.mjs?v=20261219-conque
 import {installConquestUI} from "./conquest-ui.mjs?v=20261219-conquest";
 import {CarrierGuild} from "./carrier-guild.mjs?v=20261223-defense-watch";
 import {enterCarrierDeck,leaveCarrierDeck,portNearby,issueVisitPass} from "./carrier-port.mjs?v=20261226-city";
-import {installCarrierPortUI} from "./carrier-port-ui.mjs?v=20261226-city";
+import {installCarrierPortUI} from "./carrier-port-ui.mjs?v=20261227-port-walk";
 import {pedestrianRampEntry,pedestrianRampExit,walkingShipYaw} from "./pedestrian-ship-ramp.mjs?v=20261223-defense-watch";
 import {blockedByStoneWall} from "./construction-system.mjs";
 import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261223-defense-watch";
@@ -65,7 +65,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261226-city-merge";
+import {ExplorerRenderer} from "./render.mjs?v=20261227-port-walk";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -1228,7 +1228,9 @@ function doFrame(t,source="window",xrFrameInput=null){
   }
   if(voyage.carrierDocking?.visitor){
    voyageUI?.render(0);shipInteractionUI?.update();shipCombatUI?.update(0,{vr:source==="xr"});
+   $("action-pad").hidden=true;
    const traveledM=carrierPortUI?.update(dt,source==="xr"?xrFrameInput||{}:inputVector(),source==="xr")||0;
+   $("stick-area").hidden=source==="xr"||controlMode!=="stick"||!carrierPortUI?.walking();
    if(source==="window"){renderer.frame(controller,dt);requestAnimationFrame(doFrame);}
    return {traveledM,altitudeM:1.62,blocked:false,indoor:true,onShip:true};
   }
@@ -2709,7 +2711,7 @@ window.addEventListener("keydown",e=>{
  if(k==="f"){
   e.preventDefault();
   if(voyage?.active){
-   if(voyage.carrierDocking?.visitor)return;
+   if(voyage.carrierDocking?.visitor){mobileAction(()=>carrierPortUI?.interactNearby());return;}
    const result=voyage.seated?shipStand():voyage.isNearSeat()?shipSit():null;
    if(result?.message)log(result.message);
    else log("操縦席の近くでFキーを押すと着席できます");
@@ -3564,6 +3566,7 @@ function interactOnShip(hit){
  updateHUD();return true;
 }
 function handleSceneTap({x,y,shiftKey=false}){
+ if(voyage?.carrierDocking?.visitor){carrierPortUI?.tap(x,y);return;}
  if(hangarBuggy?.surfaceDriving)return;
  if(!renderer)return;
  if(townLife.inside){townUI?.open();return;}
@@ -3650,6 +3653,7 @@ $("water-entry-accept").addEventListener("click",()=>{
  if(result.ok){renderer.patchKey=null;saveMarineJournal();updateHUD();}
 });
 function handleSceneDoubleTap({x,y,shiftKey=false}){
+ if(voyage?.carrierDocking?.visitor){carrierPortUI?.tap(x,y,true);return;}
  if(hangarBuggy?.surfaceDriving)return;
  if(!renderer)return;
  if(townLife.inside){townUI?.open();return;}
@@ -4201,6 +4205,7 @@ $("warehouse-deposit").addEventListener("click",()=>{
 viewportGestures=bindViewportGestures($("world"),{
  deferTap:true,onTap:handleSceneTap,onDoubleTap:handleSceneDoubleTap,
  onDrag:(dx,dy)=>{
+  if(voyage?.carrierDocking?.visitor){carrierPortUI?.look(dx,dy);return;}
   if(!renderer||!controller||voyage?.active)return;
   if(renderer.playerPortableAimActive){controller.turn(dx*.006);renderer.playerPortablePitch=Math.max(-1.2,Math.min(1.2,(renderer.playerPortablePitch||0)-dy*.004));return;}
   if(hangarBuggy?.turnSurface(dx,dy))return;
@@ -4373,6 +4378,7 @@ $("camera-home").addEventListener("click",()=>{
 });
 function setControlMode(mode){
  controlMode=mode;
+ carrierPortUI?.cancelMove();
  controller?.clearMoveTarget();
  stick={x:0,y:0};stickPointer=null;stickHeadingYaw=null;
  $("stick-nub").style.transform="translate(0px,0px)";
@@ -4594,8 +4600,10 @@ function releaseStick(){stickPointer=null;stickHeadingYaw=null;stick={x:0,y:0};n
 stickArea.addEventListener("pointerdown",e=>{
  if(controlMode!=="stick"||stickPointer!==null)return;
  e.preventDefault();stickPointer=e.pointerId;
- if(renderer?.cameraController?.mode==="legacy")setCameraMode("follow");
- stickHeadingYaw=screenHeadingForStick(renderer.cameraController,controller.yaw);
+ if(!voyage?.carrierDocking?.visitor){
+  if(renderer?.cameraController?.mode==="legacy")setCameraMode("follow");
+  stickHeadingYaw=screenHeadingForStick(renderer.cameraController,controller.yaw);
+ }else carrierPortUI?.cancelMove();
  stickArea.setPointerCapture?.(e.pointerId);controller.clearMoveTarget();updateStick(e);
 });
 stickArea.addEventListener("pointermove",e=>{if(e.pointerId===stickPointer)updateStick(e);});
@@ -5791,6 +5799,7 @@ function mobileInteractLabel(){
  return voyage.status==="atmosphere"?"🛬 着陸":voyage.readyToLand?"🔥 大気圏突入":"🚶 立つ";
 }
 function mobilePrimary(){
+ if(voyage?.carrierDocking?.visitor)return carrierPortUI?.interactNearby();
  if(voyage?.active&&!voyage.seated){
   if(voyage.isNearSeat())return shipSit();
   const near=voyage.interior.nearCrew()[0];
@@ -5859,11 +5868,13 @@ function pilotActionCatalog(){
 }
 mobileUI=installMobilePlayUI({
  onLook:(x,y)=>{
+  if(voyage?.carrierDocking?.visitor){carrierPortUI?.look(x,y);return;}
   if(controller.altitudeM>ORBIT_GROUND_CUTOFF_M){renderer.panOrbit(x,y);return;}
   if(renderer.cameraController.mode==="legacy")setCameraMode("follow");
   renderer.cameraController.rotate(x,y);
  },
  getState:()=>{
+  if(voyage?.carrierDocking?.visitor&&!voyage.carrierDocking.visitor.largeShipBoarded)return {ship:false,vr:Boolean(xrUI?.active),actions:carrierPortUI?.walking()?[{label:"💬 話す／操作",run:()=>mobileAction(mobilePrimary)}]:[]};
   const groundActions=[
    {label:"🫱 右手",run:()=>frontierUI?.useHand("right")},
    {label:"🫲 左手",run:()=>frontierUI?.useHand("left")},
