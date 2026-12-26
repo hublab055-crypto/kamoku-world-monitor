@@ -1,11 +1,11 @@
-import {PORTABLE_GEAR} from './surface-security.mjs?v=20261225-custom';
+import {PORTABLE_GEAR} from './surface-security.mjs?v=20261226-aim';
 import {GEAR_DESIGNS,GEAR_FINISHES,GEAR_ACCENTS,GEAR_OWNERS,appearanceLabel,gearAppearance,appearanceColors} from './gear-appearance.mjs?v=20261225-custom';
 /** Compact mobile-friendly game controls. Model callbacks revalidate the current
  * scene and selected contact at the instant of every action. */
 export function installPlayerPortableUI({host,getState,onEquip,onReturn,onReady,onReload,onFire,onTarget,onCustomize,notify}){
  const root=document.createElement('section');root.id='player-portable';root.hidden=true;
  root.style.cssText='position:absolute;left:8px;top:23%;z-index:3585;max-width:min(250px,68vw);max-height:60vh;overflow:auto;color:#edf8ff;background:#102635ed;border:1px solid #568798;border-radius:9px;padding:6px;font:12px/1.35 system-ui';
- root.innerHTML=`<details data-rack><summary>武器庫（陳列品をタップ）</summary><div data-shelves></div><button data-return>返却</button><details data-custom><summary>外装カスタマイズ</summary><label>装備者 <select data-owner aria-label="装備者"></select></label><label>モデル種別 <select data-item aria-label="モデル種別"></select></label><label>デザイン <select data-design aria-label="デザイン"></select></label><label>外装色 <select data-finish aria-label="外装色"></select></label><label>識別色 <select data-accent aria-label="識別色"></select></label><output data-preview></output><button data-apply>外装を保存</button><button data-reset>標準外装</button><output data-custom-status></output></details></details><div data-carry><output data-ammo></output><div data-combat><button data-ready>構える</button><div data-controls><select data-target aria-label="敵対目標"></select><div><button data-fire>発射</button><button data-reload>リロード</button></div></div></div></div><output data-message aria-live="polite"></output>`;
+ root.innerHTML=`<details data-rack><summary>武器庫（陳列品をタップ）</summary><div data-shelves></div><button data-return>返却</button><details data-custom><summary>外装カスタマイズ</summary><label>装備者 <select data-owner aria-label="装備者"></select></label><label>モデル種別 <select data-item aria-label="モデル種別"></select></label><label>デザイン <select data-design aria-label="デザイン"></select></label><label>外装色 <select data-finish aria-label="外装色"></select></label><label>識別色 <select data-accent aria-label="識別色"></select></label><output data-preview></output><button data-apply>外装を保存</button><button data-reset>標準外装</button><output data-custom-status></output></details></details><div data-carry><output data-ammo></output><div data-combat><button data-ready>構える</button><div data-controls><select data-aim-mode aria-label="照準方式"><option value="view">視線・半自動</option><option value="list">リスト・既存照準</option></select><select data-target aria-label="敵対目標"></select><div><button data-fire>発射</button><button data-reload>リロード</button></div></div></div></div><output data-message aria-live="polite"></output>`;
  const q=s=>root.querySelector('[data-'+s+']'),target=q('target');
  const options=(el,list)=>{el.replaceChildren();for(const [value,name] of list){const option=document.createElement('option');option.value=value;option.textContent=name;el.append(option);}};
  options(q('owner'),GEAR_OWNERS.map((id,i)=>[id,i?'保安員'+i:'プレイヤー']));
@@ -20,7 +20,11 @@ export function installPlayerPortableUI({host,getState,onEquip,onReturn,onReady,
  for(const el of root.querySelectorAll('button,select'))el.style.cssText='min-height:38px;max-width:100%;margin:2px 1px;font-size:12px';
  for(const el of root.querySelectorAll('output'))el.style.display='block';
  root.addEventListener('pointerdown',e=>e.stopPropagation());root.addEventListener('pointerup',e=>e.stopPropagation());root.addEventListener('keydown',e=>e.stopPropagation());root.addEventListener('click',e=>e.stopPropagation());
- host?.append(root);let selected='',signature='',lastZone='none',customSignature='';
+ const reticle=document.createElement('div');reticle.id='player-portable-reticle';reticle.hidden=true;reticle.setAttribute('aria-hidden','true');
+ reticle.style.cssText='position:absolute;inset:0;z-index:3584;pointer-events:none';
+ const cross=document.createElement('span');cross.textContent='+';cross.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:700 32px/1 monospace;color:white;text-shadow:0 0 3px #000,0 0 5px #000';
+ const hint=document.createElement('span');hint.style.cssText='position:absolute;left:50%;top:calc(50% + 23px);transform:translateX(-50%);white-space:nowrap;font:12px system-ui;color:white;text-shadow:0 1px 3px #000';
+ reticle.append(cross,hint);host?.append(reticle,root);let selected='',signature='',lastZone='none',customSignature='',shownTarget='';
  const choice=()=>({design:q('design').value,finish:q('finish').value,accent:q('accent').value});
  const preview=()=>{const k=q('item').value,colors=appearanceColors(k,choice()),out=q('preview');if(!colors)return;out.textContent=appearanceLabel(k,choice())+'（外観のみ）';const rgb=c=>'rgb('+c.map(v=>Math.round(v*255)).join(',')+')';out.style.cssText='display:block;margin:4px 0;padding:6px;border-radius:5px;background:'+rgb(colors.body)+';border-left:6px solid '+rgb(colors.accent)+';color:'+(choice().finish==='ceramic'||choice().finish==='desert'?'#192632':'#fff');};
  const setChoice=style=>{options(q('design'),GEAR_DESIGNS[q('item').value].map(d=>[d.id,d.name]));q('design').value=style.design;q('finish').value=style.finish;q('accent').value=style.accent;preview();};
@@ -33,18 +37,20 @@ export function installPlayerPortableUI({host,getState,onEquip,onReturn,onReady,
  const result=r=>{if(!r)return;q('message').textContent=r.message||'';if(r.ok&&r.message)notify?.(r.message);};
  for(const row of rows)row.button.onclick=()=>result(onEquip(row.key));q('return').onclick=()=>result(onReturn());
  q('ready').onclick=()=>{const s=getState();onReady(!s.player?.ready);};
- q('reload').onclick=()=>result(onReload());q('fire').onclick=()=>result(onFire(selected));
- target.onchange=()=>{selected=target.value;onTarget(selected);};
+ q('reload').onclick=()=>result(onReload());q('fire').onclick=()=>result(onFire({mode:q('aim-mode').value,id:selected}));
+ target.onchange=()=>{selected=target.value;};
  const equipDisplayed=key=>{
   const s=getState();if(s.zone!=='rack'||!Object.hasOwn(PORTABLE_GEAR,key))return false;
   if(s.player?.equipped===key){result({ok:true,message:appearanceLabel(key,s.appearances?.player?.[key])+' は携行中です'});return true;}
   result(onEquip(key));return true;
  };
  return {equipDisplayed,update(){
-  const {zone,player,stock,appearances,targets=[],canAct}=getState(),gear=PORTABLE_GEAR[player?.equipped];
+  const {zone,player,stock,appearances,targets=[],canAct,viewTargetId}=getState(),gear=PORTABLE_GEAR[player?.equipped];
   root.hidden=zone!=='rack'&&!gear;
   q('rack').hidden=zone!=='rack';q('carry').hidden=!gear;q('combat').hidden=zone!=='combat';
   if(lastZone!==zone){q('message').textContent='';q('rack').open=false;if(zone!=='combat'){selected='';onTarget('');}lastZone=zone;}
+  const aiming=zone==='combat'&&!!player?.ready&&!!gear;reticle.hidden=!aiming;
+  if(!aiming&&shownTarget){shownTarget='';onTarget('');}
   if(root.hidden)return;
   if(zone==='rack'){
    if(q('custom').open)syncCustom();
@@ -63,8 +69,12 @@ export function installPlayerPortableUI({host,getState,onEquip,onReturn,onReady,
    signature=next;target.replaceChildren();const empty=document.createElement('option');empty.value='';empty.textContent='敵対目標を選択';target.append(empty);
    for(const t of list){const option=document.createElement('option');option.value=String(t.id);option.textContent=t.name+' HP '+Math.ceil(t.hp)+(t.compatible?'':'（装備非対応）');option.disabled=!t.compatible;target.append(option);}
   }
-  if(!list.some(t=>String(t.id)===selected&&t.compatible)){if(selected){selected='';onTarget('');}}target.value=selected;
-  q('fire').disabled=!canAct||!selected||!player?.ready||!player.ammo||player.cooldown>0;
+  if(!list.some(t=>String(t.id)===selected&&t.compatible))selected='';target.value=selected;
+  const view=q('aim-mode').value==='view';target.hidden=view;
+  const active=aiming?(view?viewTargetId:selected):null,contact=list.find(t=>String(t.id)===active&&t.compatible);
+  const id=contact?String(contact.id):'';if(shownTarget!==id){shownTarget=id;onTarget(id);}
+  cross.style.color=player?.flash>0?'#ffd479':contact?'#76ffd4':'#fff';hint.textContent=contact?contact.name+'　選択中':view?'視線照準':'目標なし';
+  q('fire').disabled=!canAct||!player?.ready||!player.ammo||player.cooldown>0;
   q('reload').disabled=!canAct||!player?.ready||!player.reserve||player.ammo===gear?.charges||player.cooldown>0;
  }};
 }
