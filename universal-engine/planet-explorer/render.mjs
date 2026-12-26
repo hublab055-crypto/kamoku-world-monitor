@@ -7,7 +7,8 @@ import {shipyardGeometry,shipyardCraneGeometry,shipyardShipGeometry} from "./shi
 import {STATION_ID,STATION_OCCUPIED,isDockPort,dockPortId} from "./space-station.mjs?v=20261225-station";
 import {ARMORY_SHELVES,ARMORY_SLOTS} from "./ship-armory-layout.mjs?v=20261224-access";
 import {armoryDisplayHits} from "./armory-display.mjs?v=20261225-rack-select";
-import {encounterAltitude} from "./surface-security.mjs?v=20261225-custom";
+import {encounterAltitude} from "./surface-security.mjs?v=20261226-aim";
+import {portableAvatarView} from "./portable-view-aim.mjs?v=20261226-aim";
 import {appearanceColors} from "./gear-appearance.mjs?v=20261225-custom";
 import {deckFlightVisuals,turretMuzzle} from "./turret-flight.mjs?v=20261224-deck-sight";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
@@ -1506,7 +1507,7 @@ export class ExplorerRenderer{
    const base=translate(enemy.x-this.cx,height+bob,enemy.z-this.cz);
    if(enemy.hp>0){
     const screen=projectScreen(vp,[enemy.x-this.cx,height+(enemy.height||1.8)*.67,enemy.z-this.cz]);
-    if(screen)this.screenEnemies.push({...screen,id:enemy.id,name:enemy.name,hp:enemy.hp});
+    if(screen){this.screenEnemies.push({...screen,id:enemy.id,name:enemy.name,hp:enemy.hp});if(this.playerPortableAimActive)(this.playerPortableScreenContacts??=[]).push({...screen,id:"conquest:"+enemy.id});}
     if(enemy.id===this.combatTargetId||this.playerPortableTargetId==="conquest:"+enemy.id){
      this.drawMesh(this.selectionRing,multiply4(vp,translate(enemy.x-this.cx,height+.04,enemy.z-this.cz)),light,1,.96,[1,.68,.25]);
     }
@@ -1816,6 +1817,7 @@ export class ExplorerRenderer{
    part("cube",0,0,0,size,.12,size*.36);for(const side of [-1,1])part("sphere",side*size*.41,0,0,size*.20,.25,size*.20,[.32,.70,.78]);
   }
   const flying=encounterAltitude(unit.kind)>0;
+  if(this.playerPortableAimActive){const screen=projectScreen(root,[0,flying?0:1.15,0]);if(screen)(this.playerPortableScreenContacts??=[]).push({...screen,id:"patrol:"+unit.id});}
   part("cube",0,flying?1.4:2.10,0,Math.max(.03,unit.hp/unit.maxHp)*1.2,.075,.075,[.95,.61,.27]);
   if(this.playerPortableTargetId==="patrol:"+unit.id)part("sphere",0,flying?1.8:2.55,0,.27,.27,.27,[.35,1,.87]);
  }
@@ -2562,6 +2564,7 @@ export class ExplorerRenderer{
    if(this.orbitDetail){this.orbitDetail.destroy();this.orbitDetail=null;}
    this.orbitDetailCenter=null;this.orbitDetailRadius=0;
   }
+  this.playerPortableScreenContacts=[];
   this.screenActors=[];this.screenEnemies=[];this.screenGuards=[];this.screenResources=[];this.screenAnimals=[];this.screenArrows=[];this.screenTargets=[];this.screenDoors=[];this.screenShelves=[];this.screenFurniture=[];this.screenCamps=[];this.screenTownResidents=[];this.screenTownBuildings=[];
   if(xr?.mode==="vr"&&!inOrbit){
    if((this.custodyCell||this.railwaySecurity?.jailed)&&
@@ -2691,7 +2694,8 @@ export class ExplorerRenderer{
    gl.uniform1f(this.uXROcclusionEnabled,0);
    // Exterior follow camera is allowed only from the pilot seat. Neither
    // the camera nor the exterior hull is a second spacecraft simulation.
-   const remote=this.shipRemotePilot&&!v.seated&&!person.buggyMounted;
+   const portableReady=this.playerPortableAimActive&&person.deck==="roof";
+   const remote=!portableReady&&this.shipRemotePilot&&!v.seated&&!person.buggyMounted;
    const chase=!person.buggyMounted&&this.xrView?.mode!=="vr"&&this.shipCameraMode==="chase"&&Boolean(v.seated||remote||person.mode==="cockpit");
    const landingAttitude=v.status==="entry"&&v.seated?
     -.30*Math.sin(Math.PI*Math.min(1,Math.max(0,v.stageProgress||0))*.92):
@@ -2745,7 +2749,7 @@ export class ExplorerRenderer{
    // Optional shell-follow view rotates the camera only; walking position and
    // the user's physical VR head pose are never overridden.
    const followScene=v.isGrounded?.()?"ground":"space",nearTurret=roofEquipmentNear(person,this.shipCombat?.turrets);
-   const sight=this.shipCombat?.deckSight,scoped=!xr&&!chase&&!remote&&sight?.view&&sight.id===nearTurret;
+   const sight=this.shipCombat?.deckSight,scoped=!portableReady&&!xr&&!chase&&!remote&&sight?.view&&sight.id===nearTurret;
    if(scoped){
     const mount=this.shipCombat.turrets.find(m=>m.id===nearTurret),t=this.shipCombat.deckOps.turrets[nearTurret];
     if(mount&&t){const side=mount.weapon==="pulse"?(this.shipCombat.turretFlights.sequence%2===0?-.39:.39):0;const {origin,direction}=turretMuzzle(mount,t.yaw,t.pitch,side);
@@ -2753,7 +2757,7 @@ export class ExplorerRenderer{
      camera.target=camera.eye.map((n,k)=>n+direction[k]*100);camera.fovDeg=62;
     }
    }
-   const follow=!scoped&&!xr&&!chase&&!remote&&nearTurret&&this.shipCombat?.deckOps?.turrets?.[nearTurret]&&this.shipCombat.turretFlights?.tracked(followScene);
+   const follow=!portableReady&&!scoped&&!xr&&!chase&&!remote&&nearTurret&&this.shipCombat?.deckOps?.turrets?.[nearTurret]&&this.shipCombat.turretFlights?.tracked(followScene);
    if(follow&&follow.mountId===nearTurret){
     const local=followScene==="ground"?follow.position:encounterPointToShip(follow.position.map((n,k)=>n-shipEncounterPosition(v)[k]),v);
     const point=[local[0],local[1]-2,local[2]];
@@ -2763,7 +2767,7 @@ export class ExplorerRenderer{
     }
    }
    const view=lookAt(camera.eye,camera.target),baseVP=multiply4(perspective(camera.fovDeg*DEG,asp,.12,42000),view);
-   const zoom=!person.buggyMounted&&!chase&&!remote&&!v.seated&&!crewCamera&&xr?.mode!=="vr"?(this.shipModelingControl?.()?.assemblyZoom??1):1;
+   const zoom=!portableReady&&!person.buggyMounted&&!chase&&!remote&&!v.seated&&!crewCamera&&xr?.mode!=="vr"?(this.shipModelingControl?.()?.assemblyZoom??1):1;
    const fov=2*Math.atan(Math.tan(camera.fovDeg*DEG/2)/zoom);
    const vp=xr?.mode==="vr"?multiply4(xr.projection,multiply4(xr.view,xr.stage)):zoom===1?baseVP:multiply4(perspective(fov,asp,.12,42000),view);
    this.hangarBuggyControl?.()?.updateSpatial?.(!chase&&!remote&&!v.seated&&!crewCamera&&xr?.mode!=="vr"&&lowerDeck(person)?p=>projectScreen(vp,p):null);
@@ -4253,7 +4257,8 @@ export class ExplorerRenderer{
  }
  ground(s,asp,dt=1/60){
   const drivingBuggy=this.hangarBuggyControl?.()?.surfaceDriving,buggyPose=this.hangarBuggyControl?.()?.surfaceRenderPose?.();
-  const gl=this.gl,alt=s.altitudeM,cameraMode=drivingBuggy?"legacy":this.cameraController.mode;
+  const aiming=!!this.playerPortableAimActive&&!this.xrView&&!drivingBuggy;
+  const gl=this.gl,alt=s.altitudeM,cameraMode=drivingBuggy||aiming?"legacy":this.cameraController.mode;
   const cfg=this.cameraController.config;
   const cameraAltitude=cameraMode==="tactical"?cfg.tacticalHeightM:
     cameraMode==="free"?Math.max(2.5,cfg.freeHeightM):cameraMode==="legacy"?alt:
@@ -4396,7 +4401,7 @@ export class ExplorerRenderer{
   const buggyLook=this.hangarBuggyControl?.()?.surfaceLook;
   const buggyDriver=drivingBuggy&&!this.xrView?this.hangarBuggyControl?.()?.chaseCamera:null;
   const eyeY=(buggyPose?.y??feet)+(buggyPose?.spec?.eyeHeight??1.35),lookPitch=buggyLook?.pitch??0;
-  const camera=buggyDriver?cameraInRenderPatch(buggyChaseCamera(buggyDriver.pose,{
+  const camera=aiming?portableAvatarView({px,pz,feet,yaw:camYaw,pitch:this.playerPortablePitch||0}):buggyDriver?cameraInRenderPatch(buggyChaseCamera(buggyDriver.pose,{
    lookYaw:-(buggyLook?.yaw??0),lookPitch:buggyLook?.pitch??0,
    ground:(x,z)=>{const geo=geoOffset(s.origin.lat,s.origin.lon,x,z,this.planet.radiusM);return terrainSurface(this.terrain,geo.lat,geo.lon).elevationM;}
   }),this.cx,this.cz):drivingBuggy&&buggyPose?{eye:[px,eyeY,pz],target:[px+Math.sin(camYaw)*Math.cos(lookPitch),eyeY+Math.sin(lookPitch),pz+Math.cos(camYaw)*Math.cos(lookPitch)],fovDeg:108,heightM:2.5,marker:false}:room?{
@@ -4675,11 +4680,12 @@ export class ExplorerRenderer{
    activeDaily:baseMotion;
   const playerTint=hitActive?[1,.56,.56]:[1,1,1];
   // In standing VR, the avatar's head would overlap the real user's eyes.
-  if(!drivingBuggy&&(this.xrView?.mode!=="vr"||this.xrView.showAvatar)&&
+  if(!aiming&&!drivingBuggy&&(this.xrView?.mode!=="vr"||this.xrView.showAvatar)&&
     !this.drawGroundAvatarV10(vp,transform,viewS,light,dt,playerMotion)&&
     !this.drawFrontierAvatar(this.glbFor.player,vp,transform,viewS,light,dt,playerMotion,'player'))
    this.drawArticulated(vp,transform,viewS,light,dt,this.animator,this.expression,playerMotion,playerTint,"player");
-  if(!drivingBuggy&&!capture&&(this.xrView?.mode!=="vr"||this.xrView.showAvatar))this.drawSecurityGear(vp,multiply4(transform,rotateY(viewS.yaw||0)),{id:"player"},light);
+  if(aiming&&!capture){const yaw=camYaw;this.drawSecurityGear(vp,multiply4(translate(camera.eye[0]+Math.sin(yaw)*.51,camera.eye[1]-1.52,camera.eye[2]+Math.cos(yaw)*.51),rotateY(yaw)),{id:"player"},light);}
+  else if(!drivingBuggy&&!capture&&(this.xrView?.mode!=="vr"||this.xrView.showAvatar))this.drawSecurityGear(vp,multiply4(transform,rotateY(viewS.yaw||0)),{id:"player"},light);
   // A temporary visual pickup prop follows the demonstrated hand/lifting pose.
   // It is never added to inventory until a real resource interaction succeeds.
   if(["pickup","lift"].includes(playerMotion.action)&&!capture&&this.avatarActionProp){

@@ -86,6 +86,15 @@ export class SecurityArmory{
   const p=this.player,step=valid(dt,0,.12,0);if(!combat){p.ready=false;p.flash=0;}
   p.cooldown=Math.max(0,p.cooldown-step);p.flash=Math.max(0,p.flash-step);
  }
+ // A deliberate game-only shot with no selected contact consumes the same
+ // virtual charge and shows the existing flash, but cannot damage any object.
+ playerFireEmpty({combat=false}={}){
+  const p=this.player,g=PORTABLE_GEAR[p.equipped];
+  if(!combat||!p.ready||!g)return {ok:false,message:'甲板または地表で構えてください'};
+  if(p.cooldown>0)return {ok:false,message:'装備の準備中'};
+  if(!p.ammo)return {ok:false,message:'残弾がありません'};
+  p.ammo--;p.cooldown=2.5;p.flash=.22;return {ok:true,message:g.name+'：発射（接触なし）'};
+ }
  playerFire(target,{combat=false,damage=()=>false}={}){
   const p=this.player,g=PORTABLE_GEAR[p.equipped];
   if(!combat||!p.ready||!g)return {ok:false,message:'甲板または地表で構えてください'};
