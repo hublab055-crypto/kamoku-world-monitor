@@ -68,7 +68,7 @@ function walk(s,spec,dt,input){
  if(can(p.x+dx,p.z))p.x+=dx;if(can(p.x,p.z+dz))p.z+=dz;
  return distance(old,p);
 }
-const AABBS=[[-239,239,-28,59,-182,182],[325,512,-24,53,-192,192],[130,330,-21,2,-150,-132]];
+const AABBS=[[-239,239,-28,59,-182,182],[-65,65,5,42,-385,-172],[325,512,-24,53,-192,192],[130,330,-21,2,-150,-132]];
 export function protectedPosition(pos,spec){const r=spec.length/2+12;return AABBS.some(([x0,x1,y0,y1,z0,z1])=>pos[0]>x0-r&&pos[0]<x1+r&&pos[1]>y0-r&&pos[1]<y1+r&&pos[2]>z0-r&&pos[2]<z1+r);}
 function move(s,target,dt,maxSpeed){
  const delta=sub(target,s.position),d=norm(delta);

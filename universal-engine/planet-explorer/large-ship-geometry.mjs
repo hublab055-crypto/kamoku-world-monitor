@@ -1,5 +1,5 @@
-import {mesh,box} from "./shipyard-geometry.mjs?v=20261225-large-ship";
-import {largeLayout} from "./large-ship.mjs?v=20261225-large-ship";
+import {mesh,box} from "./shipyard-geometry.mjs?v=20261226-city";
+import {largeLayout} from "./large-ship.mjs?v=20261226-city";
 // Interior deck geometry shares the exact walk layout. Outer hull is drawn
 // separately when the pilot switches to the chase camera.
 export function largeInteriorGeometry(spec,deck){

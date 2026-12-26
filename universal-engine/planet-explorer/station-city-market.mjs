@@ -1,0 +1,49 @@
+import {CITY_NPCS,CITY_TOPICS,cityReply} from "./station-city.mjs?v=20261226-city";
+export const CITY_GOODS=Object.freeze({
+ water:{name:"飲料水",shop:"market",price:35,stock:50,consumable:true},
+ fruit:{name:"水耕栽培フルーツ",shop:"market",price:85,stock:30,consumable:true},
+ meal:{name:"宇宙食セット",shop:"market",price:160,stock:40,consumable:true},
+ coffee:{name:"コーヒー",shop:"cafe",price:70,stock:50,consumable:true},
+ sandwich:{name:"サンドイッチ",shop:"cafe",price:130,stock:30,consumable:true},
+ tea:{name:"ハーブティー",shop:"cafe",price:60,stock:50,consumable:true},
+ notebook:{name:"航海ノート",shop:"book",price:120,stock:24},
+ book:{name:"軌道都市の歴史",shop:"book",price:260,stock:18},
+ souvenir:{name:"ASTRA-01 記念模型",shop:"book",price:480,stock:12}
+});
+const integer=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b;
+export function restoreCityMarket(raw){
+ const city={stock:{},owned:{},social:{}};
+ for(const [id,v] of Object.entries(CITY_GOODS)){
+  city.stock[id]=integer(raw?.stock?.[id],0,10000)?raw.stock[id]:v.stock;
+  city.owned[id]=integer(raw?.owned?.[id],0,10000)?raw.owned[id]:0;
+ }
+ for(const n of CITY_NPCS){const count=raw?.social?.[n.id];if(integer(count,0,10000)&&count)city.social[n.id]=count;}
+ return city;
+}
+const no=message=>({ok:false,message});
+export function stationCityAction(market,action,args={},persist=()=>{}){
+ if(!market)return no("ウォレットに接続できません");
+ const previous=market.stationCity,balance=market.balance,next=restoreCityMarket(previous);
+ let price=0,message="";
+ try{
+  if(action==="chat"){
+   if(!CITY_NPCS.some(n=>n.id===args.npc)||!Object.hasOwn(CITY_TOPICS,args.topic))throw Error("会話相手・話題を確認してください");
+   const count=next.social[args.npc]||0,reply=cityReply(args.npc,args.topic,count);
+   next.social[args.npc]=Math.min(10000,count+1);message=reply;
+  }else{
+   const id=args.id;if(!Object.hasOwn(CITY_GOODS,id))throw Error("商品を選択してください");
+   const good=CITY_GOODS[id],qty=args.quantity??1;if(!integer(qty,1,20))throw Error("数量を確認してください");
+   if(action==="buy"){
+    if(args.shop!==good.shop)throw Error("取扱店舗が異なります");
+    price=good.price*qty;if(!integer(balance,0,1000000000)||balance<price)throw Error("UC残高不足");
+    if(next.stock[id]<qty||next.owned[id]+qty>10000)throw Error("店頭在庫または所持上限を確認してください");
+    next.stock[id]-=qty;next.owned[id]+=qty;market.balance-=price;
+    message=good.name+" × "+qty+" 購入（"+price+" UC）";
+   }else if(action==="consume"){
+    if(!good.consumable||next.owned[id]<qty)throw Error("使用できる所持品がありません");
+    next.owned[id]-=qty;message=good.name+"を"+(id==="water"||id==="coffee"||id==="tea"?"飲みました":"食べました");
+   }else throw Error("取引方式不正");
+  }
+  market.stationCity=next;persist();return {ok:true,changed:true,message,price};
+ }catch(e){market.stationCity=previous;market.balance=balance;return no(e.message);}
+}

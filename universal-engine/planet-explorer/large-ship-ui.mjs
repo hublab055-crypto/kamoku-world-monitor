@@ -1,5 +1,5 @@
-import {stepLargeShip,largeNearby,largeRoom,largeStageLabel,largeLayout,flightSpeed,canLeaveLargeShip} from "./large-ship.mjs?v=20261225-large-ship";
-import {activeYardShip,shipRatings} from "./shipyard.mjs?v=20261225-large-ship";
+import {stepLargeShip,largeNearby,largeRoom,largeStageLabel,largeLayout,flightSpeed,canLeaveLargeShip} from "./large-ship.mjs?v=20261226-city";
+import {activeYardShip,shipRatings} from "./shipyard.mjs?v=20261226-city";
 export function installLargeShipUI({getYard,act,leave,save,notify}){
  const host=document.createElement("section");host.id="large-ship-hud";host.hidden=true;
  const style=document.createElement("style");style.textContent=`

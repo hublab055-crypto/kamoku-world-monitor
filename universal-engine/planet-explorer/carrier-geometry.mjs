@@ -1,5 +1,5 @@
-import {PORT_BERTHS,portServices,PORT_ACCESS_Z,officerFor} from "./carrier-port.mjs?v=20261225-shipyard";
-import {CARRIER_DECK_Y,CARRIER_GATE} from "./carrier-docking.mjs?v=20261225-station";
+import {PORT_BERTHS,portServices,PORT_ACCESS_Z,officerFor} from "./carrier-port.mjs?v=20261226-city";
+import {CARRIER_DECK_Y,CARRIER_GATE} from "./carrier-docking.mjs?v=20261226-city";
 /** Dedicated 360 m carrier hull (local -Z bow). A clear central deck
  * is bounded by independent outboard propulsion and service structures. */
 const mesh=()=>({positions:[],normals:[],colors:[],indices:[]});
@@ -60,7 +60,9 @@ export function carrierGeometry(station=false){
   for(let z=-125;z<=160;z+=15){box(g,side*17,12.05,z,.35,.1,3,amber);box(g,side*63,35,z,.6,.3,4,blue);}
   box(g,side*35,12,PORT_ACCESS_Z,30,31,.7,dark);
  }
- box(g,0,12,-173,65,31,2,hull);box(g,0,37,173,24,6,2,hull);
+ if(station){for(const side of [-1,1])box(g,side*35,12,-173,30,31,2,hull);box(g,0,19,-173,5,24,2,hull);}
+ else box(g,0,12,-173,65,31,2,hull);
+ box(g,0,37,173,24,6,2,hull);
  // Six independent docking rectangles and taxi-lane illumination.
  for(const b of PORT_BERTHS){
   for(const x of [-15,15])box(g,b.x+x,12.04,b.z,.35,.10,32,metal);

@@ -1,4 +1,4 @@
-import {YARD_TEMPLATES,YARD_MATERIALS,YARD_SLOTS,YARD_PHASES,YARD_MAX_LENGTH,activeYardShip,phaseRecipe,moduleRecipe,extensionRecipe,reinforcementRecipe,hasMaterials,shipRatings,shipLength,shipDesign,allInstalled,jobLabel,jobProgress} from "./shipyard.mjs?v=20261225-large-ship";
+import {YARD_TEMPLATES,YARD_MATERIALS,YARD_SLOTS,YARD_PHASES,YARD_MAX_LENGTH,activeYardShip,phaseRecipe,moduleRecipe,extensionRecipe,reinforcementRecipe,hasMaterials,shipRatings,shipLength,shipDesign,allInstalled,jobLabel,jobProgress} from "./shipyard.mjs?v=20261226-city";
 const fmt=n=>n.toLocaleString("ja-JP");
 export const yardJobText=y=>y?.job?jobLabel(y.job)+" "+Math.round(jobProgress(y.job)*100)+"% ｜残り "+Math.max(0,Math.ceil((y.job.end-Date.now())/1000))+" 秒":"乾ドック稼働待ち";
 const materials=r=>Object.entries(r||{}).map(([k,v])=>YARD_MATERIALS[k].name+" "+v).join(" / ");
