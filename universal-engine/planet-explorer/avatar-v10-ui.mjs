@@ -1,8 +1,9 @@
-import {AVATAR_V10_DEFAULTS,AVATAR_V10_FACE,AVATAR_V10_MODELS,AVATAR_V10_OUTFITS,normalizeAvatarV10} from "./avatar-v10.mjs?v=20261223-defense-watch";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261223-defense-watch";
-import {lookAt,multiply4,perspective} from "./render.mjs?v=20261224-deck-sight";
+import {avatarModelProfile,avatarModelScale,avatarModelAllowed,avatarOutfitAllowed,juvenileAvatar,JUVENILE_LOCKED_KEYS} from "./avatar-model-profiles.mjs";
+import {AVATAR_V10_DEFAULTS,AVATAR_V10_FACE,AVATAR_V10_MODELS,AVATAR_V10_OUTFITS,normalizeAvatarV10} from "./avatar-v10.mjs?v=20261227-avatar-types";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261227-avatar-types";
+import {lookAt,multiply4,perspective} from "./render.mjs?v=20261227-avatar-types";
 import {requiresAvatarWardrobeUnlock,avatarWardrobeUnlocked,unlockAvatarWardrobe} from "./avatar-v10-wardrobe.mjs?v=1";
-import {partControls,hairStyles,normalizeAppearance,rangeText,fromReviewStorage,reviewModelKey} from "./avatar-review-parameters.mjs?v=20261114-original";
+import {partControls,hairStyles,normalizeAppearance,rangeText,fromReviewStorage,reviewModelKey} from "./avatar-review-parameters.mjs?v=20261227-avatar-types";
 import {AVATAR_V10_BODY,AVATAR_V10_SWIM_STYLES,AVATAR_V10_SWIM_COLORS} from "./avatar-v10-body.mjs?v=20261114-body";
 import {AVATAR_DAILY_ACTIONS} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
 import {ANATOMY_PRESETS,ANATOMY_BODY_SOURCES,ANATOMY_LAYERS,ANATOMY_SLIDERS,visibleAnatomyRegions,normalizeAvatarAnatomy} from "./avatar-anatomy-schema.mjs?v=20261118-obstetric";
@@ -91,6 +92,8 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
  function option(value,label){return new Option(label,value);}
  for(const [id,name] of Object.entries(names))select.add(option(id,name));
  for(const [id,name] of Object.entries(AVATAR_V10_MODELS))model.add(option(id,name));
+ const modelHint=document.createElement("small");modelHint.style.cssText="display:block;color:#9ab6c4";
+ model.closest("label").after(modelHint);
  for(const [id,name] of Object.entries(AVATAR_V10_OUTFITS))outfit.add(option(id,name));
  // The shipped Lyra GLB is available unchanged, alongside editable Review mode.
  const officerModeLabel=document.createElement("label");
@@ -149,6 +152,7 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
  swimStyle.addEventListener("change",updateSwim);
  swimColor.addEventListener("change",updateSwim);
  function setOutfit(value){
+  if(!avatarOutfitAllowed(fit.model,value)){outfit.value=fit.outfit;return;}
   fit={...fit,outfit:value,appearance:{...fit.appearance,outfit:value}};outfit.value=value;swimFields.hidden=value!=="swim";
   drafts.set(select.value,fit);invalidate();
  }
@@ -312,7 +316,7 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
    const raw=await file.text(),data=JSON.parse(raw);
    const parsed=fromReviewStorage(data,fit.model);
    if(!parsed)throw Error("選択中モデルのキー "+reviewModelKey(fit.model)+" が見つかりません");
-   const selected=requiresAvatarWardrobeUnlock(parsed.outfit)&&!unlocked()?"work":parsed.outfit;
+   const selected=!avatarOutfitAllowed(fit.model,parsed.outfit)?"casual":requiresAvatarWardrobeUnlock(parsed.outfit)&&!unlocked()?"work":parsed.outfit;
    const next={...fit,appearance:{...parsed,outfit:selected},outfit:selected,preserveOriginal:false};
    controls(next);drafts.set(select.value,fit);invalidate();
    status.value=selected!==parsed.outfit?
@@ -358,8 +362,12 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
    const near=faceView&&fit.outfit!=="space";
    // Explicit foot and torso cameras keep the heel / toe and navel inspectable.
    const baseDistance=near?.92:focusPart==="feet"?1.13:focusPart==="torso"?1.60:3.85;
-   const distance=baseDistance/previewZoom;
-   const y=near?1.57:focusPart==="feet"?.20:focusPart==="torso"?1.10:.98;
+   const scale=avatarModelScale(fit.model);
+   const distance=baseDistance*scale/previewZoom;
+   const rawY=near?1.57:focusPart==="feet"?.20:focusPart==="torso"?1.10:.98;
+   const ap=fit.appearance,clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+   const y=(rawY+((ap.legLength-100)/100)*clamp(rawY-.13,0,.67)+
+    ((ap.torsoLength-100)/100)*clamp(rawY-.80,0,.68)+((ap.headLength-100)/100)*clamp(rawY-1.48,0,.26))*scale;
    const eye=[distance*Math.sin(rotation),y+.03,distance*Math.cos(rotation)];
    const vp=multiply4(perspective(.66,w/h,.035,20),lookAt(eye,[0,y,0]));
    asset.draw(vp,identity,[-.38,.9,.72],"editor",step,{time:previewTime,fit,motion:previewAction,
@@ -382,6 +390,7 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
   }catch(error){status.value=error.message;}
  }
  function controls(next){
+  next=normalizeAvatarV10(select.value,next);
   fit=requiresAvatarWardrobeUnlock(next.outfit)&&!unlocked()?
    {...next,outfit:"work",appearance:{...normalizeAppearance(next.appearance),outfit:"work"}}:
    {...next,appearance:normalizeAppearance(next.appearance)};
@@ -389,7 +398,13 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
   const original=select.value==="navigator"&&fit.preserveOriginal;
   officerModeLabel.hidden=select.value!=="navigator";officerModeHint.hidden=select.value!=="navigator";
   officerMode.value=original?"original":"modified";
+  for(const o of model.options)o.disabled=!avatarModelAllowed(select.value,o.value);
   model.value=fit.model;model.disabled=original;outfit.value=fit.outfit;
+  const junior=juvenileAvatar(fit.model),profile=avatarModelProfile(fit.model);
+  modelHint.textContent=profile?"既存V10骨格を使用した外観プリセット"+(junior?"・衣服のみ":""):"";
+  modelHint.hidden=!profile;
+  for(const o of outfit.options)o.disabled=!avatarOutfitAllowed(fit.model,o.value);
+  anatomySection.hidden=junior;anatomyNote.hidden=junior;
   swimFields.hidden=fit.outfit!=="swim";
   swimStyle.value=fit.swim.style;swimColor.value=fit.swim.color;
   const disabled=fit.model==="classic"||original;
@@ -412,7 +427,7 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
   renderAnatomyList();
   for(const [key,{input,value}] of reviewInputs){
    input.value=fit.appearance[key];
-   input.disabled=disabled||(key.startsWith("hair")&&fit.appearance.hairStyle==="bald");
+   input.disabled=disabled||(junior&&JUVENILE_LOCKED_KEYS.includes(key))||(key.startsWith("hair")&&fit.appearance.hairStyle==="bald");
    value.value=rangeText(key,fit.appearance[key]);
    input.setAttribute("aria-valuetext",value.value);
   }
@@ -427,11 +442,15 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
  }
  select.addEventListener("change",()=>choosePerson(select.value));
  model.addEventListener("change",()=>{
-  controls({...fit,model:model.value,preserveOriginal:false});
+  const nextModel=model.value;
+  if(avatarModelProfile(nextModel)||avatarModelProfile(fit.model)){
+   controls({model:nextModel,outfit:fit.outfit,preserveOriginal:false});
+  }else controls({...fit,model:nextModel,preserveOriginal:false});
   drafts.set(select.value,fit);loadPreview();
  });
  outfit.addEventListener("change",()=>{
   const selected=outfit.value;
+  if(!avatarOutfitAllowed(fit.model,selected)){outfit.value=fit.outfit;return;}
   if(requiresAvatarWardrobeUnlock(selected)&&!unlocked()){
    pendingOutfit=selected;outfit.value=fit.outfit;gate.hidden=false;
    status.value="水着・素体の初回表示には確認コードが必要です。";gateCode.focus();
@@ -520,3 +539,4 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
   choosePerson(Object.hasOwn(AVATAR_V10_DEFAULTS,id)?id:"player");
  }};
 }
+

@@ -2,6 +2,7 @@
  * avatar-parameters.js (2026-11-14 archive). Keep keys, ranges and neutral
  * values interoperable with the original Avatar Review editor.
  */
+import {avatarModelProfile} from "./avatar-model-profiles.mjs";
 const ratio=(key,label,min=80,max=120)=>({key,label,min,max});
 const adjust=(key,label)=>ratio(key,label,0,100);
 const size=(key,label="大きさ")=>ratio(key,label,76,126);
@@ -66,7 +67,7 @@ export function rangeText(key,value){
 export const REVIEW_STORAGE_KEY="universal-engine-avatar-appearance-v1";
 export function reviewModelKey(model){return "anime-"+model;}
 export function fromReviewStorage(raw,model){
- if(!Object.hasOwn({lyra:1,mina:1,sera:1,ren:1,noah:1,elio:1},model))return null;
+ if(!Object.hasOwn({lyra:1,mina:1,sera:1,ren:1,noah:1,elio:1},model)&&!avatarModelProfile(model))return null;
  try{const saved=typeof raw==="string"?JSON.parse(raw):raw;
   const record=saved?.[reviewModelKey(model)]??saved?.[model];
   return record&&typeof record==="object"&&!Array.isArray(record)?normalizeAppearance(record):null;
@@ -80,3 +81,4 @@ export function exportReviewStorage(roster){
  }
  return result;
 }
+

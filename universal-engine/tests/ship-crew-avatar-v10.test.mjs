@@ -5,12 +5,13 @@ import {gunzipSync} from "node:zlib";
 import {ShipInterior,SHIP_CREW} from "../planet-explorer/ship-interior.mjs";
 import {CREW_GESTURES} from "../planet-explorer/ship-crew-greetings.mjs";
 import {AVATAR_V10_MODELS,normalizeAvatarRoster} from "../planet-explorer/avatar-v10.mjs";
+import {avatarBaseModel} from "../planet-explorer/avatar-model-profiles.mjs";
 import {deformAvatarV10Face} from "../planet-explorer/avatar-v10-face.mjs";
 import {parseFrontierRig,poseFrontierRig} from "../planet-explorer/frontier-animated.mjs";
 
 const deck=()=>new ShipInterior({x:-1.32,z:-9.85,yaw:-Math.PI/4});
 const load=model=>parseFrontierRig(gunzipSync(readFileSync(new URL(
- "../original-assets/avatar-v10/"+model+".glb.gz",import.meta.url))));
+ "../original-assets/avatar-v10/"+avatarBaseModel(model)+".glb.gz",import.meta.url))));
 function passTime(interior,seconds){
  for(let t=0;t<seconds;t+=.05)interior.greetings.advance(interior,.05);
 }
@@ -77,6 +78,8 @@ test("assets preserve the full roster, facial topology, authored outfits and idl
  assert.equal(roster.player.face.eyeSize,100);
  assert.equal(roster.navigator.model,"lyra");
  assert.ok(SHIP_CREW.every(crew=>Object.hasOwn(AVATAR_V10_MODELS,roster[crew.id].model)));
+ assert.equal(Object.keys(AVATAR_V10_MODELS).length,17);
+ assert.equal(new Set(Object.keys(AVATAR_V10_MODELS).map(avatarBaseModel)).size,6);
  for(const model of Object.keys(AVATAR_V10_MODELS)){
   const rig=load(model);
   assert.equal(rig.isV10,true);

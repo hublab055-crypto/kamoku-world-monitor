@@ -1,5 +1,6 @@
-import {fetchAvatarV10} from "./avatar-v10.mjs?v=20261223-defense-watch";
-import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20261223-defense-watch";
+import {fetchAvatarV10} from "./avatar-v10.mjs?v=20261227-avatar-types";
+import {avatarBaseModel} from "./avatar-model-profiles.mjs";
+import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20261227-avatar-types";
 
 export class AvatarV10Assets {
  constructor(gl) {
@@ -10,6 +11,7 @@ export class AvatarV10Assets {
  }
 
  load(model) {
+  model=avatarBaseModel(model);
   if(model==="classic"||this.disposed)return Promise.resolve(null);
   if(this.models.has(model))return this.models.get(model).pending;
   const record={asset:null,pending:null};
@@ -28,10 +30,11 @@ export class AvatarV10Assets {
  }
 
  get(model) {
-  return this.models.get(model)?.asset||null;
+  return this.models.get(avatarBaseModel(model))?.asset||null;
  }
 
  prefetch(model) {
+  model=avatarBaseModel(model);
   if(!this.models.has(model)&&Date.now()>=(this.retryAfter.get(model)||0))
    this.load(model).catch(error=>console.warn("Avatar V10:",error));
  }
@@ -42,4 +45,5 @@ export class AvatarV10Assets {
   this.models.clear();this.retryAfter.clear();
  }
 }
+
 

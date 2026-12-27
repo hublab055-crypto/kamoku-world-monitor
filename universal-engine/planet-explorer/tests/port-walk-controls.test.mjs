@@ -5,6 +5,8 @@ import {PORT_AVATAR_PROFILES,portAvatarProfile,portAvatarPose} from "../port-ava
 import {CITY_NPCS,CITY_ENTRY_Z,cityResidents,beginCityChat} from "../station-city.mjs";
 import {PORT_BERTHS,PORT_ACCESS_Z} from "../carrier-port.mjs";
 import {STATION_ID} from "../space-station.mjs";
+import {AVATAR_V10_MODELS} from "../avatar-v10.mjs";
+import {avatarBaseModel,juvenileAvatar} from "../avatar-model-profiles.mjs";
 const dock=(station=false)=>({portId:station?STATION_ID:"fleet-carrier",berthId:"D-01",occupied:[],visitor:{x:0,z:0,yaw:0,pitch:0,elapsed:0}});
 const walk=(w,d,axes={},count=10)=>{for(let i=0;i<count;i++)w.update(d,.1,axes);};
 test("shared keyboard/touch/XR analog axes produce the same local movement at both docking types",()=>{
@@ -46,10 +48,14 @@ test("automatic walking respects pass gates, carrier boundary, city walls and st
  assert.ok(d.visitor.x>-17);assert.equal(w.target,null);
 });
 test("all thirty-six residents and six berth officers have deterministic valid V10 profiles",()=>{
- const models=new Set(["lyra","mina","sera","ren","noah","elio"]);
+ const models=new Set(Object.keys(AVATAR_V10_MODELS));
+ const assets=new Set(["lyra","mina","sera","ren","noah","elio"]);
+ assert.equal(models.size,17);
  assert.equal(Object.keys(PORT_AVATAR_PROFILES).length,CITY_NPCS.length);
  for(const id of [...CITY_NPCS.map(n=>n.id),...PORT_BERTHS.map(b=>"officer-"+b.id)]){
-  const p=portAvatarProfile(id);assert.ok(models.has(p.model));assert.ok(["work","casual"].includes(p.outfit));
+  const p=portAvatarProfile(id);assert.ok(models.has(p.model));assert.ok(assets.has(avatarBaseModel(p.model)));
+  if(id.startsWith("officer-"))assert.equal(juvenileAvatar(p.model),false);
+  assert.ok(["work","casual"].includes(p.outfit));
   assert.ok(Number.isFinite(p.body.height));assert.deepEqual(portAvatarProfile(id),p);
  }
  assert.equal(new Set(CITY_NPCS.map(n=>JSON.stringify(portAvatarProfile(n.id)))).size,36);

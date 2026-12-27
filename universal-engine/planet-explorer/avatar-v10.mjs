@@ -1,8 +1,10 @@
 import {normalizeAvatarV10Body,normalizeAvatarV10Swim} from "./avatar-v10-body.mjs?v=20261114-body";
 import {migrateLegacyFit} from "./avatar-review-adapter.mjs?v=20261114-original";
 import {normalizeAvatarAnatomy} from "./avatar-anatomy-schema.mjs?v=20261118-obstetric";
+import {AVATAR_MODEL_PROFILES,avatarBaseModel,avatarModelProfile,avatarModelAllowed,avatarSafeOutfit,avatarSafeAppearance,juvenileAvatar} from "./avatar-model-profiles.mjs";
 export const AVATAR_V10_MODELS = Object.freeze({
- lyra:"ライラ", mina:"ミナ", sera:"セラ", ren:"レン", noah:"ノア", elio:"エリオ"
+ lyra:"ライラ", mina:"ミナ", sera:"セラ", ren:"レン", noah:"ノア", elio:"エリオ",
+ ...Object.fromEntries(Object.entries(AVATAR_MODEL_PROFILES).map(([id,p])=>[id,p.label]))
 });
 export const AVATAR_V10_OUTFITS = Object.freeze({work:"作業服",casual:"普段着",space:"宇宙服",swim:"水着（全身・専用マテリアル）",base:"素体（全身ベースメッシュ）"});
 export const AVATAR_V10_DEFAULTS = Object.freeze({player:"ren",navigator:"lyra",engineer:"elio",companion:"mina",security:"noah","security-2":"ren","security-3":"sera","security-4":"lyra"});
@@ -20,21 +22,23 @@ const bodyIds = Object.keys(AVATAR_V10_DEFAULTS);
 const cache = new Map();
 
 export function normalizeAvatarV10(id, saved) {
- const model = Object.hasOwn(AVATAR_V10_MODELS,saved?.model) || (id==="player" && saved?.model==="classic")
-  ? saved.model : AVATAR_V10_DEFAULTS[id];
+ const model = (Object.hasOwn(AVATAR_V10_MODELS,saved?.model) && avatarModelAllowed(id,saved.model)) || (id==="player" && saved?.model==="classic")
+  ? saved.model : (AVATAR_V10_DEFAULTS[id]||"ren");
+ const profile=avatarModelProfile(model);
  // Retain the untouched, previously shipped Lyra GLB as the first officer's default.
  // Existing edited values stay in the save and can be re-enabled in the editor.
  const preserveOriginal=id==="navigator"&&model==="lyra"&&(saved?.preserveOriginal??true)===true;
- const outfit = Object.hasOwn(AVATAR_V10_OUTFITS,saved?.outfit)?saved.outfit:
-  Object.hasOwn(AVATAR_V10_OUTFITS,saved?.appearance?.outfit)?saved.appearance.outfit:"work";
+ const requestedOutfit = Object.hasOwn(AVATAR_V10_OUTFITS,saved?.outfit)?saved.outfit:
+  Object.hasOwn(AVATAR_V10_OUTFITS,saved?.appearance?.outfit)?saved.appearance.outfit:profile&&juvenileAvatar(model)?"casual":"work";
+ const outfit=avatarSafeOutfit(model,requestedOutfit);
  const face = Object.fromEntries(FACE_KEYS.map(key=>{
   const value = saved?.face?.[key];
   return [key,Number.isFinite(value)?Math.round(Math.min(100,Math.max(-100,value))):0];
  }));
  const body=normalizeAvatarV10Body(saved?.body);
  const swim=normalizeAvatarV10Swim(saved?.swim);
- const anatomy=normalizeAvatarAnatomy(saved?.anatomy);
- const appearance=migrateLegacyFit(saved);
+ const anatomy=normalizeAvatarAnatomy(juvenileAvatar(model)?undefined:saved?.anatomy);
+ const appearance=avatarSafeAppearance(model,migrateLegacyFit(profile&&!saved?.appearance?{...saved,appearance:profile.appearance}:saved));
  // Original review schema (flat percentage keys) remains canonical for the
  // in-game editor, while old face/body fields remain loadable.
  appearance.outfit=outfit;
@@ -47,6 +51,7 @@ export function normalizeAvatarRoster(saved) {
 
 export function fetchAvatarV10(model) {
  if(!Object.hasOwn(AVATAR_V10_MODELS,model))return Promise.reject(new RangeError("未登録のV10アバターです"));
+ model=avatarBaseModel(model);
  if(!cache.has(model)){
   const url = new URL("../original-assets/avatar-v10/"+model+".glb.gz?v=1",import.meta.url);
   const pending = fetch(url).then(async response=>{
@@ -59,4 +64,5 @@ export function fetchAvatarV10(model) {
  }
  return cache.get(model);
 }
+
 

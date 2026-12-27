@@ -1,3 +1,4 @@
+import {avatarBaseModel} from "./avatar-model-profiles.mjs";
 /** Universal Engine native shipboard adapter for Avatar Social Voice v0.4.
  * Works with the engine's procedural/WebGL avatar renderer (no Three.js globals).
  * Browser speech synthesis is 2D; preserve the existing ship-local motions and crew social save model.
@@ -120,7 +121,7 @@ export class ShipSocialVoice {
   const event=action==='gift'?'gift':'acknowledge';
   return this.speakSocial(id,event,{interior});
  }
- voiceStyle(id){return modelVoiceStyle(this.getAvatarModel?.(id),{navigator:'feminine',engineer:'masculine',companion:'feminine'}[id]||'neutral');}
+ voiceStyle(id){return modelVoiceStyle(avatarBaseModel(this.getAvatarModel?.(id)),{navigator:'feminine',engineer:'masculine',companion:'feminine'}[id]||'neutral');}
  voiceStatus(id){return voiceSelectionStatus(this.voice.voices||[],{voiceName:this.voiceNames[id],style:this.voiceStyle(id)});}
  setVoiceName(id,name){
   if(!Object.hasOwn(CREW,id))return false;
