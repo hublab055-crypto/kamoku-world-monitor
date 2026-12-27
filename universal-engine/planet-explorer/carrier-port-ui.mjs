@@ -1,5 +1,6 @@
-import {PortWalkControls,lookPort,portFloorPoint} from "./port-walk-controls.mjs?v=20261227-sphere";
-import {rotatingHabitat,HABITAT_RPM,habitatGravity} from "./rotating-habitat.mjs?v=20261227-sphere";
+import {PortWalkControls,lookPort,portFloorPoint} from "./port-walk-controls.mjs?v=20261228-terraces";
+import {cityElevation,terraceSurface} from "./station-terraces.mjs?v=20261228-terraces";
+import {rotatingHabitat,habitatGravity} from "./rotating-habitat.mjs?v=20261228-terraces";
 import {showCityPanel} from "./station-city-ui.mjs?v=20261227-city-expansion";
 import {isCity,cityDistrict,CITY_NPCS,endCityChat} from "./station-city.mjs?v=20261227-city-expansion";
 import {installLargeShipUI} from "./large-ship-ui.mjs?v=20261227-sphere";
@@ -146,7 +147,7 @@ export function installCarrierPortUI({getRenderer,getVoyage,getCombat,getGuild,g
   if(stamp!==last){last=stamp;
    top.textContent=city?dockPortName(dockPortId(d))+" ｜ "+cityDistrict(p)+" ｜ "+CITY_NPCS.length+"人の住民":(isStationPort(dockPortId(d))?dockPortName(dockPortId(d)):"空母艦内")+"｜"+d.berthId+"｜"+(d.occupied.length+1)+"/"+PORT_BERTHS.length+" 隻収容｜"+(validPass(p)?(isStationPort(dockPortId(d))?"入港証 ":"入艦証 ")+Math.ceil((p.pass.expires-p.elapsed)/60)+"分":isStationPort(dockPortId(d))?"入港証なし":"入艦証なし")+"｜"+getGuild().displayName(getName());
    line(top,(city?nearby.filter(n=>n.id==="city-exit").concat(nearby.filter(n=>n.id!=="city-exit").slice(0,3)):nearby.filter(n=>!n.id.startsWith("port-staff-")).concat(nearby.filter(n=>n.id.startsWith("port-staff-")).slice(0,2))).map(n=>{const a=Math.atan2(n.x-p.x,-(n.z-p.z))-p.yaw;const dirs=["↑","↗","→","↘","↓","↙","←","↖"];return dirs[((Math.round(a/(Math.PI/4))%8)+8)%8]+" "+n.name+" "+Math.ceil(n.distance)+"m";}).join("　"));
-   if(city&&rotatingHabitat(dockPortId(d)))line(top,"回転居住区｜"+habitatGravity(p.x).toFixed(2)+" G｜"+HABITAT_RPM.toFixed(2)+" rpm｜直径2 km");
+   if(city&&rotatingHabitat(dockPortId(d))){const h=cityElevation(p.x,p.z);line(top,"回転居住区｜"+habitatGravity(p.x,h).toFixed(2)+" G｜標高 +"+h.toFixed(1)+"m｜"+terraceSurface(p.x,p.z));}
    if(walker.target)line(top,"指定地点へ移動中");
    if(p.z>=-132)line(top,isStationPort(dockPortId(d))?"入港証取得後、中央通路を艦首側へ":"取引区画への入口：中央通路・艦首側");
    else if(!city&&isStationPort(dockPortId(d)))line(top,rotatingHabitat(dockPortId(d))?"都市入口：固定軸→回転居住区の同期連絡口":"都市入口：艦首側の開口部");
