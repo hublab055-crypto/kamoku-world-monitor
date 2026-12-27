@@ -1,6 +1,7 @@
 import {personalCabinGeometry} from "./ship-personal-cabin-geometry.mjs?v=20261227-personal-cabin";
 import {stationExteriorGeometry} from "./station-exterior-geometry.mjs?v=20261227-city-expansion";
-import {portAvatarProfile,portAvatarPose} from "./port-avatar-profiles.mjs?v=20261227-city-expansion";
+import {avatarModelScale} from "./avatar-model-profiles.mjs";
+import {portAvatarProfile,portAvatarPose} from "./port-avatar-profiles.mjs?v=20261227-avatar-types";
 import {stationCityGeometry} from "./station-city-geometry.mjs?v=20261227-sphere";
 import {rotatingHabitat,mapHabitatPoint,habitatFrame,spinHabitatMatrix,inverseHabitatFrame,curveHabitatGeometry} from "./rotating-habitat.mjs?v=20261227-sphere";
 import {rotatingShellGeometry,fixedHabitatShaftGeometry,rotatingHabitatLandscape,habitatDistrictScenery,rotatingTransferGeometry} from "./rotating-habitat-geometry.mjs?v=20261227-sphere";
@@ -41,8 +42,8 @@ import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
 import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261227-personal-cabin";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261223-defense-watch";
-import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=20261223-defense-watch";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261227-avatar-types";
+import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=20261227-avatar-types";
 import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261227-personal-cabin";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs";
 import {geoNormal,geoOffset,geoLocal,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
@@ -82,7 +83,7 @@ import {ExpressionController,makeFaceParts,expressionPoseValues} from "./express
 import {rotZ} from "./rig.mjs?v=0.8p-fishing-motion";
 import {CameraController} from "./camera-controller.mjs";
 import {fogForGround,normalizeFogMode,sceneryRadiusForQuality,AdaptiveTerrainLOD} from "./atmosphere-lod.mjs";
-import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20261223-defense-watch";
+import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20261227-avatar-types";
 import {CATALOG} from "./lifestyle.mjs";
 import {enemyMotion,HUMANOID_MONSTERS} from "./enemy-motion.mjs";
 import {furnitureGeometry,campGeometry,flameGeometry,dishGeometry} from "./lifestyle-geometry.mjs";
@@ -1597,7 +1598,7 @@ export class ExplorerRenderer{
    const pose=rig.instances.get(id)?.previous;
    if(!pose||!rig.rig?.nodes?.length)return;
    const info=rig.rig,gear=this.handEquipment?.[id]||{};
-   const x=info.scale,c=info.center;
+   const x=info.scale*(rig.instances.get(id)?.avatarScale||1),c=info.center;
    const normalize=[
     x,0,0,0,0,x,0,0,0,0,x,0,
     -c[0]*x,-c[1]*x,-c[2]*x,1
@@ -2656,16 +2657,17 @@ export class ExplorerRenderer{
    const pose=portAvatarPose(p,n,this.portAvatarYaws.get(id),dt);
    this.portAvatarYaws.set(id,pose.yaw);
    const position=translate(n.x,PORT_FLOOR,n.z),transform=multiply4(position,rotateY(pose.yaw));
+   const scale=avatarModelScale(this.portAvatarFits.get(id)?.model),fallbackPosition=multiply4(position,scale3(scale,scale,scale));
    if(detail&&distance<35&&this.drawAvatarV10(id,vp,transform,light,dt,{fitOverride:this.portAvatarFits.get(id),motion:pose.moving?"walk":"idle",moving:pose.moving,talking:pose.talking,lookAt:pose.lookAt}))return;
    // Loading / WebGL fallback is articulated too, retaining the resident's silhouette.
    if(detail&&distance<45){
     if(!this.npcAnimators.has(id))this.npcAnimators.set(id,{animator:new SmoothAnimator(),expression:new ExpressionController()});
     const ctx=this.npcAnimators.get(id);
-    this.drawArticulated(vp,position,{yaw:pose.yaw,moving:pose.moving,totalDistanceM:p.elapsed*1.5+(n.offset||0),walkSpeed:1.5},light,dt,ctx.animator,ctx.expression,{action:"idle",progress:0},[1,1,1],id);
+    this.drawArticulated(vp,fallbackPosition,{yaw:pose.yaw,moving:pose.moving,totalDistanceM:p.elapsed*1.5+(n.offset||0),walkSpeed:1.5},light,dt,ctx.animator,ctx.expression,{action:"idle",progress:0},[1,1,1],id);
     return;
    }
    // Low-cost distant silhouettes; detailed models are restricted to nearby actors.
-   const base=multiply4(vp,transform),pieces=this.ownerPrimitiveMeshes;
+   const base=multiply4(vp,multiply4(transform,scale3(scale,scale,scale))),pieces=this.ownerPrimitiveMeshes;
    const draw=(shape,x,y,z,w,h,d,color,tilt=0)=>this.drawMesh(pieces[shape],multiply4(base,multiply4(translate(x,y,z),multiply4(rotX(tilt),scale3(w,h,d)))),light,1,.95,color);
    const swing=pose.moving?Math.sin(p.elapsed*7.3+(n.offset||0))*.36:0,color=n.color||[.12,.29,.45],skin=n.skin||[.85,.72,.58];
    draw("cube",0,1.18,0,.47,.68,.29,color);
