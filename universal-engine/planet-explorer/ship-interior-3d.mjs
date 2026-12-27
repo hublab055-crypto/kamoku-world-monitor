@@ -1,8 +1,9 @@
+import {personalCabinSoup} from "./ship-personal-cabin-geometry.mjs?v=20261227-personal-cabin";
 import {ARMORY_SHELVES,ARMORY_SLOTS} from "./ship-armory-layout.mjs?v=20261224-access";
 import {UPPER_BULKHEADS,upperDoorHalfWidth,ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261224-access";
 import {UPPER_Y,DECK_RAMP,CAROUSEL_CONSOLE,MACHINING_BAY,SERVICE_BAY,PARKING,deckHeight,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
 import {SHIP_WIDTH,SHIP_HALF_WIDTH,LIVING_FURNITURE} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
-import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261224-access";
+import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261227-personal-cabin";
 import {XR_HOTAS} from "./ship-hotas-vr.mjs?v=20261223-defense-watch";
 import {shipCelestialPosition} from "./ship-view-controls.mjs?v=20261223-defense-watch";
 import {starDirections,inertialToShip,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261225-station";
@@ -68,6 +69,7 @@ function bridgeDetail(a){
    for(const dx of [-.15,0,.15])box(a,s*x+dx,.98,-12.795,.055,.045,.033,dx===0?warm:pale);
   }
   for(const z of [-11.8,-9.0,-6.1,-3.8,-1.2,1.4,3.7]){
+   if(s===-1&&z>-4.48)continue; // private cabin has its own wall fittings
    box(a,s*6.94,.56,z,.12,.74,1.08,gunmetal);
    box(a,s*6.86,.58,z,.045,.055,.84,alloy);
    box(a,s*6.86,.94,z,.045,.035,.84,cyan);
@@ -134,7 +136,7 @@ export function createShipCrewStandIn(crew,seated=false){
  }
  return new Float32Array(a);
 }
-export function createShipGeometry(open=false,standIns=true,rampEndY=-2){
+export function createShipGeometry(open=false,standIns=true,rampEndY=-2,includeCabin=true){
  const a=[];
  // Main pressure hull uses the shared width and deck dimensions.
  box(a,0,-.17,(DECK_RAMP.start-13.1)/2,SHIP_WIDTH,.36,DECK_RAMP.start+13.1,"floor");
@@ -219,13 +221,6 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2){
   box(a,x,1.9,1.85,.95,1.75,.50,"dark");
   box(a,x,1.9,1.56,.80,1.05,.08,"screen");
  }
- // Expanded port-side living area; dimensions shared with walk collision.
- for(const f of LIVING_FURNITURE){
-  if(f.kind==="bed"){box(a,f.x,.23,f.z,f.width,.46,f.depth,"frame");box(a,f.x,.52,f.z,f.width-.08,.13,f.depth-.08,"seat");box(a,f.x,.62,f.z-.76,f.width-.28,.15,.42,"light");}
-  if(f.kind==="sofa"){box(a,f.x,.35,f.z,f.width,.56,f.depth,"seat");box(a,f.x-f.width/2+.12,.73,f.z,.23,.72,f.depth,"seat");}
-  if(f.kind==="table"){box(a,f.x,.64,f.z,f.width,.10,f.depth,"frame");for(const x of [-.22,.22])for(const z of [-.4,.4])box(a,f.x+x,.29,f.z+z,.08,.58,.08,"dark");}
-  if(f.kind==="storage"){box(a,f.x,.9,f.z,f.width,1.8,f.depth,"frame");for(const y of [.5,1,1.5])box(a,f.x,y,f.z+.23,f.width-.12,.035,.035,"line");}
- }
  // Fire-control console at the starboard cockpit seats.
  box(a,5.45,.62,-10.45,1.3,1.24,1.55,"dark");
  box(a,5.45,1.32,-10.45,1.18,.14,1.45,"frame");
@@ -308,6 +303,7 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2){
  }
  // Raise the existing cockpit and living deck; leave the workshop at Y=0.
  for(let i=1;i<a.length;i+=9)a[i]+=UPPER_Y;
+ if(includeCabin)for(const n of personalCabinSoup(undefined,UPPER_Y))a.push(n);
  box(a,0,-.17,(SHIP_STERN-13.1)/2,SHIP_WIDTH,.36,SHIP_STERN+13.1,"floor");
  for(const side of [-1,1]){
   box(a,side*(SHIP_HALF_WIDTH+.08),1.5,(SHIP_STERN-13.1)/2,.23,3.2,SHIP_STERN+13.1,"wall");
