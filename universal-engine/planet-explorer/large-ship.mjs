@@ -1,3 +1,4 @@
+import {HABITAT_CENTER,HABITAT_RADIUS} from "./rotating-habitat.mjs?v=20261227-sphere";
 // Local orbital flight and walkable interior for independently serialized
 // constructed ships. Position is in the ASTRA-01 port frame (local -Z bow).
 export const LARGE_DOCK=Object.freeze([410,0,0]);
@@ -10,7 +11,7 @@ const wrap=n=>Math.atan2(Math.sin(n),Math.cos(n));
 const ok=message=>({ok:true,message}),no=message=>({ok:false,message});
 export const flightSpeed=s=>norm(s.velocity);
 export const speedLimit=spec=>Math.max(28,Math.min(150,(spec.propulsion||130)*.73*(180/spec.length)**.4));
-const clearance=spec=>Math.max(260,spec.length/2+95);
+const clearance=spec=>Math.max(260,HABITAT_RADIUS+20+spec.length/2+95+Math.abs(HABITAT_CENTER[1]));
 export function largeLayout(spec){
  const end=Math.max(27,spec.length*.38),half=Math.max(8,spec.width*.27);
  return {end,half,deckY:[3,13],ceiling:7,partitions:[-end*.48,end*.48],doorHalf:3.2,
@@ -68,8 +69,8 @@ function walk(s,spec,dt,input){
  if(can(p.x+dx,p.z))p.x+=dx;if(can(p.x,p.z+dz))p.z+=dz;
  return distance(old,p);
 }
-const AABBS=[[-239,239,-28,59,-182,182],[-65,65,5,42,-650,-172],[-185,185,41,420,-640,-215],[325,512,-24,53,-192,192],[130,330,-21,2,-150,-132]];
-export function protectedPosition(pos,spec){const r=spec.length/2+12;return AABBS.some(([x0,x1,y0,y1,z0,z1])=>pos[0]>x0-r&&pos[0]<x1+r&&pos[1]>y0-r&&pos[1]<y1+r&&pos[2]>z0-r&&pos[2]<z1+r);}
+const AABBS=[[-239,239,-28,59,-182,182],[-42,42,-30,55,HABITAT_CENTER[2]-HABITAT_RADIUS-50,-172],[325,512,-24,53,-192,192],[130,330,-21,2,-150,-132]];
+export function protectedPosition(pos,spec){const r=spec.length/2+12;return norm(sub(pos,HABITAT_CENTER))<HABITAT_RADIUS+20+r||AABBS.some(([x0,x1,y0,y1,z0,z1])=>pos[0]>x0-r&&pos[0]<x1+r&&pos[1]>y0-r&&pos[1]<y1+r&&pos[2]>z0-r&&pos[2]<z1+r);}
 function move(s,target,dt,maxSpeed){
  const delta=sub(target,s.position),d=norm(delta);
  if(d<.22){s.position=target.slice();s.velocity=[0,0,0];return true;}
