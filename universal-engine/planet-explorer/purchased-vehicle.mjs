@@ -1,11 +1,12 @@
+import {MECH_SPEC,mechVisual} from "./crew-mech.mjs?v=20261227-mech";
 import {armLinkPoints,bucketDetailPoint,cargoMass,BUCKET_LIMIT_KG,BED_LIMIT_KG} from "./excavator-work.mjs";
 import {driveSpec,vehiclePerformanceLimits} from "./buggy-spec.mjs?v=20261220-free-bike";
 import {vehiclePoint} from "./buggy-drive.mjs?v=20261223-defense-watch";
-export const PURCHASED_TYPES=Object.freeze(["buggy","excavator","motorcycle"]);
+export const PURCHASED_TYPES=Object.freeze(["buggy","excavator","motorcycle","mech"]);
 export const EXCAVATOR_SPEC=Object.freeze({name:"車輪式シャベルカー＋ダンプ",displacement:1200,torque:180,ratio:16,mass:1500,wheelRadius:.35,wheelbase:1.45,halfWidth:.84,halfLength:2.65,maxSpeed:5,idleRPM:800,maxRPM:3000,maxSteer:.48,suspensionTravel:.15});
 const bikeBase={name:"探査バイク",displacement:350,torque:24,ratio:8,mass:155,wheelRadius:.32,wheelbase:1.44,halfWidth:.44,halfLength:1.10,idleRPM:900,maxRPM:8000,maxSteer:.62,suspensionTravel:.18,eyeHeight:1.55,twoWheeler:true};
 export const MOTORCYCLE_SPEC=Object.freeze({...bikeBase,...vehiclePerformanceLimits(bikeBase)});
-export const purchasedSpec=kind=>kind==="excavator"?{...EXCAVATOR_SPEC}:kind==="motorcycle"?{...MOTORCYCLE_SPEC}:driveSpec();
+export const purchasedSpec=kind=>kind==="mech"?{...MECH_SPEC}:kind==="excavator"?{...EXCAVATOR_SPEC}:kind==="motorcycle"?{...MOTORCYCLE_SPEC}:driveSpec();
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 export const DEFAULT_ARM=Object.freeze({slew:0,boom:22,stick:-45,bucket:-20,dump:0});
 export function restoreArm(raw){
@@ -13,6 +14,7 @@ export function restoreArm(raw){
 }
 // Geometry in vehicle-local metres, front points to -Z. All links share pivots.
 export function purchasedVehicleVisual(v,p){
+ if(v.kind==="mech")return mechVisual(v,p);
  const id=v.id,parts=[],steel=[.23,.30,.33],dark=[.10,.13,.15],yellow=[.95,.65,.12],glass=[.18,.42,.51],silver=[.64,.70,.72];
  let n=0,assembly=null;
  const emit=(x,y,z,details,yaw=0,steer=0,wheelAngle=0)=>{

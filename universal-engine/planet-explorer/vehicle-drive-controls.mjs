@@ -1,5 +1,5 @@
 // Shared pedal logic for the hangar and planetary driving frames.
-export const usesDriveHUD=kind=>kind==="motorcycle"||kind==="excavator";
+export const usesDriveHUD=kind=>kind==="motorcycle"||kind==="excavator"||kind==="mech";
 export function pedalInput(p,pedals,steer,blocked=false){
  const reverse=pedals.back&&!pedals.accel;
  const changing=(reverse&&p.speed>.1)||(pedals.accel&&p.speed<-.1);
