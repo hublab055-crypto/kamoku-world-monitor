@@ -1,5 +1,6 @@
 // The port shares the game's keyboard, MOVE stick, CAMERA stick and viewport gestures.
-import {rotatingHabitat,habitatFloorRay} from "./rotating-habitat.mjs?v=20261227-sphere";
+import {rotatingHabitat,habitatFloorRay} from "./rotating-habitat.mjs?v=20261228-terraces";
+import {cityElevation} from "./station-terraces.mjs?v=20261228-terraces";
 import {isCity} from "./station-city.mjs?v=20261227-city-expansion";
 import {walkCarrier} from "./carrier-port.mjs?v=20261227-city-expansion";
 
@@ -16,7 +17,7 @@ export function portFloorPoint(person,u,v,aspect,portId){
  const sy=Math.sin(person.yaw),cy=Math.cos(person.yaw),sp=Math.sin(person.pitch),cp=Math.cos(person.pitch);
  const k=Math.tan(75*Math.PI/360),a=(2*u-1)*aspect*k,b=(1-2*v)*k;
  const rayX=sy*cp+a*cy-b*sy*sp,rayY=sp+b*cp,rayZ=-cy*cp+a*sy+b*cy*sp;
- if(rotatingHabitat(portId)&&isCity(person))return habitatFloorRay(person,[rayX,rayY,rayZ],PORT_EYE_HEIGHT);
+ if(rotatingHabitat(portId)&&isCity(person))return habitatFloorRay(person,[rayX,rayY,rayZ],PORT_EYE_HEIGHT,cityElevation);
  if(rayY>=-.025)return null;
  const t=-PORT_EYE_HEIGHT/rayY;
  if(t*Math.hypot(rayX,rayZ)>120)return null;
