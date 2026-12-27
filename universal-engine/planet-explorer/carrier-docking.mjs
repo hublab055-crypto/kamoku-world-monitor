@@ -1,6 +1,6 @@
-import {restoreCityPauses} from "./station-city.mjs?v=20261226-city";
-import {STATION_ID,STATION_OCCUPIED,isDockPort,dockPortId,dockPortName} from "./space-station.mjs?v=20261225-station";
-import {PORT_BERTHS,PORT_OCCUPIED,PORT_AISLE_Y,berthById,restoreVisitor} from "./carrier-port.mjs?v=20261226-city";
+import {restoreCityPauses} from "./station-city.mjs?v=20261227-city-expansion";
+import {isStationPort,stationOccupied,isDockPort,dockPortId,dockPortName} from "./space-station.mjs?v=20261227-city-expansion";
+import {PORT_BERTHS,PORT_OCCUPIED,PORT_AISLE_Y,berthById,restoreVisitor} from "./carrier-port.mjs?v=20261227-city-expansion";
 /** Local encounter docking coordinates in metres. The carrier is stationary
  * in this encounter frame; ship +Z in the encounter points forward while
  * mesh-local +Z points aft. No planetary landing or scene replacement. */
@@ -30,13 +30,13 @@ export function restoreCarrierDocking(data){
  if(!data||!stages.has(data.stage)||!vec(data.carrier))return null;
  const berthId=PORT_BERTHS.some(b=>b.id===data.berthId)?data.berthId:PORT_BERTHS[0].id;
  const portId=dockPortId(data);
- const occupied=(Array.isArray(data.occupied)?data.occupied:portId===STATION_ID?STATION_OCCUPIED:PORT_OCCUPIED).filter(id=>id!==berthId&&PORT_BERTHS.some(b=>b.id===id));
+ const occupied=(Array.isArray(data.occupied)?data.occupied:isStationPort(portId)?stationOccupied(portId):PORT_OCCUPIED).filter(id=>id!==berthId&&PORT_BERTHS.some(b=>b.id===id));
  return {portId,stage:!data.berthId&&!["countdown","approach","docked"].includes(data.stage)?"approach":data.stage,carrier:[...data.carrier],countdown:clamp(Number(data.countdown)||0,0,COUNTDOWN),assist:data.assist!==false,berthId,occupied,visitor:data.stage==="docked"?restoreVisitor(data.visitor,portId):null,visitElapsed:Math.max(0,Number(data.visitElapsed)||0),visitPass:data.visitPass||null,visitCityPauses:restoreCityPauses(data.visitCityPauses,data.visitElapsed)};
 }
 export function carrierDockingLabel(v){
  const d=v?.carrierDocking;if(!d)return "";
  const distance=Math.round(len(sub(dockingPoint(d,CARRIER_GATE),dockingPosition(v))));
- return (dockPortId(d)===STATION_ID?"ASTRA-01 ｜ ":"")+({countdown:"着艦許可・進入開始まで "+Math.ceil(d.countdown)+" 秒",
+ return (isStationPort(dockPortId(d))?dockPortName(dockPortId(d))+" ｜ ":"")+({countdown:"着艦許可・進入開始まで "+Math.ceil(d.countdown)+" 秒",
   approach:"ドック "+d.berthId+" 進入点まで "+distance+" m / "+Math.round(len(dockingVelocity(v)))+" m/s"+(d.assist?"・誘導中":"・手動進入"),
   align:"自動着艦・艦内中央通路",berth:"自動着艦・割当ドックへ",descend:"自動着艦・垂直降下",
   docked:"着艦完了・ドック "+d.berthId, "depart-rise":"発艦・上昇中","depart-align":"発艦・中央通路へ","depart-exit":"発艦・離脱中"}[d.stage]);
@@ -48,7 +48,7 @@ export function requestCarrierDocking(v,contact){
  if(len(dockingVelocity(v))>150)return {ok:false,message:"相対速度150m/s以下に減速して着艦申請してください"};
  if(!isDockPort(contact?.id)||contact.faction!=="friendly"||!vec(contact.position)||len(sub(contact.position,dockingPosition(v)))>CARRIER_RANGE)
   return {ok:false,message:"対象の港との通信圏（5km）に入ってください"};
- const occupied=(Array.isArray(contact.occupiedBerths)?contact.occupiedBerths:contact.id===STATION_ID?STATION_OCCUPIED:PORT_OCCUPIED).filter(id=>PORT_BERTHS.some(b=>b.id===id));
+ const occupied=(Array.isArray(contact.occupiedBerths)?contact.occupiedBerths:isStationPort(contact.id)?stationOccupied(contact.id):PORT_OCCUPIED).filter(id=>PORT_BERTHS.some(b=>b.id===id));
  const berth=PORT_BERTHS.find(b=>!occupied.includes(b.id));if(!berth)return {ok:false,message:"全6ドックが使用中です。空きを待ってください"};
  v.carrierDocking={portId:contact.id,stage:"countdown",carrier:[...contact.position],countdown:COUNTDOWN,assist:true,berthId:berth.id,occupied,visitor:null};
  v.navigationTarget=null;v.autopilot=false;v.throttle=0;v.volThrottle=0;

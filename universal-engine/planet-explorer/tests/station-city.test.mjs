@@ -46,8 +46,8 @@ test("only station visitor can enter the city, without a valid pass entry is blo
  assert.equal(cityCanWalk(-43,-209),false);
 });
 test("residents have stable identities, valid walk routes and reachable shop staff",()=>{
- assert.equal(CITY_NPCS.length,12);assert.equal(new Set(CITY_NPCS.map(n=>n.id)).size,12);
- assert.equal(CITY_SHOPS.length,4);
+ assert.equal(CITY_NPCS.length,36);assert.equal(new Set(CITY_NPCS.map(n=>n.id)).size,36);
+ assert.equal(CITY_SHOPS.length,8);
  for(let t=0;t<900;t+=.4){
   const residents=cityResidents(t);for(const n of residents)assert.ok(cityCanWalk(n.x,n.z,.15),n.id+":"+n.x+","+n.z+" t="+t);
  }

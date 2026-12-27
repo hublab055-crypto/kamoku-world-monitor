@@ -1,6 +1,6 @@
 // ASTRA-01 pressurised habitat. Coordinates share the dock's walk/world frame.
 export const CITY_ENTRY_Z=-173;
-export const CITY_MIN_Z=-382;
+export const CITY_MIN_Z=-647;
 export const CITY_HALF_WIDTH=62;
 export const CITY_DOOR_HALF=5;
 const rect=(x0,x1,z0,z1)=>({x0,x1,z0,z1});
@@ -13,7 +13,19 @@ export const CITY_BUILDINGS=Object.freeze([
  building("clinic","医療・生活相談所",-1,-330,"public",[.62,.72,.78]),
  building("habitat-east","東住宅棟",1,-330,"home",[.52,.60,.63]),
  building("habitat-west","西住宅棟",-1,-363,"home",[.49,.57,.67]),
- building("office","管理事務所",1,-363,"public",[.35,.49,.61])
+ building("office","管理事務所",1,-363,"public",[.35,.49,.61]),
+ building("bakery","軌道ベーカリー",-1,-405,"shop",[.73,.53,.30]),
+ building("garden-shop","園芸・水耕用品店",1,-405,"shop",[.38,.62,.42]),
+ building("electronics","電子機器店",-1,-449,"shop",[.35,.50,.72]),
+ building("diner","セレス食堂",1,-449,"shop",[.69,.42,.36]),
+ building("housing-north","北住宅棟",-1,-493,"home",[.50,.60,.68]),
+ building("school","軌道学校",1,-493,"public",[.61,.67,.76]),
+ building("engineering","技術者ギルド",-1,-537,"public",[.38,.52,.62]),
+ building("hotel","オービタルホテル",1,-537,"home",[.66,.57,.49]),
+ building("housing-garden","庭園住宅棟",-1,-581,"home",[.42,.62,.53]),
+ building("logistics","物流サービスセンター",1,-581,"public",[.63,.57,.43]),
+ building("cultural","文化・交流センター",-1,-625,"public",[.57,.47,.67]),
+ building("housing-south","南住宅棟",1,-625,"home",[.53,.59,.72])
 ]);
 export const CITY_SHOPS=Object.freeze(CITY_BUILDINGS.filter(b=>b.kind==="shop").map(b=>({id:"city-shop-"+b.id,shop:b.id,name:b.name,x:b.side*29,z:b.z})));
 export const CITY_PLAZA={x:0,z:-293};
@@ -50,10 +62,32 @@ export function cityDistrict(p){
  if(p.z>-185)return "港湾連絡通路";
  if(p.z>-276)return "商店街";
  if(p.z>-312)return "中央広場";
- return "居住・公共区";
+ if(p.z>-388)return "居住・公共区";
+ if(p.z>-470)return "新商業区";
+ if(p.z>-560)return "教育・技術区";
+ return "新居住・交流区";
 }
 const resident=(id,name,role,color,skin,side,z,workX,workZ,homeX,homeZ,offset)=>({id,name,role,color,skin,side,z,workX,workZ,homeX,homeZ,offset});
 const clerk=(id,name,role,shop,color,skin)=>{const b=CITY_BUILDINGS.find(b=>b.id===shop);return {id,name,role,shop,color,skin,fixed:true,x:b.side*34,z:b.z};};
+const extraResident=(id,name,role,homeId,workId,i)=>{
+ const home=CITY_BUILDINGS.find(b=>b.id===homeId),work=CITY_BUILDINGS.find(b=>b.id===workId);
+ const colors=[[.33,.54,.69],[.63,.47,.34],[.36,.65,.47],[.66,.48,.57],[.53,.56,.66],[.74,.64,.37]];
+ const skins=[[.87,.71,.56],[.70,.52,.38],[.54,.36,.24],[.82,.65,.49]];
+ const x=24+(i%4)*2.2,z=(i%3-1)*.8;
+ return {...resident(id,name,role,colors[i%colors.length],skins[i%skins.length],work.side,work.z,work.side*x,work.z+z,home.side*(25+(i%4)*2),home.z-z,35+i*37),lane:[-5,-2,2,5][i%4]};
+};
+const expandedResidents=[
+ ["aki","アキ","パン職人","housing-north","bakery"],["sora","ソラ","水耕農園技師","housing-garden","garden-shop"],
+ ["mei","メイ","電子機器技師","housing-north","electronics"],["ivan","イヴァン","調理担当","housing-south","diner"],
+ ["nina","ニナ","教師","habitat-east","school"],["rui","ルイ","学生","housing-north","school"],
+ ["dario","ダリオ","造船技師","housing-south","engineering"],["mara","マーラ","設計士","housing-garden","engineering"],
+ ["hugo","ヒューゴ","ホテル従業員","housing-south","hotel"],["emi","エミ","旅行者","hotel","diner"],
+ ["tariq","タリク","物流担当","housing-garden","logistics"],["eva","エヴァ","物流管理員","housing-south","logistics"],
+ ["jun","ジュン","文化交流員","housing-north","cultural"],["maya","マヤ","芸術家","housing-garden","cultural"],
+ ["liam","リアム","植物管理員","housing-south","garden-shop"],["aoi","アオイ","買い物客","housing-north","market"],
+ ["sara","サラ","医療スタッフ","housing-garden","clinic"],["ken","ケン","貨物船乗員","hotel","logistics"],
+ ["iris","アイリス","研究員","housing-south","engineering"],["tomo","トモ","ステーション住民","housing-garden","bakery"]
+].map((a,i)=>extraResident(...a,i));
 export const CITY_NPCS=Object.freeze([
  clerk("mio","ミオ","生活用品店員","market",[.28,.58,.55],[.85,.70,.55]),
  clerk("leo","レオ","カフェ店主","cafe",[.72,.42,.22],[.62,.43,.30]),
@@ -66,17 +100,23 @@ export const CITY_NPCS=Object.freeze([
  resident("hana","ハナ","ステーション住民",[.74,.52,.48],[.87,.71,.59],-1,-200,-29,-209,-29,-363,133),
  resident("kai","カイ","管理職員",[.28,.48,.59],[.65,.45,.33],1,-360,29,-363,28,-330,160),
  resident("lina","リナ","植物管理員",[.37,.66,.39],[.76,.56,.40],-1,-293,5,-293,-29,-363,195),
- resident("omar","オマル","貨物船乗員",[.58,.49,.36],[.60,.42,.30],1,-200,29,-209,28,-330,238)
+ resident("omar","オマル","貨物船乗員",[.58,.49,.36],[.60,.42,.30],1,-200,29,-209,28,-330,238),
+ clerk("bella","ベラ","ベーカリー店員","bakery",[.78,.60,.40],[.83,.65,.51]),
+ clerk("haru","ハル","園芸用品店員","garden-shop",[.34,.62,.43],[.88,.71,.57]),
+ clerk("nik","ニク","電子機器店員","electronics",[.38,.52,.68],[.66,.49,.35]),
+ clerk("rosa","ローザ","食堂店主","diner",[.67,.40,.37],[.73,.54,.41]),
+ ...expandedResidents
 ]);
 const waypoint=(x,z,wait=0,activity="移動中")=>({x,z,wait,activity});
 function routine(n){
  // Doors face the central boulevard. Routes follow door centerlines and cross streets.
  const homeSide=Math.sign(n.homeX),workSide=Math.sign(n.workX);
+ const lane=n.lane??5;
  const plaza=waypoint(3,-294,24,"広場で休憩中");
  const home=waypoint(n.homeX,n.homeZ,48,"自宅で休憩中");
  const work=waypoint(n.workX,n.workZ,62,"仕事・用事中");
- return [home,waypoint(homeSide*5,n.homeZ),waypoint(5,-314),waypoint(5,n.workZ),waypoint(workSide*5,n.workZ),work,
- waypoint(workSide*5,n.workZ),waypoint(3,n.workZ),plaza,waypoint(3,n.homeZ),waypoint(homeSide*5,n.homeZ)];
+ return [home,waypoint(lane,n.homeZ),waypoint(lane,n.workZ),work,
+ waypoint(lane,n.workZ),waypoint(lane,-294),plaza,waypoint(lane,-294),waypoint(lane,n.homeZ)];
 }
 export function cityResidents(elapsed=0,chat=null,pauses={}){
  const t=Number.isFinite(elapsed)?Math.max(0,elapsed):0;
@@ -130,7 +170,7 @@ const roleTalk={
 export function cityReply(id,topic,count=0){
  const n=CITY_NPCS.find(n=>n.id===id);if(!n||!Object.hasOwn(CITY_TOPICS,topic))return null;
  switch(topic){
-  case "hello":return count>=3?"また会えましたね！ 今日も良い航行を。":"こんにちは。ASTRA-01へようこそ。";
+  case "hello":return count>=3?"また会えましたね！ 今日も良い航行を。":"こんにちは。ステーションへようこそ。";
   case "life":return ["人工重力のおかげで普通に歩けます。仕事の後は広場やカフェで一息つきます。","ここには住宅やお店もあるんです。外は宇宙でも、私たちにとっては日常の街です。"][count%2];
   case "work":return roleTalk[n.role]||"私は"+n.role+"です。地元の住民や入港した船の乗員に来てもらっています。";
   case "news":return ["造船所に新しい艦が入渠するそうです。港の管制盤で建造計画を見られますよ。","散歩なら中央広場がおすすめです。カフェで休む人も多いですよ。"][count%2];

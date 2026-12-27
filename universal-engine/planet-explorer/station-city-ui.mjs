@@ -1,6 +1,6 @@
-import {CITY_NPCS,CITY_TOPICS,beginCityChat,isCity,cityNearby} from "./station-city.mjs?v=20261226-city";
-import {CITY_GOODS} from "./station-city-market.mjs?v=20261226-city";
-import {marketPrice} from "./workshop-market.mjs?v=20261226-city";
+import {CITY_NPCS,CITY_TOPICS,beginCityChat,isCity,cityNearby} from "./station-city.mjs?v=20261227-city-expansion";
+import {CITY_GOODS} from "./station-city-market.mjs?v=20261227-city-expansion";
+import {marketPrice} from "./workshop-market.mjs?v=20261227-city-expansion";
 const fmt=n=>(n||0).toLocaleString("ja-JP");
 export function showCityPanel(host,{id,person,ledger,getPerson,notify,close,refresh}){
  const p=person,city=ledger?.market?.stationCity;
