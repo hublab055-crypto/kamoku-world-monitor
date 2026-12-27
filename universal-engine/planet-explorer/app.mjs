@@ -50,13 +50,13 @@ import {SolarSystem,BODIES,STAR_SYSTEMS,bodyById,createCelestialPlanet,applyCele
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
-import {ShipJourney} from "./ship-journey.mjs?v=20261227-city-expansion";
+import {ShipJourney} from "./ship-journey.mjs?v=20261227-personal-cabin";
 import {SHIP_CREW,SHIP_STATIONS} from "./ship-interior.mjs?v=20261224-access";
-import {SurfaceStarship} from "./surface-starship.mjs?v=20261226-aim";
+import {SurfaceStarship} from "./surface-starship.mjs?v=20261227-personal-cabin";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261222-walk-clearance";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
-import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261227-city-expansion";
+import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261227-personal-cabin";
 import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261227-city-expansion";
 import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261227-city-expansion";
 import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20261223-defense-watch";
@@ -65,7 +65,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261227-sphere";
+import {ExplorerRenderer} from "./render.mjs?v=20261227-personal-cabin";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -769,6 +769,10 @@ function init(saved=null){
    excavation=new ExcavationLedger(saved?.v0_excavation?.ledger||restoredWorld?.excavation);
   controller=saved?ExplorerController.fromSnapshot(terrain,saved.explorer):new ExplorerController(terrain);
   surfaceShip=SurfaceStarship.fromSnapshot(saved?.v0_aa?.ship);
+  if(voyage?.interior?.personalCabin){
+   if(saved?.v0_aa?.voyage?.interior?.personalCabin)surfaceShip.personalCabin=voyage.interior.personalCabin;
+   else voyage.interior.personalCabin=surfaceShip.personalCabin;
+  }
   if(!surfaceShip.bodyId&&!voyage&&surfaceShip.flight!=="airborne"){
    const pad=findStarshipPad(terrain,{lat:controller.lat,lon:controller.lon})||
     findStarshipPad(terrain,terrain.landscapeAnchor);
@@ -2286,7 +2290,7 @@ function boardSurfaceStarship(walkEntry=null){
   const local=walkEntry??shipWorldToLocal(hatch.x,hatch.z,surfaceShip.yaw,controller.x,controller.z);
   voyage=new ShipJourney({originId:solarSystem.currentId,shipSystems:surfaceShip.shipSystems,fuel:surfaceShip.fuel,
    launchDay:planet.timeDays,launchSite:surfaceShip.snapshot(),hatchOpen:true,status:"docked",
-   interior:{schemaVersion:1,deck:"lower",x:Math.max(-EXIT_RAMP.halfWidth+.27,Math.min(EXIT_RAMP.halfWidth-.27,local.x)),
+   interior:{schemaVersion:1,personalCabin:surfaceShip.personalCabin,deck:"lower",x:Math.max(-EXIT_RAMP.halfWidth+.27,Math.min(EXIT_RAMP.halfWidth-.27,local.x)),
     z:Math.max(EXIT_RAMP.start+.10,Math.min(EXIT_RAMP.end-.10,local.z)),yaw:walkingShipYaw(controller.yaw,surfaceShip.yaw||0),mode:"interior"}});
   squad?.recallShipGroundCrew?.();groundCrewFollow=false;
   running=false;simWorld.clock.paused=true;lastTime=0;
@@ -2409,7 +2413,8 @@ function startCelestialVoyage(id){
   const origin=captureGame();
   solarSystem.store(solarSystem.currentId,origin);
   voyage=new ShipJourney({originId:solarSystem.currentId,destinationId:id,
-   status:"origin-orbit",seated:true,flightDays:plan.flightDays,launchDay:planet.timeDays});
+   status:"origin-orbit",seated:true,flightDays:plan.flightDays,launchDay:planet.timeDays,
+   interior:{schemaVersion:1,personalCabin:surfaceShip?.personalCabin}});
   running=false;simWorld.clock.paused=true;
   solarUI?.close();voyageUI?.show();
   return {ok:true,message:"🛰️ "+bodyById(id).name+"へ出発準備。操縦席の「惑星間航行開始」を押してください"};
@@ -3867,7 +3872,7 @@ function buggyReturnToHangar(p,look,pitch){
  if(voyage?.active||!surfaceShip?.present(solarSystem.currentId)||!surfaceShip.hatchOpen)return false;
  voyage=new ShipJourney({originId:solarSystem.currentId,shipSystems:surfaceShip.shipSystems,fuel:surfaceShip.fuel,
   launchDay:planet.timeDays,launchSite:surfaceShip.snapshot(),hatchOpen:true,status:"docked",
-  interior:{schemaVersion:1,deck:"lower",x:p.x,z:EXIT_RAMP.end-.1,yaw:p.yaw,mode:"interior"}});
+  interior:{schemaVersion:1,personalCabin:surfaceShip.personalCabin,deck:"lower",x:p.x,z:EXIT_RAMP.end-.1,yaw:p.yaw,mode:"interior"}});
  const i=voyage.interior;i.x=p.x;i.z=p.z;i.buggyMounted=true;i.buggyQuickDrive=true;i.buggyHeading=p.yaw;i.buggyLookYaw=-look;i.buggyEyeY=p.y+(p.spec?.eyeHeight??1.35);i.pitch=pitch;
  running=false;simWorld.clock.paused=true;renderer.shipVoyage=voyage;surfaceShipUI?.hide();voyageUI?.show();shipInteractionUI?.update(true);
  log("格納庫へ戻りました。中央に進むと自動入庫します");return true;
@@ -5438,7 +5443,12 @@ shipCombatUI=installSpaceCombatUI({getVoyage:()=>voyage,getRenderer:()=>renderer
  deckOperationsUI=installDeckOperationsUI({getVoyage:()=>voyage,getCombat:v=>shipCombatUI?.getCombat(v),notify:log,onAirlock:shipAirlock,onRoofAirlock:action=>voyage?.roofAirlockAction(action),onOuter:()=>{if(voyage?.canOpenHatch()&&voyage.hatchOpen)return shipToggleHatch();const r=voyage?.toggleHatch();if(r?.ok&&voyage?.canOpenHatch()&&!voyage.isCarrierDocked?.()&&surfaceShip?.present(solarSystem.currentId)){surfaceShip.hatchOpen=voyage.hatchOpen;renderer.patchKey=null;}return r;},onFire:manualDeckFire,getTargets:()=>conquestShipTargets()});
  shipInteractionUI=installShipInteractionUI({get:()=>voyage,
  getRoutes:shipRoutes,onSit:shipSit,onStand:shipStand,onHatch:shipToggleHatch,
- onExit:shipEgress,onTransfer:startShipTransfer,onChooseRoute:setShipDestination,notify:log});
+ onExit:shipEgress,onTransfer:startShipTransfer,onChooseRoute:setShipDestination,notify:log,
+ onCabinSave:cabin=>{
+  if(!surfaceShip||crewTestState)return {ok:false,message:"通常の自艦で編集してください"};
+  const old=surfaceShip.personalCabin;surfaceShip.personalCabin=cabin;
+  const result=saveCelestialVoyage();if(!result.ok)surfaceShip.personalCabin=old;return result;
+ }});
 surfaceShipUI=installSurfaceStarshipUI({get:()=>({
  ship:surfaceShip,planet,controller,voyage,xrActive:Boolean(xrUI?.active),
  inside:Boolean(townLife?.inside||marine?.boarded||ferry?.boarded||railway?.boarded||law?.custody||railwaySecurity?.jailed)
@@ -5984,4 +5994,5 @@ for(const id of ["viewport-crew-test","toolbar-crew-test"]){
  $(id).addEventListener("click",startCrewTest);
 }
 if(new URLSearchParams(location.search).get("crew-test")==="1")startCrewTest();
+
 
