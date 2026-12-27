@@ -20,7 +20,7 @@ import {deckFlightVisuals,turretMuzzle} from "./turret-flight.mjs?v=20261224-dec
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 import {radarGridGeometry,RADAR_RADIUS,normalizeRadarRange,SENSOR_COLORS} from "./ship-radar.mjs?v=20261223-defense-watch";
 import {RADAR_MOUNT,OPTICAL_MOUNT,ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,BARRIER_MOUNT,INNER_HATCH_Z,turretShotVisual,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261224-access";
-import {buggyChaseCamera,cameraInRenderPatch} from "./buggy-camera.mjs?v=20261220-free-bike";
+import {buggyChaseCamera,cameraInRenderPatch} from "./buggy-camera.mjs?v=20261227-mech";
 import {PORT_BERTHS,PORT_OCCUPIED,PORT_FLOOR,officerFor,portStaff} from "./carrier-port.mjs?v=20261227-city-expansion";
 import {CAROUSEL,CAROUSEL_SLOTS} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
 import {fastenerGeometry,FASTENER_SHAPES} from "./buggy-fastener-geometry.mjs";
@@ -1795,6 +1795,7 @@ export class ExplorerRenderer{
   }
  }
  drawBuggyDriver(vp,driver,light,dt,cx=0,cz=0){
+  if(driver.kind==="mech")return;
   const p=driver.pose,pitch=p.pitch??0;
   const seatZ=driver.kind==="sample"?.35:driver.kind==="motorcycle"?.26:-.19;
   const seatTop=driver.kind==="sample"?1.01+((p.spec?.wheelRadius??.32)-.32):driver.kind==="motorcycle"?.885:.795;
@@ -2220,7 +2221,9 @@ export class ExplorerRenderer{
    const selected=this.hangarBuggyControl?.()?.maintenanceSelection;
    const selectedBolt=this.hangarBuggyControl?.()?.maintenanceBolt;
    const highlight=[1,.79,.23];
+   const mech=this.hangarBuggyControl?.()?.activeMech;
    for(const p of parts){
+    if(mech?.firstPerson&&p.id?.startsWith(mech.id+"-mech-"))continue;
     const selectedPart=p.id===selectedBolt||p.id===selected||(selected==="engine"&&buggy.floor.engine?.location==="mounted"&&buggy.floor.engine.parts.some(part=>part.id===p.id));
     if(p.fastenerType){
      this.buggyFastenerMeshes??=Object.fromEntries(FASTENER_SHAPES.map(type=>[type,new Mesh(this.gl,fastenerGeometry(type))]));

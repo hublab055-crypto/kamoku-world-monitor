@@ -1,5 +1,7 @@
+import {MECH_GEAR,restoreMechGear} from "./crew-mech.mjs?v=20261227-mech";
 // One assembly at a time stays assigned to its vehicle, including across saves.
 export const serviceParts={
+ mech:{leftArm:"左アーム",rightArm:"右アーム",leftLeg:"左脚",rightLeg:"右脚"},
  motorcycle:{frontWheel:"前輪",rearWheel:"後輪",fork:"フロントフォーク"},
  excavator:{wheels:"本体車輪",bucket:"バケット",trailerWheels:"トレーラー車輪",bed:"ダンプ荷台"}
 };
@@ -38,11 +40,14 @@ export function installFleetActions({container,model,getVoyage,mount,save,log}){
  root.style.cssText="position:absolute;left:50%;transform:translateX(-50%);bottom:calc(22% + env(safe-area-inset-bottom,0px));background:#10232ff2;color:white;border:1px solid #71cde0;padding:8px;border-radius:12px;text-align:center;width:min(300px,86vw);z-index:3610";
  root.innerHTML=`<style>#fleet-approach :is(button,select){min-height:46px;min-width:76px;margin:3px;padding:4px 10px;border:1px solid #71cde0;border-radius:9px;color:white;background:#194155;font-size:16px;touch-action:manipulation}#fleet-approach button:disabled{opacity:.48}</style>
  <div data-name></div><button data-mount>乗る</button><button data-service>整備</button>
+ <div data-mech-gear hidden><label>肩部 <select data-mech-shoulder></select></label><label>手持ち <select data-mech-hand></select></label></div>
  <div data-tools hidden><select aria-label="整備部品" data-part></select><div data-status></div>
  <button data-remove>外す</button><button data-repair>整備する</button><button data-fit>戻す</button></div>`;
  container.append(root);
  const q=k=>root.querySelector("[data-"+k+"]");
  let selected=null;
+ for(const slot of ["shoulder","hand"]){const el=q("mech-"+slot);el.replaceChildren(...Object.entries(MECH_GEAR).filter(([,g])=>g.slot===slot).map(([id,g])=>new Option(g.name,id)));el.onchange=()=>{const v=getVoyage();if(selected?.kind!=="mech"||nearbyVehicle(model,v?.interior)!==selected)return;const old=selected.gear;selected.gear=restoreMechGear({...old,[slot]:el.value});try{save();}catch{selected.gear=old;el.value=old[slot];log("装備保存に失敗");}};}
+
  function update(){
   const v=getVoyage(),item=v?.active&&!v.seated&&!v.carrierDocking?.visitor?nearbyVehicle(model,v.interior):null;
   if(item!==selected){
@@ -53,7 +58,7 @@ export function installFleetActions({container,model,getVoyage,mount,save,log}){
     q("name").textContent="BCDEF"[item.bay]+" ｜ "+item.spec.name;
    }
   }
-  root.hidden=!item;
+  root.hidden=!item; q("mech-gear").hidden=item?.kind!=="mech"; if(item?.kind==="mech"){q("mech-hand").value=item.gear.hand;q("mech-shoulder").value=item.gear.shoulder;}
   if(!item)return;
   const s=item.service,k=q("part").value;
   q("mount").disabled=!!s.removed||!v.isGrounded?.();

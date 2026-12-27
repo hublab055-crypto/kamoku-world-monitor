@@ -1,3 +1,4 @@
+import {mechTarget,mechCanUse} from "./crew-mech.mjs?v=20261227-mech";
 import {dockPortId,dockPortName} from "./space-station.mjs?v=20261227-city-expansion";
 import {installOfficerCommandDialog,canOpenOfficerCommand,assignOfficerCompanion,officerCargoGateAvailable} from "./officer-command-ui.mjs?v=20261224-officer-rts";
 import {segmentContact} from "./deck-targeting.mjs?v=20261224-deck-sight";
@@ -10,7 +11,7 @@ import {PORTABLE_GEAR,encounterAltitude} from "./surface-security.mjs?v=20261226
 import {appearanceLabel} from "./gear-appearance.mjs?v=20261225-custom";
 import {SECURITY_IDS,securityMount} from "./ship-security.mjs?v=20261224-access";
 import {CrewSortie} from "./crew-sortie.mjs?v=20261223-defense-watch";
-import {collides,workshopObstacles,vehicleVisual} from "./vehicle-fleet.mjs?v=20261223-defense-watch";
+import {collides,workshopObstacles,vehicleVisual} from "./vehicle-fleet.mjs?v=20261227-mech";
 import {planWorldScenery} from "./world-scenery.mjs?v=0.8x-rail-safety";
 import {shipStatusText} from "./ship-first-officer.mjs?v=20261223-defense-watch";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
@@ -32,7 +33,7 @@ import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261223-defense-watch"
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261223-defense-watch";
 import {SHIP_NOSE,SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
 import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261223-defense-watch";
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261223-defense-watch";
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261227-mech";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261227-avatar-types";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
@@ -57,7 +58,7 @@ import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mj
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261222-walk-clearance";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
 import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261227-personal-cabin";
-import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261227-city-expansion";
+import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261227-mech";
 import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261227-city-expansion";
 import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20261223-defense-watch";
 import {installCelestialSkyViewport} from "./celestial-sky-viewport.mjs?v=20261112-warp";
@@ -3846,6 +3847,29 @@ function performExcavation(action,id,item,p,onSurface,actor,nodes=renderer.resou
  }
  return fail("操作を選択してください");
 }
+function mechSurfaceAction(gear,p,heading){
+ const fleet=hangarBuggy?.model?.fleet,site=surfaceShip?.present(solarSystem?.currentId)?surfaceShip:null;
+ if(fleet?.get(fleet.activeId)?.kind!=="mech"||fleet.drive!==p||!mechCanUse(p,fleet.surfaceActive)||!conquestGround()||!running||(wristTime?.worldDelta(1)??1)<=0)return {ok:false,message:"地上で停止してから使用してください"};
+ if(gear.tool){
+  const node=(renderer.resourceNodes||[]).filter(n=>n.kind==="stone"&&harvest.visual(n)&&Math.hypot(n.x-p.x,n.z-p.z)<=gear.range)
+   .sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0];
+  if(!node)return {ok:false,message:"採掘対象に近づいてください"};
+  const result=harvest.hit(harvest.visual(node),gear.tool);
+  if(result.ok){updateHarvestWorld(result,node,"M-01");if(result.stage==="collected")carrierGuild.mine(solarSystem.currentId,Object.values(result.drops||{}).reduce((a,b)=>a+b,0));}
+  return {ok:result.ok,message:result.message};
+ }
+ const targets=[];
+ const offset=site?.offsetFromCoords(controller.origin,controller.x,controller.z,planet.radiusM);
+ if(offset)for(const u of site.surfaceEncounter.living){
+  const q=shipLocalToWorld(offset.x,offset.z,site.yaw||0,u.x,u.z);
+  targets.push({...q,hp:u.hp,faction:u.faction,patrol:u,name:u.name});
+ }
+ const a=carrierGuild.conquest.active;
+ if(a?.body===solarSystem.currentId)for(const e of battle.enemies)if(e.hp>0&&e.conquestAssault===a.id&&a.units.some(u=>u.id===e.conquestUnit&&u.hp>0))targets.push({x:e.x,z:e.z,hp:e.hp,faction:"hostile",enemy:e,name:e.name});
+ const t=mechTarget(p,targets,gear.range,heading);
+ if(!t)return {ok:true,message:gear.name+" 使用・照準範囲に敵性接触なし"};
+ const ok=shipDefenseShot(t,gear.damage);return {ok,message:gear.name+(ok?" 命中："+t.name:" 使用不可")};
+}
 function buggySurfaceContext(){
  if(!controller||!terrain||!solarSystem)return null;
  const site=surfaceShip?.present(solarSystem.currentId)?surfaceShip:null;
@@ -3853,7 +3877,7 @@ function buggySurfaceContext(){
   !railway?.boarded&&!ferry?.boarded&&!marine?.boarded&&!townLife?.inside&&!fauna?.mount;
  const pressed=k=>keys.has(k)||touches.has(k);
  const steer=driverSteeringInput(controlMode==="stick"?stick.x:0,pressed("d")||pressed("arrowright"),pressed("a")||pressed("arrowleft"));
- return {controller,site,bodyId:solarSystem.currentId,canDrive,steer,placePlayer:placeBuggyPlayer,
+ return {controller,site,bodyId:solarSystem.currentId,canDrive,steer,mechMove:running?{forward:inputVector().forward,side:steer,turn:inputVector().turn}:{},mechAction:mechSurfaceAction,placePlayer:placeBuggyPlayer,
   excavation:{cargo:id=>excavation.cargo(id),perform:excavatorAction,target:(pose,arm)=>reachableNode(pose,arm,renderer?.resourceNodes,harvest,(x,z)=>surfaceHeight(controller,x,z))},
   blocked:(a,b)=>blockedByStoneWall(a,b,constructions?.structures??[],b.spec?.halfWidth??.85)};
 }
@@ -3877,7 +3901,7 @@ function buggyReturnToHangar(p,look,pitch){
  running=false;simWorld.clock.paused=true;renderer.shipVoyage=voyage;surfaceShipUI?.hide();voyageUI?.show();shipInteractionUI?.update(true);
  log("格納庫へ戻りました。中央に進むと自動入庫します");return true;
 }
-hangarBuggy=installHangarBuggy({getSurfaceContext:buggySurfaceContext,onSurfaceExit:buggyExitToPlanet,onSurfaceReturn:buggyReturnToHangar,onHatch:shipToggleHatch,getSteer:()=>voyageUI?.buggySteering?.()??0,resetSteer:()=>voyageUI?.resetBuggySteering?.(),ledger:shipModeling.buggyLedger,getVoyage:()=>voyage,container:document.querySelector(".canvas-wrap"),log,getGround:(x,z)=>{
+hangarBuggy=installHangarBuggy({getSurfaceContext:buggySurfaceContext,onSurfaceExit:buggyExitToPlanet,onSurfaceReturn:buggyReturnToHangar,onHatch:shipToggleHatch,getSteer:()=>voyageUI?.buggySteering?.()??0,getMechMove:()=>voyageUI?.mechMove?.()??{},resetSteer:()=>voyageUI?.resetBuggySteering?.(),ledger:shipModeling.buggyLedger,getVoyage:()=>voyage,container:document.querySelector(".canvas-wrap"),log,getGround:(x,z)=>{
  if(!terrain||!surfaceShip?.present(solarSystem?.currentId))return null;
  return shipGroundHeight(terrain,surfaceShip,x,z);
 }});hangarBuggy.update();

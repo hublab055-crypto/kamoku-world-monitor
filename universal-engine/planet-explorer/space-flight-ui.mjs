@@ -713,7 +713,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
    target.name+"  接近"+Math.round(p*100)+"%\n航路速度 "+courseSpeed.toFixed(2)+"%/秒"+
    (v.status==="flyby"?"\n⚠ 目標軌道を高速通過。逆噴射で減速":"");
  }
- return {render,translationInput,getViewSettings,setViewSettings,showCrew,buggySteering:()=>root.hidden?0:driverSteeringInput(shipPointer===null?0:shipStick.x,held.has("right"),held.has("left")),resetBuggySteering:()=>{held.clear();resetShipStick();},
+ return {render,translationInput,getViewSettings,setViewSettings,showCrew,mechMove:()=>{if(root.hidden)return {};const a=shipTouchAxes(shipPointer===null?{x:0,y:0}:shipStick),n=k=>Number(held.has(k));return {forward:a.forward+n("forward")-n("back"),side:a.sideways+n("right")-n("left"),turn:n("rightTurn")-n("leftTurn")};},buggySteering:()=>root.hidden?0:driverSteeringInput(shipPointer===null?0:shipStick.x,held.has("right"),held.has("left")),resetBuggySteering:()=>{held.clear();resetShipStick();},
   toggleCamera:()=>{if(!canPilot(get()))return {ok:false,message:"操縦席かリモコン操縦を有効にしてください"};chase=!chase;syncShipCamera();return {ok:true,message:chase?"🎥 船外追従視点":"👁 操縦席視点"};},
   toggleWide:()=>{setViewSettings({wide:!wide});return {ok:true,message:wide?"⛶ 広画面ON":"▣ 詳細UI表示"};},
   close:()=>{held.clear();resetShipStick();resetLookStick();root.hidden=true;},
