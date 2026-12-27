@@ -1,4 +1,5 @@
 // Player's dedicated port-side cabin, in ship-local metres on the upper deck.
+import {normalizeCabinLife} from "./ship-cabin-life.mjs?v=20261228-life";
 import {LIVING_FURNITURE} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 export const CABIN_BOUNDS=Object.freeze({x1:-10.03,x2:-3.58,z1:-4.48,z2:4.55});
 export const CABIN_DOOR=Object.freeze({x:CABIN_BOUNDS.x2,z1:-3.72,z2:-1.82});
@@ -20,7 +21,17 @@ export const CABIN_CATALOG=Object.freeze({
  accessories:{label:"時計・眼鏡・小物棚",width:1.50,depth:.48},
  plant:{label:"観葉植物",width:.50,depth:.50},
  bookcase:{label:"本棚",width:1.10,depth:.42},
- lamp:{label:"フロアランプ",width:.42,depth:.42}
+ lamp:{label:"フロアランプ",width:.42,depth:.42},
+ doubleBed:{label:"ダブルベッド",width:1.80,depth:2.15},
+ loveseat:{label:"ラブソファ",width:1.05,depth:1.65},
+ armchair:{label:"ラウンジチェア",width:.82,depth:.85},
+ bench:{label:"ベンチ",width:1.40,depth:.55},
+ dining:{label:"ダイニングテーブル",width:1.35,depth:.85},
+ kitchen:{label:"ミニキッチン",width:1.55,depth:.65},
+ display:{label:"ガジェット展示ケース",width:1.35,depth:.52},
+ gearRack:{label:"携行装備ディスプレイ",width:1.75,depth:.55},
+ service:{label:"小型整備台",width:1.45,depth:.70},
+ media:{label:"大型モニター",width:1.65,depth:.40}
 });
 const own=(o,key)=>typeof key==="string"&&Object.hasOwn(o,key);
 const finite=Number.isFinite;
@@ -56,7 +67,7 @@ const defaults=()=>[
  {kind:"desk",x:-8.42,z:3.77,turn:0},
  {kind:"plant",x:-6.98,z:3.86,turn:0}
 ].map((f,n)=>({...f,id:"f"+(n+1)}));
-export function defaultCabin(){return {version:1,theme:"classic",nextId:10,items:defaults()};}
+export function defaultCabin(){return {version:1,theme:"classic",nextId:10,items:defaults(),life:normalizeCabinLife()};}
 export function normalizeCabin(data){
  if(data?.version!==1||!Array.isArray(data.items))return defaultCabin();
  const items=[];
@@ -66,9 +77,9 @@ export function normalizeCabin(data){
   if(fits(items,f))items.push(f);
  }
  const next=Math.max(1,...items.map(i=>Number(i.id.slice(1))+1));
- return {version:1,theme:own(CABIN_THEMES,data.theme)?data.theme:"classic",nextId:next,items};
+ return {version:1,theme:own(CABIN_THEMES,data.theme)?data.theme:"classic",nextId:next,items,life:normalizeCabinLife(data.life)};
 }
-export const cabinEditAllowed=i=>!!i&&!i.seated&&!i.buggyMounted&&i.deck==="upper"&&cabinContains(i.x,i.z);
+export const cabinEditAllowed=i=>!!i&&!i.seated&&!i.buggyMounted&&!i.cabinActivity&&i.deck==="upper"&&cabinContains(i.x,i.z);
 // A quarter-metre flood fill ensures an occupant cannot be boxed away from the door.
 // Actual walking continues to use the engine's continuous collision test.
 function escapeAvailable(cabin,occupant){
@@ -102,7 +113,7 @@ export function editCabin(input,action,occupants=[]){
   if(!own(CABIN_THEMES,action.theme))return fail("不明な内装です");
   next.theme=action.theme;return checked(next,occupants);
  }
- if(action.type==="reset")return checked(defaultCabin(),occupants);
+ if(action.type==="reset")return checked({...defaultCabin(),life:next.life},occupants);
  const f=next.items.find(i=>i.id===action.id);
  if(action.type==="remove"){
   if(!f)return fail("家具が見つかりません");
@@ -126,3 +137,4 @@ export function editCabin(input,action,occupants=[]){
  if(!fits(next.items,f))return fail("壁・出入口・他の家具と重なります");
  return {...checked(next,occupants),selected:f.id};
 }
+

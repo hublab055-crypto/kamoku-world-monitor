@@ -1,5 +1,6 @@
 // Original low-poly furniture; no external assets or branded product models.
-import {CABIN_CATALOG,CABIN_BOUNDS,CABIN_WALLS,CABIN_DOOR,CABIN_THEMES,normalizeCabin} from "./ship-personal-cabin.mjs?v=20261227-personal-cabin";
+import {CREW_CABINS,crewCabinWalls,CABIN_GADGETS} from "./ship-cabin-life.mjs?v=20261228-life";
+import {CABIN_CATALOG,CABIN_BOUNDS,CABIN_WALLS,CABIN_DOOR,CABIN_THEMES,normalizeCabin} from "./ship-personal-cabin.mjs?v=20261228-life";
 const dark=[.09,.10,.11],metal=[.49,.51,.54],white=[.94,.94,.92],green=[.20,.45,.24],gold=[.80,.63,.32];
 const faces=[
  [[0,0,1],[[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]]],
@@ -51,21 +52,45 @@ export function personalCabinGeometry(data,upperY=3.2){
    for(const y of levels)box(0,y,0,w,.06,d,t.wood);
   };
   switch(f.kind){
-   case "bed":
+   case "doubleBed":case "bed":
     box(0,.21,0,w,.42,d,t.wood);box(0,.49,0,w-.08,.16,d-.08,t.linen);
     box(0,.59,.25,w-.10,.055,d-.55,t.fabric);box(0,.78,-d/2+.04,w,1.05,.08,t.wood);
     box(0,.63,-d/2+.27,w-.40,.13,.38,t.linen);break;
-   case "sofa":
+   case "loveseat":case "sofa":
     box(0,.19,0,w-.08,.27,d-.10,t.wood);box(.04,.39,0,w-.26,.26,d-.24,t.fabric);
     box(-w/2+.12,.67,0,.24,.82,d,t.fabric);
     for(const z of [-d/2+.10,d/2-.10])box(.02,.58,z,w-.08,.36,.20,t.fabric);
     for(const z of [-.44,.44])box(.08,.53,z,w-.33,.12,.70,t.linen);break;
-   case "table":case "desk":
-    {const h=f.kind==="desk"?.76:.50;legs(h-.06);box(0,h-.025,0,w,.075,d,t.wood);
+   case "dining":case "table":case "desk":
+    {const h=f.kind==="desk"||f.kind==="dining"?.76:.50;legs(h-.06);box(0,h-.025,0,w,.075,d,t.wood);
      if(f.kind==="desk"){box(0,h+.24,-d/2+.07,.68,.39,.06,dark);box(0,h+.24,-d/2+.11,.61,.30,.018,[.15,.43,.55]);box(0,h+.05,.06,.43,.035,.15,metal);}
      else{box(0,h+.04,0,.24,.075,.18,t.accent);box(0,h+.105,0,.23,.04,.17,t.linen);}break;}
-   case "chair":
+   case "armchair":case "bench":case "chair":
     legs(.43);box(0,.47,0,w,.12,d,t.fabric);box(0,.83,-d/2+.06,w,.69,.12,t.fabric);break;
+   case "display":{
+    casework(1.55,[.07,.52,1.02,1.51]);
+    Object.keys(CABIN_GADGETS).forEach((key,n)=>{
+     if(cabin.life.gadgets[key].equipped)return;
+     const x=-w*.3+(n%3)*w*.3,y=.64+Math.floor(n/3)*.50;
+     box(x,y,0,.20,.19,.12,dark);box(x,y,.068,.16,.13,.015,[.18,.64,.72]);
+    });break;}
+   case "gearRack":{
+    casework(1.85,[.10,.80,1.81]);
+    // Stylised non-functional game props: no procedural weapon internals.
+    for(let n=0;n<5;n++){const x=-w*.36+n*w*.18;box(x,1.26,0,.15,.69,.15,dark);box(x,1.48,.06,.20,.22,.13,metal);box(x,.92,.08,.10,.08,.13,t.accent);}
+    break;}
+   case "service":{
+    legs(.78);box(0,.83,0,w,.13,d,t.wood);
+    box(0,1.14,-d*.38,w,.50,.10,dark);for(let n=0;n<5;n++)box(-w*.35+n*w*.17,1.13,-d*.28,.06,.24,.045,metal);
+    box(.40,.95,.04,.29,.13,.27,t.accent);break;}
+   case "kitchen":{
+    box(0,.45,0,w,.9,d,t.wood);box(0,.93,0,w,.07,d,metal);
+    box(-w*.27,.98,0,.42,.04,.38,dark);box(-w*.27,1.12,-d*.35,.05,.29,.05,metal);
+    box(w*.27,.98,0,.32,.06,.32,dark);box(w*.27,1.10,0,.17,.19,.17,t.linen);
+    break;}
+   case "media":{
+    box(0,.26,0,w,.52,d,t.wood);box(0,1.03,-d*.12,w-.10,.90,.07,dark);
+    box(0,1.03,-d*.12+.043,w-.20,.80,.016,[.12,.30,.38]);break;}
    case "storage":
     box(0,.65,0,w,1.3,d,t.wood);
     for(const y of [.30,.65,1]){box(0,y,d/2+.009,w-.09,.29,.023,t.wall);box(0,y,d/2+.034,.23,.035,.04,t.accent);}break;
@@ -103,6 +128,22 @@ export function personalCabinGeometry(data,upperY=3.2){
     box(0,.045,0,.38,.09,.38,dark);box(0,.75,0,.055,1.45,.055,metal);box(0,1.53,0,.38,.28,.38,t.linen);break;
   }
  }
+ // Seven individual, walkable starboard crew cabins. Geometry and collisions
+ // share the same room definitions; a continuous central aisle stays open.
+ ox=oz=0;cs=1;sn=0;
+ for(const room of CREW_CABINS){
+  const {x1,x2,z1,z2,z,bed,storage}=room;
+  const tint=room.id.startsWith("security")?[.38,.45,.51]:[.48,.55,.57];
+  box((x1+x2)/2,.025,z,x2-x1,.035,z2-z1,[.33,.37,.40]);
+  box(bed.x,.22,bed.z,bed.width,.44,bed.depth,[.31,.35,.39]);
+  box(bed.x,.49,bed.z,bed.width-.07,.14,bed.depth-.06,[.78,.82,.80]);
+  box(bed.x+.65,.60,bed.z,.35,.12,.75,[.91,.92,.88]);
+  box(bed.x-.25,.585,bed.z,1.03,.05,.91,tint);
+  box(storage.x,.65,storage.z,storage.width,1.30,storage.depth,tint);
+  box(x1,2.88,z,.15,.29,1.10,tint);box(x1,2.68,z,.19,.045,.63,[.30,.88,.86]);
+  box((x1+x2)/2,3.23,z,.9,.05,.25,[.85,.89,.90]);
+ }
+ for(const w of crewCabinWalls)box((w.x1+w.x2)/2,1.58,(w.z1+w.z2)/2,w.x2-w.x1,3.16,w.z2-w.z1,[.42,.49,.54]);
  return g;
 }
 export function personalCabinSoup(data,upperY=3.2){
@@ -110,3 +151,4 @@ export function personalCabinSoup(data,upperY=3.2){
  for(const i of g.indices){const o=i*3;a.push(...g.positions.slice(o,o+3),...g.normals.slice(o,o+3),...g.colors.slice(o,o+3));}
  return a;
 }
+

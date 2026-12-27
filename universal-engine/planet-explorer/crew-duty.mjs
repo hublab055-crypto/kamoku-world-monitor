@@ -44,7 +44,7 @@ export class CrewDuties {
   for(const m of interior.crew){if(m.securityManaged)continue;m.duty=null;m.dutyTime=this.clock;}
   if(!v||v.carrierDocking?.visitor)return;
   const combat=context.combat;
-  const busy=m=>m.securityManaged||m.following||interior.greetings.pair?.member===m||interior.greetings.formal?.member===m;
+  const busy=m=>m.securityManaged||m.following||m.cabinOrder||interior.greetings.pair?.member===m||interior.greetings.formal?.member===m;
   const assign=(id,duty,label)=>{
    const member=interior.crew.find(m=>m.id===id),home=homes.find(m=>m.id===id);
    if(!member||busy(member)){this.status[id]="同行・交流中";return false;}

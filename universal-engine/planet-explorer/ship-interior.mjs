@@ -1,4 +1,5 @@
-import {normalizeCabin,cabinBlocked} from "./ship-personal-cabin.mjs?v=20261227-personal-cabin";
+import {CABIN_USES,cabinUseAvailable,cabinPose,applyCabinLife,CREW_CABINS,crewCabinAt,crewCabinsBlocked,cabinRoute} from "./ship-cabin-life.mjs?v=20261228-life";
+import {normalizeCabin,cabinBlocked,cabinContains,cabinFootprint} from "./ship-personal-cabin.mjs?v=20261228-life";
 import {ARMORY_SHELVES} from "./ship-armory-layout.mjs?v=20261224-access";
 import {ShipSecurity,isSecurity} from "./ship-security.mjs?v=20261224-access";
 import {UPPER_BULKHEADS,upperDoorHalfWidth,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,ROOF_MIN_Z,roofFixtureBlocked,FIRE_CONTROL,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261224-access";
@@ -6,8 +7,8 @@ import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,CAROUSEL_CONSOLE,SERVIC
 import {SHIP_WIDTH,SHIP_WALK_LIMIT,LIVING_FURNITURE,footprint} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20261223-defense-watch";
 import {ShipCrewSocial} from "./ship-crew-social.mjs?v=20261223-defense-watch";
-import {CrewDuties} from "./crew-duty.mjs?v=20261223-defense-watch";
-import {ShipCrewAutonomy} from "./ship-crew-autonomy.mjs?v=20261221-crew-duty";
+import {CrewDuties} from "./crew-duty.mjs?v=20261228-life";
+import {ShipCrewAutonomy} from "./ship-crew-autonomy.mjs?v=20261228-life";
 
 /** Local ship coordinates: forward -Z; lower floor Y=0. */
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -59,7 +60,7 @@ export class ShipInterior{
   this.mode=["interior","cockpit"].includes(data.mode)?data.mode:"interior";
   this.lastCrewId=typeof data.lastCrewId==="string"?data.lastCrewId:null;
   this.seated=Boolean(data.seated);this.deck=restoredDeck(data);
-  this.personalCabin=normalizeCabin(data.personalCabin);
+  this.personalCabin=normalizeCabin(data.personalCabin);this.cabinActivity=null;
   // Migrate saved stair occupants from the former centre/aft and older starboard ramps.
   if(this.deck==="ramp"&&data.layoutVersion!==5&&(data.layoutVersion===4||!(Math.abs(this.x-DECK_RAMP.x)<=DECK_RAMP.halfWidth&&this.z>=DECK_RAMP.start&&this.z<=DECK_RAMP.end))){
    const progress=data.layoutVersion===4?clamp((this.z-5.1)/3.4,0,1):data.layoutVersion===3?clamp((this.z+3.35)/3.5,0,1):Math.abs(this.x-4.5)<=1.3?clamp((this.z-5.1)/13.9,0,1):clamp((this.z-9.95)/2.6,0,1);
@@ -120,13 +121,14 @@ export class ShipInterior{
   }))return false;
   if(deck==="lower"&&this.vehicleBlocked?.(x,z))return false;
   const r=.27;
-  if(deck==="upper"&&cabinBlocked(this.personalCabin,x,z,r))return false;
+  if(deck==="upper"&&(cabinBlocked(this.personalCabin,x,z,r)||crewCabinsBlocked(x,z,r)))return false;
   return !(deck==="upper"?upperBlockers:lowerBlockers).some(b=>x+r>b.x1&&x-r<b.x2&&z+r>b.z1&&z-r<b.z2);
  }
  walk(forward=0,sideways=0,dt=1){
   if(this.buggyMounted||this.seated||this.greetings.pair||!valid(forward)||!valid(sideways)||!valid(dt)||dt<=0)return false;
   const magnitude=Math.hypot(forward,sideways);
   if(magnitude===0)return false;
+  this.cabinActivity=null;
   const speed=2.6*Math.min(dt,.16)/Math.max(1,magnitude);
   // Player forward points toward -Z at yaw=0.
   const dx=(Math.sin(this.yaw)*forward+Math.cos(this.yaw)*sideways)*speed;
@@ -146,7 +148,7 @@ export class ShipInterior{
  get nearHatch(){return this.deck==="lower"&&Math.hypot(this.x,this.z-(SHIP_STERN-1.45))<2.0;}
  get nearHelm(){return this.deck==="upper"&&Math.min(Math.hypot(this.x,this.z-PILOT_ACCESS_Z),Math.hypot(this.x,this.z-PILOT_SEAT_Z))<=2.3;}
  sit(){
-  if(this.buggyMounted||this.seated)return {ok:false,message:"すでに操縦席に着席中です"};
+  if(this.buggyMounted||this.seated||this.cabinActivity)return {ok:false,message:"先に家具から立ち上がってください"};
   if(this.greetings.pair)return {ok:false,message:"乗員とのモーションが終わってから着席してください"};
   if(!this.nearHelm)return {ok:false,message:"操縦席の前後か横まで近づいてください"};
   this.seated=true;this.deck="upper";this.x=0;this.z=PILOT_SEAT_Z;this.yaw=0;this.pitch=0;this.mode="interior";
@@ -159,6 +161,8 @@ export class ShipInterior{
  }
  canReachCrew(crew){
   if(this.deck!=="upper"||crew.deck&&crew.deck!=="upper"||crew.securityManaged)return false;
+  const room=crewCabinAt(this.x,this.z),other=crewCabinAt(crew.x,crew.z);
+  if(room!==other||(cabinContains(this.x,this.z)!==cabinContains(crew.x,crew.z)))return false;
   return UPPER_BULKHEADS.every(wall=>{
    if((this.z-wall)*(crew.z-wall)>=0)return true;
    const x=this.x+(crew.x-this.x)*(wall-this.z)/(crew.z-this.z);
@@ -188,14 +192,77 @@ export class ShipInterior{
   return {ok:true,name:crew.name,message:responses[crew.id]||responses.security};
  }
 
+ // Context-sensitive furniture interaction; real gameplay state is committed by UI.
+ cabinOptions(){
+  if(!cabinContains(this.x,this.z)||this.deck!=="upper")return [];
+  return this.personalCabin.items.flatMap(f=>(CABIN_USES[f.kind]||[]).filter(a=>cabinUseAvailable(this,f,a,cabinFootprint)).map(action=>({id:f.id,kind:f.kind,action})));
+ }
+ cabinAction(id,action,key){
+  if(action==="stand"){this.cabinActivity=null;return {ok:true,message:"立ち上がりました"};}
+  const f=this.personalCabin.items.find(item=>item.id===id);
+  if(this.cabinActivity||!cabinContains(this.x,this.z)||!cabinUseAvailable(this,f,action,cabinFootprint))return {ok:false,message:"家具の近くで操作してください"};
+  if(action==="outfit"||action==="weapon")return {ok:true,message:"装備を選択しました"};
+  const result=applyCabinLife(this.personalCabin.life,action,key);
+  if(!result.ok)return result;
+  this.personalCabin={...this.personalCabin,life:result.life};
+  const pose=cabinPose(f,action,this);
+  if(pose)this.cabinActivity={id,action,pose,elapsed:0,duration:action==="sit"||action==="sleep"?Infinity:4};
+  return result;
+ }
+ // Private visits never override duty, security management or a relationship gate.
+ cabinCrewOrder(id,kind){
+  const m=this.crew.find(c=>c.id===id),room=CREW_CABINS.find(r=>r.id===id);
+  if(!m||!room||m.securityManaged||m.deck!=="upper"||this.deck!=="upper")return {ok:false,message:"乗員は現在利用できません"};
+  if(kind!=="return"&&(m.duty||this.distance(m)>3||!this.canReachCrew(m)))return {ok:false,message:"勤務外の乗員に近づいてください"};
+  if(kind==="invite"&&!["friend","bestFriend","lover","family"].includes(this.social.status(id)?.id))return {ok:false,message:"友人以上の信頼関係が必要です"};
+  let goal=room.stand;
+  if(kind==="invite"){
+   // Choose a free spot near the lounge, not a furniture footprint.
+   goal=[{x:-7.6,z:-1.1},{x:-6.8,z:.35},{x:-7.5,z:2.7},{x:-4.15,z:-2.7},{x:-8,z:-2}].find(p=>this.canOccupy(p.x,p.z,{ignoreCrew:false,deck:"upper"})&&this.distance(p)>.65);
+   if(!goal)return {ok:false,message:"自室に空きスペースがありません"};
+  }else if(kind==="return"){
+   const home=SHIP_CREW.find(c=>c.id===id);goal={x:home.x,z:home.z};
+   // Seated stations may be blocked. Approach from a neighbouring walkable point.
+   if(!this.canOccupy(goal.x,goal.z,{ignoreCrew:true,deck:"upper"}))goal=[{x:home.x,z:home.z+.7},{x:home.x-.7,z:home.z},{x:home.x+.7,z:home.z}].find(p=>this.canOccupy(p.x,p.z,{ignoreCrew:true,deck:"upper"}));
+  }else if(kind!=="room")return {ok:false,message:"不明な指示です"};
+  if(!goal)return {ok:false,message:"目的地に通路がありません"};
+  const route=cabinRoute(m,goal,(x,z)=>this.canOccupy(x,z,{ignoreCrew:true,deck:"upper"}));
+  if(!route)return {ok:false,message:"目的地まで移動できません"};
+  this.routine.endIfParticipant?.(this,id);
+  Object.assign(m,{following:false,returning:false,seated:false,seatLocked:false,routineTarget:null,cabinOrder:{kind,goal,route,wait:0}});
+  return {ok:true,message:m.name+(kind==="invite"?"が自室へ向かいます":kind==="room"?"が個室へ向かいます":"が持ち場へ戻ります")};
+ }
+ advanceCabinCrew(m,dt,context){
+  const order=m.cabinOrder;if(!order)return false;
+  if(m.securityManaged){m.cabinOrder=null;return false;}
+  if(order.kind!=="return"&&(["ascent","vtol","touchdown","entry"].includes(context.status)||context.conquest)){
+   m.cabinOrder=null;
+   if(this.cabinCrewOrder(m.id,"return").ok)return true;
+   m.returning=true;return false;
+  }
+  m.moving=false;
+  if(!order.route.length){
+   if(order.kind==="return"){m.cabinOrder=null;m.returning=true;}
+   return true;
+  }
+  const next=order.route[0],d=Math.hypot(next.x-m.x,next.z-m.z);
+  if(d<.07){order.route.shift();return true;}
+  const step=Math.min(d,dt*1.9,.17),x=m.x+(next.x-m.x)*step/d,z=m.z+(next.z-m.z)*step/d;
+  const clear=this.crew.every(other=>other===m||other.deck!=="upper"||Math.hypot(other.x-x,other.z-z)>.51)&&Math.hypot(this.x-x,this.z-z)>.55;
+  if(clear&&this.canOccupy(x,z,{ignoreCrew:true,deck:"upper"})){m.yaw=Math.atan2(x-m.x,z-m.z);m.x=x;m.z=z;m.moving=true;order.wait=0;}
+  else if((order.wait+=dt)>5){order.wait=0;const route=cabinRoute(m,order.goal,(x,z)=>this.canOccupy(x,z,{ignoreCrew:true,deck:"upper"})&&Math.hypot(x-this.x,z-this.z)>.55&&this.crew.every(c=>c===m||Math.hypot(c.x-x,c.z-z)>.51));if(route)order.route=route;}
+  return true;
+ }
  /** Move followers on the real walkable deck, with a central passage at each bulkhead. */
  advanceCrew(dt,context={}){
   this.social.advance(dt);
   if(!valid(dt)||dt<=0)return;
+  if(this.cabinActivity&&((this.cabinActivity.elapsed+=Math.min(.16,dt))>=this.cabinActivity.duration||["ascent","vtol","touchdown","entry"].includes(context.status)))this.cabinActivity=null;
   this.duties.prepare(this,dt,context,SHIP_CREW);
   this.routine.advance(this,dt,context);
   for(const [i,member] of this.crew.entries()){
-   if(member.securityManaged||member.deck!=="upper")continue;
+   if(member.securityManaged||member.deck!=="upper"){member.cabinOrder=null;continue;}
+   if(this.advanceCabinCrew(member,Math.min(.16,dt),context))continue;
    member.moving=false;
    if((!member.following&&!member.returning&&!member.routineTarget)||member.seated)continue;
    const home=SHIP_CREW.find(c=>c.id===member.id);
@@ -239,7 +306,7 @@ export class ShipInterior{
   if(!member)return {ok:false,message:"乗員が見つかりません"};
   if(!member.following&&(this.seated||this.distance(member)>CREW_REACH||!this.canReachCrew(member)))
    return {ok:false,message:member.name+"の近くで追従を頼んでください"};
-  member.following=!member.following;
+  member.cabinOrder=null;member.following=!member.following;
   if(member.following){member.seated=false;member.seatLocked=false;this.routine.endIfParticipant?.(this,member.id);}
   member.returning=false;member.routineTarget=null;
   return {ok:true,message:member.name+(member.following?"が席を立ってついてきます":"はここで待機します"),following:member.following};
@@ -250,6 +317,7 @@ export class ShipInterior{
   if(isSecurity(member.id)&&seated)return {ok:false,message:"保安員は立哨中です"};
   if(this.seated||this.distance(member)>CREW_REACH||!this.canReachCrew(member))
    return {ok:false,message:"乗員の近くで着席を指示してください"};
+  member.cabinOrder=null;
   if(!seated){
    this.routine.endIfParticipant?.(this,id);
    member.seated=false;member.returning=false;member.seatLocked=false;
@@ -287,3 +355,4 @@ export class ShipInterior{
     routineTarget:c.routineTarget?{...c.routineTarget}:null})),social:this.social.snapshot(),routine:this.routine.snapshot(),duties:this.duties.snapshot(),security:this.security.snapshot()};}
  static fromSnapshot(data){return new ShipInterior([1,2].includes(data?.schemaVersion)?data:{});}
 }
+
