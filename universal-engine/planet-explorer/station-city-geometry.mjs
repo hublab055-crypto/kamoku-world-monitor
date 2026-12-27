@@ -8,10 +8,10 @@ function pitchedRoof(g,x,y,z,rx,rz,h,color){
  const a=[x-rx,y,z-rz],b=[x+rx,y,z-rz],c=[x+rx,y,z+rz],d=[x-rx,y,z+rz],e=[x,y+h,z-rz],f=[x,y+h,z+rz];
  for(const p of [[a,e,d],[d,e,f],[e,b,f],[b,c,f],[a,b,e],[d,f,c]])roofTriangle(g,...p,color);
 }
-export function stationCityGeometry({openSky=false}={}){
+export function stationCityGeometry({openSky=false,terraced=false}={}){
  const g=mesh(),floor=12,edge=[.27,.35,.41],roof=[.36,.47,.55],walk=[.59,.63,.61],street=[.22,.30,.35],white=[.88,.91,.84],blue=[.28,.68,.92],green=[.20,.51,.28];
  const mid=(CITY_MIN_Z+CITY_ENTRY_Z)/2,depth=(CITY_ENTRY_Z-CITY_MIN_Z)/2;
- if(openSky){
+ if(openSky&&!terraced){
   // Tessellate the long slabs before curving them: no single chord can cut
   // across the concave walking floor, and the opposite skyline stays visible.
   const tile=(x0,x1,y,z0,z1,col)=>{
@@ -26,7 +26,7 @@ export function stationCityGeometry({openSky=false}={}){
    for(let x=-7;x<7;x+=3.5)tile(x,x+3.5,floor+.02,z,end,street);
    for(const x of [-7.5,7.5])tile(x-.18,x+.18,floor+.045,z,end,[.68,.79,.80]);
   }
- }else{
+ }else if(!openSky){
   box(g,0,5,mid,64,7,depth,edge);
   box(g,0,floor-.05,mid,62,.05,depth,walk);
   box(g,0,floor+.02,mid,7,.04,depth,street);
@@ -84,6 +84,16 @@ export function stationCityGeometry({openSky=false}={}){
    box(g,s*10,floor+3.1,z,1.6,2.3,1.6,green);
   }
   for(let z=-184;z>=CITY_MIN_Z+7;z-=22){box(g,s*13,floor,z,.12,4,.12,edge);box(g,s*13,floor+4,z,.5,.25,.5,white);}
+ }
+ if(terraced){
+  // Arcade gateways over the elevated rear lanes. Posts sit against existing
+  // building walls or outside the walking boundary; the passage stays open.
+  for(const b of CITY_BUILDINGS){
+   const s=b.side,z=b.z-11,c=[.70,.62,.49];
+   box(g,s*49,floor,z,.25,4.5,.45,c);box(g,s*62.4,floor,z,.35,4.5,.45,c);
+   box(g,s*56,floor+4.5,z,6.7,.55,.60,c);
+   box(g,s*56,floor+5.05,z,6.9,.18,.8,[.38,.39,.40]);
+  }
  }
  box(g,CITY_PLAZA.x,floor+.065,CITY_PLAZA.z,3,.045,9,[.34,.58,.60]);
  return g;
