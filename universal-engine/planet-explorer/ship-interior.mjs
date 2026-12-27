@@ -1,3 +1,4 @@
+import {normalizeCabin,cabinBlocked} from "./ship-personal-cabin.mjs?v=20261227-personal-cabin";
 import {ARMORY_SHELVES} from "./ship-armory-layout.mjs?v=20261224-access";
 import {ShipSecurity,isSecurity} from "./ship-security.mjs?v=20261224-access";
 import {UPPER_BULKHEADS,upperDoorHalfWidth,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,ROOF_MIN_Z,roofFixtureBlocked,FIRE_CONTROL,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261224-access";
@@ -34,7 +35,6 @@ import {MACHINES} from "./manual-machining.mjs?v=20261222-walk-clearance";
 import {HOTPLATE} from "./wax-hotplate.mjs?v=20261221-center-lock";
 import {WORKPIECE_SHELF} from "./workshop-cell.mjs?v=20261222-walk-clearance";
 const upperBlockers=[
- ...LIVING_FURNITURE.map(footprint),
  ...UPPER_BULKHEADS.flatMap(z=>[-1,1].map(side=>({x1:side<0?-SHIP_WIDTH/2:upperDoorHalfWidth(z),x2:side<0?-upperDoorHalfWidth(z):SHIP_WIDTH/2,z1:z-.13,z2:z+.13}))),
 ];
 const lowerBlockers=[
@@ -59,6 +59,7 @@ export class ShipInterior{
   this.mode=["interior","cockpit"].includes(data.mode)?data.mode:"interior";
   this.lastCrewId=typeof data.lastCrewId==="string"?data.lastCrewId:null;
   this.seated=Boolean(data.seated);this.deck=restoredDeck(data);
+  this.personalCabin=normalizeCabin(data.personalCabin);
   // Migrate saved stair occupants from the former centre/aft and older starboard ramps.
   if(this.deck==="ramp"&&data.layoutVersion!==5&&(data.layoutVersion===4||!(Math.abs(this.x-DECK_RAMP.x)<=DECK_RAMP.halfWidth&&this.z>=DECK_RAMP.start&&this.z<=DECK_RAMP.end))){
    const progress=data.layoutVersion===4?clamp((this.z-5.1)/3.4,0,1):data.layoutVersion===3?clamp((this.z+3.35)/3.5,0,1):Math.abs(this.x-4.5)<=1.3?clamp((this.z-5.1)/13.9,0,1):clamp((this.z-9.95)/2.6,0,1);
@@ -119,6 +120,7 @@ export class ShipInterior{
   }))return false;
   if(deck==="lower"&&this.vehicleBlocked?.(x,z))return false;
   const r=.27;
+  if(deck==="upper"&&cabinBlocked(this.personalCabin,x,z,r))return false;
   return !(deck==="upper"?upperBlockers:lowerBlockers).some(b=>x+r>b.x1&&x-r<b.x2&&z+r>b.z1&&z-r<b.z2);
  }
  walk(forward=0,sideways=0,dt=1){
@@ -280,7 +282,7 @@ export class ShipInterior{
   return this.social.deepen(id,kind);
  }
  snapshot(){return {schemaVersion:2,layoutVersion:5,deck:this.deck,x:this.x,z:this.z,yaw:this.yaw,pitch:this.pitch,mode:this.mode,
-   lastCrewId:this.lastCrewId,seated:this.seated,suitOn:this.suitOn,hatchPassable:this.hatchPassable,orbitalExterior:this.orbitalExterior,innerHatchOpen:this.innerHatchOpen,roofInnerOpen:this.roofInnerOpen,roofOuterOpen:this.roofOuterOpen,
+   lastCrewId:this.lastCrewId,personalCabin:normalizeCabin(this.personalCabin),seated:this.seated,suitOn:this.suitOn,hatchPassable:this.hatchPassable,orbitalExterior:this.orbitalExterior,innerHatchOpen:this.innerHatchOpen,roofInnerOpen:this.roofInnerOpen,roofOuterOpen:this.roofOuterOpen,
    crew:this.crew.map(c=>({id:c.id,x:c.x,z:c.z,yaw:c.yaw,deck:c.deck,suitOn:c.suitOn,securityManaged:c.securityManaged,following:c.following,seated:c.seated,returning:c.returning,seatLocked:c.seatLocked,
     routineTarget:c.routineTarget?{...c.routineTarget}:null})),social:this.social.snapshot(),routine:this.routine.snapshot(),duties:this.duties.snapshot(),security:this.security.snapshot()};}
  static fromSnapshot(data){return new ShipInterior([1,2].includes(data?.schemaVersion)?data:{});}

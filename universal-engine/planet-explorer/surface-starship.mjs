@@ -1,3 +1,4 @@
+import {normalizeCabin} from "./ship-personal-cabin.mjs?v=20261227-personal-cabin";
 import {SecurityArmory,SurfaceEncounter} from "./surface-security.mjs?v=20261226-aim";
 import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
 /** Single mobile spacecraft: a parked geodetic footprint; only one planet can own it. */
@@ -11,6 +12,7 @@ export class SurfaceStarship{
  constructor(data=null){
   this.securityArmory=new SecurityArmory(data?.securityArmory);this.surfaceEncounter=new SurfaceEncounter(data?.surfaceEncounter);
   this.impactScars=(Array.isArray(data?.impactScars)?data.impactScars:[]).filter(q=>Array.isArray(q?.position)&&q.position.length===3&&q.position.every(finite)&&["pulse","machinegun","missile"].includes(q.weapon)).slice(-60).map(q=>({position:[...q.position],weapon:q.weapon}));
+  this.personalCabin=normalizeCabin(data?.personalCabin);
   this.shipSystems=data?.shipSystems||null;this.fuel=finite(data?.fuel)?data.fuel:100;
   this.bodyId=typeof data?.bodyId==="string"?data.bodyId:null;
   this.lat=finite(data?.lat)?Math.max(-89,Math.min(89,data.lat)):null;
@@ -130,6 +132,6 @@ export class SurfaceStarship{
   return {x:eastM,z:northM,hatchX:hx,hatchZ:hz,distanceM:Math.hypot(hx-x,hz-z),hullDistanceM:Math.hypot(dx,dz)};
  }
  addImpactScar(position,weapon){if(!Array.isArray(position)||position.length!==3||!position.every(finite)||!["pulse","machinegun","missile"].includes(weapon))return;this.impactScars.push({position:[...position],weapon});this.impactScars=this.impactScars.slice(-60);}
- snapshot(){return {schemaVersion:2,impactScars:this.impactScars.map(q=>({position:[...q.position],weapon:q.weapon})),securityArmory:this.securityArmory.snapshot(),surfaceEncounter:this.surfaceEncounter.snapshot(),shipSystems:this.shipSystems,fuel:this.fuel,bodyId:this.bodyId,lat:this.lat,lon:this.lon,yaw:this.yaw,hatchOpen:this.hatchOpen,flight:this.flight,landingProgress:this.landingProgress,padElevationM:this.padElevationM,recallProgress:this.recallProgress,recallFrom:this.recallFrom,recallTo:this.recallTo,recallDuration:this.recallDuration,remotePilotId:this.remotePilotId};}
+ snapshot(){return {schemaVersion:2,personalCabin:normalizeCabin(this.personalCabin),impactScars:this.impactScars.map(q=>({position:[...q.position],weapon:q.weapon})),securityArmory:this.securityArmory.snapshot(),surfaceEncounter:this.surfaceEncounter.snapshot(),shipSystems:this.shipSystems,fuel:this.fuel,bodyId:this.bodyId,lat:this.lat,lon:this.lon,yaw:this.yaw,hatchOpen:this.hatchOpen,flight:this.flight,landingProgress:this.landingProgress,padElevationM:this.padElevationM,recallProgress:this.recallProgress,recallFrom:this.recallFrom,recallTo:this.recallTo,recallDuration:this.recallDuration,remotePilotId:this.remotePilotId};}
  static fromSnapshot(data){return new SurfaceStarship([1,2].includes(data?.schemaVersion)?data:null);}
 }

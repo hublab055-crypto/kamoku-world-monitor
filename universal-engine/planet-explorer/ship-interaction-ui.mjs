@@ -1,7 +1,9 @@
+import {installPersonalCabinUI} from "./ship-personal-cabin-ui.mjs?v=20261227-personal-cabin";
 import {isStationPort,dockPortId} from "./space-station.mjs?v=20261227-city-expansion";
 import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
 /** Adds ship-specific navigation and proximity controls to the existing voyage HUD. */
-export function installShipInteractionUI({get,getRoutes,onSit,onStand,onHatch,onExit,onTransfer,onChooseRoute,notify}){
+export function installShipInteractionUI({get,getRoutes,onSit,onStand,onHatch,onExit,onTransfer,onChooseRoute,notify,onCabinSave}){
+ const cabinUI=installPersonalCabinUI({get,save:onCabinSave,notify});
  const parent=document.getElementById("space-flight");
  if(!parent)return {update:()=>{}};
  const style=document.createElement("style");
@@ -36,6 +38,7 @@ export function installShipInteractionUI({get,getRoutes,onSit,onStand,onHatch,on
   button.addEventListener("click",()=>run(fn));actions.append(button);
  }
  function update(force=false){
+  cabinUI.update(force);
   const v=get(),show=v?.kind==="surface-to-surface"&&!v.carrierDocking?.visitor;
   root.hidden=!show;
   seatQuick.hidden=!show||(!v.seated&&!v.isNearSeat())||!!v.interior?.buggyMounted||(!v.seated&&v.interior?.deck==="lower");

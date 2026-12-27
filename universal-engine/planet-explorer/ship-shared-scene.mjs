@@ -1,6 +1,6 @@
 /** Shared WebGL2 geometry: the cabin is drawn on the same framebuffer and view matrix as the world. */
-import {ESCAPE_ALTITUDE_M} from "./ship-journey.mjs?v=20261225-station";
-import {createShipGeometry} from "./ship-interior-3d.mjs?v=20261225-station";
+import {ESCAPE_ALTITUDE_M} from "./ship-journey.mjs?v=20261227-personal-cabin";
+import {createShipGeometry} from "./ship-interior-3d.mjs?v=20261227-personal-cabin";
 export function triangleSoupToIndexed(soup){
  if(!soup||soup.length%9!==0)throw Error("Ship mesh data must have position/normal/color stride 9");
  const vertices=soup.length/9;
@@ -14,7 +14,7 @@ export function triangleSoupToIndexed(soup){
  return {positions,normals,colors,indices};
 }
 export function sharedShipInteriorGeometry(open=false,rampEndY=-2){
- return triangleSoupToIndexed(createShipGeometry(open,false,rampEndY));
+ return triangleSoupToIndexed(createShipGeometry(open,false,rampEndY,false));
 }
 export function celestialBallGeometry(color=[.5,.65,.84],rings=22,sectors=42){
  const positions=[],normals=[],colors=[],indices=[];
