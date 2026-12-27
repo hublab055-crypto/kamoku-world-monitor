@@ -7,3 +7,8 @@ export function joystickMovement(stick){
  const x=clamp(Number(stick?.x)||0,-1,1),y=clamp(Number(stick?.y)||0,-1,1);
  return {forward:-y,strafe:-x};
 }
+
+/** Port/local-ship cameras use +X as screen-right. Do not reuse the ground correction here. */
+export function portJoystickMovement(stick){
+ const axes=joystickMovement(stick);return {forward:axes.forward,strafe:-axes.strafe};
+}

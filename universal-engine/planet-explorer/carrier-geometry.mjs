@@ -1,5 +1,5 @@
-import {PORT_BERTHS,portServices,PORT_ACCESS_Z,officerFor} from "./carrier-port.mjs?v=20261226-city";
-import {CARRIER_DECK_Y,CARRIER_GATE} from "./carrier-docking.mjs?v=20261226-city";
+import {PORT_BERTHS,portServices,PORT_ACCESS_Z,officerFor} from "./carrier-port.mjs?v=20261227-city-expansion";
+import {CARRIER_DECK_Y,CARRIER_GATE} from "./carrier-docking.mjs?v=20261227-city-expansion";
 /** Dedicated 360 m carrier hull (local -Z bow). A clear central deck
  * is bounded by independent outboard propulsion and service structures. */
 const mesh=()=>({positions:[],normals:[],colors:[],indices:[]});
@@ -26,7 +26,7 @@ function ring(g,x,y,z,r,depth,outer,inner){
   tri(g,[x,y,z-.1],p(i,r*.69,z-.1),p(i+1,r*.69,z-.1),inner);
  }
 }
-export function carrierGeometry(station=false){
+export function carrierGeometry(station=false,portId="orbital-station"){
  const g=mesh(),hull=[.46,.54,.60],armor=[.28,.37,.43],dark=[.085,.14,.19],deck=[.24,.31,.36],metal=[.65,.72,.75],blue=[.13,.69,1],amber=[1,.69,.16],red=[1,.28,.12],green=[.25,1,.58];
  // Central tapered keel, full-width flat landing deck above it.
  if(station){
@@ -71,7 +71,7 @@ export function carrierGeometry(station=false){
   const o=officerFor({berthId:b.id});box(g,o.x,12,o.z,1.3,.95,.65,dark);box(g,o.x,12.95,o.z,.8,.12,.45,blue);
  }
  for(let z=-124;z<=168;z+=13)box(g,0,12.03,z,.24,.09,3,metal);
- for(const service of portServices({portId:station?"orbital-station":"fleet-carrier"})){
+ for(const service of portServices({portId:station?portId:"fleet-carrier"})){
   box(g,service.x,12,service.z-2,9,1.15,1.6,dark);
   box(g,service.x,13.15,service.z-2,9,.15,1.6,service.id==="market"?green:service.id==="shipyard"?amber:blue);
   box(g,service.x,17,service.z-5,8,.9,.25,service.id==="market"?green:service.id==="shipyard"?amber:blue);
@@ -79,7 +79,7 @@ export function carrierGeometry(station=false){
  return g;
 }
 /** Floating gate visible from the stern at the exact guidance coordinates. */
-export function stationGeometry(){return carrierGeometry(true);}
+export function stationGeometry(portId="orbital-station"){return carrierGeometry(true,portId);}
 export function carrierGateGeometry(){
  const g=mesh(),c=[.23,1,.59],y=CARRIER_GATE[1],z=-CARRIER_GATE[2];
  for(const x of [-24,24]){box(g,x,y-24,z,.8,48,.8,c);box(g,x*.75,y-24,z,6,.8,.8,c);box(g,x*.75,y+24,z,6,.8,.8,c);}

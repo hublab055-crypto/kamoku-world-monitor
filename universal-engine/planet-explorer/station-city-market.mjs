@@ -1,4 +1,4 @@
-import {CITY_NPCS,CITY_TOPICS,cityReply} from "./station-city.mjs?v=20261226-city";
+import {CITY_NPCS,CITY_TOPICS,cityReply} from "./station-city.mjs?v=20261227-city-expansion";
 export const CITY_GOODS=Object.freeze({
  water:{name:"飲料水",shop:"market",price:35,stock:50,consumable:true},
  fruit:{name:"水耕栽培フルーツ",shop:"market",price:85,stock:30,consumable:true},
@@ -8,7 +8,15 @@ export const CITY_GOODS=Object.freeze({
  tea:{name:"ハーブティー",shop:"cafe",price:60,stock:50,consumable:true},
  notebook:{name:"航海ノート",shop:"book",price:120,stock:24},
  book:{name:"軌道都市の歴史",shop:"book",price:260,stock:18},
- souvenir:{name:"ASTRA-01 記念模型",shop:"book",price:480,stock:12}
+ souvenir:{name:"ASTRA-01 記念模型",shop:"book",price:480,stock:12},
+ bread:{name:"焼きたてパン",shop:"bakery",price:95,stock:40,consumable:true},
+ croissant:{name:"クロワッサン",shop:"bakery",price:140,stock:30,consumable:true},
+ planter:{name:"小型水耕栽培ポット",shop:"garden-shop",price:1800,stock:12},
+ seeds:{name:"野菜の種セット",shop:"garden-shop",price:200,stock:30},
+ circuit:{name:"交換用電子基板",shop:"electronics",price:4800,stock:16},
+ sensor:{name:"汎用センサーモジュール",shop:"electronics",price:3500,stock:18},
+ stew:{name:"宇宙野菜シチュー",shop:"diner",price:320,stock:36,consumable:true},
+ dinner:{name:"セレス定食",shop:"diner",price:550,stock:30,consumable:true}
 });
 const integer=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b;
 export function restoreCityMarket(raw){

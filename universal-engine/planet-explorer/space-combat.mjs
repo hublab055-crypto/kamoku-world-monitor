@@ -1,4 +1,4 @@
-import {STATION_CONTACT,isDockPort,dockPortId} from "./space-station.mjs?v=20261225-station";
+import {STATION_CONTACTS,isDockPort,dockPortId} from "./space-station.mjs?v=20261227-city-expansion";
 import {deckLookAngles,deckTargetAngles} from "./deck-targeting.mjs?v=20261224-deck-sight";
 import {GroundDefenseRadar,RADAR_SWEEP_RATE} from "./ground-defense-radar.mjs?v=20261223-defense-watch";
 import {TurretFlights,turretMuzzle,aimedContact,flightPoint,groundFlightEnd,validFlight} from "./turret-flight.mjs?v=20261224-deck-sight";
@@ -22,7 +22,7 @@ const NON_HOSTILES=Object.freeze([
  {id:"trade-caravan",hull:"cargo",name:"貨物船オリオン",type:"ship",faction:"neutral",bearing:32,pitch:-4,distance:650,phase:2.1},
  {id:"trade-wing-1",hull:"cargo",name:"貨物船ヴェガ",type:"ship",faction:"neutral",bearing:35,pitch:-4,distance:665,phase:2.1},
  {id:"trade-wing-2",hull:"cargo",name:"貨物船ノヴァ",type:"ship",faction:"neutral",bearing:29,pitch:-4,distance:665,phase:2.1},
- STATION_CONTACT,
+ ...STATION_CONTACTS,
  ...ASTEROID_CONTACTS
 ]);
 const HOSTILES=Object.freeze([

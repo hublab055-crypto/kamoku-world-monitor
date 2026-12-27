@@ -1,5 +1,5 @@
 import {mesh,box} from "./shipyard-geometry.mjs?v=20261225-large-ship";
-import {CITY_BUILDINGS,CITY_ENTRY_Z,CITY_MIN_Z,CITY_DOOR_HALF,CITY_PLAZA,cityWalls} from "./station-city.mjs?v=20261226-city";
+import {CITY_BUILDINGS,CITY_ENTRY_Z,CITY_MIN_Z,CITY_DOOR_HALF,CITY_PLAZA,cityWalls} from "./station-city.mjs?v=20261227-city-expansion";
 export function stationCityGeometry(){
  const g=mesh(),floor=12,edge=[.27,.35,.41],roof=[.36,.47,.55],walk=[.59,.63,.61],street=[.22,.30,.35],white=[.88,.91,.84],blue=[.28,.68,.92],green=[.20,.51,.28];
  const mid=(CITY_MIN_Z+CITY_ENTRY_Z)/2,depth=(CITY_ENTRY_Z-CITY_MIN_Z)/2;
@@ -10,7 +10,7 @@ export function stationCityGeometry(){
  box(g,0,39,mid,64,3,depth,roof);
  for(const side of [-1,1]){
   box(g,side*63,floor,mid,1,27,depth,edge);
-  for(let z=-185;z>-380;z-=14){
+  for(let z=-185;z>CITY_MIN_Z+2;z-=14){
    box(g,side*61.7,31,z,.25,5,5,blue);
    box(g,side*10,37,z,.35,.3,4,white);
    box(g,side*60,12,z,1.1,9,.8,roof);
@@ -47,7 +47,7 @@ export function stationCityGeometry(){
    box(g,s*10,floor+1,z,.22,3.6,.22,[.44,.31,.21]);
    box(g,s*10,floor+3.1,z,1.6,2.3,1.6,green);
   }
-  for(let z=-184;z>=-375;z-=22){box(g,s*13,floor,z,.12,4,.12,edge);box(g,s*13,floor+4,z,.5,.25,.5,white);}
+  for(let z=-184;z>=CITY_MIN_Z+7;z-=22){box(g,s*13,floor,z,.12,4,.12,edge);box(g,s*13,floor+4,z,.5,.25,.5,white);}
  }
  box(g,CITY_PLAZA.x,floor+.065,CITY_PLAZA.z,3,.045,9,[.34,.58,.60]);
  return g;

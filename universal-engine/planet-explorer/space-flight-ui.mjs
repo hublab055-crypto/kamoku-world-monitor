@@ -1,7 +1,7 @@
-import {STATION_ID,dockPortId} from "./space-station.mjs?v=20261225-station";
+import {isStationPort,dockPortId} from "./space-station.mjs?v=20261227-city-expansion";
 import {CREW_GESTURES} from "./ship-crew-greetings.mjs?v=20261223-defense-watch";
-import {shipEncounterPosition} from "./space-combat.mjs?v=20261225-station";
-import {departCarrier,cancelCarrierDocking} from "./carrier-docking.mjs?v=20261225-station";
+import {shipEncounterPosition} from "./space-combat.mjs?v=20261227-city-expansion";
+import {departCarrier,cancelCarrierDocking} from "./carrier-docking.mjs?v=20261227-city-expansion";
 import {pickShipContact,installShipViewGestures} from "./ship-view-gestures.mjs?v=20261219-screw-rack";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {installShipInterior3D} from "./ship-interior-3d.mjs?v=20261225-station";
@@ -659,7 +659,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
    v.status==="touchdown"?"🛬 接地確認":v.status==="landed"?"✅ 着陸完了":"🛰️ 航行中";
   main.disabled=v.kind==="surface-to-surface"?
    !(v.seated&&(groundReady||v.status==="atmosphere"||v.readyToLand||v.status==="origin-orbit"&&v.destinationId)):!(groundReady?(v.seated!==false&&v.hatchOpen!==true):v.readyToLand);
-  if(v.carrierDocking){main.textContent=v.carrierDocking.stage==="docked"?(dockPortId(v.carrierDocking)===STATION_ID?"🚀 出港":"🚀 発艦"):v.carrierDocking.stage.startsWith("depart")?"発艦中":"着艦中止";main.disabled=!v.seated||v.carrierDocking.stage.startsWith("depart");}
+  if(v.carrierDocking){main.textContent=v.carrierDocking.stage==="docked"?(isStationPort(dockPortId(v.carrierDocking))?"🚀 出港":"🚀 発艦"):v.carrierDocking.stage.startsWith("depart")?"発艦中":"着艦中止";main.disabled=!v.seated||v.carrierDocking.stage.startsWith("depart");}
   if(v.seated===false){
    $("flight-left").disabled=true;$("flight-right").disabled=true;
   }else{

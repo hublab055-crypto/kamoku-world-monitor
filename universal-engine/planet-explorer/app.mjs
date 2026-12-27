@@ -1,4 +1,4 @@
-import {dockPortId,dockPortName} from "./space-station.mjs?v=20261225-station";
+import {dockPortId,dockPortName} from "./space-station.mjs?v=20261227-city-expansion";
 import {installOfficerCommandDialog,canOpenOfficerCommand,assignOfficerCompanion,officerCargoGateAvailable} from "./officer-command-ui.mjs?v=20261224-officer-rts";
 import {segmentContact} from "./deck-targeting.mjs?v=20261224-deck-sight";
 import {flightPoint,groundFlightEnd} from "./turret-flight.mjs?v=20261224-deck-sight";
@@ -19,13 +19,13 @@ import {installDeckOperationsUI} from "./ship-deck-operations-ui.mjs?v=20261224-
 import {INNER_HATCH_Z,stationNear,roofAirlockNear} from "./ship-deck-operations.mjs?v=20261224-access";
 import {CrewMining,advanceGroundCrew,crewGroundFireReady,atDutyStation} from "./crew-duty.mjs?v=20261224-officer-rts";
 import {stepSurfaceDrive as crewSurfaceStep,shipFrame as crewShipFrame,surfaceHullBlocked as crewHullBlocked,surfaceHeight as crewSurfaceHeight,surfacePoseSnapshot as crewSurfaceSnapshot} from "./buggy-surface-drive.mjs?v=20261223-defense-watch";
-import {SpaceCombat} from "./space-combat.mjs?v=20261225-station";
+import {SpaceCombat} from "./space-combat.mjs?v=20261227-city-expansion";
 import {aimTurret} from "./ship-turrets.mjs?v=20261223-defense-watch";
 import {CAPTURE_RADIUS,TAX_RADIUS} from "./conquest-system.mjs?v=20261219-conquest";
 import {installConquestUI} from "./conquest-ui.mjs?v=20261219-conquest";
 import {CarrierGuild} from "./carrier-guild.mjs?v=20261223-defense-watch";
-import {enterCarrierDeck,leaveCarrierDeck,portNearby,issueVisitPass} from "./carrier-port.mjs?v=20261226-city";
-import {installCarrierPortUI} from "./carrier-port-ui.mjs?v=20261227-port-walk";
+import {enterCarrierDeck,leaveCarrierDeck,portNearby,issueVisitPass} from "./carrier-port.mjs?v=20261227-city-expansion";
+import {installCarrierPortUI} from "./carrier-port-ui.mjs?v=20261227-city-expansion";
 import {pedestrianRampEntry,pedestrianRampExit,walkingShipYaw} from "./pedestrian-ship-ramp.mjs?v=20261223-defense-watch";
 import {blockedByStoneWall} from "./construction-system.mjs";
 import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261223-defense-watch";
@@ -40,7 +40,7 @@ import {installHenshinUI} from "./henshin-ui.mjs?v=20261121-native";
 import {AVATAR_V10_STORAGE,normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261223-defense-watch";
 import {AVATAR_DAILY_ACTIONS} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
 import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=20261224-deck-sight";
-import {shipContactDistance} from "./space-combat.mjs?v=20261225-station";
+import {shipContactDistance} from "./space-combat.mjs?v=20261227-city-expansion";
 import {installShipPilotPanel} from "./ship-pilot-panel.mjs?v=20261201-mobile-hud";
 import {installMobileStarshipHUD} from "./mobile-starship-hud.mjs?v=20261219-carrier-port";
 import {installMobilePlayUI} from "./mobile-play-ui.mjs?v=20261205-fasteners";
@@ -50,22 +50,22 @@ import {SolarSystem,BODIES,STAR_SYSTEMS,bodyById,createCelestialPlanet,applyCele
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
-import {ShipJourney} from "./ship-journey.mjs?v=20261226-city";
+import {ShipJourney} from "./ship-journey.mjs?v=20261227-city-expansion";
 import {SHIP_CREW,SHIP_STATIONS} from "./ship-interior.mjs?v=20261224-access";
 import {SurfaceStarship} from "./surface-starship.mjs?v=20261226-aim";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261222-walk-clearance";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
-import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261226-city";
-import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261225-rack-select";
-import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261225-station";
+import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261227-city-expansion";
+import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261227-city-expansion";
+import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261227-city-expansion";
 import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20261223-defense-watch";
 import {installCelestialSkyViewport} from "./celestial-sky-viewport.mjs?v=20261112-warp";
 import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261227-port-walk";
+import {ExplorerRenderer} from "./render.mjs?v=20261227-city-expansion";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -81,12 +81,12 @@ import {FactionStrategy} from "./faction-strategy.mjs?v=0.9g-strategy";
 import {installStrategyUI} from "./faction-strategy-ui.mjs?v=0.9g-strategy";
 import {installTerritoryUI} from "./territory-ui.mjs?v=0.9o-public-bonds";
 import {installOwnerEditor} from "./owner-editor-ui.mjs?v=0.9c-asset-v2";
-import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261226-city";
+import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261227-city-expansion";
 import {installDesignStudio} from "./design-studio-ui.mjs?v=20261127-carry";
 import {installAssetStudio} from "./asset-studio-ui.mjs?v=0.9c-asset-v2";
 import {BattleTest} from "./battle-test.mjs?v=20261219-conquest";
 import {installWorldFeedbackUI} from "./world-feedback-ui.mjs?v=0.9g-guards";
-import {joystickMovement} from "./stick-input.mjs";
+import {joystickMovement,portJoystickMovement} from "./stick-input.mjs?v=20261227-city-expansion";
 import {screenStickFacing,screenHeadingForStick,keepStickCameraHeading} from "./screen-stick-motion.mjs?v=0.9ba";
 import {HutAccess,HUT} from "./buildings.mjs";
 import {BOOK_MAP,BookCollection,pagesForBook} from "./books.mjs";
@@ -1106,9 +1106,9 @@ function walkToHarborWharf(id){
  squad.repositionAfterLanding();renderer.patchKey=null;
  return {ok:true,message:"⚓ "+wharf.name+"の旅客ターミナル入口に到着しました"};
 }
-function inputVector(){
+function inputVector(portLocal=false){
  const on=k=>keys.has(k)||touches.has(k);
- const axes=controlMode==="stick"?joystickMovement(stick):{forward:0,strafe:0};
+ const axes=controlMode==="stick"?(portLocal?portJoystickMovement(stick):joystickMovement(stick)):{forward:0,strafe:0};
  return {forward:(on("w")||on("arrowup")?1:0)-(on("s")||on("arrowdown")?1:0)+axes.forward,
   strafe:(on("d")?1:0)-(on("a")?1:0)+axes.strafe,
   turn:(on("e")||on("right")?1:0)-(on("q")||on("left")?1:0)};
@@ -1229,7 +1229,7 @@ function doFrame(t,source="window",xrFrameInput=null){
   if(voyage.carrierDocking?.visitor){
    voyageUI?.render(0);shipInteractionUI?.update();shipCombatUI?.update(0,{vr:source==="xr"});
    $("action-pad").hidden=true;
-   const traveledM=carrierPortUI?.update(dt,source==="xr"?xrFrameInput||{}:inputVector(),source==="xr")||0;
+   const traveledM=carrierPortUI?.update(dt,source==="xr"?xrFrameInput||{}:inputVector(true),source==="xr")||0;
    $("stick-area").hidden=source==="xr"||controlMode!=="stick"||!carrierPortUI?.walking();
    if(source==="window"){renderer.frame(controller,dt);requestAnimationFrame(doFrame);}
    return {traveledM,altitudeM:1.62,blocked:false,indoor:true,onShip:true};

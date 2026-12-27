@@ -1,11 +1,11 @@
-import {STATION_ID,isDockPort,dockPortId} from "./space-station.mjs?v=20261225-station";
+import {STATION_CONTACTS,isStationPort,isDockPort,dockPortId} from "./space-station.mjs?v=20261227-city-expansion";
 import {nextRadarRange,normalizeRadarRange} from "./ship-radar.mjs?v=20261223-defense-watch";
-import {CARRIER_ID,carrierDockingLabel,requestCarrierDocking,toggleCarrierAssist,cancelCarrierDocking,departCarrier} from "./carrier-docking.mjs?v=20261225-station";
+import {CARRIER_ID,carrierDockingLabel,requestCarrierDocking,toggleCarrierAssist,cancelCarrierDocking,departCarrier} from "./carrier-docking.mjs?v=20261227-city-expansion";
 import {pickShipContact} from "./ship-view-gestures.mjs?v=20261109-cabin-tap";
 import {installShipService} from "./ship-service-ui.mjs?v=20261223-defense-watch";
 import {installTurretEditor} from "./ship-turret-editor.mjs?v=20261223-defense-watch";
 import {normalizeTurrets} from "./ship-turrets.mjs?v=20261223-defense-watch";
-import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261225-station";
+import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261227-city-expansion";
 import {xrCockpitControlHit} from "./ship-control-hit.mjs?v=20261223-defense-watch";
 import {xrHologramControlHit} from "./ship-hologram-vr.mjs?v=20261224-deck-sight";
 import {installCockpitDashboard} from "./ship-cockpit-dashboard-ui.mjs?v=20261223-defense-watch";
@@ -147,7 +147,7 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
   return result;
  }
  const requestDock=radioButton("🛬 空母に着艦申請",m=>requestDocking(m,CARRIER_ID));
- const requestStation=radioButton("🛰️ ステーション入港申請",m=>requestDocking(m,STATION_ID));
+ const requestStations=STATION_CONTACTS.map(s=>radioButton("🛰️ "+s.name+" 入港申請",m=>requestDocking(m,s.id)));
  const assistDock=radioButton("進入支援 OFF",()=>toggleCarrierAssist(getVoyage()));
  const cancelDock=radioButton("着艦中止",()=>cancelCarrierDocking(getVoyage()));
  const launchDock=radioButton("🚀 発艦",()=>departCarrier(getVoyage()));
@@ -197,15 +197,14 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
   const last=m?.radioEvents.at(-1);
   const target=m?.allContacts.find(contact=>contact.id===v.navigationTarget?.id);
   const trading=target&&["friendly","neutral"].includes(target.faction)&&combatEligible(v)&&shipContactDistance(target,v)<=500;
-  trade.hidden=!trading||Boolean(v.carrierDocking)||target?.id===STATION_ID;
+  trade.hidden=!trading||Boolean(v.carrierDocking)||isStationPort(target?.id);
   channel.hidden=Boolean(v.carrierDocking);channel.disabled=!target;
   const docking=v.carrierDocking;
-  requestDock.hidden=requestStation.hidden=Boolean(docking);
-  requestDock.disabled=requestStation.disabled=!v.seated||!v.canTranslate||v.inWarp||!m||v.radioEnabled===false;
+  for(const b of [requestDock,...requestStations]){b.hidden=Boolean(docking);b.disabled=!v.seated||!v.canTranslate||v.inWarp||!m||v.radioEnabled===false;}
   assistDock.hidden=!docking||!["countdown","approach"].includes(docking.stage);
   assistDock.textContent="進入支援 "+(docking?.assist?"OFF":"ON");
   cancelDock.hidden=!docking||docking.stage==="docked"||docking.stage.startsWith("depart");
-  launchDock.textContent=dockPortId(docking)===STATION_ID?"🚀 出港":"🚀 発艦";
+  launchDock.textContent=isStationPort(dockPortId(docking))?"🚀 出港":"🚀 発艦";
   launchDock.hidden=docking?.stage!=="docked";launchDock.disabled=!v.seated;
   radioLine.textContent=carrierDockingLabel(v)||radioFeedback||(radioExpanded&&target?
    target.name+" ／ "+Math.round(shipContactDistance(target,v))+" m"+(["friendly","neutral"].includes(target.faction)?" ／ 交易圏500m":""):

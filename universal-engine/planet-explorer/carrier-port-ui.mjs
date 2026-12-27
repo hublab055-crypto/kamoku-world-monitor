@@ -1,13 +1,13 @@
-import {PortWalkControls,lookPort,portFloorPoint} from "./port-walk-controls.mjs?v=20261227-port-walk";
-import {showCityPanel} from "./station-city-ui.mjs?v=20261226-city";
-import {isCity,cityDistrict,CITY_NPCS,endCityChat} from "./station-city.mjs?v=20261226-city";
-import {installLargeShipUI} from "./large-ship-ui.mjs?v=20261226-city";
-import {renderShipyardPanel,yardJobText} from "./shipyard-ui.mjs?v=20261226-city";
-import {jobProgress} from "./shipyard.mjs?v=20261226-city";
-import {STATION_ID,STATION_NAME,dockPortId} from "./space-station.mjs?v=20261225-station";
-import {portNearby,issueVisitPass,leaveCarrierDeck,validPass,PORT_BERTHS,stationService} from "./carrier-port.mjs?v=20261226-city";
+import {PortWalkControls,lookPort,portFloorPoint} from "./port-walk-controls.mjs?v=20261227-city-expansion";
+import {showCityPanel} from "./station-city-ui.mjs?v=20261227-city-expansion";
+import {isCity,cityDistrict,CITY_NPCS,endCityChat} from "./station-city.mjs?v=20261227-city-expansion";
+import {installLargeShipUI} from "./large-ship-ui.mjs?v=20261227-city-expansion";
+import {renderShipyardPanel,yardJobText} from "./shipyard-ui.mjs?v=20261227-city-expansion";
+import {jobProgress} from "./shipyard.mjs?v=20261227-city-expansion";
+import {isStationPort,stationHasShipyard,dockPortId,dockPortName} from "./space-station.mjs?v=20261227-city-expansion";
+import {portNearby,issueVisitPass,leaveCarrierDeck,validPass,PORT_BERTHS,stationService,beginPortStaffChat,endPortStaffChat} from "./carrier-port.mjs?v=20261227-city-expansion";
 import {QUESTS,PORT_FACTIONS} from "./carrier-guild.mjs?v=20261219-conquest";
-import {marketPrice} from "./workshop-market.mjs?v=20261226-city";
+import {marketPrice} from "./workshop-market.mjs?v=20261227-city-expansion";
 export function installCarrierPortUI({getRenderer,getVoyage,getCombat,getGuild,getLedger,getDay,getBody,getBodies,getDestinations,getName,deliveryContext,save,notify,rampEnd}){
  const panel=document.createElement("section");panel.id="carrier-port";panel.hidden=true;
  const style=document.createElement("style");style.textContent=`
@@ -33,7 +33,7 @@ export function installCarrierPortUI({getRenderer,getVoyage,getCombat,getGuild,g
  const heading=label=>{const h=document.createElement("h3");h.textContent=label;dialog.append(h);};
  const row=label=>{const r=document.createElement("div");r.className="port-row";const t=document.createElement("span");t.textContent=label;r.append(t);dialog.append(r);return r;};
  const run=(fn,{persist=true}={})=>{const r=fn();if(r?.message)notify(r.message);if(r?.ok&&persist){const saved=save();if(saved?.ok===false)notify(saved.message);}last="";return r;};
- const close=()=>{if(lastVisit){lastVisit.yardView="";endCityChat(lastVisit);delete lastVisit.portTalking;}open=null;yardShown=null;panel.classList.remove("yard-preview");dialog.hidden=true;dialog.replaceChildren();};
+ const close=()=>{if(lastVisit){lastVisit.yardView="";endCityChat(lastVisit);endPortStaffChat(lastVisit);delete lastVisit.portTalking;}open=null;yardShown=null;panel.classList.remove("yard-preview");dialog.hidden=true;dialog.replaceChildren();};
  const largeUI=installLargeShipUI({getYard:()=>getLedger()?.market?.shipyard,
   act:(action,args)=>getLedger()?.shipyard(action,args),save,notify,leave:()=>{
    const p=getVoyage()?.carrierDocking?.visitor,r=getLedger()?.shipyard("large-leave");
@@ -46,7 +46,8 @@ export function installCarrierPortUI({getRenderer,getVoyage,getCombat,getGuild,g
   const d=getVoyage()?.carrierDocking,p=d?.visitor,near=portNearby(d,rampEnd).find(s=>s.id===id);
   if(!(id==="city-bag"&&isCity(p))&&!near?.available)return close();
   if(!id.startsWith("city-npc-")||open!==id)endCityChat(p);
-  walker.cancel();p.portTalking=id==="officer"?"officer-"+d.berthId:null;open=id;dialog.hidden=false;dialog.replaceChildren();
+  if(!id.startsWith("port-staff-")||open!==id)endPortStaffChat(p);
+  walker.cancel();p.portTalking=id==="officer"?"officer-"+d.berthId:id.startsWith("port-staff-")?id:null;open=id;dialog.hidden=false;dialog.replaceChildren();
   const g=getGuild(),ledger=getLedger();
   button(dialog,"閉じる",close);
   if(id.startsWith("city-")){
@@ -54,7 +55,7 @@ export function installCarrierPortUI({getRenderer,getVoyage,getCombat,getGuild,g
    return;
   }
   if(id==="shipyard"){
-   if(dockPortId(d)!==STATION_ID)return close();
+   if(!stationHasShipyard(dockPortId(d)))return close();
    yardShown=ledger?.market?.shipyard;
    renderShipyardPanel(dialog,{market:ledger?.market,tab:yardTab,view:p.yardView||"",
     setTab:t=>{yardTab=t;showService(id);},
@@ -67,16 +68,22 @@ export function installCarrierPortUI({getRenderer,getVoyage,getCombat,getGuild,g
    return;
   }
   p.yardView="";
+  if(id.startsWith("port-staff-")){
+   const npc=beginPortStaffChat(p,id);if(!npc)return close();
+   heading(npc.name+" ｜ "+npc.role);const reply=line(dialog,"こんにちは。ご入港お疲れさまです。");
+   for(const [label,message] of [["仕事について","私は"+npc.role+"です。入出港や艦内設備を支えています。"],["最近の様子","今日も交代で巡回しています。中央通路は歩行者と作業員が利用します。"],["またね","それでは、よい航行を。"]])button(dialog,label,()=>{reply.textContent=message;});
+   return;
+  }
   if(id==="officer"){
-   const station=dockPortId(d)===STATION_ID;
+   const station=isStationPort(dockPortId(d));
    heading(station?"港湾管理官":"甲板管理官");
-   line(dialog,station?"ようこそ ASTRA-01 へ。入港証を受け取り、中央通路から商店街・居住都市へ進めます。自艦の整備・補給も承ります。":"ようこそ。艦内取引区画と任務受付の入艦許可を発行します。指令区域には入れません。");
+   line(dialog,station?"ようこそ。入港証を受け取り、中央通路から商店街・居住都市へ進めます。自艦の整備・補給も承ります。":"ようこそ。艦内取引区画と任務受付の入艦許可を発行します。指令区域には入れません。");
    button(dialog,station?"一時入港証を申請":"一時入艦証を申請",()=>{run(()=>issueVisitPass(d));showService(id);});
    if(station){line(dialog,"燃料 "+Math.round(getVoyage().fuel)+"%");button(dialog,"船体整備・燃料補給（試用無料）",()=>{run(()=>stationService(getVoyage(),getCombat?.()));showService(id);},!validPass(p));}
    return;
   }
   if(id==="market"){
-   heading(dockPortId(d)===STATION_ID?"ステーション市場":"艦内マーケット");line(dialog,"残高 "+(ledger?.market.balance??0).toLocaleString()+" UC");
+   heading(isStationPort(dockPortId(d))?"ステーション市場":"艦内マーケット");line(dialog,"残高 "+(ledger?.market.balance??0).toLocaleString()+" UC");
    for(const s of ledger?.stacks||[]){const r=row(s.name+" / 所持 "+s.count);for(const buy of [true,false])button(r,(buy?"買 ":"売 ")+marketPrice(ledger.market,s.id,s.base,buy)+" UC",()=>{run(()=>ledger.trade(buy?"buy-stack":"sell-stack",s.id));showService(id);});}
    for(const item of ledger?.inventory.items||[]){const r=row(item.name);button(r,"売却",()=>{run(()=>ledger.trade("sell-part",item.id));showService(id);});}
    for(const item of ledger?.market.listings||[]){const r=row(item.name);button(r,"購入 "+marketPrice(ledger.market,"parts",item.base,true)+" UC",()=>{run(()=>ledger.trade("buy-part",item.id));showService(id);});}
@@ -111,7 +118,7 @@ export function installCarrierPortUI({getRenderer,getVoyage,getCombat,getGuild,g
   if(!p){labels.replaceChildren();largeUI.hide();if(lastVisit){close();walker.cancel();lastVisit=null;}const c=deliveryContext();if(c?.distance<=25&&getGuild()?.activeDelivery){delivery.hidden=false;delivery.textContent="配送品を引き渡す";}return 0;}
   if(lastVisit!==p){lastVisit=p;last="";actions.dataset.key="";close();}
   if(p.largeShipBoarded){
-   if(dockPortId(d)===STATION_ID&&getLedger()?.market?.shipyard?.session){panel.hidden=true;return largeUI.update(dt,input,vr);}
+   if(stationHasShipyard(dockPortId(d))&&getLedger()?.market?.shipyard?.session){panel.hidden=true;return largeUI.update(dt,input,vr);}
    p.largeShipBoarded=false;last="";actions.dataset.key="";
   }
   largeUI.hide();
@@ -127,7 +134,7 @@ export function installCarrierPortUI({getRenderer,getVoyage,getCombat,getGuild,g
     if(bar){bar.hidden=!stock?.job;bar.value=jobProgress(stock?.job);}
    }
   }
-  const city=dockPortId(d)===STATION_ID&&isCity(p);
+  const city=isStationPort(dockPortId(d))&&isCity(p);
   // Projected labels are hints; interaction still requires simulation proximity.
   cityLabelTick+=Math.max(0,dt);
   if(vr||!dialog.hidden)labels.replaceChildren();
@@ -136,11 +143,11 @@ export function installCarrierPortUI({getRenderer,getVoyage,getCombat,getGuild,g
   }}
   const stamp=nearby.map(n=>n.id+":"+Math.floor(n.distance)+":"+n.available).join(",")+"|"+Math.floor(p.elapsed)+"|"+Math.round(p.yaw*12)+"|"+validPass(p)+"|"+Boolean(walker.target);
   if(stamp!==last){last=stamp;
-   top.textContent=city?STATION_NAME+" ｜ "+cityDistrict(p)+" ｜ "+CITY_NPCS.length+"人の住民":(dockPortId(d)===STATION_ID?STATION_NAME:"空母艦内")+"｜"+d.berthId+"｜"+(d.occupied.length+1)+"/"+PORT_BERTHS.length+" 隻収容｜"+(validPass(p)?(dockPortId(d)===STATION_ID?"入港証 ":"入艦証 ")+Math.ceil((p.pass.expires-p.elapsed)/60)+"分":dockPortId(d)===STATION_ID?"入港証なし":"入艦証なし")+"｜"+getGuild().displayName(getName());
-   line(top,(city?nearby.filter(n=>n.id==="city-exit").concat(nearby.filter(n=>n.id!=="city-exit").slice(0,3)):nearby).map(n=>{const a=Math.atan2(n.x-p.x,-(n.z-p.z))-p.yaw;const dirs=["↑","↗","→","↘","↓","↙","←","↖"];return dirs[((Math.round(a/(Math.PI/4))%8)+8)%8]+" "+n.name+" "+Math.ceil(n.distance)+"m";}).join("　"));
+   top.textContent=city?dockPortName(dockPortId(d))+" ｜ "+cityDistrict(p)+" ｜ "+CITY_NPCS.length+"人の住民":(isStationPort(dockPortId(d))?dockPortName(dockPortId(d)):"空母艦内")+"｜"+d.berthId+"｜"+(d.occupied.length+1)+"/"+PORT_BERTHS.length+" 隻収容｜"+(validPass(p)?(isStationPort(dockPortId(d))?"入港証 ":"入艦証 ")+Math.ceil((p.pass.expires-p.elapsed)/60)+"分":isStationPort(dockPortId(d))?"入港証なし":"入艦証なし")+"｜"+getGuild().displayName(getName());
+   line(top,(city?nearby.filter(n=>n.id==="city-exit").concat(nearby.filter(n=>n.id!=="city-exit").slice(0,3)):nearby.filter(n=>!n.id.startsWith("port-staff-")).concat(nearby.filter(n=>n.id.startsWith("port-staff-")).slice(0,2))).map(n=>{const a=Math.atan2(n.x-p.x,-(n.z-p.z))-p.yaw;const dirs=["↑","↗","→","↘","↓","↙","←","↖"];return dirs[((Math.round(a/(Math.PI/4))%8)+8)%8]+" "+n.name+" "+Math.ceil(n.distance)+"m";}).join("　"));
    if(walker.target)line(top,"指定地点へ移動中");
-   if(p.z>=-132)line(top,dockPortId(d)===STATION_ID?"入港証取得後、中央通路を艦首側へ":"取引区画への入口：中央通路・艦首側");
-   else if(!city&&dockPortId(d)===STATION_ID)line(top,"都市入口：管制盤の先、艦首側の開口部");
+   if(p.z>=-132)line(top,isStationPort(dockPortId(d))?"入港証取得後、中央通路を艦首側へ":"取引区画への入口：中央通路・艦首側");
+   else if(!city&&isStationPort(dockPortId(d)))line(top,"都市入口：艦首側の開口部");
    const active=(city?"city|":"port|")+nearby.filter(n=>n.available).map(n=>n.id).join("|");
    if(actions.dataset.key!==active){actions.dataset.key=active;actions.replaceChildren();for(const n of nearby.filter(n=>n.available))button(actions,n.name+(n.id==="ship"?"へ戻る":n.id==="shipyard"?"を操作":n.id.startsWith("city-shop-")?"で買い物":"と話す"),()=>n.id==="ship"?run(()=>leaveCarrierDeck(v,rampEnd)):showService(n.id));if(city)button(actions,"購入品",()=>showService("city-bag"));button(actions,"保存",()=>{const r=save();notify(r.message);});}
   }
