@@ -47,7 +47,7 @@ test("automatic walking respects pass gates, carrier boundary, city walls and st
  w.bind(d.visitor);w.aim({x:-33,z:d.visitor.z});walk(w,d,{},100);
  assert.ok(d.visitor.x>-17);assert.equal(w.target,null);
 });
-test("all thirty-six residents and six berth officers have deterministic valid V10 profiles",()=>{
+test("all thirty-seven residents and six berth officers have deterministic valid V10 profiles",()=>{
  const models=new Set(Object.keys(AVATAR_V10_MODELS));
  const assets=new Set(["lyra","mina","sera","ren","noah","elio"]);
  assert.equal(models.size,17);
@@ -58,7 +58,7 @@ test("all thirty-six residents and six berth officers have deterministic valid V
   assert.ok(["work","casual"].includes(p.outfit));
   assert.ok(Number.isFinite(p.body.height));assert.deepEqual(portAvatarProfile(id),p);
  }
- assert.equal(new Set(CITY_NPCS.map(n=>JSON.stringify(portAvatarProfile(n.id)))).size,36);
+ assert.equal(new Set(CITY_NPCS.map(n=>JSON.stringify(portAvatarProfile(n.id)))).size,37);
 });
 test("residents walk, turn smoothly and stop to face the nearby player during conversation",()=>{
  const n=cityResidents(70).find(n=>n.moving);
