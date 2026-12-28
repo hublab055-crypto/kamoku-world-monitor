@@ -1,0 +1,93 @@
+// Full independent rotating habitat rings. Coordinates are metres in their own charts.
+import {HABITAT_RADIUS as R,HABITAT_ENTRY as ENTRY,HABITAT_OMEGA,habitatSpin,habitatFrame,habitatFloorRay,spinHabitatMatrix} from "./rotating-habitat.mjs?v=20261228-terraces";
+import {CITY_MIN_Z,cityWalls,cityNearby,cityDistrict,endCityChat} from "./station-city.mjs?v=20261227-city-expansion";
+import {cityElevation,terraceSurface} from "./station-terraces.mjs?v=20261228-terraces";
+const mod=(n,m)=>((n%m)+m)%m,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+export const RING_LENGTH=2*Math.PI*R,RING_END=ENTRY-RING_LENGTH,RING_HALF=62,RING_SPACING=132,RING_IDS=Object.freeze([-1,0,1]),TRANSFER_SECONDS=24;
+export const RING_NAMES=Object.freeze({"-1":"A・西リング","0":"B・中央リング","1":"C・東リング"});
+export const RING_STOPS=12,STOP_DISTANCE=RING_LENGTH/RING_STOPS,TRAM_SPEED=28,TRAM_DWELL=12,EV_SPEED=18,TRAM_COUNT=3;
+export const ringId=p=>RING_IDS.includes(p?.habitatRing)?p.habitatRing:0;
+export const ringOffset=id=>id*RING_SPACING,ringSign=id=>id===0?1:-1,ringClock=()=>Date.now()/1000;
+export const ringZ=z=>ENTRY-Math.max(.000001,mod(ENTRY-z,RING_LENGTH));
+export const ringDistance=z=>mod(ENTRY-z,RING_LENGTH);
+export const ringDeltaZ=(to,from)=>mod(to-from+RING_LENGTH/2,RING_LENGTH)-RING_LENGTH/2;
+export const inOriginalDistrict=(id,z)=>id===0&&z<ENTRY&&z>=CITY_MIN_Z;
+export function ringElevation(id,x,z){z=ringZ(z);if(id!==0)return 0;if(z>=CITY_MIN_Z)return cityElevation(x,z);return cityElevation(x,CITY_MIN_Z)*clamp(1-(CITY_MIN_Z-z)/64,0,1);}
+export function ringDistrict(id,p){if(inOriginalDistrict(id,p.z))return cityDistrict(p);return ["中央駅前","石畳街","庭園住宅","技術区","和風街","物流区","展望住宅","商業区","公園通り","文化区","学園区","運河広場"][Math.floor(ringDistance(p.z)/STOP_DISTANCE)%RING_STOPS];}
+export const ringSurface=(id,x,z)=>inOriginalDistrict(id,z)?terraceSurface(x,z):Math.abs(x)>53?"リング間歩道":Math.abs(x)<4.5?"環状交通路":"市街地";
+const walls=cityWalls().slice(5);
+export function ringBuildings(id){
+ const out=[];for(let d=42,i=0;d<RING_LENGTH-25;d+=84,i++){
+ if(id===0&&d<570)continue;
+ for(const side of [-1,1]){if(mod(i+side+id*2+6,9)===0)continue;
+ const z=ENTRY-d+(side===1?8:-8),x=side*(28+(i%3)*4),rx=9+i%3,rz=12+i%4*3,h=5+mod(i*7+side+id*13+100,17);
+ out.push({x,z,rx,rz,h,side,type:mod(i+side+id,4)});}
+ }return out;
+}
+const buildings=new Map(RING_IDS.map(id=>[id,ringBuildings(id)]));
+export function ringCanWalk(id,x,z,r=.36){
+ if(!RING_IDS.includes(id)||![x,z].every(Number.isFinite)||Math.abs(x)>RING_HALF-r)return false;
+ z=ringZ(z);
+ if(inOriginalDistrict(id,z))return !walls.some(w=>x>w.x0-r&&x<w.x1+r&&z>w.z0-r&&z<w.z1+r);
+ return !buildings.get(id).some(b=>Math.abs(x-b.x)<b.rx+r&&Math.abs(ringDeltaZ(z,b.z))<b.rz+r);
+}
+export function ringFrame(id,x,z){const m=habitatFrame(x+ringOffset(id),z);for(let i=0;i<3;i++)m[12+i]+=m[i]*ringOffset(id);return m;}
+export const ringSpinMatrix=(id,seconds)=>spinHabitatMatrix(seconds*ringSign(id));
+export function ringRay(p,ray,eyeHeight=1.62){
+ const id=ringId(p),offset=ringOffset(id),q=habitatFloorRay({...p,x:p.x+offset},ray,eyeHeight,(x,z)=>ringElevation(id,x-offset,z));
+ return q?{x:q.x-offset,z:ringZ(q.z)}:null;
+}
+export const ringStop=i=>ringZ(ENTRY-15-mod(i,RING_STOPS)*STOP_DISTANCE);
+export function closestRingStop(z){const i=mod(Math.round((ringDistance(z)-15)/STOP_DISTANCE),RING_STOPS),at=ringStop(i);return {i,z:at,distance:Math.abs(ringDeltaZ(at,z)),name:(i+1)+"番停留所"};}
+const LEG=TRAM_DWELL+STOP_DISTANCE/TRAM_SPEED,CYCLE=LEG*RING_STOPS;
+export function tramPose(seconds,id){const t=mod(seconds+id*CYCLE/TRAM_COUNT,CYCLE),i=Math.floor(t/LEG),phase=t-i*LEG,stopped=phase<TRAM_DWELL;return {id,x:-1.65,z:ringZ(ENTRY-i*STOP_DISTANCE-15-(stopped?0:(phase-TRAM_DWELL)*TRAM_SPEED)),stopped,stop:i,wait:stopped?TRAM_DWELL-phase:0};}
+export const ringTrams=seconds=>Array.from({length:TRAM_COUNT},(_,i)=>tramPose(seconds,i));
+export function beginRingTransfer(p,target,seconds=ringClock()){
+ const from=ringId(p),dir=Math.sign(target-from);
+ if(!RING_IDS.includes(target)||Math.abs(target-from)!==1||p.ringRide||p.ringTransfer||p.x*dir<55)return {ok:false,message:"隣接リング側の歩道へ移動してください"};
+ const z0=ringZ(p.z),end=seconds+TRANSFER_SECONDS,angle=ringDistance(z0)/R+ringSign(from)*habitatSpin(seconds);
+ const z1=ringZ(ENTRY-R*(angle-ringSign(target)*habitatSpin(end)));
+ p.ringTransfer={from,to:target,start:seconds,end,angle,x0:p.x,x1:-dir*58.5,z0,z1,h0:ringElevation(from,p.x,z0),h1:ringElevation(target,-dir*58.5,z1)};
+ endCityChat(p);return {ok:true,message:"連絡床に乗りました。24秒で隣のリングに速度を合わせます"};
+}
+export function transferPose(p,seconds=ringClock()){
+ const t=p.ringTransfer;if(!t)return null;
+ const dt=clamp(seconds-t.start,0,TRANSFER_SECONDS),u=dt/TRANSFER_SECONDS,e=u*u*(3-2*u);
+ const angle=t.angle+HABITAT_OMEGA*(ringSign(t.from)*dt+(ringSign(t.to)-ringSign(t.from))*dt*dt/(2*TRANSFER_SECONDS));
+ return {x:ringOffset(t.from)+t.x0+(ringOffset(t.to)+t.x1-ringOffset(t.from)-t.x0)*e,z:ringZ(ENTRY-R*angle),height:t.h0+(t.h1-t.h0)*e,progress:u};
+}
+export function finishRingTransfer(p,seconds=ringClock()){const t=p.ringTransfer;if(!t||seconds<t.end)return false;p.habitatRing=t.to;p.x=t.x1;p.z=t.z1;delete p.ringTransfer;return true;}
+export const ringRideHeight=p=>p.ringRide?.kind==="tram"?2.3:p.ringRide?.kind==="ev"?1.9:1.62;
+export function ringServices(p,seconds=ringClock()){
+ if(p.ringTransfer)return [];
+ const id=ringId(p),out=[],push=(id,name,x,z,distance,available=true)=>out.push({id,name,x,z,distance,available});
+ if(p.ringRide){const tram=p.ringRide.kind==="tram"?tramPose(seconds,p.ringRide.id):null;push("ring-disembark",tram&&!tram.stopped?"トラム停車後に降車":"降りる",p.x,p.z,0,!tram||tram.stopped);return out;}
+ if(id===0)push("ring-return","固定港へ戻る",0,ENTRY-1,Math.hypot(p.x,ringDeltaZ(ENTRY-1,p.z)),Math.hypot(p.x,ringDeltaZ(ENTRY-1,p.z))<5);
+ for(const dir of [-1,1])if(RING_IDS.includes(id+dir))push("ring-transfer-"+(dir<0?"left":"right"),RING_NAMES[id+dir]+"へ乗り移る",dir*59,p.z,Math.abs(dir*59-p.x),p.x*dir>=55);
+ const stop=closestRingStop(p.z),distance=Math.hypot(p.x-3,ringDeltaZ(stop.z,p.z));
+ if(distance<=45){const train=ringTrams(seconds).find(t=>t.stopped&&t.stop===stop.i);push("ring-tram",train?"トラムに乗る":stop.name+"・トラム待ち",3,stop.z,distance,distance<=9);push("ring-ev","環状EVに乗る",3,stop.z,distance,distance<=9);}
+ return out;
+}
+export function ringAction(p,action,seconds=ringClock()){
+ if(!p||p.ringTransfer)return {ok:false,message:"居住区の利用可能な場所へ進んでください"};
+ const id=ringId(p),near=ringServices(p,seconds).find(s=>s.id===action&&s.available);
+ if(!near)return {ok:false,message:"利用できる位置・状態ではありません"};
+ if(action==="ring-transfer-left"||action==="ring-transfer-right")return beginRingTransfer(p,id+(action.endsWith("left")?-1:1),seconds);
+ if(action==="ring-return"){p.x=0;p.z=ENTRY+1.6;delete p.habitatRing;endCityChat(p);return {ok:true,message:"固定港の連絡口に戻りました"};}
+ if(action==="ring-tram"){const stop=closestRingStop(p.z),tram=ringTrams(seconds).find(t=>t.stopped&&t.stop===stop.i);if(!tram)return {ok:false,message:"次のトラムをお待ちください"};p.ringRide={kind:"tram",id:tram.id};p.x=tram.x;p.z=tram.z;endCityChat(p);return {ok:true,message:"トラムに乗車しました"};}
+ if(action==="ring-ev"){p.ringRide={kind:"ev"};p.x=3.1;p.z=closestRingStop(p.z).z;endCityChat(p);return {ok:true,message:"環状EV：移動スティックで前進・後退と車線内移動"};}
+ if(action==="ring-disembark"){p.x=6.1;delete p.ringRide;return {ok:true,message:"歩道に降りました"};}
+ return {ok:false,message:"操作できません"};
+}
+export function walkRing(p,dt,input,seconds=ringClock()){
+ const before={x:p.x,z:p.z};if(p.ringTransfer){finishRingTransfer(p,seconds);return 0;}
+ const id=ringId(p),forward=input.forward||0,strafe=input.strafe||0;
+ if(p.ringRide?.kind==="tram"){const t=tramPose(seconds,p.ringRide.id);p.x=t.x;p.z=t.z;return Math.abs(ringDeltaZ(p.z,before.z));}
+ if(p.ringRide?.kind==="ev"){p.x=clamp(p.x+strafe*dt*4,2.2,4.1);p.z=ringZ(p.z-forward*EV_SPEED*dt*(Math.cos(p.yaw)>=0?1:-1));return Math.hypot(p.x-before.x,ringDeltaZ(p.z,before.z));}
+ const speed=6*dt/Math.max(1,Math.hypot(forward,strafe)),dx=(Math.sin(p.yaw)*forward+Math.cos(p.yaw)*strafe)*speed,dz=(-Math.cos(p.yaw)*forward+Math.sin(p.yaw)*strafe)*speed;
+ if(id===0&&p.z>ENTRY-3&&p.z+dz>=ENTRY&&Math.abs(p.x)<4.5){p.z+=dz;delete p.habitatRing;return Math.hypot(p.x-before.x,p.z-before.z);}
+ if(ringCanWalk(id,p.x+dx,p.z))p.x+=dx;if(ringCanWalk(id,p.x,p.z+dz))p.z=ringZ(p.z+dz);
+ if(Math.abs(p.x)>=60&&Math.sign(dx)===Math.sign(p.x)&&RING_IDS.includes(id+Math.sign(p.x)))beginRingTransfer(p,id+Math.sign(p.x),seconds);
+ p.habitatRing=id;return Math.hypot(p.x-before.x,ringDeltaZ(p.z,before.z));
+}
+export function ringNearby(p,seconds=ringClock()){const near=ringServices(p,seconds);if(!p.ringTransfer&&!p.ringRide&&inOriginalDistrict(ringId(p),p.z))near.push(...cityNearby(p));return near.sort((a,b)=>a.distance-b.distance);}
