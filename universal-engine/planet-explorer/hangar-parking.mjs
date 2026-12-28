@@ -1,15 +1,15 @@
 import {inCarousel} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
-import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
-import {INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261223-defense-watch";
-import {drivingSurface,footprint} from "./buggy-drive.mjs?v=20261223-defense-watch";
-import {collides,workshopObstacles} from "./vehicle-fleet.mjs?v=20261227-mech";
-import {DEFAULT_ARM} from "./purchased-vehicle.mjs?v=20261227-mech";
+import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
+import {INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261229-mech-return";
+import {drivingSurface,footprint} from "./buggy-drive.mjs?v=20261229-mech-return";
+import {collides,workshopObstacles} from "./vehicle-fleet.mjs?v=20261229-mech-return";
+import {DEFAULT_ARM} from "./purchased-vehicle.mjs?v=20261229-mech-return";
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 function ready(model,v,automatic){
  const p=model.drive??model.fleet.drive;
  return !!(p&&v?.active&&v.isGrounded?.()&&v.hatchOpen&&!model.surfaceActive&&!model.fleet.surfaceActive&&
   !model.carousel.moving&&!model.turntableMotion&&!model.floorError&&!model.fleetError&&
-  (!v.airlock||!v.airlock.inner)&&p.z>=SHIP_STERN&&p.z<=EXIT_RAMP.end+(automatic?Math.max(2,(p.spec.halfLength??1.1)+.18):0)&&Math.abs(p.x)<=1&&(automatic?p.speed>=0&&p.speed<=3.6:Math.abs(p.speed)<.1)&&Math.abs(wrap(p.yaw))<.35);
+  (!v.airlock||!v.airlock.inner)&&p.z>=SHIP_STERN&&p.z<=EXIT_RAMP.end+(automatic?Math.max(2,(p.spec.halfLength??1.1)+1.2):0)&&Math.abs(p.x)<=1&&(automatic?p.speed>=0&&p.speed<=3.6:Math.abs(p.speed)<.1)&&Math.abs(wrap(p.yaw))<.35);
 }
 export const entryReady=(model,v)=>ready(model,v,false);
 export const autoEntryReady=(model,v)=>ready(model,v,true);
@@ -47,6 +47,7 @@ export function advanceParking(job,model,v,dt,ground,save,onHatch){
  const q={...p,x:start.x*(1-u),z:start.z+(target.z-start.z)*u,yaw:wrap(start.yaw)*(1-u)+Math.PI*t*t*(3-2*t),
   pitch:(start.pitch??0)*(1-u),wheelAngle:(start.wheelAngle??0)+(start.z-target.z)*u/p.spec.wheelRadius};
  if(Number.isFinite(p.trailerAngle))q.trailerAngle=start.trailerAngle*(1-u);
+ if(p.spec?.mech){q.mechStance=1;q.gaitPhase=(start.gaitPhase??0)+progress*3;q.gaitBlend=u<1?.72:0;q.gaitForward=1;}
  q.y=drivingSurface(q,{hatch:v.hatchOpen,innerHatch:v.airlock?.inner!==false,ground});
  const obstacles=model.fleet.obstacles();
  if(owner!==model)obstacles.push(...workshopObstacles(model));

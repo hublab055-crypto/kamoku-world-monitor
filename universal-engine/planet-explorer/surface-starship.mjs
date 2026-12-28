@@ -1,6 +1,8 @@
 import {normalizeCabin} from "./ship-personal-cabin.mjs?v=20261228-life";
 import {SecurityArmory,SurfaceEncounter} from "./surface-security.mjs?v=20261228-mech-combat-fix";
-import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
+import {geoLocal} from "./geo.mjs?v=0.8y-harbor";
+import {shipLocalToWorld} from "./shipboard.mjs?v=0.8n-crew-walking";
+import {EXIT_RAMP,SHIP_STERN} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
 /** Single mobile spacecraft: a parked geodetic footprint; only one planet can own it. */
 const finite=n=>Number.isFinite(n);
 const radians=Math.PI/180;
@@ -123,13 +125,10 @@ export class SurfaceStarship{
  }
  offsetFromCoords(origin,x,z,radiusM){
   if(!origin||![origin.lat,origin.lon,x,z,radiusM].every(finite)||radiusM<=0)return null;
-  const northM=(this.lat-origin.lat)*radians*radiusM;
-  const eastM=(this.lon-origin.lon)*radians*radiusM*Math.cos(origin.lat*radians);
-  const dx=eastM-x,dz=northM-z;
-  // Hatch is aft of the landed fuselage, where the ramp meets the terrain.
-  const hx=eastM+Math.sin(this.yaw)*(EXIT_RAMP.end-1.5);
-  const hz=northM+Math.cos(this.yaw)*(EXIT_RAMP.end-1.5);
-  return {x:eastM,z:northM,hatchX:hx,hatchZ:hz,distanceM:Math.hypot(hx-x,hz-z),hullDistanceM:Math.hypot(dx,dz)};
+  const {eastM,northM}=geoLocal(origin.lat,origin.lon,this.lat,this.lon,radiusM);
+  const door=shipLocalToWorld(eastM,northM,this.yaw,0,SHIP_STERN),toe=shipLocalToWorld(eastM,northM,this.yaw,0,EXIT_RAMP.end);
+  const points=[door,toe].map(p=>({...p,distanceM:Math.hypot(p.x-x,p.z-z)})).sort((a,b)=>a.distanceM-b.distanceM),h=points[0];
+  return {x:eastM,z:northM,hatchX:h.x,hatchZ:h.z,distanceM:h.distanceM,hullDistanceM:Math.hypot(eastM-x,northM-z)};
  }
  addImpactScar(position,weapon){if(!Array.isArray(position)||position.length!==3||!position.every(finite)||!["pulse","machinegun","missile"].includes(weapon))return;this.impactScars.push({position:[...position],weapon});this.impactScars=this.impactScars.slice(-60);}
  snapshot(){return {schemaVersion:2,personalCabin:normalizeCabin(this.personalCabin),impactScars:this.impactScars.map(q=>({position:[...q.position],weapon:q.weapon})),securityArmory:this.securityArmory.snapshot(),surfaceEncounter:this.surfaceEncounter.snapshot(),shipSystems:this.shipSystems,fuel:this.fuel,bodyId:this.bodyId,lat:this.lat,lon:this.lon,yaw:this.yaw,hatchOpen:this.hatchOpen,flight:this.flight,landingProgress:this.landingProgress,padElevationM:this.padElevationM,recallProgress:this.recallProgress,recallFrom:this.recallFrom,recallTo:this.recallTo,recallDuration:this.recallDuration,remotePilotId:this.remotePilotId};}

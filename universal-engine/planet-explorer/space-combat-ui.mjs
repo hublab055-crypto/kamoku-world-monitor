@@ -2,13 +2,13 @@ import {STATION_CONTACTS,isStationPort,isDockPort,dockPortId} from "./space-stat
 import {nextRadarRange,normalizeRadarRange} from "./ship-radar.mjs?v=20261223-defense-watch";
 import {CARRIER_ID,carrierDockingLabel,requestCarrierDocking,toggleCarrierAssist,cancelCarrierDocking,departCarrier} from "./carrier-docking.mjs?v=20261227-city-expansion";
 import {pickShipContact} from "./ship-view-gestures.mjs?v=20261109-cabin-tap";
-import {installShipService} from "./ship-service-ui.mjs?v=20261223-defense-watch";
-import {installTurretEditor} from "./ship-turret-editor.mjs?v=20261223-defense-watch";
-import {normalizeTurrets} from "./ship-turrets.mjs?v=20261223-defense-watch";
-import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261227-city-expansion-mech-ops";
-import {xrCockpitControlHit} from "./ship-control-hit.mjs?v=20261223-defense-watch";
-import {xrHologramControlHit} from "./ship-hologram-vr.mjs?v=20261224-deck-sight";
-import {installCockpitDashboard} from "./ship-cockpit-dashboard-ui.mjs?v=20261223-defense-watch";
+import {installShipService} from "./ship-service-ui.mjs?v=20261229-mech-return";
+import {installTurretEditor} from "./ship-turret-editor.mjs?v=20261229-mech-return";
+import {normalizeTurrets} from "./ship-turrets.mjs?v=20261229-mech-return";
+import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261229-mech-return";
+import {xrCockpitControlHit} from "./ship-control-hit.mjs?v=20261229-mech-return";
+import {xrHologramControlHit} from "./ship-hologram-vr.mjs?v=20261229-mech-return";
+import {installCockpitDashboard} from "./ship-cockpit-dashboard-ui.mjs?v=20261229-mech-return";
 import {installSpaceIndustryUI} from "./space-resource-industry-ui.mjs?v=20261224-deck-sight";
 
 /** Screen-space markers share the real WebGL ship projection. XR uses the

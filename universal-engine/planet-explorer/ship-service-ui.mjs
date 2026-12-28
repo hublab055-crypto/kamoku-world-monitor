@@ -1,4 +1,4 @@
-import {MACHINEGUN_AMMO,MACHINEGUN_IDS} from "./ship-deck-operations.mjs?v=20261223-defense-watch";
+import {MACHINEGUN_AMMO,MACHINEGUN_IDS} from "./ship-deck-operations.mjs?v=20261229-mech-return";
 export function installShipService({root,panel,getCombat,getVoyage,notify}){
  const toggle=document.createElement('button');toggle.type='button';toggle.textContent='🔧 整備・補給';panel.append(toggle);
  const editor=document.createElement('section');editor.className='ship-dashboard-editor';editor.hidden=true;

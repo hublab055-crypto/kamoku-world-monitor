@@ -1,6 +1,6 @@
 /** Editable ship-local hardpoints (metres); -Z is the bow. */
-import {ROOF_TURRET_MOUNTS} from "./ship-deck-operations.mjs?v=20261223-defense-watch";
-import {SHIP_ROOF_Y} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
+import {ROOF_TURRET_MOUNTS} from "./ship-deck-operations.mjs?v=20261229-mech-return";
+import {SHIP_ROOF_Y} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
 // The fixed base extends down from this datum to the roof.
 export const TURRET_BASE_RADIUS_Y=.5;
 export const TURRET_MOUNT_Y=SHIP_ROOF_Y+TURRET_BASE_RADIUS_Y;

@@ -1,12 +1,12 @@
 import {personalCabinSoup} from "./ship-personal-cabin-geometry.mjs?v=20261228-life";
 import {ARMORY_SHELVES,ARMORY_SLOTS} from "./ship-armory-layout.mjs?v=20261224-access";
-import {UPPER_BULKHEADS,upperDoorHalfWidth,ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261224-access";
-import {UPPER_Y,DECK_RAMP,CAROUSEL_CONSOLE,MACHINING_BAY,SERVICE_BAY,PARKING,deckHeight,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
+import {UPPER_BULKHEADS,upperDoorHalfWidth,ROOF_HULL_Y,ROOF_DECK_Y,SECURITY_HANGAR_PADS,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261229-mech-return";
+import {UPPER_Y,DECK_RAMP,CAROUSEL_CONSOLE,MACHINING_BAY,SERVICE_BAY,PARKING,deckHeight,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
 import {SHIP_WIDTH,SHIP_HALF_WIDTH,LIVING_FURNITURE} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
-import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261228-life";
-import {XR_HOTAS} from "./ship-hotas-vr.mjs?v=20261223-defense-watch";
-import {shipCelestialPosition} from "./ship-view-controls.mjs?v=20261223-defense-watch";
-import {starDirections,inertialToShip,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261225-station";
+import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261229-mech-return";
+import {XR_HOTAS} from "./ship-hotas-vr.mjs?v=20261229-mech-return";
+import {shipCelestialPosition} from "./ship-view-controls.mjs?v=20261229-mech-return";
+import {starDirections,inertialToShip,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261229-mech-return";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {CREW_CUSHION,PILOT_CUSHION,crewSeatYaw,cushionTop} from "./ship-seat-alignment.mjs";
 const rad=Math.PI/180;
@@ -144,6 +144,9 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2,includeC
  // Panoramic flight deck: side glazing and two skylights are genuinely open.
  // Keeping solid pressure-hull sections aft avoids fake painted-on windows.
  const roofY=ROOF_DECK_Y-UPPER_Y-.13;
+ const hullRoofY=ROOF_HULL_Y-UPPER_Y-.13;
+ box(a,0,hullRoofY,(ROOF_RAMP.start-6.8)/2,SHIP_WIDTH,.26,ROOF_RAMP.start+6.8,"roof");
+ for(const side of [-1,1])box(a,side*(SHIP_HALF_WIDTH+ROOF_RAMP.halfWidth)/2,hullRoofY,(ROOF_RAMP.start+ROOF_RAMP.end)/2,SHIP_HALF_WIDTH-ROOF_RAMP.halfWidth,.26,ROOF_RAMP.end-ROOF_RAMP.start,"roof");
  // Roof slab has a real opening around the exterior-access ramp, not an invisible floor.
  box(a,0,roofY,(ROOF_RAMP.start-6.8)/2,SHIP_WIDTH,.26,ROOF_RAMP.start+6.8,"roof");
  for(const side of [-1,1])box(a,side*(SHIP_HALF_WIDTH+ROOF_RAMP.halfWidth)/2,roofY,(ROOF_RAMP.start+ROOF_RAMP.end)/2,SHIP_HALF_WIDTH-ROOF_RAMP.halfWidth,.26,ROOF_RAMP.end-ROOF_RAMP.start,"roof");
@@ -299,11 +302,11 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2,includeC
  if(includeCabin)for(const n of personalCabinSoup(undefined,UPPER_Y))a.push(n);
  box(a,0,-.17,(SHIP_STERN-13.1)/2,SHIP_WIDTH,.36,SHIP_STERN+13.1,"floor");
  for(const side of [-1,1]){
-  box(a,side*(SHIP_HALF_WIDTH+.08),1.5,(SHIP_STERN-13.1)/2,.23,3.2,SHIP_STERN+13.1,"wall");
-  box(a,side*(SHIP_HALF_WIDTH+EXIT_RAMP.halfWidth)/2,1.5,SHIP_STERN+.08,SHIP_HALF_WIDTH-EXIT_RAMP.halfWidth,3.2,.27,"wall");
+  box(a,side*(SHIP_HALF_WIDTH+.08),UPPER_Y/2,(SHIP_STERN-13.1)/2,.23,UPPER_Y,SHIP_STERN+13.1,"wall");
+  box(a,side*(SHIP_HALF_WIDTH+EXIT_RAMP.halfWidth)/2,UPPER_Y/2,SHIP_STERN+.08,SHIP_HALF_WIDTH-EXIT_RAMP.halfWidth,UPPER_Y,.27,"wall");
  }
- box(a,0,1.5,-13.08,SHIP_WIDTH,3.2,.27,"wall");
- box(a,0,(HATCH_HEIGHT+3.2)/2,SHIP_STERN+.08,EXIT_RAMP.halfWidth*2,3.2-HATCH_HEIGHT,.28,"wall");
+ box(a,0,UPPER_Y/2,-13.08,SHIP_WIDTH,UPPER_Y,.27,"wall");
+ box(a,0,(HATCH_HEIGHT+UPPER_Y)/2,SHIP_STERN+.08,EXIT_RAMP.halfWidth*2,UPPER_Y-HATCH_HEIGHT,.28,"wall");
  if(!open)box(a,0,HATCH_HEIGHT/2,SHIP_STERN+.17,EXIT_RAMP.halfWidth*2,HATCH_HEIGHT,.28,"dark");
  box(a,HATCH_SWITCH.x,HATCH_SWITCH.y,HATCH_SWITCH.z+.08,.38,.52,.14,"frame");
  box(a,HATCH_SWITCH.x,HATCH_SWITCH.y,HATCH_SWITCH.z-.012,.24,.24,.06,open?[.16,.85,.48]:[.92,.56,.14]);
@@ -323,7 +326,7 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2,includeC
   for(let k=0;k<=4;k++)box(a,DECK_RAMP.x+side*DECK_RAMP.halfWidth,UPPER_Y+.34,DECK_RAMP.start+len*k/4,.07,.68,.07,"frame");
  }
  // Inner bulkhead stays fixed; sliding panel is separately drawn from live state.
- for(const side of [-1,1])box(a,side*(SHIP_HALF_WIDTH+EXIT_RAMP.halfWidth)/2,1.5,INNER_HATCH_Z,SHIP_HALF_WIDTH-EXIT_RAMP.halfWidth,3.2,.22,"wall");
+ for(const side of [-1,1])box(a,side*(SHIP_HALF_WIDTH+EXIT_RAMP.halfWidth)/2,UPPER_Y/2,INNER_HATCH_Z,SHIP_HALF_WIDTH-EXIT_RAMP.halfWidth,UPPER_Y,.22,"wall");
  box(a,0,3.04,INNER_HATCH_Z,EXIT_RAMP.halfWidth*2,.30,.22,"frame");
  // Raised exterior access ramp. Its floor and guardrails align with the roof slab.
  slope(-ROOF_RAMP.halfWidth,ROOF_RAMP.halfWidth,ROOF_RAMP.start,ROOF_RAMP.end,UPPER_Y,ROOF_DECK_Y);
@@ -335,6 +338,7 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2,includeC
  }
  box(a,0,ROOF_DECK_Y+.28,-6.75,SHIP_WIDTH,.56,.09,"frame");
  box(a,0,ROOF_DECK_Y+.28,SHIP_STERN-.05,SHIP_WIDTH,.56,.09,"frame");
+ for(const pad of SECURITY_HANGAR_PADS){box(a,pad.x,ROOF_DECK_Y+.045,pad.z,3.4,.09,4.2,"frame");for(const side of [-1,1]){box(a,pad.x+side*1.65,ROOF_DECK_Y+1.7,pad.z+1.9,.15,3.4,.15,"frame");box(a,pad.x+side*1.65,ROOF_DECK_Y+.5,pad.z+1.0,.15,1,1.8,"wall");}box(a,pad.x,ROOF_DECK_Y+3.42,pad.z+1.10,3.4,.20,2.05,"roof");}
  if(open){
   slope(-EXIT_RAMP.halfWidth,EXIT_RAMP.halfWidth,EXIT_RAMP.start,EXIT_RAMP.end,0,rampEndY);
   if(rampEndY===0){
@@ -465,7 +469,7 @@ export function installShipInterior3D(canvas,{get}){
   }
   if(voyage.roofAirlock&&!voyage.roofAirlock.inner)box(planetData,0,UPPER_Y+1.34,ROOF_INNER_Z,ROOF_RAMP.halfWidth*2,2.72,.22,"dark");
   if(!voyage.roofHatchOpen)box(planetData,0,UPPER_Y+1.34,ROOF_OUTER_Z,ROOF_RAMP.halfWidth*2,2.72,.22,"dark");
-  if(voyage.airlock&&!voyage.airlock.inner)box(planetData,0,1.45,INNER_HATCH_Z,EXIT_RAMP.halfWidth*2,2.9,.22,"dark");
+  if(voyage.airlock&&!voyage.airlock.inner)box(planetData,0,HATCH_HEIGHT/2,INNER_HATCH_Z,EXIT_RAMP.halfWidth*2,HATCH_HEIGHT,.22,"dark");
   gl.bindBuffer(gl.ARRAY_BUFFER,planetBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(planetData),gl.DYNAMIC_DRAW);
   bind(planetBuffer);gl.drawArrays(gl.TRIANGLES,0,planetData.length/9);
   if(voyage.hatchOpen){bind(openBuffer);gl.drawArrays(gl.TRIANGLES,0,openSceneCount);}

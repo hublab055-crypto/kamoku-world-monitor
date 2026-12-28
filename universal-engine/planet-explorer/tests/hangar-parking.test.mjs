@@ -63,7 +63,7 @@ test("fixed carousel hub receives stairs and retains local hatch controls",()=>{
 import {ShipInterior} from "../ship-interior.mjs";
 test("legacy ramp save resumes halfway down the new slope",()=>{
  const i=new ShipInterior({deck:"ramp",x:4.5,z:12.05});
- assert.equal(i.deck,"ramp");assert.equal(i.x,DECK_RAMP.x);assert.ok(Math.abs(i.floorY-1.6)<1e-6);
+ assert.equal(i.deck,"ramp");assert.equal(i.x,DECK_RAMP.x);assert.ok(Math.abs(i.floorY-2.8)<1e-6);
 });
 
 
@@ -87,5 +87,5 @@ test("centre staircase, its landing and full rotation sweep remain separate from
 });
 test("previous version living stair save moves to the corresponding new slope height",()=>{
  const i=new ShipInterior({deck:"ramp",layoutVersion:3,x:1.75,z:-1.6});
- assert.equal(i.deck,"ramp");assert.equal(i.x,DECK_RAMP.x);assert.ok(Math.abs(i.floorY-1.6)<1e-6);
+ assert.equal(i.deck,"ramp");assert.equal(i.x,DECK_RAMP.x);assert.ok(Math.abs(i.floorY-2.8)<1e-6);
 });

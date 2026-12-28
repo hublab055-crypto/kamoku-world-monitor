@@ -4,7 +4,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const finite=(v,f=0)=>Number.isFinite(v)?v:f;
 export const MECH_BOOT_SECONDS=5;
 export const MECH_EVA_RADIUS=1800;
-export const MECH_FUEL_MAX=100;
+export const MECH_FUEL_MAX=200;
 export const MECH_HULL_MAX=200;
 const HEAT={cannon:22,missile:22,autocannon:7,shotgun:16};
 const AMMO={cannon:12,missile:8,autocannon:100,shotgun:8};
@@ -15,11 +15,11 @@ export function restoreMechSystems(raw={}){
   // One-time capacity upgrade for existing vehicles: preserve ammunition
   // already consumed, add only the new capacity, and mark the saved schema.
   const legacyCap=k==="missile"?4:k==="autocannon"?40:cap;
-  const increase=raw?.version!==2&&raw?.equipment?.[k]?cap-legacyCap:0;
+  const increase=!(raw?.version>=2)&&raw?.equipment?.[k]?cap-legacyCap:0;
   const loaded=finite(s.loaded,cap-increase)+increase,reserve=finite(s.reserve,(cap-increase)*2)+increase*2;
   return [k,{condition:clamp(finite(s.condition,100),0,100),loaded:clamp(Math.floor(loaded),0,cap),reserve:clamp(Math.floor(reserve),0,cap*2),uses:clamp(Math.floor(finite(s.uses)),0,1000000),heat:clamp(finite(s.heat),0,100),overheat:finite(s.heat)>=100||!!s.overheat&&finite(s.heat)>35,jam:!!s.jam,spent:!!s.spent&&!!cap,ejectRemaining:s.spent&&cap?clamp(finite(s.ejectRemaining,.16),0,.16):0,reloadRemaining:cap&&!s.spent?clamp(finite(s.reloadRemaining,0),0,1):0}];
  }));
- return {version:2,equipment,defense:restoreMechDefense(raw?.defense),fuel:clamp(finite(raw?.fuel,MECH_FUEL_MAX),0,MECH_FUEL_MAX),hull:clamp(finite(raw?.hull,MECH_HULL_MAX),0,MECH_HULL_MAX),kits:clamp(Math.floor(finite(raw?.kits,4)),0,4)};
+ return {version:3,autoRepair:raw?.autoRepair===true,equipment,defense:restoreMechDefense(raw?.defense),fuel:clamp(finite(raw?.fuel,MECH_FUEL_MAX)+(raw?.equipment&&!(raw?.version>=3)&&Number.isFinite(raw?.fuel)?100:0),0,MECH_FUEL_MAX),hull:clamp(finite(raw?.hull,MECH_HULL_MAX),0,MECH_HULL_MAX),kits:clamp(Math.floor(finite(raw?.kits,4)),0,4)};
 }
 export const mechCapacity=id=>AMMO[id]??0;
 export function resupplyMech(s){for(const [id,g] of Object.entries(s.equipment)){const cap=mechCapacity(id);g.loaded=cap;g.reserve=cap*2;g.spent=false;g.ejectRemaining=0;g.reloadRemaining=0;g.jam=false;g.condition=100;g.heat=0;g.overheat=false;}s.defense=restoreMechDefense();s.kits=4;s.fuel=MECH_FUEL_MAX;s.hull=MECH_HULL_MAX;return {ok:true,message:"格納庫：燃料・機体・弾薬を補給整備"};}
@@ -128,7 +128,7 @@ export function stepMechEVA(p,input,dt,{blocked=()=>false}={}){
  const dx=(Math.sin(yaw)*f*Math.cos(pitch)+Math.cos(yaw)*s)/n*speed*dt;
  const dy=(Math.sin(pitch)*f+u)/n*speed*dt,dz=(-Math.cos(yaw)*f*Math.cos(pitch)+Math.sin(yaw)*s)/n*speed*dt;
  const moving=Math.hypot(dx,dy,dz)>.0001,used=moving&&fuel>0?Math.min(fuel,dt*(1.15+(input.dash?.9:0))):0;
- const q={...p,fuel:fuel-used,charge:fuel-used,x:p.x+dx,y:p.y+dy,z:p.z+dz,yaw,aimPitch:pitch,mechStance:1,space:true,thrust:Math.hypot(dx,dy,dz)>.0001,speed:Math.hypot(dx,dy,dz)/dt,actionTime:Math.max(0,finite(p.actionTime)-dt),ejectTime:Math.max(0,finite(p.ejectTime)-dt),spec:{...p.spec,eyeHeight:4.42}};
- if(fuel===0&&Math.hypot(q.x,q.y,q.z-32.5)>=Math.hypot(p.x,p.y,p.z-32.5)||Math.hypot(q.x,q.y,q.z)>MECH_EVA_RADIUS||blocked(p,q))return {...q,x:p.x,y:p.y,z:p.z,speed:0,thrust:false};
+ const q={...p,fuel:fuel-used,charge:fuel-used,x:p.x+dx,y:p.y+dy,z:p.z+dz,yaw,aimPitch:pitch,mechStance:1,space:true,thrust:Math.hypot(dx,dy,dz)>.0001,speed:Math.hypot(dx,dy,dz)/dt,vx:dx/dt,vy:dy/dt,vz:dz/dt,actionTime:Math.max(0,finite(p.actionTime)-dt),ejectTime:Math.max(0,finite(p.ejectTime)-dt),spec:{...p.spec,eyeHeight:4.42}};
+ if(fuel===0&&Math.hypot(q.x,q.y,q.z-32.5)>=Math.hypot(p.x,p.y,p.z-32.5)||Math.hypot(q.x,q.y,q.z)>MECH_EVA_RADIUS||blocked(p,q))return {...q,x:p.x,y:p.y,z:p.z,speed:0,vx:0,vy:0,vz:0,thrust:false};
  return q;
 }

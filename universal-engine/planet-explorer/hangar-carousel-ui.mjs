@@ -1,5 +1,5 @@
 import {CAROUSEL,atHub,SLOT_NAMES} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
-import {salvageCandidates} from "./vehicle-salvage.mjs?v=20261227-mech";
+import {salvageCandidates} from "./vehicle-salvage.mjs?v=20261229-mech-return";
 export function mechHangarLocation(model,avatar,bodyId){
  const m=model.fleet.vehicles.find(v=>v.kind==="mech");
  if(!m)return {kind:"missing",text:"M-01 配備待ち："+(model.mechStarterStatus?.message??(model.fleetError||model.floorError?"台帳確認が必要":model.fleet.freeBay("mech")<0?"空き駐車枠なし":"安全確認中"))};
