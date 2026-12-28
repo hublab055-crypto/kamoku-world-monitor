@@ -141,9 +141,19 @@ test("renderer can dress and emote without changing world geometry or old action
  renderer.expression.setPreset("joy");
  const state={origin:{lat:28,lon:42},lat:28,lon:42,x:0,z:0,yaw:0,altitudeM:2.5,
   jumpY:0,moving:false,walkSpeed:5,totalDistanceM:0};
- // Draw near-ground via built-in renderer; real terrain/GL mocked.
+ // The traditional wardrobe/emote rig remains available when explicitly selected.
+ renderer.avatarV10.player={...renderer.avatarV10.player,model:"classic"};
  renderer.frame(state,.016);
  assert.ok(draws>renderer.rigParts.length);
+ // When a V10 preset is selected but not ready, the ground path is handled
+ // by the same-identity proxy rather than forwarding to the previous rig.
+ renderer.avatarV10.player={...renderer.avatarV10.player,model:"type23"};
+ renderer.avatarV10Assets.prefetch=()=>{};
+ let proxyModel=null;
+ renderer.drawAvatarProxy=(_vp,_transform,_light,fit)=>{proxyModel=fit.model;};
+ const identity=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
+ assert.equal(renderer.drawGroundAvatarV10(identity,identity,state,[1,1,1],.016,{action:"idle"}),true);
+ assert.equal(proxyModel,"type23");
  assert.equal(renderer.globe,g);
  renderer.destroy();
 });
