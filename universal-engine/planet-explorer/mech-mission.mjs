@@ -1,0 +1,72 @@
+// Original game-only M-01 mission state. Values are virtual equipment balance.
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const finite=(v,f=0)=>Number.isFinite(v)?v:f;
+export const MECH_BOOT_SECONDS=5;
+export const MECH_EVA_RADIUS=1800;
+const AMMO={cannon:12,missile:4,autocannon:40,shotgun:8};
+const GEAR=["cannon","missile","autocannon","shotgun","sword","hammer","axe","drill","grapple"];
+export function restoreMechSystems(raw={}){
+ const equipment=Object.fromEntries(GEAR.map(k=>{
+  const s=raw?.equipment?.[k]??{},cap=AMMO[k]??0;
+  return [k,{condition:clamp(finite(s.condition,100),0,100),loaded:clamp(Math.floor(finite(s.loaded,cap)),0,cap),reserve:clamp(Math.floor(finite(s.reserve,cap*2)),0,cap*2),uses:clamp(Math.floor(finite(s.uses)),0,1000000),jam:!!s.jam,spent:!!s.spent&&!!cap}];
+ }));
+ return {equipment,kits:clamp(Math.floor(finite(raw?.kits,4)),0,4)};
+}
+export const mechCapacity=id=>AMMO[id]??0;
+export function resupplyMech(s){for(const [id,g] of Object.entries(s.equipment)){const cap=mechCapacity(id);g.loaded=cap;g.reserve=cap*2;g.spent=false;}s.kits=4;return {ok:true,message:"格納庫：予備弾・修理キットを補給"};}
+export function mechEquipmentCommand(s,id,action){
+ const gun=s?.equipment?.[id],cap=AMMO[id]??0;if(!gun)return {ok:false,message:"装備を選択してください"};
+ if(action==="repair"){
+  if(gun.condition>=100&&!gun.jam)return {ok:false,message:"整備不要"};
+  if(s.kits<=0)return {ok:false,message:"修理キット不足"};
+  s.kits--;gun.condition=Math.min(100,gun.condition+45);gun.jam=false;
+ }else if(action==="eject"){
+  if(!gun.spent&&!gun.jam)return {ok:false,message:"排莢・詰まり解除は不要"};
+  gun.spent=false;gun.jam=false;
+ }else if(action==="reload"){
+  if(!cap||gun.jam||gun.spent||gun.loaded===cap||!gun.reserve)return {ok:false,message:"排莢・残弾・予備弾を確認"};
+  const n=Math.min(cap-gun.loaded,gun.reserve);gun.loaded+=n;gun.reserve-=n;
+ }else if(action==="fire"){
+  if(gun.condition<=0||gun.jam)return {ok:false,message:"装備故障：排莢・修理してください"};
+  if(cap&&!gun.loaded)return {ok:false,message:"再装填してください"};
+  if(gun.spent)return {ok:false,message:"排莢してください"};
+  if(cap)gun.loaded--;
+  gun.uses++;gun.condition=Math.max(0,gun.condition-(cap?1.1:1.5));
+  if(cap)gun.spent=true;
+  if(gun.condition<35&&gun.uses%7===0)gun.jam=true;
+ }else return {ok:false,message:"操作不明"};
+ return {ok:true,message:({repair:"修理完了",eject:"排莢・解除",reload:"装填完了",fire:"作動"})[action]};
+}
+export function mechParkYaw(p,hub={x:0,z:8.5}){return Math.atan2(hub.x-p.x,p.z-hub.z);}
+const angle=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
+export function mountMechPose(p,surface=false,targetYaw=p.yaw){
+ return {...p,engine:false,bootRemaining:MECH_BOOT_SECONDS,bootFrom:p.yaw,bootTo:targetYaw,mechStance:surface?1:0,standRequested:surface,charge:100,lift:0,vy:0,aimPitch:0};
+}
+export function advanceMechBoot(p,dt){
+ if(!(p.bootRemaining>0))return p;
+ const delta=p.bootRemaining-Math.max(0,dt),left=delta<1e-6?0:delta,t=1-left/MECH_BOOT_SECONDS,b=t*t*(3-2*t);
+ return {...p,bootRemaining:left,yaw:p.bootFrom+angle(p.bootFrom,p.bootTo)*b,engine:left===0,speed:0,rpm:0};
+}
+export function mechCanMount(v){return !!(v?.active&&!v.seated&&!v.carrierDocking?.visitor&&(v.isGrounded?.()||v.orbitalAirlockAllowed?.()));}
+export function mechReady(p){return !!(p?.engine&&!(p.bootRemaining>0)&&p.standRequested!==false);}
+export function mechAimTarget(p,targets,range,heading=p.yaw,pitch=p.aimPitch??0,{faction="hostile",cone=.48}={}){
+ const ori=[Math.sin(heading)*Math.cos(pitch),Math.sin(pitch),-Math.cos(heading)*Math.cos(pitch)];
+ const eye=finite(p.y)+finite(p.spec?.eyeHeight);
+ return (targets??[]).filter(t=>t.faction===faction&&(faction!=="hostile"||t.hp>0)&&!t.surrendered&&Number.isFinite(t.x)&&Number.isFinite(t.z))
+ .map(t=>{const dx=t.x-p.x,dz=t.z-p.z,dy=Number.isFinite(t.y)?t.y-eye:0,d=Math.hypot(dx,dy,dz);const dot=(ori[0]*dx+ori[1]*dy+ori[2]*dz)/Math.max(.00001,d);return {t,d,a:Math.acos(clamp(dot,-1,1))};})
+ .filter(q=>q.d>0&&q.d<=range&&q.a<=cone).sort((a,b)=>a.a-b.a||a.d-b.d)[0]?.t??null;
+}
+export function stepMechEVA(p,input,dt,{blocked=()=>false}={}){
+ dt=clamp(finite(dt),0,.05);
+ if(!(dt>0))return p;
+ const ready=mechReady(p)&&!input.disabled;
+ const ax=k=>ready?clamp(finite(input[k]),-1,1):0;
+ const yaw=p.yaw+ax("turn")*1.6*dt,pitch=clamp(finite(p.aimPitch)+ax("look")*1.3*dt,-1.35,1.35);
+ const f=ax("forward"),s=ax("side"),u=ready?Number(!!input.up)-Number(!!input.down):0;
+ const n=Math.max(1,Math.hypot(f,s,u)),speed=input.dash?32:14;
+ const dx=(Math.sin(yaw)*f*Math.cos(pitch)+Math.cos(yaw)*s)/n*speed*dt;
+ const dy=(Math.sin(pitch)*f+u)/n*speed*dt,dz=(-Math.cos(yaw)*f*Math.cos(pitch)+Math.sin(yaw)*s)/n*speed*dt;
+ const q={...p,x:p.x+dx,y:p.y+dy,z:p.z+dz,yaw,aimPitch:pitch,mechStance:1,space:true,thrust:Math.hypot(dx,dy,dz)>.0001,speed:Math.hypot(dx,dy,dz)/dt,actionTime:Math.max(0,finite(p.actionTime)-dt),ejectTime:Math.max(0,finite(p.ejectTime)-dt),spec:{...p.spec,eyeHeight:4.42}};
+ if(Math.hypot(q.x,q.y,q.z)>MECH_EVA_RADIUS||blocked(p,q))return {...q,x:p.x,y:p.y,z:p.z,speed:0,thrust:false};
+ return q;
+}

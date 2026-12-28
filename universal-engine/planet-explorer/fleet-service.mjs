@@ -1,4 +1,5 @@
-import {MECH_GEAR,restoreMechGear} from "./crew-mech.mjs?v=20261227-mech";
+import {mechCanMount} from "./mech-mission.mjs?v=20261228-mech-ops";
+import {MECH_GEAR,restoreMechGear} from "./crew-mech.mjs?v=20261227-mech-mech-ops";
 // One assembly at a time stays assigned to its vehicle, including across saves.
 export const serviceParts={
  mech:{leftArm:"左アーム",rightArm:"右アーム",leftLeg:"左脚",rightLeg:"右脚"},
@@ -61,7 +62,7 @@ export function installFleetActions({container,model,getVoyage,mount,save,log}){
   root.hidden=!item; q("mech-gear").hidden=item?.kind!=="mech"; if(item?.kind==="mech"){q("mech-hand").value=item.gear.hand;q("mech-shoulder").value=item.gear.shoulder;}
   if(!item)return;
   const s=item.service,k=q("part").value;
-  q("mount").disabled=!!s.removed||!v.isGrounded?.();
+  q("mount").disabled=!!s.removed||!(item.kind==="mech"?mechCanMount(v):v.isGrounded?.());
   q("service").textContent=q("tools").hidden?"整備":"閉じる";
   q("part").disabled=q("remove").disabled=!!s.removed;
   q("repair").disabled=q("fit").disabled=s.removed!==k;

@@ -1,6 +1,6 @@
 import {isStationPort,dockPortId} from "./space-station.mjs?v=20261227-city-expansion";
 import {CREW_GESTURES} from "./ship-crew-greetings.mjs?v=20261223-defense-watch";
-import {shipEncounterPosition} from "./space-combat.mjs?v=20261227-city-expansion";
+import {shipEncounterPosition} from "./space-combat.mjs?v=20261227-city-expansion-mech-ops";
 import {departCarrier,cancelCarrierDocking} from "./carrier-docking.mjs?v=20261227-city-expansion";
 import {pickShipContact,installShipViewGestures} from "./ship-view-gestures.mjs?v=20261219-screw-rack";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
@@ -465,7 +465,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
  function applyMove(dt){
   const v=get(),state=v?.interior;
   if(!state||!Number.isFinite(dt)||dt<=0||document.querySelector("#avatar-v10-dialog[open],#officer-command-dialog[open]"))return;
-  if(lookPointer!==null){
+  if(lookPointer!==null&&!state.mechMounted){
    const d=shipCameraStickDelta(lookStick,dt);
    if(chase&&canPilot(v)){
     orbitYaw=(orbitYaw+d.yaw)%(Math.PI*2);
@@ -474,6 +474,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
    }else state.turn(d.yaw,d.pitch);
   }
   const n=key=>Number(held.has(key));
+  if(state.mechMounted)return;
   if(state.buggyMounted){state.turn((n("rightTurn")-n("leftTurn"))*dt*1.7);return;}
   if(state.mode==="interior"&&!state.seated&&!remotePilot){
    state.turn((n("rightTurn")-n("leftTurn"))*dt*1.7);
