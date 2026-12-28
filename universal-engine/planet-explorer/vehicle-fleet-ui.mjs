@@ -1,15 +1,16 @@
-import {launchMechCase,clearMechEffects} from "./mech-projectiles.mjs?v=20261228-mech-flight";
+import {mechDefenseCommand} from "./mech-defense.mjs?v=20261228-mech-arsenal";
+import {launchMechCase,clearMechEffects} from "./mech-projectiles.mjs?v=20261228-mech-arsenal";
 import {mechCargoAction,MECH_CARGO_LIMIT} from "./mech-cargo.mjs?v=20261228-mech-detail";
-import {mechCanMount,mechReady,mechCapacity,mechEquipmentCommand,restoreMechSystems,resupplyMech,MECH_EVA_RADIUS,coolMechSystems,mechLockTarget,mechLockedContact,mechRadarTargets,mechTargetDistance,advanceMechWeaponCycle,mechWeaponState,repairMechHull} from "./mech-mission.mjs?v=20261228-mech-combat-fix";
+import {mechCanMount,mechReady,mechCapacity,mechEquipmentCommand,restoreMechSystems,resupplyMech,MECH_EVA_RADIUS,coolMechSystems,mechLockTarget,mechLockedContact,mechRadarTargets,mechTargetDistance,advanceMechWeaponCycle,mechWeaponState,repairMechHull} from "./mech-mission.mjs?v=20261228-mech-arsenal";
 import {installMechSticks} from "./mech-stick-ui.mjs?v=20261228-mech-ops";
-import {MECH_GEAR,mechCanUse} from "./crew-mech.mjs?v=20261228-mech-combat-fix";
+import {MECH_GEAR,mechCanUse} from "./crew-mech.mjs?v=20261228-mech-arsenal";
 import {advanceArmProgram,rememberArmPoint,restoreArmPrograms,WORK_COMMANDS} from "./excavator-teach.mjs";
 import {stepExcavatorArm,cargoMass,BUCKET_LIMIT_KG,BED_LIMIT_KG} from "./excavator-work.mjs";
 import {usesDriveHUD,equipmentExtended} from "./vehicle-drive-controls.mjs?v=20261227-mech";
-import {installFleetActions} from "./fleet-service.mjs?v=20261228-mech-combat-fix";
+import {installFleetActions} from "./fleet-service.mjs?v=20261228-mech-arsenal";
 import {shipFrame,shipToSurfacePose,surfaceToShipPose,canExitRamp,approachingRamp,surfaceHeight,surfaceHullBlocked} from "./buggy-surface-drive.mjs?v=20261223-defense-watch";
 import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
-import {transactFleet,VEHICLE_BAYS,workshopObstacles} from "./vehicle-fleet.mjs?v=20261228-mech-combat-fix";
+import {transactFleet,VEHICLE_BAYS,workshopObstacles} from "./vehicle-fleet.mjs?v=20261228-mech-arsenal";
 export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,onHatch,{container,readPedals,getSteer,halt,getSurfaceContext=()=>null,onSurfaceExit=()=>false,onSurfaceReturn=()=>false,cameraMode=null,syncCameraButton=()=>{},getMechMove=()=>({})}={}){
  const section=document.createElement("details");section.innerHTML=`<summary>購入・新造車両の運転</summary><small>探査バイク・採掘車・大型搭乗ロボは各1台を無料初期配備。</small>
  <details data-v-build><summary>新規製造</summary><label>車名 <input data-v-name value="自作探査車" maxlength="40"></label>
@@ -59,10 +60,10 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
  const mechSticks=installMechSticks(container);
  const mechPanel=document.createElement("div");mechPanel.hidden=true;mechPanel.id="mech-control";
  mechPanel.style.cssText="position:absolute;z-index:3612;right:8px;top:8px;color:#d9faff;max-width:min(54vw,255px);text-align:right;pointer-events:none";
- mechPanel.innerHTML=`<style>#mech-control button{pointer-events:auto;min-height:42px;border:1px solid #6caebf;border-radius:7px;background:#123448df;color:#fff;touch-action:none;margin:2px;padding:5px;font:600 12px system-ui}#mech-control button:disabled{opacity:.4}#mech-control button[aria-pressed=true]{background:#267d88}#mech-control output{display:block;font:12px monospace;text-shadow:0 1px 3px #000}#mech-control[hidden],#mech-visor[hidden]{display:none!important}</style><output data-state></output><div><button data-mech="stand">立ち上がる</button><button data-mech="inner">内ハッチ</button><button data-mech="pressure">減圧</button><button data-mech="outer">外ハッチ</button><button data-mech="eva">船外へ</button></div><div><button data-hold="up">↑ 跳躍 / 長押し飛行</button><button data-hold="down">↓ 降下</button><button data-hold="dash">走行 / ブースト</button><button data-mech="flight">飛行終了</button><button data-mech="boost">高速飛行 OFF</button><button data-mech="wave">大型ロボ WAVE</button></div><div><button data-use="shoulder"></button><button data-use="hand"></button><button data-mech="lock">照準ロック</button><button data-mech="nextTarget">目標切替</button><button data-mech="combatgear">機関砲装備</button><button data-mech="hullrepair">機体修理</button><button data-mech="mode">戦闘</button><button data-mech="cargo">把持</button></div><output data-lock-state></output><output data-hit-state></output><output data-cargo-state></output><details style="pointer-events:auto"><summary>装備・整備</summary><label>肩部 <select data-equip="shoulder"></select></label><label>手持ち <select data-equip="hand"></select></label><div><select data-service-slot><option value="hand">手持ち</option><option value="shoulder">肩部</option></select></div><button data-mech="reload">装填</button><button data-mech="eject">排莢</button><button data-mech="repair">修理</button><button data-mech="resupply">格納庫補給</button><output data-gear-state></output></details>`;
+ mechPanel.innerHTML=`<style>#mech-control button{pointer-events:auto;min-height:42px;border:1px solid #6caebf;border-radius:7px;background:#123448df;color:#fff;touch-action:none;margin:2px;padding:5px;font:600 12px system-ui}#mech-control button:disabled{opacity:.4}#mech-control button[aria-pressed=true]{background:#267d88}#mech-control output{display:block;font:12px monospace;text-shadow:0 1px 3px #000}#mech-control[hidden],#mech-visor[hidden]{display:none!important}</style><output data-state></output><div><button data-mech="stand">立ち上がる</button><button data-mech="inner">内ハッチ</button><button data-mech="pressure">減圧</button><button data-mech="outer">外ハッチ</button><button data-mech="eva">船外へ</button></div><div><button data-hold="up">↑ 跳躍 / 長押し飛行</button><button data-hold="down">↓ 降下</button><button data-hold="dash">走行 / ブースト</button><button data-mech="flight">飛行終了</button><button data-mech="boost">高速飛行 OFF</button><button data-mech="wave">大型ロボ WAVE</button></div><div><button data-use="shoulder"></button><button data-use="hand"></button><button data-mech="lock">照準ロック</button><button data-mech="nextTarget">目標切替</button><button data-mech="salvo">斉射 1</button><button data-mech="flare">FLARE</button><button data-mech="jam">JAM</button><button data-mech="combatgear">機関砲装備</button><button data-mech="hullrepair">機体修理</button><button data-mech="mode">戦闘</button><button data-mech="cargo">把持</button></div><output data-lock-state></output><output data-hit-state></output><output data-defense-state></output><output data-cargo-state></output><details style="pointer-events:auto"><summary>装備・整備</summary><label>肩部 <select data-equip="shoulder"></select></label><label>手持ち <select data-equip="hand"></select></label><div><select data-service-slot><option value="hand">手持ち</option><option value="shoulder">肩部</option></select></div><button data-mech="reload">装填</button><button data-mech="eject">排莢</button><button data-mech="repair">修理</button><button data-mech="resupply">格納庫補給</button><output data-gear-state></output></details>`;
  container?.append(mechPanel);
  const visor=document.createElement("div");visor.id="mech-visor";visor.hidden=true;visor.style.cssText="position:absolute;inset:0;z-index:3200;pointer-events:none;box-shadow:inset 0 0 0 6px #141f2c,inset 0 0 45px 15px #0b253980;border:2px solid #597e8d;box-sizing:border-box";
- visor.innerHTML='<div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:22px monospace;color:#95fcf0;text-shadow:0 1px 4px #000">+</div><div style="position:absolute;left:14px;top:12px;font:11px monospace;color:#b1ffe5;text-shadow:0 1px 4px #000">M-01 / LIVE CAMERA</div><div style="position:absolute;left:50%;top:50%;width:68px;height:68px;border:1px dashed #9df3ef88;transform:translate(-50%,-50%);border-radius:50%" data-reticle></div><div style="position:absolute;left:10px;bottom:24%;background:#0a2438c9;border-left:3px solid #44cace;padding:8px;font:11px monospace;color:#c4ffff;line-height:1.6" data-telemetry></div><div style="position:absolute;left:14%;right:14%;bottom:0;height:9%;background:linear-gradient(170deg,#223b48cc,#0d141c);clip-path:polygon(0 60%,13% 0,87% 0,100% 60%,100% 100%,0 100%);border-top:2px solid #6fa0a6"></div>';
+ visor.innerHTML='<div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:22px monospace;color:#95fcf0;text-shadow:0 1px 4px #000">+</div><div style="position:absolute;left:14px;top:12px;font:11px monospace;color:#b1ffe5;text-shadow:0 1px 4px #000" data-camera-mode>M-01 / LIVE CAMERA</div><div style="position:absolute;left:50%;top:50%;width:68px;height:68px;border:1px dashed #9df3ef88;transform:translate(-50%,-50%);border-radius:50%" data-reticle></div><div style="position:absolute;left:10px;bottom:24%;background:#0a2438c9;border-left:3px solid #44cace;padding:8px;font:11px monospace;color:#c4ffff;line-height:1.6" data-telemetry></div><div data-cockpit style="position:absolute;left:14%;right:14%;bottom:0;height:9%;background:linear-gradient(170deg,#223b48cc,#0d141c);clip-path:polygon(0 60%,13% 0,87% 0,100% 60%,100% 100%,0 100%);border-top:2px solid #6fa0a6"></div>';
  container?.append(visor);
  const mechHeld=new Set(),cooldowns={shoulder:0,hand:0};
  const mechButton=k=>mechPanel.querySelector('[data-mech="'+k+'"]');
@@ -102,10 +103,10 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
   if(cooldowns[slot]>0)return deny("次の射撃準備中");
   if(slot==="hand"&&item.mechCargo)return deny("把持中：荷下ろししてから使用してください");
   const id=item.gear[slot],gear=activeGear(item,p,slot);if(!gear)return deny("装備を選択してください");
-  const before=restoreMechSystems(item.mechSystems),fire=mechEquipmentCommand(item.mechSystems,id,"fire");
+  const before=restoreMechSystems(item.mechSystems),fire=mechEquipmentCommand(item.mechSystems,id,"fire",id==="missile"?(p.missileSalvo??1):1);
   if(!fire.ok)return deny(fire.message);
   const lock=p.lockId?targetFor(p,item,ctx,slot,p.lockId):null;
-  const [yaw,pitch]=view(p);const r=ctx.mechAction?.({...gear,id},p,yaw,pitch,lock?.id??null);
+  const [yaw,pitch]=view(p);const r=ctx.mechAction?.({...gear,id,count:fire.fired??1},p,yaw,pitch,lock?.id??null);
   if(!r?.ok){item.mechSystems=before;return deny(r?.message??"装備を使用できません");}
   cooldowns[slot]=gear.cooldown;p.actionTime=gear.range<=5?.45:.24;p.actionSlot=slot;
   try{save();}catch{log("射撃済み：装備の保存に失敗。保存を再実行してください");}
@@ -120,6 +121,12 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
   if(item?.kind!=="mech"||!p||document.hidden||p.bootRemaining>0)return;
   if(cmd==="flight"){p.flightEngaged=false;p.boostMode=false;p.upHeld=0;mechHeld.delete("up");return;}
   if(cmd==="boost"){if(p.flightEngaged)p.boostMode=!p.boostMode;return;}
+  if(cmd==="salvo"){const choices=[1,2,4,8],n=choices.indexOf(p.missileSalvo??1);p.missileSalvo=choices[(n+1)%choices.length];return;}
+  if(cmd==="flare"||cmd==="jam"){
+   if(!mechCanUse(p,f.surfaceActive)||ctx?.mechPaused||!ctx?.canDrive){log("機体起動・時間再開後に使用してください");return;}
+   const before=restoreMechSystems(item.mechSystems),decoys=p.decoys?.slice(),serial=p.decoySerial;
+   const r=mechDefenseCommand(item.mechSystems,p,cmd);if(r.ok){try{save();}catch{item.mechSystems=before;p.decoys=decoys;p.decoySerial=serial;log("防御装備の保存失敗");return;}}log(r.message);return;
+  }
   if(cmd==="wave"){const r=ctx?.mechWaveStart?.();log(r?.message??r??"WAVE開始不可");if(r?.ok&&activeGear(item,p,"hand")?.tool&&!item.mechCargo){const old=item.gear;item.gear={...old,hand:"autocannon"};p.mineMode=false;try{save();log("戦闘用機関砲を装備しました");}catch{item.gear=old;log("装備の保存失敗");}}return;}
   if(cmd==="combatgear"){if(item.mechCargo)return;const before=item.gear;item.gear={...before,hand:"autocannon"};p.mineMode=false;try{save();}catch{item.gear=before;log("装備の保存失敗");}return;}
   if(cmd==="hullrepair"){if(!mechReady(p)||p.space||p.lift>.05||Math.abs(p.speed)>.1){log("地表で停止してから機体を修理してください");return;}const before=restoreMechSystems(item.mechSystems),r=repairMechHull(item.mechSystems);if(r.ok){try{save();}catch{item.mechSystems=before;log("修理の保存失敗");return;}p.hull=item.mechSystems.hull;}log(r.message);return;}
@@ -359,7 +366,9 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
   input={...input,forward:move.forward??0,side:move.side??0,turn:stick.turn||m.turn||0,look:stick.look||0,up:mechHeld.has("up"),down:mechHeld.has("down"),dash:mechHeld.has("dash")||!!(p.flightEngaged&&p.boostMode),carrying:!!item.mechCargo,disabled:document.hidden||ctx?.mechPaused};
   if(i){i.mechMounted=true;i.mechEVA=!!p.space;}
   if(p.bootRemaining<=0&&mechReady(p)&&!p.space){if(fleet.surfaceActive){if(stick.turn)lookYaw=0;lookPitch=Math.max(-1.25,Math.min(1.25,lookPitch+stick.look*dt*1.3));}else if(i){if(stick.turn)i.buggyLookYaw=0;i.pitch=Math.max(-1.25,Math.min(1.25,(i.pitch??0)+stick.look*dt*1.3));}}
-  mechSticks.setVisible(true);mechPanel.hidden=false;visor.hidden=!!cameraMode?.thirdPerson;visor.style.borderColor=p.sonicTime>0?"#d5f7ff":p.actionTime>0?"#f9bc66":"#597e8d";
+  mechSticks.setVisible(true);mechPanel.hidden=false;visor.hidden=false;
+  const third=!!cameraMode?.thirdPerson;visor.style.boxShadow=third?"none":"inset 0 0 0 6px #141f2c,inset 0 0 45px 15px #0b253980";visor.style.borderColor=third?"transparent":p.sonicTime>0?"#d5f7ff":p.actionTime>0?"#f9bc66":"#597e8d";
+  visor.querySelector("[data-cockpit]").hidden=third;visor.querySelector("[data-camera-mode]").textContent=third?"M-01 / THIRD PERSON":"M-01 / LIVE CAMERA";
   mechPanel.querySelector("[data-state]").textContent=((p.hull??200)<=0?"機体停止・応急修理 ｜ ":ctx?.mechPaused?"時間停止中 ｜ ":"")+(p.ejectTime>0?"排莢 ｜ ":"")+(p.bootRemaining>0?"M-01 起動 "+Math.floor((5-p.bootRemaining)*20)+"%":!p.standRequested?"起動完了・立ち上がる":p.space?"船外 ｜ "+Math.round(Math.hypot(p.x,p.y,p.z))+"/"+MECH_EVA_RADIUS+" m":(fleet.surfaceActive?(p.landingRemaining>0?"着地・姿勢復帰":p.lift>.1?(p.freeSpace?"宇宙空間 ":p.boost?"ブースト ":p.thrust?"飛行 ":p.flightMode==="jump"?"ジャンプ ":"自由落下 ")+(p.lift>=1000?(p.lift/1000).toFixed(2)+" km":p.lift.toFixed(1)+" m"):p.flightMode==="run"?"走行":"歩行"):"低姿勢歩行")+" ｜ 燃料 "+Math.round(p.fuel??100)+"% ｜ 機体 "+Math.round(p.hull??200)+"/200");
   mechButton("flight").hidden=!fleet.surfaceActive||!p.flightEngaged;mechButton("boost").hidden=!fleet.surfaceActive||!p.flightEngaged;mechButton("boost").textContent="高速飛行 "+(p.boostMode?"ON":"OFF");mechButton("boost").setAttribute?.("aria-pressed",String(!!p.boostMode));mechButton("wave").hidden=!fleet.surfaceActive;mechButton("wave").disabled=!ctx?.mechWaveAvailable||!mechReady(p);mechButton("wave").textContent=ctx?.mechWaveLabel||"大型ロボ WAVE";
   mechButton("stand").hidden=p.standRequested||fleet.surfaceActive||p.space;mechButton("stand").disabled=!p.engine||p.bootRemaining>0;
@@ -371,6 +380,11 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
   if(!lock)p.lockId=null;
   const scan=radarTargets(p,item,ctx);mechPanel.querySelector("[data-lock-state]").textContent=lock?"LOCK ◆ "+lock.name+" HP "+lock.hp+"/"+(lock.maxHp??"?")+" / "+Math.round(mechTargetDistance(p,lock))+"m":"照準：フリー / 敵 "+scan.length+"機";
   mechPanel.querySelector("[data-hit-state]").textContent=p.lastMechHit?.seconds>0?p.lastMechHit.message:"";
+  const defense=item.mechSystems.defense,ready=mechCanUse(p,fleet.surfaceActive)&&!ctx?.mechPaused;
+  mechButton("salvo").hidden=item.gear.shoulder!=="missile";mechButton("salvo").textContent="斉射 "+(p.missileSalvo??1)+"発";
+  mechButton("flare").textContent="FLARE "+defense.flares+(defense.flareCooldown>0?" / "+Math.ceil(defense.flareCooldown)+"s":"");mechButton("flare").disabled=!ready||!defense.flares||defense.flareCooldown>0;
+  mechButton("jam").textContent=defense.jamTime>0?"JAM "+Math.ceil(defense.jamTime)+"s":defense.jamCooldown>0?"JAM待機 "+Math.ceil(defense.jamCooldown)+"s":"JAM";mechButton("jam").disabled=!ready||defense.jamCooldown>0;
+  mechPanel.querySelector("[data-defense-state]").textContent=((p.incoming??[]).some(m=>!m.decoy&&!m.broken)?"⚠ 接近中の誘導弾 "+p.incoming.filter(m=>!m.decoy&&!m.broken).length+" ｜ ":"")+(p.defenseFeedbackTime>0?p.defenseFeedback:"");
   mechButton("lock").disabled=!mechCanUse(p,fleet.surfaceActive);mechButton("nextTarget").disabled=!mechCanUse(p,fleet.surfaceActive);mechButton("combatgear").hidden=item.gear.hand==="autocannon"||!fleet.surfaceActive;mechButton("hullrepair").hidden=(p.hull??200)>=200;mechButton("hullrepair").textContent="機体修理 ("+item.mechSystems.kits+")";
   mechButton("lock").textContent=lock?"ロック解除":"照準ロック";
   visor.querySelector("[data-reticle]").style.borderColor=lock?"#ffbe54":"#9df3ef88";

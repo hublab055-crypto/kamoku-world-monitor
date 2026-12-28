@@ -1,15 +1,18 @@
+import {mechFlightPoint} from "./mech-motion.mjs?v=20261228-mech-arsenal";
+import {clearMechDefenseEffects} from "./mech-defense.mjs?v=20261228-mech-arsenal";
 // Fictional game projectile/particle simulation in scene coordinates.
 const SPEED={cannon:55,missile:36,autocannon:76,shotgun:49};
 const norm=v=>{const l=Math.hypot(...v)||1;return v.map(x=>x/l);};
 const direction=(yaw,pitch)=>[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)];
 const add=(a,b,s=1)=>a.map((x,i)=>x+b[i]*s);
 const center=t=>[t.x,t.y,t.z];
-export function launchMechShot(p,gear,yaw,pitch,target){
+export function launchMechShot(p,gear,yaw,pitch,target,launchIndex=0,launchCount=1){
  const id=gear.id,aim=direction(yaw,pitch),side=gear.slot==="shoulder"?-.68:1.14;
- const from=add([p.x+Math.cos(yaw)*side,p.y+(gear.slot==="shoulder"?4.35:3.55),p.z+Math.sin(yaw)*side],aim,1.2);
+ const lateral=id==="missile"&&launchCount>1?((launchIndex%4)-1.5)*.25:0,vertical=id==="missile"&&launchCount>1?Math.floor(launchIndex/4)*.28:0;
+ const from=(p.flightLean??0)>.02?mechFlightPoint(p,[side+lateral,(gear.slot==="shoulder"?4.60:3.78)+vertical,-.55]):add([p.x+Math.cos(yaw)*(side+lateral),p.y+(gear.slot==="shoulder"?4.35:3.55)+vertical,p.z+Math.sin(yaw)*(side+lateral)],aim,1.2);
  const dir=target?norm(center(target).map((x,i)=>x-from[i])):aim;
  p.shotSerial=(p.shotSerial??0)+1;
- const shot={id:p.shotSerial,kind:id,position:from,previous:from,dir,speed:SPEED[id]??50,remaining:gear.range,damage:gear.damage,target:id==="missile"?target?.id:null};
+ const shot={id:p.shotSerial,kind:id,position:from,previous:from,dir,speed:SPEED[id]??50,remaining:gear.range,damage:gear.damage,target:id==="missile"?target?.id:null,trail:[from]};
  p.shots=[...(p.shots??[]),shot].slice(-48);
  p.flashes=[...(p.flashes??[]),{id:shot.id,position:from,life:.13}].slice(-24);
  return shot;
@@ -39,9 +42,9 @@ export function advanceMechShots(p,dt,contacts,hit,ground){
   let groundTime=Infinity;if(ground)for(let i=1;i<=8;i++){const u=i/8,at=add(s.position,end.map((x,j)=>x-s.position[j]),u),h=ground(at[0],at[2]);if(Number.isFinite(h)&&at[1]<=h){groundTime=u;break;}}
   if(enemy&&time<=groundTime){const at=add(s.position,s.dir,length*time);const result=hit(enemy,s.damage);if(result===false||enemy.patrol?.hp<=0||enemy.enemy?.hp<=0||enemy.contact?.hp<=0)dead.add(enemy.id);p.flashes.push({id:s.id,position:at,life:.28,impact:true});}
   else if(groundTime!==Infinity)p.flashes.push({id:s.id,position:add(s.position,s.dir,length*groundTime),life:.22,impact:true});
-  else if(s.remaining>length)next.push({...s,previous:s.position,position:end,remaining:s.remaining-length});
+  else if(s.remaining>length)next.push({...s,previous:s.position,position:end,remaining:s.remaining-length,trail:s.kind==="missile"?[...(s.trail??[]),end].slice(-8):[]});
  }
  p.shots=next;
  p.cases=(p.cases??[]).map(c=>{const position=add(c.position,c.velocity,step),velocity=[c.velocity[0],c.velocity[1]-(p.space?0:9.8)*step,c.velocity[2]],h=ground?.(position[0],position[2]);if(Number.isFinite(h)&&position[1]<h+.07){position[1]=h+.07;velocity.fill(0);}return {...c,position,velocity,life:c.life-step,spin:c.spin+step*8};}).filter(c=>c.life>0);
 }
-export function clearMechEffects(p){p.shots=[];p.flashes=[];p.cases=[];}
+export function clearMechEffects(p){p.shots=[];p.flashes=[];p.cases=[];clearMechDefenseEffects(p);}

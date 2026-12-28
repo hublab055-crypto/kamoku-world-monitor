@@ -1,8 +1,9 @@
-import {mechLockedContact} from "./mech-mission.mjs?v=20261228-mech-combat-fix";
+import {launchIncomingMechMissile,stepMechDefense} from "./mech-defense.mjs?v=20261228-mech-arsenal";
+import {mechLockedContact,mechSalvoTargets,mechRadarTargets} from "./mech-mission.mjs?v=20261228-mech-arsenal";
 import {collectMechGroundContacts,mechConquestRetain,MECH_ENGAGEMENT_HEIGHT} from "./mech-ground-combat.mjs?v=20261228-mech-combat-fix";
-import {launchMechShot,advanceMechShots} from "./mech-projectiles.mjs?v=20261228-mech-flight";
+import {launchMechShot,advanceMechShots} from "./mech-projectiles.mjs?v=20261228-mech-arsenal";
 import {CABIN_OUTFITS,CABIN_GEAR,applyCabinLife} from "./ship-cabin-life.mjs?v=20261228-life";
-import {mechTarget,mechCanUse} from "./crew-mech.mjs?v=20261228-mech-combat-fix";
+import {mechTarget,mechCanUse} from "./crew-mech.mjs?v=20261228-mech-arsenal";
 import {dockPortId,dockPortName} from "./space-station.mjs?v=20261227-city-expansion";
 import {installOfficerCommandDialog,canOpenOfficerCommand,assignOfficerCompanion,officerCargoGateAvailable} from "./officer-command-ui.mjs?v=20261224-officer-rts";
 import {segmentContact} from "./deck-targeting.mjs?v=20261224-deck-sight";
@@ -15,7 +16,7 @@ import {PORTABLE_GEAR,encounterAltitude,SecurityArmory} from "./surface-security
 import {appearanceLabel} from "./gear-appearance.mjs?v=20261225-custom";
 import {SECURITY_IDS,securityMount} from "./ship-security.mjs?v=20261224-access";
 import {CrewSortie} from "./crew-sortie.mjs?v=20261223-defense-watch";
-import {collides,workshopObstacles,vehicleVisual} from "./vehicle-fleet.mjs?v=20261228-mech-combat-fix";
+import {collides,workshopObstacles,vehicleVisual} from "./vehicle-fleet.mjs?v=20261228-mech-arsenal";
 import {PLANTS,plantSpec,planetHasFlora} from "./plant-catalog.mjs?v=20261228-flora";
 import {planWorldScenery} from "./world-scenery.mjs?v=20261228-flora";
 import {shipStatusText} from "./ship-first-officer.mjs?v=20261223-defense-watch";
@@ -38,7 +39,7 @@ import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261223-defense-watch"
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261223-defense-watch";
 import {SHIP_NOSE,SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
 import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261223-defense-watch";
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261228-mech-combat-fix";
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261228-mech-arsenal";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261227-avatar-types";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
@@ -71,7 +72,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261228-mech-combat-fix";
+import {ExplorerRenderer} from "./render.mjs?v=20261228-mech-arsenal";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -482,7 +483,7 @@ function advanceSurfaceSecurity(v,combat,dt){
  if(crewTestState||!surfaceShip?.present(solarSystem.currentId)||v?.carrierDocking||!(dt>0))return;
  const encounter=surfaceShip.surfaceEncounter,armory=surfaceShip.securityArmory;
  const p=activeMechPose(),frame=p&&crewShipFrame(controller,surfaceShip),target=p&&frame?{...shipWorldToLocal(frame.x,frame.z,frame.yaw,p.x,p.z),lift:p.lift??0,hp:p.hull??200}:null;
- const event=encounter.advance(dt,{mechTarget:target,onMechAttack:()=>damageActiveMech(6),autoAllowed:!!v?.active,passable:(x,z,u)=>encounterAltitude(u.kind)>0||Number.isFinite(shipGroundHeight(terrain,surfaceShip,x,z))});
+ const event=encounter.advance(dt,{mechTarget:target,onMechAttack:u=>{if(!p||!frame)return;const q=shipLocalToWorld(frame.x,frame.z,frame.yaw,u.x,u.z),h=shipGroundHeight(terrain,surfaceShip,u.x,u.z),pad=surfaceShip.padElevationM??terrainSurface(terrain,surfaceShip.lat,surfaceShip.lon).elevationM;mechEnemyAttack(p,u,[q.x,(Number.isFinite(h)?h:-2)+pad+5.7,q.z],6);},autoAllowed:!!v?.active,passable:(x,z,u)=>encounterAltitude(u.kind)>0||Number.isFinite(shipGroundHeight(terrain,surfaceShip,x,z))});
  if(event)log(event.message);
  if(event||encounter.waveRunning||encounter.living.length||!encounter.started&&encounter.auto&&v?.active)conquestDirty=true;
  if(!v?.active||!v.isGrounded())return;
@@ -1644,7 +1645,7 @@ function doFrame(t,source="window",xrFrameInput=null){
    if(worldActive&&battle){
     battle.advance(worldDt,controller,attackInProgress,squad,{
       guardTargets:law.guardTargets(activeSettlementId),
-      onMechHit:(amount,e)=>{const p=activeMechPose();if(!p)return null;const limit=e.type==="mech"?22:3;if(Math.hypot(p.x-e.x,p.z-e.z,p.lift??0)>limit)return {miss:true};return damageActiveMech(amount);},
+      onMechHit:(amount,e)=>{const p=activeMechPose();if(!p)return null;const limit=e.type==="mech"?22:3;if(Math.hypot(p.x-e.x,p.z-e.z,p.lift??0)>limit)return {miss:true};return e.type==="mech"?mechEnemyAttack(p,e,[e.x,(surfaceHeight(controller,e.x,e.z)??0)+3.5,e.z],amount):damageActiveMech(amount,p);},
       onGuardHit:(id,damage)=>{
        const hit=law.damageGuard(activeSettlementId,id,damage,{source:"enemy"});
        if(hit.ok)saveLawJournal();
@@ -3937,6 +3938,12 @@ function mechSurfaceAction(gear,p,heading,pitch=0,lockId=null){
  const origin=gear.range<=5?{...p,spec:{...p.spec,eyeHeight:Math.min(p.spec.eyeHeight,2.2)}}:p;
  const options={faction:gear.tool?"resource":"hostile",cone:gear.tool?.65:.48};
  const t=(lockId&&!gear.tool?mechLockedContact(origin,contacts,gear.range,lockId):null)??mechTarget(origin,contacts,gear.range,heading,pitch,options);
+ if(gear.id==="missile"){
+  const targets=mechSalvoTargets(p,contacts,gear.range,gear.count??1,t?.id);
+  if(!targets.length)return {ok:false,message:"誘導ミサイル：射程内の敵をロックしてください"};
+  targets.forEach((target,i)=>launchMechShot(p,gear,heading,pitch,target,i,targets.length));
+  return {ok:true,message:"誘導ミサイル "+targets.length+"発 / "+new Set(targets.map(t=>t.id)).size+"目標"};
+ }
  if(!gear.tool&&gear.range>5){launchMechShot(p,gear,heading,pitch,t);return {ok:true,message:gear.name+"：発射"+(t?" / "+t.name:"")};}
  if(!t)return {ok:!gear.tool,message:gear.name+"：照準範囲に対象なし"};
  if(p.space){
@@ -3966,15 +3973,27 @@ function mechGroundHit(p,target,damage){
  }else if(!shipDefenseShot(target,damage))return false;
  mechHitFeedback(p,target,target.patrol?.hp??e.hp);return true;
 }
+function mechEnemyAttack(p,enemy,origin,damage){
+ enemy.mechAttackSerial=(enemy.mechAttackSerial??0)+1;
+ if(enemy.mechAttackSerial%3===1&&launchIncomingMechMissile(p,origin,damage+3))return {incoming:true};
+ return damageActiveMech(damage,p);
+}
 function mechCombatStep(p,dt){
+ const f=hangarBuggy?.model?.fleet,s=f?.get(f.activeId)?.mechSystems,contacts=mechContacts(p,{});
+ if(p.space){
+  p.evaThreatTimer=Math.max(0,(p.evaThreatTimer??0)-dt);
+  const enemy=mechRadarTargets(p,contacts,110)[0];
+  if(enemy&&p.evaThreatTimer===0){if(launchIncomingMechMissile(p,[enemy.x,enemy.y,enemy.z],10))p.evaThreatTimer=6;}
+ }
+ stepMechDefense(p,s,dt,damage=>damageActiveMech(damage,p),p.space?undefined:(x,z)=>surfaceHeight(controller,x,z));
  if(p.lastMechHit)p.lastMechHit.seconds=Math.max(0,p.lastMechHit.seconds-dt);
- advanceMechShots(p,dt,mechContacts(p,{}),(target,damage)=>{
+ advanceMechShots(p,dt,contacts,(target,damage)=>{
   if(p.space){const c=shipCombatUI?.getCombat(voyage);if(!c||!target.contact||target.contact.hp<=0)return false;c.applyDamage(target.contact,damage,target.contact.id);c.flashes.push({id:target.contact.id,seconds:.3,shield:false});voyage.shipSystems=c.systemSnapshot();saveCelestialVoyage();mechHitFeedback(p,target,target.contact.hp);return true;}
   return mechGroundHit(p,target,damage);
  },p.space?undefined:(x,z)=>surfaceHeight(controller,x,z));
 }
 function activeMechPose(){const f=hangarBuggy?.model?.fleet;return f?.get(f.activeId)?.kind==="mech"&&f.surfaceActive?f.drive:null;}
-function damageActiveMech(amount){const p=activeMechPose(),f=hangarBuggy?.model?.fleet;if(!p)return null;const hull=Math.max(0,(p.hull??200)-amount);if(hull===0){p.flightEngaged=false;p.boostMode=false;}p.hull=hull;f.get(f.activeId).mechSystems.hull=hull;return {hp:hull,damage:amount};}
+function damageActiveMech(amount,pose=null){const f=hangarBuggy?.model?.fleet,p=pose??activeMechPose();if(!p||f?.drive!==p||f.get(f.activeId)?.kind!=="mech")return null;const hull=Math.max(0,(p.hull??200)-amount);if(hull===0){p.flightEngaged=false;p.boostMode=false;}p.hull=hull;f.get(f.activeId).mechSystems.hull=hull;return {hp:hull,damage:amount};}
 function mechWaveStart(){
  const w=enemyWaveState();if((wristTime?.worldDelta(1)??1)<=0)return {ok:false,message:"時間停止を解除してください"};
  if(!activeMechPose()||!w.canStart||!w.encounter.startWaves("mech"))return {ok:false,message:"開始不可：既存の接触・WAVEを確認"};

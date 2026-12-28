@@ -172,8 +172,8 @@ test("live orbit UI boards at pad, runs real airlock, releases EVA and returns",
  t.after(()=>{delete globalThis.document;delete globalThis.Option;});
  const m=new HangarBuggy(),f=m.fleet,item=f.get(f.purchase("mech")),at=f.bayPose(item.bay);
  const v=new ShipJourney({originId:"terra",status:"orbit",interior:{deck:"lower",x:at.x,z:at.z}});
- const panel=new El(),container=new El();let actionCount=0;
- const ui=installVehicleFleet(panel,m,{save(){}},()=>v,()=>0,()=>{},null,{container,halt(){},getMechMove:()=>({}),getSteer:()=>0,readPedals:()=>({}),getSurfaceContext:()=>({canDrive:true,mechAction(){actionCount++;return {ok:true};}})});
+ const panel=new El(),container=new El();let actionCount=0,firedCount=0;const cameraMode={thirdPerson:true,toggle(){this.thirdPerson=!this.thirdPerson;}};
+ const ui=installVehicleFleet(panel,m,{save(){}},()=>v,()=>0,()=>{},null,{container,halt(){},getMechMove:()=>({}),getSteer:()=>0,readPedals:()=>({}),cameraMode,getSurfaceContext:()=>({canDrive:true,mechAction(gear){actionCount++;firedCount=gear.count;return {ok:true};}})});
  ui.update(.01);const popup=container.children.find(e=>e.id==="fleet-approach");
  popup.click({stopPropagation(){},target:{closest:()=>popup.querySelector("[data-mount]")}});
  for(let n=0;n<145;n++)ui.update(.05);
@@ -191,8 +191,11 @@ test("live orbit UI boards at pad, runs real airlock, releases EVA and returns",
  Object.assign(f.drive,{x:0,z:EXIT_RAMP.end-1.9,y:0,speed:0});ui.update(.05);
  click("eva");assert.equal(f.drive.space,true);
  ui.update(.05);assert.equal(v.interior.mechEVA,true);
- click("shoulder","use");assert.equal(actionCount,1);
- assert.equal(item.mechSystems.equipment.missile.loaded,3);
+ click("salvo");click("salvo");click("salvo");assert.equal(f.drive.missileSalvo,8);
+ click("shoulder","use");assert.equal(actionCount,1);assert.equal(firedCount,8);
+ assert.equal(item.mechSystems.equipment.missile.loaded,0);
+ click("flare");click("jam");assert.equal(item.mechSystems.defense.flares,7);assert.equal(item.mechSystems.defense.jamTime,5);
+ const visor=container.children.find(e=>e.id==="mech-visor");assert.equal(visor.hidden,false);assert.equal(visor.querySelector("[data-cockpit]").hidden,true);
  const snap=v.interior.snapshot();assert.equal(snap.x,0);assert.ok(snap.z<EXIT_RAMP.start);
  Object.assign(f.drive,{x:0,y:0,z:EXIT_RAMP.end+.5,speed:0});click("eva");
  assert.equal(f.drive.space,false);assert.equal(v.interior.mechEVA,false);
@@ -218,7 +221,7 @@ test("held jump blends into fast thrust flight, then exactly one kneeling landin
  assert.equal(events,1);assert.equal(p.flightMode,"walk");assert.ok(p.mechStance>.98);assert.ok(mechCanUse(p,true));
 });
 test("automatic weapon heat interlock survives snapshots and cools with hysteresis",()=>{
- const s=restoreMechSystems();for(let n=0;n<6;n++){assert.ok(mechEquipmentCommand(s,"autocannon","fire").ok);assert.ok(mechEquipmentCommand(s,"autocannon","eject").ok);}
+ const s=restoreMechSystems();for(let n=0;n<15;n++){assert.ok(mechEquipmentCommand(s,"autocannon","fire").ok);assert.ok(mechEquipmentCommand(s,"autocannon","eject").ok);}
  const g=s.equipment.autocannon;assert.equal(g.overheat,true);assert.equal(g.heat,100);
  assert.equal(mechEquipmentCommand(s,"autocannon","fire").ok,false);
  const copy=restoreMechSystems(s);coolMechSystems(copy,4);assert.equal(copy.equipment.autocannon.overheat,true);
@@ -399,7 +402,7 @@ test("loaded ammunition, ejection and automatic reload survive restoration witho
  assert.equal(advanceMechWeaponCycle(s,"autocannon",.2),"eject");
  assert.equal(advanceMechWeaponCycle(s,"autocannon",.05),"reload-start");
  s=restoreMechSystems(s);assert.equal(advanceMechWeaponCycle(s,"autocannon",1),"reload");
- assert.equal(s.equipment.autocannon.loaded,40);assert.equal(s.equipment.autocannon.reserve,40);
+ assert.equal(s.equipment.autocannon.loaded,100);assert.equal(s.equipment.autocannon.reserve,100);
  s.equipment.autocannon.jam=true;assert.equal(advanceMechWeaponCycle(s,"autocannon",10),null);
  assert.equal(mechEquipmentCommand(s,"autocannon","fire").ok,false);
  s.hull=0;assert.ok(repairMechHull(s).ok);assert.equal(s.hull,65);assert.equal(s.kits,3);
@@ -443,4 +446,55 @@ test("real encounter completes all three large robot waves using lock, projectil
   }
  }
  assert.equal(encounter.wave.phase,"complete");assert.ok(hits>0&&shots>=hits&&attacks>0);assert.equal(encounter.living.length,0);assert.ok(s.hull>0);
+});
+
+import {mechSalvoTargets} from "./mech-mission.mjs";
+import {launchIncomingMechMissile,mechDefenseCommand,stepMechDefense} from "./mech-defense.mjs";
+import {mechFlightPoint} from "./mech-motion.mjs";
+import {buggyChaseCamera} from "./buggy-camera.mjs";
+test("8-round selectable salvo consumes exactly finite magazine and tracks multiple hostile contacts",()=>{
+ const p={...pose(),hull:200,y:0,mechStance:1,spec:{...MECH_SPEC,eyeHeight:4.42}},s=restoreMechSystems();
+ const units=[{id:"a",x:0,y:4,z:-22,hp:400,faction:"hostile",radius:2},{id:"b",x:8,y:4,z:-24,hp:400,faction:"hostile",radius:2},{id:"c",x:0,y:4,z:-10,hp:400,faction:"friendly",radius:2}];
+ const result=mechEquipmentCommand(s,"missile","fire",8);
+ assert.equal(result.fired,8);assert.equal(s.equipment.missile.loaded,0);assert.equal(s.equipment.missile.reserve,16);
+ const targets=mechSalvoTargets(p,units,140,result.fired,"b");assert.equal(targets.length,8);assert.equal(targets[0].id,"b");assert.ok(targets.every(t=>t.id!=="c"));
+ targets.forEach((t,i)=>launchMechShot(p,{...MECH_GEAR.missile,id:"missile"},0,0,t,i,targets.length));
+ assert.equal(p.shots.length,8);assert.equal(new Set(p.shots.map(q=>q.id)).size,8);assert.equal(new Set(p.shots.map(q=>q.position.join(","))).size,8);
+ const landed=new Map();for(let i=0;i<160;i++){units[1].x+=.015;advanceMechShots(p,.05,units,(t,damage)=>{t.hp-=damage;landed.set(t.id,(landed.get(t.id)??0)+1);return true;},()=>0);}
+ assert.equal(landed.get("a"),4);assert.equal(landed.get("b"),4);assert.equal(landed.has("c"),false);
+ assert.deepEqual(mechSalvoTargets(p,[units[2]],140,8),[]);
+ assert.ok(!mechEquipmentCommand(s,"missile","fire",8).ok);
+ advanceMechWeaponCycle(s,"missile",.2);advanceMechWeaponCycle(s,"missile",.1);advanceMechWeaponCycle(s,"missile",1);assert.equal(s.equipment.missile.loaded,8);assert.equal(s.equipment.missile.reserve,8);
+ s.equipment.missile.loaded=3;const partial=mechEquipmentCommand(s,"missile","fire",8);assert.equal(partial.fired,3);
+});
+test("one-time capacity migration preserves expended ammo and resupply gives 300 gun rounds",()=>{
+ const migrated=restoreMechSystems({equipment:{autocannon:{loaded:25,reserve:55},missile:{loaded:2,reserve:3}}});
+ assert.equal(migrated.equipment.autocannon.loaded,85);assert.equal(migrated.equipment.autocannon.reserve,175);
+ assert.equal(migrated.equipment.missile.loaded,6);assert.equal(migrated.equipment.missile.reserve,11);
+ assert.deepEqual(restoreMechSystems(migrated),migrated);
+ resupplyMech(migrated);assert.equal(migrated.equipment.autocannon.loaded+migrated.equipment.autocannon.reserve,300);
+ assert.equal(migrated.equipment.missile.loaded+migrated.equipment.missile.reserve,24);
+});
+test("unguarded incoming game missile hits, flare decoys it and active JAM breaks lock",()=>{
+ for(const mode of ["none","flare","jam"]){
+  const p={...pose(),hull:200},s=restoreMechSystems();let damage=0;
+  assert.ok(launchIncomingMechMissile(p,[0,2.7,-18],12));
+  if(mode!=="none"){assert.ok(mechDefenseCommand(s,p,mode).ok);assert.ok(!mechDefenseCommand(s,p,mode).ok);}
+  for(let i=0;i<170;i++)stepMechDefense(p,s,.05,n=>damage+=n,()=>0);
+  assert.equal(damage,mode==="none"?12:0);assert.equal(p.incoming.length,0);
+  assert.equal(s.defense.flares,mode==="flare"?7:8);assert.equal(s.defense.jamTime,0);
+  if(mode==="jam")assert.ok(s.defense.jamCooldown>0);
+  assert.deepEqual(restoreMechSystems(s).defense,s.defense);
+ }
+});
+test("streamlined flight tilts rigid joints and retains the hand weapon while the chase sight points forward",()=>{
+ let p={...pose(),y:60,lift:60,flightEngaged:true,boostMode:true,standing:true,mechStance:1};
+ for(let i=0;i<120;i++)p=stepMech(p,{forward:1,dash:true},.05,surface);
+ assert.ok(p.flightLean>1.2);
+ const parts=mechVisual({id:"m",gear:{hand:"autocannon",shoulder:"missile"}},p),gun=parts.find(q=>q.id.endsWith("handGear")),leg=parts.find(q=>q.id.endsWith("rightLeg"));
+ assert.ok(gun&&leg&&gun.pitch< -1.2);assert.equal(gun.pitch,leg.pitch);
+ const root=mechFlightPoint(p,[0,2.71,0]);assert.ok(Math.abs(root[1]-(p.y+2.71))<1e-6);
+ const rack=parts.find(q=>q.id.endsWith("shoulderGear"));assert.equal(rack.details.length,10);
+ const camera=buggyChaseCamera(p,{lookYaw:0,lookPitch:.25});
+ assert.ok(camera.target[2]<p.z-30&&camera.target[1]>p.y+4&&camera.eye[2]>p.z);
 });
