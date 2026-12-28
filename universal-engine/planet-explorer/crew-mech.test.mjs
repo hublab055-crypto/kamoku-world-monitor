@@ -16,8 +16,8 @@ test("forward, strafe, reverse and positive turn are independent",()=>{
 });
 test("bounded thrust consumes charge and gravity lands safely",()=>{
  let p=pose();for(let i=0;i<170;i++)p=stepMech(p,{up:true},.05,surface);
- assert.ok(p.lift>0&&p.lift<=24);assert.ok(p.charge<100);assert.equal(mechCanUse(p,true),true);
- for(let i=0;i<180;i++)p=stepMech(p,{},.05,surface);assert.equal(p.lift,0);assert.ok(p.charge>25);assert.equal(mechCanUse(p,true),true);
+ assert.ok(p.lift>24);assert.ok(p.charge<100);assert.equal(mechCanUse(p,true),true);
+ p=stepMech(p,{endFlight:true},.05,surface);for(let i=0;i<400;i++)p=stepMech(p,{},.05,surface);assert.equal(p.lift,0);assert.ok(p.charge>25);assert.equal(mechCanUse(p,true),true);
 });
 test("drive cannot pass blocked geometry or missing land",()=>{
  let p=stepMech(pose(),{forward:1},.05,{...surface,blocked:()=>true});assert.equal(p.z,0);assert.equal(p.speed,0);
@@ -213,7 +213,7 @@ import {mechCargoAction,mechCargoMass,MECH_CARGO_LIMIT} from "./mech-cargo.mjs";
 test("held jump blends into fast thrust flight, then exactly one kneeling landing and recovery",()=>{
  let p=pose();for(let i=0;i<20;i++)p=stepMech(p,{up:true,forward:1},.05,surface);
  assert.equal(p.flightMode,"powered");assert.ok(p.lift>1&&p.speed>9);
- let events=0;
+ let events=0;p=stepMech(p,{endFlight:true},.05,surface);
  for(let i=0;i<180;i++){const old=p;p=stepMech(p,{},.05,surface);if(p.landingSerial!==old.landingSerial){events++;assert.equal(p.flightMode,"landing");assert.ok(p.mechStance<.4);assert.equal(mechCanUse(p,true),false);assert.ok(mechVisual({id:"m",gear:restoreMechGear()},p).some(q=>q.id.endsWith("landingFx")));}}
  assert.equal(events,1);assert.equal(p.flightMode,"walk");assert.ok(p.mechStance>.98);assert.ok(mechCanUse(p,true));
 });
@@ -284,4 +284,94 @@ test("M-01 location is shown in the console and actual align button moves the ow
  assert.equal(saved,1);assert.equal(m.carousel.moving,true);
  for(let i=0;i<30;i++)m.carousel.tick(.1,false);
  ui.update();assert.match(el("[data-mech-align]").textContent,/到着/);assert.equal(m.fleet.get(r.id).kind,"mech");
+});
+
+import {mechGaitLegs} from "./mech-motion.mjs";
+import {launchMechShot,launchMechCase,advanceMechShots,clearMechEffects} from "./mech-projectiles.mjs";
+import {SurfaceEncounter} from "./surface-security.mjs";
+import {ConquestSystem} from "./conquest-system.mjs";
+import {resupplyMech} from "./mech-mission.mjs";
+test("walk and run have opposite leg phases and actual planted/swing steps",()=>{
+ let p={...pose(),mechStance:1};for(let i=0;i<30;i++)p=stepMech(p,{forward:1},.025,surface);
+ assert.ok(p.gaitBlend>.9);
+ const [a,b]=mechGaitLegs(p).legs;assert.notEqual(a.foot[2],b.foot[2]);assert.ok(a.plant||b.plant);
+ for(let i=0;i<40;i++)p=stepMech(p,{forward:1,dash:true},.025,surface);
+ assert.equal(p.flightMode,"run");assert.ok(p.runBlend>.95);assert.ok(mechCanUse(p,true));
+});
+test("held jump enters persistent powered mode, strafes without turning, drains fuel then lands",()=>{
+ let p={...pose(),mechStance:1,fuel:20};for(let i=0;i<30;i++)p=stepMech(p,{up:true,dash:true,forward:1},.05,surface);
+ assert.equal(p.flightMode,"powered");const before=p;
+ for(let i=0;i<20;i++)p=stepMech(p,{side:1},.05,surface);
+ assert.equal(p.flightMode,"powered");assert.ok(p.x>before.x+5);assert.equal(p.yaw,before.yaw);assert.ok(p.fuel<before.fuel);assert.ok(mechCanUse(p,true));
+ p={...p,fuel:.04};for(let i=0;i<180;i++)p=stepMech(p,{},.05,surface);
+ assert.equal(p.fuel,0);assert.equal(p.lift,0);assert.ok(p.landingSerial>0);assert.equal(p.flightEngaged,false);
+});
+test("fuel and hull restore and resupply without free flight refill",()=>{
+ const s=restoreMechSystems({fuel:13.5,hull:49});const p=mountMechPose({...pose(),fuel:s.fuel,hull:s.hull},true);
+ assert.equal(p.fuel,13.5);assert.equal(p.hull,49);resupplyMech(s);assert.equal(s.fuel,100);assert.equal(s.hull,200);
+ const q=stepMech({...pose(),fuel:0,hull:0},{up:true,forward:1},.05,surface);assert.equal(q.lift,0);assert.equal(mechCanUse(q,true),false);
+});
+test("projectiles travel, sweep hostile contacts, do not hit friendlies or double hit",()=>{
+ const p={...pose(),mechStance:1},gear={...MECH_GEAR.autocannon,id:"autocannon"};
+ launchMechShot(p,gear,0,0,null);launchMechCase(p,"hand",0);
+ const friend={id:"friendly",x:1.14,y:3.55,z:-3,radius:1,hp:100,faction:"friendly"},enemy={...friend,id:"enemy",z:-10,faction:"hostile"};
+ let hits=0;const hit=(target)=>{assert.equal(target.id,"enemy");hits++;return true;};
+ advanceMechShots(p,.025,[friend,enemy],hit,()=>0);assert.equal(hits,0);assert.ok(p.shots.length);
+ for(let i=0;i<20;i++)advanceMechShots(p,.025,[friend,enemy],hit,()=>0);
+ assert.equal(hits,1);assert.equal(p.shots.length,0);assert.ok(p.cases.length);clearMechEffects(p);assert.equal(p.cases.length,0);
+});
+test("large robot practice WAVE advances 1/2/3 and enemy can damage mounted target",()=>{
+ const encounter=new SurfaceEncounter({auto:false});assert.ok(encounter.startWaves("mech"));assert.equal(encounter.living[0].kind,"mech");
+ const u=encounter.living[0];let hits=0;for(let i=0;i<100;i++)encounter.advance(.1,{mechTarget:{x:0,z:0,lift:0,hp:200},onMechAttack:()=>hits++});
+ assert.ok(hits>0);assert.equal(encounter.snapshot().wave.mode,"mech");
+ encounter.damage(u,200);encounter.advance(.1);for(let i=0;i<81;i++)encounter.advance(.1);assert.equal(encounter.living.length,2);
+ for(const t of encounter.living)encounter.damage(t,200);encounter.advance(.1);for(let i=0;i<81;i++)encounter.advance(.1);assert.equal(encounter.living.length,3);
+ const a={id:"demo"};new ConquestSystem().makeWave(a,3);assert.equal(a.units.at(-1).kind,"mech");assert.equal(a.units.at(-1).hp,160);
+});
+
+import {flightAir,landingEffect,sonicState,mechFlightSnapshot,restoreMechFlight} from "./mech-aerospace.mjs";
+import {TEST_ENEMIES,BattleTest} from "./battle-test.mjs";
+test("boosted M-01 crosses from ground into planet-relative space on one fuel tank",()=>{
+ let p={...pose(),mechStance:1,fuel:100};let frames=0;
+ while(!p.freeSpace&&frames++<4000)p=stepMech(p,{up:true,dash:true},.05,surface);
+ assert.equal(p.freeSpace,true);assert.equal(p.flightMode,"space");assert.ok(p.lift>=100000&&p.fuel>0);assert.equal(p.sonicSerial,1);
+ const old=p.lift;for(let i=0;i<100;i++)p=stepMech(p,{up:true,dash:true},.05,surface);
+ assert.ok(p.lift>old+5000);assert.equal(p.sonicSerial,1);
+});
+test("Mach crossing triggers once, rearms only below hysteresis, never in vacuum",()=>{
+ const env={pressure:1,temperatureC:16};let p=sonicState({x:0,y:0,z:0},400,0,env,.05);
+ assert.equal(p.sonicSerial,1);p=sonicState(p,450,0,env,.05);assert.equal(p.sonicSerial,1);
+ p=sonicState(p,330,0,env,.05);p=sonicState(p,400,0,env,.05);assert.equal(p.sonicSerial,1);
+ p=sonicState(p,300,0,env,.05);p=sonicState(p,400,0,env,.05);assert.equal(p.sonicSerial,2);
+ assert.equal(sonicState({},1800,100001,env,.05).sonicSerial,0);
+ assert.equal(sonicState({},1800,10,{pressure:0},.05).sonicSerial,0);
+ assert.equal(flightAir(100001,env).density,0);
+});
+test("landing shock and damage depend on actual impact velocity, not altitude",()=>{
+ const soft=landingEffect(3),ordinary=landingEffect(6),hard=landingEffect(40);
+ assert.equal(soft.landingStrength,0);assert.equal(ordinary.landingStrength,0);assert.ok(ordinary.dustStrength>0);
+ assert.ok(hard.landingStrength>0&&hard.impactRadius>ordinary.impactRadius&&hard.impactDamage>0);
+ const q=stepMech({...pose(),lift:.2,y:.2,vy:-4,mechStance:1}, {},.05,surface);
+ assert.equal(q.lift,0);assert.equal(q.landingStrength,0);
+ const high=stepMech({...pose(),lift:1,y:1,vy:-40,mechStance:1}, {},.05,surface);
+ assert.equal(high.lift,0);assert.ok(high.landingStrength>0);assert.ok(high.hull<200);
+});
+test("fuel exhaustion cuts thrust and planet gravity brings airborne mech back",()=>{
+ let p={...pose(),fuel:.001,lift:100200,y:100200,vy:0,vx:0,vz:0,flightEngaged:true,mechStance:1};
+ p=stepMech(p,{},.05,surface);assert.equal(p.fuel,0);assert.equal(p.flightEngaged,false);
+ for(let i=0;i<14000&&p.lift>0;i++)p=stepMech(p,{},.05,surface);
+ assert.equal(p.lift,0);assert.equal(p.freeSpace,false);assert.ok(p.landingSerial>0);
+});
+test("airborne save roundtrip resumes the owned M-01 with fuel, velocity and height",()=>{
+ const model=new HangarBuggy(),r=ensureMech(model,()=>{}),v=model.fleet.get(r.id);
+ v.mechSystems.fuel=48;v.mechSystems.hull=155;
+ v.surfacePose={bodyId:"terra",lat:0,lon:0,yaw:.4,mechFlight:mechFlightSnapshot({lift:110000,vy:85,vx:40,vz:-30,flightEngaged:true,aimPitch:.2})};
+ const restored=new HangarBuggy(model.snapshot()),c={origin:{lat:0,lon:0},terrain:{planet:{radiusM:6371000}}};
+ assert.ok(restored.fleet.resumeMechFlight({canDrive:true,bodyId:"terra",controller:c,flightGround:()=>0,flightEnvironment:{pressure:1}}));
+ const p=restored.fleet.drive;assert.equal(p.lift,110000);assert.equal(p.vy,85);assert.equal(p.fuel,48);assert.equal(p.hull,155);assert.equal(p.freeSpace,true);assert.equal(restored.fleet.resumeMechFlight({}),false);
+ assert.equal(restoreMechFlight({lift:-1}),null);
+});
+test("conquest mech is separate from seven legacy sandbox enemies",()=>{
+ assert.equal(Object.keys(TEST_ENEMIES).length,7);const battle=new BattleTest(),c={x:0,z:0,yaw:0,altitudeM:2.5,jumpY:0};
+ assert.equal(battle.spawn(c,"mech").ok,false);assert.equal(battle.spawn(c,"mech",{allowLarge:true}).enemy.type,"mech");
 });

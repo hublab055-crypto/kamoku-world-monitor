@@ -1,3 +1,4 @@
+import {mechVisual} from "./crew-mech.mjs?v=20261228-mech-aerospace";
 import {cityGreeneryGeometry,ringGreenerySector,greenerySectorCenter,GREENERY_SECTOR_LENGTH} from "./station-greenery-geometry.mjs?v=20261228-water-core";
 import {CREW_CABINS} from "./ship-cabin-life.mjs?v=20261228-life";
 import {personalCabinGeometry} from "./ship-personal-cabin-geometry.mjs?v=20261228-life";
@@ -21,7 +22,7 @@ import {shipyardGeometry,shipyardCraneGeometry,shipyardShipGeometry} from "./shi
 import {STATION_ID,STATION_CONTACTS,isStationPort,stationHasShipyard,stationOccupied,isDockPort,dockPortId} from "./space-station.mjs?v=20261227-city-expansion";
 import {ARMORY_SHELVES,ARMORY_SLOTS} from "./ship-armory-layout.mjs?v=20261224-access";
 import {armoryDisplayHits} from "./armory-display.mjs?v=20261225-rack-select";
-import {encounterAltitude} from "./surface-security.mjs?v=20261228-mech-detail";
+import {encounterAltitude} from "./surface-security.mjs?v=20261228-mech-flight";
 import {portableAvatarView} from "./portable-view-aim.mjs?v=20261226-aim";
 import {appearanceColors} from "./gear-appearance.mjs?v=20261225-custom";
 import {deckFlightVisuals,turretMuzzle} from "./turret-flight.mjs?v=20261224-deck-sight";
@@ -54,7 +55,7 @@ import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261227-avatar-types";
 import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=20261227-avatar-types";
 import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261228-life";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs";
-import {geoNormal,geoOffset,geoLocal,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
+import {geoNormal,geoOffset,geoLocal,eastNorthUp,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
 import {buildRiverWaterPatch} from "./landscape-relief.mjs";
 import {regionalLakeMesh} from "./regional-landforms.mjs";
 import {buildDistantLandscape} from "./distant-landscape.mjs";
@@ -1527,7 +1528,9 @@ export class ExplorerRenderer{
      this.drawMesh(this.selectionRing,multiply4(vp,translate(enemy.x-this.cx,height+.04,enemy.z-this.cz)),light,1,.96,[1,.68,.25]);
     }
    }
-   if(this.animatedEnemies[enemy.type])
+   if(enemy.type==="mech"&&enemy.hp>0)this.drawHostileMech(vp,base,{...enemy,yaw:Math.PI-enemy.yaw,gaitPhase:(enemy.walkPhase??0)*.46,gaitBlend:enemy.anim==="walk"?1:0,gaitForward:1,actionTime:enemy.anim==="attack"&&enemy.animTime>.45&&enemy.animTime<.68?.2:0});
+   else if(enemy.type==="mech")continue;
+   else if(this.animatedEnemies[enemy.type])
     this.drawArticulatedEnemy(vp,light,base,enemy);
    else if(enemy.hp>0)
     this.drawMesh(this.enemyMeshes[enemy.type],multiply4(vp,multiply4(base,rotateY(enemy.yaw))),light,1,.75,
@@ -1816,10 +1819,20 @@ export class ExplorerRenderer{
   this.drawMesh(this.shipCrewFallbacks.get("buggy-driver"),multiply4(vp,multiply4(seat,translate(0,seatTop-cushionTop(CREW_CUSHION),0))),light,1,.85);
  }
  // Stylised original game-unit meshes; reuse pooled primitive geometry.
+ drawHostileMech(vp,base,unit){
+  const root=multiply4(base,rotateY(-unit.yaw)),tint=unit.flash>0?[1,.55,.35]:[.68,.37,.30];
+  const parts=mechVisual({id:"hostile",gear:{hand:"autocannon",shoulder:"cannon"}},{x:0,y:0,z:0,yaw:0,mechStance:1,gaitPhase:unit.gaitPhase??0,gaitBlend:unit.gaitBlend??0,gaitForward:1,actionTime:unit.actionTime??0,actionSlot:"hand"});
+  for(const p of parts)for(const q of p.details??[]){const mesh=this.ownerPrimitiveMeshes[q.shape];if(!mesh)continue;
+   const rotation=multiply4(rotateY(q.ry??0),q.axis==="x"?rotZ(-Math.PI/2):rotX(q.rx??0)),scale=scale3(q.w,q.h,q.d),local=q.center?multiply4(translate(0,-q.h/2,0),scale):scale;
+   const m=multiply4(root,multiply4(translate(q.x,q.y,q.z),multiply4(rotation,local)));
+   this.drawMesh(mesh,multiply4(vp,m),[.64,.89,.42],1,.88,q.color.map((c,i)=>c*tint[i]));
+  }
+ }
  drawSurfaceSecurityUnit(vp,base,unit){
   const light=[.64,.89,.42],root=multiply4(vp,multiply4(base,multiply4(rotateY(unit.yaw),rotZ((unit.mechStagger??0)*Math.sin((unit.mechStagger??0)*19)*.22)))),tint=unit.flash>0?[1,.48,.34]:unit.faction==="hostile"?[.50,.24,.17]:[.48,.53,.34];
   const part=(kind,x,y,z,w,h,d,col=tint)=>this.drawMesh(this.ownerPrimitiveMeshes[kind],multiply4(root,multiply4(translate(x,y,z),scale3(w,h,d))),light,1,.88,col);
-  if(unit.kind==="infantry"){
+  if(unit.kind==="mech"){this.drawHostileMech(vp,base,unit);}
+  else if(unit.kind==="infantry"){
    part("cube",0,1.12,0,.52,.65,.34);part("sphere",0,1.63,0,.37,.37,.37,[.42,.44,.46]);
    const stride=Math.sin(Math.hypot(unit.x,unit.z)*3)*.19;
    for(const side of [-1,1]){part("cube",side*.15,.44,side*stride,.22,.82,.24);part("cube",side*.36,1.10,-side*stride,.18,.62,.18);}
@@ -1833,9 +1846,9 @@ export class ExplorerRenderer{
    part("cube",0,0,0,size,.12,size*.36);for(const side of [-1,1])part("sphere",side*size*.41,0,0,size*.20,.25,size*.20,[.32,.70,.78]);
   }
   const flying=encounterAltitude(unit.kind)>0;
-  if(this.playerPortableAimActive){const screen=projectScreen(root,[0,flying?0:1.15,0]);if(screen)(this.playerPortableScreenContacts??=[]).push({...screen,id:"patrol:"+unit.id});}
-  part("cube",0,flying?1.4:2.10,0,Math.max(.03,unit.hp/unit.maxHp)*1.2,.075,.075,[.95,.61,.27]);
-  if(this.playerPortableTargetId==="patrol:"+unit.id)part("sphere",0,flying?1.8:2.55,0,.27,.27,.27,[.35,1,.87]);
+  if(this.playerPortableAimActive){const screen=projectScreen(root,[0,flying?0:unit.kind==="mech"?2.7:1.15,0]);if(screen)(this.playerPortableScreenContacts??=[]).push({...screen,id:"patrol:"+unit.id});}
+  part("cube",0,flying?1.4:unit.kind==="mech"?4.95:2.10,0,Math.max(.03,unit.hp/unit.maxHp)*1.2,.075,.075,[.95,.61,.27]);
+  if(this.playerPortableTargetId==="patrol:"+unit.id)part("sphere",0,flying?1.8:unit.kind==="mech"?5.2:2.55,0,.27,.27,.27,[.35,1,.87]);
  }
  drawImpactScars(vp,site){
   for(const scar of site?.impactScars||[]){
@@ -2247,7 +2260,7 @@ export class ExplorerRenderer{
    const highlight=[1,.79,.23];
    const mech=this.hangarBuggyControl?.()?.activeMech;
    for(const p of parts){
-    if(mech?.firstPerson&&p.id?.startsWith(mech.id+"-mech-")&&!p.id.endsWith("-landingFx"))continue;
+    if(mech?.firstPerson&&p.id?.startsWith(mech.id+"-mech-")&&!p.id.endsWith("-landingFx")&&!p.id.includes("-shotFx-"))continue;
     const selectedPart=p.id===selectedBolt||p.id===selected||(selected==="engine"&&buggy.floor.engine?.location==="mounted"&&buggy.floor.engine.parts.some(part=>part.id===p.id));
     if(p.fastenerType){
      this.buggyFastenerMeshes??=Object.fromEntries(FASTENER_SHAPES.map(type=>[type,new Mesh(this.gl,fastenerGeometry(type))]));
@@ -3620,11 +3633,22 @@ export class ExplorerRenderer{
   const orbitalLon=this.orbitPan?this.orbitPan.lon+offset:
    centerLon+offset+(c.mode==="legacy"?0:yaw*35);
   this.lastOrbitCenter={lat:orbitalLat,lon:wrapLon(orbitalLon-offset)};
-  const n=geoNormal(orbitalLat,orbitalLon),camera=n.map(v=>v*distance);
-  const view=lookAt(camera,[0,0,0],Math.abs(n[1])>.95?[0,0,1]:[0,1,0]);
+  const n=geoNormal(orbitalLat,orbitalLon);
+  let camera=n.map(v=>v*distance),view=lookAt(camera,[0,0,0],Math.abs(n[1])>.95?[0,0,1]:[0,1,0]),mechLocalVP=null,mechFov=108;
+  const control=this.hangarBuggyControl?.(),flight=!this.xrView&&control?.surfaceDriving?control.activeMech:null;
+  if(flight?.pose?.lift>ORBIT_GROUND_CUTOFF_M-5){
+   const p=flight.pose,look=control.surfaceLook??{},basis=eastNorthUp(s.lat,s.lon+offset),scale=R/this.planet.radiusM;
+   const anchor=basis.up.map(v=>v*(R+Math.max(0,p.y)*scale));
+   const base={...p,x:0,y:0,z:0},pitch=look.pitch??0,heading=s.yaw??0;
+   const local=flight.firstPerson?{eye:[0,p.spec?.eyeHeight??4.42,0],target:[Math.sin(heading)*Math.cos(pitch), (p.spec?.eyeHeight??4.42)+Math.sin(pitch),Math.cos(heading)*Math.cos(pitch)],fovDeg:108}:buggyChaseCamera(base,{lookYaw:-(look.yaw??0),lookPitch:pitch});
+   const transform=a=>anchor.map((v,i)=>v+scale*(basis.east[i]*a[0]+basis.up[i]*a[1]+basis.north[i]*a[2]));
+   camera=transform(local.eye);const target=transform(local.target);
+   view=lookAt(camera,target,basis.up);
+   mechFov=local.fovDeg;mechLocalVP=multiply4(perspective(local.fovDeg*DEG,asp,.10,500),lookAt(local.eye,local.target,[0,1,0]));
+  }
   const vp=this.xrView?.planetMode?
    multiply4(this.xrView.projection,multiply4(this.xrView.view,this.xrView.stage)):
-   multiply4(perspective((c.mode==="legacy"?53:c.fieldOfViewDeg)*DEG,asp,
+   multiply4(perspective((mechLocalVP?mechFov:c.mode==="legacy"?53:c.fieldOfViewDeg)*DEG,asp,
     Math.max(.01,(distance-R-110)*.3),distance+R*5),view);
   this.orbitVP=this.xrView?null:vp;
   this.orbitCamera=camera;this.orbitOffsetDeg=offset;
@@ -3645,7 +3669,7 @@ export class ExplorerRenderer{
    if(this.orbitDetail){this.orbitDetail.destroy();this.orbitDetail=null;}
    this.orbitDetailCenter=null;this.orbitDetailRadius=0;
   }else{
-   const geo={lat:orbitalLat,lon:wrapLon(orbitalLon-offset)};
+   const geo=mechLocalVP?{lat:s.lat,lon:s.lon}:{lat:orbitalLat,lon:wrapLon(orbitalLon-offset)};
    const previous=this.orbitDetailCenter;
    const moved=previous?geoLocal(previous.lat,previous.lon,geo.lat,geo.lon,this.planet.radiusM):null;
    const farFromCenter=!moved||Math.hypot(moved.eastM,moved.northM)>tier.radiusM*.14;
@@ -3661,7 +3685,14 @@ export class ExplorerRenderer{
   }
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
   this.drawMesh(this.cloud,vp,light,.33,.32);gl.depthMask(true);gl.disable(gl.BLEND);
-  if(c.indicator){
+  if(mechLocalVP){
+   // Draw metre-scale cockpit/chase objects in a second depth pass, avoiding
+   // loss of precision when the planet is rendered at astronomical scale.
+   const p=flight.pose,buggy=this.hangarBuggy?.(),parts=control.surfaceParts?.()??[];
+   gl.clear(gl.DEPTH_BUFFER_BIT);
+   if(buggy)this.drawBuggyParts(mechLocalVP,parts.filter(q=>q.id?.startsWith(flight.id+"-mech-")&&Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z)<500).map(q=>({...q,x:q.x-p.x,y:q.y-p.y,z:q.z-p.z})),buggy);
+  }
+  if(c.indicator&&!mechLocalVP){
    const actor=geoNormal(s.lat,s.lon+offset).map(v=>v*(R+.15));
    const screen=projectScreen(vp,actor);
    this.actorMarker=screen?{...screen,altitudeM:s.altitudeM,label:"アバターの地表位置"}:null;

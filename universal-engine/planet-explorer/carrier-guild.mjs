@@ -1,5 +1,5 @@
 import {ShipFirstOfficer} from "./ship-first-officer.mjs?v=20261223-defense-watch";
-import {ConquestSystem,BUILTIN_FACTIONS,contribution,solPay} from "./conquest-system.mjs?v=20261219-conquest";
+import {ConquestSystem,BUILTIN_FACTIONS,contribution,solPay} from "./conquest-system.mjs?v=20261228-mech-flight";
 // All records are local single-player state, shared across planet saves.
 // Proofs are written by actual gameplay events, not a "complete quest" button.
 export const PORT_FACTIONS=BUILTIN_FACTIONS;
