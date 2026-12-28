@@ -32,7 +32,8 @@ export function canEnterRamp(p,frame,hatch){
 export function approachingRamp(p,previous,frame,hatch){
  if(!canEnterRamp(p,frame,hatch)||!previous)return false;
  const a=shipWorldToLocal(frame.x,frame.z,frame.yaw,previous.x,previous.z),b=shipWorldToLocal(frame.x,frame.z,frame.yaw,p.x,p.z);
- return b.z<a.z-1e-6&&Math.abs(wrap(p.yaw+frame.yaw))<.35;
+ // Wheeled vehicles may reverse across the seam; only M-01 requires forward alignment.
+ return b.z<a.z-1e-6&&(!p.spec?.mech||Math.abs(wrap(p.yaw+frame.yaw))<.35);
 }
 export function surfaceHullBlocked(p,frame){
  if(!frame)return false;
