@@ -8,7 +8,7 @@ function pitchedRoof(g,x,y,z,rx,rz,h,color){
  const a=[x-rx,y,z-rz],b=[x+rx,y,z-rz],c=[x+rx,y,z+rz],d=[x-rx,y,z+rz],e=[x,y+h,z-rz],f=[x,y+h,z+rz];
  for(const p of [[a,e,d],[d,e,f],[e,b,f],[b,c,f],[a,b,e],[d,f,c]])roofTriangle(g,...p,color);
 }
-export function stationCityGeometry({openSky=false,terraced=false}={}){
+export function stationCityGeometry({openSky=false,terraced=false,loop=false}={}){
  const g=mesh(),floor=12,edge=[.27,.35,.41],roof=[.36,.47,.55],walk=[.59,.63,.61],street=[.22,.30,.35],white=[.88,.91,.84],blue=[.28,.68,.92],green=[.20,.51,.28];
  const mid=(CITY_MIN_Z+CITY_ENTRY_Z)/2,depth=(CITY_ENTRY_Z-CITY_MIN_Z)/2;
  if(openSky&&!terraced){
@@ -34,14 +34,14 @@ export function stationCityGeometry({openSky=false,terraced=false}={}){
   box(g,0,39,mid,64,3,depth,roof);
  }
  for(const side of [-1,1]){
-  if(openSky){for(let z=CITY_MIN_Z;z<CITY_ENTRY_Z;z+=8){const d=Math.min(8,CITY_ENTRY_Z-z);box(g,side*63,floor,z+d/2,.5,1.2,d/2,edge);}}else box(g,side*63,floor,mid,1,27,depth,edge);
+  if(openSky&&!loop){for(let z=CITY_MIN_Z;z<CITY_ENTRY_Z;z+=8){const d=Math.min(8,CITY_ENTRY_Z-z);box(g,side*63,floor,z+d/2,.5,1.2,d/2,edge);}}else if(!openSky)box(g,side*63,floor,mid,1,27,depth,edge);
   for(let z=-185;z>CITY_MIN_Z+2;z-=14){
    if(!openSky){box(g,side*61.7,31,z,.25,5,5,blue);box(g,side*10,37,z,.35,.3,4,white);}
-   box(g,side*60,12,z,1.1,openSky?1.2:9,.8,roof);
+   box(g,side*(loop?61.8:60),12,z,loop?.13:1.1,openSky?1.2:9,loop?.13:.8,roof);
   }
-  box(g,side*(64+CITY_DOOR_HALF)/2,floor,CITY_ENTRY_Z-.25,(64-CITY_DOOR_HALF)/2,openSky?2.5:27,.7,edge);
+  if(!loop)box(g,side*(64+CITY_DOOR_HALF)/2,floor,CITY_ENTRY_Z-.25,(64-CITY_DOOR_HALF)/2,openSky?2.5:27,.7,edge);
  }
- box(g,0,floor,CITY_MIN_Z-1,64,openSky?1.2:27,1,edge);
+ if(!loop)box(g,0,floor,CITY_MIN_Z-1,64,openSky?1.2:27,1,edge);
  if(openSky){box(g,0,15.5,CITY_ENTRY_Z-.3,CITY_DOOR_HALF,.6,.7,roof);for(const s of [-1,1])box(g,s*4.8,floor,CITY_ENTRY_Z-.3,.2,3.6,.7,blue);}else{box(g,0,19,CITY_ENTRY_Z-.3,CITY_DOOR_HALF,20,.7,roof);box(g,0,18,CITY_ENTRY_Z-1,CITY_DOOR_HALF,.5,.25,blue);}
  const walls=cityWalls();
  // Build each facade from the same wall/counter rectangles used by collision.
