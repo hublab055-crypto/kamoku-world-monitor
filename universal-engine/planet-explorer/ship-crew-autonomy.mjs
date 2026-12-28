@@ -27,7 +27,7 @@ export function crewRoutineSafety(status){
   CREW_ROUTINE_ALLOWED.includes(status)?"active":"hold";
 }
 export function crewRoutineEligible(member,{status="docked",autopilot=true}={}){
- if(!member||member.following||member.returning||member.seatLocked||member.duty)return false;
+ if(!member||member.following||member.cabinOrder||member.returning||member.seatLocked||member.duty)return false;
  if(crewRoutineSafety(status)!=="active")return false;
  // The first officer remains on the bridge during entry, atmosphere flight
  // and manual navigation. Crew on break may still visit the lounge.
@@ -140,3 +140,4 @@ export class ShipCrewAutonomy{
   nextAt:this.nextAt,phase:this.phase,pair:[...this.pair],topic:this.topic,
   line:this.line,elapsed:this.elapsed,bonds:{...this.bonds}};}
 }
+

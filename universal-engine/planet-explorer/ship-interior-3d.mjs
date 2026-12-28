@@ -1,9 +1,9 @@
-import {personalCabinSoup} from "./ship-personal-cabin-geometry.mjs?v=20261227-personal-cabin";
+import {personalCabinSoup} from "./ship-personal-cabin-geometry.mjs?v=20261228-life";
 import {ARMORY_SHELVES,ARMORY_SLOTS} from "./ship-armory-layout.mjs?v=20261224-access";
 import {UPPER_BULKHEADS,upperDoorHalfWidth,ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261224-access";
 import {UPPER_Y,DECK_RAMP,CAROUSEL_CONSOLE,MACHINING_BAY,SERVICE_BAY,PARKING,deckHeight,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
 import {SHIP_WIDTH,SHIP_HALF_WIDTH,LIVING_FURNITURE} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
-import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261227-personal-cabin";
+import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261228-life";
 import {XR_HOTAS} from "./ship-hotas-vr.mjs?v=20261223-defense-watch";
 import {shipCelestialPosition} from "./ship-view-controls.mjs?v=20261223-defense-watch";
 import {starDirections,inertialToShip,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261225-station";
@@ -213,14 +213,7 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2,includeC
  bridgeDetail(a);
  // Thin cyan combiner marks on the front window; target HUD is drawn through it.
  for(const x of [-1.4,1.4])box(a,x,1.75,-13.05,.035,.30,.025,"line");
- // Crew bunks in the corridor and separate utilities.
- // Right-hand corridor is now occupied by the machining cell; retain left bunk only.
- for(const x of [-3.2]){
-  box(a,x,.36,-.5,1.33,.45,2.25,"seat");
-  box(a,x,1.02,-.5,1.33,.08,2.25,"frame");
-  box(a,x,1.9,1.85,.95,1.75,.50,"dark");
-  box(a,x,1.9,1.56,.80,1.05,.08,"screen");
- }
+ // Individual crew cabins now share the personal-cabin geometry and collision layout.
  // Fire-control console at the starboard cockpit seats.
  box(a,5.45,.62,-10.45,1.3,1.24,1.55,"dark");
  box(a,5.45,1.32,-10.45,1.18,.14,1.45,"frame");
@@ -482,3 +475,4 @@ export function installShipInterior3D(canvas,{get}){
  function destroy(){if(!gl)return;if(buf)gl.deleteBuffer(buf);if(openBuffer)gl.deleteBuffer(openBuffer);if(planetBuffer)gl.deleteBuffer(planetBuffer);if(p)gl.deleteProgram(p);}
  return {render,destroy,supported:Boolean(gl)};
 }
+

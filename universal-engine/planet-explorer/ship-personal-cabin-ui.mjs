@@ -1,4 +1,4 @@
-import {CABIN_BOUNDS,CABIN_DOOR,CABIN_CATALOG,CABIN_THEMES,cabinFootprint,cabinEditAllowed,editCabin} from "./ship-personal-cabin.mjs?v=20261227-personal-cabin";
+import {CABIN_BOUNDS,CABIN_DOOR,CABIN_CATALOG,CABIN_THEMES,cabinFootprint,cabinEditAllowed,editCabin} from "./ship-personal-cabin.mjs?v=20261228-life";
 export function installPersonalCabinUI({get,save,notify}){
  const host=document.querySelector(".canvas-wrap");
  if(!host)return {update(){}};
@@ -92,3 +92,4 @@ export function installPersonalCabinUI({get,save,notify}){
  for(const el of [open,panel])for(const event of ["pointerdown","pointerup","pointermove","touchstart","touchend","touchmove","wheel"])el.addEventListener(event,e=>e.stopPropagation(),{passive:true});
  return {update};
 }
+
