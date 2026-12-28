@@ -3,17 +3,21 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const finite=(v,f=0)=>Number.isFinite(v)?v:f;
 export const MECH_BOOT_SECONDS=5;
 export const MECH_EVA_RADIUS=1800;
+const HEAT={cannon:22,missile:22,autocannon:19,shotgun:16};
 const AMMO={cannon:12,missile:4,autocannon:40,shotgun:8};
 const GEAR=["cannon","missile","autocannon","shotgun","sword","hammer","axe","drill","grapple"];
 export function restoreMechSystems(raw={}){
  const equipment=Object.fromEntries(GEAR.map(k=>{
   const s=raw?.equipment?.[k]??{},cap=AMMO[k]??0;
-  return [k,{condition:clamp(finite(s.condition,100),0,100),loaded:clamp(Math.floor(finite(s.loaded,cap)),0,cap),reserve:clamp(Math.floor(finite(s.reserve,cap*2)),0,cap*2),uses:clamp(Math.floor(finite(s.uses)),0,1000000),jam:!!s.jam,spent:!!s.spent&&!!cap}];
+  return [k,{condition:clamp(finite(s.condition,100),0,100),loaded:clamp(Math.floor(finite(s.loaded,cap)),0,cap),reserve:clamp(Math.floor(finite(s.reserve,cap*2)),0,cap*2),uses:clamp(Math.floor(finite(s.uses)),0,1000000),heat:clamp(finite(s.heat),0,100),overheat:finite(s.heat)>=100||!!s.overheat&&finite(s.heat)>35,jam:!!s.jam,spent:!!s.spent&&!!cap}];
  }));
  return {equipment,kits:clamp(Math.floor(finite(raw?.kits,4)),0,4)};
 }
 export const mechCapacity=id=>AMMO[id]??0;
-export function resupplyMech(s){for(const [id,g] of Object.entries(s.equipment)){const cap=mechCapacity(id);g.loaded=cap;g.reserve=cap*2;g.spent=false;}s.kits=4;return {ok:true,message:"格納庫：予備弾・修理キットを補給"};}
+export function resupplyMech(s){for(const [id,g] of Object.entries(s.equipment)){const cap=mechCapacity(id);g.loaded=cap;g.reserve=cap*2;g.spent=false;g.heat=0;g.overheat=false;}s.kits=4;return {ok:true,message:"格納庫：予備弾・修理キットを補給"};}
+export function coolMechSystems(s,dt){
+ for(const g of Object.values(s?.equipment??{})){g.heat=Math.max(0,finite(g.heat)-Math.max(0,finite(dt))*12);if(g.heat<=35)g.overheat=false;}
+}
 export function mechEquipmentCommand(s,id,action){
  const gun=s?.equipment?.[id],cap=AMMO[id]??0;if(!gun)return {ok:false,message:"装備を選択してください"};
  if(action==="repair"){
@@ -28,11 +32,12 @@ export function mechEquipmentCommand(s,id,action){
   const n=Math.min(cap-gun.loaded,gun.reserve);gun.loaded+=n;gun.reserve-=n;
  }else if(action==="fire"){
   if(gun.condition<=0||gun.jam)return {ok:false,message:"装備故障：排莢・修理してください"};
+  if(gun.overheat)return {ok:false,message:"過熱停止：冷却してください"};
   if(cap&&!gun.loaded)return {ok:false,message:"再装填してください"};
   if(gun.spent)return {ok:false,message:"排莢してください"};
   if(cap)gun.loaded--;
   gun.uses++;gun.condition=Math.max(0,gun.condition-(cap?1.1:1.5));
-  if(cap)gun.spent=true;
+  if(cap){gun.spent=true;gun.heat=Math.min(100,finite(gun.heat)+(HEAT[id]??0));if(gun.heat>=100)gun.overheat=true;}
   if(gun.condition<35&&gun.uses%7===0)gun.jam=true;
  }else return {ok:false,message:"操作不明"};
  return {ok:true,message:({repair:"修理完了",eject:"排莢・解除",reload:"装填完了",fire:"作動"})[action]};
@@ -56,6 +61,10 @@ export function mechAimTarget(p,targets,range,heading=p.yaw,pitch=p.aimPitch??0,
  .map(t=>{const dx=t.x-p.x,dz=t.z-p.z,dy=Number.isFinite(t.y)?t.y-eye:0,d=Math.hypot(dx,dy,dz);const dot=(ori[0]*dx+ori[1]*dy+ori[2]*dz)/Math.max(.00001,d);return {t,d,a:Math.acos(clamp(dot,-1,1))};})
  .filter(q=>q.d>0&&q.d<=range&&q.a<=cone).sort((a,b)=>a.a-b.a||a.d-b.d)[0]?.t??null;
 }
+// Lock acquisition is narrow; an existing lock is retained only within range and a wider viewing cone.
+export function mechLockTarget(p,targets,range,heading,pitch,lockId=null){
+ return lockId?mechAimTarget(p,targets.filter(t=>t.id===lockId),range,heading,pitch,{cone:.95}):mechAimTarget(p,targets,range,heading,pitch,{cone:.32});
+}
 export function stepMechEVA(p,input,dt,{blocked=()=>false}={}){
  dt=clamp(finite(dt),0,.05);
  if(!(dt>0))return p;
@@ -63,7 +72,7 @@ export function stepMechEVA(p,input,dt,{blocked=()=>false}={}){
  const ax=k=>ready?clamp(finite(input[k]),-1,1):0;
  const yaw=p.yaw+ax("turn")*1.6*dt,pitch=clamp(finite(p.aimPitch)+ax("look")*1.3*dt,-1.35,1.35);
  const f=ax("forward"),s=ax("side"),u=ready?Number(!!input.up)-Number(!!input.down):0;
- const n=Math.max(1,Math.hypot(f,s,u)),speed=input.dash?32:14;
+ const n=Math.max(1,Math.hypot(f,s,u)),speed=(input.dash?32:14)*(input.carrying?.65:1);
  const dx=(Math.sin(yaw)*f*Math.cos(pitch)+Math.cos(yaw)*s)/n*speed*dt;
  const dy=(Math.sin(pitch)*f+u)/n*speed*dt,dz=(-Math.cos(yaw)*f*Math.cos(pitch)+Math.sin(yaw)*s)/n*speed*dt;
  const q={...p,x:p.x+dx,y:p.y+dy,z:p.z+dz,yaw,aimPitch:pitch,mechStance:1,space:true,thrust:Math.hypot(dx,dy,dz)>.0001,speed:Math.hypot(dx,dy,dz)/dt,actionTime:Math.max(0,finite(p.actionTime)-dt),ejectTime:Math.max(0,finite(p.ejectTime)-dt),spec:{...p.spec,eyeHeight:4.42}};

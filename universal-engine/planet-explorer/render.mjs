@@ -21,7 +21,7 @@ import {shipyardGeometry,shipyardCraneGeometry,shipyardShipGeometry} from "./shi
 import {STATION_ID,STATION_CONTACTS,isStationPort,stationHasShipyard,stationOccupied,isDockPort,dockPortId} from "./space-station.mjs?v=20261227-city-expansion";
 import {ARMORY_SHELVES,ARMORY_SLOTS} from "./ship-armory-layout.mjs?v=20261224-access";
 import {armoryDisplayHits} from "./armory-display.mjs?v=20261225-rack-select";
-import {encounterAltitude} from "./surface-security.mjs?v=20261226-aim";
+import {encounterAltitude} from "./surface-security.mjs?v=20261228-mech-detail";
 import {portableAvatarView} from "./portable-view-aim.mjs?v=20261226-aim";
 import {appearanceColors} from "./gear-appearance.mjs?v=20261225-custom";
 import {deckFlightVisuals,turretMuzzle} from "./turret-flight.mjs?v=20261224-deck-sight";
@@ -1519,7 +1519,7 @@ export class ExplorerRenderer{
    const geo=geoOffset(s.origin.lat,s.origin.lon,enemy.x,enemy.z,this.planet.radiusM);
    const height=Math.max(0,terrainSurface(this.terrain,geo.lat,geo.lon).elevationM);
    const bob=enemy.type==="slime"&&enemy.hp>0?Math.abs(Math.sin(enemy.walkPhase||0))*.025:0;
-   const base=translate(enemy.x-this.cx,height+bob,enemy.z-this.cz);
+   const base=multiply4(translate(enemy.x-this.cx,height+bob,enemy.z-this.cz),rotZ((enemy.mechStagger??0)*Math.sin((enemy.mechStagger??0)*19)*.22));
    if(enemy.hp>0){
     const screen=projectScreen(vp,[enemy.x-this.cx,height+(enemy.height||1.8)*.67,enemy.z-this.cz]);
     if(screen){this.screenEnemies.push({...screen,id:enemy.id,name:enemy.name,hp:enemy.hp});if(this.playerPortableAimActive)(this.playerPortableScreenContacts??=[]).push({...screen,id:"conquest:"+enemy.id});}
@@ -1817,7 +1817,7 @@ export class ExplorerRenderer{
  }
  // Stylised original game-unit meshes; reuse pooled primitive geometry.
  drawSurfaceSecurityUnit(vp,base,unit){
-  const light=[.64,.89,.42],root=multiply4(vp,multiply4(base,rotateY(unit.yaw))),tint=unit.flash>0?[1,.48,.34]:unit.faction==="hostile"?[.50,.24,.17]:[.48,.53,.34];
+  const light=[.64,.89,.42],root=multiply4(vp,multiply4(base,multiply4(rotateY(unit.yaw),rotZ((unit.mechStagger??0)*Math.sin((unit.mechStagger??0)*19)*.22)))),tint=unit.flash>0?[1,.48,.34]:unit.faction==="hostile"?[.50,.24,.17]:[.48,.53,.34];
   const part=(kind,x,y,z,w,h,d,col=tint)=>this.drawMesh(this.ownerPrimitiveMeshes[kind],multiply4(root,multiply4(translate(x,y,z),scale3(w,h,d))),light,1,.88,col);
   if(unit.kind==="infantry"){
    part("cube",0,1.12,0,.52,.65,.34);part("sphere",0,1.63,0,.37,.37,.37,[.42,.44,.46]);
@@ -2247,7 +2247,7 @@ export class ExplorerRenderer{
    const highlight=[1,.79,.23];
    const mech=this.hangarBuggyControl?.()?.activeMech;
    for(const p of parts){
-    if(mech?.firstPerson&&p.id?.startsWith(mech.id+"-mech-"))continue;
+    if(mech?.firstPerson&&p.id?.startsWith(mech.id+"-mech-")&&!p.id.endsWith("-landingFx"))continue;
     const selectedPart=p.id===selectedBolt||p.id===selected||(selected==="engine"&&buggy.floor.engine?.location==="mounted"&&buggy.floor.engine.parts.some(part=>part.id===p.id));
     if(p.fastenerType){
      this.buggyFastenerMeshes??=Object.fromEntries(FASTENER_SHAPES.map(type=>[type,new Mesh(this.gl,fastenerGeometry(type))]));
@@ -2263,7 +2263,7 @@ export class ExplorerRenderer{
      const root=multiply4(translate(p.x,p.y,p.z),multiply4(rotateY(p.yaw??0),multiply4(rotX(p.pitch??0),multiply4(rotZ(-(p.bank??0)),multiply4(rotateY(p.steer??0),rotX(p.wheelAngle??0))))));
      for(const q of p.details){
       const mesh=this.ownerPrimitiveMeshes[q.shape];if(!mesh)continue;
-      const rotation=q.axis==="x"?rotZ(-Math.PI/2):rotX(q.rx??0);
+      const rotation=multiply4(rotateY(q.ry??0),q.axis==="x"?rotZ(-Math.PI/2):rotX(q.rx??0));
       const scale=scale3(q.w,q.h,q.d),local=q.center?multiply4(translate(0,-q.h/2,0),scale):scale;
       const m=multiply4(root,multiply4(translate(q.x,q.y,q.z),multiply4(rotation,local)));
       this.drawMesh(mesh,multiply4(vp,m),[.72,.9,1],1,.86,selectedPart?highlight:q.color);
@@ -4881,7 +4881,7 @@ export class ExplorerRenderer{
    if(!this.npcAnimators.has(agent.id))
     this.npcAnimators.set(agent.id,{animator:new SmoothAnimator(),expression:new ExpressionController()});
    const ctx=this.npcAnimators.get(agent.id);
-   const model=translate(x,elevation+(unit.jumpY||0),z);
+   const model=multiply4(translate(x,elevation+(unit.jumpY||0),z),rotZ((agent.mechStagger??0)*Math.sin((agent.mechStagger??0)*19)*.22));
    const motion=crewPose?{action:crewPose.task==="rest"?"sit":"idle",progress:0}:
     this.squad.getMotion(agent);
    const crewModel=agent.id==="crew-companion"?"companion":/^crew-security(?:-[234])?$/.test(agent.id)?agent.id.slice(5):null;

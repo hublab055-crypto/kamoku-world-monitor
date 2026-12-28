@@ -207,3 +207,40 @@ test("EVA anchors encounter once and shares actual asteroid resource ledger",()=
  assert.equal(hit?.id,contact.id);
  const r=c.industry.mine(hit.id,{weapon:"rapid",distance:2});assert.ok(r.ok);assert.ok(c.industry.cargoKg>0);
 });
+
+import {coolMechSystems,mechLockTarget} from "./mech-mission.mjs";
+import {mechCargoAction,mechCargoMass,MECH_CARGO_LIMIT} from "./mech-cargo.mjs";
+test("held jump blends into fast thrust flight, then exactly one kneeling landing and recovery",()=>{
+ let p=pose();for(let i=0;i<20;i++)p=stepMech(p,{up:true,forward:1},.05,surface);
+ assert.equal(p.flightMode,"powered");assert.ok(p.lift>1&&p.speed>9);
+ let events=0;
+ for(let i=0;i<180;i++){const old=p;p=stepMech(p,{},.05,surface);if(p.landingSerial!==old.landingSerial){events++;assert.equal(p.flightMode,"landing");assert.ok(p.mechStance<.4);assert.equal(mechCanUse(p,true),false);assert.ok(mechVisual({id:"m",gear:restoreMechGear()},p).some(q=>q.id.endsWith("landingFx")));}}
+ assert.equal(events,1);assert.equal(p.flightMode,"walk");assert.ok(p.mechStance>.98);assert.ok(mechCanUse(p,true));
+});
+test("automatic weapon heat interlock survives snapshots and cools with hysteresis",()=>{
+ const s=restoreMechSystems();for(let n=0;n<6;n++){assert.ok(mechEquipmentCommand(s,"autocannon","fire").ok);assert.ok(mechEquipmentCommand(s,"autocannon","eject").ok);}
+ const g=s.equipment.autocannon;assert.equal(g.overheat,true);assert.equal(g.heat,100);
+ assert.equal(mechEquipmentCommand(s,"autocannon","fire").ok,false);
+ const copy=restoreMechSystems(s);coolMechSystems(copy,4);assert.equal(copy.equipment.autocannon.overheat,true);
+ coolMechSystems(copy,2);assert.equal(copy.equipment.autocannon.overheat,false);assert.ok(mechEquipmentCommand(copy,"autocannon","fire").ok);
+});
+test("lock acquires only hostile live contacts; range, identity and view are revalidated",()=>{
+ const p=pose(),t={id:"enemy",x:0,z:-10,y:2.18,faction:"hostile",hp:20},ally={...t,id:"ally",faction:"ally",z:-5};
+ assert.equal(mechLockTarget(p,[ally,t],20,0,0)?.id,"enemy");
+ assert.equal(mechLockTarget(p,[t],20,.65,0),null);
+ assert.equal(mechLockTarget(p,[t],20,.65,0,"enemy")?.id,"enemy");
+ assert.equal(mechLockTarget(p,[{...t,hp:0}],20,0,0,"enemy"),null);
+ assert.equal(mechLockTarget(p,[t],4,0,0,"enemy"),null);
+ assert.equal(mechLockTarget(p,[t],20,0,0,"missing"),null);
+});
+test("heavy cargo preserves actual floor identity, validates weight and rolls back failed save",()=>{
+ const m=new HangarBuggy(),v=m.fleet.get(m.fleet.purchase("mech")),f=m.floor,id=f.create("大型部品","cube",.4,.4,.4),part=f.get(id),p={...pose(),x:part.x,z:part.z};
+ assert.ok(mechCargoMass(part)<MECH_CARGO_LIMIT);
+ assert.equal(mechCargoAction(m,v,p,()=>{throw Error("保存失敗");}).ok,false);
+ assert.ok(m.floor.get(id));assert.equal(v.mechCargo,null);
+ assert.equal(mechCargoAction(m,v,p,()=>{}).ok,true);assert.equal(m.floor.get(id),undefined);assert.equal(v.mechCargo.part.id,id);
+ const loaded=new HangarBuggy(m.snapshot()),same=loaded.fleet.get(v.id);assert.equal(same.mechCargo.part.id,id);assert.equal(loaded.floor.get(id),undefined);
+ assert.equal(mechCargoAction(loaded,same,p,()=>{}).ok,true);assert.equal(same.mechCargo,null);assert.ok(loaded.floor.get(id));
+ const heavy=loaded.floor.create("過重量","cube",1,1,1),q=loaded.floor.get(heavy);
+ assert.equal(mechCargoAction(loaded,same,{...p,x:q.x,z:q.z},()=>{}).ok,false);assert.ok(loaded.floor.get(heavy));
+});

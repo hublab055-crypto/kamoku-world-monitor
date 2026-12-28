@@ -1,5 +1,5 @@
 import {CONTACT_WEAPONS,contactDamage,sweptWeaponContacts} from "./melee-contact.mjs";
-import {spawnHostileFormation,nearestAliveAlly,stepAlliedCombat} from "./tactical-combat.mjs";
+import {spawnHostileFormation,nearestAliveAlly,stepAlliedCombat} from "./tactical-combat.mjs?v=20261228-mech-detail";
 /** Local battle sandbox. Enemies are test dummies that approach without
  * damaging the player's campaign state. Coordinates use explorer X/Z metres.
  */
@@ -69,6 +69,7 @@ export class BattleTest{
   }
   for(const e of this.enemies){
    if(e.hp<=0){e.anim="death";e.deathTime=(e.deathTime||0)+step;continue;}
+   if(e.mechStagger>0){e.mechStagger=Math.max(0,e.mechStagger-step);continue;}
    e.animTime=(e.animTime||0)+step;
    e.attackCooldown=Math.max(0,(e.attackCooldown||0)-step);
    e.guardCooldown=Math.max(0,(e.guardCooldown||0)-step);

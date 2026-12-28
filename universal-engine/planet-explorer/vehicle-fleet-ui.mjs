@@ -1,13 +1,14 @@
-import {mechCanMount,mechReady,mechCapacity,mechEquipmentCommand,restoreMechSystems,resupplyMech,MECH_EVA_RADIUS} from "./mech-mission.mjs?v=20261228-mech-ops";
+import {mechCargoAction,MECH_CARGO_LIMIT} from "./mech-cargo.mjs?v=20261228-mech-detail";
+import {mechCanMount,mechReady,mechCapacity,mechEquipmentCommand,restoreMechSystems,resupplyMech,MECH_EVA_RADIUS,coolMechSystems,mechLockTarget} from "./mech-mission.mjs?v=20261228-mech-detail";
 import {installMechSticks} from "./mech-stick-ui.mjs?v=20261228-mech-ops";
-import {MECH_GEAR,mechCanUse} from "./crew-mech.mjs?v=20261227-mech-mech-ops";
+import {MECH_GEAR,mechCanUse} from "./crew-mech.mjs?v=20261228-mech-detail";
 import {advanceArmProgram,rememberArmPoint,restoreArmPrograms,WORK_COMMANDS} from "./excavator-teach.mjs";
 import {stepExcavatorArm,cargoMass,BUCKET_LIMIT_KG,BED_LIMIT_KG} from "./excavator-work.mjs";
 import {usesDriveHUD,equipmentExtended} from "./vehicle-drive-controls.mjs?v=20261227-mech";
-import {installFleetActions} from "./fleet-service.mjs?v=20261227-mech-mech-ops";
+import {installFleetActions} from "./fleet-service.mjs?v=20261228-mech-detail";
 import {shipFrame,shipToSurfacePose,surfaceToShipPose,canExitRamp,approachingRamp,surfaceHeight,surfaceHullBlocked} from "./buggy-surface-drive.mjs?v=20261223-defense-watch";
 import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
-import {transactFleet,VEHICLE_BAYS,workshopObstacles} from "./vehicle-fleet.mjs?v=20261227-mech-mech-ops";
+import {transactFleet,VEHICLE_BAYS,workshopObstacles} from "./vehicle-fleet.mjs?v=20261228-mech-detail";
 export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,onHatch,{container,readPedals,getSteer,halt,getSurfaceContext=()=>null,onSurfaceExit=()=>false,onSurfaceReturn=()=>false,cameraMode=null,syncCameraButton=()=>{},getMechMove=()=>({})}={}){
  const section=document.createElement("details");section.innerHTML=`<summary>購入・新造車両の運転</summary><small>探査バイク・採掘車・大型搭乗ロボは各1台を無料初期配備。</small>
  <details data-v-build><summary>新規製造</summary><label>車名 <input data-v-name value="自作探査車" maxlength="40"></label>
@@ -57,27 +58,52 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
  const mechSticks=installMechSticks(container);
  const mechPanel=document.createElement("div");mechPanel.hidden=true;mechPanel.id="mech-control";
  mechPanel.style.cssText="position:absolute;z-index:3612;right:8px;top:8px;color:#d9faff;max-width:min(54vw,255px);text-align:right;pointer-events:none";
- mechPanel.innerHTML=`<style>#mech-control button{pointer-events:auto;min-height:42px;border:1px solid #6caebf;border-radius:7px;background:#123448df;color:#fff;touch-action:none;margin:2px;padding:5px;font:600 12px system-ui}#mech-control button:disabled{opacity:.4}#mech-control button[aria-pressed=true]{background:#267d88}#mech-control output{display:block;font:12px monospace;text-shadow:0 1px 3px #000}#mech-control[hidden],#mech-visor[hidden]{display:none!important}</style><output data-state></output><div><button data-mech="stand">立ち上がる</button><button data-mech="inner">内ハッチ</button><button data-mech="pressure">減圧</button><button data-mech="outer">外ハッチ</button><button data-mech="eva">船外へ</button></div><div><button data-hold="up">↑ 跳躍・飛行</button><button data-hold="down">↓ 降下</button><button data-hold="dash">走行</button></div><div><button data-use="shoulder"></button><button data-use="hand"></button></div><details style="pointer-events:auto"><summary>装備・整備</summary><label>肩部 <select data-equip="shoulder"></select></label><label>手持ち <select data-equip="hand"></select></label><div><select data-service-slot><option value="hand">手持ち</option><option value="shoulder">肩部</option></select></div><button data-mech="reload">装填</button><button data-mech="eject">排莢</button><button data-mech="repair">修理</button><button data-mech="resupply">格納庫補給</button><output data-gear-state></output></details>`;
+ mechPanel.innerHTML=`<style>#mech-control button{pointer-events:auto;min-height:42px;border:1px solid #6caebf;border-radius:7px;background:#123448df;color:#fff;touch-action:none;margin:2px;padding:5px;font:600 12px system-ui}#mech-control button:disabled{opacity:.4}#mech-control button[aria-pressed=true]{background:#267d88}#mech-control output{display:block;font:12px monospace;text-shadow:0 1px 3px #000}#mech-control[hidden],#mech-visor[hidden]{display:none!important}</style><output data-state></output><div><button data-mech="stand">立ち上がる</button><button data-mech="inner">内ハッチ</button><button data-mech="pressure">減圧</button><button data-mech="outer">外ハッチ</button><button data-mech="eva">船外へ</button></div><div><button data-hold="up">↑ 跳躍・飛行</button><button data-hold="down">↓ 降下</button><button data-hold="dash">走行</button></div><div><button data-use="shoulder"></button><button data-use="hand"></button><button data-mech="lock">照準ロック</button><button data-mech="mode">戦闘</button><button data-mech="cargo">把持</button></div><output data-lock-state></output><output data-cargo-state></output><details style="pointer-events:auto"><summary>装備・整備</summary><label>肩部 <select data-equip="shoulder"></select></label><label>手持ち <select data-equip="hand"></select></label><div><select data-service-slot><option value="hand">手持ち</option><option value="shoulder">肩部</option></select></div><button data-mech="reload">装填</button><button data-mech="eject">排莢</button><button data-mech="repair">修理</button><button data-mech="resupply">格納庫補給</button><output data-gear-state></output></details>`;
  container?.append(mechPanel);
  const visor=document.createElement("div");visor.id="mech-visor";visor.hidden=true;visor.style.cssText="position:absolute;inset:0;z-index:3200;pointer-events:none;box-shadow:inset 0 0 0 6px #141f2c,inset 0 0 45px 15px #0b253980;border:2px solid #597e8d;box-sizing:border-box";
- visor.innerHTML='<div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:22px monospace;color:#95fcf0;text-shadow:0 1px 4px #000">+</div><div style="position:absolute;left:14px;top:12px;font:11px monospace;color:#b1ffe5;text-shadow:0 1px 4px #000">M-01 / LIVE CAMERA</div>';
+ visor.innerHTML='<div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:22px monospace;color:#95fcf0;text-shadow:0 1px 4px #000">+</div><div style="position:absolute;left:14px;top:12px;font:11px monospace;color:#b1ffe5;text-shadow:0 1px 4px #000">M-01 / LIVE CAMERA</div><div style="position:absolute;left:50%;top:50%;width:68px;height:68px;border:1px dashed #9df3ef88;transform:translate(-50%,-50%);border-radius:50%" data-reticle></div><div style="position:absolute;left:10px;bottom:24%;background:#0a2438c9;border-left:3px solid #44cace;padding:8px;font:11px monospace;color:#c4ffff;line-height:1.6" data-telemetry></div><div style="position:absolute;left:14%;right:14%;bottom:0;height:9%;background:linear-gradient(170deg,#223b48cc,#0d141c);clip-path:polygon(0 60%,13% 0,87% 0,100% 60%,100% 100%,0 100%);border-top:2px solid #6fa0a6"></div>';
  container?.append(visor);
  const mechHeld=new Set(),cooldowns={shoulder:0,hand:0},ejections={shoulder:null,hand:null};
  const mechButton=k=>mechPanel.querySelector('[data-mech="'+k+'"]');
  for(const slot of ["shoulder","hand"]){const el=mechPanel.querySelector('[data-equip="'+slot+'"]');el.replaceChildren(...Object.entries(MECH_GEAR).filter(([,g])=>g.slot===slot).map(([id,g])=>new Option(g.name,id)));
  el.addEventListener("change",()=>{const f=model.fleet,item=f.get(f.activeId),p=f.drive;if(item?.kind!=="mech"||!mechReady(p)||!MECH_GEAR[el.value]||MECH_GEAR[el.value].slot!==slot)return;
- const old=item.gear;item.gear={...old,[slot]:el.value};try{save();}catch{item.gear=old;log("装備の保存に失敗");}});}
+ const old=item.gear;p.lockId=null;p.mineMode=false;item.gear={...old,[slot]:el.value};try{save();}catch{item.gear=old;log("装備の保存に失敗");}});}
 
- function releaseMech(){mechHeld.clear();mechSticks.reset();for(const b of mechPanel.querySelectorAll("[data-hold]"))b.setAttribute("aria-pressed","false");}
+ function releaseMech(){mechHeld.clear();firePointer=null;mechSticks.reset();for(const b of mechPanel.querySelectorAll("[data-hold]"))b.setAttribute("aria-pressed","false");}
  for(const b of mechPanel.querySelectorAll("[data-hold]")){const key=b.dataset.hold;let pointer=null;
   b.addEventListener("pointerdown",e=>{if(b.disabled||pointer!==null)return;e.preventDefault();e.stopPropagation();pointer=e.pointerId;b.setPointerCapture?.(pointer);mechHeld.add(key);b.setAttribute("aria-pressed","true");});
   for(const event of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(event,e=>{if(pointer===e.pointerId){pointer=null;mechHeld.delete(key);b.setAttribute("aria-pressed","false");}});
  }
  globalThis.window?.addEventListener("blur",releaseMech);document.addEventListener?.("visibilitychange",()=>{if(document.hidden)releaseMech();});
+ const activeGear=(item,p,slot)=>{const g=MECH_GEAR[item.gear[slot]];return g?.mineTool&&p.mineMode?{...g,tool:"mine"}:g;};
+ const aim=(p,g)=>g.range<=5?{...p,spec:{...p.spec,eyeHeight:Math.min(p.spec.eyeHeight,2.2)}}:p;
+ const view=(p)=>[p.space?p.yaw:p.yaw-lookYaw,p.space?p.aimPitch:lookPitch];
+ function targetFor(p,item,ctx,slot,lockId=null){
+  const gear=activeGear(item,p,slot);if(!gear||gear.tool)return null;
+  const [yaw,pitch]=view(p);return mechLockTarget(aim(p,gear),ctx?.mechContacts?.(p,gear)??[],gear.range,yaw,pitch,lockId);
+ }
+ function fireSlot(slot,quiet=false){
+  const f=model.fleet,p=f.drive,item=f.get(f.activeId),ctx=getSurfaceContext();
+  if(item?.kind!=="mech"||!slot||!mechCanUse(p,f.surfaceActive)||cooldowns[slot]>0||!ctx?.canDrive||ctx.mechPaused||document.hidden||slot==="hand"&&item.mechCargo)return;
+  const id=item.gear[slot],gear=activeGear(item,p,slot);if(!gear)return;
+  const before=restoreMechSystems(item.mechSystems),fire=mechEquipmentCommand(item.mechSystems,id,"fire");
+  if(!fire.ok){if(!quiet)log(fire.message);return;}
+  try{save();}catch{item.mechSystems=before;log("装備の保存失敗");return;}
+  cooldowns[slot]=gear.cooldown;p.actionTime=gear.range<=5?.45:.24;p.actionSlot=slot;
+  if(mechCapacity(id))ejections[slot]={id,remaining:.16};
+  const lock=p.lockId?targetFor(p,item,ctx,slot,p.lockId):null;
+  const [yaw,pitch]=view(p);const r=ctx.mechAction?.(gear,p,yaw,pitch,lock?.id??null);if(!quiet||!r?.ok)log(r?.message??"装備を使用できません");
+ }
+ const handFire=mechPanel.querySelector('[data-use="hand"]');let firePointer=null,lastPointer=0;
+ handFire.addEventListener("pointerdown",e=>{const f=model.fleet;if(f.get(f.activeId)?.gear?.hand!=="autocannon"||handFire.disabled||firePointer!==null)return;e.preventDefault();e.stopPropagation();firePointer=e.pointerId;lastPointer=Date.now();handFire.setPointerCapture?.(firePointer);mechHeld.add("fire");fireSlot("hand");});
+ for(const event of ["pointerup","pointercancel","lostpointercapture"])handFire.addEventListener(event,e=>{if(e.pointerId===firePointer){firePointer=null;lastPointer=Date.now();mechHeld.delete("fire");}});
  mechPanel.addEventListener("click",e=>{e.stopPropagation();
   const slot=e.target.closest("[data-use]")?.dataset.use,cmd=e.target.closest("[data-mech]")?.dataset.mech;
   const f=model.fleet,p=f.drive,item=f.get(f.activeId),ctx=getSurfaceContext(),v=getVoyage(),i=v?.interior;
   if(item?.kind!=="mech"||!p||document.hidden||p.bootRemaining>0)return;
+  if(cmd==="lock"){if(!mechCanUse(p,f.surfaceActive))return;const sel=mechPanel.querySelector("[data-service-slot]").value||"shoulder",target=p.lockId?null:targetFor(p,item,ctx,sel)||targetFor(p,item,ctx,"shoulder");p.lockId=target?.id??null;log(target?"ロック："+target.name:"ロック解除 / 照準に対象なし");return;}
+  if(cmd==="mode"){if(!MECH_GEAR[item.gear.hand].mineTool)return;p.mineMode=!p.mineMode;p.lockId=null;return;}
+  if(cmd==="cargo"){if(!mechReady(p))return;log(mechCargoAction(model,item,p,save).message);return;}
   if(cmd==="stand"){if(p.engine&&!f.surfaceActive&&!p.space)p.standRequested=true;return;}
   if(cmd==="inner"||cmd==="pressure"||cmd==="outer"){
    if(!v?.orbitalAirlockAllowed?.()||p.space||f.surfaceActive)return;
@@ -102,14 +128,8 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
    if(!mechReady(p))return;const id=item.gear[mechPanel.querySelector("[data-service-slot]").value||"hand"],before=restoreMechSystems(item.mechSystems);
    const r=mechEquipmentCommand(item.mechSystems,id,cmd);if(r.ok){if(cmd==="eject")p.ejectTime=.5;try{save();}catch{item.mechSystems=before;log("整備の保存失敗");return;}}log(r.message);return;
   }
-  if(!slot||!mechCanUse(p,f.surfaceActive)||cooldowns[slot]>0||!ctx?.canDrive||ctx.mechPaused)return;
-  const id=item.gear[slot],gear=MECH_GEAR[id];if(!gear)return;
-  const before=restoreMechSystems(item.mechSystems),fire=mechEquipmentCommand(item.mechSystems,id,"fire");
-  if(!fire.ok){log(fire.message);return;}
-  try{save();}catch{item.mechSystems=before;log("装備の保存失敗");return;}
-  cooldowns[slot]=gear.cooldown;p.actionTime=.24;p.actionSlot=slot;
-  if(mechCapacity(id))ejections[slot]={id,remaining:.16};
-  const r=ctx.mechAction?.(gear,p,p.space?p.yaw:p.yaw-lookYaw,p.space?p.aimPitch:lookPitch);log(r?.message??"装備を使用できません");
+  if(slot==="hand"&&item.gear.hand==="autocannon"&&Date.now()-lastPointer<350)return;
+  if(slot)fireSlot(slot);
  });
  const held=new Map();let armBefore=null,targetElapsed=1,teaching=null,playback=null;
  const status=msg=>{arm.querySelector("[data-arm-status]").textContent=msg;log(msg);};
@@ -315,22 +335,34 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
   const p=fleet.drive,orbit=!fleet.surfaceActive&&!!v?.orbitalAirlockAllowed?.();
   const m=fleet.surfaceActive?ctx?.mechMove??{}:getMechMove(),stick=mechSticks.input();
   const move=stick.active?stick:m;
-  input={...input,forward:move.forward??0,side:move.side??0,turn:stick.turn||m.turn||0,look:stick.look||0,up:mechHeld.has("up"),down:mechHeld.has("down"),dash:mechHeld.has("dash"),disabled:document.hidden};
+  input={...input,forward:move.forward??0,side:move.side??0,turn:stick.turn||m.turn||0,look:stick.look||0,up:mechHeld.has("up"),down:mechHeld.has("down"),dash:mechHeld.has("dash"),carrying:!!item.mechCargo,disabled:document.hidden};
   if(i){i.mechMounted=true;i.mechEVA=!!p.space;}
   if(p.bootRemaining<=0&&mechReady(p)&&!p.space){if(fleet.surfaceActive){if(stick.turn)lookYaw=0;lookPitch=Math.max(-1.25,Math.min(1.25,lookPitch+stick.look*dt*1.3));}else if(i){if(stick.turn)i.buggyLookYaw=0;i.pitch=Math.max(-1.25,Math.min(1.25,(i.pitch??0)+stick.look*dt*1.3));}}
   mechSticks.setVisible(true);mechPanel.hidden=false;visor.hidden=!!cameraMode?.thirdPerson;visor.style.borderColor=p.actionTime>0?"#f9bc66":"#597e8d";
-  mechPanel.querySelector("[data-state]").textContent=(p.ejectTime>0?"排莢 ｜ ":"")+(p.bootRemaining>0?"M-01 起動 "+Math.floor((5-p.bootRemaining)*20)+"%":!p.standRequested?"起動完了・立ち上がる":p.space?"船外 ｜ "+Math.round(Math.hypot(p.x,p.y,p.z))+"/"+MECH_EVA_RADIUS+" m":(fleet.surfaceActive?(p.lift>.1?"飛行 "+p.lift.toFixed(1)+" m":"地上"):"低姿勢歩行")+" ｜ 推力 "+Math.round(p.charge??100)+"%");
+  mechPanel.querySelector("[data-state]").textContent=(p.ejectTime>0?"排莢 ｜ ":"")+(p.bootRemaining>0?"M-01 起動 "+Math.floor((5-p.bootRemaining)*20)+"%":!p.standRequested?"起動完了・立ち上がる":p.space?"船外 ｜ "+Math.round(Math.hypot(p.x,p.y,p.z))+"/"+MECH_EVA_RADIUS+" m":(fleet.surfaceActive?(p.landingRemaining>0?"着地・姿勢復帰":p.lift>.1?(p.thrust?"推力飛行 ":"滑空 ")+p.lift.toFixed(1)+" m":"地上"):"低姿勢歩行")+" ｜ 推力 "+Math.round(p.charge??100)+"%");
   mechButton("stand").hidden=p.standRequested||fleet.surfaceActive||p.space;mechButton("stand").disabled=!p.engine||p.bootRemaining>0;
   for(const cmd of ["inner","pressure","outer","eva"]){const b=mechButton(cmd);b.hidden=!orbit||p.space&&cmd!=="eva";b.disabled=!mechReady(p);}
   mechButton("pressure").textContent=(v?.airlock?.pressure??1)>.5?"減圧":"再与圧";
   mechButton("eva").textContent=p.space?"帰艦":"船外へ";
+  if(!document.hidden&&!ctx?.mechPaused)coolMechSystems(item.mechSystems,dt);
+  const lock=p.lockId?(targetFor(p,item,ctx,"shoulder",p.lockId)||targetFor(p,item,ctx,"hand",p.lockId)):null;
+  if(!lock)p.lockId=null;
+  mechPanel.querySelector("[data-lock-state]").textContent=lock?"LOCK ◆ "+lock.name:"照準：フリー";
+  mechButton("lock").disabled=!mechCanUse(p,fleet.surfaceActive);
+  mechButton("lock").textContent=lock?"ロック解除":"照準ロック";
+  visor.querySelector("[data-reticle]").style.borderColor=lock?"#ffbe54":"#9df3ef88";
+  mechButton("mode").hidden=!MECH_GEAR[item.gear.hand].mineTool;mechButton("mode").textContent=p.mineMode?"採掘モード":"戦闘モード";
+  mechButton("cargo").hidden=fleet.surfaceActive||p.space;mechButton("cargo").textContent=item.mechCargo?"荷下ろし":"把持";
+  mechPanel.querySelector("[data-cargo-state]").textContent=item.mechCargo?"把持 "+Math.round(item.mechCargo.kg)+"/"+MECH_CARGO_LIMIT+"kg":"";
+  visor.querySelector("[data-telemetry]").textContent="SPD "+Math.round(Math.abs(p.speed)*3.6)+" km/h　ALT "+Math.round(p.lift??0)+" m　PWR "+Math.round(p.charge??100)+"%";
   for(const slot of ["hand","shoulder"]){
    cooldowns[slot]=Math.max(0,cooldowns[slot]-dt);const eject=ejections[slot];
    if(eject&&(eject.remaining-=dt)<=0){const g=item.mechSystems.equipment[eject.id];if(g&&!g.jam&&g.spent){g.spent=false;p.ejectTime=.5;try{save();}catch{g.spent=true;}}ejections[slot]=null;}
-   const id=item.gear[slot],gear=MECH_GEAR[id],g=item.mechSystems.equipment[id],cap=mechCapacity(id),b=mechPanel.querySelector('[data-use="'+slot+'"]');b.textContent=gear.name+(cap?" "+g.loaded+"/"+cap:"")+(g.jam?" ⚠":"");
-   b.disabled=!mechCanUse(p,fleet.surfaceActive)||cooldowns[slot]>0;
+   const id=item.gear[slot],gear=MECH_GEAR[id],g=item.mechSystems.equipment[id],cap=mechCapacity(id),b=mechPanel.querySelector('[data-use="'+slot+'"]');b.textContent=gear.name+(cap?" "+g.loaded+"/"+cap+" / 熱 "+Math.round(g.heat)+"%":"")+(g.overheat?" 過熱":g.jam?" ⚠":"");
+   b.disabled=!mechCanUse(p,fleet.surfaceActive)||(id!=="autocannon"&&cooldowns[slot]>0)||g.overheat||slot==="hand"&&!!item.mechCargo;
    const el=mechPanel.querySelector('[data-equip="'+slot+'"]');if(el.value!==id)el.value=id;el.disabled=!mechReady(p);
   }
+  if(mechHeld.has("fire")&&item.gear.hand==="autocannon")fireSlot("hand",true);
   const id=item.gear[mechPanel.querySelector("[data-service-slot]").value||"hand"],g=item.mechSystems.equipment[id];
   mechPanel.querySelector("[data-gear-state]").textContent="耐久 "+Math.round(g.condition)+"% ｜ 予備 "+g.reserve+" ｜ 修理 "+item.mechSystems.kits+(g.jam?" ｜ 故障":g.spent?" ｜ 排莢待ち":"");
   for(const b of mechPanel.querySelectorAll('[data-hold="up"],[data-hold="down"],[data-hold="dash"]'))b.disabled=!(fleet.surfaceActive||p.space)||!mechReady(p);
@@ -347,7 +379,7 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
   if(!ctx||!ctx.canDrive||item.surfacePose?.bodyId!==ctx.bodyId){stopSurface(false);return;}
   const old=fleet.drive;let remaining=Math.min(.16,Math.max(0,dt));while(remaining>1e-6){const step=Math.min(.025,remaining);
    fleet.tick(input,step,{surface:true,ground,blocked:(a,b)=>((b.lift??0)<10&&surfaceHullBlocked(b,frame))||((b.lift??0)<3&&ctx.blocked?.(a,b))});remaining-=step;}
-  const p=fleet.drive;fleet.updateSurface(ctx);
+  const p=fleet.drive;if(mech&&(p.landingSerial??0)>(old.landingSerial??0))ctx.mechLanding?.(p);fleet.updateSurface(ctx);
   if((p.lift??0)<.05&&frame&&ctx.site?.hatchOpen&&approachingRamp(p,old,frame,true)){
    const local=surfaceToShipPose(p,frame,getGround);if(local){if(mech){local.mechStance=.16;local.lift=local.vy=0;local.spec={...local.spec,eyeHeight:2.18};}const oldPose=item.surfacePose;item.surfacePose=null;fleet.surfaceActive=false;fleet.drive=local;
     if(onSurfaceReturn(local,lookYaw,lookPitch)){const interior=getVoyage()?.interior;if(interior)interior.buggyQuickDrive=quick;try{save();}catch{log("車両位置の保存に失敗しました");}return;}
