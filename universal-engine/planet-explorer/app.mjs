@@ -13,7 +13,8 @@ import {appearanceLabel} from "./gear-appearance.mjs?v=20261225-custom";
 import {SECURITY_IDS,securityMount} from "./ship-security.mjs?v=20261224-access";
 import {CrewSortie} from "./crew-sortie.mjs?v=20261223-defense-watch";
 import {collides,workshopObstacles,vehicleVisual} from "./vehicle-fleet.mjs?v=20261227-mech";
-import {planWorldScenery} from "./world-scenery.mjs?v=0.8x-rail-safety";
+import {PLANTS,plantSpec,planetHasFlora} from "./plant-catalog.mjs?v=20261228-flora";
+import {planWorldScenery} from "./world-scenery.mjs?v=20261228-flora";
 import {shipStatusText} from "./ship-first-officer.mjs?v=20261223-defense-watch";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 import {ExcavationLedger,excavationCounts,reachableNode,cargoMass} from "./excavator-work.mjs";
@@ -67,12 +68,12 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261228-life-rings";
+import {ExplorerRenderer} from "./render.mjs?v=20261228-life-rings-flora";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
 import {Actions} from "./actions.mjs?v=0.8e-saw";
-import {ResourceHarvest} from "./resource-harvest.mjs?v=0.8e-kg";
+import {ResourceHarvest} from "./resource-harvest.mjs?v=20261228-flora";
 import {MINING_REACH_M,miningDistance,selectMiningTarget,miningYaw} from "./surface-mining.mjs?v=20261220";
 import {ConstructionSystem,FACILITIES} from "./construction-system.mjs?v=0.8h-church";
 import {ConstructionPlacement} from "./construction-ui.mjs";
@@ -697,6 +698,15 @@ let avatarStyle="pioneer",appearance=createAppearance(),lastExpressionPreset="ne
 let frontierUI=null,worldUI=null,groupUI=null;
 const lastNpcStatus=new Map();
 const resourceNames={wood:"🪵 木材",stone:"🪨 石材",fiber:"🌿 繊維",clay:"🧱 粘土",metal:"⚙️ 金属",ironOre:"⛏️ 鉄鉱石",plank:"🪚 板材",soil:"🟫 土",wheat:"🌾 小麦",straw:"🟡 麦わら",carrot:"🥕 ニンジン",apple:"🍎 リンゴ",fish:"🐟 魚",ancientCoins:"🪙 古代金貨",dragonRelic:"🐉 竜人文明遺物"};
+resourceNames.appleSeed="🌱 リンゴの種";
+resourceNames.wildMushroom="🍄 野生キノコ";
+for(const [id,spec] of Object.entries(PLANTS)){
+ if(spec.fruit&&!spec.crop){
+  resourceNames["fruit:"+id]="🍏 "+spec.name+"の果実";
+  resourceNames["seed:"+id]="🌱 "+spec.name+"の種";
+ }
+}
+
 const keys=new Set(),touches=new Set();
 const manualHarvest=new Map(),pendingArrowPickup=new Map();
 let viewportGestures=null,orbitSelection=null,pendingWaterEntry=null,orbitalCitiesUI=null;
@@ -844,7 +854,7 @@ function init(saved=null){
    life.activity=({bed:"sleep",chair:"sit",table:"eat",bookshelf:"read",kitchen:"cook"})[marine.cabinActivity]||"idle";
   }
    if(journal?.resources&&!saved){
-    for(const k of ["wood","stone","fiber","clay","metal","ironOre","plank","soil","wheat","straw","carrot","apple","fish","ancientCoins","dragonRelic"])
+    for(const k of Object.keys(resourceNames))
      if(Number.isSafeInteger(journal.resources[k])&&journal.resources[k]>=0)actions.resources[k]=journal.resources[k];
    }
    for(const hut of actions.structures.filter(h=>h.progress>=1))life.ensureHut(hut);
@@ -2811,11 +2821,11 @@ function commandResourceTap(resource){
   if(range>2.6&&!control.setMoveTarget(work.x,work.z)){log("資源まで移動できません");continue;}
   squad.frontier?.cancel(agent);
   if(range<=2.6)control.clearMoveTarget();
-  manualHarvest.set(agent.id,{id:resource.id,kind:resource.kind,x:resource.x,z:resource.z,work});
+  manualHarvest.set(agent.id,{id:resource.id,kind:resource.kind,x:resource.x,z:resource.z,work,fruit:agent.id==="player"&&!rtsMode&&Boolean(plantSpec(resource.type)?.fruit)});
   agent.manualHarvest=true;agent.cooldown=0;count++;
  }
  if(count){renderer.selectedResource=resource;
-  log("🧺 "+resource.name+"へ移動し、"+(resource.kind==="stone"?"つるはしで採掘":"斧で伐採")+"："+count+"人");}
+  log("🧺 "+resource.name+"へ移動し、"+(resource.kind==="stone"?"つるはしで採掘":!rtsMode&&plantSpec(resource.type)?.fruit?"果実を採取":"斧で伐採")+"："+count+"人");}
  return count>0;
 }
 function processHarvestOrders(){
@@ -2836,6 +2846,19 @@ function processHarvestOrders(){
    continue;
   }
   ctl.clearMoveTarget();
+  if(order.fruit){
+   if(!surfaceMiningAllowed(ctl)||actions.active){if(!surfaceMiningAllowed(ctl))cancelHarvestOrder(id);continue;}
+   const result=harvest.pickFruit(node,planet.timeDays);
+   if(result.ok){
+    for(const [key,n] of Object.entries(result.drops)){
+     if(key==="appleSeed"){farm.seeds.apple+=n;saveFarmJournal();}
+     else actions.resources[key]=(actions.resources[key]||0)+n;
+    }
+    renderer.patchKey=null;renderer.selectedResource=null;
+    saveWorldJournal();saveLifeJournal();updateHUD();
+   }
+   log(result.message);cancelHarvestOrder(id);continue;
+  }
   const kind=node.kind==="stone"?"mine":"axe";
   if(kind==="mine"){
    if(!surfaceMiningAllowed(ctl)){cancelHarvestOrder(id);continue;}
@@ -3751,7 +3774,7 @@ function sortieResourceNodes(frame){
  const cx=frame.x,cz=frame.z,owner=renderer.ownerWorld;
  const location=(x,z)=>controller.locationAt(x,z);
  const biomeAt=(x,z)=>{const at=location(x,z);return terrainSurface(terrain,at.lat,at.lon);};
- const plan=planWorldScenery({seed:planet.seed,cx,cz,radius:145,barren:planet.id!=="terra",settlementId:renderer.settlementId,
+ const plan=planWorldScenery({seed:planet.seed,cx,cz,radius:145,barren:!planetHasFlora(planet.id),planetId:planet.id,day:planet.timeDays,settlementId:renderer.settlementId,
   groundAt:(x,z)=>biomeAt(cx+x,cz+z).elevationM,biomeAt});
  const local=pos=>{const p=geoLocal(controller.origin.lat,controller.origin.lon,pos.lat,pos.lon,planet.radiusM);return {x:p.eastM,z:p.northM};};
  const plots=(owner?.buildings||[]).map(local),lanes=(owner?.roads||[]).flatMap(r=>r.points.slice(1).map((b,i)=>({a:local(r.points[i]),b:local(b),radius:r.width/2+2})));

@@ -3,6 +3,7 @@
  * All world coordinates are metres from the current landing origin. Visual props
  * are not save-game structures and must not be exposed as interactive huts.
  */
+import {choosePlant,plantSpec,growthScale} from "./plant-catalog.mjs?v=20261228-flora";
 import {settlementLayout} from "./settlements.mjs?v=0.8w-alpine-horizon";
 import {stationById} from "./railway.mjs?v=0.8z-crossing";
 import {keepResidentOffRail} from "./railway-security.mjs?v=0.8z-crossing";
@@ -52,8 +53,9 @@ export function patchSceneryHeight(patch,x,z){
  */
 export function planWorldScenery({seed=77,cx=0,cz=0,radius=450,
     groundAt=()=>300, biomeAt=()=>({water:false,river:false,category:"forest",elevationM:300}),
-    settlementId="pioneer",barren=false}={}){
+    settlementId="pioneer",barren=false,planetId="terra",day=20}={}){
   const trees=[],grass=[],buildings=[],people=[];
+  const alien=!barren&&["aster-vale","lyra-haven"].includes(planetId);
   const layout=settlementLayout(settlementId);
   const sites=settlementId==="pioneer"?VILLAGE_SITES:layout.buildings;
   const railStation=stationById(settlementId);
@@ -79,7 +81,7 @@ export function planWorldScenery({seed=77,cx=0,cz=0,radius=450,
     if(biome.water||biome.river||biome.elevationM<60||biome.elevationM>2800)continue;
     // A real open plain must remain open: keep dense groves in forests,
     // sparse trees in meadows and treeless snowy highlands.
-    const density=barren?.56:biome.category==="forest"?.89:
+    const density=(barren||alien)?.56:biome.category==="forest"?.89:
       biome.landform==="grassland"||biome.landform==="plain"||biome.category==="plains"?.10:
       biome.category==="mountain"?.25:biome.category==="highland"?.31:.49;
     if(roll>density*(distance>430?.09:1))continue;
@@ -105,17 +107,23 @@ export function planWorldScenery({seed=77,cx=0,cz=0,radius=450,
       const lx=wx-cx,lz=wz-cz;
       if(lx*lx+lz*lz>reach*reach)continue;
       const v=slot?sceneryHash(ix*23+slot*13,iz*17-slot*7,seed):variation;
-      const type=barren?(v<.27?"pebble":v<.7?"boulder":"iron-deposit"):!slot?parentType:
+      let type=(barren||alien&&slot<3)?(v<.27?"pebble":v<.7?"boulder":"iron-deposit"):!slot?parentType:
         v<.022?"pebble":v<.070?"iron-deposit":v<.133?"boulder":
         v<.23?"shrub":v<.27?"large-oak":
         v<.39?"maple-red":v<.51?"maple-orange":
         v<.61?"oak-yellow":v<.69?"birch":
         v<.78?"flowering":v<.90?"pine":"broadleaf";
-      trees.push({id:"vegetation-"+ix+"-"+iz+(slot?"-"+slot:""),type,
+      // Keep legacy rock IDs and the parent cell untouched; only diversify existing wood slots.
+      const stone=["boulder","pebble","iron-deposit"].includes(type);
+      if(slot&&!barren&&!stone&&(!alien||slot>=3)){
+        type=choosePlant(biome,planetId,noiseA,noiseB)||type;
+      }
+      const species=plantSpec(type),id="vegetation-"+ix+"-"+iz+(slot?"-"+slot:"");
+      trees.push({id,type,floraKey:seed+":"+id,growth:species?growthScale(day,noiseB):1,
         kind:["boulder","pebble","iron-deposit"].includes(type)?"stone":"wood",
-        name:type==="boulder"?"岩":type==="pebble"?"小石":type==="iron-deposit"?"鉄鉱床":type==="large-oak"?"大木":type==="shrub"?"低木":
+        name:species?.name|| (type==="boulder"?"岩":type==="pebble"?"小石":type==="iron-deposit"?"鉄鉱床":type==="large-oak"?"大木":type==="shrub"?"低木":
           type.startsWith("maple")?"カエデ":type==="oak-yellow"?"紅葉したナラ":
-          type==="birch"?"シラカバ":"木",
+          type==="birch"?"シラカバ":"木"),
         x:wx,z:wz,localX:lx,localZ:lz,elevationM:groundAt(lx,lz),
         scale: (type==="pebble"?.27:type==="iron-deposit"?1.12:type==="large-oak"?1.5:type==="boulder"?.68:.75)+(slot?noiseA:jitter)*.62,
         rotation:(slot?noiseB:choice)*6.28318});

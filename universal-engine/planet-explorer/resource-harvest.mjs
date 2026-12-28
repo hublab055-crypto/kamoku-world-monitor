@@ -2,6 +2,7 @@
  * The seed-generated nodes remain immutable; only damage and removed node IDs
  * are saved. No save migration or network dependency required.
  */
+import {PLANTS,plantSpec,fruitStage} from "./plant-catalog.mjs?v=20261228-flora";
 import {RESOURCE_PROFILES,harvestYield} from "./resource-economy.mjs";
 const TYPES={
  pine:{hp:3,tool:"axe",drop:{wood:3,fiber:1}},
@@ -19,12 +20,15 @@ const TYPES={
  "fallen-log":{hp:1,tool:"axe",drop:{wood:3,fiber:1}},
  rubble:{hp:1,tool:"mine",drop:{stone:3}}
 };
+for(const [type,spec] of Object.entries(PLANTS)){
+ if(!TYPES[type])TYPES[type]={hp:spec.soft?1:4,tool:"axe",drop:spec.soft?{fiber:2}:{wood:4,fiber:1}};
+}
 export const HARVEST_TYPES=Object.freeze(TYPES);
 /** A standing trunk is measured before cutting: centimetres avoid rounding exploits. */
 export function logLengthCm(node){return Math.round(Math.max(3,Math.min(12,(Number(node?.scale)||1)*5.5))*100);}
 export class ResourceHarvest {
  constructor(saved=null){
-  this.states=new Map();this.cuts=new Map();this.pieces=[];
+  this.states=new Map();this.cuts=new Map();this.pieces=[];this.fruitPicks=new Map();
   if(saved) {
    if(saved.version!==1||!Array.isArray(saved.nodes)||saved.nodes.length>100000)throw Error("資源の保存形式が不正です");
    for(const e of saved.nodes){
@@ -32,6 +36,9 @@ export class ResourceHarvest {
       !["damaged","fallen","rubble","removed"].includes(e[1])||
       !Number.isSafeInteger(e[2])||e[2]<0||e[2]>10)throw Error("資源の保存内容が不正です");
     this.states.set(e[0],{state:e[1],hp:e[2]});
+   }
+   for(const e of Array.isArray(saved.fruitPicks)?saved.fruitPicks.slice(0,100000):[]){
+    if(Array.isArray(e)&&typeof e[0]==="string"&&e[0].length<=120&&Number.isFinite(e[1])&&e[1]>=0)this.fruitPicks.set(e[0],e[1]);
    }
    for(const e of Array.isArray(saved.cuts)?saved.cuts.slice(0,100000):[]){
     if(Array.isArray(e)&&typeof e[0]==="string"&&e[0].length<=100&&
@@ -43,14 +50,24 @@ export class ResourceHarvest {
     Number.isFinite(p.massKg)&&p.massKg>=0).map(p=>({...p})): [];
   }
  }
- visual(node){
+ visual(node,day){
   const s=this.states.get(node.id);
   if(s?.state==="removed")return null;
-  if(s?.state==="fallen")return {...node,type:"fallen-log",sourceType:node.sourceType||node.type,name:"倒木",kind:"wood",state:"fallen"};
+  if(s?.state==="fallen")return {...node,type:"fallen-log",sourceType:node.sourceType||node.type,name:"倒木",kind:"wood",state:"fallen",growth:1};
   if(s?.state==="rubble")return {...node,type:"rubble",sourceType:node.sourceType||node.type,name:"砕石",kind:"stone",state:"rubble"};
-  return {...node,damage:(TYPES[node.type]?.hp||3)-(s?.hp??(TYPES[node.type]?.hp||3))};
+  return {...node,fruitStage:plantSpec(node.type)?.fruit&&Number.isFinite(day)?fruitStage(node.type,day,this.fruitPicks.get(node.floraKey||node.id)):node.fruitStage,damage:(TYPES[node.type]?.hp||3)-(s?.hp??(TYPES[node.type]?.hp||3))};
  }
- visible(nodes){return nodes.map(n=>this.visual(n)).filter(Boolean);}
+ visible(nodes,day){return nodes.map(n=>this.visual(n,day)).filter(Boolean);}
+ pickFruit(node,day){
+  const current=node&&this.visual(node,day),spec=plantSpec(current?.type);
+  if(!spec?.fruit||!Number.isFinite(day)||day<0)return {ok:false,message:"結実した果樹を選択してください"};
+  const key=node.floraKey||node.id;
+  if(fruitStage(node.type,day,this.fruitPicks.get(key))!=="ripe")
+   return {ok:false,message:spec.name+"：果実が育つのを待ってください"};
+  this.fruitPicks.set(key,day);
+  const crop=spec.crop||"fruit:"+node.type,seed=spec.crop?"appleSeed":"seed:"+node.type;
+  return {ok:true,stage:"fruit",drops:{[crop]:4,[seed]:1},message:"🍏 "+spec.name+"：果実×4、種子×1 を採取しました"};
+ }
  /** First hits damage a standing node; final hit fells or cracks; next tool hit
   * converts the physical remains into inventory resources. */
  hit(node,tool){
@@ -74,6 +91,11 @@ export class ResourceHarvest {
    }
    return {ok:true,stage:"collected",...yieldData,
     message:(variant==="rubble"?"🪨 採石":"🪵 木材")+" "+yieldData.massKg+"kgを回収"+(tool==="saw"?"（板材）":"")};
+  }
+  if(plantSpec(variant)?.soft){
+   this.states.set(node.id,{state:"removed",hp:0});
+   const drops=variant.includes("fungus")||variant.includes("mushroom")?{wildMushroom:2}:{fiber:2};
+   return {ok:true,stage:"collected",drops,massKg:1,message:"🌿 "+plantSpec(variant).name+"を採取しました"};
   }
   const hp=Math.max(0,(current?.hp??spec.hp)-1);
   if(hp>0){
@@ -115,6 +137,6 @@ export class ResourceHarvest {
     message:"🪚 丸太を"+piece.lengthM.toFixed(2)+"mに切断（約"+massKg+"kg、板材+"+earned+
      "）。残り"+(Math.round((total-now))/100).toFixed(2)+"m"};
  }
- snapshot(){return {version:1,nodes:[...this.states].map(([id,v])=>[id,v.state,v.hp]),
+ snapshot(){return {version:1,fruitPicks:[...this.fruitPicks],nodes:[...this.states].map(([id,v])=>[id,v.state,v.hp]),
    cuts:[...this.cuts].map(([id,p])=>[id,p.doneCm,p.plankAwarded]),pieces:this.pieces.map(p=>({...p}))};}
 }
