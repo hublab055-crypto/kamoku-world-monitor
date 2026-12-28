@@ -24,7 +24,7 @@ function sideFace(g,a,b,c,d,color){if(Math.abs(a[1]-d[1])>1e-6||Math.abs(b[1]-c[
 function retaining(g,a,b){quad(g,a,b,[b[0],FLOOR-4,b[2]],[a[0],FLOOR-4,a[2]],stone);}
 /** Top treads and vertical risers share the collision elevation function.
  * Chunks keep every index safely within the existing WebGL Uint16 format. */
-export function stationTerraceGeometry(){
+export function stationTerraceGeometry({loop=false}={}){
  const {xs,zs}=terraceGrid(),cols=xs.length-1,rows=zs.length-1;
  const cells=Array.from({length:rows},(_,j)=>Array.from({length:cols},(_,i)=>cell(xs[i],xs[i+1],zs[j],zs[j+1])));
  const chunks=[];
@@ -36,8 +36,8 @@ export function stationTerraceGeometry(){
    else retaining(g,p[3],p[2]);
    if(i===0)retaining(g,p[1],p[0]);
    if(j+1<rows){const q=cells[j+1][i].corners;sideFace(g,p[1],p[2],q[3],q[0],stone);}
-   else retaining(g,p[2],p[1]);
-   if(j===0)retaining(g,p[0],p[3]);
+   else if(!loop)retaining(g,p[2],p[1]);
+   if(j===0&&!loop)retaining(g,p[0],p[3]);
   }
   chunks.push(g);
  }
