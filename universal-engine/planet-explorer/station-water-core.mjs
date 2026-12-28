@@ -15,7 +15,7 @@ export const innerSyncAcceleration=()=>2*innerSyncSpeed()/SYNC_SECONDS;
 // Fish paths are bounded inside each closed aquaculture pen. A small rendered school
 // represents the facility; it is not an inventory or harvesting simulation.
 export function coreFishPose(seconds,penIndex,fishIndex){
- const pen=FISH_PENS[penIndex],t=((seconds%3600)+3600)%3600,phase=t*.09+fishIndex*2*Math.PI/8+penIndex*.67;
+ const pen=FISH_PENS[penIndex],period=20*Math.PI/.09,t=((seconds%period)+period)%period,phase=t*.09+fishIndex*2*Math.PI/8+penIndex*.67;
  const r=13+(fishIndex%3)*3,vertical=4*Math.sin(phase*.7+fishIndex);
  const local=[Math.cos(phase)*r,vertical,Math.sin(phase)*r],position=local.map((v,i)=>v+pen.center[i]+HABITAT_CENTER[i]);
  return {position,yaw:Math.atan2(-Math.sin(phase),Math.cos(phase)),pen:penIndex,species:pen.species};
