@@ -1,4 +1,4 @@
-import {mechVisual} from "./crew-mech.mjs?v=20261228-mech-aerospace";
+import {mechVisual} from "./crew-mech.mjs?v=20261228-mech-combat-fix";
 import {cityGreeneryGeometry,ringGreenerySector,greenerySectorCenter,GREENERY_SECTOR_LENGTH} from "./station-greenery-geometry.mjs?v=20261228-water-core";
 import {CREW_CABINS} from "./ship-cabin-life.mjs?v=20261228-life";
 import {personalCabinGeometry} from "./ship-personal-cabin-geometry.mjs?v=20261228-life";
@@ -22,7 +22,7 @@ import {shipyardGeometry,shipyardCraneGeometry,shipyardShipGeometry} from "./shi
 import {STATION_ID,STATION_CONTACTS,isStationPort,stationHasShipyard,stationOccupied,isDockPort,dockPortId} from "./space-station.mjs?v=20261227-city-expansion";
 import {ARMORY_SHELVES,ARMORY_SLOTS} from "./ship-armory-layout.mjs?v=20261224-access";
 import {armoryDisplayHits} from "./armory-display.mjs?v=20261225-rack-select";
-import {encounterAltitude} from "./surface-security.mjs?v=20261228-mech-flight";
+import {encounterAltitude} from "./surface-security.mjs?v=20261228-mech-combat-fix";
 import {portableAvatarView} from "./portable-view-aim.mjs?v=20261226-aim";
 import {appearanceColors} from "./gear-appearance.mjs?v=20261225-custom";
 import {deckFlightVisuals,turretMuzzle} from "./turret-flight.mjs?v=20261224-deck-sight";

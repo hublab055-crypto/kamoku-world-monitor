@@ -11,12 +11,12 @@ const GEAR=["cannon","missile","autocannon","shotgun","sword","hammer","axe","dr
 export function restoreMechSystems(raw={}){
  const equipment=Object.fromEntries(GEAR.map(k=>{
   const s=raw?.equipment?.[k]??{},cap=AMMO[k]??0;
-  return [k,{condition:clamp(finite(s.condition,100),0,100),loaded:clamp(Math.floor(finite(s.loaded,cap)),0,cap),reserve:clamp(Math.floor(finite(s.reserve,cap*2)),0,cap*2),uses:clamp(Math.floor(finite(s.uses)),0,1000000),heat:clamp(finite(s.heat),0,100),overheat:finite(s.heat)>=100||!!s.overheat&&finite(s.heat)>35,jam:!!s.jam,spent:!!s.spent&&!!cap}];
+  return [k,{condition:clamp(finite(s.condition,100),0,100),loaded:clamp(Math.floor(finite(s.loaded,cap)),0,cap),reserve:clamp(Math.floor(finite(s.reserve,cap*2)),0,cap*2),uses:clamp(Math.floor(finite(s.uses)),0,1000000),heat:clamp(finite(s.heat),0,100),overheat:finite(s.heat)>=100||!!s.overheat&&finite(s.heat)>35,jam:!!s.jam,spent:!!s.spent&&!!cap,ejectRemaining:s.spent&&cap?clamp(finite(s.ejectRemaining,.16),0,.16):0,reloadRemaining:cap&&!s.spent?clamp(finite(s.reloadRemaining,0),0,1):0}];
  }));
  return {equipment,fuel:clamp(finite(raw?.fuel,MECH_FUEL_MAX),0,MECH_FUEL_MAX),hull:clamp(finite(raw?.hull,MECH_HULL_MAX),0,MECH_HULL_MAX),kits:clamp(Math.floor(finite(raw?.kits,4)),0,4)};
 }
 export const mechCapacity=id=>AMMO[id]??0;
-export function resupplyMech(s){for(const [id,g] of Object.entries(s.equipment)){const cap=mechCapacity(id);g.loaded=cap;g.reserve=cap*2;g.spent=false;g.heat=0;g.overheat=false;}s.kits=4;s.fuel=MECH_FUEL_MAX;s.hull=MECH_HULL_MAX;return {ok:true,message:"格納庫：燃料・機体・弾薬を補給整備"};}
+export function resupplyMech(s){for(const [id,g] of Object.entries(s.equipment)){const cap=mechCapacity(id);g.loaded=cap;g.reserve=cap*2;g.spent=false;g.ejectRemaining=0;g.reloadRemaining=0;g.jam=false;g.condition=100;g.heat=0;g.overheat=false;}s.kits=4;s.fuel=MECH_FUEL_MAX;s.hull=MECH_HULL_MAX;return {ok:true,message:"格納庫：燃料・機体・弾薬を補給整備"};}
 export function coolMechSystems(s,dt){
  for(const g of Object.values(s?.equipment??{})){g.heat=Math.max(0,finite(g.heat)-Math.max(0,finite(dt))*12);if(g.heat<=35)g.overheat=false;}
 }
@@ -28,21 +28,56 @@ export function mechEquipmentCommand(s,id,action){
   s.kits--;gun.condition=Math.min(100,gun.condition+45);gun.jam=false;
  }else if(action==="eject"){
   if(!gun.spent&&!gun.jam)return {ok:false,message:"排莢・詰まり解除は不要"};
-  gun.spent=false;gun.jam=false;
+  gun.spent=false;gun.ejectRemaining=0;gun.jam=false;
  }else if(action==="reload"){
   if(!cap||gun.jam||gun.spent||gun.loaded===cap||!gun.reserve)return {ok:false,message:"排莢・残弾・予備弾を確認"};
-  const n=Math.min(cap-gun.loaded,gun.reserve);gun.loaded+=n;gun.reserve-=n;
+  const n=Math.min(cap-gun.loaded,gun.reserve);gun.loaded+=n;gun.reserve-=n;gun.reloadRemaining=0;
  }else if(action==="fire"){
   if(gun.condition<=0||gun.jam)return {ok:false,message:"装備故障：排莢・修理してください"};
   if(gun.overheat)return {ok:false,message:"過熱停止：冷却してください"};
-  if(cap&&!gun.loaded)return {ok:false,message:"再装填してください"};
+  if(gun.reloadRemaining>0)return {ok:false,message:"自動装填中"};
+  if(cap&&!gun.loaded)return {ok:false,message:gun.reserve?"再装填してください":"弾薬切れ：格納庫で補給してください"};
   if(gun.spent)return {ok:false,message:"排莢してください"};
   if(cap)gun.loaded--;
   gun.uses++;gun.condition=Math.max(0,gun.condition-(cap?1.1:1.5));
-  if(cap){gun.spent=true;gun.heat=Math.min(100,finite(gun.heat)+(HEAT[id]??0));if(gun.heat>=100)gun.overheat=true;}
+  if(cap){gun.spent=true;gun.ejectRemaining=.16;gun.heat=Math.min(100,finite(gun.heat)+(HEAT[id]??0));if(gun.heat>=100)gun.overheat=true;}
   if(gun.condition<35&&gun.uses%7===0)gun.jam=true;
  }else return {ok:false,message:"操作不明"};
  return {ok:true,message:({repair:"修理完了",eject:"排莢・解除",reload:"装填完了",fire:"作動"})[action]};
+}
+// Persistent automatic ejection/empty-magazine reload. No ammunition is created.
+export function advanceMechWeaponCycle(s,id,dt){
+ const g=s?.equipment?.[id],cap=mechCapacity(id),step=Math.max(0,finite(dt));if(!g||!cap||!step||g.jam||g.condition<=0)return null;
+ if(g.spent){g.ejectRemaining=Math.max(0,finite(g.ejectRemaining,.16)-step);if(g.ejectRemaining>1e-6)return null;g.spent=false;g.ejectRemaining=0;return "eject";}
+ if(g.loaded===0&&g.reserve>0){
+  if(!(g.reloadRemaining>0)){g.reloadRemaining=1;return "reload-start";}
+  g.reloadRemaining=Math.max(0,g.reloadRemaining-step);
+  if(g.reloadRemaining<=1e-6&&mechEquipmentCommand(s,id,"reload").ok)return "reload";
+ }
+ return null;
+}
+export function mechWeaponState(s,id){
+ const g=s?.equipment?.[id],cap=mechCapacity(id);if(!g)return "未装備";
+ if(g.jam||g.condition<=0)return "故障・修理";
+ if(g.overheat)return "冷却 "+Math.ceil(Math.max(0,g.heat-35)/12)+"秒";
+ if(g.spent)return "排莢中";
+ if(g.reloadRemaining>0)return "装填 "+g.reloadRemaining.toFixed(1)+"秒";
+ if(cap&&!g.loaded)return g.reserve?"装填待ち":"弾薬切れ";
+ return "射撃可能";
+}
+export function repairMechHull(s){
+ if(!s||s.hull>=MECH_HULL_MAX)return {ok:false,message:"機体の修理は不要"};
+ if(s.kits<=0)return {ok:false,message:"修理キットがありません。格納庫で補給してください"};
+ s.kits--;s.hull=Math.min(MECH_HULL_MAX,s.hull+65);return {ok:true,message:"機体応急修理："+s.hull+"/"+MECH_HULL_MAX};
+}
+export function mechTargetDistance(p,t){return Math.hypot(t.x-p.x,(t.y??p.y+finite(p.spec?.eyeHeight))-p.y-finite(p.spec?.eyeHeight),t.z-p.z);}
+export function mechLockedContact(p,contacts,range,id){
+ const target=contacts.find(t=>t.id===id&&t.faction==="hostile"&&t.hp>0&&!t.surrendered);
+ return target&&mechTargetDistance(p,target)<=range?target:null;
+}
+export function mechRadarTargets(p,contacts,range){
+ return contacts.filter(t=>t.faction==="hostile"&&t.hp>0&&!t.surrendered&&Number.isFinite(t.x)&&Number.isFinite(t.z))
+  .map(t=>({target:t,distance:mechTargetDistance(p,t)})).filter(t=>t.distance<=range).sort((a,b)=>a.distance-b.distance).map(t=>t.target);
 }
 export function mechParkYaw(p,hub={x:0,z:8.5}){return Math.atan2(hub.x-p.x,p.z-hub.z);}
 const angle=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));

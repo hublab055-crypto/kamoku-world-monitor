@@ -375,3 +375,72 @@ test("conquest mech is separate from seven legacy sandbox enemies",()=>{
  assert.equal(Object.keys(TEST_ENEMIES).length,7);const battle=new BattleTest(),c={x:0,z:0,yaw:0,altitudeM:2.5,jumpY:0};
  assert.equal(battle.spawn(c,"mech").ok,false);assert.equal(battle.spawn(c,"mech",{allowLarge:true}).enemy.type,"mech");
 });
+import {advanceMechWeaponCycle,mechWeaponState,repairMechHull,mechLockedContact,mechRadarTargets} from "./mech-mission.mjs";
+import {collectMechGroundContacts,mechConquestRetain} from "./mech-ground-combat.mjs";
+import {shipLocalToWorld} from "./shipboard.mjs";
+test("M-01 surface walking is doubled and running tripled; folded hangar speed is unchanged",()=>{
+ const p=pose();
+ assert.ok(Math.abs(stepMech(p,{forward:1},.05,surface).speed-6.7)<1e-9);
+ assert.ok(Math.abs(stepMech(p,{forward:1,dash:true},.05,surface).speed-29.1)<1e-9);
+ assert.ok(Math.abs(stepMech(p,{forward:1},.05,hangar).speed-1.8)<1e-9);
+});
+test("powered horizontal and lateral boost can cross Mach 3 from hover in seven seconds",()=>{
+ for(const input of [{forward:1},{side:1}]){
+  let p={...pose(),lift:50,y:50,flightEngaged:true,boostMode:true,standRequested:true,fuel:100,mechStance:1};
+  for(let i=0;i<140;i++)p=stepMech(p,{...input,dash:true},.05,surface);
+  assert.ok(p.mach>=3);assert.ok(p.fuel<100&&p.fuel>90);assert.ok(p.boostMode);assert.equal(p.sonicSerial,1);
+  if(input.side)assert.ok(p.x>1000);else assert.ok(p.z< -1000);
+ }
+});
+test("loaded ammunition, ejection and automatic reload survive restoration without duplicating ammo",()=>{
+ let s=restoreMechSystems();s.equipment.autocannon.loaded=1;
+ assert.ok(mechEquipmentCommand(s,"autocannon","fire").ok);
+ s=restoreMechSystems(s);assert.equal(mechWeaponState(s,"autocannon"),"排莢中");
+ assert.equal(advanceMechWeaponCycle(s,"autocannon",.2),"eject");
+ assert.equal(advanceMechWeaponCycle(s,"autocannon",.05),"reload-start");
+ s=restoreMechSystems(s);assert.equal(advanceMechWeaponCycle(s,"autocannon",1),"reload");
+ assert.equal(s.equipment.autocannon.loaded,40);assert.equal(s.equipment.autocannon.reserve,40);
+ s.equipment.autocannon.jam=true;assert.equal(advanceMechWeaponCycle(s,"autocannon",10),null);
+ assert.equal(mechEquipmentCommand(s,"autocannon","fire").ok,false);
+ s.hull=0;assert.ok(repairMechHull(s).ok);assert.equal(s.hull,65);assert.equal(s.kits,3);
+});
+test("ground contacts share rotated scene positions, rendered heights, hostile filtering and live conquest IDs",()=>{
+ const frame={x:900,z:-300,yaw:1.25},u={id:"a",x:10,z:-12,kind:"mech",name:"敵",hp:160,maxHp:160,faction:"hostile"};
+ const enemies=[{id:2,x:3,z:4,hp:80,maxHp:80,type:"bandit",height:2},{id:3,x:0,z:0,hp:80,faction:"friendly"},{id:4,x:0,z:0,hp:80,conquestAssault:"stale"},{id:5,x:0,z:0,hp:50,conquestAssault:"a",conquestUnit:"u"}];
+ const ts=collectMechGroundContacts({frame,patrols:[u,{...u,id:"ally",faction:"friendly"}],patrolGround:()=>15,ground:()=>20,enemies,assault:{id:"a",units:[{id:"u",hp:50}]}});
+ const q=shipLocalToWorld(frame.x,frame.z,frame.yaw,u.x,u.z);
+ assert.deepEqual(ts.map(t=>t.id),["patrol:a","battle:2","conquest:5"]);assert.equal(ts[0].x,q.x);assert.equal(ts[0].z,q.z);assert.equal(ts[0].y,17.45);
+ const p={...pose(),x:q.x,z:q.z+12,y:15};assert.equal(mechLockedContact(p,ts,36,"patrol:a"),ts[0]);assert.equal(mechRadarTargets(p,ts,36)[0],ts[0]);assert.equal(mechLockedContact(p,ts,2,"patrol:a"),null);
+});
+test("airborne conquest manoeuvres retain the live assault without accruing capture time",()=>{
+ const c=new ConquestSystem(undefined,{terra:"union"}),member={id:"federation"};
+ c.advance({body:"terra",site:"city",member,eligible:true,delta:0});
+ c.advance({body:"terra",site:"city",member,eligible:true,delta:.5});
+ const id=c.active.id;
+ assert.ok(mechConquestRetain({lift:80},100,c.active));
+ c.advance({body:"terra",site:"city",member,eligible:mechConquestRetain({lift:80},100,c.active),delta:0});
+ assert.equal(c.active.id,id);assert.equal(c.active.held,.5);
+ assert.equal(mechConquestRetain({lift:151},100,c.active),false);assert.equal(mechConquestRetain({lift:40},201,c.active),false);
+});
+test("real encounter completes all three large robot waves using lock, projectile hits, finite ammunition, cooling and field repair",()=>{
+ const encounter=new SurfaceEncounter();assert.ok(encounter.startWaves("mech"));
+ const p={...pose(),x:0,z:0,y:2,lift:2,mechStance:1,standRequested:true,spec:{...MECH_SPEC,eyeHeight:4.42}},s=restoreMechSystems(),frame={x:0,z:0,yaw:0};
+ const cooldown={autocannon:0,cannon:0};let hits=0,shots=0,attacks=0;
+ for(let i=0;i<16000&&encounter.waveRunning;i++){
+  const dt=.05;encounter.advance(dt,{mechTarget:{x:0,z:0,lift:p.lift,hp:s.hull},onMechAttack:()=>{attacks++;s.hull=Math.max(0,s.hull-6);}});
+  if(s.hull<=80&&s.kits>0)repairMechHull(s);
+  coolMechSystems(s,dt);
+  const contacts=collectMechGroundContacts({frame,patrols:encounter.living,patrolGround:()=>0});
+  advanceMechShots(p,dt,contacts,(target,damage)=>{hits++;return encounter.damage(target.patrol,damage);},()=>0);
+  for(const id of Object.keys(cooldown)){
+   const gear={...MECH_GEAR[id],id};cooldown[id]=Math.max(0,cooldown[id]-dt);
+   advanceMechWeaponCycle(s,id,dt);
+   const target=mechRadarTargets(p,contacts,gear.range)[0];if(!target||cooldown[id]>0)continue;
+   const lock=mechLockedContact(p,contacts,gear.range,target.id);if(!lock)continue;
+   const g=s.equipment[id];if(g.jam||g.condition<1){if(s.kits)mechEquipmentCommand(s,id,"repair");continue;}
+   if(!mechEquipmentCommand(s,id,"fire").ok)continue;
+   const yaw=Math.atan2(lock.x-p.x,-(lock.z-p.z));launchMechShot(p,gear,yaw,0,lock);cooldown[id]=gear.cooldown;shots++;
+  }
+ }
+ assert.equal(encounter.wave.phase,"complete");assert.ok(hits>0&&shots>=hits&&attacks>0);assert.equal(encounter.living.length,0);assert.ok(s.hull>0);
+});

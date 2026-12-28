@@ -1,6 +1,8 @@
+import {mechLockedContact} from "./mech-mission.mjs?v=20261228-mech-combat-fix";
+import {collectMechGroundContacts,mechConquestRetain,MECH_ENGAGEMENT_HEIGHT} from "./mech-ground-combat.mjs?v=20261228-mech-combat-fix";
 import {launchMechShot,advanceMechShots} from "./mech-projectiles.mjs?v=20261228-mech-flight";
 import {CABIN_OUTFITS,CABIN_GEAR,applyCabinLife} from "./ship-cabin-life.mjs?v=20261228-life";
-import {mechTarget,mechCanUse} from "./crew-mech.mjs?v=20261228-mech-aerospace";
+import {mechTarget,mechCanUse} from "./crew-mech.mjs?v=20261228-mech-combat-fix";
 import {dockPortId,dockPortName} from "./space-station.mjs?v=20261227-city-expansion";
 import {installOfficerCommandDialog,canOpenOfficerCommand,assignOfficerCompanion,officerCargoGateAvailable} from "./officer-command-ui.mjs?v=20261224-officer-rts";
 import {segmentContact} from "./deck-targeting.mjs?v=20261224-deck-sight";
@@ -9,11 +11,11 @@ import {playerPortableZone,playerPortableTargets} from "./player-portable.mjs?v=
 import {portableViewContact} from "./portable-view-aim.mjs?v=20261226-aim";
 import {installPlayerPortableUI} from "./player-portable-ui.mjs?v=20261226-aim";
 import {pickArmoryDisplay} from "./armory-display.mjs?v=20261225-rack-select";
-import {PORTABLE_GEAR,encounterAltitude,SecurityArmory} from "./surface-security.mjs?v=20261228-mech-flight";
+import {PORTABLE_GEAR,encounterAltitude,SecurityArmory} from "./surface-security.mjs?v=20261228-mech-combat-fix";
 import {appearanceLabel} from "./gear-appearance.mjs?v=20261225-custom";
 import {SECURITY_IDS,securityMount} from "./ship-security.mjs?v=20261224-access";
 import {CrewSortie} from "./crew-sortie.mjs?v=20261223-defense-watch";
-import {collides,workshopObstacles,vehicleVisual} from "./vehicle-fleet.mjs?v=20261228-mech-aerospace";
+import {collides,workshopObstacles,vehicleVisual} from "./vehicle-fleet.mjs?v=20261228-mech-combat-fix";
 import {PLANTS,plantSpec,planetHasFlora} from "./plant-catalog.mjs?v=20261228-flora";
 import {planWorldScenery} from "./world-scenery.mjs?v=20261228-flora";
 import {shipStatusText} from "./ship-first-officer.mjs?v=20261223-defense-watch";
@@ -36,7 +38,7 @@ import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261223-defense-watch"
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261223-defense-watch";
 import {SHIP_NOSE,SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
 import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261223-defense-watch";
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261228-mech-aerospace";
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261228-mech-combat-fix";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261227-avatar-types";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
@@ -56,7 +58,7 @@ import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
 import {ShipJourney} from "./ship-journey.mjs?v=20261228-water-core";
 import {SHIP_CREW,SHIP_STATIONS} from "./ship-interior.mjs?v=20261228-life-mech-ops";
-import {SurfaceStarship} from "./surface-starship.mjs?v=20261228-mech-flight";
+import {SurfaceStarship} from "./surface-starship.mjs?v=20261228-mech-combat-fix";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261222-walk-clearance";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
@@ -69,7 +71,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261228-mech-aerospace";
+import {ExplorerRenderer} from "./render.mjs?v=20261228-mech-combat-fix";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -332,7 +334,8 @@ function conquestRegion(at=controller){
 function conquestGround(){return Boolean(!voyage?.active&&controller?.nearGround&&controller.travelMode==="walk"&&!law?.custody&&!law?.pendingDeath&&!law?.gameOver&&!railwaySecurity?.jailed&&!railway?.boarded&&!ferry?.boarded&&!marine?.boarded&&!townLife?.inside);}
 function conquestContext(){
  const aboard=voyage?.active&&voyage.isGrounded?.()&&!voyage.isCarrierDocked?.()&&surfaceShip?.present(solarSystem.currentId);
- const ground=conquestGround()||!!aboard,points=ground?conquestPoints(solarSystem.currentId,aboard?surfaceShip:controller):[];
+ const mech=activeMechPose(),mechGround=!!mech&&mech.lift<=MECH_ENGAGEMENT_HEIGHT&&!voyage?.active&&!law?.custody&&!law?.pendingDeath&&!law?.gameOver;
+ const ground=conquestGround()||!!aboard||mechGround,points=ground?conquestPoints(solarSystem.currentId,aboard?surfaceShip:controller):[];
  return {ground,body:solarSystem?.currentId,points,nearest:points[0]};
 }
 function taxMiningDrops(result,node,actor="player"){
@@ -470,15 +473,16 @@ function playerPortableChange(action,key){
 // Practice uses the landed ship's existing fictional encounter and armory.
 function enemyWaveState(){
  const v=voyage,site=surfaceShip?.present(solarSystem?.currentId)?surfaceShip:null;
- const nearby=!!site&&!crewTestState&&!v?.carrierDocking&&(v?.active?v.isGrounded?.():conquestGround()&&!access?.inside&&!fauna?.mount&&(!hangarBuggy?.surfaceDriving||!!activeMechPose())&&site.offsetFromCoords(controller.origin,controller.x,controller.z,planet.radiusM)?.hullDistanceM<650);
+ const frame=site&&controller?crewShipFrame(controller,site):null,p=activeMechPose();
+ const nearby=!!site&&!crewTestState&&!v?.carrierDocking&&(v?.active?v.isGrounded?.():(conquestGround()||p&&p.lift<=MECH_ENGAGEMENT_HEIGHT)&&!access?.inside&&!fauna?.mount&&(!hangarBuggy?.surfaceDriving||!!p)&&!!frame&&Math.hypot(controller.x-frame.x,controller.z-frame.z)<650);
  const encounter=nearby?site.surfaceEncounter:null,conflict=!!carrierGuild.conquest.active;
  return {encounter,canStart:!!encounter&&!conflict&&!encounter.waveRunning&&!encounter.living.length,canStop:!!encounter?.waveRunning,conflict};
 }
 function advanceSurfaceSecurity(v,combat,dt){
  if(crewTestState||!surfaceShip?.present(solarSystem.currentId)||v?.carrierDocking||!(dt>0))return;
  const encounter=surfaceShip.surfaceEncounter,armory=surfaceShip.securityArmory;
- const p=activeMechPose(),offset=p&&surfaceShip.offsetFromCoords(controller.origin,controller.x,controller.z,planet.radiusM),target=p&&offset?{...shipWorldToLocal(offset.x,offset.z,surfaceShip.yaw||0,p.x,p.z),lift:p.lift??0,hp:p.hull??200}:null;
- const event=encounter.advance(dt,{mechTarget:target,onMechAttack:()=>damageActiveMech(9),autoAllowed:!!v?.active,passable:(x,z,u)=>encounterAltitude(u.kind)>0||Number.isFinite(shipGroundHeight(terrain,surfaceShip,x,z))});
+ const p=activeMechPose(),frame=p&&crewShipFrame(controller,surfaceShip),target=p&&frame?{...shipWorldToLocal(frame.x,frame.z,frame.yaw,p.x,p.z),lift:p.lift??0,hp:p.hull??200}:null;
+ const event=encounter.advance(dt,{mechTarget:target,onMechAttack:()=>damageActiveMech(6),autoAllowed:!!v?.active,passable:(x,z,u)=>encounterAltitude(u.kind)>0||Number.isFinite(shipGroundHeight(terrain,surfaceShip,x,z))});
  if(event)log(event.message);
  if(event||encounter.waveRunning||encounter.living.length||!encounter.started&&encounter.auto&&v?.active)conquestDirty=true;
  if(!v?.active||!v.isGrounded())return;
@@ -601,16 +605,19 @@ function officerContext(v=voyage){
 }
 function conquestDefense(delta,worldActive,dt=0,mechanismDt=dt){
  const ctx=conquestContext(),member=carrierGuild.data.membership,c=carrierGuild.conquest;
- const p=ctx.nearest,eligible=ctx.ground&&p?.distance<=CAPTURE_RADIUS&&battle?.playerHp>0;
+ // Keep the current assault during short airborne manoeuvres; capture time still requires proximity.
+ const active=c.active,mech=activeMechPose(),activePoint=active?.body===ctx.body?ctx.points.find(q=>q.id===active.site):null;
+ const retained=mechConquestRetain(mech,activePoint?.distance,active)&&battle?.playerHp>0;
+ const p=retained?activePoint:ctx.nearest;
+ const eligible=ctx.ground&&Math.hypot(p?.distance??Infinity,mech?.lift??0)<=CAPTURE_RADIUS&&battle?.playerHp>0;
  // The current wave is stored in the campaign, so reload/clear cannot count as a kill.
- const active=c.active;
  if(active){
   for(const e of battle.enemies.filter(e=>e.conquestAssault===active.id)){
    const previous=active.units.find(u=>u.id===e.conquestUnit)?.hp;if(previous!==e.hp)conquestDirty=true;
    c.updateUnit(e.conquestUnit,e.hp,member);
   }
  }
- const oldHeld=active?.held;const event=worldActive||!eligible?c.advance({body:ctx.body,site:p?.id,member,eligible,delta,day:planet.timeDays}):null;
+ const oldHeld=active?.held;const event=worldActive||!(eligible||retained)?c.advance({body:ctx.body,site:p?.id,member,eligible:eligible||retained,delta:eligible?delta:0,day:planet.timeDays}):null;
  if(c.active&&c.active.held!==oldHeld)conquestDirty=true;
  if(event){log("⚑ "+event.message);conquestDirty=true;carrierGuild.firstOfficer.queueConquest(event,c.active||active,officerContext());}
  const a=c.active;
@@ -620,7 +627,7 @@ function conquestDefense(delta,worldActive,dt=0,mechanismDt=dt){
    if(battle.enemies.some(e=>e.conquestUnit===unit.id&&e.hp>0))continue;
    const aboard=voyage?.active&&voyage.isGrounded?.();
    const ship=surfaceShip?.present(ctx.body)?surfaceShip.offsetFromCoords(controller.origin,controller.x,controller.z,planet.radiusM):null;
-   const result=battle.spawn(aboard&&ship?{...controller,x:ship.x+24,z:ship.z+12,altitudeM:2.5,jumpY:0}:controller,unit.kind==="mech"?"mech":"bandit",{allowLarge:true});if(!result.ok)continue;
+   const result=battle.spawn(aboard&&ship?{...controller,x:ship.x+24,z:ship.z+12,altitudeM:2.5,jumpY:0}:mech?{...controller,altitudeM:2.5,jumpY:0}:controller,unit.kind==="mech"?"mech":"bandit",{allowLarge:true});if(!result.ok)continue;
    const enemy=result.enemy;enemy.conquestAssault=a.id;enemy.conquestUnit=unit.id;enemy.hp=unit.hp;enemy.maxHp=unit.maxHp;
    enemy.name=(c.faction(a.defender)?.name||"旧勢力")+(unit.kind==="mech"?" 大型ロボ":" 奪還兵");
   }
@@ -1789,7 +1796,7 @@ function doFrame(t,source="window",xrFrameInput=null){
    }
   const ferryTimeBefore=planet.timeDays*1440;
   if(worldActive)universe.advance(worldDt);
-  if(worldActive&&(conquestGround()||activeMechPose()?.lift<150)&&surfaceShip?.present(solarSystem.currentId)&&surfaceShip.offsetFromCoords(controller.origin,controller.x,controller.z,planet.radiusM)?.hullDistanceM<650)advanceSurfaceSecurity(null,null,worldDt);
+  if(worldActive&&enemyWaveState().encounter)advanceSurfaceSecurity(null,null,worldDt);
   conquestDefense(worldActive?Math.max(0,planet.timeDays-ferryTimeBefore/1440):0,worldActive,worldDt,dt);conquestPayroll();
   if(onFerry&&worldActive){
    const target=ferry.boarded.destinationId,offset=target==="central"?0:60;
@@ -3890,19 +3897,16 @@ function mechContacts(p,gear){
   if(!voyage?.orbitalAirlockAllowed?.()||!voyage.interior.mechEVA)return [];
   const c=shipCombatUI?.getCombat(voyage);if(!c||c.playerSurrendered)return [];
   c.anchorEncounter(voyage);
-  return c.allContacts.filter(t=>gear.tool?t.faction==="resource":t.faction==="hostile"&&!t.surrendered&&t.hp>0).map(t=>{const [x,y,z]=shipContactPosition(t,voyage);return {id:"space:"+t.id,x,y,z,faction:t.faction,hp:t.hp,contact:t,name:t.name};});
+  return c.allContacts.filter(t=>gear.tool?t.faction==="resource":t.faction==="hostile"&&!t.surrendered&&t.hp>0).map(t=>{const [x,y,z]=shipContactPosition(t,voyage);return {id:"space:"+t.id,x,y,z,faction:t.faction,hp:t.hp,maxHp:t.maxHp,contact:t,name:t.name};});
  }
- if(!activeMechPose()||!running||p.lift>200)return [];
- // Do not lock harvested/depleted nodes or inactive conquest units.
+ if(!activeMechPose()||!running)return [];
  if(gear.tool)return (renderer.resourceNodes||[]).filter(n=>n.kind==="stone"&&harvest.visual(n)).map(n=>({...n,y:(surfaceHeight(controller,n.x,n.z)??0)+.7,faction:"resource",node:n}));
- const targets=[],offset=site?.offsetFromCoords(controller.origin,controller.x,controller.z,planet.radiusM);
- if(offset)for(const u of site.surfaceEncounter.living){
-  const q=shipLocalToWorld(offset.x,offset.z,site.yaw||0,u.x,u.z);
-  targets.push({...q,id:"patrol:"+u.id,y:(surfaceHeight(controller,q.x,q.z)??0)+(u.kind==="mech"?2.7:1)+encounterAltitude(u.kind),radius:u.kind==="mech"?1.6:.85,hp:u.hp,faction:u.faction,patrol:u,name:u.name});
- }
- const a=carrierGuild.conquest.active;
- if(a?.body===solarSystem.currentId)for(const e of battle.enemies)if(e.hp>0&&e.conquestAssault===a.id&&a.units.some(u=>u.id===e.conquestUnit&&u.hp>0))targets.push({id:"conquest:"+e.id,x:e.x,z:e.z,y:(surfaceHeight(controller,e.x,e.z)??0)+(e.type==="mech"?2.7:1),radius:e.type==="mech"?1.6:.85,hp:e.hp,faction:"hostile",enemy:e,name:e.name});
- return targets;
+ const frame=site?crewShipFrame(controller,site):null,a=carrierGuild.conquest.active;
+ const pad=site?(site.padElevationM??terrainSurface(terrain,site.lat,site.lon).elevationM):0;
+ return collectMechGroundContacts({frame,patrols:site?.surfaceEncounter.living??[],
+  patrolGround:u=>{const h=shipGroundHeight(terrain,site,u.x,u.z);return (Number.isFinite(h)?h:-2)+pad+2;},
+  ground:(x,z)=>{const h=surfaceHeight(controller,x,z);return Number.isFinite(h)?Math.max(0,h):null;},
+  enemies:battle?.enemies??[],assault:a?.body===solarSystem.currentId?a:null});
 }
 function playMechBoom(strength=1){
  const ac=shipAlarmAudio;if(ac?.state!=="running")return;
@@ -3922,16 +3926,17 @@ function mechLanding(p){
  for(const e of battle?.enemies??[])if(e.hp>0&&near(e.x,e.z))e.mechStagger=Math.max(e.mechStagger??0,duration);
  for(const a of squad?.agents??[])if(a.id!=="player"&&a.hp>0&&near(a.control.x,a.control.z))a.mechStagger=Math.max(a.mechStagger??0,duration);
  const site=surfaceShip?.present(solarSystem.currentId)?surfaceShip:null;
- const offset=site?.offsetFromCoords(controller.origin,controller.x,controller.z,planet.radiusM);
- if(offset)for(const u of site.surfaceEncounter.living){const q=shipLocalToWorld(offset.x,offset.z,site.yaw||0,u.x,u.z);if(encounterAltitude(u.kind)===0&&near(q.x,q.z))u.mechStagger=Math.max(u.mechStagger??0,duration);}
+ const frame=site?crewShipFrame(controller,site):null;
+ if(frame)for(const u of site.surfaceEncounter.living){const q=shipLocalToWorld(frame.x,frame.z,frame.yaw,u.x,u.z);if(encounterAltitude(u.kind)===0&&near(q.x,q.z))u.mechStagger=Math.max(u.mechStagger??0,duration);}
 }
 function mechSurfaceAction(gear,p,heading,pitch=0,lockId=null){
  const fleet=hangarBuggy?.model?.fleet;
  if(fleet?.get(fleet.activeId)?.kind!=="mech"||fleet.drive!==p||!mechCanUse(p,fleet.surfaceActive)||(wristTime?.worldDelta(1)??1)<=0)return {ok:false,message:"起動して船外に出てください"};
+ if(!p.space&&(!fleet.surfaceActive||!running))return {ok:false,message:"惑星上で時間を再開してください"};
  const contacts=mechContacts(p,gear);
  const origin=gear.range<=5?{...p,spec:{...p.spec,eyeHeight:Math.min(p.spec.eyeHeight,2.2)}}:p;
  const options={faction:gear.tool?"resource":"hostile",cone:gear.tool?.65:.48};
- const t=(lockId&&!gear.tool?mechTarget(origin,contacts.filter(t=>t.id===lockId),gear.range,heading,pitch,{...options,cone:.95}):null)??mechTarget(origin,contacts,gear.range,heading,pitch,options);
+ const t=(lockId&&!gear.tool?mechLockedContact(origin,contacts,gear.range,lockId):null)??mechTarget(origin,contacts,gear.range,heading,pitch,options);
  if(!gear.tool&&gear.range>5){launchMechShot(p,gear,heading,pitch,t);return {ok:true,message:gear.name+"：発射"+(t?" / "+t.name:"")};}
  if(!t)return {ok:!gear.tool,message:gear.name+"：照準範囲に対象なし"};
  if(p.space){
@@ -3947,17 +3952,34 @@ function mechSurfaceAction(gear,p,heading,pitch=0,lockId=null){
   if(result.ok){updateHarvestWorld(result,node,"M-01");if(result.stage==="collected")carrierGuild.mine(solarSystem.currentId,Object.values(result.drops||{}).reduce((a,b)=>a+b,0));}
   return {ok:result.ok,message:result.message};
  }
- const ok=shipDefenseShot(t,gear.damage);return {ok,message:gear.name+(ok?" 命中："+t.name:" 使用不可")};
+ const ok=mechGroundHit(p,t,gear.damage);return {ok,message:gear.name+(ok?" 命中："+t.name:" 使用不可")};
+}
+function mechHitFeedback(p,target,hp){
+ p.lastMechHit={message:(hp<=0?"撃破 ":"命中 ")+target.name+" HP "+Math.max(0,Math.ceil(hp))+"/"+(target.maxHp??"?"),seconds:2};
+ if(hp<=0)log("M-01："+target.name+" 撃破");
+}
+function mechGroundHit(p,target,damage){
+ const e=target.enemy;
+ if(!target.patrol&&!e?.conquestAssault){
+  if(!e||!battle.enemies.includes(e)||e.hp<=0||e.surrendered||["friendly","neutral","unknown"].includes(e.faction))return false;
+  battle.damage(e,damage);
+ }else if(!shipDefenseShot(target,damage))return false;
+ mechHitFeedback(p,target,target.patrol?.hp??e.hp);return true;
 }
 function mechCombatStep(p,dt){
+ if(p.lastMechHit)p.lastMechHit.seconds=Math.max(0,p.lastMechHit.seconds-dt);
  advanceMechShots(p,dt,mechContacts(p,{}),(target,damage)=>{
-  if(p.space){const c=shipCombatUI?.getCombat(voyage);if(!c||!target.contact||target.contact.hp<=0)return false;c.applyDamage(target.contact,damage,target.contact.id);c.flashes.push({id:target.contact.id,seconds:.3,shield:false});voyage.shipSystems=c.systemSnapshot();saveCelestialVoyage();return true;}
-  return shipDefenseShot(target,damage);
+  if(p.space){const c=shipCombatUI?.getCombat(voyage);if(!c||!target.contact||target.contact.hp<=0)return false;c.applyDamage(target.contact,damage,target.contact.id);c.flashes.push({id:target.contact.id,seconds:.3,shield:false});voyage.shipSystems=c.systemSnapshot();saveCelestialVoyage();mechHitFeedback(p,target,target.contact.hp);return true;}
+  return mechGroundHit(p,target,damage);
  },p.space?undefined:(x,z)=>surfaceHeight(controller,x,z));
 }
 function activeMechPose(){const f=hangarBuggy?.model?.fleet;return f?.get(f.activeId)?.kind==="mech"&&f.surfaceActive?f.drive:null;}
-function damageActiveMech(amount){const p=activeMechPose(),f=hangarBuggy?.model?.fleet;if(!p)return null;const hull=Math.max(0,(p.hull??200)-amount);if(hull===0)p.flightEngaged=false;p.hull=hull;f.get(f.activeId).mechSystems.hull=hull;return {hp:hull,damage:amount};}
-function mechWaveStart(){const w=enemyWaveState();if(!activeMechPose()||!w.canStart||!w.encounter.startWaves("mech"))return "開始不可：既存の接触・WAVEを確認";conquestDirty=true;return "大型ロボ WAVE 1/3 開始";}
+function damageActiveMech(amount){const p=activeMechPose(),f=hangarBuggy?.model?.fleet;if(!p)return null;const hull=Math.max(0,(p.hull??200)-amount);if(hull===0){p.flightEngaged=false;p.boostMode=false;}p.hull=hull;f.get(f.activeId).mechSystems.hull=hull;return {hp:hull,damage:amount};}
+function mechWaveStart(){
+ const w=enemyWaveState();if((wristTime?.worldDelta(1)??1)<=0)return {ok:false,message:"時間停止を解除してください"};
+ if(!activeMechPose()||!w.canStart||!w.encounter.startWaves("mech"))return {ok:false,message:"開始不可：既存の接触・WAVEを確認"};
+ running=true;simWorld.clock.paused=false;conquestDirty=true;return {ok:true,message:"大型ロボ WAVE 1/3 開始"};
+}
 function buggySurfaceContext(){
  if(!controller||!terrain||!solarSystem)return null;
  const site=surfaceShip?.present(solarSystem.currentId)?surfaceShip:null;
@@ -3970,7 +3992,7 @@ function buggySurfaceContext(){
  return {controller,site,bodyId:solarSystem.currentId,canDrive,steer,flightEnvironment,flightGround,mechSonic,mechCombatStep,mechWaveStart,mechWaveAvailable:!!wave?.canStart,mechWaveLabel:wave?.encounter?.waveRunning?wave.encounter.status:"大型ロボ WAVE",mechMove:running?{forward:inputVector().forward,side:steer,turn:inputVector().turn}:{},mechAction:mechSurfaceAction,mechContacts,mechLanding,mechSpaceBlocked:(a,b)=>{
    if(!voyage?.interior?.mechEVA)return false;const combat=shipCombatUI?.getCombat(voyage);if(!combat)return false;
    combat.anchorEncounter(voyage);return combat.nonHostiles.some(t=>{if(t.faction!=="resource")return false;const [x,y,z]=shipContactPosition(t,voyage);return Math.hypot(b.x-x,b.y+2.7-y,b.z-z)<3.2&&Math.hypot(a.x-x,a.y+2.7-y,a.z-z)>=Math.hypot(b.x-x,b.y+2.7-y,b.z-z);});
-  },mechPaused:(wristTime?.worldDelta(1)??1)<=0,placePlayer:placeBuggyPlayer,
+  },mechPaused:(wristTime?.worldDelta(1)??1)<=0||!!activeMechPose()&&!running,placePlayer:placeBuggyPlayer,
   excavation:{cargo:id=>excavation.cargo(id),perform:excavatorAction,target:(pose,arm)=>reachableNode(pose,arm,renderer?.resourceNodes,harvest,(x,z)=>surfaceHeight(controller,x,z))},
   blocked:(a,b)=>blockedByStoneWall(a,b,constructions?.structures??[],b.spec?.halfWidth??.85)};
 }
