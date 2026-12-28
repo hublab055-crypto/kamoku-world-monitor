@@ -1,16 +1,17 @@
+import {cityGreeneryGeometry,ringGreenerySector,greenerySectorCenter,GREENERY_SECTOR_LENGTH} from "./station-greenery-geometry.mjs?v=20261228-station-greenery";
 import {CREW_CABINS} from "./ship-cabin-life.mjs?v=20261228-life";
 import {personalCabinGeometry} from "./ship-personal-cabin-geometry.mjs?v=20261228-life";
 import {stationExteriorGeometry} from "./station-exterior-geometry.mjs?v=20261227-city-expansion";
 import {avatarModelScale} from "./avatar-model-profiles.mjs";
 import {portAvatarProfile,portAvatarPose} from "./port-avatar-profiles.mjs?v=20261227-avatar-types";
-import {stationCityGeometry} from "./station-city-geometry.mjs?v=20261228-rings";
-import {RING_IDS,RING_STOPS,ringId,ringElevation,ringFrame,ringSpinMatrix,ringTrams,ringStop,ringDeltaZ,ringRideHeight,transferPose,inOriginalDistrict} from "./station-rings.mjs?v=20261228-rings";
-import {ringStreetGeometry,ringNeighborhoodGeometry,ringShellGeometry,polarCapGeometry,ringTramGeometry,ringEVGeometry,ringTransferGeometry} from "./station-ring-geometry.mjs?v=20261228-rings";
+import {stationCityGeometry} from "./station-city-geometry.mjs?v=20261228-station-greenery";
+import {RING_IDS,RING_STOPS,ringId,ringElevation,ringFrame,ringSpinMatrix,ringTrams,ringStop,ringDeltaZ,ringRideHeight,transferPose,inOriginalDistrict} from "./station-rings.mjs?v=20261228-station-greenery";
+import {ringStreetGeometry,ringNeighborhoodGeometry,ringShellGeometry,polarCapGeometry,ringTramGeometry,ringEVGeometry,ringTransferGeometry} from "./station-ring-geometry.mjs?v=20261228-station-greenery";
 import {cityElevation} from "./station-terraces.mjs?v=20261228-terraces";
 import {stationTerraceGeometry,elevateCityScenery} from "./station-terrace-geometry.mjs?v=20261228-rings";
 import {rotatingHabitat,mapHabitatPoint,habitatFrame,spinHabitatMatrix,inverseHabitatFrame,curveHabitatGeometry} from "./rotating-habitat.mjs?v=20261228-terraces";
 import {rotatingShellGeometry,fixedHabitatShaftGeometry,rotatingHabitatLandscape,habitatDistrictScenery,rotatingTransferGeometry} from "./rotating-habitat-geometry.mjs?v=20261227-sphere";
-import {isCity,cityResidents,CITY_BUILDINGS,cityLineOfSight} from "./station-city.mjs?v=20261227-city-expansion";
+import {isCity,cityResidents,CITY_BUILDINGS,cityLineOfSight} from "./station-city.mjs?v=20261228-station-greenery";
 import {largeInteriorGeometry} from "./large-ship-geometry.mjs?v=20261226-city";
 import {largeLayout} from "./large-ship.mjs?v=20261227-sphere";
 import {YARD_CENTER,activeYardShip,jobProgress,shipRatings} from "./shipyard.mjs?v=20261227-sphere";
@@ -26,7 +27,7 @@ import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-cleara
 import {radarGridGeometry,RADAR_RADIUS,normalizeRadarRange,SENSOR_COLORS} from "./ship-radar.mjs?v=20261223-defense-watch";
 import {RADAR_MOUNT,OPTICAL_MOUNT,ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,BARRIER_MOUNT,INNER_HATCH_Z,turretShotVisual,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261224-access";
 import {buggyChaseCamera,cameraInRenderPatch} from "./buggy-camera.mjs?v=20261227-mech";
-import {PORT_BERTHS,PORT_OCCUPIED,PORT_FLOOR,officerFor,portStaff} from "./carrier-port.mjs?v=20261228-rings";
+import {PORT_BERTHS,PORT_OCCUPIED,PORT_FLOOR,officerFor,portStaff} from "./carrier-port.mjs?v=20261228-station-greenery";
 import {CAROUSEL,CAROUSEL_SLOTS} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
 import {fastenerGeometry,FASTENER_SHAPES} from "./buggy-fastener-geometry.mjs";
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261223-defense-watch";
@@ -103,8 +104,8 @@ import {custodyFacilityGeometry,custodyFacilityDoorGeometry,custodyAtriumGuardra
 import {railwayJourneyPose,railwayTrackSamples,railwayStationCoordinates} from "./railway-world.mjs?v=0.8x-rail-safety";
 import {trackGeometry,trackFenceGeometry,trackCrossingGeometry,wheelSpokesGeometry,connectingRodGeometry,steamPuffGeometry,locomotiveMotion} from "./railway-animated-geometry.mjs?v=0.8z-crossing";
 import {guardGeometry,guardPostGeometry} from "./guard-geometry.mjs?v=0.9e-guard";
-import {carrierGeometry,stationGeometry,carrierGateGeometry,carrierOfficerGeometry} from "./carrier-geometry.mjs?v=20261227-city-expansion";
-import {CARRIER_GATE,dockingPosition,dockingPoint} from "./carrier-docking.mjs?v=20261228-rings";
+import {carrierGeometry,stationGeometry,carrierGateGeometry,carrierOfficerGeometry} from "./carrier-geometry.mjs?v=20261228-station-greenery";
+import {CARRIER_GATE,dockingPosition,dockingPoint} from "./carrier-docking.mjs?v=20261228-station-greenery";
 import {spacecraftGroundGeometry,spacecraftCockpitCrewWindowGeometry} from "./spacecraft-ground-geometry.mjs?v=20261223-defense-watch";
 import {COCKPIT_SWITCHES,COCKPIT_LEVER} from "./ship-control-hit.mjs?v=20261223-defense-watch";
 import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT_X,XR_HOLO_READOUT_Y,xrHologramReadouts} from "./ship-hologram-vr.mjs?v=20261224-deck-sight";
@@ -2637,9 +2638,30 @@ export class ExplorerRenderer{
     this.drawMesh(this.yardShipMesh,multiply4(vp,model),[.92,.97,1],1,1);
    }
   }
+  drawStationGreenery(vp,curved,interior,person,ring=null){
+   const gl=this.gl;
+   if(!ring){
+    const key=curved?"habitatGreenery":"stationGreenery",lod=interior?"near":"far";
+    const cache=this[key]??=new Map();
+    if(!cache.has(lod))cache.set(lod,cityGreeneryGeometry(curved,lod).map(g=>new Mesh(gl,g)));
+    for(const m of cache.get(lod))this.drawMesh(m,vp,[1,1,1],1,.97);
+    return;
+   }
+   if(!ring.greenery)ring.greenery=Array.from({length:RING_STOPS},(_,sector)=>({
+    sector,center:greenerySectorCenter(sector),far:ringGreenerySector(ring.id,sector,"far").map(g=>new Mesh(gl,g)),near:null
+   }));
+   const visiting=interior&&person&&ringId(person)===ring.id&&!person.ringTransfer;
+   for(const sec of ring.greenery){
+    const detail=visiting&&Math.abs(ringDeltaZ(sec.center,person.z))<GREENERY_SECTOR_LENGTH/2+85;
+    if(detail&&!sec.near)sec.near=ringGreenerySector(ring.id,sec.sector,"near").map(g=>new Mesh(gl,g));
+    if(visiting&&!detail&&sec.near){for(const m of sec.near)m.destroy();sec.near=null;}
+    for(const m of detail?sec.near:sec.far)this.drawMesh(m,vp,[1,1,1],1,.97);
+   }
+  }
   drawStationHabitat(vp,portId,seconds=Date.now()/1000,interior=false,person=null){
    if(!rotatingHabitat(portId)){
     this.drawMesh(this.stationCityMesh,vp,[.86,.93,1],1,.95);
+    this.drawStationGreenery(vp,false,interior,person);
     if(!interior)this.drawMesh(this.stationExteriorMeshes.get(portId),vp,[.88,.94,1],1,.95);
     return;
    }
@@ -2653,6 +2675,7 @@ export class ExplorerRenderer{
     this.drawMesh(ring.shell,rvp,[.89,.96,1],1,.89);
     for(const m of ring.streets)this.drawMesh(m,rvp,[.95,.98,1],1,.97);
     for(const m of ring.blocks)this.drawMesh(m,rvp,[.97,.98,1],1,.95);
+    this.drawStationGreenery(rvp,true,interior,person,ring);
     const model=(x,z,y=0)=>multiply4(multiply4(rvp,ringFrame(id,x,z)),translate(x,PORT_FLOOR+ringElevation(id,x,z)+y,z));
     for(const t of ringTrams(seconds))this.drawMesh(this.habitatTramMesh,model(t.x,t.z),[.92,.98,1],1,.98);
     if(person&&isCity(person)&&ringId(person)===id&&!person.ringTransfer){
@@ -2664,6 +2687,7 @@ export class ExplorerRenderer{
    if(transfer)this.drawMesh(this.habitatBridgeMesh,multiply4(multiply4(vp,habitatFrame(transfer.x,transfer.z)),translate(transfer.x,PORT_FLOOR+transfer.height,transfer.z)),[.93,.98,1],1,.98);
    for(const m of this.habitatTerraceMeshes)this.drawMesh(m,spinning,[.96,.99,1],1,.97);
    this.drawMesh(this.habitatCityMesh,spinning,[.96,.99,1],1,.97);
+   this.drawStationGreenery(spinning,true,interior&&(!person||(ringId(person)===0&&inOriginalDistrict(0,person.z))),person);
   }
   renderLargeShip(asp,ship,s){
    const gl=this.gl,spec=shipRatings(ship),l=largeLayout(spec),p=s.person,xr=this.xrView;
@@ -4904,6 +4928,8 @@ export class ExplorerRenderer{
   return "ground";
  }
  destroy(){
+   for(const cache of [this.stationGreenery,this.habitatGreenery])if(cache)for(const meshes of cache.values())for(const m of meshes)m.destroy();
+   for(const ring of this.habitatRingMeshes)for(const sec of ring.greenery||[])for(const m of [...sec.far,...(sec.near||[])])m.destroy();
    for(const m of [this.personalCabinMesh,this.interiorRamp?.mesh,this.exteriorRamp?.mesh,this.shipNearTerrainPatch,this.globe,this.globeIslands,this.cloud,this.orbitDetail,this.patch,this.ownerRoadMesh,this.distantLandscape,this.lakeWater,this.riverWater,this.oceanWave,this.groundClouds,...this.trees,...this.meadow,...this.settlement,...this.settlementDecor,...this.residentMeshes,...this.townRoomMeshes.values(),...this.trainRoomMeshes.values(),this.townIndoorAvatarMesh,this.railwayStationMesh,this.railwayConcourseMesh,this.railwayJailMesh,this.custodyFacilityMesh,this.custodyRailMesh,this.custodyDoorMesh,this.harborMesh,this.passengerSteamerMesh,this.ferryCabinMesh,this.railGuardMesh,...Object.values(this.lawPostMeshes),...Object.values(this.lawGuardMeshes).flatMap(x=>[...x.calm,...x.fighting]),this.railwayTrainMesh,this.railWheelSpokes,this.railConnectingRod,this.railSmokePuff,this.stationTrackMesh,this.stationFenceMesh,this.railJourneyPatch,this.railJourneyHorizon,this.railJourneyTrack,this.trainWindowPatch,this.trainWindowHorizon,this.trainPersonMesh,...this.railJourneyTrees,...this.railJourneyGrass,this.selectionRing,this.vrBodySegment,this.vrTabletMesh,this.custodyStarMesh,this.practiceTargetMesh,...this.rigParts.map(x=>x.mesh),...Object.values(this.tools),this.typedArrows.iron,this.typedArrows.fire,...this.bowStrings,...Object.values(this.enemyMeshes),...Object.values(this.animatedEnemies).flatMap(parts=>Object.values(parts)),this.enemyHealthTrack,this.enemyHealthFill,...Object.values(this.buildingMeshes),...Object.values(this.ownerPrimitiveMeshes),...Object.values(this.buggyFastenerMeshes??{}),...Object.values(this.placedMeshes),...Object.values(this.roomMeshes),...Object.values(this.lifeMeshes),...Object.values(this.campMeshes),...Object.values(this.dishMeshes),...Object.values(this.fwResourceMeshes),...Object.values(this.animalMeshes),...Object.values(this.boatMeshes),...this.sailingShipMeshes,this.fishMesh,this.shipCabinShell,this.shipDoorMesh,...this.surfaceShipMeshes,this.carrierMesh,...this.stationMeshes.values(),...this.stationExteriorMeshes.values(),this.stationCityMesh,this.habitatCityMesh,...this.habitatTerraceMeshes,...this.habitatRingMeshes.flatMap(r=>[r.shell,...r.streets,...r.blocks]),...this.habitatPolarMeshes,this.habitatTramMesh,this.habitatEVMesh,this.habitatBridgeMesh,this.habitatShaftMesh,this.habitatLandscapeMesh,this.habitatTransferMesh,this.yardMesh,this.yardCraneMesh,this.yardShipMesh,...this.largeInteriorMeshes,this.carrierOfficerMesh,this.carrierGateMesh,this.carrierReadout?.mesh,this.shipGearUpMesh,this.shipRadarGrid,this.shipRadarReadout,...this.shipUnifiedMeshes,this.shipPlanetSphere,...Object.values(this.shipTurretMeshes).flatMap(parts=>Object.values(parts)),this.shipStars,...Object.values(this.shipExhaustMeshes),this.shipTerrainPatch,this.fishingRod,this.fishingFloat,this.seabedMesh,this.deepFishMesh,...Object.values(this.divingEquipmentModels),...Object.values(this.underseaModels),...this.horseTackMeshes.values(),...this.animalGrazeMeshes.values(),...this.farmMeshes.values(),...Object.values(this.glbMeshes).flat()])m?.destroy();
     for(const mesh of this.designGhostMeshes?.values()||[])mesh?.destroy();this.designGhostMeshes?.clear();
     for(const entry of this.ownerCadMeshes.values())entry.mesh?.destroy();this.ownerCadMeshes.clear();
