@@ -178,7 +178,7 @@ export class SurfaceEncounter{
     const n=Math.max(0,Math.min(d-12,step*3.6)),x=u.x+dx/Math.max(.001,d)*n,z=u.z+dz/Math.max(.001,d)*n;
     let moving=false;if(n&&passable(x,z,u)){u.x=x;u.z=z;moving=true;u.gaitPhase=((u.gaitPhase??0)+n/2.1*Math.PI*2)%(Math.PI*2);}
     u.gaitBlend=Math.max(0,Math.min(1,(u.gaitBlend??0)+(moving?1:-1)*step*5));u.gaitForward=1;
-    if(mechTarget?.hp>0&&Math.hypot(d,mechTarget.lift??0)<30&&u.cooldown===0){u.cooldown=1.6;u.actionTime=.24;onMechAttack(u,mechTarget);}
+    if(mechTarget?.hp>0&&Math.hypot(d,mechTarget.lift??0)<30&&u.cooldown===0){u.cooldown=2.4;u.actionTime=.24;onMechAttack(u,mechTarget);}
     continue;
    }
    const d=Math.hypot(u.x,u.z);if(d<=72)u.faction='hostile';
