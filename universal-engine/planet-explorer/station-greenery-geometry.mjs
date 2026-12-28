@@ -2,7 +2,7 @@ import {appendPlant} from "./plant-geometry.mjs?v=20261228-flora";
 import {CITY_GREENERY} from "./station-city.mjs?v=20261228-station-greenery";
 import {cityElevation} from "./station-terraces.mjs?v=20261228-terraces";
 import {HABITAT_ENTRY,HABITAT_FLOOR,curveHabitatGeometry} from "./rotating-habitat.mjs?v=20261228-terraces";
-import {ringGreenery,ringElevation,ringDistance,RING_LENGTH,RING_STOPS,ringOffset} from "./station-rings.mjs?v=20261228-station-greenery";
+import {ringGreenery,ringElevation,ringDistance,RING_LENGTH,RING_STOPS,ringOffset} from "./station-rings.mjs?v=20261228-water-core";
 const mesh=()=>({positions:[],normals:[],colors:[],indices:[]});
 function tri(g,a,b,c,col){
  const u=b.map((v,i)=>v-a[i]),v=c.map((v,i)=>v-a[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n);

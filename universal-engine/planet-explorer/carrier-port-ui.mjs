@@ -1,5 +1,5 @@
-import {PortWalkControls,lookPort,portFloorPoint} from "./port-walk-controls.mjs?v=20261228-station-greenery";
-import {RING_NAMES,RING_LENGTH,ringId,ringOffset,ringSign,ringElevation,ringSurface,ringDistrict,ringDistance,ringDeltaZ,ringAction,transferPose,EV_SPEED,TRAM_SPEED} from "./station-rings.mjs?v=20261228-station-greenery";
+import {PortWalkControls,lookPort,portFloorPoint} from "./port-walk-controls.mjs?v=20261228-water-core";
+import {RING_NAMES,RING_LENGTH,TRANSFER_SECONDS,ringId,ringOffset,ringSign,ringElevation,ringSurface,ringDistrict,ringDistance,ringDeltaZ,ringAction,transferPose,EV_SPEED,TRAM_SPEED} from "./station-rings.mjs?v=20261228-water-core";
 import {rotatingHabitat,habitatGravity} from "./rotating-habitat.mjs?v=20261228-terraces";
 import {showCityPanel} from "./station-city-ui.mjs?v=20261228-station-greenery";
 import {isCity,cityDistrict,CITY_NPCS,endCityChat} from "./station-city.mjs?v=20261228-station-greenery";
@@ -7,7 +7,7 @@ import {installLargeShipUI} from "./large-ship-ui.mjs?v=20261227-sphere";
 import {renderShipyardPanel,yardJobText} from "./shipyard-ui.mjs?v=20261227-city-expansion";
 import {jobProgress} from "./shipyard.mjs?v=20261227-sphere";
 import {isStationPort,stationHasShipyard,dockPortId,dockPortName} from "./space-station.mjs?v=20261227-city-expansion";
-import {portNearby,issueVisitPass,leaveCarrierDeck,validPass,PORT_BERTHS,stationService,beginPortStaffChat,endPortStaffChat} from "./carrier-port.mjs?v=20261228-station-greenery";
+import {portNearby,issueVisitPass,leaveCarrierDeck,validPass,PORT_BERTHS,stationService,beginPortStaffChat,endPortStaffChat} from "./carrier-port.mjs?v=20261228-water-core";
 import {QUESTS,PORT_FACTIONS} from "./carrier-guild.mjs?v=20261219-conquest";
 import {marketPrice} from "./workshop-market.mjs?v=20261227-sphere";
 export function installCarrierPortUI({getRenderer,getVoyage,getCombat,getGuild,getLedger,getDay,getBody,getBodies,getDestinations,getName,deliveryContext,save,notify,rampEnd}){
@@ -148,7 +148,7 @@ export function installCarrierPortUI({getRenderer,getVoyage,getCombat,getGuild,g
   if(stamp!==last){last=stamp;
    top.textContent=city?dockPortName(dockPortId(d))+" ｜ "+(ring?RING_NAMES[id]+" ｜ "+ringDistrict(id,p):cityDistrict(p)+" ｜ "+CITY_NPCS.length+"人の住民"):(isStationPort(dockPortId(d))?dockPortName(dockPortId(d)):"空母艦内")+"｜"+d.berthId+"｜"+(d.occupied.length+1)+"/"+PORT_BERTHS.length+" 隻収容｜"+(validPass(p)?(isStationPort(dockPortId(d))?"入港証 ":"入艦証 ")+Math.ceil((p.pass.expires-p.elapsed)/60)+"分":isStationPort(dockPortId(d))?"入港証なし":"入艦証なし")+"｜"+getGuild().displayName(getName());
    line(top,(city?nearby.filter(n=>n.id==="city-exit").concat(nearby.filter(n=>n.id!=="city-exit").slice(0,3)):nearby.filter(n=>!n.id.startsWith("port-staff-")).concat(nearby.filter(n=>n.id.startsWith("port-staff-")).slice(0,2))).map(n=>{const a=Math.atan2(n.x-p.x,-(ring?ringDeltaZ(n.z,p.z):n.z-p.z))-p.yaw;const dirs=["↑","↗","→","↘","↓","↙","←","↖"];return dirs[((Math.round(a/(Math.PI/4))%8)+8)%8]+" "+n.name+" "+Math.ceil(n.distance)+"m";}).join("　"));
-   if(ring){const h=ringElevation(id,p.x,p.z),transfer=transferPose(p);line(top,(ringSign(id)>0?"正回転 ↻":"逆回転 ↺")+"｜"+habitatGravity(p.x+ringOffset(id),h).toFixed(2)+" G｜"+(ringDistance(p.z)/1000).toFixed(2)+"/"+(RING_LENGTH/1000).toFixed(2)+" km｜標高 +"+h.toFixed(1)+"m");line(top,transfer?"連絡床で同期中 "+Math.ceil((1-transfer.progress)*24)+"秒":p.ringRide?.kind==="tram"?"環状トラム乗車中（最高 "+Math.round(TRAM_SPEED*3.6)+" km/h）":p.ringRide?.kind==="ev"?"EV運転中（最高 "+Math.round(EV_SPEED*3.6)+" km/h）":ringSurface(id,p.x,p.z)+"｜隣のリングへは端の歩道から");}
+   if(ring){const h=ringElevation(id,p.x,p.z),transfer=transferPose(p);line(top,(ringSign(id)>0?"正回転 ↻":"逆回転 ↺")+"｜"+(transfer?habitatGravity(transfer.x,transfer.height):habitatGravity(p.x+ringOffset(id),h)).toFixed(2)+" G｜"+(ringDistance(p.z)/1000).toFixed(2)+"/"+(RING_LENGTH/1000).toFixed(2)+" km｜標高 +"+h.toFixed(1)+"m");line(top,transfer?transfer.stage+" "+Math.ceil((1-transfer.progress)*TRANSFER_SECONDS)+"秒":p.ringRide?.kind==="tram"?"環状トラム乗車中（最高 "+Math.round(TRAM_SPEED*3.6)+" km/h）":p.ringRide?.kind==="ev"?"EV運転中（最高 "+Math.round(EV_SPEED*3.6)+" km/h）":ringSurface(id,p.x,p.z)+"｜隣のリングへは端の歩道→内側連絡路");}
    if(walker.target)line(top,"指定地点へ移動中");
    if(p.z>=-132)line(top,isStationPort(dockPortId(d))?"入港証取得後、中央通路を艦首側へ":"取引区画への入口：中央通路・艦首側");
    else if(!city&&isStationPort(dockPortId(d)))line(top,rotatingHabitat(dockPortId(d))?"都市入口：固定軸→回転居住区の同期連絡口":"都市入口：艦首側の開口部");
