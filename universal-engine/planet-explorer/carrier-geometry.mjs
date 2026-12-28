@@ -1,5 +1,5 @@
-import {PORT_BERTHS,portServices,PORT_ACCESS_Z,officerFor} from "./carrier-port.mjs?v=20261227-city-expansion";
-import {CARRIER_DECK_Y,CARRIER_GATE} from "./carrier-docking.mjs?v=20261227-city-expansion";
+import {PORT_BERTHS,portServices,PORT_ACCESS_Z,officerFor} from "./carrier-port.mjs?v=20261228-station-greenery";
+import {CARRIER_DECK_Y,CARRIER_GATE} from "./carrier-docking.mjs?v=20261228-station-greenery";
 /** Dedicated 360 m carrier hull (local -Z bow). A clear central deck
  * is bounded by independent outboard propulsion and service structures. */
 const mesh=()=>({positions:[],normals:[],colors:[],indices:[]});

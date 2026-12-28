@@ -1,4 +1,4 @@
-import {CITY_NPCS,CITY_TOPICS,beginCityChat,isCity,cityNearby} from "./station-city.mjs?v=20261227-city-expansion";
+import {CITY_NPCS,CITY_TOPICS,beginCityChat,isCity,cityNearby} from "./station-city.mjs?v=20261228-station-greenery";
 import {CITY_GOODS} from "./station-city-market.mjs?v=20261227-city-expansion";
 import {marketPrice} from "./workshop-market.mjs?v=20261227-city-expansion";
 const fmt=n=>(n||0).toLocaleString("ja-JP");

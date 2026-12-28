@@ -1,3 +1,5 @@
+import {cityGreeneryLayout} from "./station-greenery-layout.mjs?v=20261228-station-greenery";
+import {TERRACE_BANDS} from "./station-terraces.mjs?v=20261228-terraces";
 // ASTRA-01 pressurised habitat. Coordinates share the dock's walk/world frame.
 export const CITY_ENTRY_Z=-173;
 export const CITY_MIN_Z=-647;
@@ -27,12 +29,13 @@ export const CITY_BUILDINGS=Object.freeze([
  building("cultural","文化・交流センター",-1,-625,"public",[.57,.47,.67]),
  building("housing-south","南住宅棟",1,-625,"home",[.53,.59,.72])
 ]);
+export const CITY_GREENERY=Object.freeze(cityGreeneryLayout(CITY_BUILDINGS,TERRACE_BANDS));
 export const CITY_SHOPS=Object.freeze(CITY_BUILDINGS.filter(b=>b.kind==="shop").map(b=>({id:"city-shop-"+b.id,shop:b.id,name:b.name,x:b.side*29,z:b.z})));
 export const CITY_PLAZA={x:0,z:-293};
 export const isCity=p=>!!p&&p.z<CITY_ENTRY_Z;
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const wall=(x0,x1,z0,z1)=>rect(x0,x1,z0,z1);
-export function cityWalls(){
+export function cityWalls({greenery=true}={}){
  const list=[wall(-64,-62,CITY_MIN_Z,CITY_ENTRY_Z),wall(62,64,CITY_MIN_Z,CITY_ENTRY_Z),wall(-64,64,CITY_MIN_Z-2,CITY_MIN_Z),
  wall(-64,-CITY_DOOR_HALF,CITY_ENTRY_Z-.8,CITY_ENTRY_Z+.8),wall(CITY_DOOR_HALF,64,CITY_ENTRY_Z-.8,CITY_ENTRY_Z+.8)];
  for(const b of CITY_BUILDINGS){
@@ -43,7 +46,7 @@ export function cityWalls(){
   list.push(wall(b.side>0?37:-47,b.side>0?47:-37,b.z-10,b.z+10));
  }
  // Planters in the plaza, leaving a clear central pedestrian boulevard.
- for(const side of [-1,1])list.push(wall(side*10-3,side*10+3,-302,-286));
+ if(greenery)for(const b of CITY_GREENERY)list.push(wall(b.x-b.rx,b.x+b.rx,b.z-b.rz,b.z+b.rz));
  return list;
 }
 const WALLS=cityWalls();

@@ -1,5 +1,5 @@
 import {mesh,box} from "./shipyard-geometry.mjs?v=20261225-large-ship";
-import {CITY_BUILDINGS,CITY_ENTRY_Z,CITY_MIN_Z,CITY_DOOR_HALF,CITY_PLAZA,cityWalls} from "./station-city.mjs?v=20261227-city-expansion";
+import {CITY_BUILDINGS,CITY_ENTRY_Z,CITY_MIN_Z,CITY_DOOR_HALF,CITY_PLAZA,cityWalls} from "./station-city.mjs?v=20261228-station-greenery";
 function roofTriangle(g,a,b,c,color){
  const u=b.map((v,i)=>v-a[i]),v=c.map((v,i)=>v-a[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n)||1,k=g.positions.length/3;
  g.positions.push(...a,...b,...c);g.normals.push(...n.map(v=>v/l),...n.map(v=>v/l),...n.map(v=>v/l));g.colors.push(...color,...color,...color);g.indices.push(k,k+1,k+2);
@@ -43,7 +43,7 @@ export function stationCityGeometry({openSky=false,terraced=false,loop=false}={}
  }
  if(!loop)box(g,0,floor,CITY_MIN_Z-1,64,openSky?1.2:27,1,edge);
  if(openSky){box(g,0,15.5,CITY_ENTRY_Z-.3,CITY_DOOR_HALF,.6,.7,roof);for(const s of [-1,1])box(g,s*4.8,floor,CITY_ENTRY_Z-.3,.2,3.6,.7,blue);}else{box(g,0,19,CITY_ENTRY_Z-.3,CITY_DOOR_HALF,20,.7,roof);box(g,0,18,CITY_ENTRY_Z-1,CITY_DOOR_HALF,.5,.25,blue);}
- const walls=cityWalls();
+ const walls=cityWalls({greenery:false});
  // Build each facade from the same wall/counter rectangles used by collision.
  for(const b of CITY_BUILDINGS){
   const oldH=b.kind==="home"?15:b.kind==="shop"?8:10;
@@ -77,12 +77,6 @@ export function stationCityGeometry({openSky=false,terraced=false,loop=false}={}
   if(b.kind==="shop")for(let z=b.z-8;z<=b.z+8;z+=4)box(g,b.side*43,floor+1.15,z,2,.42,.9,b.color);
  }
  for(const s of [-1,1]){
-  box(g,s*10,floor,-294,3,.85,8,[.43,.48,.44]);
-  box(g,s*10,floor+.85,-294,2.7,.15,7.6,green);
-  for(const z of [-300,-294,-288]){
-   box(g,s*10,floor+1,z,.22,3.6,.22,[.44,.31,.21]);
-   box(g,s*10,floor+3.1,z,1.6,2.3,1.6,green);
-  }
   for(let z=-184;z>=CITY_MIN_Z+7;z-=22){box(g,s*13,floor,z,.12,4,.12,edge);box(g,s*13,floor+4,z,.5,.25,.5,white);}
  }
  if(terraced){

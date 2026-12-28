@@ -1,7 +1,8 @@
 // Full independent rotating habitat rings. Coordinates are metres in their own charts.
 import {HABITAT_RADIUS as R,HABITAT_ENTRY as ENTRY,HABITAT_OMEGA,habitatSpin,habitatFrame,habitatFloorRay,spinHabitatMatrix} from "./rotating-habitat.mjs?v=20261228-terraces";
-import {CITY_MIN_Z,cityWalls,cityNearby,cityDistrict,endCityChat} from "./station-city.mjs?v=20261227-city-expansion";
+import {CITY_MIN_Z,cityWalls,cityNearby,cityDistrict,endCityChat} from "./station-city.mjs?v=20261228-station-greenery";
 import {cityElevation,terraceSurface} from "./station-terraces.mjs?v=20261228-terraces";
+import {ringGreeneryLayout} from "./station-greenery-layout.mjs?v=20261228-station-greenery";
 const mod=(n,m)=>((n%m)+m)%m,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const RING_LENGTH=2*Math.PI*R,RING_END=ENTRY-RING_LENGTH,RING_HALF=62,RING_SPACING=132,RING_IDS=Object.freeze([-1,0,1]),TRANSFER_SECONDS=24;
 export const RING_NAMES=Object.freeze({"-1":"A・西リング","0":"B・中央リング","1":"C・東リング"});
@@ -25,11 +26,13 @@ export function ringBuildings(id){
  }return out;
 }
 const buildings=new Map(RING_IDS.map(id=>[id,ringBuildings(id)]));
+const greenery=new Map(RING_IDS.map(id=>[id,Object.freeze(ringGreeneryLayout(id,buildings.get(id),{entry:ENTRY,length:RING_LENGTH,stopDistance:STOP_DISTANCE}))]));
+export const ringGreenery=id=>greenery.get(id)||[];
 export function ringCanWalk(id,x,z,r=.36){
  if(!RING_IDS.includes(id)||![x,z].every(Number.isFinite)||Math.abs(x)>RING_HALF-r)return false;
  z=ringZ(z);
  if(inOriginalDistrict(id,z))return !walls.some(w=>x>w.x0-r&&x<w.x1+r&&z>w.z0-r&&z<w.z1+r);
- return !buildings.get(id).some(b=>Math.abs(x-b.x)<b.rx+r&&Math.abs(ringDeltaZ(z,b.z))<b.rz+r);
+ return !buildings.get(id).some(b=>Math.abs(x-b.x)<b.rx+r&&Math.abs(ringDeltaZ(z,b.z))<b.rz+r)&&!ringGreenery(id).some(b=>Math.abs(x-b.x)<b.rx+r&&Math.abs(ringDeltaZ(z,b.z))<b.rz+r);
 }
 export function ringFrame(id,x,z){const m=habitatFrame(x+ringOffset(id),z);for(let i=0;i<3;i++)m[12+i]+=m[i]*ringOffset(id);return m;}
 export const ringSpinMatrix=(id,seconds)=>spinHabitatMatrix(seconds*ringSign(id));

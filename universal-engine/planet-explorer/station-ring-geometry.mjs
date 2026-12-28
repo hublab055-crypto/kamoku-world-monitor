@@ -1,7 +1,7 @@
 import {mesh,box} from "./shipyard-geometry.mjs?v=20261225-large-ship";
 import {HABITAT_RADIUS as R,HABITAT_CENTER as C,HABITAT_ENTRY as ENTRY,HABITAT_FLOOR as F,curveHabitatGeometry} from "./rotating-habitat.mjs?v=20261228-terraces";
-import {CITY_MIN_Z} from "./station-city.mjs?v=20261227-city-expansion";
-import {RING_END,RING_HALF,RING_STOPS,ringOffset,ringElevation,ringBuildings,ringStop} from "./station-rings.mjs?v=20261228-rings";
+import {CITY_MIN_Z} from "./station-city.mjs?v=20261228-station-greenery";
+import {RING_END,RING_HALF,RING_STOPS,ringOffset,ringElevation,ringBuildings,ringStop} from "./station-rings.mjs?v=20261228-station-greenery";
 const TAU=2*Math.PI;
 function tri(g,a,b,c,col){const u=b.map((v,i)=>v-a[i]),v=c.map((v,i)=>v-a[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n);if(l<1e-8)return;const k=g.positions.length/3;g.positions.push(...a,...b,...c);g.colors.push(...col,...col,...col);g.normals.push(...n.map(v=>v/l),...n.map(v=>v/l),...n.map(v=>v/l));g.indices.push(k,k+1,k+2);}
 const quad=(g,a,b,c,d,col)=>{tri(g,a,b,c,col);tri(g,a,c,d,col);};
