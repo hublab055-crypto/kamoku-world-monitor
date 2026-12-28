@@ -1,5 +1,5 @@
 import {CITY_MIN_Z,CITY_ENTRY_Z,CITY_DOOR_HALF,cityCanWalk,isCity,cityNearby,restoreCityPauses} from "./station-city.mjs?v=20261228-station-greenery";
-import {RING_END,ringId,ringCanWalk,walkRing,ringNearby} from "./station-rings.mjs?v=20261228-station-greenery";
+import {RING_END,RING_HALF,ringId,ringCanWalk,walkRing,ringNearby} from "./station-rings.mjs?v=20261228-water-core";
 import {isStationPort,stationHasShipyard,dockPortId,dockPortName} from "./space-station.mjs?v=20261227-city-expansion";
 // Hangar coordinates use the carrier mesh frame (+Z aft).
 export const PORT_BERTHS=Object.freeze([-90,0,90].flatMap((z,row)=>[-1,1].map((side,col)=>Object.freeze({id:"D-"+String(row*2+col+1).padStart(2,"0"),x:side*40,z}))));
@@ -14,7 +14,7 @@ export const rampFor=(d,rampEnd)=>{const b=berthById(d.berthId);return {x:b.x,z:
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function validPass(v){return !!v?.pass&&v.pass.expires>v.elapsed;}
 export function restoreVisitor(v,portId){
- if(!v||![v.x,v.z,v.yaw,v.pitch].every(Number.isFinite)||Math.abs(v.x)>64||v.z<(portId==="orbital-station"?RING_END:isStationPort(portId)?CITY_MIN_Z:-166)||v.z>170)return null;
+ if(!v||![v.x,v.z,v.yaw,v.pitch].every(Number.isFinite)||Math.abs(v.x)>(portId==="orbital-station"&&isCity(v)?RING_HALF:64)||v.z<(portId==="orbital-station"?RING_END:isStationPort(portId)?CITY_MIN_Z:-166)||v.z>170)return null;
  if(isStationPort(portId)&&isCity(v)&&!(portId==="orbital-station"?ringCanWalk(ringId(v),v.x,v.z):cityCanWalk(v.x,v.z)))return {x:0,z:CITY_ENTRY_Z-3,yaw:0,pitch:0,elapsed:Math.max(0,Number(v.elapsed)||0),pass:Number.isFinite(v.pass?.expires)?{expires:v.pass.expires}:null};
  return {...(portId==="orbital-station"&&isCity(v)?{habitatRing:ringId(v)}:{}),x:v.x,z:v.z,yaw:v.yaw,pitch:Math.max(-1.4,Math.min(1.4,v.pitch)),elapsed:Math.max(0,Number(v.elapsed)||0),cityPauses:restoreCityPauses(v.cityPauses,v.elapsed),largeShipBoarded:!!v.largeShipBoarded&&(portId==null||stationHasShipyard(portId))&&!isCity(v),pass:Number.isFinite(v.pass?.expires)?{expires:v.pass.expires}:null};
 }
