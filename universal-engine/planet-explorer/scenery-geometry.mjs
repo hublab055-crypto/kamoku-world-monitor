@@ -2,6 +2,8 @@
  * Terrain-following low-poly scenery geometry, split below the uint16 mesh limit.
  * Vertices are batched by scene type; no individual WebGL draw per grass blade.
  */
+import {plantSpec,plantLod} from "./plant-catalog.mjs?v=20261228-flora";
+import {appendPlant} from "./plant-geometry.mjs?v=20261228-flora";
 const fresh=()=>({positions:[],normals:[],colors:[],indices:[]});
 function tri(b,a,c,d,color){
   const u=c.map((n,i)=>n-a[i]),v=d.map((n,i)=>n-a[i]);
@@ -46,6 +48,7 @@ function tree(b,t){
     for(const zz of [-2.1,1.8])box(b,x,y+.16*k,z+zz*k,.55*k,.18*k,.16*k,[.60,.40,.23]);
     return;
   }
+  if(appendPlant(tri,b,t.type,{lod:t.lod||"near",stage:t.fruitStage||"ripe",x,y,z,scale:k*(t.growth||1),rotation:t.rotation||0}))return;
   if(t.type==="shrub"){
     cone(b,x,y+.04*k,z,1.18*k,.88*k,[.20,.42,.18],7);
     cone(b,x+.31*k,y+.15*k,z+.14*k,.85*k,.65*k,[.37,.60,.25],7);
@@ -165,6 +168,8 @@ export function buildSceneryMeshes(plan){
  */
 export function sceneryPrototype(kind){
   const b=fresh();
+  const [type,lod="near",stage="ripe"]=kind.split("|");
+  if(plantSpec(type)){appendPlant(tri,b,type,{lod,stage,y:-.35});return b;}
   if(kind.startsWith("grass-")){
     const tint=kind==="grass-gold"?.9:kind==="grass-deep"?.1:.5;
     meadow(b,{x:0,z:0,y:0,scale:1,rotation:0,tint});
@@ -175,15 +180,20 @@ export function sceneryPrototype(kind){
   }
   return b;
 }
-export function buildSceneryInstances(plan){
+export function buildSceneryInstances(plan,{quality=0}={}){
   const woods=new Map(),meadow=new Map();
   const add=(map,kind,item)=>{
     if(!map.has(kind))map.set(kind,[]);
     const bucket=map.get(kind),rotation=item.rotation||0;
     bucket.push(item.localX??item.x,item.elevationM??item.y,item.localZ??item.z,
-      item.scale,Math.cos(rotation),Math.sin(rotation));
+      item.scale*(item.growth||1),Math.cos(rotation),Math.sin(rotation));
   };
-  for(const item of plan.trees)add(woods,item.type,item);
+  for(const item of plan.trees){
+    const species=plantSpec(item.type);
+    const lod=plantLod(Math.hypot(item.localX??item.x,item.localZ??item.z),quality);
+    const kind=species?item.type+"|"+lod+"|"+(species.fruit&&lod!=="far"?(item.fruitStage||"ripe"):"rest"):item.type;
+    add(woods,kind,item);
+  }
   for(const item of plan.grass){
     const kind=item.tint>.77?"grass-gold":item.tint<.16?"grass-deep":"grass-green";
     add(meadow,kind,item);

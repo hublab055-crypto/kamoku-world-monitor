@@ -92,8 +92,9 @@ import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20261227-a
 import {CATALOG} from "./lifestyle.mjs";
 import {enemyMotion,HUMANOID_MONSTERS} from "./enemy-motion.mjs";
 import {furnitureGeometry,campGeometry,flameGeometry,dishGeometry} from "./lifestyle-geometry.mjs";
-import {planWorldScenery,patchSceneryHeight} from "./world-scenery.mjs?v=0.8x-rail-safety";
-import {buildSceneryMeshes,buildSceneryInstances,sceneryPrototype} from "./scenery-geometry.mjs?v=0.8e-sized-models";
+import {plantSpec,planetHasFlora} from "./plant-catalog.mjs?v=20261228-flora";
+import {planWorldScenery,patchSceneryHeight} from "./world-scenery.mjs?v=20261228-flora";
+import {buildSceneryMeshes,buildSceneryInstances,sceneryPrototype} from "./scenery-geometry.mjs?v=20261228-flora";
 import {observationTowerGeometry,settlementResidentsGeometry,townInteriorGeometry} from "./settlement-geometry.mjs?v=0.8s-rooms";
 import {serenoteHarborGeometry,passengerSteamerGeometry,passengerSteamerInteriorGeometry} from "./harbor-geometry.mjs?v=0.8y-harbor";
 import {ferryLocation} from "./passenger-ferry.mjs?v=0.8y-ferry";
@@ -144,7 +145,7 @@ export function multiply4(a,b){
  for(let c=0;c<4;c++)for(let r=0;r<4;r++)for(let k=0;k<4;k++)out[c*4+r]+=a[k*4+r]*b[c*4+k];
  return out;
 }
-const VERT=["#version 300 es","precision highp float;","layout(location=0) in vec3 aPos;","layout(location=1) in vec3 aNorm;","layout(location=2) in vec3 aColor;","layout(location=3) in vec4 aInstance;","layout(location=4) in vec2 aFacing;","uniform mat4 uMvp;uniform float uInstanced;","out vec3 vN;out vec3 vC;out float vDepth;","void main(){"," vec3 p=aPos,n=aNorm;"," if(uInstanced>0.5){","  float c=aFacing.x,s=aFacing.y;","  p=vec3((aPos.x*c+aPos.z*s)*aInstance.w,aPos.y*aInstance.w,(-aPos.x*s+aPos.z*c)*aInstance.w)+aInstance.xyz;","  n=vec3(aNorm.x*c+aNorm.z*s,aNorm.y,-aNorm.x*s+aNorm.z*c);"," }"," vN=n;vC=aColor;gl_Position=uMvp*vec4(p,1.0);vDepth=gl_Position.w;","}"].join("\n");
+const VERT=["#version 300 es","precision highp float;","layout(location=0) in vec3 aPos;","layout(location=1) in vec3 aNorm;","layout(location=2) in vec3 aColor;","layout(location=3) in vec4 aInstance;","layout(location=4) in vec2 aFacing;","uniform mat4 uMvp;uniform float uInstanced;uniform float uPlantWind;uniform float uPlantClock;","out vec3 vN;out vec3 vC;out float vDepth;","void main(){"," vec3 p=aPos,n=aNorm;"," if(uInstanced>0.5){","  float c=aFacing.x,s=aFacing.y;","  p=vec3((aPos.x*c+aPos.z*s)*aInstance.w,aPos.y*aInstance.w,(-aPos.x*s+aPos.z*c)*aInstance.w)+aInstance.xyz;","  n=vec3(aNorm.x*c+aNorm.z*s,aNorm.y,-aNorm.x*s+aNorm.z*c);","  float sway=min(2.0,max(0.0,aPos.y)*0.22);","  float phase=uPlantClock*1.65+aInstance.x*0.13+aInstance.z*0.09;","  p.x+=sin(phase)*uPlantWind*sway; p.z+=cos(phase*0.78)*uPlantWind*sway;"," }"," vN=n;vC=aColor;gl_Position=uMvp*vec4(p,1.0);vDepth=gl_Position.w;","}"].join("\n");
 const FRAG=["#version 300 es","precision highp float;",
 "in vec3 vN;in vec3 vC;in float vDepth;",
 "uniform vec3 uLight;uniform float uAlpha;uniform vec3 uTint;",
@@ -869,7 +870,7 @@ export class ExplorerRenderer{
   gl.attachShader(pg,shader(gl,gl.FRAGMENT_SHADER,FRAG));gl.linkProgram(pg);
   if(!gl.getProgramParameter(pg,gl.LINK_STATUS))throw Error("Shader link: "+gl.getProgramInfoLog(pg));
   this.program=pg;this.uMvp=gl.getUniformLocation(pg,"uMvp");this.uLight=gl.getUniformLocation(pg,"uLight");
-  this.uAlpha=gl.getUniformLocation(pg,"uAlpha");this.uAmbient=gl.getUniformLocation(pg,"uAmbient");this.uTint=gl.getUniformLocation(pg,"uTint");this.uInstanced=gl.getUniformLocation(pg,"uInstanced");
+  this.uAlpha=gl.getUniformLocation(pg,"uAlpha");this.uAmbient=gl.getUniformLocation(pg,"uAmbient");this.uTint=gl.getUniformLocation(pg,"uTint");this.uInstanced=gl.getUniformLocation(pg,"uInstanced");this.uPlantWind=gl.getUniformLocation(pg,"uPlantWind");this.uPlantClock=gl.getUniformLocation(pg,"uPlantClock");
   this.uFogParams=gl.getUniformLocation(pg,"uFogParams");this.uFogColor=gl.getUniformLocation(pg,"uFogColor");
   this.uXROcclusionEnabled=gl.getUniformLocation(pg,"uXROcclusionEnabled");
   this.uXROcclusionViewport=gl.getUniformLocation(pg,"uXROcclusionViewport");
@@ -2510,7 +2511,7 @@ export class ExplorerRenderer{
     const node=fall.node;
     const model=multiply4(translate(node.x-this.cx,node.elevationM,node.z-this.cz),
       multiply4(rotateY(fall.yaw),
-       multiply4(rotZ(-fallingTreeAngle(fall.age)),scaledMatrix(node.scale||1))));
+       multiply4(rotZ(-fallingTreeAngle(fall.age)),scaledMatrix((node.scale||1)*(node.growth||1)))));
     this.drawMesh(fall.mesh,multiply4(vp,model),light,1,.62);
    }
    if(rebuild)this.patchKey=null;
@@ -2522,7 +2523,8 @@ export class ExplorerRenderer{
    const wind=cloudWind(climate,s.lat,this.planet.timeDays);
    const ds=Math.max(0,Math.min(dt,.1));
    this.cloudEast+=wind.eastMps*ds;this.cloudNorth+=wind.northMps*ds;
-   const band=Math.floor(wind.coverage*6);
+   this.plantWindStrength=Math.min(.28,.07+Math.hypot(wind.eastMps||0,wind.northMps||0)*.013);
+  const band=Math.floor(wind.coverage*6);
    const moved=Math.hypot(this.cloudEast-this.cloudOriginEast,
      this.cloudNorth-this.cloudOriginNorth)>185;
    if((!this.groundClouds||band!==this.cloudCoverBand||moved)&&radius<=9000){
@@ -2548,6 +2550,7 @@ export class ExplorerRenderer{
    gl.uniform3fv(this.uLight,new Float32Array(light));
    gl.uniform3fv(this.uTint,new Float32Array([1,1,1]));
    gl.uniform1f(this.uAlpha,alpha);gl.uniform1f(this.uAmbient,ambient);
+   gl.uniform1f(this.uPlantWind,mesh.plantWind?(this.plantWindStrength??.10):0);gl.uniform1f(this.uPlantClock,(globalThis.performance?.now?.()||0)/1000%10000);
    gl.uniform1f(this.uInstanced,1);mesh.draw();
  }
  beginCapture(kind="law"){
@@ -3335,7 +3338,7 @@ export class ExplorerRenderer{
    this.railJourneyTrack=geom.indices.length?new Mesh(gl,geom):null;
    // LOD: native grass/trees from the same planetary seed as free exploration.
    const groundAt=(x,z)=>patchSceneryHeight(this.railJourneyData,x,z);
-   const plan=planWorldScenery({seed:this.planet.seed,cx:0,cz:0,radius:880,barren:this.planet.id!=="terra",
+   const plan=planWorldScenery({seed:this.planet.seed,cx:0,cz:0,radius:880,barren:!planetHasFlora(this.planet.id),planetId:this.planet.id,day:Math.floor(this.planet.timeDays),
     groundAt,settlementId:"wilderness",
     biomeAt:(x,z)=>{
      const p=geoOffset(anchor.lat,anchor.lon,x,z,R);
@@ -3343,8 +3346,8 @@ export class ExplorerRenderer{
     }});
    const scenery=buildSceneryInstances({...plan,trees:plan.trees.slice(0,850),
     grass:plan.grass.slice(0,2000)});
-   this.railJourneyTrees=scenery.woods.map(g=>new InstancedMesh(gl,sceneryPrototype(g.kind),g.transforms));
-   this.railJourneyGrass=scenery.meadow.map(g=>new InstancedMesh(gl,sceneryPrototype(g.kind),g.transforms));
+   this.railJourneyTrees=scenery.woods.map(g=>Object.assign(new InstancedMesh(gl,sceneryPrototype(g.kind),g.transforms),{plantWind:Boolean(plantSpec(g.kind.split("|")[0]))||g.kind.startsWith("grass-")}));
+   this.railJourneyGrass=scenery.meadow.map(g=>Object.assign(new InstancedMesh(gl,sceneryPrototype(g.kind),g.transforms),{plantWind:Boolean(plantSpec(g.kind.split("|")[0]))||g.kind.startsWith("grass-")}));
   }
   const pos=geoLocal(this.railJourneyOrigin.lat,this.railJourneyOrigin.lon,pose.lat,pose.lon,R);
   const tx=pos.eastM,tz=pos.northM,ty=pose.elevationM,heading=pose.yaw;
@@ -4382,7 +4385,7 @@ export class ExplorerRenderer{
   const baseResolution=radius<=500?112:radius<=1000?96:radius<=2100?72:radius>8000?64:56;
   const detail=this.adaptiveTerrainLOD.level;
   const resolution=Math.max(28,Math.round(baseResolution*(detail===2?.6:detail===1?.8:1)));
-  const key=[cx,cz,Math.round(radius/90),resolution,detail,this.settlementId].join("/");
+  const key=[cx,cz,Math.round(radius/90),resolution,detail,this.settlementId,planetHasFlora(this.planet.id)&&radius<=1800?Math.floor(this.planet.timeDays):0].join("/");
   if(key!==this.patchKey){
    const geo=geoOffset(s.origin.lat,s.origin.lon,cx,cz,this.planet.radiusM);
    this.patch?.destroy();this.riverWater?.destroy();this.lakeWater?.destroy();this.oceanWave?.destroy();this.oceanWave=null;this.lastWaveAt=-1;this.groundClouds?.destroy();for(const mesh of [...this.trees,...this.meadow,...this.settlement,...this.settlementDecor,...this.residentMeshes])mesh.destroy();
@@ -4405,7 +4408,7 @@ export class ExplorerRenderer{
     this.groundClouds=clouds.indices.length?new Mesh(gl,clouds):null;
    const heightAt=(x,z)=>patchSceneryHeight(this.groundPatchData,x,z);
    const plan=planWorldScenery({
-    seed:this.planet.seed,cx,cz,radius:sceneryRadiusForQuality(radius,detail),groundAt:heightAt,settlementId:this.settlementId,barren:this.planet.id!=="terra",
+    seed:this.planet.seed,cx,cz,radius:sceneryRadiusForQuality(radius,detail),groundAt:heightAt,settlementId:this.settlementId,barren:!planetHasFlora(this.planet.id),planetId:this.planet.id,day:Math.floor(this.planet.timeDays),
     biomeAt:(wx,wz)=>{
      const pos=geoOffset(s.origin.lat,s.origin.lon,wx,wz,this.planet.radiusM);
      return terrainSurface(this.terrain,pos.lat,pos.lon);
@@ -4432,11 +4435,11 @@ export class ExplorerRenderer{
     }
     return false;
    };
-   const visible=(this.resourceHarvest?this.resourceHarvest.visible(plan.trees):plan.trees)
+   const visible=(this.resourceHarvest?this.resourceHarvest.visible(plan.trees,Math.floor(this.planet.timeDays)):plan.trees)
     .filter(n=>!this.fallingTrees.has(n.id)&&!blockedByOwner(n.x,n.z));
    const ownerGrass=ownerPlots.length||ownerLanes.length?
     plan.grass.filter(g=>!blockedByOwner(g.x+cx,g.z+cz)):plan.grass;
-   const instanced=buildSceneryInstances({...plan,grass:ownerGrass,trees:visible});
+   const instanced=buildSceneryInstances({...plan,grass:ownerGrass,trees:visible},{quality:detail});
    // Vegetation repeats tiny GPU prototypes; background settlement remains baked.
    const scenery=buildSceneryMeshes({trees:[],grass:[],buildings:plan.buildings});
    this.resourceNodes=visible;
@@ -4444,8 +4447,8 @@ export class ExplorerRenderer{
    this.sceneryStats={trees:visible.filter(n=>n.kind==="wood").length,
     rocks:visible.filter(n=>n.kind==="stone").length,
     grass:plan.grass.length,buildings:plan.buildings.length};
-   this.trees=instanced.woods.map(g=>new InstancedMesh(gl,sceneryPrototype(g.kind),g.transforms));
-   this.meadow=instanced.meadow.map(g=>new InstancedMesh(gl,sceneryPrototype(g.kind),g.transforms));
+   this.trees=instanced.woods.map(g=>Object.assign(new InstancedMesh(gl,sceneryPrototype(g.kind),g.transforms),{plantWind:Boolean(plantSpec(g.kind.split("|")[0]))||g.kind.startsWith("grass-")}));
+   this.meadow=instanced.meadow.map(g=>Object.assign(new InstancedMesh(gl,sceneryPrototype(g.kind),g.transforms),{plantWind:Boolean(plantSpec(g.kind.split("|")[0]))||g.kind.startsWith("grass-")}));
    this.settlement=scenery.settlement.map(g=>new Mesh(gl,g));
    this.settlementDecor=[];
    this.residentMeshes=[];
@@ -4715,7 +4718,7 @@ export class ExplorerRenderer{
    if(i%thinning!==0)continue;
    const node=this.resourceNodes[i],dx=node.x-s.x,dz=node.z-s.z;
    if(dx*dx+dz*dz>pickRadius*pickRadius)continue;
-   const screen=projectScreen(vp,[node.x-this.cx,node.elevationM+(node.kind==="wood"?2.0:.85),node.z-this.cz]);
+   const screen=projectScreen(vp,[node.x-this.cx,node.elevationM+(plantSpec(node.type)?Math.max(.3,Math.min(2.6,plantSpec(node.type).height*node.scale*(node.growth||1)*.43)):node.kind==="wood"?2.0:.85),node.z-this.cz]);
    if(screen?.onScreen)this.screenResources.push({...node,...screen});
    if(this.screenResources.length>=1800)break;
   }
