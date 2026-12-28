@@ -1,4 +1,4 @@
-import {mechVisual} from "./crew-mech.mjs?v=20261228-mech-combat-fix";
+import {mechVisual} from "./crew-mech.mjs?v=20261228-mech-arsenal";
 import {cityGreeneryGeometry,ringGreenerySector,greenerySectorCenter,GREENERY_SECTOR_LENGTH} from "./station-greenery-geometry.mjs?v=20261228-water-core";
 import {CREW_CABINS} from "./ship-cabin-life.mjs?v=20261228-life";
 import {personalCabinGeometry} from "./ship-personal-cabin-geometry.mjs?v=20261228-life";
@@ -29,7 +29,7 @@ import {deckFlightVisuals,turretMuzzle} from "./turret-flight.mjs?v=20261224-dec
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 import {radarGridGeometry,RADAR_RADIUS,normalizeRadarRange,SENSOR_COLORS} from "./ship-radar.mjs?v=20261223-defense-watch";
 import {RADAR_MOUNT,OPTICAL_MOUNT,ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,BARRIER_MOUNT,INNER_HATCH_Z,turretShotVisual,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261224-access";
-import {buggyChaseCamera,cameraInRenderPatch} from "./buggy-camera.mjs?v=20261227-mech";
+import {buggyChaseCamera,cameraInRenderPatch} from "./buggy-camera.mjs?v=20261228-mech-arsenal";
 import {PORT_BERTHS,PORT_OCCUPIED,PORT_FLOOR,officerFor,portStaff} from "./carrier-port.mjs?v=20261228-water-core";
 import {CAROUSEL,CAROUSEL_SLOTS} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
 import {fastenerGeometry,FASTENER_SHAPES} from "./buggy-fastener-geometry.mjs";

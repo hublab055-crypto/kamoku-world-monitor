@@ -19,7 +19,7 @@ export function mechGaitLegs(p){
   const foldedK=[k*.61,k<0?.28:.67,k<0?-.28:-.78],foldedF=[k*.61,k<0?.16:.18,k<0?.75:-.80];
   const hip=[k*.61,hipY,0];
   const foot=[k*.61+dx,.26+lift,dz];
-  if(air){foot[0]=k*.61;foot[1]=p.thrust?1.06:.58;foot[2]=p.thrust?.70:.42;}
+  if(air){const stream=clamp((p.flightLean??0)/1.45,0,1);foot[0]=mix(k*.61,k*.43,stream);foot[1]=mix(p.thrust?1.06:.58,.28,stream);foot[2]=mix(p.thrust?.70:.42,.06,stream);}
   const v=foot.map((x,i)=>x-hip[i]),d=Math.hypot(...v)||.001,len=1.40,mid=hip.map((x,i)=>x+v[i]/2);
   const l=Math.sqrt(Math.max(.025,len*len-d*d/4)),angleNorm=Math.hypot(v[1],v[2])||1;
   // Bend forward; solve toward the swing foot rather than moving the lower leg independently.
@@ -27,4 +27,15 @@ export function mechGaitLegs(p){
   legs.push({k,hip,knee:knee.map((x,i)=>mix(foldedK[i],x,s)),foot:foot.map((x,i)=>mix(foldedF[i],x,s)),armSwing:air?0:-stride,plant:!swing});
  }
  return {hipY,legs};
+}
+// Original streamlined flight pose. Rotate the rigid assembly about the hip,
+// independently of the flight physics/camera; all attachments stay connected.
+export function mechFlightRoot(p){
+ const lean=clamp(p.flightLean??0,0,1.48),pitch=-lean,yaw=p.flightVisualYaw??p.yaw??0,pivot=2.71;
+ const localZ=-Math.sin(pitch)*pivot;
+ return {x:(p.x??0)-Math.sin(yaw)*localZ,y:(p.y??0)+pivot*(1-Math.cos(pitch)),z:(p.z??0)+Math.cos(yaw)*localZ,yaw:-yaw,pitch};
+}
+export function mechFlightPoint(p,[x,y,z]){
+ const root=mechFlightRoot(p),c=Math.cos(root.pitch),s=Math.sin(root.pitch),yy=y*c-z*s,zz=y*s+z*c;
+ return [root.x+x*Math.cos(root.yaw)+zz*Math.sin(root.yaw),root.y+yy,root.z-x*Math.sin(root.yaw)+zz*Math.cos(root.yaw)];
 }

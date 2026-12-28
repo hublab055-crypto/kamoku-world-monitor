@@ -1,6 +1,6 @@
 import {flightVelocity,landingEffect,sonicState} from "./mech-aerospace.mjs?v=20261228-mech-combat-fix";
-import {advanceMechGait,mechGaitLegs} from "./mech-motion.mjs?v=20261228-mech-combat-fix";
-import {advanceMechBoot,mechReady,mechAimTarget,stepMechEVA,MECH_FUEL_MAX} from "./mech-mission.mjs?v=20261228-mech-combat-fix";
+import {advanceMechGait,mechGaitLegs,mechFlightRoot} from "./mech-motion.mjs?v=20261228-mech-arsenal";
+import {advanceMechBoot,mechReady,mechAimTarget,stepMechEVA,MECH_FUEL_MAX} from "./mech-mission.mjs?v=20261228-mech-arsenal";
 // UE original M-01 walker, all dimensions in game metres. This is a game
 // movement and equipment model, not a real machine or weapon specification.
 export const MECH_SPEC=Object.freeze({name:"M-01 大型搭乗ロボ",mech:true,displacement:0,ratio:1,mass:8000,wheelRadius:.45,wheelbase:1.5,halfWidth:1.43,halfLength:1.6,maxSpeed:29.1,idleRPM:0,maxRPM:100,maxSteer:1.6,suspensionTravel:.35,eyeHeight:2.18});
@@ -54,8 +54,12 @@ export function stepMech(p,input,dt,{surface=false,space=false,ground,blocked=()
  const stance=surface?(landingRemaining>landingDuration*.46?.17:1):p.standRequested===true?.16:0,progress=clamp((p.mechStance??stance)+(stance-(p.mechStance??stance))*Math.min(1,dt*6),0,1);
  const speed=Math.hypot(vx,vz)*(forward<0?-1:1);
  const hull=Math.max(0,(p.hull??200)-(effect?.impactDamage??0));
+ const horizontal=Math.hypot(vx,vz),leanTarget=lift>.5&&thrust&&horizontal>45?Math.min(1.45,Math.atan2(horizontal,Math.max(1,Math.abs(vy)))):0;
+ const flightLean=impact||lift<=.05?0:(p.flightLean??0)+(leanTarget-(p.flightLean??0))*Math.min(1,dt*4.5);
+ const travelYaw=leanTarget>0?Math.atan2(vx,-vz):yaw,oldVisual=p.flightVisualYaw??yaw;
+ const flightVisualYaw=flightLean>.02?oldVisual+Math.atan2(Math.sin(travelYaw-oldVisual),Math.cos(travelYaw-oldVisual))*Math.min(1,dt*6):yaw;
  const strength=effect?.landingStrength??p.landingStrength??0,telemetry=sonicState({...p,x,y:(h??oldY)+lift,z},Math.hypot(vx,vz,vy),(h??oldY)+lift,environment,dt);
- let q={...p,x,z,y:(h??oldY)+lift,yaw,speed,rpm:Math.round(fuel),lift,vx,vz,vy,fuel,charge:fuel,hull,thrust,boost,boostTime,boostMode:lift>.05&&flightEngaged&&fuel>0&&hull>0&&!!p.boostMode,flightEngaged:flightEngaged&&fuel>0&&hull>0,upHeld,thrustSide:side,thrustForward:forward,thrustVertical:vy,mechStance:impact?.25:progress,landingRemaining,landingDuration,landingStrength:strength,dustStrength:effect?.dustStrength??p.dustStrength??0,impactSpeed:effect?.impactSpeed??p.impactSpeed??0,impactRadius:effect?.impactRadius??p.impactRadius??0,landingSerial:(p.landingSerial??0)+(impact?1:0),flightMode:lift>.1?(telemetry.freeSpace?"space":thrust?"powered":p.flightEngaged||p.flightMode==="glide"||p.flightMode==="space"||oldLift>30?"glide":"jump"):landingRemaining>0?"landing":input.dash&&Math.abs(speed)>.05?"run":"walk",...telemetry,...advanceMechGait(p,{forward,side,speed,running:!!input.dash,air:lift>.08||landingRemaining>0,dt}),
+ let q={...p,x,z,y:(h??oldY)+lift,yaw,speed,rpm:Math.round(fuel),lift,vx,vz,vy,fuel,charge:fuel,hull,thrust,boost,boostTime,boostMode:lift>.05&&flightEngaged&&fuel>0&&hull>0&&!!p.boostMode,flightEngaged:flightEngaged&&fuel>0&&hull>0,flightLean,flightVisualYaw,upHeld,thrustSide:side,thrustForward:forward,thrustVertical:vy,mechStance:impact?.25:progress,landingRemaining,landingDuration,landingStrength:strength,dustStrength:effect?.dustStrength??p.dustStrength??0,impactSpeed:effect?.impactSpeed??p.impactSpeed??0,impactRadius:effect?.impactRadius??p.impactRadius??0,landingSerial:(p.landingSerial??0)+(impact?1:0),flightMode:lift>.1?(telemetry.freeSpace?"space":thrust?"powered":p.flightEngaged||p.flightMode==="glide"||p.flightMode==="space"||oldLift>30?"glide":"jump"):landingRemaining>0?"landing":input.dash&&Math.abs(speed)>.05?"run":"walk",...telemetry,...advanceMechGait(p,{forward,side,speed,running:!!input.dash,air:lift>.08||landingRemaining>0,dt}),
   actionTime:Math.max(0,(p.actionTime??0)-dt),ejectTime:Math.max(0,(p.ejectTime??0)-dt),aimPitch:clamp((p.aimPitch??0)+(enabled?unit(input.look):0)*1.3*dt,-1.25,1.25),pitch:0,steer:0,wheelAngle:((p.wheelAngle??0)+Math.abs(speed)*dt*2)%(2*Math.PI),
   spec:{...p.spec,eyeHeight:2.18+2.24*(impact?.25:progress)}};
  if(!Number.isFinite(h)||(!surface||lift<.05&&!impact)&&Math.abs(h-(p.y-oldLift))>.45||blocked(p,q)){
@@ -78,7 +82,8 @@ export function mechVisual(v,p){
   const tube=(a,b,d,c)=>{const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];return {shape:"cylinder",x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,z:(a[2]+b[2])/2,w:d,h:Math.hypot(dx,dy,dz),d,color:c,rx:Math.atan2(Math.hypot(dx,dz),dy),ry:Math.atan2(dx,dz),center:true};};
   return [tube(u,v,.18,dark),tube(off(t(.45)),w,.091,silver),tube(off(t(.53)),off(t(.69)),.21,steel),cyl(...u,.23,.14,.23,orange),cyl(...w,.18,.11,.18,silver)];
  };
- const emit=(role,details)=>{if(v.service?.removed===role)return;parts.push({id:v.id+"-mech-"+role,shape:"cube",x:p.x,y:p.y??0,z:p.z,yaw:-p.yaw,details});};
+ const root=mechFlightRoot(p),stream=clamp((p.flightLean??0)/1.45,0,1);
+ const emit=(role,details)=>{if(v.service?.removed===role)return;parts.push({id:v.id+"-mech-"+role,shape:"cube",...root,details});};
  const hipY=gait.hipY,bob=hipY-lerp(1.22,2.71),chestY=lerp(1.95,3.75)+bob,shoulderY=lerp(2.14,4.28)+bob;
  emit("frame",[
   box(0,hipY,0,1.32,.54,.8,dark),box(0,chestY,.38,1.42,lerp(1.06,1.36),.30,armor),
@@ -107,6 +112,10 @@ export function mechVisual(v,p){
   const reach=k>0&&p.actionSlot==="hand"?Math.sin(Math.PI*clamp((p.actionTime??0)/.45,0,1))*.83:0;
   const gun=restoreMechGear(v.gear).hand,aiming=s>.45&&["autocannon","shotgun"].includes(gun)&&!v.mechCargo;
   const shoulder=[k*1.02,shoulderY,.04],elbow=[k*1.12,lerp(1.05,aiming?3.30:3.34),lerp(-.67,aiming?-.40:-walk*.55-reach*.45)],hand=[k*1.14,lerp(k<0?.40:1.02,aiming?3.55+Math.sin(p.aimPitch??0)*.38:v.mechCargo?3.12:2.55+Math.sin(p.aimPitch??0)*.42),lerp(k<0?-.93:-.47,aiming?-.96:v.mechCargo?-.95:.06+walk*.55-reach)];
+  if(stream>.01){
+   elbow[1]=elbow[1]*(1-stream)+(k>0?3.42:3.16)*stream;elbow[2]=elbow[2]*(1-stream)+.16*stream;
+   hand[1]=hand[1]*(1-stream)+(k>0&&aiming?3.78:2.80)*stream;hand[2]=hand[2]*(1-stream)+(k>0&&aiming?-.44:.12)*stream;
+  }
   if(k>0)rightHand=hand;
   emit(k<0?"leftArm":"rightArm",[
    cyl(...shoulder,.60,.33,.60,dark),box(k*1.02,shoulderY+.06,0,.61,.52,.74,armor),
@@ -123,18 +132,24 @@ export function mechVisual(v,p){
  if(s>.45&&!v.mechCargo){
   const swing=p.actionSlot==="hand"?Math.sin(Math.PI*clamp((p.actionTime??0)/.45,0,1))*.9:0;
   const ranged=["autocannon","shotgun"].includes(g),kick=p.actionSlot==="hand"?Math.min(.13,(p.actionTime??0)*.6):0;
-  if(ranged)emit("handGear",[
+  if(ranged){const gunParts=[
    box(1.14,handY+.03,handZ-.32+kick,.40,.40,1.12,dark,-(p.aimPitch??0)*.6),
    box(1.14,handY+.09,handZ-.65+kick,.33,.29,.54,steel),box(1.14,handY+.29,handZ-.29,.16,.10,.29,blue),
-   box(1.14,handY-.24,handZ-.15,.28,.32,.30,armor),box(1.14,handY+.01,handZ-.94+kick,.26,.24,.29,dark)]);
-  else emit("handGear",[
+   box(1.14,handY-.24,handZ-.15,.28,.32,.30,armor),box(1.14,handY+.01,handZ-.94+kick,.26,.24,.29,dark)];
+   const angle=(p.flightLean??0),c=Math.cos(angle),sn=Math.sin(angle),pivot=rightHand??[1.14,handY,handZ];
+   emit("handGear",gunParts.map(g=>{const dy=g.y-pivot[1],dz=g.z-pivot[2];return {...g,y:pivot[1]+dy*c-dz*sn,z:pivot[2]+dy*sn+dz*c,rx:(g.rx??0)+angle};}));
+  }else emit("handGear",[
    box(1.14,handY-.25*Math.cos(swing),handZ-.25*Math.sin(swing),.18,.68,.18,steel,-swing),
    ...(g==="drill"?[cyl(1.14,handY-.58,handZ-.20,.32,.55,.32,orange,"y")]:g==="sword"?[
     box(1.14,handY-.36,handZ-.20,.42,.12,.17,orange,-swing),
     box(1.14,handY-.87*Math.cos(swing),handZ-.87*Math.sin(swing),.16,1.12,.11,silver,-swing)
    ]:g==="hammer"?[box(1.14,handY-.68*Math.cos(swing),handZ-.68*Math.sin(swing),.64,.32,.42,steel,-swing),box(1.14,handY-.68*Math.cos(swing),handZ-.68*Math.sin(swing)-.12,.58,.18,.13,orange,-swing)]:g==="axe"?[box(1.14,handY-.66*Math.cos(swing),handZ-.66*Math.sin(swing),.64,.30,.16,silver,-swing),box(1.14,handY-.65,handZ-.10,.31,.23,.23,orange)]:[box(1.14,handY-.55,handZ,.46,.22,.32,dark),box(1.31,handY-.72,handZ,.11,.24,.24,steel),box(.97,handY-.72,handZ,.11,.24,.24,steel)])]);
  }
- if(s>.45) {emit("shoulderGear",[box(-.68,shoulderY+.15,.15,.52,.35,.57,steel),box(-.68,shoulderY+.16,-.18,.35,.22,.25,gear.shoulder==="missile"?orange:dark)]);
+ if(s>.45) {emit("shoulderGear",gear.shoulder==="missile"?[
+  box(-.68,shoulderY+.37,.10,1.16,.66,.83,steel),
+  box(-.68,shoulderY+.37,-.34,1.12,.63,.08,dark),
+  ...Array.from({length:8},(_,i)=>box(-.68+(i%4-1.5)*.25,shoulderY+.23+Math.floor(i/4)*.28,-.40,.19,.19,.13,orange))
+ ]:[box(-.68,shoulderY+.15,.15,.52,.35,.57,steel),box(-.68,shoulderY+.16,-.18,.35,.22,.25,dark)]);
  }
  if(p.landingRemaining>0&&(p.landingStrength>0||p.dustStrength>0)){const t=1-p.landingRemaining/(p.landingDuration??1.05),r=.65+t*(p.impactRadius||3*p.dustStrength);
   emit("landingFx",Array.from({length:24},(_,i)=>{const a=i*Math.PI/12,x=Math.cos(a)*r,z=Math.sin(a)*r;return [
@@ -146,7 +161,15 @@ export function mechVisual(v,p){
  if(s>.45&&p.ejectTime>0&&!p.cases?.length){const t=1-p.ejectTime/.5;emit("ejected",[box(1.45+t*.75,handY+.3+t*(1-t),handZ,.08,.16,.08,orange,t*6)]);}
  const worldFx=(id,position,details,yaw=0,pitch=0)=>parts.push({id:v.id+"-mech-shotFx-"+id,shape:"cube",x:position[0],y:position[1],z:position[2],yaw,pitch,details});
  if(p.sonicTime>0&&p.sonicOrigin){const t=1-p.sonicTime/.8,r=1.5+t*35;worldFx("sonic",p.sonicOrigin,Array.from({length:32},(_,i)=>{const a=i*Math.PI/16;return {...box(Math.cos(a)*r,Math.sin(a)*r,0,.12,Math.max(.15,r*.18),.12,[.77,.91,1]),rx:0,ry:0};}),-p.yaw);}
- for(const shot of p.shots??[]){const a=shot.previous,b=shot.position,d=b.map((x,i)=>x-a[i]),l=Math.max(.25,Math.hypot(...d)),c=shot.kind==="missile"?[.95,.55,.16]:[1,.85,.32];worldFx("p"+shot.id,a.map((x,i)=>(x+b[i])/2),[box(0,0,0,.075,.075,l,c)],Math.atan2(d[0],d[2]),Math.atan2(-d[1],Math.hypot(d[0],d[2])));}
+ const trailFx=(id,a,b,c,w=.075)=>{const d=b.map((x,i)=>x-a[i]),l=Math.max(.25,Math.hypot(...d));worldFx(id,a.map((x,i)=>(x+b[i])/2),[box(0,0,0,w,w,l,c)],Math.atan2(d[0],d[2]),Math.atan2(-d[1],Math.hypot(d[0],d[2])));};
+ for(const shot of p.shots??[]){
+  trailFx("p"+shot.id,shot.previous,shot.position,shot.kind==="missile"?[1,.66,.19]:[1,.85,.32],shot.kind==="missile"?.17:.075);
+  if(shot.kind==="missile"){const t=shot.trail??[];for(let j=1;j<t.length;j++)trailFx("mt"+shot.id+"-"+j,t[j-1],t[j],[.86,.72,.52],.08);}
+ }
+ for(const m of p.incoming??[])trailFx("incoming"+m.id,m.previous,m.position,m.broken||m.decoy?[.56,.66,.71]:[1,.23,.1],.16);
+ for(const f of p.decoys??[]){trailFx("flareTrail"+f.id,f.previous,f.position,[1,.51,.13],.12);worldFx("flare"+f.id,f.position,[{shape:"sphere",x:0,y:0,z:0,w:.42,h:.42,d:.42,color:[1,.79,.31],center:true}]);}
+ for(const f of p.defenseBursts??[])worldFx("defenseBurst"+f.id,f.position,[{shape:"sphere",x:0,y:0,z:0,w:.7,h:.7,d:.7,color:[1,.48,.18],center:true}]);
+ if(p.jamFx>0){const r=3.2+(5-p.jamFx)%1*3;worldFx("jam",[p.x,p.y+2.8,p.z],Array.from({length:16},(_,i)=>{const a=i*Math.PI/8;return {...box(Math.cos(a)*r,0,Math.sin(a)*r,.08,.08,.62,[.25,.81,.96]),ry:-a};}));}
  for(const f of p.flashes??[]){const r=f.impact?.55:.28;worldFx("f"+f.id,f.position,[{shape:"sphere",x:0,y:0,z:0,w:r,h:r,d:r,color:f.impact?[1,.50,.14]:[1,.88,.40],center:true}]);}
  for(const c of p.cases??[])worldFx("c"+c.id,c.position,[box(0,0,0,.08,.16,.08,orange,c.spin)],c.spin);
  return parts;
