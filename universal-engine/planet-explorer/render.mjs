@@ -3,8 +3,8 @@ import {cityGreeneryGeometry,ringGreenerySector,greenerySectorCenter,GREENERY_SE
 import {CREW_CABINS} from "./ship-cabin-life.mjs?v=20261228-life";
 import {personalCabinGeometry} from "./ship-personal-cabin-geometry.mjs?v=20261228-life";
 import {stationExteriorGeometry} from "./station-exterior-geometry.mjs?v=20261227-city-expansion";
-import {avatarModelScale} from "./avatar-model-profiles.mjs";
-import {portAvatarProfile,portAvatarPose} from "./port-avatar-profiles.mjs?v=20261227-avatar-types";
+import {AVATAR_LOD,avatarUsesV10,selectAvatarDetailIds,avatarProxyLook} from "./avatar-visibility.mjs?v=20261229-avatar-diversity";
+import {portAvatarProfile,portAvatarPose} from "./port-avatar-profiles.mjs?v=20261229-avatar-diversity";
 import {stationCityGeometry} from "./station-city-geometry.mjs?v=20261228-station-greenery";
 import {RING_IDS,RING_STOPS,ringId,ringElevation,ringFrame,ringSpinMatrix,ringTrams,ringStop,ringDeltaZ,ringRideHeight,transferPose,inOriginalDistrict} from "./station-rings.mjs?v=20261228-water-core";
 import {ringStreetGeometry,ringNeighborhoodGeometry,ringShellGeometry,polarCapGeometry,ringTramGeometry,ringEVGeometry,ringTransferGeometry} from "./station-ring-geometry.mjs?v=20261228-water-core";
@@ -51,8 +51,8 @@ import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
 import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261228-life-mech-ops";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261227-avatar-types";
-import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=20261227-avatar-types";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261229-avatar-diversity";
+import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=20261229-avatar-diversity";
 import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261228-life";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs";
 import {geoNormal,geoOffset,geoLocal,eastNorthUp,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
@@ -92,7 +92,7 @@ import {ExpressionController,makeFaceParts,expressionPoseValues} from "./express
 import {rotZ} from "./rig.mjs?v=0.8p-fishing-motion";
 import {CameraController} from "./camera-controller.mjs";
 import {fogForGround,normalizeFogMode,sceneryRadiusForQuality,AdaptiveTerrainLOD} from "./atmosphere-lod.mjs";
-import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20261227-avatar-types";
+import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20261229-avatar-diversity";
 import {CATALOG} from "./lifestyle.mjs";
 import {enemyMotion,HUMANOID_MONSTERS} from "./enemy-motion.mjs";
 import {furnitureGeometry,campGeometry,flameGeometry,dishGeometry} from "./lifestyle-geometry.mjs";
@@ -1658,7 +1658,7 @@ export class ExplorerRenderer{
   const fit=options.spaceSuit&&savedFit?{...savedFit,outfit:"space",appearance:{...savedFit.appearance,outfit:"space"}}:savedFit;
   if(!fit||fit.model==="classic")return null;
   const asset=this.avatarV10Assets.get(fit.model);
-  if(!asset){this.avatarV10Assets.prefetch(fit.model);return null;}
+  if(!asset){this.avatarV10Assets.prefetch(fit.model,{priority:100});return null;}
   try{
    asset.draw(vp,transform,light,id,dt,{...options,fit});
    return asset;
@@ -1667,7 +1667,7 @@ export class ExplorerRenderer{
    this.avatarDrawWarnings??=new Set();
    if(!this.avatarDrawWarnings.has(fit.model)){
     this.avatarDrawWarnings.add(fit.model);
-    console.warn("Ship avatar draw failed, using crew stand-in:",fit.model,error);
+    console.warn("Ship avatar draw failed, using identity proxy:",fit.model,error);
    }
    return null;
   }finally{this.gl.useProgram(this.program);}
@@ -1775,25 +1775,13 @@ export class ExplorerRenderer{
  }
  drawShipWindowCrew(vp,hull,light,dt){
   const occupants=[["navigator",-1],["companion",1]];
-  const ready=occupants.every(([id])=>{
-   const fit=this.avatarV10[id];
-   return fit?.model&&this.avatarV10Assets.get(fit.model);
-  });
-  this.drawMesh(ready?this.shipCrewWindowFrame:this.shipCrewWindow,
-   multiply4(vp,hull),light,1,.96);
-  if(!ready){
-   for(const [id]of occupants){
-    const fit=this.avatarV10[id];
-    if(fit?.model)this.avatarV10Assets.prefetch(fit.model);
-   }
-   return;
-  }
+  this.drawMesh(this.shipCrewWindowFrame,multiply4(vp,hull),light,1,.96);
   for(const [id,x]of occupants){
    // Upper-body seated portrait is aligned with the physical forward glass,
    // using the persistent crew's selected character/model and uniform.
    const pose=multiply4(hull,multiply4(translate(x,4.28,-14.35),
     multiply4(rotateY(Math.PI),scale3(.53,.47,.13))));
-   this.drawAvatarV10(id,vp,pose,light,dt,{motion:"Seated"});
+   if(!this.drawAvatarV10(id,vp,pose,light,dt,{motion:"Seated"}))this.drawAvatarProxy(vp,pose,light,this.avatarV10[id],{motion:"Seated"});
   }
  }
  // Driver is rendered only in the desktop/mobile third-person view.
@@ -1802,6 +1790,7 @@ export class ExplorerRenderer{
   const seat=multiply4(root,multiply4(translate(.38,0,-.86),rotateY(Math.PI)));
   const gesture={motion:"crew_engine",time};
   if(!this.drawAvatarV10("engineer",vp,seat,light,dt,{motion:"Seated",shipSeatTop:1.16,gesture,time})){
+   if(avatarUsesV10(this.avatarV10.engineer)){this.drawAvatarProxy(vp,seat,light,this.avatarV10.engineer,{motion:"Seated",shipSeatTop:1.16});return;}
    const key="crew-miner";if(!this.shipCrewFallbacks.has(key))this.shipCrewFallbacks.set(key,new Mesh(this.gl,triangleSoupToIndexed(createShipCrewStandIn({id:"engineer"},true))));
    this.drawMesh(this.shipCrewFallbacks.get(key),multiply4(vp,multiply4(seat,translate(0,1.16-cushionTop(CREW_CUSHION),0))),light,1,.85);
   }
@@ -1814,7 +1803,8 @@ export class ExplorerRenderer{
   const root=multiply4(translate(p.x-cx,p.y,p.z-cz),multiply4(rotateY(-p.yaw),multiply4(rotX(pitch),rotZ(-(p.bank??0)))));
   const seat=multiply4(root,multiply4(translate(0,0,seatZ),rotateY(Math.PI)));
   if(this.drawAvatarV10("player",vp,seat,light,dt,{motion:"Seated",shipSeatTop:seatTop}))return;
-  // Use the already-supported seated stand-in while the authored model loads.
+  if(avatarUsesV10(this.avatarV10.player)){this.drawAvatarProxy(vp,seat,light,this.avatarV10.player,{motion:"Seated",shipSeatTop:seatTop});return;}
+  // Explicit classic selection only.
   if(!this.shipCrewFallbacks.has("buggy-driver"))this.shipCrewFallbacks.set("buggy-driver",new Mesh(this.gl,triangleSoupToIndexed(createShipCrewStandIn({id:"player"},true))));
   this.drawMesh(this.shipCrewFallbacks.get("buggy-driver"),multiply4(vp,multiply4(seat,translate(0,seatTop-cushionTop(CREW_CUSHION),0))),light,1,.85);
  }
@@ -1978,6 +1968,10 @@ export class ExplorerRenderer{
     if(person.cabinActivity?.action==="drink")prop(.21,1.30,.28,.10,.18,.10,[.48,.76,.84]);
    }
    if(asset)continue;
+   const fit=this.avatarV10[actor.id];
+   if(avatarUsesV10(fit)){
+    this.drawAvatarProxy(vp,transform,light,fit,{motion:actor.motion,moving:player?person.greetings.playerMoving:actor.motion==="walk",time:person.routine?.clock,shipSeatTop:cabinPose?.seatTop??(seated?cushionTop(player?PILOT_CUSHION:CREW_CUSHION):undefined),firstPerson:player&&this.xrView?.mode==="vr"&&!this.xrView.showAvatar});continue;
+   }
    if(player){
      // XR renders one authored player plus tracked hands, never the old rig.
      if(this.xrView?.mode==="vr")continue;
@@ -2008,6 +2002,7 @@ export class ExplorerRenderer{
   const asset=this.drawAvatarV10("player",vp,character,light,dt,{motion:action,moving:Boolean(unit.moving),
    motionProgress:Number.isFinite(motion.progress)?motion.progress:null,hand:motion.hand||this.actionHand?.player||"right"});
   if(asset)this.drawSkinnedHandEquipment(asset,"player",vp,character,light,motion);
+  if(!asset&&avatarUsesV10(this.avatarV10.player)){this.drawAvatarProxy(vp,character,light,this.avatarV10.player,{motion:action,moving:unit.moving,time:unit.totalDistanceM});return true;}
   return Boolean(asset);
  }
  drawFrontierAvatar(sex,vp,transform,unit,light,dt=1/60,motion={action:"idle"},id="player"){
@@ -2733,40 +2728,50 @@ export class ExplorerRenderer{
    this.shipModelingControl?.()?.updateHUD?.([]);this.hangarBuggyControl?.()?.updateSpatial?.(null);
    return "ship-interior";
   }
-  drawPortAvatar(vp,p,n,dt,detail=true,elevation=0){
+  // A lightweight identity-preserving proxy at distance and during loading.
+  // Never route a registered V10 avatar through the former articulated rig.
+  drawAvatarProxy(vp,transform,light,fit,options={}){
+   if(options.firstPerson)return;
+   const look=avatarProxyLook(fit,options.color,options.skin),scale=look.scale;
+   const base=multiply4(vp,multiply4(transform,scale3(scale,scale,scale))),pieces=this.ownerPrimitiveMeshes;
+   const draw=(shape,x,y,z,w,h,d,color,tilt=0)=>this.drawMesh(pieces[shape],multiply4(base,multiply4(translate(x,y,z),multiply4(rotX(tilt),scale3(w,h,d)))),light,1,.95,color);
+   const seated=options.motion==="Seated"||options.motion==="sit",seat=Number.isFinite(options.shipSeatTop)?options.shipSeatTop/scale:.45;
+   const shift=seated?seat-.67:0,swing=options.moving?Math.sin((options.time||0)*7.3+(options.offset||0))*.34:0;
+   draw("cube",0,1.18+shift,0,.45*look.width,.64,.28,look.color);
+   draw("sphere",0,1.69+shift,0,.33,.38,.34,look.skin);
+   draw("sphere",0,1.82+shift,-.035,.35,.22,.35,look.hair);
+   for(const side of [-1,1]){
+    draw("cube",side*.30*look.width,1.12+shift,0,.15,.54,.16,look.color,side*swing);
+    if(seated){
+     draw("cube",side*.13,seat+.02,.22,.20,.25,.48,look.color);
+     draw("cube",side*.13,seat-.27,.4,.18,.55,.20,[.19,.23,.28]);
+    }else draw("cube",side*.13,.38,side*swing*.22,.20,.74,.23,[.19,.23,.28],-side*swing);
+   }
+  }
+  drawPortAvatar(vp,p,n,dt,detail=undefined,elevation=0){
    const distance=Math.hypot(n.x-p.x,n.z-p.z);if(distance>100)return;
    const light=[.86,.93,1],id="port:"+n.id;
    this.portAvatarFits??=new Map();this.portAvatarYaws??=new Map();
    if(!this.portAvatarFits.has(id))this.portAvatarFits.set(id,normalizeAvatarV10(id,portAvatarProfile(n.id)));
-   const pose=portAvatarPose(p,n,this.portAvatarYaws.get(id),dt);
+   const fit=this.portAvatarFits.get(id),pose=portAvatarPose(p,n,this.portAvatarYaws.get(id),dt);
    this.portAvatarYaws.set(id,pose.yaw);
-   const position=translate(n.x,PORT_FLOOR+elevation,n.z),transform=multiply4(position,rotateY(pose.yaw));
-   const scale=avatarModelScale(this.portAvatarFits.get(id)?.model),fallbackPosition=multiply4(position,scale3(scale,scale,scale));
-   if(detail&&distance<35&&this.drawAvatarV10(id,vp,transform,light,dt,{fitOverride:this.portAvatarFits.get(id),motion:pose.moving?"walk":"idle",moving:pose.moving,talking:pose.talking,lookAt:pose.lookAt}))return;
-   // Loading / WebGL fallback is articulated too, retaining the resident's silhouette.
-   if(detail&&distance<45){
-    if(!this.npcAnimators.has(id))this.npcAnimators.set(id,{animator:new SmoothAnimator(),expression:new ExpressionController()});
-    const ctx=this.npcAnimators.get(id);
-    this.drawArticulated(vp,fallbackPosition,{yaw:pose.yaw,moving:pose.moving,totalDistanceM:p.elapsed*1.5+(n.offset||0),walkSpeed:1.5},light,dt,ctx.animator,ctx.expression,{action:"idle",progress:0},[1,1,1],id);
-    return;
+   if(distance<=AVATAR_LOD.prefetch)this.avatarV10Assets.prefetch(fit.model,{priority:AVATAR_LOD.prefetch-distance});
+   if(detail===undefined){
+    this.officerAvatarDetailIds??=new Set();
+    detail=distance<=(this.officerAvatarDetailIds.has(id)?AVATAR_LOD.exit:AVATAR_LOD.enter);
+    if(detail)this.officerAvatarDetailIds.add(id);else this.officerAvatarDetailIds.delete(id);
    }
-   // Low-cost distant silhouettes; detailed models are restricted to nearby actors.
-   const base=multiply4(vp,multiply4(transform,scale3(scale,scale,scale))),pieces=this.ownerPrimitiveMeshes;
-   const draw=(shape,x,y,z,w,h,d,color,tilt=0)=>this.drawMesh(pieces[shape],multiply4(base,multiply4(translate(x,y,z),multiply4(rotX(tilt),scale3(w,h,d)))),light,1,.95,color);
-   const swing=pose.moving?Math.sin(p.elapsed*7.3+(n.offset||0))*.36:0,color=n.color||[.12,.29,.45],skin=n.skin||[.85,.72,.58];
-   draw("cube",0,1.18,0,.47,.68,.29,color);
-   draw("sphere",0,1.72,0,.33,.38,.34,skin);
-   for(const side of [-1,1]){
-    draw("cube",side*.31,1.12,0,.15,.56,.16,color,side*swing);
-    draw("cube",side*.13,.38,side*swing*.22,.20,.74,.23,[.18,.23,.29],-side*swing);
-   }
+   const transform=multiply4(translate(n.x,PORT_FLOOR+elevation,n.z),rotateY(pose.yaw));
+   if(detail&&this.drawAvatarV10(id,vp,transform,light,dt,{fitOverride:fit,motion:pose.moving?"walk":"idle",moving:pose.moving,talking:pose.talking,lookAt:pose.lookAt}))return;
+   this.drawAvatarProxy(vp,transform,light,fit,{color:n.color,skin:n.skin,moving:pose.moving,time:p.elapsed,offset:n.offset});
   }
   drawStationResidents(vp,p,dt,curved=false){
    const project=(x,y,z)=>projectScreen(vp,curved?mapHabitatPoint(x,y+cityElevation(x,z),z):[x,y,z]);
    const nearby=cityResidents(p.elapsed,p.cityChat,p.cityPauses).map(n=>({...n,distance:Math.hypot(n.x-p.x,n.z-p.z)})).filter(n=>n.distance<=100).sort((a,b)=>a.distance-b.distance);
-   for(const [i,n] of nearby.entries()){
+   this.cityAvatarDetailIds=selectAvatarDetailIds(nearby,this.cityAvatarDetailIds,8);
+   for(const n of nearby){
     const distance=n.distance;
-    this.drawPortAvatar(curved?multiply4(vp,habitatFrame(n.x,n.z)):vp,p,n,dt,i<8,curved?cityElevation(n.x,n.z):0);
+    this.drawPortAvatar(curved?multiply4(vp,habitatFrame(n.x,n.z)):vp,p,n,dt,this.cityAvatarDetailIds.has(n.id),curved?cityElevation(n.x,n.z):0);
     if(distance<=15&&cityLineOfSight(p,n)&&(!p.cityChat||p.cityChat.id===n.id)){
      const screen=project(n.x,PORT_FLOOR+2.14,n.z);if(screen?.onScreen)this.stationCityLabels.push({...screen,id:"city-npc-"+n.id,name:n.name});
     }
@@ -2819,8 +2824,9 @@ export class ExplorerRenderer{
    }
    if(!yardView&&!isCity(p)){
     const crew=portStaff(p).map(n=>({...n,distance:Math.hypot(p.x-n.x,p.z-n.z)})).sort((a,b)=>a.distance-b.distance);
-    for(const [i,n] of crew.entries()){
-     if(n.distance>100)continue;this.drawPortAvatar(vp,p,n,dt,i<6);
+    this.portStaffDetailIds=selectAvatarDetailIds(crew,this.portStaffDetailIds,6);
+    for(const n of crew){
+     if(n.distance>100)continue;this.drawPortAvatar(vp,p,n,dt,this.portStaffDetailIds.has(n.id));
      if(n.distance<15){const screen=projectScreen(vp,[n.x,PORT_FLOOR+2.1,n.z]);if(screen?.onScreen)this.stationCityLabels.push({...screen,id:n.id,name:n.name});}
     }
    }
@@ -3938,7 +3944,8 @@ export class ExplorerRenderer{
    if(this.drawAvatarV10(sourceId,vp,model,light,dt,{
     motion:actor.motion==="Seated"?"sit":actor.motion,time:actor.time,moving:actor.motion==="walk",
     gesture,talking:this.shipVoiceSpeakerId===sourceId}))continue;
-   // Draw a clearly temporary procedural stand-in rather than disappearing.
+   if(avatarUsesV10(this.avatarV10[sourceId])){this.drawAvatarProxy(vp,model,light,this.avatarV10[sourceId],{motion:actor.motion,moving:actor.motion==="walk",time:actor.time});continue;}
+   // Explicit classic selection retains its existing rig.
    const face=[1,0,0,0, 0,1,0,0, 0,0,1,0, 0,1.65,0,1];
    this.drawVRBody({...xr,stage:model},{social:true,head:face,left:null,right:null,
     anchors:xrBodyAnchors(face,{floorY:0}),appearance:backup[sourceId]});
@@ -4928,6 +4935,7 @@ export class ExplorerRenderer{
      }
      continue;
     }
+    if(avatarUsesV10(this.avatarV10[crewModel])){this.drawAvatarProxy(vp,posed,light,this.avatarV10[crewModel],{...opts,time:unit.totalDistanceM});continue;}
    }
    const highDetail=actors.length<=16||actors.indexOf(agent)<10||
     (this.squad.selected.size<=6&&this.squad.selected.has(agent.id));

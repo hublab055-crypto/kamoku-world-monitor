@@ -1,7 +1,7 @@
 import {normalizeAvatarV10Body,normalizeAvatarV10Swim} from "./avatar-v10-body.mjs?v=20261114-body";
 import {migrateLegacyFit} from "./avatar-review-adapter.mjs?v=20261114-original";
 import {normalizeAvatarAnatomy} from "./avatar-anatomy-schema.mjs?v=20261118-obstetric";
-import {AVATAR_MODEL_PROFILES,avatarBaseModel,avatarModelProfile,avatarModelAllowed,avatarSafeOutfit,avatarSafeAppearance,juvenileAvatar} from "./avatar-model-profiles.mjs";
+import {AVATAR_MODEL_PROFILES,avatarBaseModel,avatarModelProfile,avatarModelAllowed,avatarSafeOutfit,avatarSafeAppearance,juvenileAvatar,avatarDefaultOutfit} from "./avatar-model-profiles.mjs?v=20261229-avatar-diversity";
 export const AVATAR_V10_MODELS = Object.freeze({
  lyra:"ライラ", mina:"ミナ", sera:"セラ", ren:"レン", noah:"ノア", elio:"エリオ",
  ...Object.fromEntries(Object.entries(AVATAR_MODEL_PROFILES).map(([id,p])=>[id,p.label]))
@@ -29,7 +29,7 @@ export function normalizeAvatarV10(id, saved) {
  // Existing edited values stay in the save and can be re-enabled in the editor.
  const preserveOriginal=id==="navigator"&&model==="lyra"&&(saved?.preserveOriginal??true)===true;
  const requestedOutfit = Object.hasOwn(AVATAR_V10_OUTFITS,saved?.outfit)?saved.outfit:
-  Object.hasOwn(AVATAR_V10_OUTFITS,saved?.appearance?.outfit)?saved.appearance.outfit:profile&&juvenileAvatar(model)?"casual":"work";
+  Object.hasOwn(AVATAR_V10_OUTFITS,saved?.appearance?.outfit)?saved.appearance.outfit:(avatarDefaultOutfit(model)||(profile&&juvenileAvatar(model)?"casual":"work"));
  const outfit=avatarSafeOutfit(model,requestedOutfit);
  const face = Object.fromEntries(FACE_KEYS.map(key=>{
   const value = saved?.face?.[key];

@@ -12,8 +12,16 @@ const baseProfiles={
  rui:profile("type13","casual",-8,-5),tomo:profile("type12","casual",-10,-8)
 };
 const models=["lyra","mina","sera","ren","noah","elio"];
+// Stable new appearances for the newer district residents, not a random
+// reassignment each frame. The original 14 named looks remain untouched.
+const districtModels=Object.freeze({
+ bella:"type22",haru:"type20",nik:"type19",rosa:"type29",aki:"type25",sora:"type28",
+ mei:"type31",ivan:"type27",nina:"type24",dario:"type26",mara:"type23",hugo:"type21",
+ emi:"type33",tariq:"type30",eva:"type32",jun:"mina",maya:"sera",liam:"noah",
+ aoi:"type23",sara:"type28",ken:"type25",iris:"type24"
+});
 const residentModels=[...models,"type08","type09","type10","type15","type16","type17","type18"];
-export const PORT_AVATAR_PROFILES=Object.freeze({...baseProfiles,...Object.fromEntries(CITY_NPCS.filter(n=>!baseProfiles[n.id]).map((n,i)=>[n.id,profile(residentModels[i%residentModels.length],n.fixed||i%3===0?"work":"casual",-22+i*2,(i*11)%49-24)]))});
+export const PORT_AVATAR_PROFILES=Object.freeze({...baseProfiles,...Object.fromEntries(CITY_NPCS.filter(n=>!baseProfiles[n.id]).map((n,i)=>[n.id,profile(districtModels[n.id]||residentModels[i%residentModels.length],n.fixed||i%3===0?"work":"casual",-22+i*2,(i*11)%49-24)]))});
 const officers=[profile("noah","work",9,12),profile("lyra","work",4,0),profile("elio","work",12,7),profile("sera","work",1,-4),profile("ren","work",8,14),profile("mina","work",-3,4)];
 export function portAvatarProfile(id){
  if(Object.hasOwn(PORT_AVATAR_PROFILES,id))return PORT_AVATAR_PROFILES[id];
