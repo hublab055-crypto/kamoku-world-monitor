@@ -40,13 +40,13 @@ import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261223-
 import {SHIP_NOSE,SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
 import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261223-defense-watch";
 import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261228-mech-arsenal";
-import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261227-avatar-types";
+import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261229-avatar-diversity";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
 import {installHenshinUI} from "./henshin-ui.mjs?v=20261121-native";
-import {AVATAR_V10_STORAGE,normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261227-avatar-types";
+import {AVATAR_V10_STORAGE,normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261229-avatar-diversity";
 import {AVATAR_DAILY_ACTIONS} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
-import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=20261227-avatar-types";
+import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=20261229-avatar-diversity";
 import {shipContactDistance,shipContactPosition} from "./space-combat.mjs?v=20261227-city-expansion-mech-ops";
 import {installShipPilotPanel} from "./ship-pilot-panel.mjs?v=20261201-mobile-hud";
 import {installMobileStarshipHUD} from "./mobile-starship-hud.mjs?v=20261219-carrier-port";
@@ -72,7 +72,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261228-mech-arsenal";
+import {ExplorerRenderer} from "./render.mjs?v=20261229-avatar-diversity";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -887,7 +887,8 @@ function init(saved=null){
   renderer.surfaceStarship=surfaceShip;
   renderer.shipVoyage=voyage;
   renderer.avatarV10=avatarV10;
-  renderer.avatarV10Assets.prefetch(avatarV10.player.model);
+  renderer.avatarV10Assets.prefetch(avatarV10.player.model,{priority:100});
+  for(const fit of Object.values(avatarV10))renderer.avatarV10Assets.prefetch(fit.model,{priority:25});
   custodyClimb=newCustodyBarClimb();
   // Resume inside a locked cell if an older save was made during detention.
   if(law?.custody||railwaySecurity?.jailed){

@@ -78,9 +78,9 @@ test("assets preserve the full roster, facial topology, authored outfits and idl
  assert.equal(roster.player.face.eyeSize,100);
  assert.equal(roster.navigator.model,"lyra");
  assert.ok(SHIP_CREW.every(crew=>Object.hasOwn(AVATAR_V10_MODELS,roster[crew.id].model)));
- assert.equal(Object.keys(AVATAR_V10_MODELS).length,17);
+ assert.equal(Object.keys(AVATAR_V10_MODELS).length,36);
  assert.equal(new Set(Object.keys(AVATAR_V10_MODELS).map(avatarBaseModel)).size,6);
- for(const model of Object.keys(AVATAR_V10_MODELS)){
+ for(const model of new Set(Object.keys(AVATAR_V10_MODELS).map(avatarBaseModel))){
   const rig=load(model);
   assert.equal(rig.isV10,true);
   assert.ok(rig.clips.some(c=>c.name==="Walk")&&rig.clips.some(c=>c.name==="Idle"));

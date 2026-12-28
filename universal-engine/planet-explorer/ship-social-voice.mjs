@@ -1,4 +1,4 @@
-import {avatarBaseModel} from "./avatar-model-profiles.mjs";
+import {avatarBaseModel} from "./avatar-model-profiles.mjs?v=20261229-avatar-diversity";
 /** Universal Engine native shipboard adapter for Avatar Social Voice v0.4.
  * Works with the engine's procedural/WebGL avatar renderer (no Three.js globals).
  * Browser speech synthesis is 2D; preserve the existing ship-local motions and crew social save model.

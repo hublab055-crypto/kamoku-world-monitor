@@ -1,9 +1,9 @@
-import {avatarModelProfile,avatarModelScale,avatarModelAllowed,avatarOutfitAllowed,juvenileAvatar,JUVENILE_LOCKED_KEYS} from "./avatar-model-profiles.mjs";
-import {AVATAR_V10_DEFAULTS,AVATAR_V10_FACE,AVATAR_V10_MODELS,AVATAR_V10_OUTFITS,normalizeAvatarV10} from "./avatar-v10.mjs?v=20261227-avatar-types";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261227-avatar-types";
-import {lookAt,multiply4,perspective} from "./render.mjs?v=20261227-avatar-types";
+import {avatarModelProfile,avatarModelScale,avatarModelAllowed,avatarOutfitAllowed,juvenileAvatar,JUVENILE_LOCKED_KEYS,avatarStyleTheme,avatarDefaultOutfit} from "./avatar-model-profiles.mjs?v=20261229-avatar-diversity";
+import {AVATAR_V10_DEFAULTS,AVATAR_V10_FACE,AVATAR_V10_MODELS,AVATAR_V10_OUTFITS,normalizeAvatarV10} from "./avatar-v10.mjs?v=20261229-avatar-diversity";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261229-avatar-diversity";
+import {lookAt,multiply4,perspective} from "./render.mjs?v=20261229-avatar-diversity";
 import {requiresAvatarWardrobeUnlock,avatarWardrobeUnlocked,unlockAvatarWardrobe} from "./avatar-v10-wardrobe.mjs?v=1";
-import {partControls,hairStyles,normalizeAppearance,rangeText,fromReviewStorage,reviewModelKey} from "./avatar-review-parameters.mjs?v=20261227-avatar-types";
+import {partControls,hairStyles,normalizeAppearance,rangeText,fromReviewStorage,reviewModelKey} from "./avatar-review-parameters.mjs?v=20261229-avatar-diversity";
 import {AVATAR_V10_BODY,AVATAR_V10_SWIM_STYLES,AVATAR_V10_SWIM_COLORS} from "./avatar-v10-body.mjs?v=20261114-body";
 import {AVATAR_DAILY_ACTIONS} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
 import {ANATOMY_PRESETS,ANATOMY_BODY_SOURCES,ANATOMY_LAYERS,ANATOMY_SLIDERS,visibleAnatomyRegions,normalizeAvatarAnatomy} from "./avatar-anatomy-schema.mjs?v=20261118-obstetric";
@@ -91,7 +91,13 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
  const reviewInputs=new Map(),anatomyInputs=new Map();
  function option(value,label){return new Option(label,value);}
  for(const [id,name] of Object.entries(names))select.add(option(id,name));
- for(const [id,name] of Object.entries(AVATAR_V10_MODELS))model.add(option(id,name));
+ const ageLabels={original:"標準アバター",adult:"成人",middle:"中年",senior:"高齢者",teen:"青年",child:"子供"};
+ const ageGroups=Object.fromEntries(Object.entries(ageLabels).map(([age,label])=>{
+  const group=document.createElement("optgroup");group.label=label;model.append(group);return [age,group];
+ }));
+ for(const [id,name] of Object.entries(AVATAR_V10_MODELS)){
+  const age=avatarModelProfile(id)?.age||"original";ageGroups[age].append(option(id,name));
+ }
  const modelHint=document.createElement("small");modelHint.style.cssText="display:block;color:#9ab6c4";
  model.closest("label").after(modelHint);
  for(const [id,name] of Object.entries(AVATAR_V10_OUTFITS))outfit.add(option(id,name));
@@ -401,7 +407,7 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
   for(const o of model.options)o.disabled=!avatarModelAllowed(select.value,o.value);
   model.value=fit.model;model.disabled=original;outfit.value=fit.outfit;
   const junior=juvenileAvatar(fit.model),profile=avatarModelProfile(fit.model);
-  modelHint.textContent=profile?"既存V10骨格を使用した外観プリセット"+(junior?"・衣服のみ":""):"";
+  modelHint.textContent=profile?"既存V10骨格を使用した外観プリセット"+(avatarStyleTheme(fit.model)?"・"+avatarStyleTheme(fit.model).label:"")+(junior?"・衣服のみ":""):"";
   modelHint.hidden=!profile;
   for(const o of outfit.options)o.disabled=!avatarOutfitAllowed(fit.model,o.value);
   anatomySection.hidden=junior;anatomyNote.hidden=junior;
@@ -444,7 +450,7 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
  model.addEventListener("change",()=>{
   const nextModel=model.value;
   if(avatarModelProfile(nextModel)||avatarModelProfile(fit.model)){
-   controls({model:nextModel,outfit:fit.outfit,preserveOriginal:false});
+   controls({model:nextModel,outfit:avatarDefaultOutfit(nextModel)||fit.outfit,preserveOriginal:false});
   }else controls({...fit,model:nextModel,preserveOriginal:false});
   drafts.set(select.value,fit);loadPreview();
  });

@@ -1,4 +1,4 @@
-import {avatarBaseModel,avatarModelScale,avatarMeshPalette,juvenileAvatar,avatarSafeOutfit,avatarSafeAppearance} from "./avatar-model-profiles.mjs";
+import {avatarBaseModel,avatarModelScale,avatarMeshPalette,juvenileAvatar,avatarSafeOutfit,avatarSafeAppearance} from "./avatar-model-profiles.mjs?v=20261229-avatar-diversity";
 import {shipSeatOffset} from "./ship-seat-alignment.mjs";
 import {deformAvatarV10Face} from "./avatar-v10-face.mjs?v=1";
 import {deformAvatarReviewFace} from "./avatar-review-face.mjs?v=20261114-original";
@@ -469,7 +469,7 @@ export class SkinnedFrontierAsset{
    gl.uniform1f(this.u.uReviewHairMesh,source.name==="Layered hair"?1:0);
    const palette=avatarMeshPalette(opts.fit?.model,source.name);
    gl.uniform3fv(this.u.uProfileTint,asFloat(palette.tint));
-   gl.uniform4fv(this.u.uProfileHair,asFloat(palette.hair?[...palette.hair,.90]:[0,0,0,0]));
+   gl.uniform4fv(this.u.uProfileHair,asFloat(palette.hair?[...palette.hair,.90]:palette.fabric?[...palette.fabric,.46]:[0,0,0,0]));
    this.applyFace(m,opts.fit);
    const glove=outfit==="space"&&source.gloveColor;
    gl.uniform1i(this.u.uGloves,glove?1:0);
