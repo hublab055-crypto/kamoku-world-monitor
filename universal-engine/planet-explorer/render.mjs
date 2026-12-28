@@ -1,3 +1,4 @@
+import {mechVisual} from "./crew-mech.mjs?v=20261228-mech-flight";
 import {cityGreeneryGeometry,ringGreenerySector,greenerySectorCenter,GREENERY_SECTOR_LENGTH} from "./station-greenery-geometry.mjs?v=20261228-water-core";
 import {CREW_CABINS} from "./ship-cabin-life.mjs?v=20261228-life";
 import {personalCabinGeometry} from "./ship-personal-cabin-geometry.mjs?v=20261228-life";
@@ -21,7 +22,7 @@ import {shipyardGeometry,shipyardCraneGeometry,shipyardShipGeometry} from "./shi
 import {STATION_ID,STATION_CONTACTS,isStationPort,stationHasShipyard,stationOccupied,isDockPort,dockPortId} from "./space-station.mjs?v=20261227-city-expansion";
 import {ARMORY_SHELVES,ARMORY_SLOTS} from "./ship-armory-layout.mjs?v=20261224-access";
 import {armoryDisplayHits} from "./armory-display.mjs?v=20261225-rack-select";
-import {encounterAltitude} from "./surface-security.mjs?v=20261228-mech-detail";
+import {encounterAltitude} from "./surface-security.mjs?v=20261228-mech-flight";
 import {portableAvatarView} from "./portable-view-aim.mjs?v=20261226-aim";
 import {appearanceColors} from "./gear-appearance.mjs?v=20261225-custom";
 import {deckFlightVisuals,turretMuzzle} from "./turret-flight.mjs?v=20261224-deck-sight";
@@ -1527,7 +1528,9 @@ export class ExplorerRenderer{
      this.drawMesh(this.selectionRing,multiply4(vp,translate(enemy.x-this.cx,height+.04,enemy.z-this.cz)),light,1,.96,[1,.68,.25]);
     }
    }
-   if(this.animatedEnemies[enemy.type])
+   if(enemy.type==="mech"&&enemy.hp>0)this.drawHostileMech(vp,base,{...enemy,yaw:Math.PI-enemy.yaw,gaitPhase:(enemy.walkPhase??0)*.46,gaitBlend:enemy.anim==="walk"?1:0,gaitForward:1,actionTime:enemy.anim==="attack"&&enemy.animTime>.45&&enemy.animTime<.68?.2:0});
+   else if(enemy.type==="mech")continue;
+   else if(this.animatedEnemies[enemy.type])
     this.drawArticulatedEnemy(vp,light,base,enemy);
    else if(enemy.hp>0)
     this.drawMesh(this.enemyMeshes[enemy.type],multiply4(vp,multiply4(base,rotateY(enemy.yaw))),light,1,.75,
@@ -1816,10 +1819,20 @@ export class ExplorerRenderer{
   this.drawMesh(this.shipCrewFallbacks.get("buggy-driver"),multiply4(vp,multiply4(seat,translate(0,seatTop-cushionTop(CREW_CUSHION),0))),light,1,.85);
  }
  // Stylised original game-unit meshes; reuse pooled primitive geometry.
+ drawHostileMech(vp,base,unit){
+  const root=multiply4(base,rotateY(-unit.yaw)),tint=unit.flash>0?[1,.55,.35]:[.68,.37,.30];
+  const parts=mechVisual({id:"hostile",gear:{hand:"autocannon",shoulder:"cannon"}},{x:0,y:0,z:0,yaw:0,mechStance:1,gaitPhase:unit.gaitPhase??0,gaitBlend:unit.gaitBlend??0,gaitForward:1,actionTime:unit.actionTime??0,actionSlot:"hand"});
+  for(const p of parts)for(const q of p.details??[]){const mesh=this.ownerPrimitiveMeshes[q.shape];if(!mesh)continue;
+   const rotation=multiply4(rotateY(q.ry??0),q.axis==="x"?rotZ(-Math.PI/2):rotX(q.rx??0)),scale=scale3(q.w,q.h,q.d),local=q.center?multiply4(translate(0,-q.h/2,0),scale):scale;
+   const m=multiply4(root,multiply4(translate(q.x,q.y,q.z),multiply4(rotation,local)));
+   this.drawMesh(mesh,multiply4(vp,m),[.64,.89,.42],1,.88,q.color.map((c,i)=>c*tint[i]));
+  }
+ }
  drawSurfaceSecurityUnit(vp,base,unit){
   const light=[.64,.89,.42],root=multiply4(vp,multiply4(base,multiply4(rotateY(unit.yaw),rotZ((unit.mechStagger??0)*Math.sin((unit.mechStagger??0)*19)*.22)))),tint=unit.flash>0?[1,.48,.34]:unit.faction==="hostile"?[.50,.24,.17]:[.48,.53,.34];
   const part=(kind,x,y,z,w,h,d,col=tint)=>this.drawMesh(this.ownerPrimitiveMeshes[kind],multiply4(root,multiply4(translate(x,y,z),scale3(w,h,d))),light,1,.88,col);
-  if(unit.kind==="infantry"){
+  if(unit.kind==="mech"){this.drawHostileMech(vp,base,unit);}
+  else if(unit.kind==="infantry"){
    part("cube",0,1.12,0,.52,.65,.34);part("sphere",0,1.63,0,.37,.37,.37,[.42,.44,.46]);
    const stride=Math.sin(Math.hypot(unit.x,unit.z)*3)*.19;
    for(const side of [-1,1]){part("cube",side*.15,.44,side*stride,.22,.82,.24);part("cube",side*.36,1.10,-side*stride,.18,.62,.18);}
@@ -1833,9 +1846,9 @@ export class ExplorerRenderer{
    part("cube",0,0,0,size,.12,size*.36);for(const side of [-1,1])part("sphere",side*size*.41,0,0,size*.20,.25,size*.20,[.32,.70,.78]);
   }
   const flying=encounterAltitude(unit.kind)>0;
-  if(this.playerPortableAimActive){const screen=projectScreen(root,[0,flying?0:1.15,0]);if(screen)(this.playerPortableScreenContacts??=[]).push({...screen,id:"patrol:"+unit.id});}
-  part("cube",0,flying?1.4:2.10,0,Math.max(.03,unit.hp/unit.maxHp)*1.2,.075,.075,[.95,.61,.27]);
-  if(this.playerPortableTargetId==="patrol:"+unit.id)part("sphere",0,flying?1.8:2.55,0,.27,.27,.27,[.35,1,.87]);
+  if(this.playerPortableAimActive){const screen=projectScreen(root,[0,flying?0:unit.kind==="mech"?2.7:1.15,0]);if(screen)(this.playerPortableScreenContacts??=[]).push({...screen,id:"patrol:"+unit.id});}
+  part("cube",0,flying?1.4:unit.kind==="mech"?4.95:2.10,0,Math.max(.03,unit.hp/unit.maxHp)*1.2,.075,.075,[.95,.61,.27]);
+  if(this.playerPortableTargetId==="patrol:"+unit.id)part("sphere",0,flying?1.8:unit.kind==="mech"?5.2:2.55,0,.27,.27,.27,[.35,1,.87]);
  }
  drawImpactScars(vp,site){
   for(const scar of site?.impactScars||[]){
@@ -2247,7 +2260,7 @@ export class ExplorerRenderer{
    const highlight=[1,.79,.23];
    const mech=this.hangarBuggyControl?.()?.activeMech;
    for(const p of parts){
-    if(mech?.firstPerson&&p.id?.startsWith(mech.id+"-mech-")&&!p.id.endsWith("-landingFx"))continue;
+    if(mech?.firstPerson&&p.id?.startsWith(mech.id+"-mech-")&&!p.id.endsWith("-landingFx")&&!p.id.includes("-shotFx-"))continue;
     const selectedPart=p.id===selectedBolt||p.id===selected||(selected==="engine"&&buggy.floor.engine?.location==="mounted"&&buggy.floor.engine.parts.some(part=>part.id===p.id));
     if(p.fastenerType){
      this.buggyFastenerMeshes??=Object.fromEntries(FASTENER_SHAPES.map(type=>[type,new Mesh(this.gl,fastenerGeometry(type))]));

@@ -3,6 +3,8 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const finite=(v,f=0)=>Number.isFinite(v)?v:f;
 export const MECH_BOOT_SECONDS=5;
 export const MECH_EVA_RADIUS=1800;
+export const MECH_FUEL_MAX=100;
+export const MECH_HULL_MAX=200;
 const HEAT={cannon:22,missile:22,autocannon:19,shotgun:16};
 const AMMO={cannon:12,missile:4,autocannon:40,shotgun:8};
 const GEAR=["cannon","missile","autocannon","shotgun","sword","hammer","axe","drill","grapple"];
@@ -11,10 +13,10 @@ export function restoreMechSystems(raw={}){
   const s=raw?.equipment?.[k]??{},cap=AMMO[k]??0;
   return [k,{condition:clamp(finite(s.condition,100),0,100),loaded:clamp(Math.floor(finite(s.loaded,cap)),0,cap),reserve:clamp(Math.floor(finite(s.reserve,cap*2)),0,cap*2),uses:clamp(Math.floor(finite(s.uses)),0,1000000),heat:clamp(finite(s.heat),0,100),overheat:finite(s.heat)>=100||!!s.overheat&&finite(s.heat)>35,jam:!!s.jam,spent:!!s.spent&&!!cap}];
  }));
- return {equipment,kits:clamp(Math.floor(finite(raw?.kits,4)),0,4)};
+ return {equipment,fuel:clamp(finite(raw?.fuel,MECH_FUEL_MAX),0,MECH_FUEL_MAX),hull:clamp(finite(raw?.hull,MECH_HULL_MAX),0,MECH_HULL_MAX),kits:clamp(Math.floor(finite(raw?.kits,4)),0,4)};
 }
 export const mechCapacity=id=>AMMO[id]??0;
-export function resupplyMech(s){for(const [id,g] of Object.entries(s.equipment)){const cap=mechCapacity(id);g.loaded=cap;g.reserve=cap*2;g.spent=false;g.heat=0;g.overheat=false;}s.kits=4;return {ok:true,message:"格納庫：予備弾・修理キットを補給"};}
+export function resupplyMech(s){for(const [id,g] of Object.entries(s.equipment)){const cap=mechCapacity(id);g.loaded=cap;g.reserve=cap*2;g.spent=false;g.heat=0;g.overheat=false;}s.kits=4;s.fuel=MECH_FUEL_MAX;s.hull=MECH_HULL_MAX;return {ok:true,message:"格納庫：燃料・機体・弾薬を補給整備"};}
 export function coolMechSystems(s,dt){
  for(const g of Object.values(s?.equipment??{})){g.heat=Math.max(0,finite(g.heat)-Math.max(0,finite(dt))*12);if(g.heat<=35)g.overheat=false;}
 }
@@ -45,7 +47,7 @@ export function mechEquipmentCommand(s,id,action){
 export function mechParkYaw(p,hub={x:0,z:8.5}){return Math.atan2(hub.x-p.x,p.z-hub.z);}
 const angle=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 export function mountMechPose(p,surface=false,targetYaw=p.yaw){
- return {...p,engine:false,bootRemaining:MECH_BOOT_SECONDS,bootFrom:p.yaw,bootTo:targetYaw,mechStance:surface?1:0,standRequested:surface,charge:100,lift:0,vy:0,aimPitch:0};
+ return {...p,engine:false,bootRemaining:MECH_BOOT_SECONDS,bootFrom:p.yaw,bootTo:targetYaw,mechStance:surface?1:0,standRequested:surface,fuel:clamp(finite(p.fuel,MECH_FUEL_MAX),0,MECH_FUEL_MAX),charge:clamp(finite(p.fuel,MECH_FUEL_MAX),0,MECH_FUEL_MAX),hull:clamp(finite(p.hull,MECH_HULL_MAX),0,MECH_HULL_MAX),flightEngaged:false,upHeld:0,lift:0,vy:0,aimPitch:0};
 }
 export function advanceMechBoot(p,dt){
  if(!(p.bootRemaining>0))return p;
@@ -72,10 +74,11 @@ export function stepMechEVA(p,input,dt,{blocked=()=>false}={}){
  const ax=k=>ready?clamp(finite(input[k]),-1,1):0;
  const yaw=p.yaw+ax("turn")*1.6*dt,pitch=clamp(finite(p.aimPitch)+ax("look")*1.3*dt,-1.35,1.35);
  const f=ax("forward"),s=ax("side"),u=ready?Number(!!input.up)-Number(!!input.down):0;
- const n=Math.max(1,Math.hypot(f,s,u)),speed=(input.dash?32:14)*(input.carrying?.65:1);
+ const fuel=clamp(finite(p.fuel,MECH_FUEL_MAX),0,MECH_FUEL_MAX),n=Math.max(1,Math.hypot(f,s,u)),speed=(fuel>0?(input.dash?32:14):4)*(input.carrying?.65:1);
  const dx=(Math.sin(yaw)*f*Math.cos(pitch)+Math.cos(yaw)*s)/n*speed*dt;
  const dy=(Math.sin(pitch)*f+u)/n*speed*dt,dz=(-Math.cos(yaw)*f*Math.cos(pitch)+Math.sin(yaw)*s)/n*speed*dt;
- const q={...p,x:p.x+dx,y:p.y+dy,z:p.z+dz,yaw,aimPitch:pitch,mechStance:1,space:true,thrust:Math.hypot(dx,dy,dz)>.0001,speed:Math.hypot(dx,dy,dz)/dt,actionTime:Math.max(0,finite(p.actionTime)-dt),ejectTime:Math.max(0,finite(p.ejectTime)-dt),spec:{...p.spec,eyeHeight:4.42}};
- if(Math.hypot(q.x,q.y,q.z)>MECH_EVA_RADIUS||blocked(p,q))return {...q,x:p.x,y:p.y,z:p.z,speed:0,thrust:false};
+ const moving=Math.hypot(dx,dy,dz)>.0001,used=moving&&fuel>0?Math.min(fuel,dt*(1.15+(input.dash?.9:0))):0;
+ const q={...p,fuel:fuel-used,charge:fuel-used,x:p.x+dx,y:p.y+dy,z:p.z+dz,yaw,aimPitch:pitch,mechStance:1,space:true,thrust:Math.hypot(dx,dy,dz)>.0001,speed:Math.hypot(dx,dy,dz)/dt,actionTime:Math.max(0,finite(p.actionTime)-dt),ejectTime:Math.max(0,finite(p.ejectTime)-dt),spec:{...p.spec,eyeHeight:4.42}};
+ if(fuel===0&&Math.hypot(q.x,q.y,q.z-32.5)>=Math.hypot(p.x,p.y,p.z-32.5)||Math.hypot(q.x,q.y,q.z)>MECH_EVA_RADIUS||blocked(p,q))return {...q,x:p.x,y:p.y,z:p.z,speed:0,thrust:false};
  return q;
 }

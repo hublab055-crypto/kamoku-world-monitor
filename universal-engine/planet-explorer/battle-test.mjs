@@ -4,6 +4,7 @@ import {spawnHostileFormation,nearestAliveAlly,stepAlliedCombat} from "./tactica
  * damaging the player's campaign state. Coordinates use explorer X/Z metres.
  */
 export const TEST_ENEMIES=Object.freeze({
+ mech:Object.freeze({name:"敵性大型ロボ",hp:160,radius:1.45,speed:3.6,height:4.65}),
  slime:Object.freeze({name:"スライム",hp:30,radius:.72,speed:.72,height:1.22}),
  goblin:Object.freeze({name:"ゴブリン",hp:45,radius:.60,speed:1.15,height:1.93}),
  bandit:Object.freeze({name:"盗賊",hp:65,radius:.65,speed:1.38,height:2.10}),
@@ -41,7 +42,7 @@ export class BattleTest{
   return {ok:true,enemy,message:"👾 "+config.name+"が前方に出現しました（HP "+config.hp+"）。"};
  }
  /** Animated approach, attack, guard, hit and death in isolated battle sandbox. */
- advance(dt,player,playerAction=null,squad=null,{guardTargets=[],onGuardHit=null}={}){
+ advance(dt,player,playerAction=null,squad=null,{guardTargets=[],onGuardHit=null,onMechHit=null}={}){
   if(!Number.isFinite(dt)||dt<0)throw TypeError("Invalid battle timestep");
   if(!player)return;
   const step=clamp(dt,0,.1);
@@ -103,8 +104,8 @@ export class BattleTest{
      e.attackLanded=true;
      const viable=target.kind==="guard"?guards.some(g=>g.id===target.id&&g.hp>0):
       target.id==="player"?this.playerHp>0:(squad?.get(target.id)?.hp||0)>0;
-     if(d<3.0&&viable){
-      const points=e.type==="orc"?12:e.type==="demon"?14:e.type==="skeleton"?7:8;
+     if(d<(e.type==="mech"?22:3.0)&&viable){
+      const points=e.type==="mech"?9:e.type==="orc"?12:e.type==="demon"?14:e.type==="skeleton"?7:8;
       if(target.kind==="guard"){
        const hit=typeof onGuardHit==="function"?onGuardHit(target.id,points,e):null;
        if(hit?.ok){
@@ -112,6 +113,8 @@ export class BattleTest{
         this.enemyHits.push({name:e.name,damage:hit.damage,hp:hit.hp,guardId:target.id,
          message:e.name+" → 衛兵：-"+hit.damage+" HP"+(hit.defeated?"（撃破）":"")});
        }
+      }else if(target.id==="player"&&typeof onMechHit==="function"&&onMechHit(points,e)){ 
+       // The mounted M-01 receives this game damage instead of the avatar.
       }else{
        const ally=target.id==="player"?null:squad?.get(target.id);
        const defending=target.id==="player"?this.playerGuard>0:(ally?.guardTime||0)>0;
@@ -136,8 +139,9 @@ export class BattleTest{
      playerAction.kind==="spear"?.70:.52;
     continue;
    }
-   if(d>2.45){
-    const travel=Math.min(d-2.45,e.speed*step);
+   const stop=e.type==="mech"?13:2.45;
+   if(d>stop){
+    const travel=Math.min(d-stop,e.speed*step);
     e.x+=dx/(d||1)*travel;e.z+=dz/(d||1)*travel;
     e.walkPhase=(e.walkPhase||0)+travel*6.5;
     if(e.anim!=="walk"){e.anim="walk";e.animTime=0;}

@@ -9,13 +9,14 @@ export const PORTABLE_GEAR=Object.freeze({
  sniper:{name:'スナイパーライフル',charges:6,stock:48,effect:16,targets:['infantry']},
  drone:{name:'ドローン',charges:8,stock:32,effect:10,targets:['infantry','drone','light']}
 });
-const TYPES={infantry:{name:'敵性歩兵',hp:36},drone:{name:'偵察ドローン',hp:28},light:{name:'軽装甲車',hp:48},armor:{name:'重装甲車',hp:76},aircraft:{name:'敵性航空機',hp:64},ship:{name:'敵性小型艦',hp:90}};
+const TYPES={mech:{name:'敵性大型ロボ',hp:160},infantry:{name:'敵性歩兵',hp:36},drone:{name:'偵察ドローン',hp:28},light:{name:'軽装甲車',hp:48},armor:{name:'重装甲車',hp:76},aircraft:{name:'敵性航空機',hp:64},ship:{name:'敵性小型艦',hp:90}};
 // Provisional game-only encounter presets; no economy reward is attached.
 export const PROVISIONAL_WAVES=Object.freeze([
  Object.freeze(['infantry','infantry','infantry']),
  Object.freeze(['infantry','light','armor','drone']),
  Object.freeze(['infantry','drone','light','armor','aircraft','ship'])
 ]);
+export const MECH_WAVES=Object.freeze([Object.freeze(['mech']),Object.freeze(['mech','mech']),Object.freeze(['mech','mech','mech'])]);
 export const WAVE_BREAK_SECONDS=8;
 const valid=(n,min,max,fallback)=>Number.isFinite(n)?Math.max(min,Math.min(max,n)):fallback;
 const whole=(n,max,fallback=0)=>Math.floor(valid(n,0,max,fallback));
@@ -120,7 +121,7 @@ export class SurfaceEncounter{
   this.auto=saved?.auto!==false;this.elapsed=valid(saved?.elapsed,0,60,0);this.started=!!saved?.started;this.sequence=whole(saved?.sequence,1e6);
   this.units=(Array.isArray(saved?.units)?saved.units:[]).slice(0,6).filter(u=>Object.hasOwn(TYPES,u?.kind)&&Number.isFinite(u.x)&&Number.isFinite(u.z)).map((u,i)=>this.make(u.kind,u.x,u.z,u.id??`patrol-${this.sequence}-${i}`,u));
   const wave=saved?.wave,phase=wave?.phase;
-  this.wave=['active','intermission','complete','aborted'].includes(phase)&&Number.isInteger(wave?.index)&&wave.index>=0&&wave.index<PROVISIONAL_WAVES.length?{phase,index:wave.index,rest:phase==='intermission'?valid(wave.rest,0,WAVE_BREAK_SECONDS,0):0}:null;
+  this.wave=['active','intermission','complete','aborted'].includes(phase)&&Number.isInteger(wave?.index)&&wave.index>=0&&wave.index<PROVISIONAL_WAVES.length?{phase,...(wave.mode==='mech'?{mode:'mech'}:{}),index:wave.index,rest:phase==='intermission'?valid(wave.rest,0,WAVE_BREAK_SECONDS,0):0}:null;
   if(this.wave)this.started=true;
   this.hazardTime=0;
  }
@@ -128,23 +129,24 @@ export class SurfaceEncounter{
  snapshot(){return {auto:this.auto,elapsed:this.elapsed,started:this.started,sequence:this.sequence,wave:this.wave?{...this.wave}:null,units:this.units.map(({flash,mechStagger,...u})=>({...u}))};}
  reset(){this.units=[];this.elapsed=0;this.started=false;this.wave=null;this.hazardTime=0;}
  get living(){return this.units.filter(u=>u.hp>0);}
+ get wavePresets(){return this.wave?.mode==="mech"?MECH_WAVES:PROVISIONAL_WAVES;}
  get waveRunning(){return this.wave?.phase==='active'||this.wave?.phase==='intermission';}
  get waveInfo(){
   if(!this.wave)return null;
   const {phase,index,rest}=this.wave;
-  return {phase,number:index+1,total:PROVISIONAL_WAVES.length,remaining:this.living.length,initial:PROVISIONAL_WAVES[index].length,
-   cleared:phase==='complete'?PROVISIONAL_WAVES.length:phase==='intermission'?index+1:index,seconds:Math.ceil(rest)};
+  return {phase,number:index+1,total:this.wavePresets.length,remaining:this.living.length,initial:this.wavePresets[index].length,
+   cleared:phase==='complete'?this.wavePresets.length:phase==='intermission'?index+1:index,seconds:Math.ceil(rest)};
  }
  spawnKinds(kinds,practice=false){
   this.started=true;this.sequence++;
-  this.units=kinds.map((kind,i)=>{const bearing=i*Math.PI*2/kinds.length+.38,radius=practice?80:135;
+  this.units=kinds.map((kind,i)=>{const bearing=i*Math.PI*2/kinds.length+.38,radius=practice?(kind==="mech"?40:80):135;
    return this.make(kind,Math.sin(bearing)*radius,Math.cos(bearing)*radius,`patrol-${this.sequence}-${i}`,practice?{faction:'hostile'}:{});
   });
  }
- start(){if(this.living.length||this.waveRunning)return false;this.wave=null;this.spawnKinds(Object.keys(TYPES));return true;}
- startWaves(){
+ start(){if(this.living.length||this.waveRunning)return false;this.wave=null;this.spawnKinds(Object.keys(TYPES).filter(k=>k!=="mech"));return true;}
+ startWaves(mode="standard"){
   if(this.living.length||this.waveRunning)return false;
-  this.wave={phase:'active',index:0,rest:0};this.spawnKinds(PROVISIONAL_WAVES[0],true);return true;
+  this.wave={phase:'active',...(mode==='mech'?{mode:'mech'}:{}),index:0,rest:0};this.spawnKinds(this.wavePresets[0],true);return true;
  }
  stopWaves(){
   if(!this.waveRunning)return false;
@@ -152,24 +154,33 @@ export class SurfaceEncounter{
  }
  advanceWave(step){
   if(this.wave?.phase==='active'&&!this.living.length){
-   if(this.wave.index+1===PROVISIONAL_WAVES.length){this.wave.phase='complete';return {kind:'wave-complete',message:'仮WAVE：全ウェーブクリア！'};}
+   if(this.wave.index+1===this.wavePresets.length){this.wave.phase='complete';return {kind:'wave-complete',message:'仮WAVE：全ウェーブクリア！'};}
    this.wave.phase='intermission';this.wave.rest=WAVE_BREAK_SECONDS;
    return {kind:'wave-clear',message:`WAVE ${this.wave.index+1} クリア・次のWAVEを待機`};
   }
   if(this.wave?.phase==='intermission'){
    this.wave.rest=Math.max(0,this.wave.rest-step);
-   if(this.wave.rest<=1e-8){this.wave={phase:'active',index:this.wave.index+1,rest:0};this.spawnKinds(PROVISIONAL_WAVES[this.wave.index],true);
-    return {kind:'wave-start',message:`WAVE ${this.wave.index+1}/${PROVISIONAL_WAVES.length} 開始`};}
+   if(this.wave.rest<=1e-8){this.wave={...this.wave,phase:'active',index:this.wave.index+1,rest:0};this.spawnKinds(this.wavePresets[this.wave.index],true);
+    return {kind:'wave-start',message:`WAVE ${this.wave.index+1}/${this.wavePresets.length} 開始`};}
   }
   return null;
  }
- advance(dt,{enabled=true,autoAllowed=true,passable=()=>true}={}){
+ advance(dt,{enabled=true,autoAllowed=true,passable=()=>true,mechTarget=null,onMechAttack=()=>{}}={}){
   const step=valid(dt,0,.12,0);if(!enabled||!step)return null;
   const event=this.advanceWave(step);
   if(this.auto&&autoAllowed&&!this.started){this.elapsed=Math.min(60,this.elapsed+step);if(this.elapsed>=60)this.start();}
   for(const u of this.living){
    u.flash=Math.max(0,u.flash-step);
    if(u.mechStagger>0){u.mechStagger=Math.max(0,u.mechStagger-step);continue;}
+   if(u.kind==="mech"){
+    const target=mechTarget??{x:0,z:0,lift:0,hp:0},dx=target.x-u.x,dz=target.z-u.z,d=Math.hypot(dx,dz);
+    u.yaw=Math.atan2(dx,-dz);u.actionTime=Math.max(0,(u.actionTime??0)-step);u.cooldown=Math.max(0,(u.cooldown??.6)-step);u.faction="hostile";
+    const n=Math.max(0,Math.min(d-12,step*3.6)),x=u.x+dx/Math.max(.001,d)*n,z=u.z+dz/Math.max(.001,d)*n;
+    let moving=false;if(n&&passable(x,z,u)){u.x=x;u.z=z;moving=true;u.gaitPhase=((u.gaitPhase??0)+n/2.1*Math.PI*2)%(Math.PI*2);}
+    u.gaitBlend=Math.max(0,Math.min(1,(u.gaitBlend??0)+(moving?1:-1)*step*5));u.gaitForward=1;
+    if(mechTarget?.hp>0&&Math.hypot(d,mechTarget.lift??0)<30&&u.cooldown===0){u.cooldown=1.6;u.actionTime=.24;onMechAttack(u,mechTarget);}
+    continue;
+   }
    const d=Math.hypot(u.x,u.z);if(d<=72)u.faction='hostile';
    if(d<=32)continue;
    const n=Math.min(d-32,step*2.6),x=u.x*(1-n/d),z=u.z*(1-n/d);

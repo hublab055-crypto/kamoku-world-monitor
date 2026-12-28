@@ -109,7 +109,7 @@ export class ConquestSystem{
  }
  makeWave(a,index){
   a.wave=index;const count=index===0?2:3;
-  a.units=Array.from({length:count},(_,i)=>({id:a.id+"-w"+index+"-"+i,hp:index>=3?80:65,maxHp:index>=3?80:65}));
+  a.units=Array.from({length:count},(_,i)=>{const mech=index>=3&&i===count-1,hp=mech?160:index>=3?80:65;return {id:a.id+"-w"+index+"-"+i,kind:mech?"mech":"infantry",hp,maxHp:hp};});
  }
  updateUnit(id,hp,member){
   const a=this.active,u=a?.units.find(x=>x.id===id);
