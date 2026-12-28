@@ -1,3 +1,4 @@
+import {CABIN_OUTFITS,CABIN_GEAR,applyCabinLife} from "./ship-cabin-life.mjs?v=20261228-life";
 import {mechTarget,mechCanUse} from "./crew-mech.mjs?v=20261227-mech";
 import {dockPortId,dockPortName} from "./space-station.mjs?v=20261227-city-expansion";
 import {installOfficerCommandDialog,canOpenOfficerCommand,assignOfficerCompanion,officerCargoGateAvailable} from "./officer-command-ui.mjs?v=20261224-officer-rts";
@@ -7,7 +8,7 @@ import {playerPortableZone,playerPortableTargets} from "./player-portable.mjs?v=
 import {portableViewContact} from "./portable-view-aim.mjs?v=20261226-aim";
 import {installPlayerPortableUI} from "./player-portable-ui.mjs?v=20261226-aim";
 import {pickArmoryDisplay} from "./armory-display.mjs?v=20261225-rack-select";
-import {PORTABLE_GEAR,encounterAltitude} from "./surface-security.mjs?v=20261226-aim";
+import {PORTABLE_GEAR,encounterAltitude,SecurityArmory} from "./surface-security.mjs?v=20261226-aim";
 import {appearanceLabel} from "./gear-appearance.mjs?v=20261225-custom";
 import {SECURITY_IDS,securityMount} from "./ship-security.mjs?v=20261224-access";
 import {CrewSortie} from "./crew-sortie.mjs?v=20261223-defense-watch";
@@ -18,7 +19,7 @@ import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-cleara
 import {ExcavationLedger,excavationCounts,reachableNode,cargoMass} from "./excavator-work.mjs";
 import {installDeckOperationsUI} from "./ship-deck-operations-ui.mjs?v=20261224-access";
 import {INNER_HATCH_Z,stationNear,roofAirlockNear} from "./ship-deck-operations.mjs?v=20261224-access";
-import {CrewMining,advanceGroundCrew,crewGroundFireReady,atDutyStation} from "./crew-duty.mjs?v=20261224-officer-rts";
+import {CrewMining,advanceGroundCrew,crewGroundFireReady,atDutyStation} from "./crew-duty.mjs?v=20261228-life";
 import {stepSurfaceDrive as crewSurfaceStep,shipFrame as crewShipFrame,surfaceHullBlocked as crewHullBlocked,surfaceHeight as crewSurfaceHeight,surfacePoseSnapshot as crewSurfaceSnapshot} from "./buggy-surface-drive.mjs?v=20261223-defense-watch";
 import {SpaceCombat} from "./space-combat.mjs?v=20261227-city-expansion";
 import {aimTurret} from "./ship-turrets.mjs?v=20261223-defense-watch";
@@ -51,13 +52,13 @@ import {SolarSystem,BODIES,STAR_SYSTEMS,bodyById,createCelestialPlanet,applyCele
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
-import {ShipJourney} from "./ship-journey.mjs?v=20261228-rings";
-import {SHIP_CREW,SHIP_STATIONS} from "./ship-interior.mjs?v=20261224-access";
-import {SurfaceStarship} from "./surface-starship.mjs?v=20261227-personal-cabin";
+import {ShipJourney} from "./ship-journey.mjs?v=20261228-life-rings";
+import {SHIP_CREW,SHIP_STATIONS} from "./ship-interior.mjs?v=20261228-life";
+import {SurfaceStarship} from "./surface-starship.mjs?v=20261228-life";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261222-walk-clearance";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
-import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261227-personal-cabin";
+import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261228-life";
 import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261227-mech";
 import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261227-city-expansion";
 import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20261223-defense-watch";
@@ -66,7 +67,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261228-rings";
+import {ExplorerRenderer} from "./render.mjs?v=20261228-life-rings";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -454,7 +455,14 @@ function playerPortableChange(action,key){
    result=id?armory.playerFire(target,{combat,damage:shipDefenseShot}):armory.playerFireEmpty({combat});break;
   }
  }
- if(result?.ok)conquestDirty=true;
+ if(result?.ok){
+  conquestDirty=true;
+  if(action==="fire"&&armory.player.equipped){
+   const c=voyage?.interior?.personalCabin||surfaceShip.personalCabin;
+   const wear=applyCabinLife(c.life,"wear",armory.player.equipped);
+   if(wear.ok){const next={...c,life:wear.life};surfaceShip.personalCabin=next;if(voyage?.interior)voyage.interior.personalCabin=next;}
+  }
+ }
  return result;
 }
 // Practice uses the landed ship's existing fictional encounter and armory.
@@ -5435,6 +5443,9 @@ shipCombatUI=installSpaceCombatUI({getVoyage:()=>voyage,getRenderer:()=>renderer
   return result;
  });
  crewAction("ついてきて / 待機",id=>voyage?.interior?.setFollowing(id));
+ crewAction("自室へ招待",id=>voyage?.interior?.cabinCrewOrder(id,"invite"));
+ crewAction("本人の個室へ",id=>voyage?.interior?.cabinCrewOrder(id,"room"));
+ crewAction("持ち場に戻る",id=>voyage?.interior?.cabinCrewOrder(id,"return"));
  crewAction("🪑 席に座る / 立つ",id=>{
   const member=voyage?.interior?.crew?.find(c=>c.id===id);
   return voyage?.interior?.setCrewSeated(id,!member?.seated);
@@ -5468,6 +5479,37 @@ shipCombatUI=installSpaceCombatUI({getVoyage:()=>voyage,getRenderer:()=>renderer
  shipInteractionUI=installShipInteractionUI({get:()=>voyage,
  getRoutes:shipRoutes,onSit:shipSit,onStand:shipStand,onHatch:shipToggleHatch,
  onExit:shipEgress,onTransfer:startShipTransfer,onChooseRoute:setShipDestination,notify:log,
+ getCabinGear:()=>surfaceShip?.securityArmory,
+ onCabinLife:(id,action,key)=>{
+  const i=voyage?.interior,ship=surfaceShip;
+  if(!i||!voyage.active||!ship||crewTestState||voyage.carrierDocking?.visitor)return {ok:false,message:"通常の自艦で操作してください"};
+  if(action==="guest-invite"||action==="guest-return")return i.cabinCrewOrder(id,action==="guest-invite"?"invite":"return");
+  if(action==="guest-chat"){const r=i.socialAction(id,"chat");if(r.ok){crewVoice?.sayInteraction(i,id,"talk");saveCelestialVoyage();}return r;}
+  const guest=action==="eat-together"?i.crew.find(c=>c.id===key&&c.cabinOrder?.kind==="invite"&&!c.cabinOrder.route.length&&i.distance(c)<2.6&&i.canReachCrew(c)):null;
+  if(action==="eat-together"&&(!guest||i.personalCabin.life.food<2))return {ok:false,message:"友人の近くで、2食分の備蓄を用意してください"};
+  if(guest)action="eat";
+  if(action==="stand")return i.cabinAction(id,action);
+  const old=i.personalCabin,oldShip=ship.personalCabin,oldFit=avatarV10,oldArmory=ship.securityArmory.snapshot();
+  if(action==="outfit"&&avatarV10.player.model==="classic")return {ok:false,message:"V10アバターに切り替えると衣装を変更できます"};
+  if(action==="outfit"&&!Object.hasOwn(CABIN_OUTFITS,key))return {ok:false,message:"衣装を選択してください"};
+  if(action==="service"&&Object.hasOwn(CABIN_GEAR,key)&&ship.securityArmory.player.equipped!==key)return {ok:false,message:"整備する装備を携行してください"};
+  let result=i.cabinAction(id,action,key);if(!result.ok)return result;
+  if(guest){i.personalCabin.life.food--;i.cabinActivity.guestId=guest.id;result.message=guest.name+"と食事をしました";}
+  if(action==="outfit"){
+   if(i.suitOn)return {ok:false,message:"与圧服を解除してから着替えてください"};
+   applyAvatarV10({...avatarV10,player:{...avatarV10.player,outfit:key,appearance:{...avatarV10.player.appearance,outfit:key}}});
+   result={ok:true,message:CABIN_OUTFITS[key]+"に着替えました"};
+  }
+  if(action==="weapon"){
+   result=key==="return"?ship.securityArmory.playerReturn({atRack:true}):ship.securityArmory.playerEquip(key,{atRack:true});
+   if(!result.ok)return result;
+  }
+  ship.personalCabin=i.personalCabin;
+  const saved=saveCelestialVoyage();
+  if(!saved.ok){i.personalCabin=old;i.cabinActivity=null;ship.personalCabin=oldShip;ship.securityArmory=new SecurityArmory(oldArmory);applyAvatarV10(oldFit);return saved;}
+  if(action==="outfit")saveAvatarV10(avatarV10);
+  return result;
+ },
  onCabinSave:cabin=>{
   if(!surfaceShip||crewTestState)return {ok:false,message:"通常の自艦で編集してください"};
   const old=surfaceShip.personalCabin;surfaceShip.personalCabin=cabin;

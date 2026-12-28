@@ -1,4 +1,4 @@
-import {normalizeCabin} from "./ship-personal-cabin.mjs?v=20261227-personal-cabin";
+import {normalizeCabin} from "./ship-personal-cabin.mjs?v=20261228-life";
 import {SecurityArmory,SurfaceEncounter} from "./surface-security.mjs?v=20261226-aim";
 import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
 /** Single mobile spacecraft: a parked geodetic footprint; only one planet can own it. */
@@ -135,3 +135,4 @@ export class SurfaceStarship{
  snapshot(){return {schemaVersion:2,personalCabin:normalizeCabin(this.personalCabin),impactScars:this.impactScars.map(q=>({position:[...q.position],weapon:q.weapon})),securityArmory:this.securityArmory.snapshot(),surfaceEncounter:this.surfaceEncounter.snapshot(),shipSystems:this.shipSystems,fuel:this.fuel,bodyId:this.bodyId,lat:this.lat,lon:this.lon,yaw:this.yaw,hatchOpen:this.hatchOpen,flight:this.flight,landingProgress:this.landingProgress,padElevationM:this.padElevationM,recallProgress:this.recallProgress,recallFrom:this.recallFrom,recallTo:this.recallTo,recallDuration:this.recallDuration,remotePilotId:this.remotePilotId};}
  static fromSnapshot(data){return new SurfaceStarship([1,2].includes(data?.schemaVersion)?data:null);}
 }
+

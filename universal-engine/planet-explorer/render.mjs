@@ -1,4 +1,5 @@
-import {personalCabinGeometry} from "./ship-personal-cabin-geometry.mjs?v=20261227-personal-cabin";
+import {CREW_CABINS} from "./ship-cabin-life.mjs?v=20261228-life";
+import {personalCabinGeometry} from "./ship-personal-cabin-geometry.mjs?v=20261228-life";
 import {stationExteriorGeometry} from "./station-exterior-geometry.mjs?v=20261227-city-expansion";
 import {avatarModelScale} from "./avatar-model-profiles.mjs";
 import {portAvatarProfile,portAvatarPose} from "./port-avatar-profiles.mjs?v=20261227-avatar-types";
@@ -45,10 +46,10 @@ import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
-import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261227-personal-cabin";
+import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261228-life";
 import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261227-avatar-types";
 import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=20261227-avatar-types";
-import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261227-personal-cabin";
+import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261228-life";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs";
 import {geoNormal,geoOffset,geoLocal,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
 import {buildRiverWaterPatch} from "./landscape-relief.mjs";
@@ -109,7 +110,7 @@ import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT
 import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20261223-defense-watch";
 import {windshieldTelemetry,windshieldBodyId,compassLabel,pitchLadderOffset} from "./ship-windshield-hud.mjs?v=20261116-pitch-ladder";
 import {starshipDescentHeight} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
-import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261227-personal-cabin";
+import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261228-life";
 import {shipCameraPose} from "./ship-view-controls.mjs?v=20261223-defense-watch";
 import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261227-city-expansion";
 import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261227-city-expansion";
@@ -1908,8 +1909,11 @@ export class ExplorerRenderer{
  drawShipAvatars(vp,person,dt,showPlayer){
   const light=[-.30,.9,.52];
   const actors=person.greetings.actors(person);
-  for(const actor of actors){
-   const player=actor.id==="player";
+  for(const sourceActor of actors){
+   const player=sourceActor.id==="player",member=player?null:person.crew.find(c=>c.id===sourceActor.id);
+   const room=member?.cabinOrder?.kind==="room"&&member.cabinOrder.route.length===0&&person.distance(member)>1.5&&!person.greetings.pair?CREW_CABINS.find(r=>r.id===member.id):null;
+   const cabinPose=player?person.cabinActivity?.pose:room?{x:room.bed.x,z:room.bed.z,yaw:Math.PI/2,baseY:.54,motion:"sleep"}:person.cabinActivity?.guestId===sourceActor.id?{x:member.x,z:member.z,yaw:sourceActor.yaw,motion:"eat"}:null;
+   const actor=cabinPose?{...sourceActor,...cabinPose,time:null,seated:cabinPose.motion==="Seated"}:sourceActor;
    if(player&&!showPlayer)continue;
    const distance=Math.hypot(actor.x-person.x,actor.z-person.z);
    const sameRoom=person.canReachCrew(actor)||!player&&actor.deck==="roof"&&person.deck==="roof";
@@ -1918,10 +1922,10 @@ export class ExplorerRenderer{
     const screen=projectScreen(vp,[actor.x,deckHeight(actor.deck||"upper",actor.z)+1.33,actor.z]);
     if(screen?.onScreen&&sameRoom)this.shipCrewHitPoints.push({...screen,id:actor.id});
    }
-   const y=player?deckHeight(person.deck??"upper",person.z,person.hatchPassable,person.rampEndY):deckHeight(actor.deck||"upper",actor.z);
+   const y=player?deckHeight(person.deck??"upper",person.z,person.hatchPassable,person.rampEndY)+(cabinPose?.baseY||0):deckHeight(actor.deck||"upper",actor.z)+(cabinPose?.baseY||0);
    const seated=actor.motion==="Seated"||actor.seated===true;
    const home=!player&&seated?SHIP_CREW.find(item=>item.id===actor.id):null;
-   const yaw=home?crewSeatYaw(home):player&&seated?Math.PI:actor.yaw;
+   const yaw=cabinPose?actor.yaw:home?crewSeatYaw(home):player&&seated?Math.PI:actor.yaw;
    const transform=multiply4(translate(home?.x??actor.x,y,home?.z??actor.z),rotateY(yaw));
    const gesture=actor.time===null?null:actor;
    const gaze=!player&&actor.talking?{yaw:0,pitch:.04+.035*Math.sin((person.routine?.clock||0)*2)}:
@@ -1936,7 +1940,7 @@ export class ExplorerRenderer{
    const voiceSpeaking=!player&&this.shipVoiceSpeakerId===actor.id;
    const asset=this.drawAvatarV10(actor.id,vp,transform,light,dt,{motion:actor.motion,
     talking:Boolean(actor.speaking||voiceSpeaking),time:actor.time,gesture,lookAt:gaze,
-    shipSeatTop:seated?cushionTop(player?PILOT_CUSHION:CREW_CUSHION):undefined,
+    shipSeatTop:cabinPose?.seatTop??(seated?cushionTop(player?PILOT_CUSHION:CREW_CUSHION):undefined),
     spaceSuit:player?person.suitOn:actor.suitOn,firstPerson:player&&this.xrView?.mode==="vr"&&!this.xrView.showAvatar});
    if(!player&&(actor.speaking||this.shipVoiceSpeakerId===actor.id)){
     const floatY=y+2.18+.055*Math.sin((person.routine?.clock||0)*3);
@@ -1944,12 +1948,24 @@ export class ExplorerRenderer{
     this.drawMesh(this.shipCrewTalkMarker,mark,light,1,.98);
    }
    this.drawSecurityGear(vp,transform,actor,light);
+   if(player&&!person.suitOn){
+    const gs=person.personalCabin?.life?.gadgets||{},root=multiply4(vp,transform);
+    const prop=(x,y,z,w,h,d,color)=>this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(root,multiply4(translate(x,y,z),scale3(w,h,d))),light,1,.92,color);
+    if(gs.watch?.equipped)prop(-.35,1.03,.01,.10,.06,.11,[.76,.63,.32]);
+    if(gs.glasses?.equipped){for(const dx of [-.07,.07])prop(dx,1.64,.145,.115,.07,.035,[.22,.47,.56]);}
+    if(gs.scanner?.equipped)prop(.25,1.05,-.12,.12,.20,.06,[.12,.62,.68]);
+    if(gs.tablet?.equipped)prop(-.23,1.10,-.15,.24,.34,.035,[.17,.38,.48]);
+    if(gs.lamp?.equipped)prop(.23,1.12,.10,.08,.16,.08,[.75,.75,.46]);
+    if(gs.pen?.equipped)prop(-.13,1.35,.15,.025,.12,.025,[.77,.68,.37]);
+    if(person.cabinActivity?.action==="eat")prop(.21,1.27,.28,.24,.07,.18,[.82,.55,.28]);
+    if(person.cabinActivity?.action==="drink")prop(.21,1.30,.28,.10,.18,.10,[.48,.76,.84]);
+   }
    if(asset)continue;
    if(player){
      // XR renders one authored player plus tracked hands, never the old rig.
      if(this.xrView?.mode==="vr")continue;
      this.drawArticulated(vp,translate(actor.x,y,actor.z),{yaw:actor.yaw,moving:person.greetings.playerMoving,totalDistanceM:0,walkSpeed:2.6},
-     light,dt,this.animator,this.expression,{action:person.seated?"sit":"idle",progress:0});
+     light,dt,this.animator,this.expression,{action:cabinPose?(cabinPose.motion==="Seated"?"sit":cabinPose.motion):person.seated?"sit":"idle",progress:0});
     continue;
    }
    const fallbackKey=actor.id+":"+(seated?"seat":"stand");
@@ -2801,7 +2817,7 @@ export class ExplorerRenderer{
      }}));
    }
    const interaction=person.greetings.pair;
-   const crewCamera=!person.buggyMounted&&!xr&&!chase&&!remote&&!person.seated&&!["ramp","roof","roof-ramp"].includes(person.deck)&&person.z<INNER_HATCH_Z-.28&&!(person.deck==="upper"&&person.z>=ROOF_INNER_Z-1)&&Boolean(this.shipCrewView||interaction);
+   const crewCamera=!person.buggyMounted&&!xr&&!chase&&!remote&&!person.seated&&!["ramp","roof","roof-ramp"].includes(person.deck)&&person.z<INNER_HATCH_Z-.28&&!(person.deck==="upper"&&person.z>=ROOF_INNER_Z-1)&&Boolean(this.shipCrewView||interaction||person.cabinActivity);
    if(!crewCamera)this.shipCrewCamera=null;
    if(crewCamera){
     const yaw=person.greetings.playerYaw??(Math.PI-person.yaw);
@@ -2828,6 +2844,12 @@ export class ExplorerRenderer{
      camera.target=previous.target.map((value,index)=>value+(camera.target[index]-value)*blend);
     }
     this.shipCrewCamera={eye:camera.eye,target:camera.target,interaction};
+   }
+   if(crewCamera&&person.cabinActivity?.pose){
+    const pose=person.cabinActivity.pose,y=deckHeight(person.deck,person.z),target=[pose.x,y+(pose.motion==="sleep"?.72:pose.motion==="Seated"?1.0:1.32),pose.z];
+    const spots=[[person.x,person.z],[person.x+.8,person.z],[person.x-.8,person.z],[person.x,person.z+.8],[person.x,person.z-.8]];
+    const spot=spots.find(([x,z])=>Math.hypot(x-pose.x,z-pose.z)>.70&&person.canOccupy(x,z,{ignoreCrew:true}));
+    if(spot){camera.eye=[spot[0],y+1.68,spot[1]];camera.target=target;camera.fovDeg=83;}
    }
    // Optional shell-follow view rotates the camera only; walking position and
    // the user's physical VR head pose are never overridden.
