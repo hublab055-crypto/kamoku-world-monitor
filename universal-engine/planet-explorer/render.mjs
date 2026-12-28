@@ -47,7 +47,7 @@ import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
-import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261228-life";
+import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261228-life-mech-ops";
 import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261227-avatar-types";
 import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=20261227-avatar-types";
 import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261228-life";
@@ -115,7 +115,7 @@ import {starshipDescentHeight} from "./surface-starship-landing.mjs?v=20261222-w
 import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261228-life";
 import {shipCameraPose} from "./ship-view-controls.mjs?v=20261223-defense-watch";
 import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261227-city-expansion";
-import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261227-city-expansion";
+import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261227-city-expansion-mech-ops";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {CAPTURE_DURATION_SECONDS,capturePose,captureStars,captureStarGeometry} from "./custody-effects.mjs?v=0.9i-capture";
 import {GUARD_POSTS} from "./law-system.mjs?v=0.9e-guard";
@@ -2836,8 +2836,9 @@ export class ExplorerRenderer{
    const buggyDriver=!xr&&person.buggyMounted?this.hangarBuggyControl?.()?.chaseCamera:null;
    if(buggyDriver){
     const p=buggyDriver.pose;
-    Object.assign(camera,buggyChaseCamera(p,{inside:true,lookYaw:person.buggyLookYaw??0,lookPitch:person.pitch??0,
+    Object.assign(camera,buggyChaseCamera(p,{inside:!p.space,lookYaw:person.buggyLookYaw??0,lookPitch:person.pitch??0,
      allowed:(x,y,z,r)=>{
+      if(p.space)return Math.abs(x)>12||z>EXIT_RAMP.end||z<-17||y>9||y<-4;
       if(Math.abs(x)>SHIP_HALF_WIDTH-.3||z< -12.65)return false;
       if(z>=SHIP_STERN-.18&&z<=EXIT_RAMP.end+.2&&(!v.hatchOpen||Math.abs(x)>EXIT_RAMP.halfWidth-.14||y>HATCH_HEIGHT-.12))return false;
       return r<1.45||z>SHIP_STERN||person.canOccupy(x,z,{deck:"lower",ignoreCrew:true});
@@ -3036,7 +3037,7 @@ export class ExplorerRenderer{
     if(!this.shipCombat)this.drawShipTurret(mountVP,CIWS_MOUNT);
    }
    if(this.shipCombat){
-    const encounterVisible=combatEligible(v)||this.shipCombat.manualEligible(v)||(!v.isGrounded?.()&&!v.inWarp&&!v.carrierDocking&&person.deck==="roof");
+    const encounterVisible=person.mechEVA||combatEligible(v)||this.shipCombat.manualEligible(v)||(!v.isGrounded?.()&&!v.inWarp&&!v.carrierDocking&&person.deck==="roof");
     this.drawDeckFlights(mountVP,this.shipCombat,v.isGrounded?.()?"ground":"space",v.isGrounded?.()?p=>p:p=>encounterPointToShip(p.map((n,k)=>n-shipEncounterPosition(v)[k]),v),!xr&&person.deck==="roof");
     for(const contact of encounterVisible?this.shipCombat.allContacts:[]){
      const pos=shipContactPosition(contact,v);
@@ -3217,7 +3218,7 @@ export class ExplorerRenderer{
     this.drawShipModelingBench(vp,xr?.mode==="vr"?workshopControls:[]);
     this.drawHangarBuggy(vp);
     const npcPose=this.crewSortie?.();if(npcPose){if(npcPose.parts?.length){const buggy=this.hangarBuggy?.();if(buggy)this.drawBuggyParts(vp,npcPose.parts,buggy);}this.drawMiningCrewDriver(vp,npcPose,[.72,.9,1],dt,0,0,npcPose.time);}
-    if(buggyDriver)this.drawBuggyDriver(vp,buggyDriver,[.72,.9,1],dt);
+    if(buggyDriver&&buggyDriver.kind!=="mech")this.drawBuggyDriver(vp,buggyDriver,[.72,.9,1],dt);
     const xrBody=xr?.mode==="vr",playerV10Ready=this.avatarV10Assets.get(this.avatarV10.player.model);
    this.drawSecurityArmory(vp,person,!xr&&!crewCamera&&!chase&&!remote&&!v.seated);
    this.drawShipAvatars(vp,person,dt,!person.buggyMounted&&(xrBody?Boolean(xr.showAvatar||playerV10Ready):Boolean(crewCamera)));
@@ -4770,7 +4771,7 @@ export class ExplorerRenderer{
   this.drawFrontier(vp,light,s,radius);
   const groundVehicles=this.hangarBuggyControl?.()?.surfaceParts?.()??[];
   if(groundVehicles.length){const buggy=this.hangarBuggy?.();if(buggy)this.drawBuggyParts(vp,groundVehicles.filter(p=>Math.hypot(p.x-s.x,p.z-s.z)<radius).map(p=>({...p,x:p.x-this.cx,z:p.z-this.cz})),buggy);}
-  if(buggyDriver)this.drawBuggyDriver(vp,buggyDriver,light,dt,this.cx,this.cz);
+  if(buggyDriver&&buggyDriver.kind!=="mech")this.drawBuggyDriver(vp,buggyDriver,light,dt,this.cx,this.cz);
   const miner=this.crewMining?.();
   if(miner?.enabled&&miner.pose&&Math.hypot(miner.pose.x-s.x,miner.pose.z-s.z)<radius){
    this.drawMiningCrewDriver(vp,miner.pose,light,dt,this.cx,this.cz,miner.phase);

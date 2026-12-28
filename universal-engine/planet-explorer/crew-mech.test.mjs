@@ -16,7 +16,7 @@ test("forward, strafe, reverse and positive turn are independent",()=>{
 });
 test("bounded thrust consumes charge and gravity lands safely",()=>{
  let p=pose();for(let i=0;i<170;i++)p=stepMech(p,{up:true},.05,surface);
- assert.ok(p.lift>0&&p.lift<=24);assert.ok(p.charge<100);assert.equal(mechCanUse(p,true),false);
+ assert.ok(p.lift>0&&p.lift<=24);assert.ok(p.charge<100);assert.equal(mechCanUse(p,true),true);
  for(let i=0;i<180;i++)p=stepMech(p,{},.05,surface);assert.equal(p.lift,0);assert.ok(p.charge>25);assert.equal(mechCanUse(p,true),true);
 });
 test("drive cannot pass blocked geometry or missing land",()=>{
@@ -101,9 +101,109 @@ test("actual approach UI opens hatch before setting mounted and uses normal stic
  const popup=container.children.find(e=>e.id==="fleet-approach");
  popup.click({stopPropagation(){},target:{closest:()=>popup.querySelector("[data-mount]")}});
  assert.equal(item.boarding,true);assert.equal(f.drive,null);
- for(let n=0;n<25;n++)ui.update(.05);
- assert.equal(item.boarding,false);assert.ok(f.drive?.engine);assert.ok(i.buggyMounted);
+ for(let n=0;n<40;n++)ui.update(.05);
+ assert.equal(item.boarding,false);assert.equal(f.drive?.engine,false);assert.ok(i.buggyMounted);
+ movement={forward:1};const parked=f.drive.z;for(let n=0;n<60;n++)ui.update(.05);
+ assert.equal(f.drive.z,parked);assert.equal(f.drive.engine,false);
+ for(let n=0;n<45;n++)ui.update(.05);
+ assert.ok(f.drive.engine);assert.equal(f.drive.standRequested,false);assert.equal(f.drive.z,parked);
+ const mechPanel=container.children.find(e=>e.id==="mech-control");
+ mechPanel.click({stopPropagation(){},target:{closest:q=>q==="[data-mech]"?{dataset:{mech:"stand"}}:null}});
+ assert.equal(f.drive.standRequested,true);
  movement={forward:1};const old=f.drive.z;ui.update(.05);
  assert.ok(Math.abs(f.drive.z-old)>0.001);
  movement={};ui.update(.05);assert.equal(f.drive.speed,0);
+});
+
+import {restoreMechSystems,mechEquipmentCommand,mechReady,mechParkYaw,mountMechPose,stepMechEVA,mechAimTarget,MECH_EVA_RADIUS} from "./mech-mission.mjs";
+test("pilot equipment stores finite ammunition, ejects, reloads, faults and repairs persistently",()=>{
+ const s=restoreMechSystems(),g=s.equipment.shotgun;
+ assert.equal(mechEquipmentCommand(s,"shotgun","fire").ok,true);assert.equal(g.loaded,7);assert.equal(g.spent,true);
+ assert.equal(mechEquipmentCommand(s,"shotgun","fire").ok,false);
+ assert.equal(mechEquipmentCommand(s,"shotgun","eject").ok,true);
+ assert.equal(mechEquipmentCommand(s,"shotgun","reload").ok,true);assert.equal(g.loaded,8);assert.equal(g.reserve,15);
+ g.condition=0;g.jam=true;assert.equal(mechEquipmentCommand(s,"shotgun","fire").ok,false);
+ assert.equal(mechEquipmentCommand(s,"shotgun","repair").ok,true);assert.equal(g.condition,45);assert.equal(s.kits,3);
+ const m=new HangarBuggy(),v=m.fleet.get(m.fleet.purchase("mech"));v.mechSystems=s;
+ assert.deepEqual(new HangarBuggy(m.snapshot()).fleet.get(v.id).mechSystems,s);
+});
+test("boot rotates from staircase toward hatch and ignores movement for five seconds",()=>{
+ const parking={...pose(),x:6,z:8.5},yaw=mechParkYaw(parking);let p=mountMechPose({...parking,yaw},false,Math.PI);
+ assert.equal(mechReady(p),false);assert.ok(Math.abs(yaw+Math.PI/2)<1e-6);
+ for(let i=0;i<99;i++)p=stepMech(p,{forward:1,turn:1},.05,hangar);
+ assert.equal(p.x,6);assert.equal(p.bootRemaining>0,true);assert.equal(p.engine,false);
+ p=stepMech(p,{forward:1},.05,hangar);assert.equal(p.engine,true);assert.equal(p.standRequested,false);
+ assert.equal(p.x,6);assert.ok(Math.abs(Math.cos(p.yaw)+1)<1e-6);
+ assert.equal(stepMech(p,{forward:1},.05,hangar).z,p.z);
+});
+test("space suit flies in three dimensions, collision and tether limit are enforced",()=>{
+ let p={...pose(),space:true,standRequested:true};
+ p=stepMechEVA(p,{forward:1,up:true,turn:1,look:1},.05);
+ assert.ok(p.z<0&&p.y>0&&p.yaw>0&&p.aimPitch>0);assert.equal(mechCanUse(p,false),true);
+ const q=stepMechEVA(p,{forward:1},.05,{blocked:()=>true});
+ assert.equal(q.x,p.x);assert.equal(q.z,p.z);
+ const edge={...p,x:MECH_EVA_RADIUS-.01,y:0,z:0,yaw:0};
+ assert.equal(stepMechEVA(edge,{side:1},.05).x,edge.x);
+});
+test("aim checks vertical separation, forward view and faction for moving/airborne tools",()=>{
+ const p={...pose(),y:10,space:true,spec:{...MECH_SPEC,eyeHeight:4.42}},low={x:0,z:-3,y:0,hp:10,faction:"hostile"},ahead={x:0,z:-3,y:14.42,hp:10,faction:"hostile"};
+ assert.equal(mechAimTarget(p,[low,ahead],5,0,0),ahead);
+ const rock={...ahead,faction:"resource"};assert.equal(mechAimTarget(p,[rock,ahead],5,0,0,{faction:"resource"}),rock);
+ assert.equal(mechAimTarget(p,[ahead],5,0,1.2),null);
+});
+test("mech movement unlocks only externally, weapon remains locked in hangar",()=>{
+ assert.equal(mechCanUse(pose(),false),false);
+ assert.equal(mechCanUse({...pose(),speed:5,lift:7},true),true);
+ assert.equal(mechCanUse({...pose(),space:true,bootRemaining:1},false),false);
+});
+import {ShipJourney} from "./ship-journey.mjs";
+import {SpaceCombat,shipContactPosition} from "./space-combat.mjs";
+test("live orbit UI boards at pad, runs real airlock, releases EVA and returns",t=>{
+ class El {
+  style={};children=[];selectors=new Map();dataset={};value="";open=false;
+  append(...items){for(const i of items)if(typeof i==="object")i.parentNode=this;this.children.push(...items);}
+  replaceChildren(...items){this.children=[];this.append(...items);}
+  addEventListener(k,f){this[k]=f;}
+  querySelectorAll(){return [];}
+  querySelector(k){if(!this.selectors.has(k))this.selectors.set(k,new El());return this.selectors.get(k);}
+ }
+ globalThis.document={createElement:()=>new El(),hidden:false};
+ globalThis.Option=class{constructor(name,value){this.value=value;}};
+ t.after(()=>{delete globalThis.document;delete globalThis.Option;});
+ const m=new HangarBuggy(),f=m.fleet,item=f.get(f.purchase("mech")),at=f.bayPose(item.bay);
+ const v=new ShipJourney({originId:"terra",status:"orbit",interior:{deck:"lower",x:at.x,z:at.z}});
+ const panel=new El(),container=new El();let actionCount=0;
+ const ui=installVehicleFleet(panel,m,{save(){}},()=>v,()=>0,()=>{},null,{container,halt(){},getMechMove:()=>({}),getSteer:()=>0,readPedals:()=>({}),getSurfaceContext:()=>({canDrive:true,mechAction(){actionCount++;return {ok:true};}})});
+ ui.update(.01);const popup=container.children.find(e=>e.id==="fleet-approach");
+ popup.click({stopPropagation(){},target:{closest:()=>popup.querySelector("[data-mount]")}});
+ for(let n=0;n<145;n++)ui.update(.05);
+ assert.equal(f.drive.engine,true);
+ const mechPanel=container.children.find(e=>e.id==="mech-control");
+ const click=(key,value="mech")=>mechPanel.click({stopPropagation(){},target:{closest:q=>q==="[data-"+value+"]"?{dataset:{[value]:key}}:null}});
+ click("stand");
+ Object.assign(f.drive,{x:0,z:21.7,y:0,yaw:Math.PI,speed:0});
+ ui.update(.05);
+ click("inner");assert.equal(v.airlock.inner,false);
+ click("pressure");assert.equal(v.interior.suitOn,true);
+ for(let j=0;j<200;j++)v.tickAirlock(.05);
+ assert.equal(v.airlock.pressure,0);
+ click("outer");assert.equal(v.interior.orbitalExterior,true);
+ Object.assign(f.drive,{x:0,z:EXIT_RAMP.end-1.9,y:0,speed:0});ui.update(.05);
+ click("eva");assert.equal(f.drive.space,true);
+ ui.update(.05);assert.equal(v.interior.mechEVA,true);
+ click("shoulder","use");assert.equal(actionCount,1);
+ assert.equal(item.mechSystems.equipment.missile.loaded,3);
+ const snap=v.interior.snapshot();assert.equal(snap.x,0);assert.ok(snap.z<EXIT_RAMP.start);
+ Object.assign(f.drive,{x:0,y:0,z:EXIT_RAMP.end+.5,speed:0});click("eva");
+ assert.equal(f.drive.space,false);assert.equal(v.interior.mechEVA,false);
+});
+test("EVA anchors encounter once and shares actual asteroid resource ledger",()=>{
+ const v=new ShipJourney({originId:"terra",status:"orbit",interior:{deck:"lower",x:0,z:21.7}});
+ const c=new SpaceCombat();c.anchorEncounter(v);
+ const contact=c.nonHostiles.find(t=>t.faction==="resource");const old=[...contact.position];
+ c.anchorEncounter(v);assert.deepEqual(old,contact.position);
+ const [x,y,z]=shipContactPosition(contact,v),p={...pose(),x,y:y-4.42,z:z+2,spec:{...MECH_SPEC,eyeHeight:4.42},space:true};
+ const hit=mechAimTarget(p,[{x,y,z,faction:"resource",id:contact.id}],4.5,0,0,{faction:"resource"});
+ assert.equal(hit?.id,contact.id);
+ const r=c.industry.mine(hit.id,{weapon:"rapid",distance:2});assert.ok(r.ok);assert.ok(c.industry.cargoKg>0);
 });

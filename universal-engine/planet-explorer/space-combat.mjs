@@ -31,6 +31,7 @@ const HOSTILES=Object.freeze([
  {id:"pirate-gamma",hull:"fighter",name:"☠️ 海賊偵察機",bearing:17,pitch:-5,distance:400,hp:75,phase:3.6}
 ]);
 import {crewFireReady} from "./crew-duty.mjs?v=20261223-defense-watch";
+export function mechEVAEligible(voyage){return !!(voyage?.active&&voyage.orbitalAirlockAllowed?.()&&voyage.interior?.mechEVA);}
 export function combatEligible(voyage){
  return Boolean(voyage?.active&&!voyage.inWarp&&!voyage.carrierDocking&&(voyage.seated===true||
   voyage.seated!==false&&voyage.interior?.mode==="cockpit")&&
@@ -127,6 +128,12 @@ export class SpaceCombat{
   if(!this.encounterAnchored){this.encounterOrigin=d.carrier.map((n,i)=>n-port.position[i]);for(const c of [...this.targets,...this.nonHostiles])c.position=c.position.map((n,i)=>n+this.encounterOrigin[i]);this.encounterAnchored=true;}
   port.position=[...d.carrier];port.distance=shipContactDistance(port,v);
  }
+ anchorEncounter(voyage){
+  if(this.encounterAnchored)return;
+  const origin=shipEncounterPosition(voyage);
+  for(const c of [...this.targets,...this.nonHostiles])c.position=c.position.map((n,i)=>n+origin[i]);
+  this.encounterOrigin=origin;this.encounterAnchored=true;
+ }
  /** Local enemy maneuver prototype: independent targets weave, pass and re-engage.
   * This is deliberately not yet a network-authoritative physics simulation. */
  advance(dt,voyage=null,mechanismDt=dt){
@@ -156,14 +163,8 @@ export class SpaceCombat{
   this.elapsed+=step;this.voyage=voyage;
   this.restoreDockContact(voyage);
   if(this.elapsed-this.lastHit>8&&this.parts.shield>0&&this.deckOps.effectiveShield())this.player.shield=Math.min(100,this.player.shield+step*4*this.parts.shield/100);
-  if(voyage&&!combatEligible(voyage)&&!crewFireReady(voyage)&&!this.manualEligible(voyage)){if(voyage.carrierDocking){this.lastShipPosition=shipEncounterPosition(voyage);this.shipPosition=this.lastShipPosition;this.shipVelocity=[0,0,0];}return;}
-  if(voyage&&!this.lastShipPosition){
-   const origin=shipEncounterPosition(voyage);
-   if(!this.encounterAnchored){
-    for(const c of [...this.targets,...this.nonHostiles])c.position=c.position.map((n,i)=>n+origin[i]);
-    this.encounterOrigin=origin;this.encounterAnchored=true;
-   }
-  }
+  if(voyage&&!combatEligible(voyage)&&!crewFireReady(voyage)&&!this.manualEligible(voyage)&&!mechEVAEligible(voyage)){if(voyage.carrierDocking){this.lastShipPosition=shipEncounterPosition(voyage);this.shipPosition=this.lastShipPosition;this.shipVelocity=[0,0,0];}return;}
+  if(voyage&&!this.lastShipPosition)this.anchorEncounter(voyage);
   this.player.shieldFlash=Math.max(0,this.player.shieldFlash-step);
   for(const effect of this.explosions)effect.seconds-=step;
   this.explosions=this.explosions.filter(effect=>effect.seconds>0);

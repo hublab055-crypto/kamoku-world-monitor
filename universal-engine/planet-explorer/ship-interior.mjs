@@ -349,7 +349,7 @@ export class ShipInterior{
    return {ok:false,message:"乗員に近づいてください"};
   return this.social.deepen(id,kind);
  }
- snapshot(){return {schemaVersion:2,layoutVersion:5,deck:this.deck,x:this.x,z:this.z,yaw:this.yaw,pitch:this.pitch,mode:this.mode,
+ snapshot(){const evac=!!this.mechEVA;return {schemaVersion:2,layoutVersion:5,deck:evac?"lower":this.deck,x:evac?0:this.x,z:evac?(INNER_HATCH_Z+SHIP_STERN)/2:this.z,yaw:evac?0:this.yaw,pitch:evac?0:this.pitch,mode:this.mode,
    lastCrewId:this.lastCrewId,personalCabin:normalizeCabin(this.personalCabin),seated:this.seated,suitOn:this.suitOn,hatchPassable:this.hatchPassable,orbitalExterior:this.orbitalExterior,innerHatchOpen:this.innerHatchOpen,roofInnerOpen:this.roofInnerOpen,roofOuterOpen:this.roofOuterOpen,
    crew:this.crew.map(c=>({id:c.id,x:c.x,z:c.z,yaw:c.yaw,deck:c.deck,suitOn:c.suitOn,securityManaged:c.securityManaged,following:c.following,seated:c.seated,returning:c.returning,seatLocked:c.seatLocked,
     routineTarget:c.routineTarget?{...c.routineTarget}:null})),social:this.social.snapshot(),routine:this.routine.snapshot(),duties:this.duties.snapshot(),security:this.security.snapshot()};}
