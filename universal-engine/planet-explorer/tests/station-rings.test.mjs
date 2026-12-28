@@ -31,7 +31,7 @@ test("transfer aligns inertial position, reverses angular velocity, and return s
  close(ringDeltaZ(b.z,ringZ(t.z1-R*ringSign(1)*habitatSpin(start+TRANSFER_SECONDS))),0);
  assert.ok(ringDeltaZ(transferPose(p,start+.1).z,a.z)<0);assert.ok(ringDeltaZ(b.z,transferPose(p,start+TRANSFER_SECONDS-.1).z)>0);
  assert.ok(!finishRingTransfer(p,start+1));assert.ok(finishRingTransfer(p,start+TRANSFER_SECONDS));assert.equal(p.habitatRing,1);
- assert.ok(beginRingTransfer(p,0,start+TRANSFER_SECONDS+8).ok);assert.ok(finishRingTransfer(p,start+2*TRANSFER_SECONDS+8));assert.equal(p.habitatRing,0);assert.ok(Math.abs(ringDeltaZ(p.z,ENTRY-700))>500);
+ assert.ok(beginRingTransfer(p,0,start+TRANSFER_SECONDS+3).ok);assert.ok(finishRingTransfer(p,start+2*TRANSFER_SECONDS+3));assert.equal(p.habitatRing,0);assert.ok(Math.abs(ringDeltaZ(p.z,ENTRY-700))>500);
 });
 test("tram boards and disembarks only at stop; EV has manual motion",()=>{
  const p=person(0,ringStop(0),3);assert.ok(ringAction(p,"ring-tram",0).ok);assert.equal(p.ringRide.kind,"tram");walkRing(p,.1,{},13);assert.ok(ringDeltaZ(p.z,ringStop(0))<0);assert.ok(!ringAction(p,"ring-disembark",13).ok);
