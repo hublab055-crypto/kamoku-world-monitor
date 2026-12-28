@@ -8,7 +8,7 @@ import {usesDriveHUD,equipmentExtended} from "./vehicle-drive-controls.mjs?v=202
 import {installFleetActions} from "./fleet-service.mjs?v=20261228-mech-detail";
 import {shipFrame,shipToSurfacePose,surfaceToShipPose,canExitRamp,approachingRamp,surfaceHeight,surfaceHullBlocked} from "./buggy-surface-drive.mjs?v=20261223-defense-watch";
 import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
-import {transactFleet,VEHICLE_BAYS,workshopObstacles} from "./vehicle-fleet.mjs?v=20261228-mech-detail";
+import {transactFleet,VEHICLE_BAYS,workshopObstacles} from "./vehicle-fleet.mjs?v=20261228-mech-locate";
 export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,onHatch,{container,readPedals,getSteer,halt,getSurfaceContext=()=>null,onSurfaceExit=()=>false,onSurfaceReturn=()=>false,cameraMode=null,syncCameraButton=()=>{},getMechMove=()=>({})}={}){
  const section=document.createElement("details");section.innerHTML=`<summary>購入・新造車両の運転</summary><small>探査バイク・採掘車・大型搭乗ロボは各1台を無料初期配備。</small>
  <details data-v-build><summary>新規製造</summary><label>車名 <input data-v-name value="自作探査車" maxlength="40"></label>

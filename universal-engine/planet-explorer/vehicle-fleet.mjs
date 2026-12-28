@@ -41,10 +41,11 @@ const componentIds=v=>v.kind?[v.id,...(v.mechCargo?[v.mechCargo.part.id]:[])]:[v
 export class VehicleFleet{
  constructor(saved=[],carousel=new HangarCarousel()){this.carousel=carousel;if(!Array.isArray(saved)||saved.length>VEHICLE_BAYS.length)fail("車両台帳不正");const migrated=saved.map(v=>v.kind==="excavator"&&v.bay!==2?{...v,bay:2}:v);this.vehicles=migrated.map(decode);const ids=this.vehicles.flatMap(componentIds);if(new Set(ids).size!==ids.length||new Set(this.vehicles.map(v=>v.bay)).size!==this.vehicles.length)fail("車両の個体または駐車枠が重複");this.drive=null;this.activeId=null;this.surfaceActive=false;this.npcId=this.vehicles.find(v=>v.crewStage)?.id??null;}
  bayPose(index){return this.carousel.slot(index+1);}
- freeBay(kind){return VEHICLE_BAYS.findIndex((_,i)=>compatibleBay(kind,i)&&!this.vehicles.some(v=>v.bay===i));}
+ freeBays(kind){return VEHICLE_BAYS.map((_,i)=>i).filter(i=>compatibleBay(kind,i)&&!this.vehicles.some(v=>v.bay===i));}
+ freeBay(kind){return this.freeBays(kind)[0]??-1;}
  snapshot(){return this.vehicles.map(encode);}
  get(id){return this.vehicles.find(v=>v.id===id);}
- purchase(kind){if(this.npcId||this.drive||this.carousel.moving||!PURCHASED_TYPES.includes(kind))fail("購入車種・停車状態を確認");const bay=this.freeBay(kind);if(bay<0)fail("駐車枠が満車です");const v=decode({id:newWorkpieceId(),bay,kind});this.vehicles.push(v);return v.id;}
+ purchase(kind,bay=this.freeBay(kind)){if(this.npcId||this.drive||this.carousel.moving||!PURCHASED_TYPES.includes(kind))fail("購入車種・停車状態を確認");if(!this.freeBays(kind).includes(bay))fail("駐車枠が満車または不適合です");const v=decode({id:newWorkpieceId(),bay,kind});this.vehicles.push(v);return v.id;}
  setArm(id,key,value){const v=this.get(id);if(v?.kind!=="excavator"||this.activeId!==id||!this.drive||Math.abs(this.drive.speed)>.05||!this.drive.engine||!Number.isFinite(value)||!Object.hasOwn(v.arm,key))return false;
   v.arm=restoreArm({...v.arm,[key]:value});return true;}
 
@@ -95,18 +96,19 @@ export function workshopObstacles(model){const p=model.drive??model.parkedLocati
  export function ensureMotorcycle(model,persist,options){return ensureStarterVehicle("motorcycle",model,persist,options);}
  function ensureStarterVehicle(kind,model,persist,{avatar=null}={}){
  const fleet=model.fleet;
- if(model.fleetError||model.floorError)return {status:"unavailable"};
+ if(model.fleetError||model.floorError)return {status:"unavailable",message:"車両・床上台帳の確認が必要です"};
  const owned=fleet.vehicles.find(v=>v.kind===kind);
  if(owned)return {status:"exists",id:owned.id};
- const bay=fleet.freeBay(kind);
- if(model.drive||fleet.drive||model.carousel.moving||model.turntableMotion||model.removalMotion||model.handling?.transit||bay<0)return {status:"blocked"};
- const candidate={...fleet.bayPose(bay),spec:purchasedSpec(kind),...(kind==="excavator"?{trailerAngle:0}:{})};
+ const bays=fleet.freeBays(kind);
+ if(!bays.length)return {status:"blocked",message:"空き駐車枠なし"};
+ if(model.drive||fleet.drive||fleet.npcId||model.carousel.moving||model.turntableMotion||model.removalMotion||model.handling?.transit)return {status:"blocked",message:"車両停止・整備完了待ち"};
  const obstacles=[...fleet.obstacles(null),...workshopObstacles(model)];
  if(avatar)obstacles.push({...avatar,yaw:0,spec:{halfWidth:.35,halfLength:.35}});
- if(drivingSurface(candidate,{hatch:false})!==0||collides(candidate,obstacles))return {status:"blocked"};
+ const bay=bays.find(index=>{const at=fleet.bayPose(index),candidate={...at,yaw:kind==="mech"?mechParkYaw(at):at.yaw,spec:purchasedSpec(kind),...(kind==="excavator"?{trailerAngle:0}:{})};return drivingSurface(candidate,{hatch:false})===0&&!collides(candidate,obstacles);});
+ if(bay===undefined)return {status:"blocked",message:"配備先の安全確認待ち"};
  const before=fleet.vehicles.slice();
  try{
-  const id=fleet.purchase(kind);
+  const id=fleet.purchase(kind,bay);
   persist(model.snapshot());
   return {status:"created",id};
  }catch(error){

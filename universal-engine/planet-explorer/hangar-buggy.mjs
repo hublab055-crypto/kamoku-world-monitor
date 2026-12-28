@@ -3,7 +3,7 @@ import {pedalInput,speedLabel,equipmentExtended} from "./vehicle-drive-controls.
 import {EngineService,ENGINE_STAND,engineServiceBenchVisuals} from "./engine-service.mjs?v=20261223-defense-watch";
 import {installEngineServiceUI} from "./engine-service-ui.mjs?v=20261223-defense-watch";
 import {autoEntryReady,entryReady,beginParking,advanceParking} from "./hangar-parking.mjs?v=20261227-mech";
-import {installCarouselUI} from "./hangar-carousel-ui.mjs?v=20261227-mech";
+import {installCarouselUI} from "./hangar-carousel-ui.mjs?v=20261228-mech-locate";
 import {HangarCarousel,CAROUSEL,carouselClear,inCarousel} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
 import {hangarShutterPlacement} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
 import {installUCMarket} from "./uc-market-ui.mjs?v=20261227-mech";
@@ -11,8 +11,8 @@ import {restoreSurfacePose,parkedSurfacePose,surfacePoseSnapshot,surfaceHeight,s
 import {restoredFasteners,restoredFastenerTypes,FASTENER_TYPES,rackPose,partsRackVisuals,removalPose,boltRemovalPose,fastenerMeshes,pickMaintenanceTarget,craneDragPoint,snapCraneTarget} from "./buggy-maintenance-gestures.mjs?v=20261223-defense-watch";
 import {installFactoryUI} from "./factory-ui.mjs?v=20261223-defense-watch";
 import {HangarHandling,installHandling,craneHeadPosition} from "./hangar-handling.mjs?v=20261223-defense-watch";
-import {VehicleFleet,collides,vehicleVisual,ensureMiningVehicle,ensureMotorcycle,ensureMech} from "./vehicle-fleet.mjs?v=20261228-mech-detail";
-import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=20261228-mech-detail";
+import {VehicleFleet,collides,vehicleVisual,ensureMiningVehicle,ensureMotorcycle,ensureMech} from "./vehicle-fleet.mjs?v=20261228-mech-locate";
+import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=20261228-mech-locate";
 import {FloorFabrication,engineVisual,frameVisual} from "./floor-fabrication.mjs?v=20261222-walk-clearance";
 import {installFloorFabrication} from "./floor-fabrication-ui.mjs?v=20261222-walk-clearance";
 import {platePreview,exchangeBuggyPlate,DRIVE_PART_SLOTS,drivePartPreview,exchangeBuggyDrivePart} from "./buggy-workpiece.mjs?v=20261222-walk-clearance";
@@ -372,16 +372,18 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  const save=()=>{if(ledger)ledger.save(model.snapshot());else storage.setItem("ue-hangar-buggy-v1",JSON.stringify(model.snapshot()));};
  // Older saves receive both free starter vehicles when their berths are clear.
  const starterPending=new Map([[ensureMiningVehicle,"採掘用シャベルカー＋ダンプ"],[ensureMotorcycle,"探査バイク"],[ensureMech,"大型搭乗ロボ M-01"]]);
- let starterElapsed=1;
+ let starterElapsed=1;const starterLast=new Map();
  function placeStarterVehicles(dt=0){
   if(!starterPending.size||factoryUI?.running)return;
   starterElapsed+=dt;if(starterElapsed<1)return;starterElapsed=0;
   const v=getVoyage(),avatar=v?.active&&v.interior?.deck==="lower"?v.interior:null;
   for(const [ensure,name] of starterPending){
    const r=ensure(model,save,{avatar});
-   if(r.status!=="blocked")starterPending.delete(ensure);
+   if(ensure===ensureMech)model.mechStarterStatus=r;
+   if(r.status==="created"||r.status==="exists")starterPending.delete(ensure);
    if(r.status==="created"){log(name+"を無料で1台配備しました");ledger?.refresh?.();}
-   else if(r.status==="failed")log(name+"の初期配備を保存できませんでした: "+r.message);
+   else if(r.status==="failed"&&starterLast.get(ensure)!==r.message)log(name+"の初期配備を保存できませんでした（再試行します）: "+r.message);
+   starterLast.set(ensure,r.message);
   }
  }
  const closeDrive=i=>{halt();i.buggyMounted=false;delete i.buggyQuickDrive;delete i.buggyEyeY;delete i.buggyHeading;delete i.buggyLookYaw;controls.hidden=true;panel.open=false;refresh();};
@@ -474,7 +476,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  parkSurface(){if(model.fleet.surfaceActive){fleetUI.parkSurface();return;}if(!model.surfaceActive)return;try{this.saveSurface();}catch{log("車両位置の保存に失敗しました");}model.surfaceActive=false;model.drive=null;halt();},
  // Called by the ship renderer. No camera switch or pointer capture is needed for maintenance.
  updateSpatial(project){
-  handlingUI.updateSpatial(project);engineUI.updateSpatial(project);refreshWallHatch(project);targets=[];craneTargets=[];craneProject=project;if(!project){serviceInView=true;if(!model.handling.transit)model.handling.preview=null;return;}
+  handlingUI.updateSpatial(project);engineUI.updateSpatial(project);carouselUI.updateSpatial(project);refreshWallHatch(project);targets=[];craneTargets=[];craneProject=project;if(!project){serviceInView=true;if(!model.handling.transit)model.handling.preview=null;return;}
   const p=model.parkedLocation,points=[[p.x,.75,p.z],[p.x,.25,p.z-.8],[p.x,.25,p.z+.8]];
   const buggyParts=model.buggyVisuals().filter(q=>model.parts[q.id]&&!(q.id==="engine"&&model.engineService.loaded));
   if(model.position==="service")for(const part of buggyParts)if(part.detached)points.push([part.x,part.y+part.h*.5,part.z]);

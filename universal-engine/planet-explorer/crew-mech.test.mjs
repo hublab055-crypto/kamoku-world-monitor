@@ -244,3 +244,44 @@ test("heavy cargo preserves actual floor identity, validates weight and rolls ba
  const heavy=loaded.floor.create("過重量","cube",1,1,1),q=loaded.floor.get(heavy);
  assert.equal(mechCargoAction(loaded,same,{...p,x:q.x,z:q.z},()=>{}).ok,false);assert.ok(loaded.floor.get(heavy));
 });
+
+import {mechHangarLocation} from "./hangar-carousel-ui.mjs";
+test("starter M-01 uses another safe vacant pad when the first pad is occupied by the avatar",()=>{
+ const m=new HangarBuggy();ensureMiningVehicle(m,()=>{});ensureMotorcycle(m,()=>{});
+ const preferred=m.fleet.freeBay("mech"),avatar=m.fleet.bayPose(preferred);
+ const r=ensureMech(m,()=>{}, {avatar});
+ assert.equal(r.status,"created");assert.notEqual(m.fleet.get(r.id).bay,preferred);
+ assert.equal(ensureMech(m,()=>{}).status,"exists");
+ assert.equal(m.fleet.vehicles.filter(v=>v.kind==="mech").length,1);
+});
+test("starter M-01 waits for NPC mining, retries after recall, and never duplicates or deletes other vehicles",()=>{
+ const m=new HangarBuggy(),old=ensureMiningVehicle(m,()=>{}).id;m.fleet.npcId=old;
+ assert.equal(ensureMech(m,()=>{}).status,"blocked");
+ assert.equal(m.fleet.vehicles.length,1);m.fleet.npcId=null;
+ const r=ensureMech(m,()=>{});assert.equal(r.status,"created");assert.ok(m.fleet.get(old));
+ assert.equal(ensureMech(m,()=>{}).id,r.id);
+});
+test("M-01 locator reports bay, direction, and surface state without inventing a second robot",()=>{
+ const m=new HangarBuggy(),avatar={x:0,z:8.5,yaw:0},r=ensureMech(m,()=>{}),item=m.fleet.get(r.id);
+ let where=mechHangarLocation(m,avatar,"terra");assert.equal(where.kind,"hangar");assert.match(where.text,/M-01 B枠/);
+ assert.equal(m.carousel.align(item.bay+1),true);for(let i=0;i<50;i++)m.carousel.tick(.1,false);
+ where=mechHangarLocation(m,avatar,"terra");assert.equal(where.aft,true);assert.match(where.text,/後/);
+ item.surfacePose={bodyId:"terra",lat:0,lon:0,yaw:0};assert.equal(mechHangarLocation(m,avatar,"terra").kind,"surface");
+ assert.equal(ensureMech(m,()=>{}).status,"exists");
+ const full=new HangarBuggy();ensureMiningVehicle(full,()=>{});for(let i=0;i<4;i++)full.fleet.purchase("buggy");
+ assert.equal(ensureMech(full,()=>{}).status,"blocked");assert.match(mechHangarLocation(full,avatar,"terra").text,/空き駐車枠なし/);
+});
+
+import {installCarouselUI} from "./hangar-carousel-ui.mjs";
+test("M-01 location is shown in the console and actual align button moves the owned robot to the hatch",t=>{
+ const nodes=new Map();function el(name){if(!nodes.has(name))nodes.set(name,{style:{},dataset:{},open:false,closest(){return this;},hasAttribute(attr){return name==="["+attr+"]";},setAttribute(attr,val){this[attr]=val;},addEventListener(event,fn){this[event]=fn;},querySelector:el,querySelectorAll(){return [];}});return nodes.get(name);}
+ globalThis.document={createElement:el};t.after(()=>delete globalThis.document);
+ const m=new HangarBuggy(),r=ensureMech(m,()=>{}),v={active:true,interior:{deck:"lower",x:0,z:8.5,yaw:0},canOpenHatch:()=>true};let saved=0;
+ const ui=installCarouselUI({container:{append(){}},model:m,ledger:{save(){saved++;}},getVoyage:()=>v,getBodyId:()=>"terra",log(){}});
+ ui.update();assert.match(el("[data-mech-location]").textContent,/M-01 B枠/);
+ assert.equal(el("[data-mech-align]").disabled,false);ui.updateSpatial(()=>({onScreen:true,u:.5,v:.4}));assert.equal(el("span").hidden,false);
+ el("div").click({target:el("[data-mech-align]"),stopPropagation(){}});
+ assert.equal(saved,1);assert.equal(m.carousel.moving,true);
+ for(let i=0;i<30;i++)m.carousel.tick(.1,false);
+ ui.update();assert.match(el("[data-mech-align]").textContent,/到着/);assert.equal(m.fleet.get(r.id).kind,"mech");
+});
