@@ -1,12 +1,13 @@
-import {PortWalkControls,lookPort,portFloorPoint} from "./port-walk-controls.mjs?v=20261227-sphere";
-import {rotatingHabitat,HABITAT_RPM,habitatGravity} from "./rotating-habitat.mjs?v=20261227-sphere";
+import {PortWalkControls,lookPort,portFloorPoint} from "./port-walk-controls.mjs?v=20261228-rings";
+import {RING_NAMES,RING_LENGTH,ringId,ringOffset,ringSign,ringElevation,ringSurface,ringDistrict,ringDistance,ringDeltaZ,ringAction,transferPose,EV_SPEED,TRAM_SPEED} from "./station-rings.mjs?v=20261228-rings";
+import {rotatingHabitat,habitatGravity} from "./rotating-habitat.mjs?v=20261228-terraces";
 import {showCityPanel} from "./station-city-ui.mjs?v=20261227-city-expansion";
 import {isCity,cityDistrict,CITY_NPCS,endCityChat} from "./station-city.mjs?v=20261227-city-expansion";
 import {installLargeShipUI} from "./large-ship-ui.mjs?v=20261227-sphere";
 import {renderShipyardPanel,yardJobText} from "./shipyard-ui.mjs?v=20261227-city-expansion";
 import {jobProgress} from "./shipyard.mjs?v=20261227-sphere";
 import {isStationPort,stationHasShipyard,dockPortId,dockPortName} from "./space-station.mjs?v=20261227-city-expansion";
-import {portNearby,issueVisitPass,leaveCarrierDeck,validPass,PORT_BERTHS,stationService,beginPortStaffChat,endPortStaffChat} from "./carrier-port.mjs?v=20261227-city-expansion";
+import {portNearby,issueVisitPass,leaveCarrierDeck,validPass,PORT_BERTHS,stationService,beginPortStaffChat,endPortStaffChat} from "./carrier-port.mjs?v=20261228-rings";
 import {QUESTS,PORT_FACTIONS} from "./carrier-guild.mjs?v=20261219-conquest";
 import {marketPrice} from "./workshop-market.mjs?v=20261227-sphere";
 export function installCarrierPortUI({getRenderer,getVoyage,getCombat,getGuild,getLedger,getDay,getBody,getBodies,getDestinations,getName,deliveryContext,save,notify,rampEnd}){
@@ -45,6 +46,7 @@ export function installCarrierPortUI({getRenderer,getVoyage,getCombat,getGuild,g
  const bodyName=id=>getBodies().find(b=>b.id===id)?.name||id;
  function showService(id){
   const d=getVoyage()?.carrierDocking,p=d?.visitor,near=portNearby(d,rampEnd).find(s=>s.id===id);
+  if(id.startsWith("ring-")){walker.cancel();close();return run(()=>ringAction(p,id));}
   if(!(id==="city-bag"&&isCity(p))&&!near?.available)return close();
   if(!id.startsWith("city-npc-")||open!==id)endCityChat(p);
   if(!id.startsWith("port-staff-")||open!==id)endPortStaffChat(p);
@@ -135,23 +137,23 @@ export function installCarrierPortUI({getRenderer,getVoyage,getCombat,getGuild,g
     if(bar){bar.hidden=!stock?.job;bar.value=jobProgress(stock?.job);}
    }
   }
-  const city=isStationPort(dockPortId(d))&&isCity(p);
+  const city=isStationPort(dockPortId(d))&&isCity(p),ring=city&&rotatingHabitat(dockPortId(d)),id=ringId(p);
   // Projected labels are hints; interaction still requires simulation proximity.
   cityLabelTick+=Math.max(0,dt);
   if(vr||!dialog.hidden)labels.replaceChildren();
   else if(cityLabelTick>=.08){cityLabelTick=0;labels.replaceChildren();for(const target of getRenderer?.()?.stationCityLabels||[]){
    const tag=document.createElement("span");tag.textContent=target.name;tag.style.left=(target.u*100)+"%";tag.style.top=(target.v*100)+"%";labels.append(tag);
   }}
-  const stamp=nearby.map(n=>n.id+":"+Math.floor(n.distance)+":"+n.available).join(",")+"|"+Math.floor(p.elapsed)+"|"+Math.round(p.yaw*12)+"|"+validPass(p)+"|"+Boolean(walker.target);
+  const stamp=nearby.map(n=>n.id+":"+Math.floor(n.distance)+":"+n.available).join(",")+"|"+Math.floor(p.elapsed)+"|"+Math.round(p.yaw*12)+"|"+validPass(p)+"|"+Boolean(walker.target)+"|"+id+"|"+(p.ringRide?.kind||"")+"|"+Boolean(p.ringTransfer);
   if(stamp!==last){last=stamp;
-   top.textContent=city?dockPortName(dockPortId(d))+" ｜ "+cityDistrict(p)+" ｜ "+CITY_NPCS.length+"人の住民":(isStationPort(dockPortId(d))?dockPortName(dockPortId(d)):"空母艦内")+"｜"+d.berthId+"｜"+(d.occupied.length+1)+"/"+PORT_BERTHS.length+" 隻収容｜"+(validPass(p)?(isStationPort(dockPortId(d))?"入港証 ":"入艦証 ")+Math.ceil((p.pass.expires-p.elapsed)/60)+"分":isStationPort(dockPortId(d))?"入港証なし":"入艦証なし")+"｜"+getGuild().displayName(getName());
-   line(top,(city?nearby.filter(n=>n.id==="city-exit").concat(nearby.filter(n=>n.id!=="city-exit").slice(0,3)):nearby.filter(n=>!n.id.startsWith("port-staff-")).concat(nearby.filter(n=>n.id.startsWith("port-staff-")).slice(0,2))).map(n=>{const a=Math.atan2(n.x-p.x,-(n.z-p.z))-p.yaw;const dirs=["↑","↗","→","↘","↓","↙","←","↖"];return dirs[((Math.round(a/(Math.PI/4))%8)+8)%8]+" "+n.name+" "+Math.ceil(n.distance)+"m";}).join("　"));
-   if(city&&rotatingHabitat(dockPortId(d)))line(top,"回転居住区｜"+habitatGravity(p.x).toFixed(2)+" G｜"+HABITAT_RPM.toFixed(2)+" rpm｜直径2 km");
+   top.textContent=city?dockPortName(dockPortId(d))+" ｜ "+(ring?RING_NAMES[id]+" ｜ "+ringDistrict(id,p):cityDistrict(p)+" ｜ "+CITY_NPCS.length+"人の住民"):(isStationPort(dockPortId(d))?dockPortName(dockPortId(d)):"空母艦内")+"｜"+d.berthId+"｜"+(d.occupied.length+1)+"/"+PORT_BERTHS.length+" 隻収容｜"+(validPass(p)?(isStationPort(dockPortId(d))?"入港証 ":"入艦証 ")+Math.ceil((p.pass.expires-p.elapsed)/60)+"分":isStationPort(dockPortId(d))?"入港証なし":"入艦証なし")+"｜"+getGuild().displayName(getName());
+   line(top,(city?nearby.filter(n=>n.id==="city-exit").concat(nearby.filter(n=>n.id!=="city-exit").slice(0,3)):nearby.filter(n=>!n.id.startsWith("port-staff-")).concat(nearby.filter(n=>n.id.startsWith("port-staff-")).slice(0,2))).map(n=>{const a=Math.atan2(n.x-p.x,-(ring?ringDeltaZ(n.z,p.z):n.z-p.z))-p.yaw;const dirs=["↑","↗","→","↘","↓","↙","←","↖"];return dirs[((Math.round(a/(Math.PI/4))%8)+8)%8]+" "+n.name+" "+Math.ceil(n.distance)+"m";}).join("　"));
+   if(ring){const h=ringElevation(id,p.x,p.z),transfer=transferPose(p);line(top,(ringSign(id)>0?"正回転 ↻":"逆回転 ↺")+"｜"+habitatGravity(p.x+ringOffset(id),h).toFixed(2)+" G｜"+(ringDistance(p.z)/1000).toFixed(2)+"/"+(RING_LENGTH/1000).toFixed(2)+" km｜標高 +"+h.toFixed(1)+"m");line(top,transfer?"連絡床で同期中 "+Math.ceil((1-transfer.progress)*24)+"秒":p.ringRide?.kind==="tram"?"環状トラム乗車中（最高 "+Math.round(TRAM_SPEED*3.6)+" km/h）":p.ringRide?.kind==="ev"?"EV運転中（最高 "+Math.round(EV_SPEED*3.6)+" km/h）":ringSurface(id,p.x,p.z)+"｜隣のリングへは端の歩道から");}
    if(walker.target)line(top,"指定地点へ移動中");
    if(p.z>=-132)line(top,isStationPort(dockPortId(d))?"入港証取得後、中央通路を艦首側へ":"取引区画への入口：中央通路・艦首側");
    else if(!city&&isStationPort(dockPortId(d)))line(top,rotatingHabitat(dockPortId(d))?"都市入口：固定軸→回転居住区の同期連絡口":"都市入口：艦首側の開口部");
-   const active=(city?"city|":"port|")+nearby.filter(n=>n.available).map(n=>n.id).join("|");
-   if(actions.dataset.key!==active){actions.dataset.key=active;actions.replaceChildren();for(const n of nearby.filter(n=>n.available))button(actions,n.name+(n.id==="ship"?"へ戻る":n.id==="shipyard"?"を操作":n.id.startsWith("city-shop-")?"で買い物":"と話す"),()=>n.id==="ship"?run(()=>leaveCarrierDeck(v,rampEnd)):showService(n.id));if(city)button(actions,"購入品",()=>showService("city-bag"));button(actions,"保存",()=>{const r=save();notify(r.message);});}
+   const active=(city?"city|":"port|")+nearby.filter(n=>n.available).map(n=>n.id+":"+n.name).join("|");
+   if(actions.dataset.key!==active){actions.dataset.key=active;actions.replaceChildren();for(const n of nearby.filter(n=>n.available))button(actions,n.name+(n.id.startsWith("ring-")?"":n.id==="ship"?"へ戻る":n.id==="shipyard"?"を操作":n.id.startsWith("city-shop-")?"で買い物":"と話す"),()=>n.id==="ship"?run(()=>leaveCarrierDeck(v,rampEnd)):showService(n.id));if(city)button(actions,"購入品",()=>showService("city-bag"));button(actions,"保存",()=>{const r=save();notify(r.message);});}
   }
   return moved;
  }
@@ -173,7 +175,7 @@ export function installCarrierPortUI({getRenderer,getVoyage,getCombat,getGuild,g
   const rect=renderer.canvas.getBoundingClientRect();
   if(!rect.width||!rect.height)return false;
   const u=(x-rect.left)/rect.width,v=(y-rect.top)/rect.height;
-  if(move){walker.bind(p);const point=portFloorPoint(p,u,v,rect.width/rect.height,dockPortId(d));if(!walker.aim(point))notify("歩ける床をダブルタップしてください");return true;}
+  if(move){if(p.ringRide||p.ringTransfer)return false;walker.bind(p);const point=portFloorPoint(p,u,v,rect.width/rect.height,dockPortId(d));if(!walker.aim(point))notify("歩ける床をダブルタップしてください");return true;}
   const nearby=portNearby(d,rampEnd);
   const target=(renderer.stationCityLabels||[]).filter(n=>!n.building&&nearby.some(s=>s.id===n.id&&s.available))
    .map(n=>({...n,delta:Math.hypot((n.u-u)*rect.width,(n.v-v)*rect.height-20)})).sort((a,b)=>a.delta-b.delta)[0];

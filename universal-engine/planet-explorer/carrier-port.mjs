@@ -1,4 +1,5 @@
 import {CITY_MIN_Z,CITY_ENTRY_Z,CITY_DOOR_HALF,cityCanWalk,isCity,cityNearby,restoreCityPauses} from "./station-city.mjs?v=20261227-city-expansion";
+import {RING_END,ringId,ringCanWalk,walkRing,ringNearby} from "./station-rings.mjs?v=20261228-rings";
 import {isStationPort,stationHasShipyard,dockPortId,dockPortName} from "./space-station.mjs?v=20261227-city-expansion";
 // Hangar coordinates use the carrier mesh frame (+Z aft).
 export const PORT_BERTHS=Object.freeze([-90,0,90].flatMap((z,row)=>[-1,1].map((side,col)=>Object.freeze({id:"D-"+String(row*2+col+1).padStart(2,"0"),x:side*40,z}))));
@@ -13,9 +14,9 @@ export const rampFor=(d,rampEnd)=>{const b=berthById(d.berthId);return {x:b.x,z:
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function validPass(v){return !!v?.pass&&v.pass.expires>v.elapsed;}
 export function restoreVisitor(v,portId){
- if(!v||![v.x,v.z,v.yaw,v.pitch].every(Number.isFinite)||Math.abs(v.x)>64||v.z<(isStationPort(portId)?CITY_MIN_Z:-166)||v.z>170)return null;
- if(isStationPort(portId)&&isCity(v)&&!cityCanWalk(v.x,v.z))return {x:0,z:CITY_ENTRY_Z-3,yaw:0,pitch:0,elapsed:Math.max(0,Number(v.elapsed)||0),pass:Number.isFinite(v.pass?.expires)?{expires:v.pass.expires}:null};
- return {x:v.x,z:v.z,yaw:v.yaw,pitch:Math.max(-1.4,Math.min(1.4,v.pitch)),elapsed:Math.max(0,Number(v.elapsed)||0),cityPauses:restoreCityPauses(v.cityPauses,v.elapsed),largeShipBoarded:!!v.largeShipBoarded&&(portId==null||stationHasShipyard(portId))&&!isCity(v),pass:Number.isFinite(v.pass?.expires)?{expires:v.pass.expires}:null};
+ if(!v||![v.x,v.z,v.yaw,v.pitch].every(Number.isFinite)||Math.abs(v.x)>64||v.z<(portId==="orbital-station"?RING_END:isStationPort(portId)?CITY_MIN_Z:-166)||v.z>170)return null;
+ if(isStationPort(portId)&&isCity(v)&&!(portId==="orbital-station"?ringCanWalk(ringId(v),v.x,v.z):cityCanWalk(v.x,v.z)))return {x:0,z:CITY_ENTRY_Z-3,yaw:0,pitch:0,elapsed:Math.max(0,Number(v.elapsed)||0),pass:Number.isFinite(v.pass?.expires)?{expires:v.pass.expires}:null};
+ return {...(portId==="orbital-station"&&isCity(v)?{habitatRing:ringId(v)}:{}),x:v.x,z:v.z,yaw:v.yaw,pitch:Math.max(-1.4,Math.min(1.4,v.pitch)),elapsed:Math.max(0,Number(v.elapsed)||0),cityPauses:restoreCityPauses(v.cityPauses,v.elapsed),largeShipBoarded:!!v.largeShipBoarded&&(portId==null||stationHasShipyard(portId))&&!isCity(v),pass:Number.isFinite(v.pass?.expires)?{expires:v.pass.expires}:null};
 }
 export function enterCarrierDeck(v,rampEnd){
  const d=v?.carrierDocking;
@@ -57,6 +58,7 @@ export function beginPortStaffChat(p,id){
 export function portNearby(d,rampEnd){
  const p=d?.visitor;if(!p)return [];
  const station=isStationPort(dockPortId(d));
+ if(dockPortId(d)==="orbital-station"&&isCity(p))return ringNearby(p);
  if(station&&isCity(p))return [{id:"city-exit",name:"ドックへ戻る通路",x:0,z:CITY_ENTRY_Z-1,distance:Math.hypot(p.x,p.z-CITY_ENTRY_Z+1),available:false},...cityNearby(p)].sort((a,b)=>a.distance-b.distance);
  return [{id:"ship",name:"自艦ランプ",...rampFor(d,rampEnd)},officerFor(d),...(station?[{id:"city-entry",name:"居住都市入口",x:0,z:CITY_ENTRY_Z+2}]:[]),...portServices(d).map(s=>isStationPort(dockPortId(d))&&s.id==="market"?{...s,name:"ステーション市場"}:s),...portStaff(p)].map(s=>({...s,distance:gap(p,s),available:s.id!=="city-entry"&&gap(p,s)<=(s.id.startsWith("port-staff-")?3.2:4)&&(s.id==="ship"||s.id==="officer"||s.id.startsWith("port-staff-")||validPass(p))})).sort((a,b)=>a.distance-b.distance);
 }
@@ -67,6 +69,7 @@ export function issueVisitPass(d){
 export function walkCarrier(d,dt,{forward=0,strafe=0,turn=0,pitch=0}={}){
  const p=d?.visitor;if(!p)return 0;
  dt=Math.max(0,Math.min(.12,dt));p.elapsed+=dt;p.yaw+=turn*dt*1.9;p.pitch=Math.max(-1.4,Math.min(1.4,p.pitch+pitch));
+ if(dockPortId(d)==="orbital-station"&&isCity(p))return walkRing(p,dt,{forward,strafe});
  const length=Math.max(1,Math.hypot(forward,strafe)),speed=6*dt/length,dx=(Math.sin(p.yaw)*forward+Math.cos(p.yaw)*strafe)*speed,dz=(-Math.cos(p.yaw)*forward+Math.sin(p.yaw)*strafe)*speed;
  const station=isStationPort(dockPortId(d));
  const can=(x,z)=>{
