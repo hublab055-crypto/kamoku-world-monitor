@@ -1,5 +1,5 @@
-import {mechCanMount} from "./mech-mission.mjs?v=20261228-mech-ops";
-import {MECH_GEAR,restoreMechGear} from "./crew-mech.mjs?v=20261227-mech-mech-ops";
+import {mechCanMount} from "./mech-mission.mjs?v=20261228-mech-detail";
+import {MECH_GEAR,restoreMechGear} from "./crew-mech.mjs?v=20261228-mech-detail";
 // One assembly at a time stays assigned to its vehicle, including across saves.
 export const serviceParts={
  mech:{leftArm:"左アーム",rightArm:"右アーム",leftLeg:"左脚",rightLeg:"右脚"},

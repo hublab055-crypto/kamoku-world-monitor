@@ -125,7 +125,7 @@ export class SurfaceEncounter{
   this.hazardTime=0;
  }
  make(kind,x,z,id,old={}){const d=TYPES[kind];return {id:String(id),kind,name:d.name,x:valid(x,-900,900,0),z:valid(z,-900,900,0),hp:whole(old.hp,d.hp,d.hp),maxHp:d.hp,faction:old.faction==='hostile'?'hostile':'unknown',yaw:valid(old.yaw,-7,7,0),flash:0};}
- snapshot(){return {auto:this.auto,elapsed:this.elapsed,started:this.started,sequence:this.sequence,wave:this.wave?{...this.wave}:null,units:this.units.map(({flash,...u})=>({...u}))};}
+ snapshot(){return {auto:this.auto,elapsed:this.elapsed,started:this.started,sequence:this.sequence,wave:this.wave?{...this.wave}:null,units:this.units.map(({flash,mechStagger,...u})=>({...u}))};}
  reset(){this.units=[];this.elapsed=0;this.started=false;this.wave=null;this.hazardTime=0;}
  get living(){return this.units.filter(u=>u.hp>0);}
  get waveRunning(){return this.wave?.phase==='active'||this.wave?.phase==='intermission';}
@@ -169,6 +169,7 @@ export class SurfaceEncounter{
   if(this.auto&&autoAllowed&&!this.started){this.elapsed=Math.min(60,this.elapsed+step);if(this.elapsed>=60)this.start();}
   for(const u of this.living){
    u.flash=Math.max(0,u.flash-step);
+   if(u.mechStagger>0){u.mechStagger=Math.max(0,u.mechStagger-step);continue;}
    const d=Math.hypot(u.x,u.z);if(d<=72)u.faction='hostile';
    if(d<=32)continue;
    const n=Math.min(d-32,step*2.6),x=u.x*(1-n/d),z=u.z*(1-n/d);

@@ -375,6 +375,7 @@ export class SquadEngine{
   if(dt>0)this.updateFormationFollowers(dt,null,null,{manualLead});
   for(const a of this.agents){
    if(a.hp<=0){a.control.clearMoveTarget();a.task=null;a.auto=false;a.status="戦闘不能";continue;}
+   if(a.id!=="player"&&a.mechStagger>0){a.mechStagger=Math.max(0,a.mechStagger-dt);a.control.moving=false;continue;}
    if(a.id!=="player"){
     a.control.altitudeM=this.get("player").control.altitudeM;
     a.control.targetAltitudeM=a.control.altitudeM;

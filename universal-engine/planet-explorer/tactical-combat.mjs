@@ -43,7 +43,7 @@ export function stepAlliedCombat(battle,squad,dt,{launchArrow=null}={}){
  const allies=squad.agents;
  // Automatic tactical logic only controls deployed soldiers, not the original player/NPC trio.
  for(const soldier of allies){
-  if(!soldier.id.startsWith("troop-")||soldier.hp<=0||
+  if(!soldier.id.startsWith("troop-")||soldier.hp<=0||soldier.mechStagger>0||
      soldier.task||!soldier.control.nearGround)continue;
   const role=TROOP_ROLES[soldier.role];if(!role||soldier.combatCooldown>0)continue;
   if(soldier.role==="healer"){
