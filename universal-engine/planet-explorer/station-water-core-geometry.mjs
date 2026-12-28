@@ -1,3 +1,4 @@
+import {box} from "./shipyard-geometry.mjs?v=20261225-large-ship";
 import {HABITAT_CENTER as C} from "./rotating-habitat.mjs?v=20261228-terraces";
 import {WATER_RADIUS,FISH_PENS,INNER_TRANSFER_RADIUS,SHAFT_VOID_HALF} from "./station-water-core.mjs?v=20261228-water-core";
 import {RING_IDS,ringOffset} from "./station-rings.mjs?v=20261228-water-core";
@@ -20,6 +21,9 @@ function torus(g,center,r,t,axis,color,n=64,m=8){
 export function waterCoreCageGeometry(){
  const g=mesh();for(let axis=0;axis<3;axis++)torus(g,C,WATER_RADIUS+1,1.4,axis,[.56,.75,.79]);
  for(const pen of FISH_PENS){const center=add(C,pen.center);for(let axis=0;axis<3;axis++)torus(g,center,pen.radius,.35,axis,[.37,.68,.64],32,4);}
+ // Four fixed axial service girders bridge the hollow middle without entering the tank or the rotating transfer corridor.
+ const steel=[.39,.51,.57];for(const side of [-1,1]){box(g,C[0]+side*181,C[1]-1.2,C[2],1.2,2.4,SHAFT_VOID_HALF,steel);box(g,C[0],C[1]+side*181-1.2,C[2],1.2,2.4,SHAFT_VOID_HALF,steel);box(g,C[0]+side*166,C[1]-1,C[2],15,2,1.2,steel);box(g,C[0],C[1]+side*166-15,C[2],1,30,1.2,steel);}
+ for(const z of [-SHAFT_VOID_HALF,-155,155,SHAFT_VOID_HALF])torus(g,add(C,[0,0,z]),181,1.5,2,steel,48,6);
  // Annular service conduits are outside the clear central water volume.
  for(const z of [-SHAFT_VOID_HALF,SHAFT_VOID_HALF])torus(g,add(C,[0,0,z]),28,3,2,[.48,.59,.64],48,6);
  return g;
