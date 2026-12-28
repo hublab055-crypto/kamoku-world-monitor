@@ -1,24 +1,24 @@
-import {INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261223-defense-watch";
+import {INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261229-mech-return";
 import {pedalInput,speedLabel,equipmentExtended} from "./vehicle-drive-controls.mjs?v=20261227-mech";
-import {EngineService,ENGINE_STAND,engineServiceBenchVisuals} from "./engine-service.mjs?v=20261223-defense-watch";
-import {installEngineServiceUI} from "./engine-service-ui.mjs?v=20261223-defense-watch";
-import {autoEntryReady,entryReady,beginParking,advanceParking} from "./hangar-parking.mjs?v=20261227-mech";
-import {installCarouselUI} from "./hangar-carousel-ui.mjs?v=20261228-mech-locate";
+import {EngineService,ENGINE_STAND,engineServiceBenchVisuals} from "./engine-service.mjs?v=20261229-mech-return";
+import {installEngineServiceUI} from "./engine-service-ui.mjs?v=20261229-mech-return";
+import {autoEntryReady,entryReady,beginParking,advanceParking} from "./hangar-parking.mjs?v=20261229-mech-return";
+import {installCarouselUI} from "./hangar-carousel-ui.mjs?v=20261229-mech-return";
 import {HangarCarousel,CAROUSEL,carouselClear,inCarousel} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
-import {hangarShutterPlacement} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
-import {installUCMarket} from "./uc-market-ui.mjs?v=20261227-mech";
-import {restoreSurfacePose,parkedSurfacePose,surfacePoseSnapshot,surfaceHeight,stepSurfaceDrive,shipFrame,shipToSurfacePose,surfaceToShipPose,canExitRamp,approachingRamp,surfaceHullBlocked} from "./buggy-surface-drive.mjs?v=20261223-defense-watch";
-import {restoredFasteners,restoredFastenerTypes,FASTENER_TYPES,rackPose,partsRackVisuals,removalPose,boltRemovalPose,fastenerMeshes,pickMaintenanceTarget,craneDragPoint,snapCraneTarget} from "./buggy-maintenance-gestures.mjs?v=20261223-defense-watch";
-import {installFactoryUI} from "./factory-ui.mjs?v=20261223-defense-watch";
-import {HangarHandling,installHandling,craneHeadPosition} from "./hangar-handling.mjs?v=20261223-defense-watch";
-import {VehicleFleet,collides,vehicleVisual,ensureMiningVehicle,ensureMotorcycle,ensureMech} from "./vehicle-fleet.mjs?v=20261228-mech-arsenal";
-import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=20261228-mech-arsenal";
+import {hangarShutterPlacement} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
+import {installUCMarket} from "./uc-market-ui.mjs?v=20261229-mech-return";
+import {restoreSurfacePose,parkedSurfacePose,surfacePoseSnapshot,surfaceHeight,stepSurfaceDrive,shipFrame,shipToSurfacePose,surfaceToShipPose,canExitRamp,approachingRamp,surfaceHullBlocked} from "./buggy-surface-drive.mjs?v=20261229-mech-return";
+import {restoredFasteners,restoredFastenerTypes,FASTENER_TYPES,rackPose,partsRackVisuals,removalPose,boltRemovalPose,fastenerMeshes,pickMaintenanceTarget,craneDragPoint,snapCraneTarget} from "./buggy-maintenance-gestures.mjs?v=20261229-mech-return";
+import {installFactoryUI} from "./factory-ui.mjs?v=20261229-mech-return";
+import {HangarHandling,installHandling,craneHeadPosition} from "./hangar-handling.mjs?v=20261229-mech-return";
+import {VehicleFleet,collides,vehicleVisual,ensureMiningVehicle,ensureMotorcycle,ensureMech} from "./vehicle-fleet.mjs?v=20261229-mech-return";
+import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=20261229-mech-return";
 import {FloorFabrication,engineVisual,frameVisual} from "./floor-fabrication.mjs?v=20261222-walk-clearance";
 import {installFloorFabrication} from "./floor-fabrication-ui.mjs?v=20261222-walk-clearance";
 import {platePreview,exchangeBuggyPlate,DRIVE_PART_SLOTS,drivePartPreview,exchangeBuggyDrivePart} from "./buggy-workpiece.mjs?v=20261222-walk-clearance";
 import {restoreBuggySpec,validateBuggySpec,changedSlots,driveSpec,SPEC_LIMITS,SPEED_UPGRADE_PRESET} from "./buggy-spec.mjs?v=20261220-free-bike";
-import {drivePose,stepDrive,drivingSurface,footprint,vehiclePoint,DRIVE} from "./buggy-drive.mjs?v=20261223-defense-watch";
-import {SERVICE_BAY,PARKING,SHIP_STERN,BUGGY_TURNTABLE,HATCH_SWITCH,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
+import {drivePose,stepDrive,drivingSurface,footprint,vehiclePoint,DRIVE} from "./buggy-drive.mjs?v=20261229-mech-return";
+import {SERVICE_BAY,PARKING,SHIP_STERN,BUGGY_TURNTABLE,HATCH_SWITCH,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
 const part=(id,name,shape,x,y,z,w,h,d,boltCount,color,axis="y")=>({id,name,shape,x,y,z,w,h,d,boltCount,color,axis});
 const steel=[.46,.52,.56],black=[.09,.12,.14],orange=[.87,.46,.13];
 export const BUGGY_PARTS=Object.freeze([
@@ -413,7 +413,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  quick("mount").onclick=mountQuick;quick("service").onclick=()=>{if(!serviceNear()||model.drive||model.turntableMotion)return;serviceOpen=true;serviceAdvanced=false;panel.open=false;updateService();};
  quick("arm").onclick=()=>fleetUI.driveAction("arm");
  quick("engine").onclick=()=>{if(fleetUI.quickActive)return fleetUI.driveAction("engine");if(model.drive){model.drive.engine=!model.drive.engine;halt();}};
- quick("hatch").onclick=()=>{if(fleetUI.quickActive)return fleetUI.driveAction("hatch");if(!model.drive||model.surfaceActive)return;const v=getVoyage();if(Math.abs(model.drive.speed)>.1||model.drive.z>SHIP_STERN-.5){log("船内で停止してからハッチを操作してください");return;}const r=onHatch?onHatch():v.toggleHatch?.({remote:false});if(r?.message)log(r.message);};
+ quick("hatch").onclick=()=>{if(fleetUI.quickActive)return fleetUI.driveAction("hatch");if(!model.drive)return;if(model.surfaceActive){const ctx=getSurfaceContext(),r=ctx?.surfaceHatch?.(model.drive,!ctx?.site?.hatchOpen);log(r?.message??"母艦がありません");return;}const v=getVoyage();if(Math.abs(model.drive.speed)>.1||model.drive.z>SHIP_STERN-.5){log("船内で停止してからハッチを操作してください");return;}const r=onHatch?onHatch():v.toggleHatch?.({remote:false});if(r?.message)log(r.message);};
  quick("center").onclick=()=>{if(fleetUI.quickActive)return fleetUI.driveAction("center");if(model.surfaceActive){surfaceLookYaw=surfaceLookPitch=0;return;}const i=getVoyage()?.interior;if(i&&model.drive){i.buggyLookYaw=0;i.yaw=model.drive.yaw;i.pitch=0;}};
  quick("exit").onclick=()=>fleetUI.quickActive?fleetUI.driveAction("park"):exitQuick();
  hud.addEventListener("click",e=>e.stopPropagation());
@@ -572,7 +572,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  if(serviceAdvanced&&!maintenance){serviceAdvanced=false;panel.open=false;}
  if(serviceOpen&&near&&!serviceAdvanced){panel.open=false;panel.hidden=true;}
  hud.hidden=fleetUI.approachVisible||engineUI.visible||!driving&&(!!model.fleet.drive||!near);quick("approach").hidden=driving||maintenance||(serviceOpen&&!serviceInView);quick("driving").hidden=!driving;quick("maintenance").hidden=!maintenance;syncCameraButton(quick("view"));
- quick("mount").disabled=!model.complete||model.position!=="parking"||(!surfaceNear()&&!v?.isGrounded?.())||!!model.turntableMotion;quick("service").hidden=!!model.surfacePose;quick("service").disabled=!!model.turntableMotion;quick("hatch").hidden=model.surfaceActive;
+ quick("mount").disabled=!model.complete||model.position!=="parking"||(!surfaceNear()&&!v?.isGrounded?.())||!!model.turntableMotion;quick("service").hidden=!!model.surfacePose;quick("service").disabled=!!model.turntableMotion;quick("hatch").hidden=false;
  quick("turn-status").hidden=!model.turntableMotion;quick("turn-status").textContent=model.turntableMotion?(rotationBlocked?"回転床から離れてください":"回転床：出口方向へ旋回中"):"";
  if(maintenance)updateService();
  const item=model.fleet.get(model.fleet.activeId);
@@ -583,9 +583,9 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
   const p=model.fleet.drive;
   quick("arm").textContent=fleetUI.armOpen?"作業を閉じる":"作業装置";
   quick("engine").textContent=item?.kind==="mech"?(p.engine?"機体 ON":"機体 OFF"):(p.engine?"エンジン ON":"エンジン OFF");
-  quick("hatch").hidden=model.fleet.surfaceActive||!!p.space;
+  quick("hatch").hidden=!!p.space;
   quick("hatch").textContent=v?.hatchOpen?"ハッチ閉":"ハッチ開";
-  quick("speed").textContent=(item?.kind==="mech"?Math.round(Math.abs(p.speed)*3.6)+" km/h ｜ 推力 "+Math.round(p.charge??100)+"%":speedLabel(p,model.fleet.surfaceActive))+(equipmentExtended(item)?" ｜ 走行姿勢に戻してください":"");
+  quick("speed").textContent=(item?.kind==="mech"?Math.round(Math.abs(p.speed)*3.6)+" km/h ｜ 推力 "+Math.round(p.charge??200)+"/200":speedLabel(p,model.fleet.surfaceActive))+(equipmentExtended(item)?" ｜ 走行姿勢に戻してください":"");
   quick("exit").disabled=!!p.space||p.bootRemaining>0||Math.abs(p.speed)>.1||(p.lift??0)>.05;
   quick("exit").textContent="降りる";
   return;

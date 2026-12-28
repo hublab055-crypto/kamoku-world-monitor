@@ -3,8 +3,8 @@ import {deckLookAngles,deckTargetAngles} from "./deck-targeting.mjs?v=20261224-d
 import {GroundDefenseRadar,RADAR_SWEEP_RATE} from "./ground-defense-radar.mjs?v=20261223-defense-watch";
 import {TurretFlights,turretMuzzle,aimedContact,flightPoint,groundFlightEnd,validFlight} from "./turret-flight.mjs?v=20261224-deck-sight";
 import {radarPoint,opticalPoint,normalizeRadarRange,SENSOR_IDS} from "./ship-radar.mjs?v=20261223-defense-watch";
-import {ShipDeckOperations,stationNear,roofEquipmentNear,MACHINEGUN_RECOVERY,MACHINEGUN_DAMAGE,MACHINEGUN_AMMO,MACHINEGUN_IDS} from "./ship-deck-operations.mjs?v=20261223-defense-watch";
-import {normalizeTurrets,aimTurret,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261223-defense-watch";
+import {ShipDeckOperations,stationNear,roofEquipmentNear,MACHINEGUN_RECOVERY,MACHINEGUN_DAMAGE,MACHINEGUN_AMMO,MACHINEGUN_IDS} from "./ship-deck-operations.mjs?v=20261229-mech-return";
+import {normalizeTurrets,aimTurret,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261229-mech-return";
 import {ASTEROID_CONTACTS,SpaceIndustry} from "./space-resource-industry.mjs?v=20261116";
 /** Shipboard targeting core. No DOM/WebXR dependency; one combat session per voyage.
  * Contacts share the integrated voyage route frame; this is a local encounter

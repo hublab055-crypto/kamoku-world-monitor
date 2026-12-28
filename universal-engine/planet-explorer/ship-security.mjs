@@ -1,4 +1,4 @@
-import {ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,MACHINEGUN_IDS,roofFixtureBlocked} from "./ship-deck-operations.mjs?v=20261224-access";
+import {ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,MACHINEGUN_IDS,roofFixtureBlocked} from "./ship-deck-operations.mjs?v=20261229-mech-return";
 // NPC game roles and assigned stations, separate from the captain and officer.
 export const SECURITY_IDS=Object.freeze(["security","security-2","security-3","security-4"]);
 export const isSecurity=id=>SECURITY_IDS.includes(id);

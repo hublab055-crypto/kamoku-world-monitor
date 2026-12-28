@@ -7,9 +7,13 @@ export const UPPER_BULKHEADS=Object.freeze([-4.8,7.6,13.45]);
 // The reactor-room entrance straddles the hangar stair opening.
 export const upperDoorHalfWidth=z=>z===7.6?2.40:1.425;
 export const ROOF_INNER_Z=16.5,ROOF_OUTER_Z=19.35;
-export const ROOF_DECK_Y=6.5; // interior-local y; exterior frame is 2m higher
+export const UPPER_DECK_Y=5.6;
+export const ROOF_HULL_Y=UPPER_DECK_Y+3.3;
+export const ROOF_DECK_Y=ROOF_HULL_Y+1.0; // interior-local y; exterior frame is 2m higher
 export const ROOF_RAMP=Object.freeze({x:0,halfWidth:1.12,start:ROOF_OUTER_Z,end:23.75});
 export const ROOF_MIN_Z=-6.65;
+// Separate security pads beyond the quarters/roof airlock. Leave the centre ramp and outboard lanes clear.
+export const SECURITY_HANGAR_PADS=Object.freeze([{x:-8.8,z:17.2},{x:8.8,z:17.2}].map(Object.freeze));
 export const FIRE_CONTROL=Object.freeze({x:3.75,z:-9.9,reach:2.0});
 export const BARRIER_MOUNT=Object.freeze({x:-2.8,z:9.0});
 export const RADAR_MOUNT=Object.freeze({id:"radar",x:2.8,z:10.4});
@@ -35,11 +39,11 @@ export function roofEquipmentNear(i,mounts=i?.roofMounts||DEFAULT_MOUNTS){
 }
 export function roofFixtureBlocked(i,x,z){
  const mounts=i?.roofMounts||DEFAULT_MOUNTS;
- return [...mounts,{...BARRIER_MOUNT,id:"barrier"},...SENSOR_MOUNTS,{...ROOF_CIWS,id:"ciws"}].some(m=>Math.hypot(x-m.x,z-m.z)<((m.id==="ciws"||isMachineGun(m.id)) ? .85 : 1.18));
+ return SECURITY_HANGAR_PADS.some(p=>Math.abs(x-p.x)<1.65&&Math.abs(z-p.z)<1.85)||[...mounts,{...BARRIER_MOUNT,id:"barrier"},...SENSOR_MOUNTS,{...ROOF_CIWS,id:"ciws"}].some(m=>Math.hypot(x-m.x,z-m.z)<((m.id==="ciws"||isMachineGun(m.id)) ? .85 : 1.18));
 }
 export function accessHeight(deck,z){
  if(deck==="roof")return ROOF_DECK_Y;
- if(deck==="roof-ramp")return 3.2+(ROOF_DECK_Y-3.2)*clamp((z-ROOF_RAMP.start)/(ROOF_RAMP.end-ROOF_RAMP.start),0,1);
+ if(deck==="roof-ramp")return UPPER_DECK_Y+(ROOF_DECK_Y-UPPER_DECK_Y)*clamp((z-ROOF_RAMP.start)/(ROOF_RAMP.end-ROOF_RAMP.start),0,1);
  return null;
 }
 export function accessDeck(deck,x,z,nx,nz){

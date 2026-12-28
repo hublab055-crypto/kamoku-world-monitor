@@ -59,10 +59,10 @@ test("all six indexed orientations can be walked from slope exit to both sides o
   }
  }
 });
-test("v4 slope saves keep the same height and v5 saves round-trip",()=>{
+test("v4 slope saves keep relative position on raised deck and v5 saves round-trip",()=>{
  for(const t of [.1,.5,.9]){
   const p=new ShipInterior({deck:"ramp",layoutVersion:4,x:0,z:5.1+3.4*t});
-  assert.equal(p.deck,"ramp");assert.ok(Math.abs(p.floorY-3.2*(1-t))<1e-8);
+  assert.equal(p.deck,"ramp");assert.ok(Math.abs(p.floorY-5.6*(1-t))<1e-8);
   assert.equal(new ShipInterior(p.snapshot()).z,p.z);
  }
 });

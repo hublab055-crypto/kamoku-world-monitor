@@ -1,8 +1,8 @@
 // Seam between the ship's -Z nose / metre frame and planetary east/north.
 import {geoLocal,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
 import {shipLocalToWorld,shipWorldToLocal} from "./shipboard.mjs?v=0.8n-crew-walking";
-import {footprint,drivePose,stepDrive} from "./buggy-drive.mjs?v=20261223-defense-watch";
-import {EXIT_RAMP,SHIP_STERN,SHIP_NOSE} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
+import {footprint,drivePose,stepDrive} from "./buggy-drive.mjs?v=20261229-mech-return";
+import {EXIT_RAMP,SHIP_STERN,SHIP_NOSE} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export const SURFACE_HANDOFF_Z=EXIT_RAMP.end+2;
@@ -25,14 +25,15 @@ export function canExitRamp(p){return !!p&&p.z>=SURFACE_HANDOFF_Z&&footprint(p).
 export function canEnterRamp(p,frame,hatch){
  if(!hatch||!frame)return false;
  const local=shipWorldToLocal(frame.x,frame.z,frame.yaw,p.x,p.z);
- return local.z<=Math.max(SURFACE_HANDOFF_Z,EXIT_RAMP.end+(p.spec?.halfLength??1.1)+.18)&&local.z>=EXIT_RAMP.end&&footprint(p).every(([x,z])=>{
+ return local.z<=Math.max(SURFACE_HANDOFF_Z,EXIT_RAMP.end+(p.spec?.halfLength??1.1)+1.2)&&local.z>=EXIT_RAMP.end&&footprint(p).every(([x,z])=>{
   const q=shipWorldToLocal(frame.x,frame.z,frame.yaw,x,z);return q.z>=EXIT_RAMP.end-.1&&Math.abs(q.x)<EXIT_RAMP.halfWidth-.08;
  });
 }
 export function approachingRamp(p,previous,frame,hatch){
  if(!canEnterRamp(p,frame,hatch)||!previous)return false;
  const a=shipWorldToLocal(frame.x,frame.z,frame.yaw,previous.x,previous.z),b=shipWorldToLocal(frame.x,frame.z,frame.yaw,p.x,p.z);
- return b.z<a.z-1e-6;
+ // Wheeled vehicles may reverse across the seam; only M-01 requires forward alignment.
+ return b.z<a.z-1e-6&&(!p.spec?.mech||Math.abs(wrap(p.yaw+frame.yaw))<.35);
 }
 export function surfaceHullBlocked(p,frame){
  if(!frame)return false;

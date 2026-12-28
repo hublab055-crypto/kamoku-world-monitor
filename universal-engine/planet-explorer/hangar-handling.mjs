@@ -1,6 +1,6 @@
-import {transportTargets,resolveTarget,installTargetMarkers} from "./gantry-targets.mjs?v=20261223-defense-watch";
-import {BUGGY_PARTS_RACK} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
-import {GANTRY_STATIONS,GANTRY_BOUNDS,CRANE_HANDS,SAFE_HEAD_Y,cargoItem,cargoGeometry,cargoVisual,pickCargo,placeCargo} from "./gantry-cargo.mjs?v=20261223-defense-watch";
+import {transportTargets,resolveTarget,installTargetMarkers} from "./gantry-targets.mjs?v=20261229-mech-return";
+import {BUGGY_PARTS_RACK,UPPER_Y} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
+import {GANTRY_STATIONS,GANTRY_BOUNDS,CRANE_HANDS,SAFE_HEAD_Y,cargoItem,cargoGeometry,cargoVisual,pickCargo,placeCargo} from "./gantry-cargo.mjs?v=20261229-mech-return";
 import {axisQuat,rotateVec} from "./assembly-pose.mjs";
 import {checkedOrientation,gantryJointPose,validatedGantryAxes,gantryExtents,gantryPartAt,uprightGantryYaw} from "./gantry-pose.mjs?v=20261222-walk-clearance";
 import {FLOOR,transactFloor} from "./floor-fabrication.mjs?v=20261222-walk-clearance";
@@ -79,10 +79,10 @@ export class HangarHandling{
  }
  visuals(floor,load=null){this.follow(floor);const x=load?.x??this.preview?.x??this.x,z=load?.z??this.preview?.z??this.z,y=load?load.y+load.h+.06:this.y;const yellow=[.92,.66,.16],steel=[.40,.50,.56],dark=[.20,.26,.30],part=(id,x,y,z,w,h,d,color)=>({id,shape:"cube",x,y,z,w,h,d,color,yaw:0});const t=CRANE_TRAVEL,railZ=(t.minZ+t.maxZ)/2,railX=(t.minX+t.maxX)/2;
  return [
- ...[t.minX,t.maxX].map((rx,i)=>part("crane-rail"+i,rx,2.76,railZ,.12,.13,t.maxZ-t.minZ+.22,steel)),
- part("crane-bridge",railX,2.59,z,t.maxX-t.minX+.22,.16,.20,yellow),
- part("crane-trolley",x,2.45,z,.30,.18,.34,dark),
- part("crane-wire",x,y,z,this.hand==="hook"?.025:.075,Math.max(.02,2.45-y),this.hand==="hook"?.025:.075,dark),
+ ...[t.minX,t.maxX].map((rx,i)=>part("crane-rail"+i,rx,UPPER_Y-.44,railZ,.12,.13,t.maxZ-t.minZ+.22,steel)),
+ part("crane-bridge",railX,UPPER_Y-.61,z,t.maxX-t.minX+.22,.16,.20,yellow),
+ part("crane-trolley",x,UPPER_Y-.75,z,.30,.18,.34,dark),
+ part("crane-wire",x,y,z,this.hand==="hook"?.025:.075,Math.max(.02,UPPER_Y-.75-y),this.hand==="hook"?.025:.075,dark),
  ...(this.hand==="hook"?[part("crane-hook",x,y-.05,z,.13,.10,.13,yellow)]:this.hook||load?[
   part("crane-palm",x,y-.045,z,.19,.075,.19,yellow),
   ...Array.from({length:this.hand==="jaw3"?3:2},(_,i)=>{const a=this.yaw+i*Math.PI*2/(this.hand==="jaw3"?3:2);return part("crane-jaw"+i,x+Math.cos(a)*.11,y-.16,z+Math.sin(a)*.11,.04,.12,.04,steel);})

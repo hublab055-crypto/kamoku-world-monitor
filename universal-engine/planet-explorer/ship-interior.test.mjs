@@ -17,7 +17,7 @@ test("level upper deck stair bypass reaches reactor and security",()=>{
  walk(-1,0,90);walk(0,1,8);walk(-1,0,99);
  assert.equal(s.deck,"upper");assert.ok(s.z>=16);
  walk(0,-1,8);walk(-1,0,30);
- assert.ok(s.z>=18.8);assert.equal(s.floorY,3.2);
+ assert.ok(s.z>=18.8);assert.equal(s.floorY,5.6);
  assert.equal(SHIP_CREW.find(c=>c.id==="security").seated,false);
  assert.ok(SHIP_CREW.find(c=>c.id==="engineer").z>7.6);
  assert.equal(SHIP_CREW.find(c=>c.id==="navigator").z,SHIP_CREW.find(c=>c.id==="companion").z);

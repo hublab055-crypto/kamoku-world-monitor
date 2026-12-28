@@ -1,4 +1,5 @@
-import {SHIP_STERN,EXIT_RAMP,SHIP_ROOF_Y,HATCH_HEIGHT} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
+import {SHIP_STERN,EXIT_RAMP,SHIP_ROOF_Y,HATCH_HEIGHT,UPPER_Y} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
+import {SECURITY_HANGAR_PADS,ROOF_HULL_Y,ROOF_RAMP} from "./ship-deck-operations.mjs?v=20261229-mech-return";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 /** Procedural reusable exterior mesh; forward is local -Z and rear hatch follows SHIP_STERN. */
 const unit=v=>{const l=Math.hypot(...v)||1;return v.map(n=>n/l);};
@@ -45,12 +46,12 @@ export function spacecraftGroundGeometry(open=false,gearDown=true,rampEndY=-2){
   light=[.21,.86,.90],yellow=[.98,.72,.23],glass=[.07,.29,.46],ramp=[.27,.35,.42];
  // Flight deck, tapered nose and broad engine block
  box(g,0,2.0,(SHIP_STERN-11.7)/2,SHIP_HALF_WIDTH+.12,.18,(SHIP_STERN+11.7)/2,hull);
- box(g,0,2+HATCH_HEIGHT,(SHIP_STERN-11.7)/2,SHIP_HALF_WIDTH+.12,SHIP_ROOF_Y-2-HATCH_HEIGHT,(SHIP_STERN+11.7)/2,hull);
+ box(g,0,2+HATCH_HEIGHT,(SHIP_STERN-11.7)/2,SHIP_HALF_WIDTH+.12,ROOF_HULL_Y-HATCH_HEIGHT,(SHIP_STERN+11.7)/2,hull);
  for(const side of [-1,1])box(g,side*(SHIP_HALF_WIDTH+.05),2.18,(SHIP_STERN-11.7)/2,.07,HATCH_HEIGHT-.18,(SHIP_STERN+11.7)/2,hull);
  box(g,0,2.18,-11.7,SHIP_HALF_WIDTH+.12,HATCH_HEIGHT-.18,.14,hull);
- box(g,0,5.5,-9.9,2.85,2.6,3.6,hull);
+ box(g,0,5.5+UPPER_Y-3.2,-9.9,2.85,2.6,3.6,hull);
  for(let side of [-1,1]){
-  box(g,side*2.7,7.4,-9.6,.31,1.10,2.9,glass);
+  box(g,side*2.7,7.4+UPPER_Y-3.2,-9.6,.31,1.10,2.9,glass);
   box(g,side*2.2,2.6,-13.4,.32,1.2,.22,frame);
   box(g,side*(SHIP_HALF_WIDTH+.12),3.6,4,.14,1.2,13.5,frame);
   // Delta wing in plan (triangular aerodynamic profile).
@@ -63,9 +64,15 @@ export function spacecraftGroundGeometry(open=false,gearDown=true,rampEndY=-2){
   }
   box(g,side*2.4,3.9,-11.1,.20,.20,1.55,light);
  }
- box(g,0,7.2,-13.5,4.3,1.7,.6,hull);
- box(g,0,8.37,-10.9,4.0,.24,3.0,glass);
+ box(g,0,7.2+UPPER_Y-3.2,-13.5,4.3,1.7,.6,hull);
+ box(g,0,8.37+UPPER_Y-3.2,-10.9,4.0,.24,3.0,glass);
+ // Raised defense platform, a separate tier with open access-ramp slot.
+ const platformBottom=ROOF_HULL_Y+2,platformHeight=SHIP_ROOF_Y-platformBottom;
+ box(g,0,platformBottom,(ROOF_RAMP.start-6.8)/2,SHIP_HALF_WIDTH,platformHeight,(ROOF_RAMP.start+6.8)/2,frame);
+ for(const side of [-1,1])box(g,side*(SHIP_HALF_WIDTH+ROOF_RAMP.halfWidth)/2,platformBottom,(ROOF_RAMP.start+ROOF_RAMP.end)/2,(SHIP_HALF_WIDTH-ROOF_RAMP.halfWidth)/2,platformHeight,(ROOF_RAMP.end-ROOF_RAMP.start)/2,frame);
+ box(g,0,platformBottom,(ROOF_RAMP.end+SHIP_STERN)/2,SHIP_HALF_WIDTH,platformHeight,(SHIP_STERN-ROOF_RAMP.end)/2,frame);
  box(g,0,SHIP_ROOF_Y-.05,4,1.2,.26,12.5,frame);
+ for(const pad of SECURITY_HANGAR_PADS){box(g,pad.x,SHIP_ROOF_Y,pad.z,1.7,.09,2.1,dark);for(const side of [-1,1])box(g,pad.x+side*1.65,SHIP_ROOF_Y,pad.z+1.9,.075,3.4,.075,frame);box(g,pad.x,SHIP_ROOF_Y+3.32,pad.z+1.1,1.7,.20,1.03,frame);}
  // Low tapered bow under the existing flight-deck glazing. Keep the
  // forward sightline, interior shell, side passages and stern ramp intact.
  loft(g,[octagon(0,2.85,-17.6,.95,.43),octagon(0,2.95,-15.1,3.4,.65),
@@ -92,7 +99,7 @@ export function spacecraftGroundGeometry(open=false,gearDown=true,rampEndY=-2){
  // Hatch frame and interior passage (closed/open geometry variants).
  const w=EXIT_RAMP.halfWidth;
  for(const side of [-1,1]){box(g,side*(SHIP_HALF_WIDTH+w)/2,2.0,SHIP_STERN,(SHIP_HALF_WIDTH-w)/2,HATCH_HEIGHT,.15,hull);box(g,side*(w+.09),2.05,SHIP_STERN,.09,HATCH_HEIGHT,.17,frame);}
- box(g,0,2+HATCH_HEIGHT,SHIP_STERN,SHIP_HALF_WIDTH,SHIP_ROOF_Y-2-HATCH_HEIGHT,.15,hull);
+ box(g,0,2+HATCH_HEIGHT,SHIP_STERN,SHIP_HALF_WIDTH,ROOF_HULL_Y-HATCH_HEIGHT,.15,hull);
  box(g,0,2+HATCH_HEIGHT,SHIP_STERN,w,.18,.17,frame);
  // Illuminated exterior airlock control, just right of the rear hatch.
  // Remains available whether the hatch is closed or the boarding ramp is open.
@@ -136,5 +143,6 @@ export function spacecraftCockpitCrewWindowGeometry({standIns=true}={}){
   box(g,x+.085,4.81,-14.415,.025,.02,.02,dark);
   box(g,x,4.37,-14.37,.24,.035,.035,light);
  }
+ for(let i=1;i<g.positions.length;i+=3)g.positions[i]+=UPPER_Y-3.2;
  return g;
 }

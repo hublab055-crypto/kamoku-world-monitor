@@ -1,4 +1,4 @@
-import {mechVisual} from "./crew-mech.mjs?v=20261228-mech-arsenal";
+import {mechVisual} from "./crew-mech.mjs?v=20261229-mech-return";
 import {cityGreeneryGeometry,ringGreenerySector,greenerySectorCenter,GREENERY_SECTOR_LENGTH} from "./station-greenery-geometry.mjs?v=20261228-water-core";
 import {CREW_CABINS} from "./ship-cabin-life.mjs?v=20261228-life";
 import {personalCabinGeometry} from "./ship-personal-cabin-geometry.mjs?v=20261228-life";
@@ -28,15 +28,15 @@ import {appearanceColors} from "./gear-appearance.mjs?v=20261225-custom";
 import {deckFlightVisuals,turretMuzzle} from "./turret-flight.mjs?v=20261224-deck-sight";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 import {radarGridGeometry,RADAR_RADIUS,normalizeRadarRange,SENSOR_COLORS} from "./ship-radar.mjs?v=20261223-defense-watch";
-import {RADAR_MOUNT,OPTICAL_MOUNT,ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,BARRIER_MOUNT,INNER_HATCH_Z,turretShotVisual,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261224-access";
-import {buggyChaseCamera,cameraInRenderPatch} from "./buggy-camera.mjs?v=20261228-mech-arsenal";
+import {SECURITY_HANGAR_PADS,RADAR_MOUNT,OPTICAL_MOUNT,ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,BARRIER_MOUNT,INNER_HATCH_Z,turretShotVisual,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261229-mech-return";
+import {buggyChaseCamera,cameraInRenderPatch} from "./buggy-camera.mjs?v=20261229-mech-return";
 import {PORT_BERTHS,PORT_OCCUPIED,PORT_FLOOR,officerFor,portStaff} from "./carrier-port.mjs?v=20261228-water-core";
 import {CAROUSEL,CAROUSEL_SLOTS} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
 import {fastenerGeometry,FASTENER_SHAPES} from "./buggy-fastener-geometry.mjs";
-import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261223-defense-watch";
-import {normalizeTurrets,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261223-defense-watch";
-import {shipTurretGeometry,TURRET_TRUNNION_Y} from "./ship-turret-geometry.mjs?v=20261223-defense-watch";
-import {UPPER_Y,deckHeight,lowerDeck,BUGGY_TURNTABLE,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
+import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261229-mech-return";
+import {normalizeTurrets,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261229-mech-return";
+import {shipTurretGeometry,TURRET_TRUNNION_Y} from "./ship-turret-geometry.mjs?v=20261229-mech-return";
+import {UPPER_Y,deckHeight,lowerDeck,BUGGY_TURNTABLE,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
 import {partQuat,quaternionMatrix} from "./assembly-pose.mjs";
 import {WORKPIECE_SHELF,shelfSlot,chainTravel,GRIPPER} from "./workshop-cell.mjs?v=20261222-walk-clearance";
 import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261222-walk-clearance";
@@ -50,10 +50,10 @@ import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
-import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261228-life-mech-ops";
+import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261229-mech-return";
 import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261227-avatar-types";
 import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=20261227-avatar-types";
-import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261228-life";
+import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261229-mech-return";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs";
 import {geoNormal,geoOffset,geoLocal,eastNorthUp,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
 import {buildRiverWaterPatch} from "./landscape-relief.mjs";
@@ -109,16 +109,16 @@ import {trackGeometry,trackFenceGeometry,trackCrossingGeometry,wheelSpokesGeomet
 import {guardGeometry,guardPostGeometry} from "./guard-geometry.mjs?v=0.9e-guard";
 import {carrierGeometry,stationGeometry,carrierGateGeometry,carrierOfficerGeometry} from "./carrier-geometry.mjs?v=20261228-station-greenery";
 import {CARRIER_GATE,dockingPosition,dockingPoint} from "./carrier-docking.mjs?v=20261228-water-core";
-import {spacecraftGroundGeometry,spacecraftCockpitCrewWindowGeometry} from "./spacecraft-ground-geometry.mjs?v=20261223-defense-watch";
-import {COCKPIT_SWITCHES,COCKPIT_LEVER} from "./ship-control-hit.mjs?v=20261223-defense-watch";
-import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT_X,XR_HOLO_READOUT_Y,xrHologramReadouts} from "./ship-hologram-vr.mjs?v=20261224-deck-sight";
-import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20261223-defense-watch";
+import {spacecraftGroundGeometry,spacecraftCockpitCrewWindowGeometry} from "./spacecraft-ground-geometry.mjs?v=20261229-mech-return";
+import {COCKPIT_SWITCHES,COCKPIT_LEVER} from "./ship-control-hit.mjs?v=20261229-mech-return";
+import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT_X,XR_HOLO_READOUT_Y,xrHologramReadouts} from "./ship-hologram-vr.mjs?v=20261229-mech-return";
+import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20261229-mech-return";
 import {windshieldTelemetry,windshieldBodyId,compassLabel,pitchLadderOffset} from "./ship-windshield-hud.mjs?v=20261116-pitch-ladder";
 import {starshipDescentHeight} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
-import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261228-life";
-import {shipCameraPose} from "./ship-view-controls.mjs?v=20261223-defense-watch";
-import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261227-city-expansion";
-import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261227-city-expansion-mech-ops";
+import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261229-mech-return";
+import {shipCameraPose} from "./ship-view-controls.mjs?v=20261229-mech-return";
+import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261229-mech-return";
+import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261229-mech-return";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {CAPTURE_DURATION_SECONDS,capturePose,captureStars,captureStarGeometry} from "./custody-effects.mjs?v=0.9i-capture";
 import {GUARD_POSTS} from "./law-system.mjs?v=0.9e-guard";
@@ -1717,6 +1717,7 @@ export class ExplorerRenderer{
  }
  drawRoofSensors(vp,ops,external=true,elapsed=0){
   const y=ROOF_DECK_Y+(external?2:0),light=[.8,.9,1];
+  for(const pad of SECURITY_HANGAR_PADS)this.drawHostileMech(vp,translate(pad.x,y+.09,pad.z),{yaw:0,security:true});
   for(const m of [RADAR_MOUNT,OPTICAL_MOUNT]){
    const part=ops?.modules?.[m.id];if(part?.installed===false)continue;
    const online=part?.integrity!==0,base=multiply4(vp,translate(m.x,y,m.z)),draw=(shape,transform,color)=>this.drawMesh(this.ownerPrimitiveMeshes[shape],multiply4(base,transform),light,1,.90,color);
@@ -1791,7 +1792,7 @@ export class ExplorerRenderer{
   for(const [id,x]of occupants){
    // Upper-body seated portrait is aligned with the physical forward glass,
    // using the persistent crew's selected character/model and uniform.
-   const pose=multiply4(hull,multiply4(translate(x,4.28,-14.35),
+   const pose=multiply4(hull,multiply4(translate(x,4.28+UPPER_Y-3.2,-14.35),
     multiply4(rotateY(Math.PI),scale3(.53,.47,.13))));
    this.drawAvatarV10(id,vp,pose,light,dt,{motion:"Seated"});
   }
@@ -1820,8 +1821,8 @@ export class ExplorerRenderer{
  }
  // Stylised original game-unit meshes; reuse pooled primitive geometry.
  drawHostileMech(vp,base,unit){
-  const root=multiply4(base,rotateY(-unit.yaw)),tint=unit.flash>0?[1,.55,.35]:[.68,.37,.30];
-  const parts=mechVisual({id:"hostile",gear:{hand:"autocannon",shoulder:"cannon"}},{x:0,y:0,z:0,yaw:0,mechStance:1,gaitPhase:unit.gaitPhase??0,gaitBlend:unit.gaitBlend??0,gaitForward:1,actionTime:unit.actionTime??0,actionSlot:"hand"});
+  const root=multiply4(base,rotateY(-unit.yaw)),tint=unit.security?[.48,.82,1]:unit.flash>0?[1,.55,.35]:[.68,.37,.30];
+  const parts=mechVisual({id:"hostile",gear:{hand:"autocannon",shoulder:"cannon"}},{x:0,y:0,z:0,yaw:0,mechStance:unit.security?0:1,gaitPhase:unit.gaitPhase??0,gaitBlend:unit.gaitBlend??0,gaitForward:1,actionTime:unit.actionTime??0,actionSlot:"hand"});
   for(const p of parts)for(const q of p.details??[]){const mesh=this.ownerPrimitiveMeshes[q.shape];if(!mesh)continue;
    const rotation=multiply4(rotateY(q.ry??0),q.axis==="x"?rotZ(-Math.PI/2):rotX(q.rx??0)),scale=scale3(q.w,q.h,q.d),local=q.center?multiply4(translate(0,-q.h/2,0),scale):scale;
    const m=multiply4(root,multiply4(translate(q.x,q.y,q.z),multiply4(rotation,local)));
@@ -2858,7 +2859,7 @@ export class ExplorerRenderer{
     const p=buggyDriver.pose;
     Object.assign(camera,buggyChaseCamera(p,{inside:!p.space,lookYaw:person.buggyLookYaw??0,lookPitch:person.pitch??0,
      allowed:(x,y,z,r)=>{
-      if(p.space)return Math.abs(x)>12||z>EXIT_RAMP.end||z<-17||y>9||y<-4;
+      if(p.space)return Math.abs(x)>12||z>EXIT_RAMP.end||z<-17||y>ROOF_DECK_Y+4||y<-4;
       if(Math.abs(x)>SHIP_HALF_WIDTH-.3||z< -12.65)return false;
       if(z>=SHIP_STERN-.18&&z<=EXIT_RAMP.end+.2&&(!v.hatchOpen||Math.abs(x)>EXIT_RAMP.halfWidth-.14||y>HATCH_HEIGHT-.12))return false;
       return r<1.45||z>SHIP_STERN||person.canOccupy(x,z,{deck:"lower",ignoreCrew:true});
@@ -3234,7 +3235,7 @@ export class ExplorerRenderer{
     this.drawMesh(this.personalCabinMesh,vp,[.57,.89,.49],1,.83);
     if(v.roofAirlock&&!v.roofAirlock.inner){const gate=multiply4(translate(0,UPPER_Y+1.35,ROOF_INNER_Z),scale3(ROOF_RAMP.halfWidth*2,2.7,.22));this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(vp,gate),[.75,.9,1],1,.86,[.24,.34,.40]);}
     if(!v.roofHatchOpen){const gate=multiply4(translate(0,UPPER_Y+1.35,ROOF_OUTER_Z),scale3(ROOF_RAMP.halfWidth*2,2.7,.22));this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(vp,gate),[.75,.9,1],1,.86,[.24,.34,.40]);}
-    if(v.airlock&&!v.airlock.inner){const gate=multiply4(translate(0,1.45,INNER_HATCH_Z),scale3(EXIT_RAMP.halfWidth*2,2.9,.22));this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(vp,gate),[.75,.9,1],1,.86,[.24,.34,.40]);}
+    if(v.airlock&&!v.airlock.inner){const gate=multiply4(translate(0,HATCH_HEIGHT/2,INNER_HATCH_Z),scale3(EXIT_RAMP.halfWidth*2,HATCH_HEIGHT,.22));this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(vp,gate),[.75,.9,1],1,.86,[.24,.34,.40]);}
     this.drawShipModelingBench(vp,xr?.mode==="vr"?workshopControls:[]);
     this.drawHangarBuggy(vp);
     const npcPose=this.crewSortie?.();if(npcPose){if(npcPose.parts?.length){const buggy=this.hangarBuggy?.();if(buggy)this.drawBuggyParts(vp,npcPose.parts,buggy);}this.drawMiningCrewDriver(vp,npcPose,[.72,.9,1],dt,0,0,npcPose.time);}

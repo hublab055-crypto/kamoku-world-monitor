@@ -1,15 +1,15 @@
 import {isStationPort,dockPortId} from "./space-station.mjs?v=20261227-city-expansion";
 import {CREW_GESTURES} from "./ship-crew-greetings.mjs?v=20261223-defense-watch";
-import {shipEncounterPosition} from "./space-combat.mjs?v=20261227-city-expansion-mech-ops";
+import {shipEncounterPosition} from "./space-combat.mjs?v=20261229-mech-return";
 import {departCarrier,cancelCarrierDocking} from "./carrier-docking.mjs?v=20261227-city-expansion";
 import {pickShipContact,installShipViewGestures} from "./ship-view-gestures.mjs?v=20261219-screw-rack";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
-import {installShipInterior3D} from "./ship-interior-3d.mjs?v=20261225-station";
-import {groundScenePhase} from "./ship-shared-scene.mjs?v=20261225-station";
-import {shipTouchAxes,shipTouchPilot} from "./ship-view-controls.mjs?v=20261223-defense-watch";
+import {installShipInterior3D} from "./ship-interior-3d.mjs?v=20261229-mech-return";
+import {groundScenePhase} from "./ship-shared-scene.mjs?v=20261229-mech-return";
+import {shipTouchAxes,shipTouchPilot} from "./ship-view-controls.mjs?v=20261229-mech-return";
 import {normalizeShipViewSettings,shipCameraStickDelta} from "./ship-dashboard-layout.mjs?v=20261116-crew-recall-v1";
-import {installShipSensorHUD} from "./ship-sensor-hud.mjs?v=20261225-station";
-import {installShipCockpitHologram} from "./ship-cockpit-hologram.mjs?v=20261225-station";
+import {installShipSensorHUD} from "./ship-sensor-hud.mjs?v=20261229-mech-return";
+import {installShipCockpitHologram} from "./ship-cockpit-hologram.mjs?v=20261229-mech-return";
 import {windshieldTelemetry,windshieldBodyId,paintWindshieldHUD} from "./ship-windshield-hud.mjs?v=20261116-pitch-ladder";
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function disk(ctx,x,y,r,color){
@@ -19,7 +19,7 @@ function disk(ctx,x,y,r,color){
  ctx.fillStyle=gradient;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
  ctx.strokeStyle="#b3c8e08a";ctx.lineWidth=1;ctx.stroke();
 }
-import {driverSteeringInput} from "./buggy-drive.mjs?v=20261223-defense-watch";
+import {driverSteeringInput} from "./buggy-drive.mjs?v=20261229-mech-return";
 export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,onSave,getCargo,getCompanions,getWorldCanvas,getWorldRenderer,notify,onEditAvatar,onExitCrewTest,crewAvatarReady=()=>true,getCombat=()=>null,switchWeapon=()=>{},onHatch=()=>{},onCrewSpeech=()=>{},onOfficerCommand=()=>false,onArmoryTap=()=>false}){
  const style=document.createElement("style");
  style.textContent=`

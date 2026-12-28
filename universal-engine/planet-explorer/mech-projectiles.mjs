@@ -7,7 +7,7 @@ const direction=(yaw,pitch)=>[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Mat
 const add=(a,b,s=1)=>a.map((x,i)=>x+b[i]*s);
 const center=t=>[t.x,t.y,t.z];
 export function launchMechShot(p,gear,yaw,pitch,target,launchIndex=0,launchCount=1){
- const id=gear.id,aim=direction(yaw,pitch),side=gear.slot==="shoulder"?-.68:1.14;
+ const id=gear.id,aim=direction(yaw,pitch),side=gear.slot==="shoulder"?-.68:gear.slot==="left"?-1.14:1.14;
  const lateral=id==="missile"&&launchCount>1?((launchIndex%4)-1.5)*.25:0,vertical=id==="missile"&&launchCount>1?Math.floor(launchIndex/4)*.28:0;
  const from=(p.flightLean??0)>.02?mechFlightPoint(p,[side+lateral,(gear.slot==="shoulder"?4.60:3.78)+vertical,-.55]):add([p.x+Math.cos(yaw)*(side+lateral),p.y+(gear.slot==="shoulder"?4.35:3.55)+vertical,p.z+Math.sin(yaw)*(side+lateral)],aim,1.2);
  const dir=target?norm(center(target).map((x,i)=>x-from[i])):aim;
@@ -18,7 +18,7 @@ export function launchMechShot(p,gear,yaw,pitch,target,launchIndex=0,launchCount
  return shot;
 }
 export function launchMechCase(p,slot,yaw){
- const side=slot==="shoulder"?-.68:1.14;
+ const side=slot==="shoulder"?-.68:slot==="left"?-1.14:1.14;
  const position=[p.x+Math.cos(yaw)*side,p.y+(slot==="shoulder"?4.3:3.55),p.z+Math.sin(yaw)*side];
  p.caseSerial=(p.caseSerial??0)+1;
  p.cases=[...(p.cases??[]),{id:p.caseSerial,position,velocity:[Math.cos(yaw)*2.8,1.9,Math.sin(yaw)*2.8],life:1.4,spin:0}].slice(-40);

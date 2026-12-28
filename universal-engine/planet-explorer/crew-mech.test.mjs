@@ -24,8 +24,8 @@ test("drive cannot pass blocked geometry or missing land",()=>{
  p=stepMech(pose(),{forward:1},.05,{...surface,ground:(x,z)=>z<0?null:0});assert.equal(p.z,0);
 });
 test("equipment categories, default restoration and hostile-only contact",()=>{
- assert.equal(Object.keys(MECH_GEAR).length,9);assert.deepEqual(restoreMechGear({hand:"missile",shoulder:"drill"}),{hand:"drill",shoulder:"missile"});
- assert.deepEqual(restoreMechGear({hand:"hammer",shoulder:"cannon"}),{hand:"hammer",shoulder:"cannon"});
+ assert.equal(Object.keys(MECH_GEAR).length,9);assert.deepEqual(restoreMechGear({hand:"missile",shoulder:"drill"}),{hand:"drill",left:"grapple",shoulder:"missile"});
+ assert.deepEqual(restoreMechGear({hand:"hammer",left:"grapple",shoulder:"cannon"}),{hand:"hammer",left:"grapple",shoulder:"cannon"});
  const enemy={faction:"hostile",hp:10,x:.1,z:-3},ally={faction:"friendly",hp:10,x:0,z:-1};
  assert.equal(mechTarget(pose(),[ally,enemy],5),enemy);
  assert.equal(mechTarget(pose(),[enemy],2),null);
@@ -49,7 +49,7 @@ test("free starter uses one vacant carousel pad and persists equipment without d
  assert.equal(ensureMotorcycle(m,()=>{}).status,"created");
  const created=ensureMech(m,()=>{});assert.equal(created.status,"created");
  assert.equal(ensureMech(m,()=>{}).status,"exists");
- const v=m.fleet.get(created.id);v.gear={hand:"hammer",shoulder:"cannon"};
+ const v=m.fleet.get(created.id);v.gear={hand:"hammer",left:"grapple",shoulder:"cannon"};
  const restored=new HangarBuggy(m.snapshot());
  assert.deepEqual(restored.fleet.get(v.id).gear,v.gear);
  assert.equal(restored.fleet.vehicles.filter(x=>x.kind==="mech").length,1);
@@ -311,7 +311,7 @@ test("held jump enters persistent powered mode, strafes without turning, drains 
 });
 test("fuel and hull restore and resupply without free flight refill",()=>{
  const s=restoreMechSystems({fuel:13.5,hull:49});const p=mountMechPose({...pose(),fuel:s.fuel,hull:s.hull},true);
- assert.equal(p.fuel,13.5);assert.equal(p.hull,49);resupplyMech(s);assert.equal(s.fuel,100);assert.equal(s.hull,200);
+ assert.equal(p.fuel,13.5);assert.equal(p.hull,49);resupplyMech(s);assert.equal(s.fuel,200);assert.equal(s.hull,200);
  const q=stepMech({...pose(),fuel:0,hull:0},{up:true,forward:1},.05,surface);assert.equal(q.lift,0);assert.equal(mechCanUse(q,true),false);
 });
 test("projectiles travel, sweep hostile contacts, do not hit friendlies or double hit",()=>{
