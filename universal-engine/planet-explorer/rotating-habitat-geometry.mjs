@@ -1,5 +1,6 @@
 import {mesh,box} from "./shipyard-geometry.mjs?v=20261226-city";
 import {HABITAT_RADIUS as R,HABITAT_CENTER as C,HABITAT_ENTRY as ENTRY,curveHabitatGeometry} from "./rotating-habitat.mjs?v=20261227-sphere";
+import {SHAFT_VOID_HALF} from "./station-water-core.mjs?v=20261228-water-core";
 const TAU=2*Math.PI;
 function tri(g,a,b,c,color){
  const u=b.map((v,i)=>v-a[i]),v=c.map((v,i)=>v-a[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n);
@@ -31,8 +32,9 @@ export function rotatingShellGeometry(){
 }
 export function fixedHabitatShaftGeometry(){
  const g=mesh(),metal=[.48,.59,.68],dark=[.24,.34,.44],glow=[.30,.78,.96];
- tube(g,13,C[2]-R-50,-174,metal);
- for(const z of [-175,C[2]+R-25,C[2]-R+25,C[2]]){tube(g,32,z-20,z+20,dark,13);tube(g,34,z-3,z+3,glow,30);}
+ tube(g,13,C[2]-R-50,C[2]-SHAFT_VOID_HALF,metal,10);
+ tube(g,13,C[2]+SHAFT_VOID_HALF,-174,metal,10);
+ for(const z of [-175,C[2]+R-25,C[2]-R+25]){tube(g,32,z-20,z+20,dark,13);tube(g,34,z-3,z+3,glow,30);}
  // Annular radiation-filtering optical collectors around the sunward pole.
  const z=C[2]-R-24;
  for(let i=0;i<48;i++){const a=i*TAU/48,b=(i+1)*TAU/48;
