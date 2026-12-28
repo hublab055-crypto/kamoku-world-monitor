@@ -1,3 +1,4 @@
+import {flightVelocity,landingEffect,sonicState} from "./mech-aerospace.mjs?v=20261228-mech-aerospace";
 import {advanceMechGait,mechGaitLegs} from "./mech-motion.mjs?v=20261228-mech-flight";
 import {advanceMechBoot,mechReady,mechAimTarget,stepMechEVA,MECH_FUEL_MAX} from "./mech-mission.mjs?v=20261228-mech-flight";
 // UE original M-01 walker, all dimensions in game metres. This is a game
@@ -19,7 +20,7 @@ const unit=n=>Number.isFinite(n)?clamp(n,-1,1):0;
 export function restoreMechGear(raw){
  return Object.fromEntries(["hand","shoulder"].map(slot=>[slot,MECH_GEAR[raw?.[slot]]?.slot===slot?raw[slot]:slot==="hand"?"drill":"missile"]));
 }
-export function stepMech(p,input,dt,{surface=false,space=false,ground,blocked=()=>false}={}){
+export function stepMech(p,input,dt,{surface=false,space=false,ground,blocked=()=>false,environment={}}={}){
  if(!Number.isFinite(dt)||dt<=0)return p;
  dt=Math.min(dt,.05);
  if(p.bootRemaining>0)return advanceMechBoot(p,dt);
@@ -29,36 +30,36 @@ export function stepMech(p,input,dt,{surface=false,space=false,ground,blocked=()
  const yaw=p.yaw+(enabled?unit(input.turn):0)*1.6*dt;
  const oldLift=surface?Math.max(0,p.lift??0):0;
  let lift=oldLift,vy=surface?p.vy??0:0,fuel=clamp(p.fuel??p.charge??MECH_FUEL_MAX,0,MECH_FUEL_MAX);
- const up=surface&&enabled&&!!input.up,upHeld=up?(p.upHeld??0)+dt:0;
+ const up=surface&&enabled&&(p.hull??200)>0&&!!input.up,down=surface&&enabled&&!!input.down,upHeld=up?(p.upHeld??0)+dt:0;
  let flightEngaged=surface&&!!p.flightEngaged&&!input.endFlight&&fuel>0&&(p.hull??200)>0;
- if(up&&upHeld>=.32&&fuel>0&&(p.hull??200)>0&&!input.down&&!input.endFlight)flightEngaged=true;
+ if(up&&upHeld>=.32&&fuel>0&&!down&&!input.endFlight)flightEngaged=true;
  const thrust=surface&&enabled&&fuel>0&&flightEngaged;
- if(surface){
-  if(up&&(p.hull??200)>0&&!(p.upHeld>0)&&oldLift<.05){vy=Math.max(5.4,vy);}
-  if(thrust){
-   const desired=input.down?-5:up?8:0;
-   vy+=(desired-vy)*Math.min(1,dt*4);
-   if(oldLift>=23.95&&vy>0)vy=0;
-   fuel=Math.max(0,fuel-dt*(1.15+.75*Math.min(1,Math.hypot(forward,side))+(input.dash?.85:0)));
-  }else vy=Math.max(-12,vy-9.8*dt);
-  lift=clamp(oldLift+vy*dt,0,24);
-  if(lift===0){vy=0;if(!up||input.down||fuel<=0)flightEngaged=false;}
-  if(lift>=24)vy=Math.min(0,vy);
- }else flightEngaged=false;
- const norm=Math.max(1,Math.hypot(forward,side)),limit=(surface?(flightEngaged?(input.dash?22:12):oldLift>.05?(input.dash?9.7:5.5):input.dash?9.7:3.35):1.8)*(input.carrying?.65:1)*((p.hull??200)>0?1:.35);
- const lx=side/norm*limit,lz=forward/norm*limit;
- const x=p.x+(Math.sin(yaw)*lz+Math.cos(yaw)*lx)*dt,z=p.z+(-Math.cos(yaw)*lz+Math.sin(yaw)*lx)*dt;
- const impact=surface&&oldLift>0&&lift===0&&p.vy<-.3;
- const landingRemaining=impact?1.05:recovery;
- const strength=impact?clamp(Math.abs(p.vy)/9,.25,1):p.landingStrength??0;
- const stance=surface?(landingRemaining>.48?.17:1):p.standRequested===true?.16:0,progress=clamp((p.mechStance??stance)+(stance-(p.mechStance??stance))*Math.min(1,dt*6),0,1);
- const h=ground?.(x,z),oldGround=ground?.(p.x,p.z);
- const speed=Math.hypot(lx,lz)*(forward<0?-1:1);
- let q={...p,x,z,y:(h??0)+lift,yaw,speed,rpm:Math.round(fuel),lift,vy,fuel,charge:fuel,thrust,flightEngaged:flightEngaged&&fuel>0,upHeld,thrustSide:side,thrustForward:forward,thrustVertical:vy,mechStance:impact?.25:progress,landingRemaining,landingStrength:strength,landingSerial:(p.landingSerial??0)+(impact?1:0),flightMode:lift>.1?(thrust?"powered":p.flightEngaged?"glide":"jump"):landingRemaining>0?"landing":input.dash&&Math.abs(speed)>.05?"run":"walk",...advanceMechGait(p,{forward,side,speed,running:!!input.dash,air:lift>.08||landingRemaining>0,dt}),
+ const norm=Math.max(1,Math.hypot(forward,side)),walkLimit=(surface?(oldLift>.05?5.5:input.dash?9.7:3.35):1.8)*(input.carrying?.65:1)*((p.hull??200)>0?1:.35);
+ let vx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)/norm*walkLimit,vz=(-Math.cos(yaw)*forward+Math.sin(yaw)*side)/norm*walkLimit,boost=false,boostTime=0;
+ const oldGround=ground?.(p.x,p.z),oldY=Number.isFinite(p.y)?p.y:(oldGround??0)+oldLift;
+ if(surface&&(thrust||oldLift>.001||up)){
+  const d=flightVelocity({...p,y:oldY,vx:p.vx??vx,vz:p.vz??vz},{forward:forward*(input.carrying?.65:1),side:side*(input.carrying?.65:1),yaw,up,down,dash:!!input.dash,thrust,dt,environment,fuel,oldLift});
+  ({vx,vz,vy,fuel,boost,boostTime}=d);
+  if(!thrust&&oldLift<.05&&up){vx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)/norm*walkLimit;vz=(-Math.cos(yaw)*forward+Math.sin(yaw)*side)/norm*walkLimit;}
+ }
+ let x=p.x+vx*dt,z=p.z+vz*dt,h=ground?.(x,z);
+ if(!Number.isFinite(h)){x=p.x;z=p.z;h=oldGround;vx=vz=0;}
+ let newY=surface&&(oldLift>.001||thrust||up)?oldY+vy*dt:h??oldY;
+ const impact=surface&&oldLift>.001&&Number.isFinite(h)&&newY<=h&&vy<-.3;
+ const effect=impact?landingEffect(-vy):null;
+ lift=surface?Math.max(0,newY-(h??oldY)):0;
+ if(lift===0){vy=0;if(!up||down||fuel<=0)flightEngaged=false;if(impact)vx=vz=0;}
+ const landingRemaining=effect?effect.landingDuration:recovery;
+ const landingDuration=effect?.landingDuration??p.landingDuration??1.05;
+ const stance=surface?(landingRemaining>landingDuration*.46?.17:1):p.standRequested===true?.16:0,progress=clamp((p.mechStance??stance)+(stance-(p.mechStance??stance))*Math.min(1,dt*6),0,1);
+ const speed=Math.hypot(vx,vz)*(forward<0?-1:1);
+ const hull=Math.max(0,(p.hull??200)-(effect?.impactDamage??0));
+ const strength=effect?.landingStrength??p.landingStrength??0,telemetry=sonicState({...p,x,y:(h??oldY)+lift,z},Math.hypot(vx,vz,vy),(h??oldY)+lift,environment,dt);
+ let q={...p,x,z,y:(h??oldY)+lift,yaw,speed,rpm:Math.round(fuel),lift,vx,vz,vy,fuel,charge:fuel,hull,thrust,boost,boostTime,flightEngaged:flightEngaged&&fuel>0&&hull>0,upHeld,thrustSide:side,thrustForward:forward,thrustVertical:vy,mechStance:impact?.25:progress,landingRemaining,landingDuration,landingStrength:strength,dustStrength:effect?.dustStrength??p.dustStrength??0,impactSpeed:effect?.impactSpeed??p.impactSpeed??0,impactRadius:effect?.impactRadius??p.impactRadius??0,landingSerial:(p.landingSerial??0)+(impact?1:0),flightMode:lift>.1?(telemetry.freeSpace?"space":thrust?"powered":p.flightEngaged||p.flightMode==="glide"||p.flightMode==="space"||oldLift>30?"glide":"jump"):landingRemaining>0?"landing":input.dash&&Math.abs(speed)>.05?"run":"walk",...telemetry,...advanceMechGait(p,{forward,side,speed,running:!!input.dash,air:lift>.08||landingRemaining>0,dt}),
   actionTime:Math.max(0,(p.actionTime??0)-dt),ejectTime:Math.max(0,(p.ejectTime??0)-dt),aimPitch:clamp((p.aimPitch??0)+(enabled?unit(input.look):0)*1.3*dt,-1.25,1.25),pitch:0,steer:0,wheelAngle:((p.wheelAngle??0)+Math.abs(speed)*dt*2)%(2*Math.PI),
   spec:{...p.spec,eyeHeight:2.18+2.24*(impact?.25:progress)}};
- if(!Number.isFinite(h)||(!surface||lift<.05)&&Math.abs(h-(p.y-oldLift))>.45||blocked(p,q)){
-  q={...q,x:p.x,z:p.z,y:Number.isFinite(oldGround)?oldGround+lift:p.y,speed:0,gaitPhase:p.gaitPhase??0,gaitBlend:Math.max(0,(p.gaitBlend??0)-dt*5),wheelAngle:p.wheelAngle??0,yaw:p.yaw};
+ if(!Number.isFinite(h)||(!surface||lift<.05&&!impact)&&Math.abs(h-(p.y-oldLift))>.45||blocked(p,q)){
+  q={...q,x:p.x,z:p.z,y:Number.isFinite(oldGround)?oldGround+lift:p.y,speed:0,vx:0,vz:0,gaitPhase:p.gaitPhase??0,gaitBlend:Math.max(0,(p.gaitBlend??0)-dt*5),wheelAngle:p.wheelAngle??0,yaw:p.yaw};
  }
  return q;
 }
@@ -135,15 +136,16 @@ export function mechVisual(v,p){
  }
  if(s>.45) {emit("shoulderGear",[box(-.68,shoulderY+.15,.15,.52,.35,.57,steel),box(-.68,shoulderY+.16,-.18,.35,.22,.25,gear.shoulder==="missile"?orange:dark)]);
  }
- if(p.landingRemaining>0&&p.landingStrength>0){const t=1-p.landingRemaining/1.05,r=.65+t*7*p.landingStrength;
+ if(p.landingRemaining>0&&(p.landingStrength>0||p.dustStrength>0)){const t=1-p.landingRemaining/(p.landingDuration??1.05),r=.65+t*(p.impactRadius||3*p.dustStrength);
   emit("landingFx",Array.from({length:24},(_,i)=>{const a=i*Math.PI/12,x=Math.cos(a)*r,z=Math.sin(a)*r;return [
-   {...box(x,.045,z,.045,.065,Math.max(.20,r*.27),[.68,.72,.65]),ry:-a},
-   {shape:"sphere",x:x*.8,y:.15+t*.40,z:z*.8,w:.3+t*.55,h:.13+t*.42,d:.3+t*.55,color:[.67-t*.20,.60-t*.19,.43-t*.14],center:true}
+   ...(p.landingStrength>0?[{...box(x,.045,z,.045,.065,Math.max(.20,r*.27),[.68,.72,.65]),ry:-a}]:[]),
+   {shape:"sphere",x:x*.8,y:.15+t*.40,z:z*.8,w:(.3+t*.55)*(p.dustStrength??1),h:(.13+t*.42)*(p.dustStrength??1),d:(.3+t*.55)*(p.dustStrength??1),color:[.67-t*.20,.60-t*.19,.43-t*.14],center:true}
   ];}).flat());
  }
  if(s>.45&&p.actionTime>0){const shoulder=p.actionSlot==="shoulder",tool=MECH_GEAR[gear[p.actionSlot]];emit("action",[box(shoulder?-.68:1.14,shoulder?shoulderY+.15:handY+Math.sin(p.aimPitch??0)*.35,shoulder?-.4:handZ-.65,.23,.23,.25,tool?.tool?blue:orange)]);}
  if(s>.45&&p.ejectTime>0&&!p.cases?.length){const t=1-p.ejectTime/.5;emit("ejected",[box(1.45+t*.75,handY+.3+t*(1-t),handZ,.08,.16,.08,orange,t*6)]);}
  const worldFx=(id,position,details,yaw=0,pitch=0)=>parts.push({id:v.id+"-mech-shotFx-"+id,shape:"cube",x:position[0],y:position[1],z:position[2],yaw,pitch,details});
+ if(p.sonicTime>0&&p.sonicOrigin){const t=1-p.sonicTime/.8,r=1.5+t*35;worldFx("sonic",p.sonicOrigin,Array.from({length:32},(_,i)=>{const a=i*Math.PI/16;return {...box(Math.cos(a)*r,Math.sin(a)*r,0,.12,Math.max(.15,r*.18),.12,[.77,.91,1]),rx:0,ry:0};}),-p.yaw);}
  for(const shot of p.shots??[]){const a=shot.previous,b=shot.position,d=b.map((x,i)=>x-a[i]),l=Math.max(.25,Math.hypot(...d)),c=shot.kind==="missile"?[.95,.55,.16]:[1,.85,.32];worldFx("p"+shot.id,a.map((x,i)=>(x+b[i])/2),[box(0,0,0,.075,.075,l,c)],Math.atan2(d[0],d[2]),Math.atan2(-d[1],Math.hypot(d[0],d[2])));}
  for(const f of p.flashes??[]){const r=f.impact?.55:.28;worldFx("f"+f.id,f.position,[{shape:"sphere",x:0,y:0,z:0,w:r,h:r,d:r,color:f.impact?[1,.50,.14]:[1,.88,.40],center:true}]);}
  for(const c of p.cases??[])worldFx("c"+c.id,c.position,[box(0,0,0,.08,.16,.08,orange,c.spin)],c.spin);

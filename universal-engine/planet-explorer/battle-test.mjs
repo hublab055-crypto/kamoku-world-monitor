@@ -4,7 +4,6 @@ import {spawnHostileFormation,nearestAliveAlly,stepAlliedCombat} from "./tactica
  * damaging the player's campaign state. Coordinates use explorer X/Z metres.
  */
 export const TEST_ENEMIES=Object.freeze({
- mech:Object.freeze({name:"敵性大型ロボ",hp:160,radius:1.45,speed:3.6,height:4.65}),
  slime:Object.freeze({name:"スライム",hp:30,radius:.72,speed:.72,height:1.22}),
  goblin:Object.freeze({name:"ゴブリン",hp:45,radius:.60,speed:1.15,height:1.93}),
  bandit:Object.freeze({name:"盗賊",hp:65,radius:.65,speed:1.38,height:2.10}),
@@ -13,6 +12,7 @@ export const TEST_ENEMIES=Object.freeze({
  lizardman:Object.freeze({name:"リザードマン",hp:80,radius:.67,speed:1.35,height:2.32}),
  demon:Object.freeze({name:"魔族剣士",hp:140,radius:.70,speed:1.52,height:2.60})
 });
+const CONQUEST_MECH=Object.freeze({name:"敵性大型ロボ",hp:160,radius:1.45,speed:3.6,height:4.65});
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export class BattleTest{
@@ -23,7 +23,7 @@ export class BattleTest{
   this.enemyUnits=[];this.nextUnitId=0;this.tacticalEvents=[];
  }
  spawn(controller,type="slime",{allowLarge=false}={}){
-  const config=TEST_ENEMIES[type];
+  const config=type==="mech"&&allowLarge?CONQUEST_MECH:TEST_ENEMIES[type];
   if(!config)return {ok:false,message:"敵の種類が無効です。"};
   if(!controller||controller.altitudeM>12||controller.jumpY>.01)
    return {ok:false,message:"地表に降りてから敵を出現させてください。"};

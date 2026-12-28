@@ -1,6 +1,6 @@
 import {launchMechShot,advanceMechShots} from "./mech-projectiles.mjs?v=20261228-mech-flight";
 import {CABIN_OUTFITS,CABIN_GEAR,applyCabinLife} from "./ship-cabin-life.mjs?v=20261228-life";
-import {mechTarget,mechCanUse} from "./crew-mech.mjs?v=20261228-mech-flight";
+import {mechTarget,mechCanUse} from "./crew-mech.mjs?v=20261228-mech-aerospace";
 import {dockPortId,dockPortName} from "./space-station.mjs?v=20261227-city-expansion";
 import {installOfficerCommandDialog,canOpenOfficerCommand,assignOfficerCompanion,officerCargoGateAvailable} from "./officer-command-ui.mjs?v=20261224-officer-rts";
 import {segmentContact} from "./deck-targeting.mjs?v=20261224-deck-sight";
@@ -13,7 +13,7 @@ import {PORTABLE_GEAR,encounterAltitude,SecurityArmory} from "./surface-security
 import {appearanceLabel} from "./gear-appearance.mjs?v=20261225-custom";
 import {SECURITY_IDS,securityMount} from "./ship-security.mjs?v=20261224-access";
 import {CrewSortie} from "./crew-sortie.mjs?v=20261223-defense-watch";
-import {collides,workshopObstacles,vehicleVisual} from "./vehicle-fleet.mjs?v=20261228-mech-flight";
+import {collides,workshopObstacles,vehicleVisual} from "./vehicle-fleet.mjs?v=20261228-mech-aerospace";
 import {PLANTS,plantSpec,planetHasFlora} from "./plant-catalog.mjs?v=20261228-flora";
 import {planWorldScenery} from "./world-scenery.mjs?v=20261228-flora";
 import {shipStatusText} from "./ship-first-officer.mjs?v=20261223-defense-watch";
@@ -36,7 +36,7 @@ import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261223-defense-watch"
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261223-defense-watch";
 import {SHIP_NOSE,SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261223-defense-watch";
 import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261223-defense-watch";
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261228-mech-flight";
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261228-mech-aerospace";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261227-avatar-types";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
@@ -69,7 +69,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261228-mech-flight";
+import {ExplorerRenderer} from "./render.mjs?v=20261228-mech-aerospace";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -88,7 +88,7 @@ import {installOwnerEditor} from "./owner-editor-ui.mjs?v=0.9c-asset-v2";
 import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261227-sphere";
 import {installDesignStudio} from "./design-studio-ui.mjs?v=20261127-carry";
 import {installAssetStudio} from "./asset-studio-ui.mjs?v=0.9c-asset-v2";
-import {BattleTest} from "./battle-test.mjs?v=20261228-mech-flight";
+import {BattleTest} from "./battle-test.mjs?v=20261228-mech-aerospace";
 import {installWorldFeedbackUI} from "./world-feedback-ui.mjs?v=0.9g-guards";
 import {joystickMovement,portJoystickMovement} from "./stick-input.mjs?v=20261227-city-expansion";
 import {screenStickFacing,screenHeadingForStick,keepStickCameraHeading} from "./screen-stick-motion.mjs?v=0.9ba";
@@ -1789,7 +1789,7 @@ function doFrame(t,source="window",xrFrameInput=null){
    }
   const ferryTimeBefore=planet.timeDays*1440;
   if(worldActive)universe.advance(worldDt);
-  if(worldActive&&conquestGround()&&surfaceShip?.present(solarSystem.currentId)&&surfaceShip.offsetFromCoords(controller.origin,controller.x,controller.z,planet.radiusM)?.hullDistanceM<650)advanceSurfaceSecurity(null,null,worldDt);
+  if(worldActive&&(conquestGround()||activeMechPose()?.lift<150)&&surfaceShip?.present(solarSystem.currentId)&&surfaceShip.offsetFromCoords(controller.origin,controller.x,controller.z,planet.radiusM)?.hullDistanceM<650)advanceSurfaceSecurity(null,null,worldDt);
   conquestDefense(worldActive?Math.max(0,planet.timeDays-ferryTimeBefore/1440):0,worldActive,worldDt,dt);conquestPayroll();
   if(onFerry&&worldActive){
    const target=ferry.boarded.destinationId,offset=target==="central"?0:60;
@@ -1823,10 +1823,10 @@ function doFrame(t,source="window",xrFrameInput=null){
     if(law?.custody)lawUI?.open();
     if(railwaySecurity?.jailed)updateRailwaySecurityHUD();
    }
-   orbitalCitiesUI?.setActive(next==="orbit");
-   if(next==="orbit")orbitalCitiesUI?.frame(renderer.orbitCityMarkers(orbitalCitiesUI.destinations));
+   orbitalCitiesUI?.setActive(next==="orbit"&&!activeMechPose());
+   if(next==="orbit"&&!activeMechPose())orbitalCitiesUI?.frame(renderer.orbitCityMarkers(orbitalCitiesUI.destinations));
    updateActorMarker(renderer.actorMarker);
-   updateOrbitLandingMarker(renderer.screenLanding);
+   updateOrbitLandingMarker(activeMechPose()?null:renderer.screenLanding);
    updateDescentOverlay(controller.altitudeM);
    updateRtsMarkers(renderer.screenActors);
    worldUI?.frame(dt); // Fade damage and speech while jailed/paused.
@@ -3769,7 +3769,8 @@ function placeBuggyPlayer(point,pose,look=0){
  const geo=controller.locationAt(point.x,point.z);
  controller.x=point.x;controller.z=point.z;controller.lat=geo.lat;controller.lon=geo.lon;
  controller.yaw=Math.atan2(Math.sin(Math.PI-pose.yaw+look),Math.cos(Math.PI-pose.yaw+look));
- controller.altitudeM=2.5;controller.targetAltitude(2.5);controller.travelMode="walk";
+ const altitude=pose.spec?.mech?Math.max(2.5,(pose.lift??0)+2.5):2.5;
+ controller.altitudeM=altitude;if(pose.spec?.mech)controller.targetAltitudeM=altitude;else controller.targetAltitude(altitude);controller.travelMode="walk";
  controller.jumpY=0;controller.jumpV=0;controller.clearMoveTarget();
  controller.moving=Math.abs(pose.speed??0)>.05;controller.blocked=false;
  controller.totalDistanceM+=Math.hypot(point.x-previousX,point.z-previousZ);
@@ -3891,7 +3892,7 @@ function mechContacts(p,gear){
   c.anchorEncounter(voyage);
   return c.allContacts.filter(t=>gear.tool?t.faction==="resource":t.faction==="hostile"&&!t.surrendered&&t.hp>0).map(t=>{const [x,y,z]=shipContactPosition(t,voyage);return {id:"space:"+t.id,x,y,z,faction:t.faction,hp:t.hp,contact:t,name:t.name};});
  }
- if(!conquestGround()||!running)return [];
+ if(!activeMechPose()||!running||p.lift>200)return [];
  // Do not lock harvested/depleted nodes or inactive conquest units.
  if(gear.tool)return (renderer.resourceNodes||[]).filter(n=>n.kind==="stone"&&harvest.visual(n)).map(n=>({...n,y:(surfaceHeight(controller,n.x,n.z)??0)+.7,faction:"resource",node:n}));
  const targets=[],offset=site?.offsetFromCoords(controller.origin,controller.x,controller.z,planet.radiusM);
@@ -3903,9 +3904,20 @@ function mechContacts(p,gear){
  if(a?.body===solarSystem.currentId)for(const e of battle.enemies)if(e.hp>0&&e.conquestAssault===a.id&&a.units.some(u=>u.id===e.conquestUnit&&u.hp>0))targets.push({id:"conquest:"+e.id,x:e.x,z:e.z,y:(surfaceHeight(controller,e.x,e.z)??0)+(e.type==="mech"?2.7:1),radius:e.type==="mech"?1.6:.85,hp:e.hp,faction:"hostile",enemy:e,name:e.name});
  return targets;
 }
+function playMechBoom(strength=1){
+ const ac=shipAlarmAudio;if(ac?.state!=="running")return;
+ try{const t=ac.currentTime,seconds=.48,buf=ac.createBuffer(1,Math.ceil(ac.sampleRate*seconds),ac.sampleRate),samples=buf.getChannelData(0);
+  let last=0;for(let i=0;i<samples.length;i++){last=.86*last+.14*(Math.random()*2-1);samples[i]=last*Math.exp(-8*i/samples.length);}
+  const source=ac.createBufferSource(),filter=ac.createBiquadFilter(),gain=ac.createGain();source.buffer=buf;filter.type="lowpass";filter.frequency.value=145;gain.gain.value=Math.min(.50,.28*strength);source.connect(filter);filter.connect(gain);gain.connect(ac.destination);source.start(t);}
+ catch(_){/* Sound is optional; the visual effect remains. */}
+}
+function mechSonic(p){log("M-01：音速突破 M"+(p.mach??1).toFixed(2));playMechBoom(1);}
 function mechLanding(p){
- if(!conquestGround()||!running||!p.landingStrength)return;
- const radius=3+5*p.landingStrength,duration=.45+p.landingStrength*.55;
+ if(!activeMechPose()||!running)return;
+ if(p.impactSpeed>0)log("M-01 着地 "+p.impactSpeed.toFixed(1)+" m/s"+(p.landingStrength>0?"・衝撃波":""));
+ if(!p.landingStrength)return;
+ playMechBoom(.5+p.landingStrength*.5);
+ const radius=p.impactRadius||0,duration=.45+p.landingStrength*.85;
  const near=(x,z)=>Math.hypot(x-p.x,z-p.z)<=radius;
  for(const e of battle?.enemies??[])if(e.hp>0&&near(e.x,e.z))e.mechStagger=Math.max(e.mechStagger??0,duration);
  for(const a of squad?.agents??[])if(a.id!=="player"&&a.hp>0&&near(a.control.x,a.control.z))a.mechStagger=Math.max(a.mechStagger??0,duration);
@@ -3928,7 +3940,7 @@ function mechSurfaceAction(gear,p,heading,pitch=0,lockId=null){
   else{c.applyDamage(t.contact,gear.damage,t.contact.id);c.flashes.push({id:t.contact.id,seconds:.3,shield:false});result={ok:true,message:gear.name+" 命中："+t.name};}
   voyage.shipSystems=c.systemSnapshot();saveCelestialVoyage();return result;
  }
- if(!fleet.surfaceActive||!conquestGround()||!running)return {ok:false,message:"惑星上で使用してください"};
+ if(!fleet.surfaceActive||!running)return {ok:false,message:"惑星上で使用してください"};
  if(gear.tool){
   const node=t.node;if(!node||!harvest.visual(node))return {ok:false,message:"採掘対象なし"};
   const result=harvest.hit(harvest.visual(node),gear.tool);
@@ -3953,8 +3965,9 @@ function buggySurfaceContext(){
   !railway?.boarded&&!ferry?.boarded&&!marine?.boarded&&!townLife?.inside&&!fauna?.mount;
  const pressed=k=>keys.has(k)||touches.has(k);
  const steer=driverSteeringInput(controlMode==="stick"?stick.x:0,pressed("d")||pressed("arrowright"),pressed("a")||pressed("arrowleft"));
- const wave=activeMechPose()?enemyWaveState():null;
- return {controller,site,bodyId:solarSystem.currentId,canDrive,steer,mechCombatStep,mechWaveStart,mechWaveAvailable:!!wave?.canStart,mechWaveLabel:wave?.encounter?.waveRunning?wave.encounter.status:"大型ロボ WAVE",mechMove:running?{forward:inputVector().forward,side:steer,turn:inputVector().turn}:{},mechAction:mechSurfaceAction,mechContacts,mechLanding,mechSpaceBlocked:(a,b)=>{
+ const wave=activeMechPose()?enemyWaveState():null,body=bodyById(solarSystem.currentId),flightEnvironment={gravity:body?.gravity??planet.gravity,radiusM:planet.radiusM,pressure:body?.pressure??1,temperatureC:body?.temperatureC??16};
+ const flightGround=(x,z)=>{const geo=controller.locationAt(x,z),g=terrainSurface(terrain,geo.lat,geo.lon);return g.water||g.lake||g.river?Math.max(0,Number.isFinite(g.waterLevelM)?g.waterLevelM:0):Number.isFinite(g.elevationM)?g.elevationM:null;};
+ return {controller,site,bodyId:solarSystem.currentId,canDrive,steer,flightEnvironment,flightGround,mechSonic,mechCombatStep,mechWaveStart,mechWaveAvailable:!!wave?.canStart,mechWaveLabel:wave?.encounter?.waveRunning?wave.encounter.status:"大型ロボ WAVE",mechMove:running?{forward:inputVector().forward,side:steer,turn:inputVector().turn}:{},mechAction:mechSurfaceAction,mechContacts,mechLanding,mechSpaceBlocked:(a,b)=>{
    if(!voyage?.interior?.mechEVA)return false;const combat=shipCombatUI?.getCombat(voyage);if(!combat)return false;
    combat.anchorEncounter(voyage);return combat.nonHostiles.some(t=>{if(t.faction!=="resource")return false;const [x,y,z]=shipContactPosition(t,voyage);return Math.hypot(b.x-x,b.y+2.7-y,b.z-z)<3.2&&Math.hypot(a.x-x,a.y+2.7-y,a.z-z)>=Math.hypot(b.x-x,b.y+2.7-y,b.z-z);});
   },mechPaused:(wristTime?.worldDelta(1)??1)<=0,placePlayer:placeBuggyPlayer,
