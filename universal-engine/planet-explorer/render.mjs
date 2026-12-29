@@ -1082,7 +1082,7 @@ export class ExplorerRenderer{
   }
   drawAtmosphereSky(vp,optics){
    const gl=this.gl;
-   if(this.xrView?.mode?.startsWith("mr-")||typeof gl.drawArrays!=="function")return;
+   if(this.xrView?.mode?.startsWith("mr-")||["drawArrays","uniform2f","isEnabled","deleteShader"].some(key=>typeof gl[key]!=="function"))return;
    if(!this.skyProgram&&!this.skyUnavailable){
     let program,vert,frag;
     try{
@@ -1105,7 +1105,7 @@ export class ExplorerRenderer{
    }finally{gl.useProgram(this.program);if(depth)gl.enable(gl.DEPTH_TEST);if(blend)gl.enable(gl.BLEND);if(cull)gl.enable(gl.CULL_FACE);}
   }
   drawSoftContact(vp,x,z,radius,opacity){
-   if(!this.groundPatchData||opacity<=0)return;
+   if(!this.groundPatchData||opacity<=0||["isEnabled","getParameter","depthMask","blendFunc"].some(key=>typeof this.gl[key]!=="function"))return;
    const h=patchSceneryHeight(this.groundPatchData,x,z);
    const hs=[h,...Array.from({length:8},(_,i)=>patchSceneryHeight(this.groundPatchData,x+radius*Math.cos(i*Math.PI/4),z+radius*Math.sin(i*Math.PI/4)))];
    if(!hs.every(Number.isFinite)||Math.max(...hs)-Math.min(...hs)>.10)return;
@@ -2648,7 +2648,7 @@ export class ExplorerRenderer{
    gl.activeTexture(gl.TEXTURE0);
   }
   gl.uniform3fv(this.uFogParams,new Float32Array([0,1,0])); // default: vacuum and enclosed interiors
-   gl.uniform4f(this.uSceneTint,1,1,1,0);gl.uniform1f(this.uSoftShadow,0);
+   gl.uniform4f?.(this.uSceneTint,1,1,1,0);gl.uniform1f(this.uSoftShadow,0);
   const asp=w/h;
   this.actorMarker=null;
   if(!inOrbit){
@@ -4671,7 +4671,7 @@ export class ExplorerRenderer{
    this.lastFog=fog;
    if(!mr&&!underwater)this.drawAtmosphereSky(vp,optics);
    this.setOpticalFog(fog);
-   if(!mr&&!underwater)gl.uniform4f(this.uSceneTint,...optics.tint,1);
+   if(!mr&&!underwater)gl.uniform4f?.(this.uSceneTint,...optics.tint,1);
    // Draw kilometer-scale mountains before the collision mesh, without writing
   // depth. The full-detail foreground always wins even where LODs overlap.
   if(this.distantLandscape&&s.travelMode!=="dive"){
@@ -5030,7 +5030,7 @@ export class ExplorerRenderer{
   }
   // Wind-driven sky volumes, behind intervening mountain peaks.
   this.renderWeatherClouds(s,geoOffset(s.origin.lat,s.origin.lon,this.cx,this.cz,this.planet.radiusM),radius,vp,light,dt);
-  gl.uniform4f(this.uSceneTint,1,1,1,0);
+  gl.uniform4f?.(this.uSceneTint,1,1,1,0);
   return "ground";
  }
  destroy(){
