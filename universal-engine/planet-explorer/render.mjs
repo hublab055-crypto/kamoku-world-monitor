@@ -93,6 +93,7 @@ import {rotZ} from "./rig.mjs?v=0.8p-fishing-motion";
 import {CameraController} from "./camera-controller.mjs";
 import {fogForGround,normalizeFogMode,sceneryRadiusForQuality,AdaptiveTerrainLOD} from "./atmosphere-lod.mjs";
 import {environmentOptics,opticalFog,colonyHaze,softShadowGeometry,SKY_VERT,SKY_FRAG} from "./environment-optics.mjs?v=20261229-optics";
+import {selectShadowCasters,terrainTriangleHeight,projectedShadowMesh,shadowOpacity,shipLocalSun,frontWindowShaftGeometry,eyeFromViewMatrix} from "./surface-optics.mjs?v=20261230-surface-optics";
 import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20261227-avatar-types";
 import {CATALOG} from "./lifestyle.mjs";
 import {enemyMotion,HUMANOID_MONSTERS} from "./enemy-motion.mjs";
@@ -150,12 +151,13 @@ export function multiply4(a,b){
  for(let c=0;c<4;c++)for(let r=0;r<4;r++)for(let k=0;k<4;k++)out[c*4+r]+=a[k*4+r]*b[c*4+k];
  return out;
 }
-const VERT=["#version 300 es","precision highp float;","layout(location=0) in vec3 aPos;","layout(location=1) in vec3 aNorm;","layout(location=2) in vec3 aColor;","layout(location=3) in vec4 aInstance;","layout(location=4) in vec2 aFacing;","uniform mat4 uMvp;uniform float uInstanced;uniform float uPlantWind;uniform float uPlantClock;","out vec3 vN;out vec3 vC;out float vDepth;","void main(){"," vec3 p=aPos,n=aNorm;"," if(uInstanced>0.5){","  float c=aFacing.x,s=aFacing.y;","  p=vec3((aPos.x*c+aPos.z*s)*aInstance.w,aPos.y*aInstance.w,(-aPos.x*s+aPos.z*c)*aInstance.w)+aInstance.xyz;","  n=vec3(aNorm.x*c+aNorm.z*s,aNorm.y,-aNorm.x*s+aNorm.z*c);","  float sway=min(2.0,max(0.0,aPos.y)*0.22);","  float phase=uPlantClock*1.65+aInstance.x*0.13+aInstance.z*0.09;","  p.x+=sin(phase)*uPlantWind*sway; p.z+=cos(phase*0.78)*uPlantWind*sway;"," }"," vN=n;vC=aColor;gl_Position=uMvp*vec4(p,1.0);vDepth=gl_Position.w;","}"].join("\n");
+const VERT=["#version 300 es","precision highp float;","layout(location=0) in vec3 aPos;","layout(location=1) in vec3 aNorm;","layout(location=2) in vec3 aColor;","layout(location=3) in vec4 aInstance;","layout(location=4) in vec2 aFacing;","uniform mat4 uMvp;uniform float uInstanced;uniform float uPlantWind;uniform float uPlantClock;","out vec3 vN;out vec3 vC;out vec3 vPos;out float vDepth;","void main(){"," vec3 p=aPos,n=aNorm;"," if(uInstanced>0.5){","  float c=aFacing.x,s=aFacing.y;","  p=vec3((aPos.x*c+aPos.z*s)*aInstance.w,aPos.y*aInstance.w,(-aPos.x*s+aPos.z*c)*aInstance.w)+aInstance.xyz;","  n=vec3(aNorm.x*c+aNorm.z*s,aNorm.y,-aNorm.x*s+aNorm.z*c);","  float sway=min(2.0,max(0.0,aPos.y)*0.22);","  float phase=uPlantClock*1.65+aInstance.x*0.13+aInstance.z*0.09;","  p.x+=sin(phase)*uPlantWind*sway; p.z+=cos(phase*0.78)*uPlantWind*sway;"," }"," vN=n;vC=aColor;vPos=p;gl_Position=uMvp*vec4(p,1.0);vDepth=gl_Position.w;","}"].join("\n");
 const FRAG=["#version 300 es","precision highp float;",
-"in vec3 vN;in vec3 vC;in float vDepth;",
+"in vec3 vN;in vec3 vC;in vec3 vPos;in float vDepth;",
 "uniform vec3 uLight;uniform float uAlpha;uniform vec3 uTint;",
 "uniform float uAmbient;",
 "uniform vec3 uFogParams;uniform vec3 uFogColor;uniform vec4 uSceneTint;uniform float uSoftShadow;",
+ "uniform vec4 uIndirect,uWaterInfo;uniform vec3 uWaterEye,uWaterHorizon,uWaterZenith,uWaterSun;uniform float uLightShaft;",
 "uniform float uXROcclusionEnabled;uniform vec4 uXROcclusionViewport;",
 "uniform sampler2D uXROcclusionDepth;",
 "out vec4 fragColor;",
@@ -166,9 +168,21 @@ const FRAG=["#version 300 es","precision highp float;",
 "  if(realMeters>0.02&&vDepth>realMeters+0.08)discard;",
 " }",
 " if(uSoftShadow>0.5){fragColor=vec4(0.015,0.020,0.028,uAlpha*pow(clamp(vC.r,0.,1.),1.5));return;}",
+ " if(uLightShaft>0.5){fragColor=vec4(uTint,uAlpha*pow(clamp(vC.r,0.,1.),1.3));return;}",
  " float b=max(dot(normalize(vN),normalize(uLight)),0.0);",
 " vec3 lit=vC*uTint*(uAmbient+(1.0-uAmbient)*b);",
  " lit*=mix(vec3(1.),uSceneTint.rgb,uSceneTint.a*(1.-smoothstep(.90,.99,uAmbient)));",
+ " lit+=vC*uTint*uIndirect.rgb*uIndirect.a*(.44+.56*max(normalize(vN).y,0.))*(1.-b)*(1.-smoothstep(.90,.99,uAmbient));",
+ " if(uWaterInfo.x>0.5){",
+ "  vec3 normal=normalize(vN);",
+ "  if(uWaterInfo.w<1.5)normal=normalize(normal+vec3(sin(vPos.x*1.17+vPos.z*.63+uWaterInfo.y*1.7)*.05,0.,cos(vPos.z*.94-vPos.x*.71+uWaterInfo.y*1.35)*.05));",
+ "  vec3 delta=uWaterEye-vPos;vec3 eye=delta/max(length(delta),.0001);",
+ "  float fresnel=.02+.98*pow(1.-clamp(dot(normal,eye),0.,1.),5.);",
+ "  vec3 reflection=reflect(-eye,normal);vec3 sky=mix(uWaterHorizon,uWaterZenith,pow(clamp(reflection.y,0.,1.),.45));",
+ "  vec3 reflectedSun=reflect(-normalize(uLight),normal);",
+ "  float glint=pow(max(dot(reflectedSun,eye),0.),uWaterInfo.w<1.5?72.:24.)*(1.-uWaterInfo.z*.8)*smoothstep(0.,.12,uLight.y);",
+ "  vec3 deep=lit*vec3(.72,.93,1.03);lit=mix(deep,sky,min(.92,fresnel*.90+.035))+uWaterSun*glint*.68;",
+ " }",
 " float f=clamp((vDepth-uFogParams.x)/max(1.0,uFogParams.y-uFogParams.x),0.0,1.0);",
 " float haze=(1.0-exp(-2.6*f))/(1.0-exp(-2.6))*uFogParams.z;",
 " fragColor=vec4(mix(lit,uFogColor,haze),uAlpha);",
@@ -880,6 +894,8 @@ export class ExplorerRenderer{
   this.uAlpha=gl.getUniformLocation(pg,"uAlpha");this.uAmbient=gl.getUniformLocation(pg,"uAmbient");this.uTint=gl.getUniformLocation(pg,"uTint");this.uInstanced=gl.getUniformLocation(pg,"uInstanced");this.uPlantWind=gl.getUniformLocation(pg,"uPlantWind");this.uPlantClock=gl.getUniformLocation(pg,"uPlantClock");
   this.uFogParams=gl.getUniformLocation(pg,"uFogParams");this.uFogColor=gl.getUniformLocation(pg,"uFogColor");
    this.uSceneTint=gl.getUniformLocation(pg,"uSceneTint");this.uSoftShadow=gl.getUniformLocation(pg,"uSoftShadow");
+   for(const name of ["uIndirect","uWaterInfo","uWaterEye","uWaterHorizon","uWaterZenith","uWaterSun","uLightShaft"])this[name]=gl.getUniformLocation(pg,name);
+   this.sceneryShadowMesh=null;this.sceneryShadowKey=null;this.windowShaftMesh=null;this.windowShaftKey=null;
    this.softShadowMesh=new Mesh(gl,softShadowGeometry());this.skyProgram=null;
   this.uXROcclusionEnabled=gl.getUniformLocation(pg,"uXROcclusionEnabled");
   this.uXROcclusionViewport=gl.getUniformLocation(pg,"uXROcclusionViewport");
@@ -1114,7 +1130,51 @@ export class ExplorerRenderer{
    try{this.drawMesh(this.softShadowMesh,multiply4(vp,multiply4(translate(x,Math.max(...hs)+.018,z),scale3(radius,1,radius))),[0,1,0],opacity,1);}
    finally{gl.uniform1f(this.uSoftShadow,0);gl.depthMask(write);if(!blend)gl.disable(gl.BLEND);}
   }
- reportFPS(fps,elapsedSeconds){return this.adaptiveTerrainLOD.observe(fps,elapsedSeconds);}
+ drawSceneryShadows(vp,optics,focusX,focusZ,detail){
+   const gl=this.gl,alpha=shadowOpacity(optics.sun,optics.clouds);
+   if(alpha<=.015||!this.groundPatchData||["isEnabled","getParameter","depthMask","blendFunc"].some(k=>typeof gl[k]!=="function"))return;
+   const key=[this.patchKey,detail,Math.round(focusX/12),Math.round(focusZ/12),...optics.sun.map(v=>Math.round(v*28))].join(":");
+   if(key!==this.sceneryShadowKey){
+    const casters=selectShadowCasters(this.resourceNodes||[],this.townSites||[],focusX,focusZ,detail,plantSpec);
+    const geo=projectedShadowMesh(casters,optics.sun,(x,z)=>terrainTriangleHeight(this.groundPatchData,x,z));
+    this.sceneryShadowMesh?.destroy();this.sceneryShadowMesh=geo.indices.length?new Mesh(gl,geo):null;this.sceneryShadowKey=key;
+   }
+   if(!this.sceneryShadowMesh)return;
+   const blend=gl.isEnabled(gl.BLEND),cull=gl.isEnabled(gl.CULL_FACE),write=gl.getParameter(gl.DEPTH_WRITEMASK);
+   gl.enable(gl.BLEND);gl.disable(gl.CULL_FACE);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.uniform1f(this.uSoftShadow,1);
+   try{this.drawMesh(this.sceneryShadowMesh,vp,[0,1,0],alpha,1);}
+   finally{gl.uniform1f(this.uSoftShadow,0);gl.depthMask(write);if(!blend)gl.disable(gl.BLEND);if(cull)gl.enable(gl.CULL_FACE);}
+  }
+  drawSurfaceWater(mesh,vp,light,alpha,ambient,waterView=null){
+   if(!mesh)return;
+   const gl=this.gl;
+   if(!waterView||typeof gl.uniform4f!=="function")return this.drawMesh(mesh,vp,light,alpha,ambient);
+   const {optics,eye,detail}=waterView;
+   gl.uniform4f(this.uWaterInfo,1,(this.marineClock||0)%10000,optics.clouds,detail);
+   for(const [name,values] of [["uWaterEye",eye],["uWaterHorizon",optics.horizon],["uWaterZenith",optics.zenith],["uWaterSun",optics.sunColor]])gl.uniform3fv(this[name],new Float32Array(values));
+   try{this.drawMesh(mesh,vp,light,alpha,ambient);}
+   finally{gl.uniform4f(this.uWaterInfo,0,0,0,0);}
+  }
+  drawFrontWindowShafts(vp,site,planet){
+   const gl=this.gl;
+   if(!site||!planet||this.adaptiveTerrainLOD.level>=2||this.xrView?.mode?.startsWith("mr-")||["isEnabled","getParameter","depthMask","blendFunc"].some(k=>typeof gl[k]!=="function"))return;
+   const pressure=bodyById(planet.id)?.pressure??1;
+   const weather=this.sceneWeather?.sample(site.lat,site.lon,site.padElevationM||0);
+   const optics=environmentOptics({planet,lat:site.lat,lon:site.lon,pressure,weather});
+   const sun=shipLocalSun(optics.sun,site.yaw||0),alpha=.16*(1-optics.clouds*.76);
+   if(sun[1]<.055||sun[2]>-.16)return;
+   const key=sun.map(v=>Math.round(v*22)).join(":");
+   if(key!==this.windowShaftKey){
+    const geo=frontWindowShaftGeometry(sun,UPPER_Y);this.windowShaftMesh?.destroy();
+    this.windowShaftMesh=geo.indices.length?new Mesh(gl,geo):null;this.windowShaftKey=key;
+   }
+   if(!this.windowShaftMesh)return;
+   const blend=gl.isEnabled(gl.BLEND),cull=gl.isEnabled(gl.CULL_FACE),write=gl.getParameter(gl.DEPTH_WRITEMASK);
+   gl.enable(gl.BLEND);gl.disable(gl.CULL_FACE);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.uniform1f(this.uLightShaft,1);
+   try{this.drawMesh(this.windowShaftMesh,vp,[0,1,0],alpha,1,optics.sunColor);}
+   finally{gl.uniform1f(this.uLightShaft,0);gl.depthMask(write);if(!blend)gl.disable(gl.BLEND);if(cull)gl.enable(gl.CULL_FACE);}
+  }
+  reportFPS(fps,elapsedSeconds){return this.adaptiveTerrainLOD.observe(fps,elapsedSeconds);}
  setAvatarStyle(id){
    if(!["pioneer","scout","artisan"].includes(id))throw new RangeError("Unknown avatar style");
    this.setAppearance(createAppearance(id,id));
@@ -2649,6 +2709,7 @@ export class ExplorerRenderer{
   }
   gl.uniform3fv(this.uFogParams,new Float32Array([0,1,0])); // default: vacuum and enclosed interiors
    gl.uniform4f?.(this.uSceneTint,1,1,1,0);gl.uniform1f(this.uSoftShadow,0);
+   gl.uniform4f?.(this.uIndirect,0,0,0,0);gl.uniform4f?.(this.uWaterInfo,0,0,0,0);gl.uniform1f(this.uLightShaft,0);
   const asp=w/h;
   this.actorMarker=null;
   if(!inOrbit){
@@ -3277,12 +3338,14 @@ export class ExplorerRenderer{
      }
     }
    }else{
+    gl.uniform4f?.(this.uIndirect,.48+sky*.28,.63+sky*.15,.87,.20);
     this.drawMesh(v.hatchOpen&&v.isGrounded?.()&&site?this.groundedRampMesh(site):this.shipUnifiedMeshes[v.interior.orbitalExterior?2:v.hatchOpen?1:0],vp,[.57,.89,.49],1,.83);
     const cabinKey=JSON.stringify(v.interior.personalCabin);
     if(this.personalCabinKey!==cabinKey||!this.personalCabinMesh){
      this.personalCabinMesh?.destroy();this.personalCabinMesh=new Mesh(this.gl,personalCabinGeometry(v.interior.personalCabin,UPPER_Y));this.personalCabinKey=cabinKey;
     }
     this.drawMesh(this.personalCabinMesh,vp,[.57,.89,.49],1,.83);
+    gl.uniform4f?.(this.uIndirect,0,0,0,0);
     if(v.roofAirlock&&!v.roofAirlock.inner){const gate=multiply4(translate(0,UPPER_Y+1.35,ROOF_INNER_Z),scale3(ROOF_RAMP.halfWidth*2,2.7,.22));this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(vp,gate),[.75,.9,1],1,.86,[.24,.34,.40]);}
     if(!v.roofHatchOpen){const gate=multiply4(translate(0,UPPER_Y+1.35,ROOF_OUTER_Z),scale3(ROOF_RAMP.halfWidth*2,2.7,.22));this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(vp,gate),[.75,.9,1],1,.86,[.24,.34,.40]);}
     if(v.airlock&&!v.airlock.inner){const gate=multiply4(translate(0,HATCH_HEIGHT/2,INNER_HATCH_Z),scale3(EXIT_RAMP.halfWidth*2,HATCH_HEIGHT,.22));this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(vp,gate),[.75,.9,1],1,.86,[.24,.34,.40]);}
@@ -3299,6 +3362,7 @@ export class ExplorerRenderer{
     this.drawSecurityGear(vp,multiply4(translate(camera.eye[0]+Math.sin(yaw)*.51,camera.eye[1]-1.52,camera.eye[2]+Math.cos(yaw)*.51),rotateY(yaw)),{id:"player"},[.72,.9,1]);
    }
     const cockpitVP=multiply4(vp,translate(0,UPPER_Y,0));
+    if(v.isGrounded?.()&&phase.showGround&&site&&!person.orbitalExterior&&(v.seated||person.deck==="upper"&&person.z< -6.8))this.drawFrontWindowShafts(vp,site,groundTerrain?.planet);
     if(v.seated)this.drawCockpitRadar(cockpitVP,v);
     // Quest stereoscopic holograms share the same ship-local space and cockpit
     // state as physical controls. The 2D overlays remain desktop-only.
@@ -4317,7 +4381,7 @@ export class ExplorerRenderer{
   return multiply4(xr.projection,multiply4(xr.view,
    multiply4(xr.stage,translate(-(person.x||0),0,-(person.z||0)))));
  }
- drawMarineSurface(vp,light,s,dt){
+ drawMarineSurface(vp,light,s,dt,waterView=null){
   const wet=s.travelMode==="swim"||s.travelMode==="dive"||s.travelMode==="boat";
   this.marineClock+=Math.min(.1,Math.max(0,dt));
   const now=this.marineClock;
@@ -4337,7 +4401,7 @@ export class ExplorerRenderer{
   if(!this.oceanWave)return;
   const gl=this.gl;
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-  this.drawMesh(this.oceanWave,multiply4(vp,translate(-this.cx,0,-this.cz)),light,.52,.87);
+  this.drawSurfaceWater(this.oceanWave,multiply4(vp,translate(-this.cx,0,-this.cz)),light,.52,.87,waterView?{...waterView,eye:[waterView.eye[0]+this.cx,waterView.eye[1],waterView.eye[2]+this.cz]}:null);
   gl.depthMask(true);gl.disable(gl.BLEND);
  }
  drawShipCabin(vp,light,s,waterY){
@@ -4585,7 +4649,7 @@ export class ExplorerRenderer{
    if(plan.landmark)this.settlementDecor.push(new Mesh(gl,observationTowerGeometry({
     x:plan.landmark.localX,z:plan.landmark.localZ,y:plan.landmark.elevationM
    })));
-   this.patchKey=key;this.cx=cx;this.cz=cz;
+   this.patchKey=key;this.cx=cx;this.cz=cz;this.sceneryShadowKey=null;
    this.cameraController.smoothEye=null;this.cameraController.smoothTarget=null;
   }
   // Cache the low-poly 47 km panorama independently of the 110 m ground
@@ -4671,7 +4735,7 @@ export class ExplorerRenderer{
    this.lastFog=fog;
    if(!mr&&!underwater)this.drawAtmosphereSky(vp,optics);
    this.setOpticalFog(fog);
-   if(!mr&&!underwater)gl.uniform4f?.(this.uSceneTint,...optics.tint,1);
+   if(!mr&&!underwater){gl.uniform4f?.(this.uSceneTint,...optics.tint,1);gl.uniform4f?.(this.uIndirect,...optics.horizon,.18*optics.scattering); }
    // Draw kilometer-scale mountains before the collision mesh, without writing
   // depth. The full-detail foreground always wins even where LODs overlap.
   if(this.distantLandscape&&s.travelMode!=="dive"){
@@ -4685,7 +4749,8 @@ export class ExplorerRenderer{
    this.drawMesh(this.patch,vp,light,.5,.66);
    gl.depthMask(true);gl.disable(gl.BLEND);
   }else this.drawMesh(this.patch,vp,light,1,.58);
-  if(!mr&&!underwater&&!room&&!onboard&&!drivingBuggy&&!currentSurface.water){
+  if(!mr&&!underwater&&!room&&radius<=4100)this.drawSceneryShadows(vp,optics,focusX-this.cx,focusZ-this.cz,detail);
+   if(!mr&&!underwater&&!room&&!onboard&&!drivingBuggy&&!currentSurface.water){
     const opacity=(.22+.34*Math.max(0,optics.sun[1]))*(1-optics.clouds*.45);
     if(this.xrView?.mode!=="vr"||this.xrView.showAvatar)this.drawSoftContact(vp,px,pz,.78,opacity/(1+Math.max(0,s.jumpY||0)*3));
     if(detail<2){let count=0;for(const a of this.squad?.agents||[]){
@@ -4695,9 +4760,11 @@ export class ExplorerRenderer{
      if(++count>=(detail===1?2:6))break;
     }}
    }
-   if(this.riverWater)this.drawMesh(this.riverWater,vp,light,1,.86);
-  if(this.lakeWater)this.drawMesh(this.lakeWater,vp,light,1,.88);
-  this.drawMarineSurface(vp,light,s,dt);
+   const waterEye=this.xrView&&xrModel?eyeFromViewMatrix(multiply4(this.xrView.view,xrModel)):camera.eye;
+   const waterView=!mr&&!underwater&&waterEye?{optics,eye:waterEye,detail}:null;
+   this.drawSurfaceWater(this.riverWater,vp,light,1,.86,waterView);
+  this.drawSurfaceWater(this.lakeWater,vp,light,1,.88,waterView);
+  this.drawMarineSurface(vp,light,s,dt,waterView);
   if(s.travelMode==="swim"&&this.marine?.entrySeconds>0){
    const p=1-this.marine.entrySeconds/this.marine.entryDuration,spread=.55+2.1*p;
    const size=[spread,0,0,0,0,1,0,0,0,0,spread,0,0,0,0,1];
@@ -5030,6 +5097,7 @@ export class ExplorerRenderer{
   }
   // Wind-driven sky volumes, behind intervening mountain peaks.
   this.renderWeatherClouds(s,geoOffset(s.origin.lat,s.origin.lon,this.cx,this.cz,this.planet.radiusM),radius,vp,light,dt);
+  gl.uniform4f?.(this.uIndirect,0,0,0,0);
   gl.uniform4f?.(this.uSceneTint,1,1,1,0);
   return "ground";
  }
@@ -5048,7 +5116,7 @@ export class ExplorerRenderer{
    for(const mesh of this.shipCrewFallbacks.values())mesh.destroy();
    this.shipCrewTalkMarker?.destroy();
    for(const fall of this.fallingTrees.values())fall.mesh.destroy();this.fallingTrees.clear();
-   this.softShadowMesh?.destroy();if(this.skyProgram)this.gl.deleteProgram(this.skyProgram);
+   this.softShadowMesh?.destroy();this.sceneryShadowMesh?.destroy();this.windowShaftMesh?.destroy();if(this.skyProgram)this.gl.deleteProgram(this.skyProgram);
    this.gl.deleteProgram(this.program);
  }
 }
