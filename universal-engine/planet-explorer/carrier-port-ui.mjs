@@ -1,7 +1,8 @@
+import {INVESTOR_ID} from "./station-enterprises.mjs?v=20261229-enterprise";
 import {PortWalkControls,lookPort,portFloorPoint} from "./port-walk-controls.mjs?v=20261229-enterprise";
 import {RING_NAMES,RING_LENGTH,TRANSFER_SECONDS,ringId,ringOffset,ringSign,ringElevation,ringSurface,ringDistrict,ringDistance,ringDeltaZ,ringAction,transferPose,EV_SPEED,TRAM_SPEED} from "./station-rings.mjs?v=20261229-enterprise";
 import {rotatingHabitat,habitatGravity} from "./rotating-habitat.mjs?v=20261228-terraces";
-import {showCityPanel} from "./station-city-ui.mjs?v=20261229-enterprise";
+import {showCityPanel} from "./station-city-ui.mjs?v=20261229-player-company";
 import {isCity,cityDistrict,CITY_NPCS,endCityChat} from "./station-city.mjs?v=20261229-enterprise";
 import {installLargeShipUI} from "./large-ship-ui.mjs?v=20261227-sphere";
 import {renderShipyardPanel,yardJobText} from "./shipyard-ui.mjs?v=20261227-city-expansion";
@@ -9,7 +10,7 @@ import {jobProgress} from "./shipyard.mjs?v=20261227-sphere";
 import {isStationPort,stationHasShipyard,dockPortId,dockPortName} from "./space-station.mjs?v=20261227-city-expansion";
 import {portNearby,issueVisitPass,leaveCarrierDeck,validPass,PORT_BERTHS,stationService,beginPortStaffChat,endPortStaffChat} from "./carrier-port.mjs?v=20261229-enterprise";
 import {QUESTS,PORT_FACTIONS} from "./carrier-guild.mjs?v=20261219-conquest";
-import {marketPrice} from "./workshop-market.mjs?v=20261229-enterprise";
+import {marketPrice} from "./workshop-market.mjs?v=20261229-player-company";
 export function installCarrierPortUI({getRenderer,getVoyage,getCombat,getGuild,getLedger,getDay,getBody,getBodies,getDestinations,getName,deliveryContext,save,notify,rampEnd}){
  const panel=document.createElement("section");panel.id="carrier-port";panel.hidden=true;
  const style=document.createElement("style");style.textContent=`
@@ -29,6 +30,7 @@ export function installCarrierPortUI({getRenderer,getVoyage,getCombat,getGuild,g
  panel.innerHTML='<div class="city-labels"></div><div class="port-top"></div><div class="port-actions"></div><div class="port-dialog" hidden></div>';
  const labels=panel.querySelector(".city-labels"),top=panel.querySelector(".port-top"),actions=panel.querySelector(".port-actions"),dialog=panel.querySelector(".port-dialog");
  const delivery=document.createElement("button");delivery.id="carrier-delivery";delivery.hidden=true;(document.querySelector(".canvas-wrap")||document.body).append(delivery);
+ const investorTarget="city-npc-"+INVESTOR_ID;
  const walker=new PortWalkControls();let open=null,last="",lastVisit=null,yardTab="build",yardShown=null,cityLabelTick=0;
  const button=(host,label,fn,disabled=false)=>{const b=document.createElement("button");b.textContent=label;b.disabled=disabled;b.onclick=fn;host.append(b);return b;};
  const line=(host,value)=>{const e=document.createElement("p");e.textContent=value;host.append(e);return e;};
@@ -45,7 +47,7 @@ export function installCarrierPortUI({getRenderer,getVoyage,getCombat,getGuild,g
  const select=(host,options)=>{const el=document.createElement("select");el.replaceChildren(...options.map(o=>new Option(o.name,o.id)));host.append(el);return el;};
  const bodyName=id=>getBodies().find(b=>b.id===id)?.name||id;
  function showService(id){
-  const d=getVoyage()?.carrierDocking,p=d?.visitor,near=portNearby(d,rampEnd).find(s=>s.id===id);
+  const d=getVoyage()?.carrierDocking,p=d?.visitor,near=portNearby(d,rampEnd).find(s=>s.id===(id==="city-company"?investorTarget:id));
   if(id.startsWith("ring-")){walker.cancel();close();return run(()=>ringAction(p,id));}
   if(!(id==="city-bag"&&isCity(p))&&!near?.available)return close();
   if(!id.startsWith("city-npc-")||open!==id)endCityChat(p);
@@ -127,7 +129,7 @@ export function installCarrierPortUI({getRenderer,getVoyage,getCombat,getGuild,g
   largeUI.hide();
   const moved=walker.update(d,dt,input,(!dialog.hidden||!!p.yardView)&&!vr);
   const nearby=portNearby(d,rampEnd);
-  if(open&&!(open==="city-bag"&&isCity(p))&&!nearby.find(s=>s.id===open)?.available)close();
+  if(open&&!(open==="city-bag"&&isCity(p))&&!nearby.find(s=>s.id===(open==="city-company"?investorTarget:open))?.available)close();
   if(open==="shipyard"){
    const stock=getLedger()?.market?.shipyard;
    if(stock!==yardShown)showService("shipyard");

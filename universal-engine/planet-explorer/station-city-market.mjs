@@ -1,3 +1,4 @@
+import {restorePlayerCompanies,applyPlayerCompanyAction,advancePlayerCompanies} from "./player-enterprises.mjs?v=20261229-player-company";
 import {restoreEnterpriseEconomy,advanceEnterpriseEconomy,recordEnterpriseSale,INVESTOR_ID,investorDialogue} from "./station-enterprises.mjs?v=20261229-enterprise";
 import {CITY_NPCS,CITY_TOPICS,cityReply} from "./station-city.mjs?v=20261229-enterprise";
 export const CITY_GOODS=Object.freeze({
@@ -21,7 +22,7 @@ export const CITY_GOODS=Object.freeze({
 });
 const integer=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b;
 export function restoreCityMarket(raw){
- const city={stock:{},owned:{},social:{},enterprise:restoreEnterpriseEconomy(raw?.enterprise)};
+ const city={stock:{},owned:{},social:{},enterprise:restoreEnterpriseEconomy(raw?.enterprise),playerCompanies:restorePlayerCompanies(raw?.playerCompanies)};
  for(const [id,v] of Object.entries(CITY_GOODS)){
   city.stock[id]=integer(raw?.stock?.[id],0,10000)?raw.stock[id]:v.stock;
   city.owned[id]=integer(raw?.owned?.[id],0,10000)?raw.owned[id]:0;
@@ -37,11 +38,18 @@ export function stationCityAction(market,action,args={},persist=()=>{}){
  try{
   if(action==="enterprise-period"){
    if(!advanceEnterpriseEconomy(next.enterprise,next.stock,CITY_GOODS))throw Error("経済周期の上限");
+   advancePlayerCompanies(next.playerCompanies,next.enterprise,market,next.enterprise.period);
    message="企業決算・経営判断を更新しました";
+  }else if(typeof action==="string"&&action.startsWith("player-company-")){
+   message=applyPlayerCompanyAction(next.playerCompanies,next.enterprise,market,action,args);
   }else if(action==="chat"){
    if(!CITY_NPCS.some(n=>n.id===args.npc)||!(Object.hasOwn(CITY_TOPICS,args.topic)||(args.npc===INVESTOR_ID&&["investment","management"].includes(args.topic))))throw Error("会話相手・話題を確認してください");
    const count=next.social[args.npc]||0,reply=(args.npc===INVESTOR_ID?investorDialogue(next.enterprise,args.topic):null)||cityReply(args.npc,args.topic,count);
    next.social[args.npc]=Math.min(10000,count+1);message=reply;
+   if(args.npc===INVESTOR_ID&&args.topic==="investment"){
+    const yours=next.playerCompanies.companies.filter(c=>c.investorShares>0);
+    if(yours.length)message+=" あなたの会社にも"+yours.length+"社出資しています。長期の成長を一緒に考えましょう。";
+   }
   }else{
    const id=args.id;if(!Object.hasOwn(CITY_GOODS,id))throw Error("商品を選択してください");
    const good=CITY_GOODS[id],qty=args.quantity??1;if(!integer(qty,1,20))throw Error("数量を確認してください");

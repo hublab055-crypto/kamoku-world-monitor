@@ -1,20 +1,26 @@
+import {renderPlayerCompanyPanel} from "./player-enterprise-ui.mjs?v=20261229-player-company";
+import {investorCompanyStake} from "./player-enterprises.mjs?v=20261229-player-company";
 import {INVESTOR_ID,enterprisePortfolio,ENTERPRISE_PERIOD_SECONDS,STATION_ENTERPRISES} from "./station-enterprises.mjs?v=20261229-enterprise";
 import {CITY_NPCS,CITY_TOPICS,beginCityChat,isCity,cityNearby} from "./station-city.mjs?v=20261229-enterprise";
-import {CITY_GOODS} from "./station-city-market.mjs?v=20261229-enterprise";
-import {marketPrice} from "./workshop-market.mjs?v=20261229-enterprise";
+import {CITY_GOODS} from "./station-city-market.mjs?v=20261229-player-company";
+import {marketPrice} from "./workshop-market.mjs?v=20261229-player-company";
 const fmt=n=>(n||0).toLocaleString("ja-JP");
 export function showCityPanel(host,{id,person,ledger,getPerson,notify,close,refresh}){
  const p=person,city=ledger?.market?.stationCity;
  const el=(tag,value,parent=host)=>{const e=document.createElement(tag);if(value!==undefined)e.textContent=value;parent.append(e);return e;};
  const row=()=>{const r=el("div");r.className="port-row";return r;};
  const button=(parent,label,fn,disabled=false)=>{const b=el("button",label,parent);b.type="button";b.disabled=disabled;b.onclick=fn;return b;};
- const valid=()=>getPerson()===p&&isCity(p)&&(id==="city-bag"||cityNearby(p).some(n=>n.id===id&&n.available));
- function act(action,args,after=refresh){
+ const valid=()=>getPerson()===p&&isCity(p)&&(id==="city-bag"||cityNearby(p).some(n=>n.id===(id==="city-company"?"city-npc-"+INVESTOR_ID:id)&&n.available));
+ function act(action,args,after=()=>refresh()){
   if(!valid())return close();
   const r=ledger?.stationCity(action,args);if(!r?.ok){notify(r?.message||"取引台帳に接続できません");return;}
   if(action!=="chat")notify(r.message);after?.(r);
  }
  if(!city){el("p","都市の商業台帳に接続できません");return;}
+ if(id==="city-company"){
+  if(!valid())return close();
+  renderPlayerCompanyPanel(host,{ledger,act,refresh:()=>refresh(),back:()=>refresh("city-npc-"+INVESTOR_ID)});return;
+ }
  if(id==="city-bag"){
   el("h3","購入品");const owned=Object.entries(CITY_GOODS).filter(([k])=>city.owned[k]>0);
   if(!owned.length)el("p","購入品はありません。");
@@ -33,12 +39,14 @@ export function showCityPanel(host,{id,person,ledger,getPerson,notify,close,refr
    if(topic==="farewell"){button(host,"会話を終える",close);}
   }));
   if(npc===INVESTOR_ID&&city.enterprise){
-   const e=city.enterprise,portfolio=enterprisePortfolio(e);
+   button(host,"企業設立・自社の経営",()=>{if(valid())refresh("city-company");else close();});
+   const e=city.enterprise,portfolio=enterprisePortfolio(e),ownedFirms=city.playerCompanies.companies.filter(c=>c.investorShares>0);
    el("h3","ハート投資・経営台帳");
    el("p","第 "+e.period+" 期決算 ｜ 投資家手元資金 "+fmt(e.cash)+" UC");
-   el("p","出資 "+portfolio.length+"社 ｜ 累計出資 "+fmt(portfolio.reduce((a,c)=>a+c.invested,0))+" UC ｜ 累計配当 "+fmt(e.dividends)+" UC");
+   el("p","出資 "+(portfolio.length+ownedFirms.length)+"社 ｜ 累計出資 "+fmt(portfolio.reduce((a,c)=>a+c.invested,0)+ownedFirms.reduce((a,c)=>a+c.investorCapital,0))+" UC ｜ 累計配当 "+fmt(e.dividends)+" UC");
    el("p","ゲーム進行中 "+ENTERPRISE_PERIOD_SECONDS+"秒ごとに経営判断・決算を更新");
    button(host,"最新の決算を表示",()=>{if(valid())refresh();else close();});
+   for(const c of ownedFirms)el("p",c.name+"（プレイヤー企業） ｜ "+(investorCompanyStake(c)*100).toFixed(1)+"% ｜ 出資 "+fmt(c.investorCapital)+" UC");
    for(const c of portfolio){
     const details=el("details");details.style.cssText="border:1px solid #365768;border-radius:6px;padding:6px;margin:5px 0";
     const summary=el("summary",c.name+" "+(c.stake*100).toFixed(1)+"% ｜ "+c.policyLabel,details);
