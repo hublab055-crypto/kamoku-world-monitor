@@ -172,8 +172,8 @@ test("live orbit UI boards at pad, runs real airlock, releases EVA and returns",
  t.after(()=>{delete globalThis.document;delete globalThis.Option;});
  const m=new HangarBuggy(),f=m.fleet,item=f.get(f.purchase("mech")),at=f.bayPose(item.bay);
  const v=new ShipJourney({originId:"terra",status:"orbit",interior:{deck:"lower",x:at.x,z:at.z}});
- const panel=new El(),container=new El();let actionCount=0,firedCount=0;const cameraMode={thirdPerson:true,toggle(){this.thirdPerson=!this.thirdPerson;}};
- const ui=installVehicleFleet(panel,m,{save(){}},()=>v,()=>0,()=>{},null,{container,halt(){},getMechMove:()=>({}),getSteer:()=>0,readPedals:()=>({}),cameraMode,getSurfaceContext:()=>({canDrive:true,mechAction(gear){actionCount++;firedCount=gear.count;return {ok:true};}})});
+ const panel=new El(),container=new El();let actionCount=0,firedCount=0,lastLock=null,contacts=[];const cameraMode={thirdPerson:true,toggle(){this.thirdPerson=!this.thirdPerson;}};
+ const ui=installVehicleFleet(panel,m,{save(){}},()=>v,()=>0,()=>{},null,{container,halt(){},getMechMove:()=>({}),getSteer:()=>0,readPedals:()=>({}),cameraMode,getSurfaceContext:()=>({canDrive:true,mechContacts:()=>contacts,mechAction(gear,pose,yaw,pitch,lock){actionCount++;firedCount=gear.count;lastLock=lock;return {ok:true};}})});
  ui.update(.01);const popup=container.children.find(e=>e.id==="fleet-approach");
  popup.click({stopPropagation(){},target:{closest:()=>popup.querySelector("[data-mount]")}});
  for(let n=0;n<145;n++)ui.update(.05);
@@ -191,9 +191,23 @@ test("live orbit UI boards at pad, runs real airlock, releases EVA and returns",
  Object.assign(f.drive,{x:0,z:EXIT_RAMP.end-1.9,y:0,speed:0});ui.update(.05);
  click("eva");assert.equal(f.drive.space,true);
  ui.update(.05);assert.equal(v.interior.mechEVA,true);
+ const p=f.drive;
+ contacts=[{id:"near",name:"近距離機",x:p.x+5,y:p.y+4.42,z:p.z-10,hp:50,faction:"hostile"},{id:"far",name:"遠距離機",x:p.x+10,y:p.y+4.42,z:p.z-80,hp:50,faction:"hostile"}];
+ item.gear.hand="autocannon";ui.update(.05);
+ ui.updateMechTargets(t=>({onScreen:true,u:t.id==="near"?.3:.7,v:.4}));
+ const marker=mechPanel.querySelector("[data-target-markers]").children.find(b=>b.dataset.target==="far");
+ assert.ok(marker);marker.click({stopPropagation(){}});assert.equal(f.drive.lockId,"far");
+ const ammo=item.mechSystems.equipment.autocannon.loaded;click("hand","use");
+ assert.equal(item.mechSystems.equipment.autocannon.loaded,ammo);assert.equal(actionCount,0);
+
  click("salvo");click("salvo");click("salvo");assert.equal(f.drive.missileSalvo,8);
- click("shoulder","use");assert.equal(actionCount,1);assert.equal(firedCount,8);
+ click("shoulder","use");assert.equal(actionCount,1);assert.equal(firedCount,8);assert.equal(lastLock,"far");
  assert.equal(item.mechSystems.equipment.missile.loaded,0);
+ const near=mechPanel.querySelector("[data-target-markers]").children.find(b=>b.dataset.target==="near");
+ near.click({stopPropagation(){}});assert.equal(f.drive.lockId,"near");click("hand","use");
+ assert.equal(actionCount,2);assert.equal(lastLock,"near");assert.equal(item.mechSystems.equipment.autocannon.loaded,ammo-1);
+ contacts=[];ui.update(.05);ui.updateMechTargets(()=>null);assert.equal(f.drive.lockId,null);
+
  click("flare");click("jam");assert.equal(item.mechSystems.defense.flares,7);assert.equal(item.mechSystems.defense.jamTime,5);
  const visor=container.children.find(e=>e.id==="mech-visor");assert.equal(visor.hidden,false);assert.equal(visor.querySelector("[data-cockpit]").hidden,true);
  const snap=v.interior.snapshot();assert.equal(snap.x,0);assert.ok(snap.z<EXIT_RAMP.start);
