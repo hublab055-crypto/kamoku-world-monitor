@@ -1,4 +1,5 @@
-import {CITY_NPCS,CITY_TOPICS,cityReply} from "./station-city.mjs?v=20261227-city-expansion";
+import {restoreEnterpriseEconomy,advanceEnterpriseEconomy,recordEnterpriseSale,INVESTOR_ID,investorDialogue} from "./station-enterprises.mjs?v=20261229-enterprise";
+import {CITY_NPCS,CITY_TOPICS,cityReply} from "./station-city.mjs?v=20261229-enterprise";
 export const CITY_GOODS=Object.freeze({
  water:{name:"飲料水",shop:"market",price:35,stock:50,consumable:true},
  fruit:{name:"水耕栽培フルーツ",shop:"market",price:85,stock:30,consumable:true},
@@ -20,7 +21,7 @@ export const CITY_GOODS=Object.freeze({
 });
 const integer=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b;
 export function restoreCityMarket(raw){
- const city={stock:{},owned:{},social:{}};
+ const city={stock:{},owned:{},social:{},enterprise:restoreEnterpriseEconomy(raw?.enterprise)};
  for(const [id,v] of Object.entries(CITY_GOODS)){
   city.stock[id]=integer(raw?.stock?.[id],0,10000)?raw.stock[id]:v.stock;
   city.owned[id]=integer(raw?.owned?.[id],0,10000)?raw.owned[id]:0;
@@ -34,9 +35,12 @@ export function stationCityAction(market,action,args={},persist=()=>{}){
  const previous=market.stationCity,balance=market.balance,next=restoreCityMarket(previous);
  let price=0,message="";
  try{
-  if(action==="chat"){
-   if(!CITY_NPCS.some(n=>n.id===args.npc)||!Object.hasOwn(CITY_TOPICS,args.topic))throw Error("会話相手・話題を確認してください");
-   const count=next.social[args.npc]||0,reply=cityReply(args.npc,args.topic,count);
+  if(action==="enterprise-period"){
+   if(!advanceEnterpriseEconomy(next.enterprise,next.stock,CITY_GOODS))throw Error("経済周期の上限");
+   message="企業決算・経営判断を更新しました";
+  }else if(action==="chat"){
+   if(!CITY_NPCS.some(n=>n.id===args.npc)||!(Object.hasOwn(CITY_TOPICS,args.topic)||(args.npc===INVESTOR_ID&&["investment","management"].includes(args.topic))))throw Error("会話相手・話題を確認してください");
+   const count=next.social[args.npc]||0,reply=(args.npc===INVESTOR_ID?investorDialogue(next.enterprise,args.topic):null)||cityReply(args.npc,args.topic,count);
    next.social[args.npc]=Math.min(10000,count+1);message=reply;
   }else{
    const id=args.id;if(!Object.hasOwn(CITY_GOODS,id))throw Error("商品を選択してください");
@@ -45,6 +49,7 @@ export function stationCityAction(market,action,args={},persist=()=>{}){
     if(args.shop!==good.shop)throw Error("取扱店舗が異なります");
     price=good.price*qty;if(!integer(balance,0,1000000000)||balance<price)throw Error("UC残高不足");
     if(next.stock[id]<qty||next.owned[id]+qty>10000)throw Error("店頭在庫または所持上限を確認してください");
+    if(!recordEnterpriseSale(next.enterprise,good.shop,price))throw Error("企業台帳の取引上限");
     next.stock[id]-=qty;next.owned[id]+=qty;market.balance-=price;
     message=good.name+" × "+qty+" 購入（"+price+" UC）";
    }else if(action==="consume"){

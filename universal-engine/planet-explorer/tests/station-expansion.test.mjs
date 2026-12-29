@@ -80,8 +80,8 @@ test("exterior meshes are distinct finite solid silhouettes, separated from dock
   assert.ok(!Array.from({length:dock.positions.length/3},(_,k)=>dock.positions.slice(k*3,k*3+3)).some(([x,y,z])=>Math.abs(x)<24&&y>18&&y<36&&z>170));
  }
 });
-test("expanded city has 20 accessible buildings, eight stocked shops and 36 residents with valid schedules",()=>{
- assert.equal(CITY_BUILDINGS.length,20);assert.equal(CITY_SHOPS.length,8);assert.equal(CITY_NPCS.length,36);
+test("expanded city has 20 accessible buildings, eight stocked shops and 37 residents with valid schedules",()=>{
+ assert.equal(CITY_BUILDINGS.length,20);assert.equal(CITY_SHOPS.length,8);assert.equal(CITY_NPCS.length,37);
  for(const b of CITY_BUILDINGS){
   assert.ok(cityCanWalk(b.side*29,b.z));assert.ok(cityCanWalk(b.side*17,b.z));
   assert.ok(!cityCanWalk(b.side*17,b.z+8));

@@ -1,3 +1,4 @@
+import {INVESTOR_ID,INVESTOR_NAME} from "./station-enterprises.mjs?v=20261229-enterprise";
 import {cityGreeneryLayout} from "./station-greenery-layout.mjs?v=20261228-station-greenery";
 import {TERRACE_BANDS} from "./station-terraces.mjs?v=20261228-terraces";
 // ASTRA-01 pressurised habitat. Coordinates share the dock's walk/world frame.
@@ -108,7 +109,8 @@ export const CITY_NPCS=Object.freeze([
  clerk("haru","ハル","園芸用品店員","garden-shop",[.34,.62,.43],[.88,.71,.57]),
  clerk("nik","ニク","電子機器店員","electronics",[.38,.52,.68],[.66,.49,.35]),
  clerk("rosa","ローザ","食堂店主","diner",[.67,.40,.37],[.73,.54,.41]),
- ...expandedResidents
+ ...expandedResidents,
+ {id:INVESTOR_ID,name:INVESTOR_NAME,role:"投資の神様・企業取締役",color:[.18,.22,.30],skin:[.84,.70,.59],fixed:true,x:34,z:-363}
 ]);
 const waypoint=(x,z,wait=0,activity="移動中")=>({x,z,wait,activity});
 function routine(n){
@@ -125,7 +127,7 @@ export function cityResidents(elapsed=0,chat=null,pauses={}){
  const t=Number.isFinite(elapsed)?Math.max(0,elapsed):0;
  return CITY_NPCS.map(n=>{
   if(chat?.id===n.id&&Number.isFinite(chat.x)&&Number.isFinite(chat.z))return {...n,x:chat.x,z:chat.z,yaw:chat.yaw||0,moving:false,activity:"会話中"};
-  if(n.fixed)return {...n,moving:false,yaw:n.x>0?Math.PI/2:-Math.PI/2,activity:"営業中"};
+  if(n.fixed)return {...n,moving:false,yaw:n.x>0?Math.PI/2:-Math.PI/2,activity:n.id===INVESTOR_ID?"企業経営相談中":"営業中"};
   const points=routine(n),segments=points.map((a,i)=>({a,b:points[(i+1)%points.length],travel:gap(a,points[(i+1)%points.length])/1.5}));
   const cycle=segments.reduce((sum,s)=>sum+s.a.wait+s.travel,0);
   let at=(Math.max(0,t-(pauses[n.id]||0))+n.offset)%cycle;
@@ -161,6 +163,7 @@ export function restoreCityPauses(raw,elapsed=0){
 }
 export const CITY_TOPICS=Object.freeze({hello:"こんにちは",life:"ここでの暮らしは？",work:"どんな仕事を？",news:"最近の話題は？",farewell:"またね"});
 const roleTalk={
+ "投資の神様・企業取締役":"ステーション内の企業に長期出資し、取締役として資金繰りや設備投資の判断をしています。",
  "造船技師":"乾ドックでは新造艦の骨格や配管を確認しています。大きな艦ほど工程管理が大切です。",
  "整備士":"貨物船が多いので、機械や電装の点検で忙しいですよ。",
  "医療スタッフ":"医療相談所で乗員や住民の日常の健康を支えています。",

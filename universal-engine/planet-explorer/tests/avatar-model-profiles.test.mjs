@@ -52,7 +52,7 @@ test("existing review JSON schema round-trips variant-specific settings",()=>{
 });
 test("city has varied ages without changing resident identity or schedules",()=>{
  const fits=CITY_NPCS.map(n=>normalizeAvatarV10("port:"+n.id,portAvatarProfile(n.id)));
- assert.equal(fits.length,36);
+ assert.equal(fits.length,37);
  assert.equal(new Set(fits.map(f=>f.model)).size,17);
  assert.ok(fits.some(f=>juvenileAvatar(f.model)));
  assert.equal(avatarModelScale(portAvatarProfile("hana").model),.71);
