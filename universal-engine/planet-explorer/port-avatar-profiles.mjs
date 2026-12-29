@@ -1,8 +1,9 @@
-import {CITY_NPCS} from "./station-city.mjs?v=20261227-city-expansion";
+import {CITY_NPCS} from "./station-city.mjs?v=20261229-enterprise";
 // Stable identities: keep every visitor visually distinct from other residents
 // without changing the player's saved avatar editor roster.
 const profile=(model,outfit,height,shape)=>({model,outfit,body:{height,shoulders:shape,waist:shape*.5},face:{jawShape:shape,eyeSize:-shape*.5}});
 const baseProfiles={
+ "investor-hart":profile("type16","work",5,9),
  mio:profile("type08","work",-12,-10),leo:profile("type10","casual",8,14),
  aya:profile("type09","work",5,-8),noah:profile("type16","casual",2,0),
  yuki:profile("lyra","work",9,4),samir:profile("ren","work",18,18),

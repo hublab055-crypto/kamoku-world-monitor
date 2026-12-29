@@ -58,8 +58,8 @@ test("curved tap-down uses the actual surface; screens and sticks retain consist
  const lateral=habitatFloorRay(p,[1,-.8,0]);assert.ok(lateral.x>0);
  const w=new PortWalkControls();w.update(d,.1,{forward:1});close(p.z,-230.6);w.update(d,.1,{strafe:1});close(p.x,.6);
 });
-test("existing 36 residents retain collision-valid routes on the curved district",()=>{
- assert.equal(CITY_NPCS.length,36);
+test("existing 37 residents retain collision-valid routes on the curved district",()=>{
+ assert.equal(CITY_NPCS.length,37);
  for(let t=0;t<700;t+=13)for(const p of cityResidents(t)){assert.ok(cityCanWalk(p.x,p.z,.15));assert.ok(mapHabitatPoint(p.x,HABITAT_FLOOR,p.z).every(Number.isFinite));}
 });
 test("large ship detects sphere collision; fixed yard approach is still clear; return routes clear the sphere",()=>{

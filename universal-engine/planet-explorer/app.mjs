@@ -1,3 +1,4 @@
+import {ENTERPRISE_PERIOD_SECONDS} from "./station-enterprises.mjs?v=20261229-enterprise";
 import {launchIncomingMechMissile,stepMechDefense} from "./mech-defense.mjs?v=20261228-mech-arsenal";
 import {mechLockedContact,mechSalvoTargets,mechRadarTargets} from "./mech-mission.mjs?v=20261229-mech-return";
 import {collectMechGroundContacts,mechConquestRetain,MECH_ENGAGEMENT_HEIGHT} from "./mech-ground-combat.mjs?v=20261228-mech-combat-fix";
@@ -31,8 +32,8 @@ import {aimTurret} from "./ship-turrets.mjs?v=20261229-mech-return";
 import {CAPTURE_RADIUS,TAX_RADIUS} from "./conquest-system.mjs?v=20261228-mech-flight";
 import {installConquestUI} from "./conquest-ui.mjs?v=20261219-conquest";
 import {CarrierGuild} from "./carrier-guild.mjs?v=20261228-mech-flight";
-import {enterCarrierDeck,leaveCarrierDeck,portNearby,issueVisitPass} from "./carrier-port.mjs?v=20261228-water-core";
-import {installCarrierPortUI} from "./carrier-port-ui.mjs?v=20261228-water-core";
+import {enterCarrierDeck,leaveCarrierDeck,portNearby,issueVisitPass} from "./carrier-port.mjs?v=20261229-enterprise";
+import {installCarrierPortUI} from "./carrier-port-ui.mjs?v=20261229-enterprise";
 import {pedestrianRampEntry,pedestrianRampExit,walkingShipYaw} from "./pedestrian-ship-ramp.mjs?v=20261229-mech-return";
 import {blockedByStoneWall} from "./construction-system.mjs";
 import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261229-mech-return";
@@ -88,7 +89,7 @@ import {FactionStrategy} from "./faction-strategy.mjs?v=0.9g-strategy";
 import {installStrategyUI} from "./faction-strategy-ui.mjs?v=0.9g-strategy";
 import {installTerritoryUI} from "./territory-ui.mjs?v=0.9o-public-bonds";
 import {installOwnerEditor} from "./owner-editor-ui.mjs?v=0.9c-asset-v2";
-import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261227-sphere";
+import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261229-enterprise";
 import {installDesignStudio} from "./design-studio-ui.mjs?v=20261127-carry";
 import {installAssetStudio} from "./asset-studio-ui.mjs?v=0.9c-asset-v2";
 import {BattleTest} from "./battle-test.mjs?v=20261228-mech-aerospace";
@@ -1199,6 +1200,7 @@ function updateAvatarDaily(dt){
   hand:avatarDailyState.hand
  }:null;
 }
+let enterpriseTime=0;
 function doFrame(t,source="window",xrFrameInput=null){
  let xrMoveResult=null;
  // XR frames are the simulation clock while immersive VR is active.
@@ -1211,6 +1213,17 @@ function doFrame(t,source="window",xrFrameInput=null){
  const shipWorldDt=wristTime?.worldDelta(dt)??dt;
  const worldDt=running?shipWorldDt:0;
  const worldActive=worldDt>0;
+ // Single simulation clock (window or XR), including while the player is away
+ // from the orbital city. Never simulate offline or in crew-test previews.
+ const economyDt=voyage?.active?shipWorldDt:worldDt;
+ if(!crewTestState&&Number.isFinite(economyDt)&&economyDt>0&&shipModeling?.buggyLedger){
+  enterpriseTime+=Math.min(economyDt,1);
+  if(enterpriseTime>=ENTERPRISE_PERIOD_SECONDS){
+   enterpriseTime-=ENTERPRISE_PERIOD_SECONDS;
+   const result=shipModeling.buggyLedger.stationCity("enterprise-period");
+   if(result&&!result.ok)log(result.message);
+  }
+ }
  if(renderer&&worldActive)renderer.mechanismElapsed=(renderer.mechanismElapsed||0)+dt;
  wristUI?.refresh();
  if(familyLife&&planet&&planet.timeDays>familyLife.day){
