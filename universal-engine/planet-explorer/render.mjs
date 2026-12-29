@@ -2924,6 +2924,7 @@ export class ExplorerRenderer{
    const zoom=!portableReady&&!person.buggyMounted&&!chase&&!remote&&!v.seated&&!crewCamera&&xr?.mode!=="vr"?(this.shipModelingControl?.()?.assemblyZoom??1):1;
    const fov=2*Math.atan(Math.tan(camera.fovDeg*DEG/2)/zoom);
    const vp=xr?.mode==="vr"?multiply4(xr.projection,multiply4(xr.view,xr.stage)):zoom===1?baseVP:multiply4(perspective(fov,asp,.12,42000),view);
+   this.hangarBuggyControl?.()?.updateMechTargets?.(!xr&&person.mechEVA&&!chase&&!remote?t=>projectScreen(vp,[t.x,t.y,t.z]):null);
    this.hangarBuggyControl?.()?.updateSpatial?.(!chase&&!remote&&!v.seated&&!crewCamera&&xr?.mode!=="vr"&&lowerDeck(person)?p=>projectScreen(vp,p):null);
    const workshopControls=!person.buggyMounted&&lowerDeck(person)&&!chase&&!remote&&!v.seated&&!crewCamera?visibleWorkshopControls(xr?.mode==="vr"?[person.x,1.62,person.z]:camera.eye,p=>projectScreen(vp,p),k=>nearMachine(person,k)):[];
    this.shipModelingControl?.()?.updateHUD?.(xr?.mode==="vr"?[]:workshopControls);this.shipModelingControl?.()?.updateSpatial?.(!chase&&!remote&&!v.seated&&!crewCamera&&xr?.mode!=="vr"?Object.assign(p=>projectScreen(vp,p),{right:[vp[0],vp[4],vp[8]],up:[vp[1],vp[5],vp[9]],baseProject:p=>projectScreen(baseVP,p)}):null);
@@ -3686,6 +3687,7 @@ export class ExplorerRenderer{
   }
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
   this.drawMesh(this.cloud,vp,light,.33,.32);gl.depthMask(true);gl.disable(gl.BLEND);
+  control?.updateMechTargets?.(mechLocalVP? t=>projectScreen(mechLocalVP,[t.x-flight.pose.x,t.y-flight.pose.y,t.z-flight.pose.z]):null);
   if(mechLocalVP){
    // Draw metre-scale cockpit/chase objects in a second depth pass, avoiding
    // loss of precision when the planet is rendered at astronomical scale.
@@ -4604,6 +4606,7 @@ export class ExplorerRenderer{
    multiply4(this.xrView.view,xrModel)):
    multiply4(perspective(camera.fovDeg*DEG,asp,.12,Math.max(radius*8,65000)),
     lookAt(camera.eye,camera.target,this.rtsHeadingUp&&cameraMode==='tactical'?[Math.sin(this.rtsHeadingYaw),0,Math.cos(this.rtsHeadingYaw)]:undefined));
+  this.hangarBuggyControl?.()?.updateMechTargets?.(!this.xrView&&drivingBuggy?t=>projectScreen(vp,[t.x-this.cx,t.y,t.z-this.cz]):null);
   this.pickVP=this.xrView?null:vp;
   // DOM-composited wall player projects with the identical camera as walls.
   this.wallScreenCamera=this.xrView?null:{

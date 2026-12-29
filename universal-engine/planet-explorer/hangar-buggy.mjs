@@ -12,7 +12,7 @@ import {restoredFasteners,restoredFastenerTypes,FASTENER_TYPES,rackPose,partsRac
 import {installFactoryUI} from "./factory-ui.mjs?v=20261229-mech-return";
 import {HangarHandling,installHandling,craneHeadPosition} from "./hangar-handling.mjs?v=20261229-mech-return";
 import {VehicleFleet,collides,vehicleVisual,ensureMiningVehicle,ensureMotorcycle,ensureMech} from "./vehicle-fleet.mjs?v=20261229-mech-return";
-import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=20261229-mech-return";
+import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=20261229-mech-lock-hud";
 import {FloorFabrication,engineVisual,frameVisual} from "./floor-fabrication.mjs?v=20261222-walk-clearance";
 import {installFloorFabrication} from "./floor-fabrication-ui.mjs?v=20261222-walk-clearance";
 import {platePreview,exchangeBuggyPlate,DRIVE_PART_SLOTS,drivePartPreview,exchangeBuggyDrivePart} from "./buggy-workpiece.mjs?v=20261222-walk-clearance";
@@ -267,6 +267,11 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  #buggy-quick-hud{position:absolute;z-index:3601;left:0;right:0;bottom:calc(198px + env(safe-area-inset-bottom,0px));pointer-events:none;text-align:center;color:#eaffff}
  #buggy-wall-hatch[hidden]{display:none!important}
  #buggy-wall-hatch{position:absolute;z-index:3603;transform:translate(-50%,-50%);min-height:40px;background:#123448ed;color:#eaffff;border:2px solid #71cde0;border-radius:8px;padding:6px 10px;touch-action:manipulation;font:600 12px system-ui}
+ .mech-piloting #buggy-quick-hud{left:50%;right:auto;transform:translateX(-50%);bottom:calc(110px + env(safe-area-inset-bottom,0px));width:min(138px,38vw)}
+ .mech-piloting #buggy-quick-hud .buggy-switches{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+ .mech-piloting #buggy-quick-hud button{font-size:10px;padding:3px;margin:0;min-height:42px;white-space:normal}
+ .mech-piloting #buggy-quick-hud [data-b-hatch],.mech-piloting #buggy-quick-hud [data-b-speed]{display:none!important}
+ @media(max-height:500px){.mech-piloting #buggy-quick-hud{width:auto;bottom:calc(62px + env(safe-area-inset-bottom,0px))}.mech-piloting #buggy-quick-hud .buggy-switches{display:flex}.mech-piloting #buggy-quick-hud button{max-width:70px}}
  #buggy-quick-hud [hidden],#buggy-quick-hud[hidden]{display:none!important}
  #buggy-quick-hud button{pointer-events:auto;min-height:44px;padding:7px 12px;margin:2px;color:#eaffff;background:#123448ed;border:1px solid #71cde0;border-radius:9px;font:600 13px system-ui;touch-action:none;user-select:none}
  #buggy-quick-hud button:disabled{opacity:.5}
@@ -475,6 +480,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  saveSurface(){if(model.fleet.surfaceActive){fleetUI.saveSurface();return;}if(model.surfaceActive){const ctx=getSurfaceContext();if(ctx&&model.drive){model.surfacePose=surfacePoseSnapshot(model.drive,ctx.controller,ctx.bodyId);save();}}},
  parkSurface(){if(model.fleet.surfaceActive){fleetUI.parkSurface();return;}if(!model.surfaceActive)return;try{this.saveSurface();}catch{log("車両位置の保存に失敗しました");}model.surfaceActive=false;model.drive=null;halt();},
  // Called by the ship renderer. No camera switch or pointer capture is needed for maintenance.
+ updateMechTargets(project){fleetUI.updateMechTargets(project);},
  updateSpatial(project){
   handlingUI.updateSpatial(project);engineUI.updateSpatial(project);carouselUI.updateSpatial(project);refreshWallHatch(project);targets=[];craneTargets=[];craneProject=project;if(!project){serviceInView=true;if(!model.handling.transit)model.handling.preview=null;return;}
   const p=model.parkedLocation,points=[[p.x,.75,p.z],[p.x,.25,p.z-.8],[p.x,.25,p.z+.8]];
