@@ -92,6 +92,7 @@ import {ExpressionController,makeFaceParts,expressionPoseValues} from "./express
 import {rotZ} from "./rig.mjs?v=0.8p-fishing-motion";
 import {CameraController} from "./camera-controller.mjs";
 import {fogForGround,normalizeFogMode,sceneryRadiusForQuality,AdaptiveTerrainLOD} from "./atmosphere-lod.mjs";
+import {environmentOptics,opticalFog,colonyHaze,softShadowGeometry,SKY_VERT,SKY_FRAG} from "./environment-optics.mjs?v=20261229-optics";
 import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20261227-avatar-types";
 import {CATALOG} from "./lifestyle.mjs";
 import {enemyMotion,HUMANOID_MONSTERS} from "./enemy-motion.mjs";
@@ -154,7 +155,7 @@ const FRAG=["#version 300 es","precision highp float;",
 "in vec3 vN;in vec3 vC;in float vDepth;",
 "uniform vec3 uLight;uniform float uAlpha;uniform vec3 uTint;",
 "uniform float uAmbient;",
-"uniform vec3 uFogParams;uniform vec3 uFogColor;",
+"uniform vec3 uFogParams;uniform vec3 uFogColor;uniform vec4 uSceneTint;uniform float uSoftShadow;",
 "uniform float uXROcclusionEnabled;uniform vec4 uXROcclusionViewport;",
 "uniform sampler2D uXROcclusionDepth;",
 "out vec4 fragColor;",
@@ -164,10 +165,12 @@ const FRAG=["#version 300 es","precision highp float;",
 "  float realMeters=texture(uXROcclusionDepth,clamp(uv,0.001,0.999)).r;",
 "  if(realMeters>0.02&&vDepth>realMeters+0.08)discard;",
 " }",
-" float b=max(dot(normalize(vN),normalize(uLight)),0.0);",
+" if(uSoftShadow>0.5){fragColor=vec4(0.015,0.020,0.028,uAlpha*pow(clamp(vC.r,0.,1.),1.5));return;}",
+ " float b=max(dot(normalize(vN),normalize(uLight)),0.0);",
 " vec3 lit=vC*uTint*(uAmbient+(1.0-uAmbient)*b);",
+ " lit*=mix(vec3(1.),uSceneTint.rgb,uSceneTint.a*(1.-smoothstep(.90,.99,uAmbient)));",
 " float f=clamp((vDepth-uFogParams.x)/max(1.0,uFogParams.y-uFogParams.x),0.0,1.0);",
-" float haze=f*f*(3.0-2.0*f)*uFogParams.z;",
+" float haze=(1.0-exp(-2.6*f))/(1.0-exp(-2.6))*uFogParams.z;",
 " fragColor=vec4(mix(lit,uFogColor,haze),uAlpha);",
 "}"].join("\n");
 function shader(gl,mode,src){
@@ -876,6 +879,8 @@ export class ExplorerRenderer{
   this.program=pg;this.uMvp=gl.getUniformLocation(pg,"uMvp");this.uLight=gl.getUniformLocation(pg,"uLight");
   this.uAlpha=gl.getUniformLocation(pg,"uAlpha");this.uAmbient=gl.getUniformLocation(pg,"uAmbient");this.uTint=gl.getUniformLocation(pg,"uTint");this.uInstanced=gl.getUniformLocation(pg,"uInstanced");this.uPlantWind=gl.getUniformLocation(pg,"uPlantWind");this.uPlantClock=gl.getUniformLocation(pg,"uPlantClock");
   this.uFogParams=gl.getUniformLocation(pg,"uFogParams");this.uFogColor=gl.getUniformLocation(pg,"uFogColor");
+   this.uSceneTint=gl.getUniformLocation(pg,"uSceneTint");this.uSoftShadow=gl.getUniformLocation(pg,"uSoftShadow");
+   this.softShadowMesh=new Mesh(gl,softShadowGeometry());this.skyProgram=null;
   this.uXROcclusionEnabled=gl.getUniformLocation(pg,"uXROcclusionEnabled");
   this.uXROcclusionViewport=gl.getUniformLocation(pg,"uXROcclusionViewport");
   this.uXROcclusionDepth=gl.getUniformLocation(pg,"uXROcclusionDepth");
@@ -1071,6 +1076,44 @@ export class ExplorerRenderer{
   gl.enable(gl.DEPTH_TEST);
  }
  setFogMode(mode){this.fogMode=normalizeFogMode(mode);return this.fogMode;}
+ setOpticalFog(fog){
+   this.gl.uniform3fv(this.uFogParams,new Float32Array([fog.startM,fog.endM,fog.opacity]));
+   this.gl.uniform3fv(this.uFogColor,new Float32Array(fog.color));
+  }
+  drawAtmosphereSky(vp,optics){
+   const gl=this.gl;
+   if(this.xrView?.mode?.startsWith("mr-")||typeof gl.drawArrays!=="function")return;
+   if(!this.skyProgram&&!this.skyUnavailable){
+    let program,vert,frag;
+    try{
+     program=gl.createProgram();vert=shader(gl,gl.VERTEX_SHADER,SKY_VERT);frag=shader(gl,gl.FRAGMENT_SHADER,SKY_FRAG);
+     gl.attachShader(program,vert);gl.attachShader(program,frag);gl.linkProgram(program);
+     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+     this.skyProgram=program;
+     this.skyUniforms=Object.fromEntries(["uVP","uZenith","uHorizon","uSun","uSunColor","uAirHalo"].map(k=>[k,gl.getUniformLocation(program,k)]));
+    }catch(e){this.skyUnavailable=true;if(program)gl.deleteProgram(program);console.warn("Atmosphere sky fallback",e);}
+    finally{if(vert)gl.deleteShader(vert);if(frag)gl.deleteShader(frag);}
+   }
+   if(!this.skyProgram){gl.clearColor(...optics.horizon,1);gl.clear(gl.COLOR_BUFFER_BIT);return;}
+   const depth=gl.isEnabled(gl.DEPTH_TEST),blend=gl.isEnabled(gl.BLEND),cull=gl.isEnabled(gl.CULL_FACE);
+   try{
+    gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);gl.useProgram(this.skyProgram);
+    const u=this.skyUniforms;
+    gl.uniformMatrix4fv(u.uVP,false,new Float32Array(vp));
+    for(const [k,v] of [["uZenith",optics.zenith],["uHorizon",optics.horizon],["uSun",optics.sun],["uSunColor",optics.sunColor]])gl.uniform3fv(u[k],new Float32Array(v));
+    gl.uniform2f(u.uAirHalo,optics.scattering,optics.halo);gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);
+   }finally{gl.useProgram(this.program);if(depth)gl.enable(gl.DEPTH_TEST);if(blend)gl.enable(gl.BLEND);if(cull)gl.enable(gl.CULL_FACE);}
+  }
+  drawSoftContact(vp,x,z,radius,opacity){
+   if(!this.groundPatchData||opacity<=0)return;
+   const h=patchSceneryHeight(this.groundPatchData,x,z);
+   const hs=[h,...Array.from({length:8},(_,i)=>patchSceneryHeight(this.groundPatchData,x+radius*Math.cos(i*Math.PI/4),z+radius*Math.sin(i*Math.PI/4)))];
+   if(!hs.every(Number.isFinite)||Math.max(...hs)-Math.min(...hs)>.10)return;
+   const gl=this.gl,blend=gl.isEnabled(gl.BLEND),write=gl.getParameter(gl.DEPTH_WRITEMASK);
+   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.uniform1f(this.uSoftShadow,1);
+   try{this.drawMesh(this.softShadowMesh,multiply4(vp,multiply4(translate(x,Math.max(...hs)+.018,z),scale3(radius,1,radius))),[0,1,0],opacity,1);}
+   finally{gl.uniform1f(this.uSoftShadow,0);gl.depthMask(write);if(!blend)gl.disable(gl.BLEND);}
+  }
  reportFPS(fps,elapsedSeconds){return this.adaptiveTerrainLOD.observe(fps,elapsedSeconds);}
  setAvatarStyle(id){
    if(!["pioneer","scout","artisan"].includes(id))throw new RangeError("Unknown avatar style");
@@ -2604,7 +2647,8 @@ export class ExplorerRenderer{
    gl.uniform4f(this.uXROcclusionViewport,xr.viewport.x,xr.viewport.y,w,h);
    gl.activeTexture(gl.TEXTURE0);
   }
-  gl.uniform3fv(this.uFogParams,new Float32Array([0,1,0])); // orbit/interior never fog
+  gl.uniform3fv(this.uFogParams,new Float32Array([0,1,0])); // default: vacuum and enclosed interiors
+   gl.uniform4f(this.uSceneTint,1,1,1,0);gl.uniform1f(this.uSoftShadow,0);
   const asp=w/h;
   this.actorMarker=null;
   if(!inOrbit){
@@ -2805,6 +2849,7 @@ export class ExplorerRenderer{
    this.drawMesh(this.stationMeshes.get(portId)||this.carrierMesh,vp,[.8,.88,1],1,.94);
    this.stationCityLabels=[];
    if(isStationPort(portId)){
+    if(curved&&!transfer)this.setOpticalFog(colonyHaze(this.fogMode));
     this.drawStationHabitat(vp,portId,seconds,!yardView,p);if(stationHasShipyard(portId))this.drawShipyard(vp);
     if(isCity(p)&&(!curved||(!transfer&&inOriginalDistrict(id,p.z))))this.drawStationResidents(curved?multiply4(vp,spinHabitatMatrix(seconds)):vp,p,dt,curved);
    }
@@ -2973,6 +3018,9 @@ export class ExplorerRenderer{
      terrainSurface(groundTerrain,site.lat,site.lon).elevationM;
     const groundMatrix=multiply4(multiply4(rotX(v.status==="atmosphere"?-nose:0),rotateY(["atmosphere","vtol"].includes(v.status)?yaw:-(site.yaw||0))),
      translate(-residualEast,-pad-2.0-phase.lift,residualNorth));
+    const approachWeather=arrival?.weather?.sample?.(site.lat,site.lon,pad)||(!arrival?this.sceneWeather?.sample(site.lat,site.lon,pad):{});
+    const approachOptics=environmentOptics({planet:groundTerrain.planet,lat:site.lat,lon:site.lon,pressure:bodyById(groundTerrain.planet.id)?.pressure??1,weather:approachWeather,heightM:phase.lift,quality:this.adaptiveTerrainLOD.level});
+    this.setOpticalFog(opticalFog(fogForGround({mode:this.fogMode,weather:approachWeather,illumination:Math.max(0,approachOptics.sun[1]),cameraHeightM:phase.lift}),approachOptics));
     this.drawMesh(this.shipTerrainPatch,multiply4(vp,groundMatrix),
      [.64,.89,.42],1,.68);
     if(this.shipNearTerrainPatch)this.drawMesh(this.shipNearTerrainPatch,multiply4(vp,groundMatrix),[.64,.89,.42],1,.68);
@@ -2988,6 +3036,7 @@ export class ExplorerRenderer{
      for(const mesh of this.settlementDecor.slice(0,20))this.drawMesh(mesh,groundVP,[.64,.89,.42],1,.69);
      for(const mesh of this.trees.slice(0,20))this.drawInstancedMesh(mesh,groundVP,[.65,.88,.46],1,.63);
     }
+    this.setOpticalFog({startM:0,endM:1,opacity:0,color:[0,0,0]});
    }
    if(v.isGrounded?.()&&phase.showGround&&!arrival){this.drawSurfaceSecurity(vp,{shipLocal:true});this.drawImpactScars(multiply4(vp,translate(0,-2,0)),this.surfaceStarship);}
    this.shipTargets=[];
@@ -4612,15 +4661,18 @@ export class ExplorerRenderer{
   this.wallScreenCamera=this.xrView?null:{
    x:camera.eye[0]+this.cx,z:camera.eye[2]+this.cz
   };
-  const sunlight=this.planet.illumination(s.lat,s.lon);
-  const light=[.4,Math.max(.3,sunlight),.2];
-  const climate=this.sceneWeather?.sample(s.lat,s.lon,Math.max(0,ground));
-  const fog=fogForGround({mode:this.fogMode,weather:climate,illumination:sunlight,
-   cameraHeightM:Math.max(0,camera.eye[1]-focusGround),underwater:s.travelMode==="dive"});
-  this.lastFog=fog;
-  gl.uniform3fv(this.uFogParams,new Float32Array([fog.startM,fog.endM,fog.opacity]));
-  gl.uniform3fv(this.uFogColor,new Float32Array(fog.color));
-  // Draw kilometer-scale mountains before the collision mesh, without writing
+  const sunlight=this.planet.illumination(focusGeo.lat,focusGeo.lon);
+   const climate=this.sceneWeather?.sample(focusGeo.lat,focusGeo.lon,focusGround);
+   const underwater=s.travelMode==="dive",mr=this.xrView?.mode?.startsWith("mr-");
+   const heightM=Math.max(0,camera.eye[1]-focusGround);
+   const optics=environmentOptics({planet:this.planet,lat:focusGeo.lat,lon:focusGeo.lon,pressure:bodyById(this.planet.id)?.pressure??1,weather:climate,heightM,quality:detail,underwater});
+   const light=optics.sun;
+   const fog=opticalFog(fogForGround({mode:mr?"off":this.fogMode,weather:climate,illumination:sunlight,cameraHeightM:heightM,underwater}),optics,{underwater});
+   this.lastFog=fog;
+   if(!mr&&!underwater)this.drawAtmosphereSky(vp,optics);
+   this.setOpticalFog(fog);
+   if(!mr&&!underwater)gl.uniform4f(this.uSceneTint,...optics.tint,1);
+   // Draw kilometer-scale mountains before the collision mesh, without writing
   // depth. The full-detail foreground always wins even where LODs overlap.
   if(this.distantLandscape&&s.travelMode!=="dive"){
    gl.depthMask(false);
@@ -4633,7 +4685,17 @@ export class ExplorerRenderer{
    this.drawMesh(this.patch,vp,light,.5,.66);
    gl.depthMask(true);gl.disable(gl.BLEND);
   }else this.drawMesh(this.patch,vp,light,1,.58);
-  if(this.riverWater)this.drawMesh(this.riverWater,vp,light,1,.86);
+  if(!mr&&!underwater&&!room&&!onboard&&!drivingBuggy&&!currentSurface.water){
+    const opacity=(.22+.34*Math.max(0,optics.sun[1]))*(1-optics.clouds*.45);
+    if(this.xrView?.mode!=="vr"||this.xrView.showAvatar)this.drawSoftContact(vp,px,pz,.78,opacity/(1+Math.max(0,s.jumpY||0)*3));
+    if(detail<2){let count=0;for(const a of this.squad?.agents||[]){
+     if(a.id==="player"||a.hp<=0||!a.control||Math.hypot(a.control.x-s.x,a.control.z-s.z)>45)continue;
+     const q=a.control,here=terrainSurface(this.terrain,q.lat,q.lon);
+     if(!here.water)this.drawSoftContact(vp,q.x-this.cx,q.z-this.cz,.72,opacity/(1+Math.max(0,q.jumpY||0)*3));
+     if(++count>=(detail===1?2:6))break;
+    }}
+   }
+   if(this.riverWater)this.drawMesh(this.riverWater,vp,light,1,.86);
   if(this.lakeWater)this.drawMesh(this.lakeWater,vp,light,1,.88);
   this.drawMarineSurface(vp,light,s,dt);
   if(s.travelMode==="swim"&&this.marine?.entrySeconds>0){
@@ -4968,6 +5030,7 @@ export class ExplorerRenderer{
   }
   // Wind-driven sky volumes, behind intervening mountain peaks.
   this.renderWeatherClouds(s,geoOffset(s.origin.lat,s.origin.lon,this.cx,this.cz,this.planet.radiusM),radius,vp,light,dt);
+  gl.uniform4f(this.uSceneTint,1,1,1,0);
   return "ground";
  }
  destroy(){
@@ -4985,6 +5048,7 @@ export class ExplorerRenderer{
    for(const mesh of this.shipCrewFallbacks.values())mesh.destroy();
    this.shipCrewTalkMarker?.destroy();
    for(const fall of this.fallingTrees.values())fall.mesh.destroy();this.fallingTrees.clear();
+   this.softShadowMesh?.destroy();if(this.skyProgram)this.gl.deleteProgram(this.skyProgram);
    this.gl.deleteProgram(this.program);
  }
 }
