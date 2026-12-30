@@ -487,7 +487,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  },
  monitorEndRide(){if(!monitorRide?.arrived||!model.surfaceActive)return false;exitQuick();if(model.surfaceActive)return false;monitorRide=null;return true;},
  monitorCancelRide(){monitorRide=null;},
- monitorReturnReady(){const p=model.drive,r=monitorRide;if(!r?.manual||!p)return false;return monitorReturnAligned(p,r.target);},
+ monitorReturnReady(){const p=model.drive,r=monitorRide;if(!r?.manual||!p)return false;const ctx=getSurfaceContext(),frame=ctx?.site&&shipFrame(ctx.controller,ctx.site),local=frame&&surfaceToShipPose(p,frame,()=>0);return !!local&&Math.abs(local.x)<.85&&Math.abs(Math.atan2(Math.sin(local.yaw),Math.cos(local.yaw)))<.30&&monitorReturnAligned(p,r.target);},
  monitorAutoReturn(){if(!this.monitorReturnReady())return false;monitorRide.manual=false;halt();return true;},
  monitorPortPose(x,z,yaw,y=12,wheelAngle=0){return {...drivePose("parking",model.spec),x,z,y,yaw,wheelAngle};},
  monitorPortParts(p){return model.sampleVisualParts(p);},
@@ -638,7 +638,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
   // teleport, and no new vehicle instance is created at the transition.
   if(frame&&ctx.site?.hatchOpen&&approachingRamp(p,previous,frame,true)){
    const local=surfaceToShipPose(p,frame,getGround);
-   if(local){if(monitorRide?.returning){if(Math.abs(Math.atan2(Math.sin(local.yaw),Math.cos(local.yaw)))>.35||local.speed<0){ctx.placePlayer(p,p,surfaceLookYaw);return;}local.speed=Math.min(local.speed,2.4);}
+   if(local){if(monitorRide?.returning){if(Math.abs(local.x)>1||Math.abs(Math.atan2(Math.sin(local.yaw),Math.cos(local.yaw)))>.35||local.speed<0){ctx.placePlayer(p,p,surfaceLookYaw);return;}local.speed=Math.min(local.speed,2.4);}
      const old=model.surfacePose;model.surfacePose=null;model.surfaceActive=false;model.drive=local;
     if(onSurfaceReturn(local,surfaceLookYaw,surfaceLookPitch)){monitorRide=null;try{save();}catch{log("車両位置の保存に失敗しました");}return;}
     model.surfacePose=old;model.surfaceActive=true;model.drive=p;
