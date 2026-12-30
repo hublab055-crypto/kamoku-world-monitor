@@ -1,5 +1,5 @@
 import {INVESTOR_ID,enterprisePortfolio,ENTERPRISE_PERIOD_SECONDS,STATION_ENTERPRISES} from "./station-enterprises.mjs?v=20261229-enterprise";
-import {CITY_NPCS,CITY_TOPICS,beginCityChat,isCity,cityNearby} from "./station-city.mjs?v=20261229-enterprise";
+import {CITY_NPCS,CITY_TOPICS,beginCityChat,isCity,cityNearby} from "./station-city.mjs?v=20261230-story";
 import {CITY_GOODS} from "./station-city-market.mjs?v=20261229-enterprise";
 import {marketPrice} from "./workshop-market.mjs?v=20261229-enterprise";
 const fmt=n=>(n||0).toLocaleString("ja-JP");

@@ -123,11 +123,11 @@ function routine(n){
  return [home,waypoint(lane,n.homeZ),waypoint(lane,n.workZ),work,
  waypoint(lane,n.workZ),waypoint(lane,-294),plaza,waypoint(lane,-294),waypoint(lane,n.homeZ)];
 }
-export function cityResidents(elapsed=0,chat=null,pauses={}){
+export function cityResidents(elapsed=0,chat=null,pauses={},monitorOwen=false){
  const t=Number.isFinite(elapsed)?Math.max(0,elapsed):0;
  return CITY_NPCS.map(n=>{
   if(chat?.id===n.id&&Number.isFinite(chat.x)&&Number.isFinite(chat.z))return {...n,x:chat.x,z:chat.z,yaw:chat.yaw||0,moving:false,activity:"会話中"};
-  if(n.fixed)return {...n,moving:false,yaw:n.x>0?Math.PI/2:-Math.PI/2,activity:n.id===INVESTOR_ID?"企業経営相談中":"営業中"};
+  if(n.fixed){const mission=monitorOwen&&n.id===INVESTOR_ID;return {...n,...(mission?{x:34,z:-581}:{}),moving:false,yaw:n.x>0?Math.PI/2:-Math.PI/2,activity:n.id===INVESTOR_ID?"企業経営相談中":"営業中"};}
   const points=routine(n),segments=points.map((a,i)=>({a,b:points[(i+1)%points.length],travel:gap(a,points[(i+1)%points.length])/1.5}));
   const cycle=segments.reduce((sum,s)=>sum+s.a.wait+s.travel,0);
   let at=(Math.max(0,t-(pauses[n.id]||0))+n.offset)%cycle;
@@ -143,11 +143,11 @@ export function cityResidents(elapsed=0,chat=null,pauses={}){
 export function cityNearby(p){
  if(!isCity(p))return [];
  const shops=CITY_SHOPS.map(s=>({...s,distance:gap(p,s),available:gap(p,s)<=4.2&&cityLineOfSight(p,s)}));
- const people=cityResidents(p.elapsed,p.cityChat,p.cityPauses).map(n=>({id:"city-npc-"+n.id,npc:n.id,name:n.name,x:n.x,z:n.z,distance:gap(p,n),available:gap(p,n)<=3.2&&cityLineOfSight(p,n),activity:n.activity}));
+ const people=cityResidents(p.elapsed,p.cityChat,p.cityPauses,p.monitorOwen).map(n=>({id:"city-npc-"+n.id,npc:n.id,name:n.name,x:n.x,z:n.z,distance:gap(p,n),available:gap(p,n)<=3.2&&cityLineOfSight(p,n),activity:n.activity}));
  return [...shops,...people].sort((a,b)=>a.distance-b.distance);
 }
 export function beginCityChat(p,id){
- const n=cityResidents(p.elapsed,p.cityChat,p.cityPauses).find(n=>n.id===id);
+ const n=cityResidents(p.elapsed,p.cityChat,p.cityPauses,p.monitorOwen).find(n=>n.id===id);
  if(!isCity(p)||!n||gap(p,n)>3.2||!cityLineOfSight(p,n))return null;
  if(p.cityChat?.id!==id){endCityChat(p);p.cityChat={id,x:n.x,z:n.z,yaw:Math.atan2(p.x-n.x,p.z-n.z),start:p.elapsed};}return n;
 }

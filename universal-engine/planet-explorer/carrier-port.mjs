@@ -1,4 +1,4 @@
-import {CITY_MIN_Z,CITY_ENTRY_Z,CITY_DOOR_HALF,cityCanWalk,isCity,cityNearby,restoreCityPauses} from "./station-city.mjs?v=20261229-enterprise";
+import {CITY_MIN_Z,CITY_ENTRY_Z,CITY_DOOR_HALF,cityCanWalk,isCity,cityNearby,restoreCityPauses} from "./station-city.mjs?v=20261230-story";
 import {RING_END,RING_HALF,ringId,ringCanWalk,walkRing,ringNearby} from "./station-rings.mjs?v=20261229-enterprise";
 import {isStationPort,stationHasShipyard,dockPortId,dockPortName} from "./space-station.mjs?v=20261227-city-expansion";
 // Hangar coordinates use the carrier mesh frame (+Z aft).
@@ -9,7 +9,7 @@ export const PORT_FLOOR=12, PORT_AISLE_Y=28, PORT_ACCESS_Z=-132;
 export const PORT_SERVICES=Object.freeze([{id:"market",name:"艦内マーケット",x:-28,z:-151},{id:"guild",name:"任務・勢力受付",x:28,z:-151}]);
 export const SHIPYARD_SERVICE=Object.freeze({id:"shipyard",name:"宇宙造船所・管制盤",x:0,z:-159});
 export const portServices=d=>stationHasShipyard(dockPortId(d))?[...PORT_SERVICES,SHIPYARD_SERVICE]:PORT_SERVICES;
-export const officerFor=d=>{const b=berthById(d.berthId);return {id:"officer",name:isStationPort(dockPortId(d))?"港湾管理官":"甲板管理官",x:b.x-Math.sign(b.x)*15,z:b.z+32};};
+export const officerFor=d=>{const b=berthById(d.berthId),position=d.monitorOfficer?.berthId===d.berthId?d.monitorOfficer:null;return {id:"officer",name:isStationPort(dockPortId(d))?"港湾管理官":"甲板管理官",x:position?.x??b.x-Math.sign(b.x)*15,z:position?.z??b.z+32,moving:!!position?.moving,yaw:position?.yaw??Math.PI};};
 export const rampFor=(d,rampEnd)=>{const b=berthById(d.berthId);return {x:b.x,z:b.z+rampEnd+.8};};
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function validPass(v){return !!v?.pass&&v.pass.expires>v.elapsed;}

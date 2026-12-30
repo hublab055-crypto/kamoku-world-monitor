@@ -115,7 +115,7 @@ export class ShipInterior{
   if(deck==="upper"&&z>DECK_RAMP.start&&z<DECK_RAMP.openingEnd&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth+.27)return false;
   if(deck==="lower"&&z>DECK_RAMP.descentStart&&z<DECK_RAMP.end&&Math.abs(x-DECK_RAMP.x)<DECK_RAMP.halfWidth+.27)return false;
   if(deck==="upper"&&!ignoreCrew&&this.crew.some(c=>{
-   if(c.deck!=="upper")return false;
+   if(c.deck!=="upper"||c.monitorGuide)return false;
    const stand=this.greetings?.standingPosition(c);
    return Math.hypot(x-c.x,z-c.z)<.48||Boolean(stand&&Math.hypot(x-stand.x,z-stand.z)<.48);
   }))return false;
@@ -261,6 +261,7 @@ export class ShipInterior{
   this.duties.prepare(this,dt,context,SHIP_CREW);
   this.routine.advance(this,dt,context);
   for(const [i,member] of this.crew.entries()){
+   if(member.monitorGuide)continue;
    if(member.securityManaged||member.deck!=="upper"){member.cabinOrder=null;continue;}
    if(this.advanceCabinCrew(member,Math.min(.16,dt),context))continue;
    member.moving=false;
