@@ -1,0 +1,24 @@
+/* Scope every change to the monitor edition; the full game remains unchanged. */
+html[data-ue-edition="monitor"] .site-header .headline,
+html[data-ue-edition="monitor"] .version-control,
+html[data-ue-edition="monitor"] .info-grid,
+html[data-ue-edition="monitor"] .bottom-info,
+html[data-ue-edition="monitor"] #viewport-owner,
+html[data-ue-edition="monitor"] #toolbar-owner,
+html[data-ue-edition="monitor"] #viewport-crew-test,
+html[data-ue-edition="monitor"] #toolbar-crew-test,
+html[data-ue-edition="monitor"] #viewport-design,
+html[data-ue-edition="monitor"] #viewport-strategy,
+html[data-ue-edition="monitor"] #viewport-territory,
+html[data-ue-edition="monitor"] #viewport-auto,
+html[data-ue-edition="monitor"] #toolbar-auto,
+html[data-ue-edition="monitor"] #viewport-console-toggle,
+html[data-ue-edition="monitor"] #viewport-share,
+html[data-ue-edition="monitor"] #header-share,
+html[data-ue-edition="monitor"] #reset,
+html[data-ue-edition="monitor"] #viewport-toolbar .save-slots-panel,
+html[data-ue-edition="monitor"] #viewport-toolbar button[id^="import-v"]{display:none!important}
+html[data-ue-edition="monitor"] .site-header{padding-block:8px}
+html[data-ue-edition="monitor"] .monitor-title-back{font:600 12px system-ui}
+html[data-ue-edition="monitor"] #monitor-status{position:absolute;top:54px;right:8px;z-index:30;max-width:220px;background:#081b2bec;color:#e9f4ff;padding:7px 10px;border-radius:6px;pointer-events:none;font:12px/1.4 system-ui}
+html[data-ue-edition="monitor"] #monitor-status:empty{display:none}

@@ -1,5 +1,5 @@
 /** Browser-local binary media store; JSON saves contain only media IDs. */
-const DB_NAME="universal-engine-media-v1";
+const DB_NAME=globalThis.ueMonitor?.active&&globalThis.ueMonitor?.ready?"ue-monitor-media-v1":"universal-engine-media-v1";
 const STORE="files";
 let currentDb=null;
 export function openMediaDb(){
