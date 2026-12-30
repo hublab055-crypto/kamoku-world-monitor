@@ -3,22 +3,22 @@ import {guidedPedals} from "./monitor-story.mjs?v=20261230-story";
 import {pedalInput,speedLabel,equipmentExtended} from "./vehicle-drive-controls.mjs?v=20261227-mech";
 import {EngineService,ENGINE_STAND,engineServiceBenchVisuals} from "./engine-service.mjs?v=20261229-mech-return";
 import {installEngineServiceUI} from "./engine-service-ui.mjs?v=20261229-mech-return";
-import {autoEntryReady,entryReady,beginParking,advanceParking} from "./hangar-parking.mjs?v=20261229-mech-return";
+import {autoEntryReady,entryReady,beginParking,advanceParking} from "./hangar-parking.mjs?v=20261230-follow";
 import {installCarouselUI} from "./hangar-carousel-ui.mjs?v=20261229-mech-return";
 import {HangarCarousel,CAROUSEL,carouselClear,inCarousel} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
 import {hangarShutterPlacement} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
 import {installUCMarket} from "./uc-market-ui.mjs?v=20261229-mech-return";
-import {restoreSurfacePose,parkedSurfacePose,surfacePoseSnapshot,surfaceHeight,stepSurfaceDrive,shipFrame,shipToSurfacePose,surfaceToShipPose,canExitRamp,approachingRamp,surfaceHullBlocked} from "./buggy-surface-drive.mjs?v=20261229-mech-return";
+import {restoreSurfacePose,parkedSurfacePose,surfacePoseSnapshot,surfaceHeight,stepSurfaceDrive,shipFrame,shipToSurfacePose,surfaceToShipPose,canExitRamp,approachingRamp,surfaceHullBlocked} from "./buggy-surface-drive.mjs?v=20261230-follow";
 import {restoredFasteners,restoredFastenerTypes,FASTENER_TYPES,rackPose,partsRackVisuals,removalPose,boltRemovalPose,fastenerMeshes,pickMaintenanceTarget,craneDragPoint,snapCraneTarget} from "./buggy-maintenance-gestures.mjs?v=20261229-mech-return";
 import {installFactoryUI} from "./factory-ui.mjs?v=20261229-mech-return";
 import {HangarHandling,installHandling,craneHeadPosition} from "./hangar-handling.mjs?v=20261229-mech-return";
-import {VehicleFleet,collides,vehicleVisual,ensureMiningVehicle,ensureMotorcycle,ensureMech} from "./vehicle-fleet.mjs?v=20261230-mech-navigation";
+import {VehicleFleet,collides,vehicleVisual,ensureMiningVehicle,ensureMotorcycle,ensureMech} from "./vehicle-fleet.mjs?v=20261230-follow";
 import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=20261230-mech-navigation";
 import {FloorFabrication,engineVisual,frameVisual} from "./floor-fabrication.mjs?v=20261222-walk-clearance";
 import {installFloorFabrication} from "./floor-fabrication-ui.mjs?v=20261222-walk-clearance";
 import {platePreview,exchangeBuggyPlate,DRIVE_PART_SLOTS,drivePartPreview,exchangeBuggyDrivePart} from "./buggy-workpiece.mjs?v=20261222-walk-clearance";
-import {restoreBuggySpec,validateBuggySpec,changedSlots,driveSpec,SPEC_LIMITS,SPEED_UPGRADE_PRESET} from "./buggy-spec.mjs?v=20261220-free-bike";
-import {drivePose,stepDrive,drivingSurface,footprint,vehiclePoint,DRIVE} from "./buggy-drive.mjs?v=20261229-mech-return";
+import {restoreBuggySpec,validateBuggySpec,changedSlots,driveSpec,SPEC_LIMITS,SPEED_UPGRADE_PRESET,monitorBuggySpec,MONITOR_BUGGY_LAYOUT} from "./buggy-spec.mjs?v=20261230-follow";
+import {drivePose,stepDrive,drivingSurface,footprint,vehiclePoint,DRIVE} from "./buggy-drive.mjs?v=20261230-follow";
 import {SERVICE_BAY,PARKING,SHIP_STERN,BUGGY_TURNTABLE,HATCH_SWITCH,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
 const part=(id,name,shape,x,y,z,w,h,d,boltCount,color,axis="y")=>({id,name,shape,x,y,z,w,h,d,boltCount,color,axis});
 const steel=[.46,.52,.56],black=[.09,.12,.14],orange=[.87,.46,.13];
@@ -100,7 +100,7 @@ export class HangarBuggy{
   try{this.floor=new FloorFabrication(saved.floor??{});}catch(e){this.floor=new FloorFabrication();this.floorError=e.message;this.rawFloor=copy(saved.floor);}
   try{this.fleet=new VehicleFleet(saved.fleet??[],this.carousel);const owned=new Set([...this.floor.parts,...(this.floor.frame?.parts??[]),...(this.floor.engine?.parts??[])].map(p=>p.id));if(this.fleet.vehicles.some(v=>[...v.parts,...v.engine.parts,...(v.mechCargo?[v.mechCargo.part]:[])].some(p=>owned.has(p.id))))throw Error("床上と車両の個体重複");}catch(e){this.fleet=new VehicleFleet([],this.carousel);this.fleetError=e.message;this.rawFleet=copy(saved.fleet);}
   this.surfacePose=restoreSurfacePose(saved.surfacePose);this.surfaceActive=false;this.handling=new HangarHandling(saved.handling);this.removalMotion=null;this.boltMotions=new Map();
-  this.position=saved.position==="service"?"service":"parking";this.drive=null;this.spec=restoreBuggySpec(saved.spec);this.parkedPose=null;this.parkedOnCarousel=!!saved.parkedOnCarousel;this.turntableMotion=null;this.platformYaw=Number.isFinite(saved.platformYaw)?wrapAngle(saved.platformYaw):0;const parked=saved.parkedOnCarousel?null:saved.parkedPose;if(this.position==="parking"&&parked&&[parked.x,parked.z,parked.yaw].every(Number.isFinite)&&drivingSurface({...parked,spec:driveSpec(this.spec)},{hatch:false})===0){this.parkedPose={x:parked.x,z:parked.z,yaw:parked.yaw,y:0};if(!saved.carousel&&Math.hypot(parked.x+3.8,parked.z-7.5)<.45){this.parkedPose={...PARKING,yaw:BUGGY_TURNTABLE.yaw,y:0};this.parkedOnCarousel=true;}else if(buggyOnTurntable({...this.parkedPose,spec:driveSpec(this.spec)})){if(!saved.carousel)this.parkedPose={...turnPose(this.parkedPose,wrapAngle(BUGGY_TURNTABLE.yaw-this.parkedPose.yaw)),yaw:BUGGY_TURNTABLE.yaw};this.parkedOnCarousel=true;}}this.customPlate=saved.customPlate?.stock?.individualId?copy(saved.customPlate):null;this.plateMesh=null;if(this.customPlate){try{this.plateMesh=platePreview(this.customPlate.stock);}catch{}}
+  this.position=saved.position==="service"?"service":"parking";this.drive=null;this.spec=restoreBuggySpec(saved.spec);this.monitorTwoSeats=!!this.spec.monitorTwoSeats;this.parkedPose=null;this.parkedOnCarousel=!!saved.parkedOnCarousel;this.turntableMotion=null;this.platformYaw=Number.isFinite(saved.platformYaw)?wrapAngle(saved.platformYaw):0;const parked=saved.parkedOnCarousel?null:saved.parkedPose;if(this.position==="parking"&&parked&&[parked.x,parked.z,parked.yaw].every(Number.isFinite)&&drivingSurface({...parked,spec:driveSpec(this.spec)},{hatch:false})===0){this.parkedPose={x:parked.x,z:parked.z,yaw:parked.yaw,y:0};if(!saved.carousel&&Math.hypot(parked.x+3.8,parked.z-7.5)<.45){this.parkedPose={...PARKING,yaw:BUGGY_TURNTABLE.yaw,y:0};this.parkedOnCarousel=true;}else if(buggyOnTurntable({...this.parkedPose,spec:driveSpec(this.spec)})){if(!saved.carousel)this.parkedPose={...turnPose(this.parkedPose,wrapAngle(BUGGY_TURNTABLE.yaw-this.parkedPose.yaw)),yaw:BUGGY_TURNTABLE.yaw};this.parkedOnCarousel=true;}}this.customPlate=saved.customPlate?.stock?.individualId?copy(saved.customPlate):null;this.plateMesh=null;if(this.customPlate){try{this.plateMesh=platePreview(this.customPlate.stock);}catch{}}
   this.customDriveParts={};this.drivePartMeshes={};for(const slot of Object.keys(DRIVE_PART_SLOTS)){const item=saved.customDriveParts?.[slot];if(item?.stock?.individualId){this.customDriveParts[slot]=copy(item);try{this.drivePartMeshes[slot]=drivePartPreview(slot,item.stock);}catch{}}}
   this.parts=Object.fromEntries(ids.map(id=>{
    const p=BUGGY_PARTS.find(p=>p.id===id),s=saved.parts?.[id],count=Number.isInteger(s?.bolts)?Math.max(0,Math.min(p.boltCount,s.bolts)):p.boltCount;
@@ -166,6 +166,7 @@ export class HangarBuggy{
  get turntable(){
   return {...BUGGY_TURNTABLE,...this.carousel.slot(0)};
  }
+ enableMonitorTwoSeats(){this.monitorTwoSeats=true;this.spec=monitorBuggySpec(this.spec);if(this.drive)this.drive.spec=driveSpec(this.spec);}
  get parkedLocation(){
   if(this.position==="service")return SERVICE_BAY;
   const m=this.turntableMotion;if(m)return turnPose(m.from,m.delta*turnEase(m),this.turntable);
@@ -210,8 +211,10 @@ export class HangarBuggy{
  park(){const p=this.drive;if(!p||Math.abs(p.speed)>.1||!buggyOnTurntable(p,this.turntable)||drivingSurface(p,{hatch:false})!==0)return false;this.parkOnTurntable(p);this.drive=null;return true;}
  tick(input,dt,world){let remaining=Math.min(.16,Math.max(0,Number(dt)||0));while(this.drive&&remaining>1e-6){const step=Math.min(.025,remaining),p=this.drive,q=stepDrive(p,input,step,world);this.drive=collides(q,this.fleet.obstacles(null))?{...p,speed:0,rpm:q.rpm,steer:q.steer}:q;remaining-=step;}}
  buggyVisuals(pose=null){
-  const pos=pose??this.drive??this.parkedLocation;
-  const visual=BUGGY_PARTS.map(original=>{const p={...original,...(original.id==="mountPlate"&&this.plateMesh?this.plateMesh:this.drivePartMeshes[original.id]??{})},r=this.spec.wheelDiameter/2,dy=r-.32;if(p.id.startsWith("wheel")){p.w=p.d=2*r;p.x=(p.id[5]==="0"?-1:1)*this.spec.track/2;}else if(p.id.endsWith("Axle")){p.x=-this.spec.track/2;p.h=this.spec.track;}if(p.id==="driveSprocket"&&!p.cadMesh)p.w=p.d=.060*this.spec.driveTeeth/15;if(p.id==="drivenSprocket"&&!p.cadMesh)p.w=p.d=Math.min(.12,.115*this.spec.drivenTeeth/45);p.y+=dy;const details=buggyDetails(p);if(details)p.details=details;
+  const pos=pose??this.drive??this.parkedLocation,wide=!!this.monitorTwoSeats,track=driveSpec(this.spec).track,layout=MONITOR_BUGGY_LAYOUT;
+  const visual=BUGGY_PARTS.map(original=>{const p={...original,...(original.id==="mountPlate"&&this.plateMesh?this.plateMesh:this.drivePartMeshes[original.id]??{})},r=this.spec.wheelDiameter/2,dy=r-.32;if(p.id.startsWith("wheel")){p.w=p.d=2*r;p.x=(p.id[5]==="0"?-1:1)*track/2;}else if(p.id.endsWith("Axle")){p.x=-track/2;p.h=track;}if(p.id==="driveSprocket"&&!p.cadMesh)p.w=p.d=.060*this.spec.driveTeeth/15;if(p.id==="drivenSprocket"&&!p.cadMesh)p.w=p.d=Math.min(.12,.115*this.spec.drivenTeeth/45);p.y+=dy;
+   if(wide){if(p.id==="frame")p.w=layout.bodyWidth;if(["steering","column","brake","throttle"].includes(p.id))p.x-=layout.seatOffset;if(p.id==="seat"){p.x=-layout.seatOffset;p.w=layout.seatWidth;}}
+   const details=buggyDetails(p);if(details)p.details=wide&&p.id==="frame"?details.map(q=>({...q,x:q.x*1.85,w:q.w*1.85})):wide&&p.id==="seat"?details.map(q=>({...q,x:q.x*layout.seatWidth/.49,w:q.w*layout.seatWidth/.49})):details;
    const s=this.parts[p.id];
    // Detached parts occupy their own full-size rack slot, never duplicated.
    if(s?.detached)return {...p,...(p.id==="engine"&&this.engineService.loaded?ENGINE_STAND:rackPose(p)),...(this.removalMotion?.id===p.id?removalPose(this.removalMotion):{}),detached:true};
@@ -222,9 +225,8 @@ export class HangarBuggy{
  sampleVisualParts(pose=null){
   const visual=this.buggyVisuals(pose).filter(p=>p.id!=="engine"||!this.engineService.loaded||this.removalMotion?.benchTransfer);
   if(this.monitorTwoSeats&&this.position==="parking"){
-   const p=pose??this.drive??this.parkedLocation,seat=visual.find(q=>q.id==="seat");
-   if(seat){const [ax,az]=vehiclePoint(p,-.28,.35),[bx,bz]=vehiclePoint(p,.28,.35);
-    seat.x=ax;seat.z=az;seat.w=.48;visual.push({...seat,id:"monitor-passenger-seat",x:bx,z:bz});}
+   const p=pose??this.drive??this.parkedLocation,seat=visual.find(q=>q.id==="seat"),offset=MONITOR_BUGGY_LAYOUT.seatOffset;
+   if(seat&&!seat.detached){const yaw=p.yaw??0;visual.push({...seat,id:"monitor-passenger-seat",x:seat.x+2*offset*Math.cos(yaw),z:seat.z+2*offset*Math.sin(yaw)});}
   }
   if(!this.surfacePose&&this.position==="service"){
    for(const [i,id] of ids.entries()){const p=visual.find(q=>q.id===id)??(id==="engine"&&this.engineService.loaded?{...ENGINE_STAND,id,w:.43,h:.02,d:.46,axis:"y"}:null),state=this.parts[id];if(!p)continue;visual.push(...fastenerMeshes(p,state.fasteners,i,state.fastenerTypes).map(b=>this.boltMotions.has(b.id)?{...b,...boltRemovalPose(this.boltMotions.get(b.id))}:b));}
@@ -477,7 +479,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  monitorStartRide(point,target,{returning=false}={}){
   const ctx=getSurfaceContext();if(!ctx?.canDrive||!model.complete||model.fleet.drive||getVoyage()?.active)return false;
   const y=surfaceHeight(ctx.controller,point.x,point.z);if(!Number.isFinite(y))return false;
-  model.position="parking";model.monitorTwoSeats=true;thirdPerson=true;halt();
+  model.position="parking";model.enableMonitorTwoSeats();thirdPerson=true;halt();
   const p={...drivePose("parking",model.spec),x:point.x,z:point.z,y,yaw:Math.atan2(target.x-point.x,-(target.z-point.z)),engine:true};
   model.drive=p;model.surfaceActive=true;model.surfacePose=surfacePoseSnapshot(p,ctx.controller,ctx.bodyId);
   monitorRide={target:{...target},returning,arrived:false};ctx.placePlayer(p,p,0);return true;
