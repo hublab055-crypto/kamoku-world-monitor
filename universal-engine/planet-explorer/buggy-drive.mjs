@@ -1,6 +1,6 @@
 import {INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261229-mech-return";
 import {rampContactHeight} from "./ship-ramp-ground.mjs?v=20261229-mech-return";
-import {driveSpec} from "./buggy-spec.mjs?v=20261220-free-bike";
+import {driveSpec} from "./buggy-spec.mjs?v=20261230-follow";
 import {DECK_RAMP,EXIT_RAMP,PARKING,SERVICE_BAY,SHIP_STERN,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
