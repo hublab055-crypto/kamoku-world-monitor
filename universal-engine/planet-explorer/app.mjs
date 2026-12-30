@@ -73,7 +73,9 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261230-mech-navigation";
+import {ExplorerRenderer} from "./render.mjs?v=20261230-monitor-guide";
+import {bearingTo,cabinPath,stoneProgress} from "./monitor-tutorial.mjs?v=20261230-guide";
+import {deckTransition} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -104,7 +106,7 @@ import {installLifestyleUI} from "./lifestyle-ui.mjs";
 import {createAppearance,restoreAppearance,withOutfit,withAppearanceSlot,OUTFITS} from "./wardrobe.mjs";
 import {ExpressionController,EXPRESSIONS} from "./expression.mjs";
 import {CameraController,CAMERA_MODES} from "./camera-controller.mjs";
-import {SquadEngine,RULE_METRICS,RULE_OPERATORS,RULE_ACTIONS} from "./squad.mjs?v=20261228-mech-detail";
+import {SquadEngine,RULE_METRICS,RULE_OPERATORS,RULE_ACTIONS} from "./squad.mjs?v=20261230-monitor-guide";
 import {installGroupUI} from "./groups-ui.mjs";
 import {installFrontierInteractions} from "./frontier-interaction-ui.mjs?v=20261220-surface-mining";
 import {bindViewportGestures} from "./viewport-gestures.mjs?v=0.8j-map-gesture-r2";
@@ -156,6 +158,7 @@ import {sweptWeaponContacts,contactDamage} from "./melee-contact.mjs?v=0.9e-guar
 const $=id=>document.getElementById(id);
 const SAVE_KEY="universal-engine:explorer:v0.7i";
 const monitorEdition=Boolean(window.ueMonitor?.active&&window.ueMonitor?.ready);
+let monitorLesson=null,monitorRuntime=null;
 const monitorInitialSave=monitorEdition&&new URLSearchParams(location.search).get("start")!=="new"
  ? window.ueMonitor.readSave(localStorage):null;
 const FOG_MODE_KEY="universal-engine:explorer:fog:v1";
@@ -758,6 +761,8 @@ function guardGroundPassable(fx,fz,tx,tz){
 }
 let scenario=null,familyLife=null,familyLifeUI=null,lastFamilyUIEpoch=-1;
 function init(saved=null){
+ if(monitorEdition)monitorLesson=saved?.v0_monitor?.version===1?saved.v0_monitor:null;
+ monitorRuntime?.reset();
  crewMining.stop();crewSortie.reset();sortieNodes=null;sortiePreferred=null;groundCrewFollow=false;
  hangarBuggy?.parkSurface?.();
  designStudio?.cancel();
@@ -1216,6 +1221,7 @@ function doFrame(t,source="window",xrFrameInput=null){
  const shipWorldDt=wristTime?.worldDelta(dt)??dt;
  const worldDt=running?shipWorldDt:0;
  const worldActive=worldDt>0;
+ monitorRuntime?.tick(dt);
  // Single simulation clock (window or XR), including while the player is away
  // from the orbital city. Never simulate offline or in crew-test previews.
  const economyDt=voyage?.active?shipWorldDt:worldDt;
@@ -2250,6 +2256,7 @@ function captureGame(){
     v0_family:{schemaVersion:1,life:familyLife?.snapshot()??null},
     v0_9z:{schemaVersion:1,custodyFacility:custodyFacility?custodyFacilitySnapshot(custodyFacility):null},
    v0_8y:{schemaVersion:1,ferry:ferry.snapshot()},v0_9d:law.snapshot()};
+  if(monitorEdition&&monitorLesson)state.v0_monitor=JSON.parse(JSON.stringify(monitorLesson));
   if(solarSystem){
    solarSystem.sync(planet.timeDays);
    solarSystem.store(solarSystem.currentId,state);
@@ -6232,6 +6239,195 @@ if(new URLSearchParams(location.search).get("crew-test")==="1")startCrewTest();
 
 
 
+// Guided first play: the lesson tracks real resources, boarding and ship controls.
+function installMonitorLesson(notify,save){
+ const host=document.querySelector(".canvas-wrap"),root=document.createElement("section");
+ root.id="monitor-lesson";root.hidden=true;
+ root.innerHTML='<div data-text role="status"></div><div data-bearing><span data-arrow aria-hidden="true">↑</span><span data-direction></span><span data-coords></span></div><button type="button" data-action></button>';
+ host?.append(root);
+ const q=s=>root.querySelector(s),message=q("[data-text]"),bearing=q("[data-bearing]"),arrow=q("[data-arrow]"),direction=q("[data-direction]"),coords=q("[data-coords]"),button=q("[data-action]");
+ let bound=null,auto=false,path=null,goalKey="",elapsed=0,retry=0,lastDistance=null,stalled=0,feedback="";
+ const say=t=>{feedback=t||"";if(t)notify(t);};
+ const setStage=stage=>{if(!monitorLesson||monitorLesson.stage===stage)return;monitorLesson.stage=stage;auto=false;path=null;goalKey="";feedback="";stalled=0;save();};
+ const reset=()=>{bound=null;auto=false;path=null;goalKey="";feedback="";lastDistance=null;stalled=0;elapsed=0;};
+ const shipFrame=()=>surfaceShip?.present(solarSystem.currentId)?surfaceShip.offsetFromCoords(controller.origin,controller.x,controller.z,planet.radiusM):null;
+ const dry=(x,z)=>{const p=controller.locationAt(x,z),g=terrainSurface(terrain,p.lat,p.lon);return !g.water&&!g.river&&g.elevationM<2800;};
+ const nearSurface=(x,z)=>{const p=controller.locationAt(x,z);return terrainSurface(terrain,p.lat,p.lon).elevationM;};
+ const guide=()=>squad?.get("scout");
+ function setup(){
+  if(!renderer||!controller||!actions||!squad)return;
+  bound=renderer;
+  if(!monitorLesson){
+   const baseStone=actions.resources.stone||0;
+   monitorLesson={version:1,stage:voyage?.active?(voyage.isGrounded?.()?(voyage.seated?"launch":"helm"):"done"):"collect",baseStone,bodyId:solarSystem.currentId,stones:[]};
+   if(!voyage?.active){
+    // Place the initial camp outside the ramp, never inside the ship hull.
+    const pad=findStarshipPad(terrain,{lat:controller.lat,lon:controller.lon},{yaw:0,distanceM:43});
+    if(pad)surfaceShip.landedOn(solarSystem.currentId,pad.lat,pad.lon,pad.yaw,pad.padElevationM);
+    const frame=shipFrame();
+    if(frame){
+     const point=(x,z)=>shipLocalToWorld(frame.x,frame.z,surfaceShip.yaw,x,z);
+     const candidates=[point(0,EXIT_RAMP.end+11),point(5,EXIT_RAMP.end+11),point(-5,EXIT_RAMP.end+11),point(0,EXIT_RAMP.end+6)];
+     const spawn=candidates.find(p=>dry(p.x,p.z)&&Math.abs(nearSurface(p.x,p.z)-(surfaceShip.padElevationM??nearSurface(p.x,p.z)))<6);
+     if(spawn){
+      const p=controller.locationAt(spawn.x,spawn.z);
+      controller.x=spawn.x;controller.z=spawn.z;controller.lat=p.lat;controller.lon=p.lon;
+      controller.travelMode="walk";controller.altitudeM=2.5;controller.targetAltitude(2.5);controller.clearMoveTarget();
+      controller.yaw=Math.atan2(frame.x-spawn.x,frame.z-spawn.z);
+      squad.repositionAfterLanding();renderer.cameraController.resetFreeAnchor(controller,nearSurface(spawn.x,spawn.z));
+     }
+    }
+    // Use actual mineable nodes. Keep them close and on the same dry surface.
+    const offsets=[[4,2],[-4,4],[5,-3],[-5,-3],[0,6],[0,-6],[2,4],[-2,4]];
+    for(const [dx,dz] of offsets){
+     const x=controller.x+dx,z=controller.z+dz;
+     if(!dry(x,z)||Math.abs(nearSurface(x,z)-nearSurface(controller.x,controller.z))>2.5)continue;
+     const p=controller.locationAt(x,z);
+     monitorLesson.stones.push({id:"monitor-stone-"+(monitorLesson.stones.length+1),lat:p.lat,lon:p.lon});
+     if(monitorLesson.stones.length===2)break;
+    }
+    // Begin a new monitor session in daylight so the first task is visible.
+    if(!monitorInitialSave&&planet.illumination(controller.lat,controller.lon)<.3){
+     for(let k=0;k<24&&planet.illumination(controller.lat,controller.lon)<.45;k++)planet.timeDays+=1/24;
+     solarSystem.sync(planet.timeDays);
+    }
+   }
+  }
+  renderer.monitorResources=monitorLesson.bodyId===solarSystem.currentId&&monitorLesson.stage==="collect"?(monitorLesson.stones||[]):[];
+  renderer.patchKey=null;
+  const ally=guide();if(ally){ally.name="同行者";ally.auto=false;ally.formationOverride=true;}
+ }
+ function moveTo(ctl,x,z){
+  if(Math.hypot(ctl.x-x,ctl.z-z)<.6){ctl.clearMoveTarget();return true;}
+  if(!ctl.moveTarget||Math.hypot(ctl.moveTarget.x-x,ctl.moveTarget.z-z)>.7)ctl.setMoveTarget(x,z);
+  return false;
+ }
+ function walkGuide(){
+  const frame=shipFrame(),ally=guide();
+  if(!frame){auto=false;say("船の位置を確認できません。船を呼び出してください。");return;}
+  const to=shipLocalToWorld(frame.x,frame.z,surfaceShip.yaw,0,EXIT_RAMP.end+2);
+  if(ally){ally.auto=false;ally.order="idle";ally.formationOverride=true;moveTo(ally.control,to.x,to.z);}
+  const at=Math.hypot(controller.x-to.x,controller.z-to.z);
+  if(at<=2.0||currentShipHatch()?.distanceM<=3.8){
+   controller.clearMoveTarget();setStage("board");return;
+  }
+  const ac=ally?.control,d=ac?Math.hypot(ac.x-to.x,ac.z-to.z):0;
+  if(ac&&d>1.2&&Math.hypot(controller.x-ac.x,controller.z-ac.z)>2.7)moveTo(controller,ac.x,ac.z);
+  else if(!ac||d<=1.2)moveTo(controller,to.x,to.z);
+  if(lastDistance!==null&&Math.abs(lastDistance-at)<.06)stalled+=.2;else stalled=0;
+  lastDistance=at;
+  if(stalled>10){auto=false;controller.clearMoveTarget();say("通路に障害物があります。方向表示を見て船尾に近づき、もう一度案内を押してください。");}
+ }
+ function walkCabin(dt){
+  const v=voyage,i=v?.interior;if(!i||!v.isGrounded?.()){auto=false;return;}
+  if(v.seated){setStage("launch");return;}
+  const manual=inputVector();if(Math.abs(manual.forward)+Math.abs(manual.strafe)>.2){auto=false;path=null;return;}
+  let goal,key;
+  if(v.hatchOpen||!v.airlock.inner&&i.deck==="lower"&&i.z>INNER_HATCH_Z+.3){
+   key="chamber";goal=p=>p.deck==="lower"&&Math.hypot(p.x,p.z-21.65)<.55;
+  }else{
+   key="helm";goal=p=>p.deck==="upper"&&Math.hypot(p.x,p.z+9.7)<1.55;
+   if(v.isNearSeat()){const r=shipSit();if(r.ok)setStage("launch");else{auto=false;say(r.message);}return;}
+  }
+  if(goal(i)){
+   path=null;goalKey="";
+   if(key==="chamber"){
+    if(v.hatchLocked)v.setHatchLocked(false);
+    if(v.hatchOpen){const r=shipToggleHatch();if(!r.ok){auto=false;say(r.message);return;}}
+    if(!v.airlock.inner){const r=shipAirlock("inner");if(!r.ok){auto=false;say(r.message);return;}}
+   }else{const r=shipSit();if(r.ok)setStage("launch");else{auto=false;say(r.message);}}
+   return;
+  }
+  if(goalKey!==key){path=null;goalKey=key;}
+  if(!path?.length){
+   if(retry>0){retry-=dt;return;}
+   path=cabinPath(i,goal,deckTransition);retry=.8;
+   if(!path?.length){auto=false;say("通路を確保できません。通路の中央に少し移動してから、再度「操縦席へ案内」を押してください。");return;}
+  }
+  const next=path[0],dx=next.x-i.x,dz=next.z-i.z,d=Math.hypot(dx,dz);
+  if(d<.035){path.shift();return;}
+  i.yaw=Math.atan2(dx,-dz);i.pitch=0;
+  const beforeX=i.x,beforeZ=i.z;
+  i.walk(1,0,Math.min(dt,d/2.6));
+  if(Math.hypot(i.x-beforeX,i.z-beforeZ)<.0001&&dt>.005){path=null;retry=Math.max(retry,.5);}
+ }
+ function board(){
+  if(!surfaceShip.hatchOpen){const r=toggleSurfaceShipHatch();if(!r.ok){say(r.message);return;}}
+  const r=boardSurfaceStarship();
+  if(r.ok){setStage("helm");auto=true;}else say(r.message);
+ }
+ function launch(){
+  if(!voyage?.seated){setStage("helm");return;}
+  const v=voyage;
+  if(v.hatchLocked)v.setHatchLocked(false);
+  if(v.hatchOpen){const c=shipCockpitHatch();if(!c.ok){say(c.message);return;}}
+  v.setPower(true);const engine=v.setEngineRunning(true);if(!engine.ok){say(engine.message);return;}
+  const r=launchCelestialVoyage();if(r.ok){v.volThrottle=.45;setStage("done");notify("離陸しました。上昇・飛行を楽しんでください。");}else say(r.message);
+ }
+ button.onclick=()=>{
+  if(!monitorLesson)return;feedback="";
+  const stage=monitorLesson.stage;
+  if(stage==="collect"){
+   const nodes=(renderer.resourceNodes||[]).filter(n=>n.kind==="stone"&&harvest.visual(n));
+   nodes.sort((a,b)=>Number(!a.id.startsWith("monitor-stone-"))-Number(!b.id.startsWith("monitor-stone-"))+0.001*(Math.hypot(a.x-controller.x,a.z-controller.z)-Math.hypot(b.x-controller.x,b.z-controller.z)));
+   if(!nodes.length){say("小石を探しています。少し移動してもう一度押してください。");return;}
+   if(rtsMode)squad.choose("player");
+   if(!commandResourceTap(nodes[0]))say("小石に近づいてから採掘してください。");
+  }else if(stage==="return"||stage==="helm"){
+   auto=!auto;path=null;stalled=0;lastDistance=null;
+   if(!auto&&!voyage?.active)controller.clearMoveTarget();
+  }else if(stage==="board")board();
+  else if(stage==="launch")launch();
+ };
+ function draw(){
+  const lesson=monitorLesson,stage=lesson?.stage||"done",active=stage!=="done";
+  const frame=!voyage?.active&&shipFrame();
+  root.hidden=Boolean(xrUI?.active)||(!active&&!frame);
+  document.documentElement.dataset.monitorTutorial=active?"active":"done";
+  root.dataset.complete=String(!active);
+  bearing.hidden=!frame;
+  if(frame){
+   const b=bearingTo(controller.x,controller.z,frame.hatchX,frame.hatchZ,controller.yaw||0);
+   arrow.style.transform="rotate("+b.relative+"deg)";
+   direction.textContent="船尾 "+b.cardinal+" "+b.degrees+"° · "+Math.round(b.distance)+"m";
+   coords.textContent=surfaceShip.lat.toFixed(5)+"°, "+surfaceShip.lon.toFixed(5)+"°";
+  }
+  const n=stoneProgress(lesson,actions.resources.stone);
+  const wording={collect:"同行者：石を2コ集めましょう。 （"+n+"/2）",return:"同行者：あつまりましたね。拠点に戻りましょう。",board:"同行者：船尾に着きました。乗船しましょう。",helm:"同行者：ハッチを閉め、操縦席へ進みましょう。",launch:"同行者：離陸の準備ができました。",done:"宇宙船の位置"};
+  message.textContent=feedback||wording[stage]||"";
+  button.hidden=!active;
+  button.disabled=stage==="collect"&&manualHarvest.has("player");
+  button.textContent=({collect:button.disabled?"採掘中…":"小石へ移動して採掘",return:auto?"案内を停止":"同行者についていく",board:"ハッチを開けて乗船",helm:auto?"操縦席へ移動中…（停止）":"操縦席へ案内",launch:"🚀 離陸"})[stage]||"";
+ }
+ return {reset,tick(dt){
+  if(!renderer||!planet||!controller||!actions||!squad||xrUI?.active)return;
+  if(bound!==renderer)setup();
+  if(!monitorLesson)return;
+  const L=monitorLesson;
+  if(voyage?.active){
+   if(!voyage.isGrounded?.()){if(L.stage!=="done")setStage("done");}
+   else if(voyage.seated&&L.stage!=="done"&&L.stage!=="launch")setStage("launch");
+   else if(!voyage.seated&&["collect","return","board","launch"].includes(L.stage))setStage("helm");
+   if(L.stage==="helm"&&auto)walkCabin(dt);
+  }else if(L.stage==="helm"||L.stage==="launch")setStage("return");
+  elapsed+=dt;if(elapsed<.2)return;elapsed=0;
+  if(!voyage?.active&&controller.nearGround){
+   if(L.stage==="collect"){
+    if(stoneProgress(L,actions.resources.stone)>=2){cancelHarvestOrder("player");controller.clearMoveTarget();renderer.monitorResources=[];renderer.patchKey=null;setStage("return");}
+    else {
+     const ally=guide();if(ally){
+      const c=ally.control;ally.auto=false;ally.order="idle";ally.formationOverride=true;
+      if(Math.hypot(c.x-controller.x,c.z-controller.z)>4.3)moveTo(c,controller.x-1.7,controller.z+1.7);
+     }
+    }
+   }
+   if(L.stage==="return"&&auto)walkGuide();
+   if(L.stage==="board"&&(currentShipHatch()?.distanceM??Infinity)>5.5)setStage("return");
+  }
+  draw();
+ }};
+}
+
 /* Monitor-only title/quick-save controls. The rest of the game uses the same engine. */
 if(monitorEdition){
  document.title="UE | Monitor";
@@ -6265,8 +6461,9 @@ if(monitorEdition){
  if(!monitorInitialSave&&renderer){
   const result=visitSettlement(destinationById("pioneer"));
   if(!result.ok)log(result.message);
-  else log("🚀 モニター版：開拓村から冒険を始めます。船はメニューから呼び出せます。");
  }
+ monitorRuntime=installMonitorLesson(monitorMessage,()=>monitorSave());
+ monitorRuntime.tick(.21);
  setCssImmersive(true);syncFullscreenButton();
  if(monitorSave()){
   const url=new URL(location.href);url.searchParams.set("start","load");

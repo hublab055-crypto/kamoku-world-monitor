@@ -14,3 +14,5 @@ button:disabled{cursor:not-allowed;opacity:.37}
 #message{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom,0px));max-width:min(460px,90%);font-size:13px;color:#d2e9fd;text-align:center;margin:0}
 @media(max-height:500px){.title{gap:20px;padding:20px}.monogram{font-size:100px}.wordmark{margin-top:11px}nav{gap:8px}button{min-height:43px}}
 @media(prefers-reduced-motion:reduce){button{transition:none}}
+
+.developer{display:grid;place-items:center;min-height:46px;color:#aac9dd;border:1px solid #426079;background:#081521b8;border-radius:4px;text-decoration:none;font:600 14px system-ui;letter-spacing:.12em}.developer:hover,.developer:focus-visible{color:#fff;border-color:#b8dcf4;background:#12314a}

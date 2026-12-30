@@ -22,3 +22,15 @@ html[data-ue-edition="monitor"] .site-header{padding-block:8px}
 html[data-ue-edition="monitor"] .monitor-title-back{font:600 12px system-ui}
 html[data-ue-edition="monitor"] #monitor-status{position:absolute;top:54px;right:8px;z-index:30;max-width:220px;background:#081b2bec;color:#e9f4ff;padding:7px 10px;border-radius:6px;pointer-events:none;font:12px/1.4 system-ui}
 html[data-ue-edition="monitor"] #monitor-status:empty{display:none}
+
+html[data-ue-edition="monitor"] #monitor-lesson{position:absolute;top:64px;left:8px;right:8px;max-width:400px;margin:auto;z-index:45;color:#eaf7ff;background:#081f30ef;border:1px solid #68a8bc;border-radius:10px;padding:9px 11px;font:13px/1.4 system-ui;box-shadow:0 4px 16px #0005;pointer-events:auto}
+#monitor-lesson[hidden],#monitor-lesson [hidden]{display:none!important}
+#monitor-lesson [data-text]{font-weight:650;margin:0 0 5px}
+#monitor-lesson [data-bearing]{display:flex;align-items:center;gap:6px;color:#b9e4f5;font-size:12px;flex-wrap:wrap}
+#monitor-lesson [data-arrow]{display:inline-block;color:#8ef0dd;font-size:21px;line-height:1;transform-origin:center}
+#monitor-lesson [data-coords]{font-size:10px;color:#a5baca}
+#monitor-lesson [data-action]{width:100%;min-height:37px;margin-top:6px;color:#e7ffff;border:1px solid #64aebc;background:#104858;border-radius:6px;font:600 13px system-ui;touch-action:manipulation}
+#monitor-lesson [data-action]:disabled{opacity:.5}
+html[data-monitor-tutorial="active"] .avatar-vitals,html[data-monitor-tutorial="active"] #conquest-hud,html[data-monitor-tutorial="active"] #crew-duty-panel{display:none!important}
+html[data-ue-edition="monitor"] #monitor-lesson[data-complete="true"]{left:auto;right:8px;width:auto;max-width:60%;margin:0;top:57px;padding:5px 8px}
+@media(max-width:600px){html[data-ue-edition="monitor"] #monitor-lesson{top:70px;left:5px;right:5px;max-width:none}html[data-ue-edition="monitor"] #monitor-lesson[data-complete="true"]{left:auto;right:5px;top:70px;max-width:60%}}
