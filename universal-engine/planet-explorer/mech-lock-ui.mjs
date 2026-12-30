@@ -1,5 +1,5 @@
 // In-game M-01 targeting: the same live contacts and range as the weapon system.
-import {mechRadarTargets,mechTargetDistance} from "./mech-mission.mjs?v=20261229-mech-return";
+import {mechRadarTargets,mechTargetDistance} from "./mech-mission.mjs?v=20261230-mech-navigation";
 export function mechLockCandidates(p,contacts,gears){
  const ranged=Object.entries(gears).filter(([,g])=>g&&!g.tool&&g.range>5);
  const range=Math.max(0,...ranged.map(([,g])=>g.range));
@@ -8,23 +8,23 @@ export function mechLockCandidates(p,contacts,gears){
   return {...t,distance,slots:ranged.filter(([,g])=>distance<=g.range).map(([slot])=>slot)};
  });
 }
-export function projectMechCandidates(candidates,project,lockId,{width=360,height=640,limit=10}={}){
+export function projectMechCandidates(candidates,project,lockId,{width=360,height=640,limit=10,occupied=[]}={}){
  if(typeof project!=="function")return [];
  const ordered=[...candidates].sort((a,b)=>Number(b.id===lockId)-Number(a.id===lockId)||a.distance-b.distance);
  const result=[];
  for(const t of ordered){
   const pos=project(t);if(!pos?.onScreen||!Number.isFinite(pos.u)||!Number.isFinite(pos.v))continue;
   const u=Math.max(24/width,Math.min(1-24/width,pos.u)),v=Math.max(24/height,Math.min(1-24/height,pos.v));
-  if(result.some(q=>Math.hypot((q.u-u)*width,(q.v-v)*height)<48))continue;
+  if([...occupied,...result].some(q=>Math.hypot((q.u-u)*width,(q.v-v)*height)<48))continue;
   result.push({...t,u,v});
   if(result.length>=limit)break;
  }
  return result;
 }
 // Reuse button nodes, so a moving marker stays tappable between rendered frames.
-export function installMechTargetButtons(layer,list,onSelect){
+export function installMechTargetButtons(layer,list,onSelect,{destination=false}={}){
  const build=(target,marker)=>{
-  const b=document.createElement("button");b.type="button";b.dataset.target=target.id;
+  const b=document.createElement("button");b.type="button";if(destination)b.dataset.destination=target.id;else b.dataset.target=target.id;
   if(marker)b.dataset.marker="true";
   b.addEventListener("pointerdown",e=>e.stopPropagation());
   b.addEventListener("click",e=>{e.stopPropagation();onSelect(target.id);});
@@ -35,9 +35,9 @@ export function installMechTargetButtons(layer,list,onSelect){
   const keys=targets.map(t=>t.id),next=new Map();
   for(const t of targets){
    const b=group.nodes.get(t.id)??build(t,marker);next.set(t.id,b);
-   const selected=t.id===lockId,label=(selected?"◆ ":"◇ ")+(t.name??t.id)+" "+Math.round(t.distance)+"m";
-   b.setAttribute?.("aria-pressed",String(selected));b.setAttribute?.("aria-label",label+" ロックオン");b.title=label;
-   const text=marker?(selected?"◆":"◇"):label;if(b.textContent!==text)b.textContent=text;
+   const selected=t.id===lockId,symbol=destination?(selected?"●":"◎"):(selected?"◆":"◇"),label=symbol+" "+(t.name??t.id)+" "+Math.round(t.distance)+"m";
+   b.setAttribute?.("aria-pressed",String(selected));b.setAttribute?.("aria-label",label+(destination?" 目的地に設定":" ロックオン"));b.title=label;
+   const text=marker?symbol:label;if(b.textContent!==text)b.textContent=text;
    if(marker){b.dataset.distance=Math.round(t.distance)+"m";b.style.left=(t.u*100).toFixed(2)+"%";b.style.top=(t.v*100).toFixed(2)+"%";}
   }
   // Only reattach if membership changes, not when a moving target changes sort order.
@@ -46,7 +46,7 @@ export function installMechTargetButtons(layer,list,onSelect){
   }
   group.nodes=next;
  }
- return {markers(candidates,project,lockId){refresh(groups[0],projectMechCandidates(candidates,project,lockId,{width:layer.clientWidth||360,height:layer.clientHeight||640}),lockId,true);},
+ return {markers(candidates,project,lockId,options={}){const points=projectMechCandidates(candidates,project,lockId,{width:layer.clientWidth||360,height:layer.clientHeight||640,...options});refresh(groups[0],points,lockId,true);return points;},
   list(candidates,lockId){refresh(groups[1],candidates,lockId,false);}};
 }
 export function mechActionLabel(slot,gear,system,capacity,status,{mining=false,carrying=false,grapple=false}={}){
