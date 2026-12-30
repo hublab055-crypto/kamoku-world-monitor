@@ -1,3 +1,5 @@
+import {entryProfile} from "./ship-entry-profile.mjs";
+import {geoOffset} from "./geo.mjs";
 /** Flight data and transparent windscreen symbology for gravity-zone piloting.
  * Shared by DOM/desktop canvas and mesh-native WebXR cockpit instruments.
  * All coordinates are ship-relative, with north=0 and east=90 degrees.
@@ -5,7 +7,6 @@
 export const WINDSHIELD_GRAVITY_STATUSES=Object.freeze([
  "docked","landed","ascent","entry","atmosphere","vtol","touchdown"
 ]);
-const rad=Math.PI/180;
 const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
 const finite=n=>Number.isFinite(n);
 export const compassNames=Object.freeze(["N","NE","E","SE","S","SW","W","NW"]);
@@ -24,12 +25,7 @@ export function compassLabel(heading){
 export function shipGeodeticPosition(site,east=0,north=0,radiusM=null){
  if(!site||![site.lat,site.lon,east,north,radiusM].every(finite)||radiusM<=0||
   Math.abs(site.lat)>90||Math.abs(site.lon)>180)return null;
- const latitude=site.lat+north/radiusM/rad;
- if(latitude>90||latitude< -90)return null;
- const cosine=Math.cos(site.lat*rad);
- if(Math.abs(cosine)<1e-7&&Math.abs(east)>.001)return null;
- const longitude=site.lon+(Math.abs(cosine)<1e-7?0:east/(radiusM*cosine)/rad);
- return {lat:latitude,lon:((longitude+180)%360+360)%360-180};
+ return geoOffset(site.lat,site.lon,east,north,radiusM);
 }
 export function windshieldTelemetry(v,{body=null,height=null}={}){
  if(!v||!WINDSHIELD_GRAVITY_STATUSES.includes(v.status))return null;
@@ -38,8 +34,8 @@ export function windshieldTelemetry(v,{body=null,height=null}={}){
  const pitch=finite(v.pitchDeg)?v.pitchDeg:0;
  const altitude=grounded?0:finite(height)?Math.max(0,height):
   finite(v.airAltitude)?Math.max(0,v.airAltitude):null;
- // The simplified ascent/entry animation does not simulate true m/s.
- const speed=["ascent","entry"].includes(status)?null:
+ // Entry has game-scale cinematic velocity rather than orbital mechanics.
+ const speed=status==="entry"?(finite(v.stageProgress)?entryProfile(v.stageProgress,body?.pressure??0).speedMps:null):status==="ascent"?null:
   grounded?0:finite(v.airSpeed)?Math.max(0,v.airSpeed):null;
  const landing=["entry","atmosphere","vtol","touchdown","landed"].includes(status);
  const site=landing?v.landingSite:(v.launchSite||v.landingSite);

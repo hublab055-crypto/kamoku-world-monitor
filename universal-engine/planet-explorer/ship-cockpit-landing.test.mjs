@@ -18,6 +18,7 @@ test("cockpit sees target terrain and touchdown before entering the destination 
  const first=groundScenePhase(voyage);
  assert.equal(first.showGlobe,true);
  assert.equal(first.showGround,false);
+ assert.ok(first.lift>80000);
  let frames=0,firstGround=null;
  while(voyage.status==="entry"&&frames++<180){
   voyage.tick(.12);
@@ -25,6 +26,12 @@ test("cockpit sees target terrain and touchdown before entering the destination 
   if(phase.showGround&&firstGround===null)firstGround=frames;
  }
  assert.equal(voyage.status,"atmosphere");
+ assert.equal(voyage.airAltitude,700);
+ assert.equal(voyage.airSpeed,125);
+ assert.equal(voyage.beginVTOL().ok,false,"brake before landing");
+ voyage.setThrottle(-1);
+ for(let i=0;i<60&&voyage.airSpeed>35;i++)voyage.tick(.12);
+ assert.ok(voyage.airSpeed<=35);
  assert.equal(voyage.beginVTOL().ok,true);
  for(let i=0;i<600&&voyage.status!=="touchdown";i++)voyage.tick(.12);
  assert.equal(voyage.status,"touchdown");
@@ -61,4 +68,30 @@ test("atmospheric ground rises continuously in ship-local camera frame",()=>{
  }
  assert.equal(previous,700);
  assert.equal(groundScenePhase({status:"touchdown"}).sky,1);
+});
+
+test("save mid-entry resumes the same scene; handoff permits free flight and braking",()=>{
+ const v=new ShipJourney({originId:"cinder",destinationId:"terra",status:"orbit",seated:true,hatchOpen:false});
+ assert.equal(v.setLandingSite({...landingSite,bodyId:"terra"}),true);
+ assert.equal(v.enterAtmosphere().ok,true);
+ for(let i=0;i<72;i++)v.tick(.1);
+ const before=groundScenePhase(v);
+ const restored=ShipJourney.fromSnapshot(v.snapshot());
+ assert.deepEqual(groundScenePhase(restored),before);
+ for(let i=0;i<200&&restored.status==="entry";i++)restored.tick(.1);
+ assert.equal(restored.status,"atmosphere");
+ assert.equal(groundScenePhase(restored).lift,700);
+ restored.steer(90);
+ restored.pitch(15);
+ restored.setThrottle(.6);
+ for(let i=0;i<30;i++)restored.tick(.1);
+ assert.ok(restored.airEast>100);
+ assert.ok(restored.airAltitude>700);
+ assert.equal(restored.status,"atmosphere");
+ assert.equal(restored.beginVTOL().ok,false);
+ restored.setThrottle(-1);
+ for(let i=0;i<100&&restored.airSpeed>35;i++)restored.tick(.1);
+ assert.ok(restored.airSpeed<=35);
+ assert.equal(restored.beginVTOL().ok,true);
+ assert.equal(restored.airSpeed,0);
 });

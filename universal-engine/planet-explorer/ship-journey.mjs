@@ -1,3 +1,4 @@
+import {ENTRY_SECONDS,ENTRY_EXIT_M,ENTRY_EXIT_SPEED,entryProfile,assistedAirStep} from "./ship-entry-profile.mjs";
 import {isStationPort,isDockPort} from "./space-station.mjs?v=20261227-city-expansion";
 import {normalizeRadarRange} from "./ship-radar.mjs?v=20261223-defense-watch";
 import {ShipAirlock,INNER_HATCH_Z,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,roofAirlockNear} from "./ship-deck-operations.mjs?v=20261229-mech-return";
@@ -105,7 +106,8 @@ export class ShipJourney{
  get flightBodyId(){return this.destinationId||this.originId;}
  get gravityMps2(){
   const body=bodyById(this.flightBodyId);
-  return body.gravity*Math.pow(body.radiusM/(body.radiusM+this.airAltitude),2);
+  const altitude=this.status==="entry"?entryProfile(this.stageProgress,body.pressure??0).altitudeM:this.airAltitude;
+  return body.gravity*Math.pow(body.radiusM/(body.radiusM+altitude),2);
  }
  get canCancelDeparture(){return !this.carrierDocking&&!this.inWarp&&this.status==="origin-orbit"&&!this.launchSite;}
  get gearDown(){
@@ -178,7 +180,7 @@ export class ShipJourney{
   if(this.inWarp)return this.warpEngaged?"ワープ航行":"ワープ減速";
   return {docked:"地表・停泊中",ascent:"離陸・大気圏上昇","origin-orbit":"出発惑星の周回軌道",
    cruise:"惑星間巡航",approach:"目的惑星へ接近",flyby:"目標軌道を通過・再接近中",orbit:"目的惑星の周回軌道",
-   entry:"大気圏突入",atmosphere:"大気圏内航行",vtol:"VTOL垂直着陸",touchdown:"接地・エンジン停止",landed:"地表・着陸完了"}[this.status]||"航行中";
+   entry:entryProfile(this.stageProgress,bodyById(this.flightBodyId)?.pressure??0).label,atmosphere:(bodyById(this.flightBodyId)?.pressure??0)>0?"大気圏内・空力航行":"低空・推進飛行",vtol:"VTOL垂直着陸",touchdown:"接地・エンジン停止",landed:"地表・着陸完了"}[this.status]||"航行中";
  }
  isNearHatch(){return !this.carrierDocking?.visitor&&this.interior.deck==="lower"&&(this.interior.distance({x:0,z:SHIP_STERN-1})<=2.9||this.interior.distance(HATCH_SWITCH)<=HATCH_SWITCH.reach);}
  isNearSeat(){return !this.carrierDocking?.visitor&&this.interior.nearHelm;}
@@ -514,12 +516,17 @@ export class ShipJourney{
   if(!this.readyToLand)return {ok:false,message:"目標の周回軌道上で着席し、進路偏差を±12°以内にしてください"};
   if(this.hatchOpen||this.roofHatchOpen)return {ok:false,message:"すべての外ハッチを閉じてください"};
   this.status="entry";this.stageProgress=0;this.interior.hatchPassable=false;
-  return {ok:true,message:"🔥 大気圏突入開始。着陸姿勢を保持してください"};
+  this.navigationTarget=null;this.autopilot=false;this.heading=0;this.attitudeYawDeg=0;
+  this.pitchDeg=0;this.rollDeg=0;this.volThrottle=0;
+  this.airEast=0;this.airNorth=0;this.airVerticalVelocity=0;
+  this.airAltitude=ENTRY_EXIT_M;this.airSpeed=ENTRY_EXIT_SPEED;
+  return {ok:true,message:"降下開始。減速後は手動で地表を飛行し、任意の安全な陸地にVTOL着陸できます"};
  }
  beginVTOL(){
   if(this.status!=="atmosphere"||!this.seated)return {ok:false,message:"大気圏内で操縦席に着席してください"};
   if(this.gearMode==="up")return {ok:false,message:"着陸脚を展開するかAUTOにしてください"};
-  this.status="vtol";this.airSpeed=0;
+  if(this.airSpeed>35)return {ok:false,message:"着陸前にスロットルを戻し、速度を35 m/s以下にしてください"};
+  this.status="vtol";this.airSpeed=0;this.pitchDeg=0;this.rollDeg=0;this.volThrottle=0;this.throttle=0;this.airVerticalVelocity=0;
   return {ok:true,message:"🛬 垂直着陸開始。降下用スラスターで減速します"};
  }
  setLandingSite(site){
@@ -572,6 +579,7 @@ export class ShipJourney{
  steer(n){
   if(this.carrierDocking&&(this.carrierDocking.stage!=="approach"||this.carrierDocking.assist))return;
   if(!finite(n))throw Error("Invalid heading");
+  if(this.status==="entry")return;
   this.heading=clamp(this.heading+n,-60,60);
   this.attitudeYawDeg=((this.attitudeYawDeg+n+180)%360+360)%360-180;
   if(this.status==="atmosphere")this.rollDeg=clamp(this.rollDeg-n*2.2,-25,25);
@@ -579,6 +587,7 @@ export class ShipJourney{
  pitch(n){
   if(this.carrierDocking&&(this.carrierDocking.stage!=="approach"||this.carrierDocking.assist))return this.pitchDeg;
   if(!finite(n))throw Error("Invalid pitch");
+  if(this.status==="entry")return this.pitchDeg;
   this.pitchDeg=((this.pitchDeg+n+180)%360+360)%360-180;
   return this.pitchDeg;
  }
@@ -598,18 +607,17 @@ export class ShipJourney{
    const volPower=Math.abs(this.volThrottle);
    if(this.horizon)this.pitchDeg*=Math.exp(-step*4);
    const engine=this.fuel>0?(this.shipSystems?.parts?.engine??100)/100:0;
-   const desired=Math.max(0,this.throttle)*180*engine;
-   this.airSpeed+=(desired-this.airSpeed)*Math.min(1,step*.6);
-   const braking=Math.min(this.airSpeed,Math.max(0,-this.throttle)*60*engine*step);
-   this.airSpeed-=braking;
+   const air=assistedAirStep({speed:this.airSpeed,vertical:this.airVerticalVelocity,
+    altitude:this.airAltitude,throttle:this.throttle,vol:this.volThrottle,
+    pitchDeg:this.pitchDeg,rollDeg:this.rollDeg,gravity:this.gravityMps2,
+    pressure:bodyById(this.flightBodyId)?.pressure??0,engine},step);
+   const braking=Math.min(this.airSpeed,Math.max(0,-this.throttle)*75*engine*step);
+   this.airSpeed=Math.min(220,air.speed);
    const yaw=this.attitudeYawDeg*Math.PI/180,pitch=this.pitchDeg*Math.PI/180;
    this.airEast+=Math.sin(yaw)*Math.cos(pitch)*this.airSpeed*step;
    this.airNorth+=Math.cos(yaw)*Math.cos(pitch)*this.airSpeed*step;
-   // Lift/hover thrusters counter local gravity while the powered engine is healthy.
-   // Damage or fuel loss leaves residual gravity acting on the ship.
-   this.airVerticalVelocity+=(this.volThrottle*48*engine-this.gravityMps2*(1-clamp(engine,0,1)))*step;
-   if(engine>0)this.airVerticalVelocity*=Math.exp(-engine*step*2);
-   this.airAltitude=Math.max(2,this.airAltitude+(Math.sin(pitch)*this.airSpeed+this.airVerticalVelocity)*step);
+   this.airVerticalVelocity=air.vertical;
+   this.airAltitude=Math.max(2,this.airAltitude+(air.climbMps+this.airVerticalVelocity)*step);
    if(this.airAltitude<=2&&this.airVerticalVelocity<0)this.airVerticalVelocity=0;
    if(this.airAltitude>=ESCAPE_ALTITUDE_M){
     this.airAltitude=ESCAPE_ALTITUDE_M;this.airVerticalVelocity=0;this.volThrottle=0;
@@ -668,8 +676,14 @@ export class ShipJourney{
    if(this.stageProgress>=1){this.status="origin-orbit";this.stageProgress=0;}
   }else if(this.status==="entry"){
    this.fuel=Math.max(0,this.fuel-step*Math.abs(thr)*.28);
-   this.stageProgress=clamp(this.stageProgress+step*(.055+Math.max(0,thr)*.12),0,1);
-   if(this.stageProgress>=1){this.status="atmosphere";this.stageProgress=1;this.airAltitude=700;this.airEast=0;this.airNorth=0;this.airSpeed=0;this.airVerticalVelocity=0;}
+   this.stageProgress=clamp(this.stageProgress+step/ENTRY_SECONDS,0,1);
+   const entry=entryProfile(this.stageProgress,bodyById(this.flightBodyId)?.pressure??0);
+   this.pitchDeg=entry.pitchDeg;
+   if(this.stageProgress>=1){
+    this.status="atmosphere";this.stageProgress=1;this.airAltitude=ENTRY_EXIT_M;
+    this.airEast=0;this.airNorth=0;this.airSpeed=ENTRY_EXIT_SPEED;this.airVerticalVelocity=0;
+    this.pitchDeg=0;this.rollDeg=0;this.volThrottle=0;this.autopilot=false;
+   }
   }else{
    const before=this.routeAlong;
    const motion=advanceRouteMotion({

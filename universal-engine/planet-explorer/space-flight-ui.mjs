@@ -5,12 +5,12 @@ import {departCarrier,cancelCarrierDocking} from "./carrier-docking.mjs?v=202612
 import {pickShipContact,installShipViewGestures} from "./ship-view-gestures.mjs?v=20261219-screw-rack";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {installShipInterior3D} from "./ship-interior-3d.mjs?v=20261229-mech-return";
-import {groundScenePhase} from "./ship-shared-scene.mjs?v=20261229-mech-return";
+import {groundScenePhase} from "./ship-shared-scene.mjs?v=20261231-reentry";
 import {shipTouchAxes,shipTouchPilot} from "./ship-view-controls.mjs?v=20261229-mech-return";
 import {normalizeShipViewSettings,shipCameraStickDelta} from "./ship-dashboard-layout.mjs?v=20261116-crew-recall-v1";
 import {installShipSensorHUD} from "./ship-sensor-hud.mjs?v=20261229-mech-return";
 import {installShipCockpitHologram} from "./ship-cockpit-hologram.mjs?v=20261229-mech-return";
-import {windshieldTelemetry,windshieldBodyId,paintWindshieldHUD} from "./ship-windshield-hud.mjs?v=20261116-pitch-ladder";
+import {windshieldTelemetry,windshieldBodyId,paintWindshieldHUD} from "./ship-windshield-hud.mjs?v=20261231-reentry";
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function disk(ctx,x,y,r,color){
  const gradient=ctx.createRadialGradient(x-r*.27,y-r*.32,1,x,y,r);
@@ -618,7 +618,8 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
   const target=bodyById(v.destinationId||(v.status==="atmosphere"?v.originId:null))||{name:"目的地未設定",color:"#a8e2e6"},origin=bodyById(v.originId);
   $("flight-route").textContent=v.isCrewTest?"船内クルーテスト":"🚀 "+origin.name+" → "+target.name+(v.navigationTarget?" ／ 🎯 "+v.navigationTarget.name:"");
   const entryView=["entry","atmosphere","vtol","touchdown"].includes(v.status);
-  const height=entryView?Math.round(groundScenePhase(v).lift):null;
+  const scene=entryView?groundScenePhase(v):null;
+  const height=scene?Math.round(scene.lift):null;
   const gravityBody=entryView||["docked","landed"].includes(v.status)?bodyById(v.flightBodyId||v.originId):null;
   const gAlt=height??0;
   const gravity=gravityBody?gravityBody.gravity*Math.pow(gravityBody.radiusM/(gravityBody.radiusM+gAlt),2):null;
@@ -639,12 +640,12 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
    paintWindshieldHUD(windshieldCtx,cw,ch,glassData);
   }
   $("flight-phase").textContent="段階："+v.phase+
-   (height!==null?" ／ 対地高度 約"+height.toLocaleString("ja-JP")+"m":
+   (height!==null?" ／ 対地高度 約"+height.toLocaleString("ja-JP")+"m"+(scene.entry? " ／ 熱負荷 "+Math.round(scene.entry.heat*100)+"%":"") :
     v.kind==="surface-to-surface"&&!v.autopilot&&["cruise","approach","flyby"].includes(v.status)?" ／ 惑星へ接近すると着陸降下":"");
   $("flight-fuel").textContent="燃料："+Math.round(v.fuel)+"%";
   const courseSpeed=Math.hypot(v.routeVelocity?.along||0,v.routeVelocity?.cross||0,v.verticalVelocity||0)*100;
   $("flight-heading").textContent="進路："+Math.round(v.heading)+"° / 機首："+Math.round(v.pitchDeg||0)+
-   "° / "+(v.status==="atmosphere"?"速度 "+Math.round(v.airSpeed)+ " m/s ／ 重力 "+v.gravityMps2.toFixed(2)+" m/s²":"航路速度 "+courseSpeed.toFixed(2)+"%/秒")+
+   "° / "+(scene?.entry?"突入速度 約 "+Math.round(scene.entry.speedMps).toLocaleString("ja-JP")+" m/s":v.status==="atmosphere"?"速度 "+Math.round(v.airSpeed)+ " m/s ／ 重力 "+v.gravityMps2.toFixed(2)+" m/s²":"航路速度 "+courseSpeed.toFixed(2)+"%/秒")+
    (v.canTranslate?" / XYZ "+shipEncounterPosition(v).map(n=>Math.round(n)).join(", ")+" m":"");
   $("flight-auto").textContent=v.autopilot?"🧭 自動ON":"🧭 自動OFF";
   $("flight-auto").setAttribute("aria-pressed",String(v.autopilot));
@@ -656,7 +657,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
   renderVOL(v,Math.round((v.volThrottle||0)*100)+"%");
 
   const groundReady=["preflight","docked","landed"].includes(v.status);
-  main.textContent=v.status==="atmosphere"?"🛬 VTOL着陸":v.status==="vtol"?"🛬 垂直降下中":groundReady?"🚀 離陸":v.readyToLand?"🔥 大気圏突入":
+  main.textContent=v.status==="entry"?"降下・減速中":v.status==="atmosphere"?(v.airSpeed>35?"減速して着陸":"🛬 VTOL着陸"):v.status==="vtol"?"🛬 垂直降下中":groundReady?"🚀 離陸":v.readyToLand?"🔥 大気圏突入":
    v.status==="origin-orbit"&&v.destinationId?"🛰️ 惑星間航行開始":
    v.status==="origin-orbit"||v.status==="parking-orbit"?"🧭 航路を設定":
    v.status==="touchdown"?"🛬 接地確認":v.status==="landed"?"✅ 着陸完了":"🛰️ 航行中";
@@ -672,7 +673,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
    $("flight-hud").textContent=v.isCrewTest?"乗員へ近づいてアクションを選択":entryView?
     "🛬 "+target.name+" / "+(v.landingSite?"着陸地点を捕捉":"地表測量中")+
     "\n"+(v.status==="touchdown"?"接地・エンジン停止":("高度 約"+height.toLocaleString("ja-JP")+"m"))+
-    "\n"+(v.status==="touchdown"?"操縦席から外の地表を確認できます":v.status==="atmosphere"?"スティック：旋回・上昇下降／レバー：速度／VTOL着陸で降下":"進入姿勢を維持してください"):
+    "\n"+(v.status==="touchdown"?"操縦席から外の地表を確認できます":v.status==="atmosphere"?"スティック：旋回・上昇下降／レバー：速度／35 m/s以下で任意地点にVTOL着陸":"自動減速中。赤熱が消えると手動飛行へ移行します"):
     "3D SHARED SCENE · "+v.phase+"\n"+target.name+" "+Math.round(v.progress*100)+
     "% / 航路速度 "+courseSpeed.toFixed(2)+"%/秒"+(v.status==="flyby"?"\n⚠ 高速通過・逆噴射で減速":"");
    return;
