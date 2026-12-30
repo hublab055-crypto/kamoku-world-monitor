@@ -1,5 +1,6 @@
 import {INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261229-mech-return";
-import {guidedPedals} from "./monitor-story.mjs?v=20261230-story";
+import {monitorDismountSpot} from "./monitor-guide.mjs?v=20261231-polish";
+import {monitorDriveInput,monitorReturnAligned} from "./monitor-story.mjs?v=20261231-polish";
 import {pedalInput,speedLabel,equipmentExtended} from "./vehicle-drive-controls.mjs?v=20261227-mech";
 import {EngineService,ENGINE_STAND,engineServiceBenchVisuals} from "./engine-service.mjs?v=20261229-mech-return";
 import {installEngineServiceUI} from "./engine-service-ui.mjs?v=20261229-mech-return";
@@ -482,10 +483,12 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
   model.position="parking";model.enableMonitorTwoSeats();thirdPerson=true;halt();
   const p={...drivePose("parking",model.spec),x:point.x,z:point.z,y,yaw:Math.atan2(target.x-point.x,-(target.z-point.z)),engine:true};
   model.drive=p;model.surfaceActive=true;model.surfacePose=surfacePoseSnapshot(p,ctx.controller,ctx.bodyId);
-  monitorRide={target:{...target},returning,arrived:false};ctx.placePlayer(p,p,0);return true;
+  monitorRide={target:{...target},returning,manual:returning,arrived:false};ctx.placePlayer(p,p,0);return true;
  },
  monitorEndRide(){if(!monitorRide?.arrived||!model.surfaceActive)return false;exitQuick();if(model.surfaceActive)return false;monitorRide=null;return true;},
  monitorCancelRide(){monitorRide=null;},
+ monitorReturnReady(){const p=model.drive,r=monitorRide;if(!r?.manual||!p)return false;return monitorReturnAligned(p,r.target);},
+ monitorAutoReturn(){if(!this.monitorReturnReady())return false;monitorRide.manual=false;halt();return true;},
  monitorPortPose(x,z,yaw,y=12,wheelAngle=0){return {...drivePose("parking",model.spec),x,z,y,yaw,wheelAngle};},
  monitorPortParts(p){return model.sampleVisualParts(p);},
  get chaseCamera(){
@@ -589,7 +592,8 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
   }
   if(result==="駐機完了"){
    if(parking.owner===model)closeDrive(i);else fleetUI.finishParking(i);
-   Object.assign(i,{x:1.55,z:SHIP_STERN-1.2,deck:"lower",yaw:0});
+   const spot=parking.owner===model&&model.monitorTwoSeats?monitorDismountSpot(model.parkedLocation,(x,z)=>i.canOccupy(x,z,{deck:"lower",ignoreCrew:true})):null;
+    Object.assign(i,{...(spot??{x:1.55,z:SHIP_STERN-1.2}),deck:"lower",yaw:0,pitch:0});
   }
   manualEntry=result!=="駐機完了";parking=null;log(result);
  }
@@ -624,7 +628,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
   if(!ctx||ctx.bodyId!==model.surfacePose?.bodyId){model.drive=null;model.surfaceActive=false;halt();return;}
   if(!ctx.canDrive){this.parkSurface();return;}
   const controller=ctx.controller,frame=shipFrame(controller,ctx.site),ground=(x,z)=>surfaceHeight(controller,x,z);
-  const previous=model.drive,input=monitorRide?guidedPedals(model.drive,monitorRide.target,monitorRide):readPedals(model.drive,ctx.steer??0,!ctx.canDrive);
+  const previous=model.drive,input=monitorDriveInput(model.drive,monitorRide,readPedals(model.drive,ctx.steer??0,!ctx.canDrive));
   if(monitorRide&&!monitorRide.returning&&Math.hypot(previous.x-monitorRide.target.x,previous.z-monitorRide.target.z)<.8&&Math.abs(previous.speed)<.15){monitorRide.arrived=true;previous.speed=0;input.throttle=0;input.brake=1;}
   let remain=Math.min(.16,Math.max(0,dt));while(remain>1e-6){
    const step=Math.min(.025,remain);model.drive=stepSurfaceDrive(model.drive,input,step,{ground,blocked:(a,b)=>surfaceHullBlocked(b,frame)||ctx.blocked?.(a,b)});remain-=step;
@@ -634,7 +638,8 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
   // teleport, and no new vehicle instance is created at the transition.
   if(frame&&ctx.site?.hatchOpen&&approachingRamp(p,previous,frame,true)){
    const local=surfaceToShipPose(p,frame,getGround);
-   if(local){const old=model.surfacePose;model.surfacePose=null;model.surfaceActive=false;model.drive=local;
+   if(local){if(monitorRide?.returning){if(Math.abs(Math.atan2(Math.sin(local.yaw),Math.cos(local.yaw)))>.35||local.speed<0){ctx.placePlayer(p,p,surfaceLookYaw);return;}local.speed=Math.min(local.speed,2.4);}
+     const old=model.surfacePose;model.surfacePose=null;model.surfaceActive=false;model.drive=local;
     if(onSurfaceReturn(local,surfaceLookYaw,surfaceLookPitch)){monitorRide=null;try{save();}catch{log("車両位置の保存に失敗しました");}return;}
     model.surfacePose=old;model.surfaceActive=true;model.drive=p;
    }
@@ -643,7 +648,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
   if(surfaceSaveElapsed>=5){surfaceSaveElapsed=0;try{save();}catch{log("車両位置の自動保存に失敗しました");}}
   quick("engine").textContent=p.engine?"エンジン ON":"エンジン OFF";
   quick("speed").textContent=speedLabel(p,true);
-  quick("exit").disabled=Math.abs(p.speed)>.1;quick("exit").textContent="降りる";return;
+  quick("exit").disabled=!!monitorRide||Math.abs(p.speed)>.1;quick("exit").textContent="降りる";return;
  }
  if(!v?.active||!i||!v.isGrounded?.()){model.drive=null;if(i){i.buggyMounted=false;delete i.buggyQuickDrive;delete i.buggyEyeY;delete i.buggyHeading;delete i.buggyLookYaw;}controls.hidden=true;hud.hidden=true;halt();return;}
  model.tick(readPedals(model.drive,getSteer()),dt,{hatch:v.hatchOpen,innerHatch:v.airlock?.inner!==false,ground:getGround});
