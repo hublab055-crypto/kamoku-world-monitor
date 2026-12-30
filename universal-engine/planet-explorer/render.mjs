@@ -2848,7 +2848,7 @@ export class ExplorerRenderer{
    const portId=dockPortId(d),curved=rotatingHabitat(portId)&&isCity(p)&&!yardView,seconds=Date.now()/1000;
    const id=ringId(p),transfer=curved?transferPose(p,seconds):null,cx=transfer?.x??p.x,cz=transfer?.z??p.z,eyeHeight=curved?ringRideHeight(p):1.62;
    const eye=[cx,PORT_FLOOR+eyeHeight,cz],target=[eye[0]+Math.sin(p.yaw)*Math.cos(p.pitch),eye[1]+Math.sin(p.pitch),eye[2]-Math.cos(p.yaw)*Math.cos(p.pitch)];
-   const monitorWalk=this.monitorStory?.version===2&&this.monitorStory.stage!=="done"&&!p.monitorRide&&!p.ringRide&&!p.ringTransfer&&!yardView&&!xr;
+   const monitorWalk=this.monitorStory?.version===2&&!p.monitorRide&&!p.ringRide&&!p.ringTransfer&&!yardView&&!xr;
     if((p.monitorRide||monitorWalk)&&!xr){const distance=p.monitorRide?5.5:2.9;eye[0]=cx-Math.sin(p.yaw)*distance;eye[1]=PORT_FLOOR+(p.monitorRide?3:2.15);eye[2]=cz+Math.cos(p.yaw)*distance;target[0]=cx+Math.sin(p.yaw)*.6;target[1]=PORT_FLOOR+1.2;target[2]=cz-Math.cos(p.yaw)*.6;}
    const desired=curved?(transfer?.height??ringElevation(id,p.x,p.z)):0;
    if(transfer||!curved||this.terraceVisitor!==p||!Number.isFinite(this.terraceEye)){this.terraceEye=desired;this.terraceVisitor=curved?p:null;}
@@ -2940,7 +2940,7 @@ export class ExplorerRenderer{
      }}));
    }
    const interaction=person.greetings.pair;
-   const monitorWalk=this.monitorStory?.version===2&&this.monitorStory.stage!=="done"&&!person.buggyMounted&&!xr&&!chase&&!remote&&!person.seated&&!interaction;
+   const monitorWalk=this.monitorStory?.version===2&&!person.buggyMounted&&!xr&&!chase&&!remote&&!person.seated&&!interaction;
     const crewCamera=monitorWalk||!person.buggyMounted&&!xr&&!chase&&!remote&&!person.seated&&!["ramp","roof","roof-ramp"].includes(person.deck)&&person.z<INNER_HATCH_Z-.28&&!(person.deck==="upper"&&person.z>=ROOF_INNER_Z-1)&&Boolean(this.shipCrewView||interaction||person.cabinActivity);
    if(!crewCamera)this.shipCrewCamera=null;
    if(crewCamera){
