@@ -1,3 +1,4 @@
+import {entryGlobeGeometry,entryPlasmaGeometry} from "./ship-entry-profile.mjs";
 import {mechVisual} from "./crew-mech.mjs?v=20261230-mech-navigation";
 import {cityGreeneryGeometry,ringGreenerySector,greenerySectorCenter,GREENERY_SECTOR_LENGTH} from "./station-greenery-geometry.mjs?v=20261228-water-core";
 import {CREW_CABINS} from "./ship-cabin-life.mjs?v=20261228-life";
@@ -118,9 +119,9 @@ import {spacecraftGroundGeometry,spacecraftCockpitCrewWindowGeometry} from "./sp
 import {COCKPIT_SWITCHES,COCKPIT_LEVER} from "./ship-control-hit.mjs?v=20261229-mech-return";
 import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT_X,XR_HOLO_READOUT_Y,xrHologramReadouts} from "./ship-hologram-vr.mjs?v=20261229-mech-return";
 import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20261229-mech-return";
-import {windshieldTelemetry,windshieldBodyId,compassLabel,pitchLadderOffset} from "./ship-windshield-hud.mjs?v=20261116-pitch-ladder";
+import {windshieldTelemetry,windshieldBodyId,compassLabel,pitchLadderOffset} from "./ship-windshield-hud.mjs?v=20261231-reentry";
 import {starshipDescentHeight} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
-import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261229-mech-return";
+import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261231-reentry";
 import {shipCameraPose} from "./ship-view-controls.mjs?v=20261229-mech-return";
 import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261229-mech-return";
 import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261229-mech-return";
@@ -993,6 +994,9 @@ export class ExplorerRenderer{
     new Mesh(gl,sharedShipInteriorGeometry(true,0))
    ];
    this.shipPlanetSphere=new Mesh(gl,celestialBallGeometry([1,1,1]));
+   this.shipEntryPlasma=new Mesh(gl,entryPlasmaGeometry());
+   this.shipEntryGlobe=null;this.shipEntryGlobeTerrain=null;
+   this.shipEntryClouds=null;this.shipEntryCloudKey="";
    this.shipTurretMeshes=Object.fromEntries(["pulse","missile","ciws","machinegun"].map(kind=>
     [kind,Object.fromEntries(Object.entries(shipTurretGeometry(kind)).map(([part,g])=>[part,new Mesh(gl,g)]))]));
    this.defaultGroundTurrets=normalizeTurrets();
@@ -2908,7 +2912,8 @@ export class ExplorerRenderer{
    if(!v?.interior)return "ground";
    if(v.carrierDocking?.visitor)return this.renderCarrierDeck(asp,dt);
    const phase=groundScenePhase(v),person=v.interior,sky=phase.sky;
-   gl.clearColor(.012+sky*.39,.023+sky*.58,.051+sky*.71,1);
+   const heat=phase.entry?.heat||0;
+   gl.clearColor(.012+sky*.39+heat*.22,.023+sky*.58*(1-heat*.48),.051+sky*.71*(1-heat*.68),1);
    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
    gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
    gl.uniform3fv(this.uFogParams,new Float32Array([0,1,0]));
@@ -2918,9 +2923,7 @@ export class ExplorerRenderer{
    const portableReady=this.playerPortableAimActive&&person.deck==="roof";
    const remote=!portableReady&&this.shipRemotePilot&&!v.seated&&!person.buggyMounted;
    const chase=!person.buggyMounted&&this.xrView?.mode!=="vr"&&this.shipCameraMode==="chase"&&Boolean(v.seated||remote||person.mode==="cockpit");
-   const landingAttitude=v.status==="entry"&&v.seated?
-    -.30*Math.sin(Math.PI*Math.min(1,Math.max(0,v.stageProgress||0))*.92):
-    v.status==="touchdown"&&v.seated?-.08*(1-(v.touchdownElapsed||0)/1.7):0;
+   const landingAttitude=v.status==="touchdown"&&v.seated?-.08*(1-(v.touchdownElapsed||0)/1.7):0;
    const camera=shipCameraPose({mode:chase?"chase":"cockpit",
     wide:this.shipWideView,fovDeg:this.shipCockpitFov,distance:this.shipChaseDistance,
     orbitYaw:this.shipOrbitYaw,orbitPitch:this.shipOrbitPitch,
@@ -3010,8 +3013,6 @@ export class ExplorerRenderer{
    const nose=(Number.isFinite(v.pitchDeg)?v.pitchDeg:0)*DEG;
    const bank=(v.status==="atmosphere"?(v.rollDeg||0):0)*DEG;
    const inertialModel=multiply4(rotZ(-bank),multiply4(rotX(-nose),rotateY(yaw)));
-   if(sky<.91)
-    this.drawMesh(this.shipStars,multiply4(vp,inertialModel),[1,1,1],1,1);
    const contacts=shipSensorContacts(v,this.shipCombat);
    // Entry needs the *destination's* terrain before the player reaches it.
    // Exactly the same geodetic pad is later used to place the visible hull.
@@ -3024,12 +3025,67 @@ export class ExplorerRenderer{
    if(arrival&&["atmosphere","vtol"].includes(v.status)){
     const east=Math.round(residualEast/500)*500,north=Math.round(residualNorth/500)*500;
     const r=groundTerrain.planet.radiusM;
-    site={...site,lat:site.lat+north/r*180/Math.PI,
-     lon:site.lon+east/(r*Math.max(.05,Math.cos(site.lat*Math.PI/180)))*180/Math.PI};
+    site={...site,...geoOffset(site.lat,site.lon,east,north,r)};
     residualEast-=east;residualNorth-=north;
    }
+   if(site&&groundTerrain&&phase.near){
+    const weather=arrival?.weather?.sample?.(site.lat,site.lon,site.padElevationM??0)||(!arrival?this.sceneWeather?.sample(site.lat,site.lon,site.padElevationM??0):{});
+    const optics=environmentOptics({planet:groundTerrain.planet,lat:site.lat,lon:site.lon,
+     pressure:bodyById(groundTerrain.planet.id)?.pressure??0,weather,heightM:phase.lift,quality:this.adaptiveTerrainLOD.level});
+    const warm=(c,gain)=>c.map((n,i)=>Math.min(1,n*(1-heat*.42)+[.42,.065,.018][i]*heat*gain));
+    this.drawAtmosphereSky(multiply4(vp,inertialModel),{...optics,zenith:warm(optics.zenith,.70),horizon:warm(optics.horizon,1)});
+   }
+   if(sky<.91){
+    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+    this.drawMesh(this.shipStars,multiply4(vp,inertialModel),[1,1,1],Math.max(0,1-sky/.91)*(1-heat*.65),1);
+    gl.depthMask(true);gl.disable(gl.BLEND);
+   }
+   this.shipTargets=[];
+   if(phase.showGlobe){
+    const progress=v.progress||0,target=bodyById(v.destinationId||v.originId),origin=bodyById(v.originId);
+    const body=v.status==="ascent"||v.status==="origin-orbit"&&!v.destinationId?origin:target;
+    const hex=(body?.color||"#95bee5").replace("#","");
+    const rgb=[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255);
+    const contact=contacts.find(c=>c.id==="planet");
+    const remaining=Math.hypot(1-(v.routeAlong??progress),v.crossTrack||0,v.routeVertical||0);
+    const proximity=Math.max(0,1-Math.min(1,remaining));
+    let radius=contact?.routeView?(v.status==="orbit"&&v.autopilot?80:300):
+     v.status==="ascent"?100+phase.lift*.020:10+Math.pow(proximity,2.5)*210;
+    let celestial=contact?.position||[0,-50,-420],mesh=this.shipPlanetSphere,tint=rgb,orientation=null;
+    if(phase.entry){
+     const p=phase.entry.progress;
+     radius=300+1400*p*p;
+     const angle=.14+1.1*p;
+     const distance=radius+125*(1-p)+45;
+     celestial=[0,-Math.sin(angle)*distance,-Math.cos(angle)*distance];
+     if(arrival&&site&&body){
+      if(this.shipEntryGlobeTerrain!==arrival.terrain){
+       this.shipEntryGlobe?.destroy();this.shipEntryGlobe=new Mesh(gl,entryGlobeGeometry(arrival.terrain,body));
+       this.shipEntryGlobeTerrain=arrival.terrain;
+      }
+      mesh=this.shipEntryGlobe;tint=[1,1,1];
+      const frame=eastNorthUp(site.lat,site.lon),sa=Math.sin(angle),ca=Math.cos(angle);
+      orientation=[...frame.east.map((_,i)=>[frame.east[i],frame.up[i]*sa+frame.north[i]*ca,frame.up[i]*ca-frame.north[i]*sa,0]).flat(),0,0,0,1];
+     }
+    }
+    const projection=projectScreen(vp,celestial);
+    if(projection&&!phase.entry)this.shipTargets.push({...projection,id:"planet",name:"目的惑星"});
+    const center=translate(...celestial);
+    const globe=multiply4(center,multiply4(orientation||scale3(1,1,1),scale3(radius,radius,radius)));
+    // A far background pass lets the metre-scale terrain occlude the globe
+    // during the overlap; never let a compressed celestial radius clip hills.
+    if(phase.entry)gl.depthMask(false);
+    const air=Math.min(1,Math.pow(Math.max(0,body?.pressure||0),.35));
+    if(air>.01){
+     gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+     this.drawMesh(this.shipPlanetSphere,multiply4(vp,multiply4(center,scale3(radius*1.032,radius*1.032,radius*1.032))),[1,1,1],.26*air,1,[.3,.64,1]);
+     gl.disable(gl.BLEND);gl.depthMask(!phase.entry);
+    }
+    this.drawMesh(mesh,multiply4(vp,globe),[.48,.89,.57],1,.78,tint);
+    gl.depthMask(true);
+   }
    if(phase.showGround&&site&&groundTerrain){
-    const radius=phase.lift>1800?18000:phase.lift>350?6200:phase.lift>80?1850:650;
+    const radius=phase.lift>7000?27500:phase.lift>1800?18000:phase.lift>350?6200:phase.lift>80?1850:650;
     const key=[groundTerrain.planet.id,site.lat.toFixed(5),site.lon.toFixed(5),
      radius,site.yaw?.toFixed(3)||0,v.isGrounded?.()?"ground":"air"].join(":");
     if(key!==this.shipTerrainKey){
@@ -3046,7 +3102,7 @@ export class ExplorerRenderer{
     }
     const pad=Number.isFinite(site.padElevationM)?site.padElevationM:
      terrainSurface(groundTerrain,site.lat,site.lon).elevationM;
-    const groundMatrix=multiply4(multiply4(rotX(v.status==="atmosphere"?-nose:0),rotateY(["atmosphere","vtol"].includes(v.status)?yaw:-(site.yaw||0))),
+    const groundMatrix=multiply4(multiply4(rotZ(-bank),multiply4(rotX(["entry","atmosphere"].includes(v.status)?-nose:0),rotateY(["entry","atmosphere","vtol"].includes(v.status)?yaw:-(site.yaw||0)))),
      translate(-residualEast,-pad-2.0-phase.lift,residualNorth));
     const approachWeather=arrival?.weather?.sample?.(site.lat,site.lon,pad)||(!arrival?this.sceneWeather?.sample(site.lat,site.lon,pad):{});
     const approachOptics=environmentOptics({planet:groundTerrain.planet,lat:site.lat,lon:site.lon,pressure:bodyById(groundTerrain.planet.id)?.pressure??1,weather:approachWeather,heightM:phase.lift,quality:this.adaptiveTerrainLOD.level});
@@ -3067,29 +3123,26 @@ export class ExplorerRenderer{
      for(const mesh of this.trees.slice(0,20))this.drawInstancedMesh(mesh,groundVP,[.65,.88,.46],1,.63);
     }
     this.setOpticalFog({startM:0,endM:1,opacity:0,color:[0,0,0]});
+    const pressure=bodyById(groundTerrain.planet.id)?.pressure??0;
+    if(pressure>.1&&["entry","atmosphere","vtol"].includes(v.status)){
+     const cloudKey=[groundTerrain.planet.id,groundTerrain.planet.seed].join(":");
+     if(this.shipEntryCloudKey!==cloudKey){
+      this.shipEntryClouds?.destroy();
+      this.shipEntryClouds=new Mesh(gl,groundCloudGeometry({seed:groundTerrain.planet.seed,radius:2100,baseElevation:0,cloudCover:.52}));
+      this.shipEntryCloudKey=cloudKey;
+     }
+     const density=Math.min(1,pressure),cover=phase.entry?Math.max(.22,phase.entry.cloud):.62;
+     gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+     for(const level of [7800,2600]){
+      const height=level+pad;
+      const drift=(v.elapsedSeconds||0)*3;
+      const cloudModel=multiply4(groundMatrix,multiply4(translate(drift,height-800,0),scale3(8,2,8)));
+      this.drawMesh(this.shipEntryClouds,multiply4(vp,cloudModel),[.62,.90,1],cover*density*.46,1,[1,.97,.94]);
+     }
+     gl.depthMask(true);gl.disable(gl.BLEND);
+    }
    }
    if(v.isGrounded?.()&&phase.showGround&&!arrival){this.drawSurfaceSecurity(vp,{shipLocal:true});this.drawImpactScars(multiply4(vp,translate(0,-2,0)),this.surfaceStarship);}
-   this.shipTargets=[];
-   if(phase.showGlobe){
-    const progress=v.progress||0;
-    const target=v.destinationId&&bodyById(v.destinationId);
-    const origin=bodyById(v.originId);
-    let hex=(target?.color||origin?.color||"#95bee5");
-    if(v.status==="ascent"||v.status==="origin-orbit")hex=origin?.color||hex;
-    hex=hex.replace("#","");
-    const rgb=[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255);
-    const remaining=Math.hypot(1-(v.routeAlong??progress),v.crossTrack||0);
-    const proximity=Math.max(0,1-Math.min(1,remaining));
-    const radius=contacts.find(c=>c.id==="planet")?.routeView?(v.status==="orbit"&&v.autopilot?80:300):v.status==="ascent"?100+phase.lift*.020:
-     v.status==="entry"?120+Math.max(0,v.stageProgress||0)*300:
-     ["cruise","approach","flyby","orbit"].includes(v.status)?
-      10+Math.pow(proximity,2.5)*210:120;
-    const celestial=contacts.find(c=>c.id==="planet")?.position||[0,-50,-420];
-    const planetProjection=projectScreen(vp,celestial);
-    if(planetProjection)this.shipTargets.push({...planetProjection,id:"planet",name:"目的惑星"});
-    const globe=multiply4(translate(...celestial),scale3(radius,radius,radius));
-    this.drawMesh(this.shipPlanetSphere,multiply4(vp,globe),[.86,.91,.55],1,.88,rgb);
-   }
    for(const star of contacts.filter(contact=>contact.type==="star")){
     const projection=projectScreen(vp,star.position);
     if(projection)this.shipTargets.push({...projection,id:star.id,name:star.name});
@@ -3276,13 +3329,21 @@ export class ExplorerRenderer{
      this.drawMesh(this.shipExhaustMeshes.cruise,multiply4(vp,jet),[1,1,1],1,.98);
     }
    }
+   if(heat>.005){
+    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+    const pulse=.88+.12*Math.sin((v.elapsedSeconds||0)*12);
+    const flow=Math.sin((v.elapsedSeconds||0)*6)*1.1;
+    this.drawMesh(this.shipEntryPlasma,multiply4(vp,multiply4(translate(0,0,flow),scale3(1.12,1.12,1))),[1,1,1],heat*.52*pulse,1);
+    this.drawMesh(this.shipEntryPlasma,multiply4(vp,multiply4(translate(0,0,3-flow),scale3(1.55,1.38,1.18))),[1,1,1],heat*.22,1,[1,.4,.25]);
+    gl.depthMask(true);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.disable(gl.BLEND);
+   }
    if(chase){
     // Chase camera is ship-local: swiping orbits the camera; ship heading
     // rotates the inertial sky, not the camera's stored orbit offset.
     const bank=(v.status==="atmosphere"?(v.rollDeg||0):0)*DEG;
     const bankedVP=multiply4(vp,rotZ(bank));
     this.drawMesh(v.interior.orbitalExterior?this.surfaceShipMeshes[2]:v.gearDown===false?this.shipGearUpMesh:v.hatchOpen&&v.isGrounded?.()&&site?this.groundedRampMesh(site,true):this.surfaceShipMeshes[v.hatchOpen?1:0],
-     bankedVP,[.57,.89,.49],1,.83);
+     bankedVP,[.57,.89,.49],1,.83,[1,1-heat*.35,1-heat*.56]);
     this.drawShipWindowCrew(vp,rotZ(bank),[1,1,1],dt);
     if(Math.abs(v.volThrottle)>.01&&v.fuel>0&&!v.isGrounded?.()){
      for(const x of [-2.7,2.7]){
@@ -3307,7 +3368,7 @@ export class ExplorerRenderer{
      }
     }
    }else{
-    this.drawMesh(v.hatchOpen&&v.isGrounded?.()&&site?this.groundedRampMesh(site):this.shipUnifiedMeshes[v.interior.orbitalExterior?2:v.hatchOpen?1:0],vp,[.57,.89,.49],1,.83);
+    this.drawMesh(v.hatchOpen&&v.isGrounded?.()&&site?this.groundedRampMesh(site):this.shipUnifiedMeshes[v.interior.orbitalExterior?2:v.hatchOpen?1:0],vp,[.57,.89,.49],1,.83,[1,1-heat*.22,1-heat*.36]);
     const cabinKey=JSON.stringify(v.interior.personalCabin);
     if(this.personalCabinKey!==cabinKey||!this.personalCabinMesh){
      this.personalCabinMesh?.destroy();this.personalCabinMesh=new Mesh(this.gl,personalCabinGeometry(v.interior.personalCabin,UPPER_Y));this.personalCabinKey=cabinKey;
@@ -5076,7 +5137,7 @@ export class ExplorerRenderer{
  destroy(){
    for(const cache of [this.stationGreenery,this.habitatGreenery])if(cache)for(const meshes of cache.values())for(const m of meshes)m.destroy();
    for(const ring of this.habitatRingMeshes)for(const sec of ring.greenery||[])for(const m of [...sec.far,...(sec.near||[])])m.destroy();
-   for(const m of [this.personalCabinMesh,this.interiorRamp?.mesh,this.exteriorRamp?.mesh,this.shipNearTerrainPatch,this.globe,this.globeIslands,this.cloud,this.orbitDetail,this.patch,this.ownerRoadMesh,this.distantLandscape,this.lakeWater,this.riverWater,this.oceanWave,this.groundClouds,...this.trees,...this.meadow,...this.settlement,...this.settlementDecor,...this.residentMeshes,...this.townRoomMeshes.values(),...this.trainRoomMeshes.values(),this.townIndoorAvatarMesh,this.railwayStationMesh,this.railwayConcourseMesh,this.railwayJailMesh,this.custodyFacilityMesh,this.custodyRailMesh,this.custodyDoorMesh,this.harborMesh,this.passengerSteamerMesh,this.ferryCabinMesh,this.railGuardMesh,...Object.values(this.lawPostMeshes),...Object.values(this.lawGuardMeshes).flatMap(x=>[...x.calm,...x.fighting]),this.railwayTrainMesh,this.railWheelSpokes,this.railConnectingRod,this.railSmokePuff,this.stationTrackMesh,this.stationFenceMesh,this.railJourneyPatch,this.railJourneyHorizon,this.railJourneyTrack,this.trainWindowPatch,this.trainWindowHorizon,this.trainPersonMesh,...this.railJourneyTrees,...this.railJourneyGrass,this.selectionRing,this.vrBodySegment,this.vrTabletMesh,this.custodyStarMesh,this.practiceTargetMesh,...this.rigParts.map(x=>x.mesh),...Object.values(this.tools),this.typedArrows.iron,this.typedArrows.fire,...this.bowStrings,...Object.values(this.enemyMeshes),...Object.values(this.animatedEnemies).flatMap(parts=>Object.values(parts)),this.enemyHealthTrack,this.enemyHealthFill,...Object.values(this.buildingMeshes),...Object.values(this.ownerPrimitiveMeshes),...Object.values(this.buggyFastenerMeshes??{}),...Object.values(this.placedMeshes),...Object.values(this.roomMeshes),...Object.values(this.lifeMeshes),...Object.values(this.campMeshes),...Object.values(this.dishMeshes),...Object.values(this.fwResourceMeshes),...Object.values(this.animalMeshes),...Object.values(this.boatMeshes),...this.sailingShipMeshes,this.fishMesh,this.shipCabinShell,this.shipDoorMesh,...this.surfaceShipMeshes,this.carrierMesh,...this.stationMeshes.values(),...this.stationExteriorMeshes.values(),this.stationCityMesh,this.habitatCityMesh,...this.habitatTerraceMeshes,...this.habitatRingMeshes.flatMap(r=>[r.shell,...r.streets,...r.blocks]),...this.habitatPolarMeshes,this.habitatTramMesh,this.habitatEVMesh,this.habitatBridgeMesh,this.habitatShaftMesh,this.habitatLandscapeMesh,this.habitatWaterMesh,this.habitatWaterCageMesh,...this.habitatInnerGuides,this.habitatFishMesh,this.yardMesh,this.yardCraneMesh,this.yardShipMesh,...this.largeInteriorMeshes,this.carrierOfficerMesh,this.carrierGateMesh,this.carrierReadout?.mesh,this.shipGearUpMesh,this.shipRadarGrid,this.shipRadarReadout,...this.shipUnifiedMeshes,this.shipPlanetSphere,...Object.values(this.shipTurretMeshes).flatMap(parts=>Object.values(parts)),this.shipStars,...Object.values(this.shipExhaustMeshes),this.shipTerrainPatch,this.fishingRod,this.fishingFloat,this.seabedMesh,this.deepFishMesh,...Object.values(this.divingEquipmentModels),...Object.values(this.underseaModels),...this.horseTackMeshes.values(),...this.animalGrazeMeshes.values(),...this.farmMeshes.values(),...Object.values(this.glbMeshes).flat()])m?.destroy();
+   for(const m of [this.personalCabinMesh,this.interiorRamp?.mesh,this.exteriorRamp?.mesh,this.shipNearTerrainPatch,this.globe,this.globeIslands,this.cloud,this.orbitDetail,this.patch,this.ownerRoadMesh,this.distantLandscape,this.lakeWater,this.riverWater,this.oceanWave,this.groundClouds,...this.trees,...this.meadow,...this.settlement,...this.settlementDecor,...this.residentMeshes,...this.townRoomMeshes.values(),...this.trainRoomMeshes.values(),this.townIndoorAvatarMesh,this.railwayStationMesh,this.railwayConcourseMesh,this.railwayJailMesh,this.custodyFacilityMesh,this.custodyRailMesh,this.custodyDoorMesh,this.harborMesh,this.passengerSteamerMesh,this.ferryCabinMesh,this.railGuardMesh,...Object.values(this.lawPostMeshes),...Object.values(this.lawGuardMeshes).flatMap(x=>[...x.calm,...x.fighting]),this.railwayTrainMesh,this.railWheelSpokes,this.railConnectingRod,this.railSmokePuff,this.stationTrackMesh,this.stationFenceMesh,this.railJourneyPatch,this.railJourneyHorizon,this.railJourneyTrack,this.trainWindowPatch,this.trainWindowHorizon,this.trainPersonMesh,...this.railJourneyTrees,...this.railJourneyGrass,this.selectionRing,this.vrBodySegment,this.vrTabletMesh,this.custodyStarMesh,this.practiceTargetMesh,...this.rigParts.map(x=>x.mesh),...Object.values(this.tools),this.typedArrows.iron,this.typedArrows.fire,...this.bowStrings,...Object.values(this.enemyMeshes),...Object.values(this.animatedEnemies).flatMap(parts=>Object.values(parts)),this.enemyHealthTrack,this.enemyHealthFill,...Object.values(this.buildingMeshes),...Object.values(this.ownerPrimitiveMeshes),...Object.values(this.buggyFastenerMeshes??{}),...Object.values(this.placedMeshes),...Object.values(this.roomMeshes),...Object.values(this.lifeMeshes),...Object.values(this.campMeshes),...Object.values(this.dishMeshes),...Object.values(this.fwResourceMeshes),...Object.values(this.animalMeshes),...Object.values(this.boatMeshes),...this.sailingShipMeshes,this.fishMesh,this.shipCabinShell,this.shipDoorMesh,...this.surfaceShipMeshes,this.carrierMesh,...this.stationMeshes.values(),...this.stationExteriorMeshes.values(),this.stationCityMesh,this.habitatCityMesh,...this.habitatTerraceMeshes,...this.habitatRingMeshes.flatMap(r=>[r.shell,...r.streets,...r.blocks]),...this.habitatPolarMeshes,this.habitatTramMesh,this.habitatEVMesh,this.habitatBridgeMesh,this.habitatShaftMesh,this.habitatLandscapeMesh,this.habitatWaterMesh,this.habitatWaterCageMesh,...this.habitatInnerGuides,this.habitatFishMesh,this.yardMesh,this.yardCraneMesh,this.yardShipMesh,...this.largeInteriorMeshes,this.carrierOfficerMesh,this.carrierGateMesh,this.carrierReadout?.mesh,this.shipGearUpMesh,this.shipRadarGrid,this.shipRadarReadout,...this.shipUnifiedMeshes,this.shipPlanetSphere,this.shipEntryPlasma,this.shipEntryGlobe,this.shipEntryClouds,...Object.values(this.shipTurretMeshes).flatMap(parts=>Object.values(parts)),this.shipStars,...Object.values(this.shipExhaustMeshes),this.shipTerrainPatch,this.fishingRod,this.fishingFloat,this.seabedMesh,this.deepFishMesh,...Object.values(this.divingEquipmentModels),...Object.values(this.underseaModels),...this.horseTackMeshes.values(),...this.animalGrazeMeshes.values(),...this.farmMeshes.values(),...Object.values(this.glbMeshes).flat()])m?.destroy();
     for(const mesh of this.designGhostMeshes?.values()||[])mesh?.destroy();this.designGhostMeshes?.clear();
     for(const entry of this.ownerCadMeshes.values())entry.mesh?.destroy();this.ownerCadMeshes.clear();
     for(const mesh of this.benchCadMeshes?.values()||[])mesh?.destroy();this.benchCadMeshes?.clear();

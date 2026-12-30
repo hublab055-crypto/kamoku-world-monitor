@@ -36,7 +36,8 @@ test("planet-local east and north offsets convert to geographic degrees",()=>{
  assert.ok(Math.abs(point.lon-1)<.001);
  assert.equal(shipGeodeticPosition(null,0,0,6371000),null);
  assert.equal(shipGeodeticPosition(site,0,0,null),null);
- assert.equal(shipGeodeticPosition({lat:90,lon:0},30,0,6371000),null);
+ const pole=shipGeodeticPosition({lat:90,lon:0},30,0,6371000);
+ assert.ok(pole.lat<90&&pole.lat>89.99&&Math.abs(pole.lon-90)<.001);
 });
 
 test("atmospheric telemetry shows physically named speed, altitude and known coordinates",()=>{
@@ -63,6 +64,8 @@ test("location and numeric speed are never fabricated for missing orbital/entry 
  v.status="entry";
  v.landingSite={bodyId:"earth",lat:35.5,lon:139.5};
  assert.equal(windshieldTelemetry(v,{body,height:6000}).speedMps,null);
+ v.stageProgress=.5;
+ assert.ok(windshieldTelemetry(v,{body,height:6000}).speedMps>125);
  assert.equal(windshieldTelemetry(v,{body:{id:"mars",radiusM:3000000}}).lat,null);
  v.status="cruise";
  assert.equal(windshieldTelemetry(v,{body}),null);

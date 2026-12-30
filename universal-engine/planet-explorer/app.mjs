@@ -58,22 +58,22 @@ import {SolarSystem,BODIES,STAR_SYSTEMS,bodyById,createCelestialPlanet,applyCele
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
-import {ShipJourney} from "./ship-journey.mjs?v=20261230-story";
+import {ShipJourney} from "./ship-journey.mjs?v=20261231-reentry";
 import {SHIP_CREW,SHIP_STATIONS} from "./ship-interior.mjs?v=20261230-story";
 import {SurfaceStarship} from "./surface-starship.mjs?v=20261229-mech-return";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261222-walk-clearance";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
 import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261229-mech-return";
-import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261231-polish";
+import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261231-reentry";
 import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261229-mech-return";
 import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20261229-mech-return";
 import {installCelestialSkyViewport} from "./celestial-sky-viewport.mjs?v=20261112-warp";
 import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
-import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261231-polish";
+import {findLand,terrainSurface,geoLocal,geoOffset} from "./geo.mjs?v=0.8y-harbor";
+import {ExplorerRenderer} from "./render.mjs?v=20261231-reentry";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {STORY_STAGES,STORY_ORE_ID,STORY_ORE_COUNT,STORY_BAR_ID,STORY_PORT,STORY_COMPANY,monitorPortRoute,newStory,isStoryStage,storyAdvance,countOre,timedStage,prepareStoryTurning,storyTurningStep} from "./monitor-story.mjs?v=20261231-polish";
@@ -1351,14 +1351,14 @@ function doFrame(t,source="window",xrFrameInput=null){
    }
    if(voyage?.status==="atmosphere"&&shipArrivalPreview&&voyage.landingSite){
     const base=voyage.landingSite,r=shipArrivalPreview.terrain.planet.radiusM;
-    const point={lat:base.lat+voyage.airNorth/r*180/Math.PI,
-     lon:base.lon+voyage.airEast/(r*Math.max(.05,Math.cos(base.lat*Math.PI/180)))*180/Math.PI};
+    const point=geoOffset(base.lat,base.lon,voyage.airEast,voyage.airNorth,r);
     const ground=terrainSurface(shipArrivalPreview.terrain,point.lat,point.lon);
     const floor=ground.elevationM-base.padElevationM+2;
     const descending=Math.sin(voyage.pitchDeg*Math.PI/180)*voyage.airSpeed+voyage.airVerticalVelocity<0||voyage.fuel===0;
     if(voyage.airAltitude<=Math.max(2.1,floor)){
      voyage.airAltitude=Math.max(2,floor);
-     if(descending){
+     if(voyage.airVerticalVelocity<0)voyage.airVerticalVelocity=0;
+     if(descending&&voyage.airSpeed<=35&&voyage.seated){
       const landing=finishCelestialVoyage();
       if(!landing.ok){voyage.airAltitude+=20;if(landing.message)log(landing.message);}
      }
@@ -2522,11 +2522,10 @@ function prepareShipArrival(){
 function finishCelestialVoyage(){
  if(voyage?.kind==="surface-to-surface"){
   if(voyage.status==="atmosphere"){
-   if(voyage.gearMode==="up")return voyage.beginVTOL();
+   if(voyage.gearMode==="up"||!voyage.seated||voyage.airSpeed>35)return voyage.beginVTOL();
    try{
     const base=voyage.landingSite,r=shipArrivalPreview.terrain.planet.radiusM;
-    const lat=base.lat+voyage.airNorth/r*180/Math.PI;
-    const lon=base.lon+voyage.airEast/(r*Math.max(.05,Math.cos(base.lat*Math.PI/180)))*180/Math.PI;
+    const {lat,lon}=geoOffset(base.lat,base.lon,voyage.airEast,voyage.airNorth,r);
     const pad=evaluateStarshipPad(shipArrivalPreview.terrain,lat,lon,voyage.attitudeYawDeg*Math.PI/180);
     if(!pad?.safe)return {ok:false,message:"着陸地点が水面または急斜面です。平坦な陸地へ移動してください"};
     voyage.airAltitude=Math.max(0,voyage.airAltitude+base.padElevationM-pad.padElevationM);
