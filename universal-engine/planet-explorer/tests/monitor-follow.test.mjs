@@ -68,3 +68,19 @@ test("wider two-seat buggy drives to ore site and still fits real ramp handoff",
  for(let k=0;k<6000;k++){const old=p;p=stepSurfaceDrive(p,guidedPedals(p,{x:0,z:EXIT_RAMP.end-3},{returning:true}),.025,world);if(approachingRamp(p,old,frame,true)){handoff=surfaceToShipPose(p,frame,()=>0);break;}}
  assert.ok(handoff);assert.equal(handoff.spec.track,1.9);
 });
+
+import {guideGaze,monitorDismountSpot} from "../monitor-guide.mjs";
+test("guide gaze twists neck/waist without reversing direction",()=>{const g={x:0,z:0,yaw:0},look=guideGaze(g,{x:0,z:-2},0);assert.equal(g.yaw,0);assert.ok(Math.abs(look.yaw)<=.58);assert.ok(Math.abs(look.waistYaw)<=.14);});
+test("monitor dismount searches lateral parking positions, not the airlock",()=>{const p={x:5,z:2,yaw:Math.PI};const q=monitorDismountSpot(p,(x,z)=>x>5&&Math.abs(z-2)<.1);assert.ok(q);assert.ok(Math.hypot(q.x-p.x,q.z-p.z)<2);});
+
+import {monitorDriveInput,monitorReturnAligned} from "../monitor-story.mjs";
+test("return driving preserves player pedals, caps overspeed, and offers entry only near an aligned ramp",()=>{
+ const input={steer:.4,throttle:.7,brake:0,reverse:false},p={x:0,z:25,yaw:0,speed:2},r={manual:true,returning:true,target:{x:0,z:15}};
+ assert.deepEqual(monitorDriveInput(p,r,input),input);
+ assert.equal(monitorDriveInput({...p,speed:5},r,input).throttle,0);
+ assert.ok(monitorReturnAligned(p,r.target));assert.equal(monitorReturnAligned({...p,yaw:Math.PI},r.target),false);
+ assert.equal(monitorReturnAligned({...p,z:40},r.target),false);
+});
+
+import {crewGestureVisible} from "../ship-crew-greetings.mjs";
+test("normal crew interactions omit restricted gestures even when nearby",()=>{for(const kind of ["handshake","salute","thumbsUp"])assert.ok(crewGestureVisible(kind));for(const kind of ["hug","kiss","handhold"]){assert.equal(crewGestureVisible(kind),false);assert.ok(crewGestureVisible(kind,true));}});
