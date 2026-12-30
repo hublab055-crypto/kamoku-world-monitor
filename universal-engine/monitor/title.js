@@ -4,11 +4,11 @@
   const message = document.getElementById("message");
   const game = "../planet-explorer/?edition=monitor&start=";
   let store, session;
-  function refresh() {
+  function refresh(event) {
     try {
       store = ueMonitor.scope(window.localStorage);
       session = ueMonitor.scope(window.sessionStorage);
-      store.setItem("__probe", "1"); store.removeItem("__probe");
+      if (event?.type !== "storage") { store.setItem("__probe", "1"); store.removeItem("__probe"); }
       newButton.disabled = false;
       loadButton.disabled = !ueMonitor.readSave(store);
     } catch (_) {
@@ -30,6 +30,8 @@
   });
   if (new URLSearchParams(location.search).get("error") === "storage") message.textContent = "保存領域を準備できませんでした。";
   window.addEventListener("pageshow", refresh);
-  window.addEventListener("storage", refresh);
+  window.addEventListener("storage", event => {
+    if (event.key === null || event.key === ueMonitor.PREFIX + ueMonitor.SAVE_KEY) refresh(event);
+  });
   refresh();
 })();
