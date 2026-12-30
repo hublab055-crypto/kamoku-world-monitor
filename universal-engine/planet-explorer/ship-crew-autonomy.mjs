@@ -62,8 +62,7 @@ export class ShipCrewAutonomy{
  begin(interior,context={}){
   if(this.phase!=="idle"||crewRoutineSafety(context.status)!=="active")return false;
   const choices=PAIRS.map((_,i)=>PAIRS[(this.cycle+i)%PAIRS.length]);
-  const pair=choices.find(ids=>ids.every(id=>crewRoutineEligible(
-   interior.crew.find(c=>c.id===id),context)));
+  const pair=choices.find(ids=>ids.every(id=>{const member=interior.crew.find(c=>c.id===id);return crewRoutineEligible(member,context)&&!(interior.deck==="upper"&&!interior.seated&&Math.hypot(interior.x-member.x,interior.z-member.z)<2.8);}));
   if(!pair)return false;
   this.pair=[...pair];this.topic=this.cycle%TOPICS.length;
   this.line=0;this.elapsed=0;this.phase="gather";
@@ -86,7 +85,7 @@ export class ShipCrewAutonomy{
   }
   for(const id of this.pair){
    const member=interior.crew.find(c=>c.id===id);
-   if(member&&!member.following&&!member.seatLocked){
+   if(member&&!member.fixedDuty&&!member.following&&!member.seatLocked){
     member.routineTarget=null;member.returning=true;member.seated=false;
    }else if(member)member.routineTarget=null;
   }
@@ -130,7 +129,7 @@ export class ShipCrewAutonomy{
   }else if(this.phase==="return"){
    if(this.pair.every(id=>{
     const c=interior.crew.find(member=>member.id===id);
-    return !c||!c.returning||c.following;
+    return !c||c.fixedDuty||!c.returning||c.following;
    })){
     this.phase="idle";this.pair=[];this.elapsed=0;
    }

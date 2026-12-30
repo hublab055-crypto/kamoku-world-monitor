@@ -268,7 +268,7 @@ export class ShipInterior{
   const step=Math.min(d,dt*1.9,.17),x=m.x+(next.x-m.x)*step/d,z=m.z+(next.z-m.z)*step/d;
   const clear=this.crew.every(other=>other===m||other.deck!=="upper"||Math.hypot(other.x-x,other.z-z)>.51)&&Math.hypot(this.x-x,this.z-z)>.55;
   if(clear&&this.canOccupy(x,z,{ignoreCrew:true,deck:"upper"})){m.yaw=Math.atan2(x-m.x,z-m.z);m.x=x;m.z=z;m.moving=true;order.wait=0;}
-  else if((order.wait+=dt)>5){order.wait=0;const route=cabinRoute(m,order.goal,(x,z)=>this.canOccupy(x,z,{ignoreCrew:true,deck:"upper"})&&Math.hypot(x-this.x,z-this.z)>.55&&this.crew.every(c=>c===m||Math.hypot(c.x-x,c.z-z)>.51));if(route)order.route=route;}
+  else if((order.wait+=dt)>5){order.wait=0;const route=cabinRoute(m,order.goal,(x,z)=>this.canOccupy(x,z,{ignoreCrew:true,deck:"upper"})&&Math.hypot(x-this.x,z-this.z)>.55&&this.crew.every(c=>c===m||c.deck!=="upper"||Math.hypot(c.x-x,c.z-z)>.51));if(route)order.route=route;}
   return true;
  }
  /** Move followers on the real walkable deck, with a central passage at each bulkhead. */
@@ -308,7 +308,7 @@ export class ShipInterior{
    const dx=(target.x-member.x)/distance*step,dz=(target.z-member.z)/distance*step;
    const nextX=member.x+dx,nextZ=member.z+dz;
    const clearCrew=(x,z)=>this.crew.every(other=>{
-    if(other===member)return true;
+    if(other===member||other.deck!=="upper")return true;
     const stand=this.greetings?.standingPosition(other);
     return Math.hypot(x-other.x,z-other.z)>.59&&(!stand||Math.hypot(x-stand.x,z-stand.z)>.59);
    });
