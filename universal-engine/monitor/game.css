@@ -48,3 +48,43 @@ html[data-ue-edition="monitor"] #monitor-status{z-index:4001}
 #monitor-lesson [data-guide-arrow]{display:inline-block;transform-origin:center;font-size:22px;line-height:1;color:#94f4ce}
 html[data-monitor-on-foot="ship"] #space-flight .flight-touch-pad:not([hidden]),html[data-monitor-on-foot="ship"] #space-flight .flight-look-pad:not([hidden]){display:flex!important;pointer-events:auto}
 html[data-monitor-driving="true"] #stick-area{display:none!important}
+
+/* Monitor: the visible controls are buttons, not a second window over the game. */
+html[data-monitor-tutorial="active"] #monitor-lesson{top:64px;background:none;border:0;box-shadow:none;padding:3px 7px;pointer-events:none;font-size:12px;text-shadow:0 1px 3px #000,0 0 5px #000}
+html[data-monitor-tutorial="active"] #monitor-lesson[data-aboard="true"]{top:66px}
+html[data-monitor-tutorial="active"] #monitor-lesson [data-progress]{display:none}
+html[data-monitor-tutorial="active"] #monitor-lesson [data-coords]{display:none}
+html[data-monitor-tutorial="active"] #monitor-lesson [data-action]{display:block;margin:4px auto 0;width:max-content;max-width:100%;min-height:42px;padding:6px 14px;pointer-events:auto;text-shadow:none}
+html[data-monitor-tutorial="active"] #monitor-lesson [data-action][hidden]{display:none!important}
+html[data-monitor-tutorial="active"] #space-flight .flight-readout,
+html[data-monitor-tutorial="active"] #space-flight .flight-guide,
+html[data-monitor-tutorial="active"] #space-flight .flight-walk,
+html[data-monitor-tutorial="active"] #space-flight #flight-nearby>span,
+html[data-monitor-tutorial="active"] #space-flight .flight-head>strong,
+html[data-monitor-tutorial="active"] #carrier-port .port-top{display:none!important}
+html[data-monitor-tutorial="active"] #space-flight .flight-actions,
+html[data-monitor-tutorial="active"] #space-flight #flight-nearby,
+html[data-monitor-tutorial="active"] #carrier-port .port-actions{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;gap:3px}
+html[data-monitor-tutorial="active"] #space-flight .flight-actions button,
+html[data-monitor-tutorial="active"] #space-flight #flight-nearby button,
+html[data-monitor-tutorial="active"] #carrier-port .port-actions button{min-height:40px;min-width:0;padding:4px 7px;font-size:11px}
+html[data-monitor-tutorial="active"] #carrier-port .port-actions{top:auto;bottom:calc(116px + env(safe-area-inset-bottom,0px));max-height:22%;max-width:40%;right:8px}
+html[data-monitor-tutorial="active"][data-monitor-on-foot="port"] #stick-area:not([hidden]),
+html[data-monitor-manual-drive="true"] #stick-area:not([hidden]){display:flex!important;z-index:4100;pointer-events:auto}
+html[data-monitor-tutorial="active"] #carrier-port .port-dialog{top:auto;bottom:calc(120px + env(safe-area-inset-bottom,0px));padding:5px;max-height:32%;box-shadow:none;background:#0b202fac}
+html[data-monitor-manual-drive="true"] #buggy-quick-hud{left:auto;right:6px;width:min(195px,50%);bottom:calc(40px + env(safe-area-inset-bottom,0px));}
+html[data-monitor-manual-drive="true"] #buggy-quick-hud .buggy-pedals{display:flex!important;flex-wrap:wrap}
+html[data-monitor-manual-drive="true"] #buggy-quick-hud .buggy-pedals button{min-width:65px;min-height:48px;padding:4px}
+html[data-monitor-tutorial="active"] #buggy-quick-hud [data-b-maintenance]{background:transparent;border:0;box-shadow:none}
+html[data-monitor-tutorial="active"] #space-flight #flight-dialogue:not(:empty){background:none;padding:2px 5px;text-shadow:0 1px 3px black;max-height:40px}
+
+html[data-monitor-driving="true"] #buggy-quick-hud .buggy-switches{display:none!important}
+html[data-monitor-manual-drive="true"] #buggy-quick-hud [data-b-engine],
+html[data-monitor-manual-drive="true"] #buggy-quick-hud [data-b-hatch],
+html[data-monitor-manual-drive="true"] #buggy-quick-hud [data-b-exit],
+html[data-monitor-manual-drive="true"] #buggy-quick-hud [data-b-center]{display:none!important}
+
+html[data-monitor-tutorial="active"] #seamless-ship{background:transparent!important;box-shadow:none!important;border:0!important;padding:2px!important}
+html[data-monitor-tutorial="active"] #seamless-ship #ship-instructions,
+html[data-monitor-tutorial="active"] #seamless-ship #ship-prompt{display:none!important}
+html[data-monitor-tutorial="active"] #space-flight.integrated .flight-head{background:transparent!important;box-shadow:none!important;border:0!important}
