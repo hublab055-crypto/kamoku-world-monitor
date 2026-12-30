@@ -40,3 +40,5 @@ html[data-monitor-tutorial="active"] #space-flight.integrated .flight-head > div
 html[data-monitor-tutorial="active"] #space-flight.integrated .flight-readout{pointer-events:none}
 html[data-ue-edition="monitor"] #monitor-lesson[data-aboard="true"]{top:80px}
 html[data-ue-edition="monitor"] #monitor-status{z-index:4001}
+
+#monitor-lesson [data-progress]{font:600 10px system-ui;color:#8ed6dd;margin-bottom:3px}html[data-monitor-tutorial="active"] #carrier-port .port-top{display:none!important}html[data-monitor-driving="true"] .buggy-pedals{display:none!important}html[data-ue-edition="monitor"] #monitor-lesson[data-complete="true"]{max-width:80%;width:300px}

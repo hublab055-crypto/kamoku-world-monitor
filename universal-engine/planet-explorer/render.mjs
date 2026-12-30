@@ -14,7 +14,7 @@ import {rotatingHabitat,mapHabitatPoint,habitatFrame,spinHabitatMatrix,inverseHa
 import {rotatingShellGeometry,fixedHabitatShaftGeometry,rotatingHabitatLandscape,habitatDistrictScenery} from "./rotating-habitat-geometry.mjs?v=20261228-water-core";
 import {waterCoreGeometry,waterCoreCageGeometry,innerTransferGuideGeometry,coreFishGeometry} from "./station-water-core-geometry.mjs?v=20261228-water-core";
 import {FISH_PENS,coreFishPose} from "./station-water-core.mjs?v=20261228-water-core";
-import {isCity,cityResidents,CITY_BUILDINGS,cityLineOfSight} from "./station-city.mjs?v=20261229-enterprise";
+import {isCity,cityResidents,CITY_BUILDINGS,cityLineOfSight} from "./station-city.mjs?v=20261230-story";
 import {largeInteriorGeometry} from "./large-ship-geometry.mjs?v=20261226-city";
 import {largeLayout} from "./large-ship.mjs?v=20261227-sphere";
 import {YARD_CENTER,activeYardShip,jobProgress,shipRatings} from "./shipyard.mjs?v=20261227-sphere";
@@ -30,7 +30,8 @@ import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-cleara
 import {radarGridGeometry,RADAR_RADIUS,normalizeRadarRange,SENSOR_COLORS} from "./ship-radar.mjs?v=20261223-defense-watch";
 import {SECURITY_HANGAR_PADS,RADAR_MOUNT,OPTICAL_MOUNT,ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,BARRIER_MOUNT,INNER_HATCH_Z,turretShotVisual,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261229-mech-return";
 import {buggyChaseCamera,cameraInRenderPatch} from "./buggy-camera.mjs?v=20261229-mech-return";
-import {PORT_BERTHS,PORT_OCCUPIED,PORT_FLOOR,officerFor,portStaff} from "./carrier-port.mjs?v=20261229-enterprise";
+import {PORT_BERTHS,PORT_OCCUPIED,PORT_FLOOR,officerFor,portStaff} from "./carrier-port.mjs?v=20261230-story";
+import {STORY_SMELTER} from "./monitor-story.mjs?v=20261230-story";
 import {CAROUSEL,CAROUSEL_SLOTS} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
 import {fastenerGeometry,FASTENER_SHAPES} from "./buggy-fastener-geometry.mjs";
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261229-mech-return";
@@ -1857,11 +1858,12 @@ export class ExplorerRenderer{
   const seatZ=driver.kind==="sample"?.35:driver.kind==="motorcycle"?.26:-.19;
   const seatTop=driver.kind==="sample"?1.01+((p.spec?.wheelRadius??.32)-.32):driver.kind==="motorcycle"?.885:.795;
   const root=multiply4(translate(p.x-cx,p.y,p.z-cz),multiply4(rotateY(-p.yaw),multiply4(rotX(pitch),rotZ(-(p.bank??0)))));
-  const seat=multiply4(root,multiply4(translate(0,0,seatZ),rotateY(Math.PI)));
-  if(this.drawAvatarV10("player",vp,seat,light,dt,{motion:"Seated",shipSeatTop:seatTop}))return;
-  // Use the already-supported seated stand-in while the authored model loads.
-  if(!this.shipCrewFallbacks.has("buggy-driver"))this.shipCrewFallbacks.set("buggy-driver",new Mesh(this.gl,triangleSoupToIndexed(createShipCrewStandIn({id:"player"},true))));
-  this.drawMesh(this.shipCrewFallbacks.get("buggy-driver"),multiply4(vp,multiply4(seat,translate(0,seatTop-cushionTop(CREW_CUSHION),0))),light,1,.85);
+  for(const [id,x] of driver.twoSeats?[["navigator",-.34],["player",.34]]:[["player",0]]){
+   const seat=multiply4(root,multiply4(translate(x,0,seatZ),rotateY(Math.PI)));
+   if(this.drawAvatarV10(id,vp,seat,light,dt,{motion:"Seated",shipSeatTop:seatTop}))continue;
+   const key="buggy-driver-"+id;if(!this.shipCrewFallbacks.has(key))this.shipCrewFallbacks.set(key,new Mesh(this.gl,triangleSoupToIndexed(createShipCrewStandIn({id},true))));
+   this.drawMesh(this.shipCrewFallbacks.get(key),multiply4(vp,multiply4(seat,translate(0,seatTop-cushionTop(CREW_CUSHION),0))),light,1,.85);
+  }
  }
  // Stylised original game-unit meshes; reuse pooled primitive geometry.
  drawHostileMech(vp,base,unit){
@@ -1976,7 +1978,7 @@ export class ExplorerRenderer{
    const room=member?.cabinOrder?.kind==="room"&&member.cabinOrder.route.length===0&&person.distance(member)>1.5&&!person.greetings.pair?CREW_CABINS.find(r=>r.id===member.id):null;
    const cabinPose=player?person.cabinActivity?.pose:room?{x:room.bed.x,z:room.bed.z,yaw:Math.PI/2,baseY:.54,motion:"sleep"}:person.cabinActivity?.guestId===sourceActor.id?{x:member.x,z:member.z,yaw:sourceActor.yaw,motion:"eat"}:null;
    const actor=cabinPose?{...sourceActor,...cabinPose,time:null,seated:cabinPose.motion==="Seated"}:sourceActor;
-   if(player&&!showPlayer)continue;
+   if(player&&!showPlayer||sourceActor.id==="navigator"&&person.buggyMounted&&this.monitorStory?.version===2)continue;
    const distance=Math.hypot(actor.x-person.x,actor.z-person.z);
    const sameRoom=person.canReachCrew(actor)||!player&&actor.deck==="roof"&&person.deck==="roof";
    if(!player&&!sameRoom&&distance>6&&!this.shipRemotePilot)continue;
@@ -2344,6 +2346,14 @@ export class ExplorerRenderer{
   }
   drawShipModelingBench(vp,vrControls=[]){
    const b=MODELING_BENCH,light=[.72,.9,1],draw=(shape,x,y,z,w,h,d,color,rotation=0)=>{const mesh=this.ownerPrimitiveMeshes[shape];if(mesh)this.drawMesh(mesh,multiply4(vp,multiply4(translate(x,y,z),multiply4(rotateY(rotation),scale3(w,h,d)))),light,1,.86,color);};
+   if(this.monitorStory?.version===2&&this.monitorStory.stage!=="done"){
+    const sm=STORY_SMELTER,stage=this.monitorStory.stage,heat=stage==="smelting"?Math.min(1,this.monitorStory.workElapsed/4):0;
+    draw("cube",sm.x,0,sm.z,sm.width,.92,sm.depth,[.25,.36,.42]);
+    draw("cylinder",sm.x,.92,sm.z,.7,.48,.7,[.53,.57,.63]);
+    draw("cylinder",sm.x,1.40,sm.z,.47,.08,.47,[.28+.68*heat,.42-.22*heat,.45-.31*heat]);
+    draw("cube",sm.x-.415,.78,sm.z,.035,.22,.30,stage==="smelting"?[.98,.43,.12]:[.18,.74,.58]);
+    if(stage==="bar")draw("cylinder",sm.x,1.5,sm.z,.16,.28,.16,[.72,.75,.81]);
+   }
    draw("cube",b.x,b.top-.10,b.z,b.width,.10,b.depth,[.27,.43,.51]);
    for(const dx of [-.53,.53])for(const dz of [-.59,.59])draw("cube",b.x+dx,0,b.z+dz,.10,b.top-.10,.10,[.36,.48,.54]);
    for(let i=-6;i<=6;i++)draw("cube",b.x+i*.10,b.top+.001,b.z,.003,.004,b.depth-.06,[.22,.76,.78]);
@@ -2809,7 +2819,7 @@ export class ExplorerRenderer{
   }
   drawStationResidents(vp,p,dt,curved=false){
    const project=(x,y,z)=>projectScreen(vp,curved?mapHabitatPoint(x,y+cityElevation(x,z),z):[x,y,z]);
-   const nearby=cityResidents(p.elapsed,p.cityChat,p.cityPauses).map(n=>({...n,distance:Math.hypot(n.x-p.x,n.z-p.z)})).filter(n=>n.distance<=100).sort((a,b)=>a.distance-b.distance);
+   const nearby=cityResidents(p.elapsed,p.cityChat,p.cityPauses,p.monitorOwen).map(n=>({...n,distance:Math.hypot(n.x-p.x,n.z-p.z)})).filter(n=>n.distance<=100).sort((a,b)=>a.distance-b.distance);
    for(const [i,n] of nearby.entries()){
     const distance=n.distance;
     this.drawPortAvatar(curved?multiply4(vp,habitatFrame(n.x,n.z)):vp,p,n,dt,i<8,curved?cityElevation(n.x,n.z):0);
@@ -2836,6 +2846,7 @@ export class ExplorerRenderer{
    const portId=dockPortId(d),curved=rotatingHabitat(portId)&&isCity(p)&&!yardView,seconds=Date.now()/1000;
    const id=ringId(p),transfer=curved?transferPose(p,seconds):null,cx=transfer?.x??p.x,cz=transfer?.z??p.z,eyeHeight=curved?ringRideHeight(p):1.62;
    const eye=[cx,PORT_FLOOR+eyeHeight,cz],target=[eye[0]+Math.sin(p.yaw)*Math.cos(p.pitch),eye[1]+Math.sin(p.pitch),eye[2]-Math.cos(p.yaw)*Math.cos(p.pitch)];
+   if(p.monitorRide&&!curved&&!xr){eye[0]=cx-Math.sin(p.yaw)*5.5;eye[1]=PORT_FLOOR+3.0;eye[2]=cz+Math.cos(p.yaw)*5.5;target[0]=cx;target[1]=PORT_FLOOR+1.1;target[2]=cz;}
    const desired=curved?(transfer?.height??ringElevation(id,p.x,p.z)):0;
    if(transfer||!curved||this.terraceVisitor!==p||!Number.isFinite(this.terraceEye)){this.terraceEye=desired;this.terraceVisitor=curved?p:null;}
    else if(xr?.mode!=="vr"||xr?.eye!=="right")this.terraceEye+=(desired-this.terraceEye)*Math.min(1,Math.max(0,dt)*30);
@@ -2858,12 +2869,14 @@ export class ExplorerRenderer{
     if(b.id===d.berthId||d.occupied.includes(b.id))this.drawMesh(this.surfaceShipMeshes[b.id===d.berthId?1:0],multiply4(vp,translate(b.x,PORT_FLOOR+2,b.z)),[.85,.92,1],1,.95);
     const officer=officerFor({...d,berthId:b.id});
     if(!yardView&&!isCity(p)){
-     this.drawPortAvatar(vp,p,{...officer,id:"officer-"+b.id,z:officer.z+.8,yaw:Math.PI,moving:false},dt);
+     this.drawPortAvatar(vp,p,{...officer,id:"officer-"+b.id,z:officer.z+(officer.moving?0:.8)},dt);
      if(b.id===d.berthId&&Math.hypot(officer.x-p.x,officer.z-p.z)<15){
       const screen=projectScreen(vp,[officer.x,PORT_FLOOR+2.1,officer.z+.8]);if(screen?.onScreen)this.stationCityLabels.push({...screen,id:"officer",name:officer.name});
      }
     }
    }
+   if(p.monitorRide){const ctrl=this.hangarBuggyControl?.(),buggy=this.hangarBuggy?.(),pose=ctrl?.monitorPortPose(p.x,p.z,p.yaw,PORT_FLOOR,p.elapsed*12);if(pose&&buggy){this.drawBuggyParts(vp,ctrl.monitorPortParts(pose),buggy);this.drawBuggyDriver(vp,{pose,kind:"sample",twoSeats:true},[.72,.9,1],dt);}}
+   if(p.monitorGuide){const n=p.monitorGuide,t=multiply4(translate(n.x,PORT_FLOOR,n.z),rotateY(-n.yaw));if(!this.drawAvatarV10("navigator",vp,t,[.72,.9,1],dt,{motion:"Walking"}))this.drawPortAvatar(vp,p,{...n,id:"navigator",name:"副官"},dt);}
    if(!yardView&&!isCity(p)){
     const crew=portStaff(p).map(n=>({...n,distance:Math.hypot(p.x-n.x,p.z-n.z)})).sort((a,b)=>a.distance-b.distance);
     for(const [i,n] of crew.entries()){
@@ -4555,12 +4568,12 @@ export class ExplorerRenderer{
     const p=geoLocal(s.origin.lat,s.origin.lon,node.lat,node.lon,this.planet.radiusM),x=p.eastM,z=p.northM;
     const localX=x-cx,localZ=z-cz;
     if(Math.abs(localX)>radius-1||Math.abs(localZ)>radius-1)return [];
-    return [{id:node.id,type:"pebble",kind:"stone",name:"小石（練習）",x,z,localX,localZ,
+    return [{id:node.id,type:"pebble",kind:"stone",name:node.id.startsWith("monitor-meteorite-")?"隕鉄":"小石（練習）",x,z,localX,localZ,
      elevationM:patchContactHeight(this.groundPatchData,localX,localZ,heightAt(localX,localZ)),scale:.86,rotation:0}];
    });
    const trees=[...plan.trees,...lessonNodes];
    const visible=(this.resourceHarvest?this.resourceHarvest.visible(trees,Math.floor(this.planet.timeDays)):trees)
-    .filter(n=>!this.fallingTrees.has(n.id)&&(n.id.startsWith("monitor-stone-")||!blockedByOwner(n.x,n.z)));
+    .filter(n=>!this.fallingTrees.has(n.id)&&(n.id.startsWith("monitor-stone-")||n.id.startsWith("monitor-meteorite-")||!blockedByOwner(n.x,n.z)));
    const ownerGrass=ownerPlots.length||ownerLanes.length?
     plan.grass.filter(g=>!blockedByOwner(g.x+cx,g.z+cz)):plan.grass;
    const instanced=buildSceneryInstances({...plan,grass:ownerGrass,trees:visible},{quality:detail});
@@ -4966,6 +4979,7 @@ export class ExplorerRenderer{
   const actors=this.squad?.agents||[];
   this.screenActors=[];
   for(const agent of actors){
+   if(agent.id==="scout"&&buggyDriver?.twoSeats)continue;
    const base=agent.control,crewPose=onboard?shipboard.member(agent.id):null;
    if(onboard&&agent.id!=="player"&&(!crewPose||crewPose.zone!==person.zone))continue;
    const world=crewPose?shipLocalToWorld(s.x,s.z,s.yaw,crewPose.x,crewPose.z):null;
@@ -4990,7 +5004,7 @@ export class ExplorerRenderer{
    const model=multiply4(translate(x,elevation+(unit.jumpY||0),z),rotZ((agent.mechStagger??0)*Math.sin((agent.mechStagger??0)*19)*.22));
    const motion=crewPose?{action:crewPose.task==="rest"?"sit":"idle",progress:0}:
     this.squad.getMotion(agent);
-   const crewModel=agent.id==="crew-companion"?"companion":/^crew-security(?:-[234])?$/.test(agent.id)?agent.id.slice(5):null;
+   const crewModel=agent.id==="scout"&&this.monitorStory?.version===2?"navigator":agent.id==="crew-companion"?"companion":/^crew-security(?:-[234])?$/.test(agent.id)?agent.id.slice(5):null;
    if(crewModel&&["idle","sword"].includes(motion.action)){
     const posed=multiply4(model,rotateY(unit.yaw||0)),attack=motion.action==="sword";
     const opts=attack?{motion:"crew_sword",gesture:{motion:"crew_sword",time:motion.progress},time:motion.progress}:{motion:unit.moving?"walk":"idle",moving:unit.moving};

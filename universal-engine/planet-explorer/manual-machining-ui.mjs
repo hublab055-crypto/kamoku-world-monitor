@@ -217,7 +217,29 @@ export function installManualMachining({getVoyage,getWorld,onCommit,log,onAssemb
   restore(saved){Object.assign(machines.lathe,saved.machine);craneTracked.clear();for(const k of saved.tracked)craneTracked.add(k);}
  };
  const factoryMachine=createFactoryMachine({m:machines.lathe,state:factoryState,ready:()=>craneReady(machines.lathe),close:()=>{if(active==="lathe")close();},programs:()=>ncLibrary,currentNC:ncOptions,report:say});
- return {machines,hotplate,inventory,starter,craneMachine,factoryMachine,saveGantry(buggy,bench){const oldBuggy=starter.buggy,oldBench=starter.bench;starter.buggy=buggy;starter.bench=bench;try{persistInventory();}catch(e){starter.buggy=oldBuggy;starter.bench=oldBench;throw e;}},salvage(id,bodyId,model,avatar){
+ const monitorWorkshop={
+  makeBar(id){
+   if(inventory.items.some(x=>x.id===id)||machines.lathe.individualId===id)return {ok:true,id};
+   try{const blank=new ManualMachine("lathe",.5);blank.individualId=id;putInventory(blank.exportStock(),"隕鉄精錬・鉄丸棒");return {ok:true,id};}catch(e){return {ok:false,message:e.message};}
+  },
+  mount(id){
+   const m=machines.lathe;if(m.individualId===id)return {ok:true};
+   const item=inventory.items.find(x=>x.id===id);if(!item)return {ok:false,message:"鉄丸棒が収納されていません"};
+   if(m.running||m.automation||m.inspectionGrip)return {ok:false,message:"加工機を停止してください"};
+   if(m.clamped&&!m.clampStock())return {ok:false,message:"固定を解除してください"};
+   craneTracked.add("lathe");if(!commitMount(m,item))return {ok:false,message:"丸棒をセットできません"};
+   try{persistInventory();return {ok:true};}catch(e){return {ok:false,message:e.message};}
+  },
+  get machine(){return machines.lathe;},
+  save(){try{persistInventory();return true;}catch(e){log(e.message);return false;}},
+  take(id){const m=machines.lathe;if(inventory.items.some(x=>x.id===id))return {ok:true};
+   if(m.individualId!==id||m.running)return {ok:false,message:"加工完了を待ってください"};
+   if(m.clamped&&!m.clampStock())return {ok:false,message:"チャックを開放できません"};
+   return detachToInventory(m,"エネルギージェネレータ用修理軸")?{ok:true}:{ok:false,message:"加工品を収納できません"};
+  },
+  consume(id){try{return !!consumeInventory(id);}catch{return false;}}
+ };
+ return {machines,hotplate,inventory,starter,craneMachine,factoryMachine,monitorWorkshop,saveGantry(buggy,bench){const oldBuggy=starter.buggy,oldBench=starter.bench;starter.buggy=buggy;starter.bench=bench;try{persistInventory();}catch(e){starter.buggy=oldBuggy;starter.bench=oldBench;throw e;}},salvage(id,bodyId,model,avatar){
  const old=starter.buggy;const r=recoverVehicle(model,starter.market,id,bodyId,()=>{starter.buggy=model.snapshot();try{persistInventory();}catch(e){starter.buggy=old;throw e;}},{avatar});
  refreshInventory();return r;
  },buyIndustrial(id,qty,boltSize,model){
