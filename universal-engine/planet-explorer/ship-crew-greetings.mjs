@@ -10,6 +10,8 @@ export const CREW_GESTURES = Object.freeze({
  kiss:{label:"短いキス",seconds:2.4,distance:1.75,gap:.43}
 });
 
+export function crewGestureVisible(action,unlocked=false){return Object.hasOwn(CREW_GESTURES,action)&&(unlocked||!["hug","kiss","handhold"].includes(action));}
+
 export const CREW_REACH = 2.6;
 export const CREW_GREET_RADIUS = 2.35;
 const REARM_RADIUS = 3.1;
@@ -95,7 +97,7 @@ export class ShipCrewGreetings {
   // Queue a visible salute as soon as the crew asset is ready. Facing
   // alignment is not required: officers turn toward approaching captains.
   const member=interior.nearCrew(CREW_GREET_RADIUS).find(actor=>
-   isReady(actor)&&!actor.duty&&!this.nearby.has(actor.id)&&
+   isReady(actor)&&!actor.monitorGuide&&!actor.duty&&!this.nearby.has(actor.id)&&
    !interior.routine?.pair.includes(actor.id));
   if(!member)return;
   const stand=member.seated?saluteStandPoint(interior,member):null;
@@ -146,7 +148,7 @@ export class ShipCrewGreetings {
    motion:interior.seated?"Seated":this.playerMoving?"walk":"idle",time:null};
   const crew=this.crew.map(member=>({
    id:member.id,x:member.x,z:member.z,deck:member.deck,suitOn:member.suitOn,
-   yaw:interior.routine?.phase==="talk"&&interior.routine.pair.includes(member.id)?
+   yaw:member.monitorGuide?member.yaw:interior.routine?.phase==="talk"&&interior.routine.pair.includes(member.id)?
     face(member,this.crew.find(c=>c.id!==member.id&&interior.routine.pair.includes(c.id))):
     member.duty?member.yaw:interior.distance(member)<3.4?face(member,interior):member.yaw,
    seated:member.seated&&pair?.member!==member,

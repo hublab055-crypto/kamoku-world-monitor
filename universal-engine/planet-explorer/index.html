@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#081b2b">
 <title>Planet Explorer | Universal Engine</title>
 <script src="../monitor/storage.js?v=1"></script>
-<link rel="stylesheet" href="../monitor/game.css?v=4">
+<link rel="stylesheet" href="../monitor/game.css?v=5">
 <link rel="stylesheet" href="./style.css?v=20261205-fasteners">
 <link rel="stylesheet" href="./media-ui.css?v=0.9n-media-culture">
 <link rel="stylesheet" href="./avatar-v10.css?v=20261114-review-43">
@@ -1660,7 +1660,7 @@
 <script>
 /* Never start the shared game with unscoped storage on a monitor URL. */
 if(new URLSearchParams(location.search).get("edition")!=="monitor"||window.ueMonitor?.ready){
- document.write('<script type="module" src="./app.mjs?v=20261230-follow"><\/script>');
+ document.write('<script type="module" src="./app.mjs?v=20261231-polish"><\/script>');
  document.write('<script type="module" src="./ui-visibility.mjs?v=20261112-pilot"><\/script>');
 }else{location.replace("../monitor/?error=storage");}
 </script>

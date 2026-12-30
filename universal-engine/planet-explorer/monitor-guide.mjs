@@ -30,3 +30,16 @@ export function guideArrow(player,guide,local=false){
  const yaw=Math.atan2(dx,local?-dz:dz),delta=yaw-(player.yaw||0);
  return {distance:Math.hypot(dx,dz),relative:Math.atan2(Math.sin(delta),Math.cos(delta))*180/Math.PI};
 }
+
+/** A leading officer keeps the walking heading and glances toward the captain. */
+export function guideGaze(guide,player,yaw){
+ const dx=player.x-guide.x,dz=player.z-guide.z,d=Math.hypot(dx,dz);if(d<.2||d>5)return null;
+ const a=Math.atan2(dx,dz)-yaw,angle=Math.atan2(Math.sin(a),Math.cos(a));
+ return {yaw:Math.max(-.58,Math.min(.58,angle)),pitch:0,waistYaw:Math.max(-.14,Math.min(.14,angle*.24))};
+}
+export function monitorDismountSpot(p,canOccupy){
+ for(const radius of [1.75,2.05,2.4,2.8,3.2])for(const angle of [0,Math.PI,Math.PI/2,-Math.PI/2,Math.PI/4,-Math.PI/4,3*Math.PI/4,-3*Math.PI/4]){
+  const t=p.yaw+angle,x=p.x+Math.cos(t)*radius,z=p.z+Math.sin(t)*radius;
+  if(canOccupy(x,z))return {x,z};
+ }return null;
+}

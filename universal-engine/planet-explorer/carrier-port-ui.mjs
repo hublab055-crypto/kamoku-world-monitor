@@ -1,4 +1,4 @@
-import {PortWalkControls,lookPort,portFloorPoint} from "./port-walk-controls.mjs?v=20261229-enterprise";
+import {PortWalkControls,lookPort,portFloorPoint} from "./port-walk-controls.mjs?v=20261231-polish";
 import {RING_NAMES,RING_LENGTH,TRANSFER_SECONDS,ringId,ringOffset,ringSign,ringElevation,ringSurface,ringDistrict,ringDistance,ringDeltaZ,ringAction,transferPose,EV_SPEED,TRAM_SPEED} from "./station-rings.mjs?v=20261229-enterprise";
 import {rotatingHabitat,habitatGravity} from "./rotating-habitat.mjs?v=20261228-terraces";
 import {showCityPanel} from "./station-city-ui.mjs?v=20261230-story";
@@ -7,7 +7,7 @@ import {installLargeShipUI} from "./large-ship-ui.mjs?v=20261227-sphere";
 import {renderShipyardPanel,yardJobText} from "./shipyard-ui.mjs?v=20261227-city-expansion";
 import {jobProgress} from "./shipyard.mjs?v=20261227-sphere";
 import {isStationPort,stationHasShipyard,dockPortId,dockPortName} from "./space-station.mjs?v=20261227-city-expansion";
-import {portNearby,issueVisitPass,leaveCarrierDeck,validPass,PORT_BERTHS,stationService,beginPortStaffChat,endPortStaffChat} from "./carrier-port.mjs?v=20261230-story";
+import {portNearby,issueVisitPass,leaveCarrierDeck,validPass,PORT_BERTHS,stationService,beginPortStaffChat,endPortStaffChat} from "./carrier-port.mjs?v=20261231-polish";
 import {QUESTS,PORT_FACTIONS} from "./carrier-guild.mjs?v=20261219-conquest";
 import {marketPrice} from "./workshop-market.mjs?v=20261229-enterprise";
 export function installCarrierPortUI({getRenderer,getVoyage,getCombat,getGuild,getLedger,getDay,getBody,getBodies,getDestinations,getName,deliveryContext,save,notify,rampEnd}){
@@ -125,7 +125,8 @@ export function installCarrierPortUI({getRenderer,getVoyage,getCombat,getGuild,g
    p.largeShipBoarded=false;last="";actions.dataset.key="";
   }
   largeUI.hide();
-  const moved=walker.update(d,dt,input,(!dialog.hidden||!!p.yardView)&&!vr);
+  const oldX=p.x,oldZ=p.z;const moved=p.monitorRide?0:walker.update(d,dt,document.documentElement.dataset.monitorTutorial==="active"?{...input,forward:(input.forward||0)*.5,strafe:(input.strafe||0)*.5}:input,(!dialog.hidden||!!p.yardView)&&!vr);
+  p.monitorWalking=!p.monitorRide&&moved>.001;if(p.monitorWalking)p.monitorWalkYaw=Math.atan2(p.x-oldX,-(p.z-oldZ));
   const nearby=portNearby(d,rampEnd);
   if(open&&!(open==="city-bag"&&isCity(p))&&!nearby.find(s=>s.id===open)?.available)close();
   if(open==="shipyard"){
@@ -182,6 +183,6 @@ export function installCarrierPortUI({getRenderer,getVoyage,getCombat,getGuild,g
   if(target?.delta<=60){showService(target.id);return true;}
   return false;
  }
- return {update,close,interactNearby,look,tap,cancelMove:()=>walker.cancel(),walking:()=>{const p=getVoyage()?.carrierDocking?.visitor;return !!p&&!p.largeShipBoarded&&!p.yardView&&dialog.hidden;}};
+ return {update,close,interactNearby,look,tap,cancelMove:()=>walker.cancel(),walking:()=>{const p=getVoyage()?.carrierDocking?.visitor;return !!p&&!p.largeShipBoarded&&!p.yardView&&!p.monitorRide&&dialog.hidden;}};
 
 }

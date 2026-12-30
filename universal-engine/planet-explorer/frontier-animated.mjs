@@ -348,6 +348,8 @@ export function poseFrontierRig(rig,bodyKind,time,faceKind="faceIdle",faceTime=t
  // is seated, and turns her eyes/head toward the nearby player while standing.
  if(rig.isV10&&opts.lookAt){
   const head=rig.jointsByName?.get("Head");
+  const waist=rig.jointsByName?.get("Spine")??rig.jointsByName?.get("Spine1")??rig.jointsByName?.get("Waist")??rig.jointsByName?.get("Hips");
+  if(waist!==undefined&&pose[waist]&&Number.isFinite(opts.lookAt.waistYaw))pose[waist].rotation=qmul(pose[waist].rotation,qy(Math.max(-.16,Math.min(.16,opts.lookAt.waistYaw))));
   if(head!==undefined&&pose[head]){
    const yaw=Math.max(-.48,Math.min(.48,opts.lookAt.yaw||0));
    const pitch=Math.max(-.33,Math.min(.27,opts.lookAt.pitch||0));

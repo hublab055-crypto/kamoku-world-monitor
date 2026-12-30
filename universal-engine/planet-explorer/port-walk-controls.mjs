@@ -2,7 +2,7 @@
 import {rotatingHabitat} from "./rotating-habitat.mjs?v=20261228-terraces";
 import {ringRay,ringDeltaZ,ringRideHeight} from "./station-rings.mjs?v=20261229-enterprise";
 import {isCity} from "./station-city.mjs?v=20261229-enterprise";
-import {walkCarrier} from "./carrier-port.mjs?v=20261229-enterprise";
+import {walkCarrier} from "./carrier-port.mjs?v=20261231-polish";
 
 export const PORT_EYE_HEIGHT=1.62;
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));

@@ -21,7 +21,8 @@ export function restoreVisitor(v,portId){
 export function enterCarrierDeck(v,rampEnd){
  const d=v?.carrierDocking;
  if(d?.stage!=="docked"||d.visitor||v.seated||!v.hatchOpen||v.interior.buggyMounted||v.interior.z<rampEnd-.15)return {ok:false,message:"着艦後、ハッチを開きランプの先端まで歩いてください"};
- d.visitor={...rampFor(d,rampEnd),yaw:Number.isFinite(v.interior.yaw)?v.interior.yaw:Math.PI,pitch:0,elapsed:Number(d.visitElapsed)||0,cityPauses:restoreCityPauses(d.visitCityPauses,d.visitElapsed),pass:d.visitPass||null};
+ const spawn=rampFor(d,rampEnd);spawn.z+=.85;
+ d.visitor={...spawn,yaw:Number.isFinite(v.interior.yaw)?v.interior.yaw:Math.PI,pitch:0,elapsed:Number(d.visitElapsed)||0,cityPauses:restoreCityPauses(d.visitCityPauses,d.visitElapsed),pass:d.visitPass||null};
  return {ok:true,message:isStationPort(dockPortId(d))?dockPortName(dockPortId(d))+"に下船しました。港湾管理官から入港証を受け取り、艦首側の商店街・居住都市へ進んでください。":"空母艦内デッキに降りました。甲板管理官に入艦を申請してください。"};
 }
 export function leaveCarrierDeck(v,rampEnd){

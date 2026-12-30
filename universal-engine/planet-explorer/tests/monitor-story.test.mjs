@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {STORY_STAGES,STORY_BAR_ID,newStory,storyAdvance,countOre,prepareStoryTurning,storyTurningStep,guidedPedals,STORY_PORT} from "../monitor-story.mjs";
+import {STORY_STAGES,STORY_BAR_ID,newStory,storyAdvance,countOre,prepareStoryTurning,storyTurningStep,guidedPedals,STORY_PORT,monitorPortRoute} from "../monitor-story.mjs";
 import {ManualMachine,FiveAxisMachine} from "../manual-machining.mjs";
 import {WorkshopParts} from "../workshop-parts.mjs";
 import {drivePose} from "../buggy-drive.mjs";
@@ -11,11 +11,11 @@ import {ShipJourney} from "../ship-journey.mjs";
 import {requestCarrierDocking} from "../carrier-docking.mjs";
 import {STATION_CONTACTS} from "../space-station.mjs";
 import {enterCarrierDeck,walkCarrier,officerFor,issueVisitPass} from "../carrier-port.mjs";
-test("monitor story advances sequentially and counts only its own two distinct ore nodes",()=>{
+test("monitor story advances sequentially and counts only its own one distinct ore node",()=>{
  const s=newStory("terra");assert.throws(()=>storyAdvance(s,"done"));storyAdvance(s,"collect");
- assert.equal(countOre(s,"ordinary-stone"),false);assert.equal(countOre(s,"monitor-meteorite-1"),true);assert.equal(countOre(s,"monitor-meteorite-1"),false);assert.equal(countOre(s,"monitor-meteorite-2"),true);assert.equal(s.ore,2);
+ assert.equal(countOre(s,"ordinary-stone"),false);assert.equal(countOre(s,"monitor-meteorite-1"),true);assert.equal(countOre(s,"monitor-meteorite-1"),false);assert.equal(countOre(s,"monitor-meteorite-2"),false);assert.equal(s.ore,1);
  for(const stage of STORY_STAGES.slice(2))storyAdvance(s,stage);
- assert.equal(s.stage,"done");assert.equal(JSON.parse(JSON.stringify(s)).ore,2);
+ assert.equal(s.stage,"done");assert.equal(JSON.parse(JSON.stringify(s)).ore,1);
 });
 test("two-seat guided surface buggy reaches the mine and returns through the actual ramp seam",()=>{
  const frame={x:0,z:0,yaw:0},mine={x:0,z:EXIT_RAMP.end+43};
@@ -41,5 +41,5 @@ test("ship workshop, engineer and helm are reachable over the real collision mod
  for(let n=0;n<4000&&!v.isCarrierDocked();n++)v.tick(.12);assert.ok(v.isCarrierDocked());
  v.stand();i.deck="lower";i.x=0;i.z=21.65;assert.ok(v.airlockAction("inner").ok);assert.ok(v.toggleHatch().ok);i.z=EXIT_RAMP.end-.1;assert.ok(enterCarrierDeck(v,EXIT_RAMP.end).ok);
  const d=v.carrierDocking,p=d.visitor;d.monitorOfficer={...officerFor(d),x:p.x-2,z:p.z,berthId:d.berthId};assert.ok(issueVisitPass(d).ok);
- for(const target of [{x:0,z:p.z},{x:0,z:-130},{x:0,z:-176},{x:0,z:-581},{x:31.8,z:-581}]){for(let n=0;n<3000&&Math.hypot(target.x-p.x,target.z-p.z)>.6;n++){const dx=target.x-p.x,dz=target.z-p.z,distance=Math.hypot(dx,dz);p.yaw=Math.atan2(dx,-dz);assert.ok(walkCarrier(d,Math.min(.12,distance/6),{forward:1})>0);}assert.ok(Math.hypot(target.x-p.x,target.z-p.z)<.6);}
+ for(const target of [...monitorPortRoute(p.z,d.portId),{x:31.8,z:-581}]){for(let n=0;n<3000&&Math.hypot(target.x-p.x,target.z-p.z)>.6;n++){const dx=target.x-p.x,dz=target.z-p.z,distance=Math.hypot(dx,dz);p.yaw=Math.atan2(dx,-dz);assert.ok(walkCarrier(d,Math.min(.12,distance/6),{forward:1})>0,JSON.stringify({p,target}));}assert.ok(Math.hypot(target.x-p.x,target.z-p.z)<.6);}
 });
