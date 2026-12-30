@@ -6384,7 +6384,7 @@ function installMonitorLesson(notify,save){
   const frame=!voyage?.active&&shipFrame();
   root.hidden=Boolean(xrUI?.active)||(!active&&!frame);
   document.documentElement.dataset.monitorTutorial=active?"active":"done";
-  root.dataset.complete=String(!active);
+  root.dataset.complete=String(!active);root.dataset.aboard=String(Boolean(voyage?.active));
   bearing.hidden=!frame;
   if(frame){
    const b=bearingTo(controller.x,controller.z,frame.hatchX,frame.hatchZ,controller.yaw||0);
