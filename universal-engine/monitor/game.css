@@ -42,3 +42,9 @@ html[data-ue-edition="monitor"] #monitor-lesson[data-aboard="true"]{top:80px}
 html[data-ue-edition="monitor"] #monitor-status{z-index:4001}
 
 #monitor-lesson [data-progress]{font:600 10px system-ui;color:#8ed6dd;margin-bottom:3px}html[data-monitor-tutorial="active"] #carrier-port .port-top{display:none!important}html[data-monitor-driving="true"] .buggy-pedals{display:none!important}html[data-ue-edition="monitor"] #monitor-lesson[data-complete="true"]{max-width:80%;width:300px}
+
+/* The guide is an NPC, never a player-input substitute. Keep touch movement available. */
+#monitor-lesson [data-guide]{display:flex;align-items:center;gap:6px;color:#b7f2d8;font-size:12px;font-weight:650;margin-bottom:4px}
+#monitor-lesson [data-guide-arrow]{display:inline-block;transform-origin:center;font-size:22px;line-height:1;color:#94f4ce}
+html[data-monitor-on-foot="ship"] #space-flight .flight-touch-pad:not([hidden]),html[data-monitor-on-foot="ship"] #space-flight .flight-look-pad:not([hidden]){display:flex!important;pointer-events:auto}
+html[data-monitor-driving="true"] #stick-area{display:none!important}
