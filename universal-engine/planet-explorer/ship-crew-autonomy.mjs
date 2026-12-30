@@ -106,7 +106,7 @@ export class ShipCrewAutonomy{
    this.end(interior);return;
   }
   if(this.phase==="idle"){
-   if(this.clock>=this.nextAt)this.begin(interior,{...context,status});return;
+   if(this.clock>=this.nextAt&&!this.begin(interior,{...context,status}))this.nextAt=this.clock+3;return;
   }
   if(this.phase==="gather"){
    this.elapsed+=step;
