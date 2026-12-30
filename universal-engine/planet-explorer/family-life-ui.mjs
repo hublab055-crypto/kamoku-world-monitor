@@ -16,9 +16,9 @@ export function installFamilyLifeUI({world,crew,notify=()=>{},inherit=()=>{},onC
  '<label>相手 <select data-partner></select></label>'+
  '<div data-relationship></div>'+
  '<label><input type="checkbox" data-consent> 双方の明示的な同意を確認</label>'+
- '<label style="display:block"><input type="checkbox" data-one-night> 婚姻・交際なしのワンナイト（成人・相互合意＋親密度 '+FAMILY_ONENIGHT_MIN_AFFINITY+'以上）</label>'+
- '<label style="display:block"><input type="checkbox" data-mod> 非公式MODイベント連携（カメラ暗転なし／ゲーム本体では非描写）</label>'+
- '<div data-gate style="display:flex;flex-wrap:wrap;gap:5px"><label>成人向け表示コード <input data-code type="password" inputmode="numeric" autocomplete="off" maxlength="4" style="width:75px"></label><label><input type="checkbox" data-adult> 私は成人です</label><button type="button" data-unlock>9876で解禁</button><button type="button" data-lock>閉じる</button></div>'+
+ '<label ><input type="checkbox" data-one-night> 婚姻・交際なしのワンナイト（成人・相互合意＋親密度 '+FAMILY_ONENIGHT_MIN_AFFINITY+'以上）</label>'+
+ '<label ><input type="checkbox" data-mod> 非公式MODイベント連携（カメラ暗転なし／ゲーム本体では非描写）</label>'+
+ '<div data-gate style="display:flex;flex-wrap:wrap;gap:5px"><label>成人向け表示コード <input data-code type="password" inputmode="numeric" autocomplete="off" maxlength="4" style="width:75px"></label><label><input type="checkbox" data-adult> 私は成人です</label><button type="button" data-unlock>解禁</button><button type="button" data-lock>閉じる</button></div>'+
  '<div data-adult-actions style="display:flex;flex-wrap:wrap;gap:5px"></div>'+
  '<div data-private-screen hidden style="padding:24px;text-align:center;border-radius:8px;background:#03080f;color:#d5e5f4">🌌 ふたりの時間<br><small>画面暗転／内容は描写しません</small><div><button type="button" data-private-close>戻る</button></div></div>'+
  '<h4>妊娠・胎児</h4><label>妊娠する保護者 <select data-gestational></select></label><input data-baby-name placeholder="赤ちゃんの名前（任意）" maxlength="48">'+
@@ -148,10 +148,10 @@ export function installFamilyLifeUI({world,crew,notify=()=>{},inherit=()=>{},onC
    "クルーとの関係は乗船して確認できます";
   el("[data-code]").disabled=w.privateUnlocked;
   const active=w.privateUnlocked;
-  el("[data-one-night]").disabled=!active;
-  el("[data-mod]").disabled=!active;
+  el("[data-one-night]").parentElement.hidden=!active;el("[data-one-night]").disabled=!active;
+  el("[data-mod]").parentElement.hidden=!active;el("[data-mod]").disabled=!active;
   for(const b of [...actions.querySelectorAll("button")]){
-   if(/ハグ|キス|手をつなぐ|ふたりの時間|家族計画|ワンナイト/.test(b.textContent))b.disabled=!active;
+   if(/ハグ|キス|手をつなぐ|ふたりの時間|家族計画|ワンナイト/.test(b.textContent)){b.hidden=!active;b.disabled=!active;}
   }
   const old=childSelect.value;childSelect.replaceChildren();
   if(!w.children.length)childSelect.add(new Option("まだいません",""));
