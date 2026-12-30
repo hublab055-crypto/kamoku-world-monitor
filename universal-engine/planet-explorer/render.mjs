@@ -32,6 +32,7 @@ import {SECURITY_HANGAR_PADS,RADAR_MOUNT,OPTICAL_MOUNT,ROOF_DECK_Y,ROOF_RAMP,ROO
 import {buggyChaseCamera,cameraInRenderPatch} from "./buggy-camera.mjs?v=20261229-mech-return";
 import {PORT_BERTHS,PORT_OCCUPIED,PORT_FLOOR,officerFor,portStaff} from "./carrier-port.mjs?v=20261230-story";
 import {STORY_SMELTER} from "./monitor-story.mjs?v=20261230-story";
+import {MONITOR_BUGGY_LAYOUT} from "./buggy-spec.mjs?v=20261230-follow";
 import {CAROUSEL,CAROUSEL_SLOTS} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
 import {fastenerGeometry,FASTENER_SHAPES} from "./buggy-fastener-geometry.mjs";
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261229-mech-return";
@@ -1858,7 +1859,7 @@ export class ExplorerRenderer{
   const seatZ=driver.kind==="sample"?.35:driver.kind==="motorcycle"?.26:-.19;
   const seatTop=driver.kind==="sample"?1.01+((p.spec?.wheelRadius??.32)-.32):driver.kind==="motorcycle"?.885:.795;
   const root=multiply4(translate(p.x-cx,p.y,p.z-cz),multiply4(rotateY(-p.yaw),multiply4(rotX(pitch),rotZ(-(p.bank??0)))));
-  for(const [id,x] of driver.twoSeats?[["navigator",-.34],["player",.34]]:[["player",0]]){
+  for(const [id,x] of driver.twoSeats?[["navigator",-MONITOR_BUGGY_LAYOUT.seatOffset],["player",MONITOR_BUGGY_LAYOUT.seatOffset]]:[["player",0]]){
    const seat=multiply4(root,multiply4(translate(x,0,seatZ),rotateY(Math.PI)));
    if(this.drawAvatarV10(id,vp,seat,light,dt,{motion:"Seated",shipSeatTop:seatTop}))continue;
    const key="buggy-driver-"+id;if(!this.shipCrewFallbacks.has(key))this.shipCrewFallbacks.set(key,new Mesh(this.gl,triangleSoupToIndexed(createShipCrewStandIn({id},true))));
@@ -1986,7 +1987,7 @@ export class ExplorerRenderer{
     const screen=projectScreen(vp,[actor.x,deckHeight(actor.deck||"upper",actor.z)+1.33,actor.z]);
     if(screen?.onScreen&&sameRoom)this.shipCrewHitPoints.push({...screen,id:actor.id});
    }
-   const y=player?deckHeight(person.deck??"upper",person.z,person.hatchPassable,person.rampEndY)+(cabinPose?.baseY||0):deckHeight(actor.deck||"upper",actor.z)+(cabinPose?.baseY||0);
+   const y=player?deckHeight(person.deck??"upper",person.z,person.hatchPassable,person.rampEndY)+(cabinPose?.baseY||0):deckHeight(actor.deck||"upper",actor.z,...(member?.monitorGuide?[person.hatchPassable,person.rampEndY]:[]))+(cabinPose?.baseY||0);
    const seated=actor.motion==="Seated"||actor.seated===true;
    const home=!player&&seated?SHIP_CREW.find(item=>item.id===actor.id):null;
    const yaw=cabinPose?actor.yaw:home?crewSeatYaw(home):player&&seated?Math.PI:actor.yaw;
@@ -2875,8 +2876,9 @@ export class ExplorerRenderer{
      }
     }
    }
-   if(p.monitorRide){const ctrl=this.hangarBuggyControl?.(),buggy=this.hangarBuggy?.(),pose=ctrl?.monitorPortPose(p.x,p.z,p.yaw,PORT_FLOOR,p.elapsed*12);if(pose&&buggy){this.drawBuggyParts(vp,ctrl.monitorPortParts(pose),buggy);this.drawBuggyDriver(vp,{pose,kind:"sample",twoSeats:true},[.72,.9,1],dt);}}
-   if(p.monitorGuide){const n=p.monitorGuide,t=multiply4(translate(n.x,PORT_FLOOR,n.z),rotateY(-n.yaw));if(!this.drawAvatarV10("navigator",vp,t,[.72,.9,1],dt,{motion:"Walking"}))this.drawPortAvatar(vp,p,{...n,id:"navigator",name:"副官"},dt);}
+   if(p.monitorRide||p.monitorParkedBuggy){const ctrl=this.hangarBuggyControl?.(),buggy=this.hangarBuggy?.(),location=p.monitorRide?p:p.monitorParkedBuggy,pose=ctrl?.monitorPortPose(location.x,location.z,location.yaw??0,PORT_FLOOR,p.monitorRide?p.elapsed*12:0);if(pose&&buggy){this.drawBuggyParts(vp,ctrl.monitorPortParts(pose),buggy);if(p.monitorRide)this.drawBuggyDriver(vp,{pose,kind:"sample",twoSeats:true},[.72,.9,1],dt);}}
+   if(p.monitorGuide){const n=p.monitorGuide,t=multiply4(translate(n.x,PORT_FLOOR,n.z),rotateY(Math.PI-n.yaw));if(!this.drawAvatarV10("navigator",vp,t,[.72,.9,1],dt,{motion:n.moving?"walk":"idle",moving:!!n.moving}))this.drawPortAvatar(vp,p,{...n,id:"navigator",name:"副官"},dt);
+    const mark=projectScreen(vp,[n.x,PORT_FLOOR+2.13,n.z]);if(mark?.onScreen)this.stationCityLabels.push({...mark,id:"monitor-guide",name:"副官"});}
    if(!yardView&&!isCity(p)){
     const crew=portStaff(p).map(n=>({...n,distance:Math.hypot(p.x-n.x,p.z-n.z)})).sort((a,b)=>a.distance-b.distance);
     for(const [i,n] of crew.entries()){
