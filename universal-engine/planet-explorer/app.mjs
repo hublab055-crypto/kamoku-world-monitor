@@ -1439,7 +1439,7 @@ function doFrame(t,source="window",xrFrameInput=null){
     input.forward+=facing.forward-raw.forward;
     input.strafe+=facing.strafe-raw.strafe;
     controller.turn(facing.turn);
-    if(monitorEdition&&monitorLesson?.stage!=="done")renderer.cameraController.config.yawOffset=0;else keepStickCameraHeading(renderer.cameraController,facing.turn);
+    if(monitorEdition)renderer.cameraController.config.yawOffset=0;else keepStickCameraHeading(renderer.cameraController,facing.turn);
    }
   }
   const ship=marine?.boarded;
@@ -6524,7 +6524,7 @@ function installMonitorLesson(notify,save){
   const driving=p?!!p.monitorRide:!!hangarBuggy?.monitorRide||!!vv?.interior?.buggyMounted;
   document.documentElement.dataset.monitorManualDrive=String(manualDrive);
   document.documentElement.dataset.monitorDriving=String(driving&&!manualDrive);
-  document.documentElement.dataset.monitorOnFoot=active&&!driving?(p?"port":vv?.active&&!vv.seated?"ship":!vv?.active?"ground":""):"";
+  document.documentElement.dataset.monitorOnFoot=!driving?(p?"port":vv?.active&&!vv.seated?"ship":!vv?.active?"ground":""):"";
   root.dataset.complete=String(!active);root.dataset.aboard=String(!!vv?.active);
   bearing.hidden=!f;
   if(f){const b=bearingTo(controller.x,controller.z,f.hatchX,f.hatchZ,controller.yaw||0);arrow.style.transform="rotate("+b.relative+"deg)";direction.textContent="船尾 "+b.cardinal+" "+b.degrees+"° · "+Math.round(b.distance)+"m";coords.textContent=surfaceShip.lat.toFixed(5)+"°, "+surfaceShip.lon.toFixed(5)+"°";}
@@ -6547,7 +6547,7 @@ function installMonitorLesson(notify,save){
   if(bound!==renderer)setup();if(!L())return;
   const l=L(),vv=v(),s=l.stage;
   renderer.monitorStory=l;
-  if(s!=="done"&&!vv?.active&&!hangarBuggy.surfaceDriving&&controller.moving){const cam=renderer.cameraController;if(cam.mode!=="follow")cam.setMode("follow",controller);cam.config.yawOffset=0;cam.config.distanceM=5.5;cam.config.pitchRad=.22;}
+  if(!vv?.active&&!hangarBuggy.surfaceDriving&&controller.travelMode==="walk"&&controller.altitudeM<=12.01&&controller.moving){const cam=renderer.cameraController;if(cam.mode!=="follow")cam.setMode("follow",controller);cam.config.yawOffset=0;cam.config.distanceM=5.5;cam.config.pitchRad=.22;}
   if(s!=="done"&&vv?.active){const c=combat();if(c){if(!combatHidden.has(c))combatHidden.set(c,c.targets);if(c.targets.length)c.targets=[];}}
   if(s==="done"){for(const [c,targets] of combatHidden){if(c.encounterOrigin&&targets.length)for(const t of targets)t.position=t.position.map((n,i)=>n+c.encounterOrigin[i]);c.targets=targets;}combatHidden.clear();if(vv?.carrierDocking?.visitor){vv.carrierDocking.visitor.monitorRide=false;vv.carrierDocking.visitor.monitorGuide=null;vv.carrierDocking.visitor.monitorParkedBuggy=l.companyBuggy||null;}}
   else if(!l.generatorReady){setGenerator(false);}
