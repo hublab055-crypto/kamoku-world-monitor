@@ -3,7 +3,7 @@
  * The board overlay is a lightweight 3D-projected prototype: no changes to WebGL shaders.
  */
 import {MediaLibrary} from "./media-library.mjs";
-import {createMediaBlobKey,storeMediaFile,readMediaFile} from "./media-storage.mjs";
+import {createMediaBlobKey,storeMediaFile,readMediaFile} from "./media-storage.mjs?v=20261230-monitor";
 import {geoLocal,terrainSurface} from "./geo.mjs";
 import {projectScreen} from "./render.mjs?v=20261219-carousel-salvage";
 const SAVE_KEY="universal-engine:explorer:media:v1";

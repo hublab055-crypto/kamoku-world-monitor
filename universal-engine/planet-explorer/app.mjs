@@ -147,7 +147,7 @@ import {installXRUI} from "./xr-ui.mjs?v=20261219-carrier-port";
 import {applyShipVRWalk} from "./ship-vr-walk.mjs?v=20261229-mech-return";
 import {FW_WEIGHTS} from "./frontier-bridge.mjs";
 import {vrLoadSpeedFactor,vrCanCarry} from "./xr-backpack.mjs?v=0.9t-bag";
-import {installMediaUI} from "./media-ui.mjs?v=0.9n-media-culture";
+import {installMediaUI} from "./media-ui.mjs?v=20261230-monitor";
 import {installWorldTablet} from "./world-tablet.mjs?v=20261119-wall-player";
 import {WristWatchTime} from "./wrist-watch-time.mjs?v=20261122";
 import {installWristWatchUI} from "./wrist-watch-ui.mjs?v=20261122-wrist-menu-v2";
@@ -155,6 +155,9 @@ import {sweptWeaponContacts,contactDamage} from "./melee-contact.mjs?v=0.9e-guar
 
 const $=id=>document.getElementById(id);
 const SAVE_KEY="universal-engine:explorer:v0.7i";
+const monitorEdition=Boolean(window.ueMonitor?.active&&window.ueMonitor?.ready);
+const monitorInitialSave=monitorEdition&&new URLSearchParams(location.search).get("start")!=="new"
+ ? window.ueMonitor.readSave(localStorage):null;
 const FOG_MODE_KEY="universal-engine:explorer:fog:v1";
 const PRE_FRONTIER_SAVE_KEY="universal-engine:explorer:v0.7g";
 const V07D_SAVE_KEY="universal-engine:explorer:v0.7d";
@@ -5495,7 +5498,7 @@ let ferryDialogue=0;
 $("harbor-talk").addEventListener("click",()=>harborAction(()=>
  ferry.talk(["steward","passenger","captain"][ferryDialogue++%3])));
 window.addEventListener("pagehide",()=>{saveMarineJournal();saveRailwayJournal();saveFerryJournal();saveLawJournal();saveCustodyFacilityJournal();});
-init();
+init(monitorInitialSave);
 crewVoice=new ShipSocialVoice({getRenderer:()=>renderer,getAvatarModel:id=>avatarV10?.[id]?.model,onError:error=>console.warn("[CrewVoice]",error)});
 wristTime=new WristWatchTime({
  getTimeDays:()=>planet?.timeDays??0,getLongitude:()=>controller?.lon??0,
@@ -6228,3 +6231,47 @@ for(const id of ["viewport-crew-test","toolbar-crew-test"]){
 if(new URLSearchParams(location.search).get("crew-test")==="1")startCrewTest();
 
 
+
+/* Monitor-only title/quick-save controls. The rest of the game uses the same engine. */
+if(monitorEdition){
+ document.title="UE | Monitor";
+ const back=document.querySelector(".site-header .back");
+ if(back){back.href="../monitor/";back.textContent="← TITLE";back.classList.add("monitor-title-back");}
+ const compact=document.querySelector(".viewport-compact-bar");
+ const status=document.createElement("div");status.id="monitor-status";status.setAttribute("role","status");
+ document.querySelector(".canvas-wrap")?.append(status);
+ let statusTimer=0;
+ function monitorMessage(message){
+  status.textContent=message;clearTimeout(statusTimer);
+  statusTimer=setTimeout(()=>{status.textContent="";},3000);
+ }
+ function monitorSave(show=false){
+  if(!renderer||!planet||!simWorld||!voyageUI)return false;
+  const result=saveCelestialVoyage();
+  if(show||!result.ok)monitorMessage(result.ok?"保存しました":result.message);
+  return result.ok;
+ }
+ function monitorReturn(event){
+  event?.preventDefault();
+  if(!monitorSave(false)&&!confirm("保存できませんでした。保存せずタイトルに戻りますか？"))return;
+  location.assign("../monitor/");
+ }
+ const saveButton=document.createElement("button");saveButton.type="button";saveButton.textContent="💾 保存";
+ const titleButton=document.createElement("button");titleButton.type="button";titleButton.textContent="TITLE";
+ saveButton.addEventListener("click",()=>monitorSave(true));
+ titleButton.addEventListener("click",monitorReturn);
+ back?.addEventListener("click",monitorReturn);
+ compact?.append(saveButton,titleButton);
+ if(!monitorInitialSave&&renderer){
+  const result=visitSettlement(destinationById("pioneer"));
+  if(!result.ok)log(result.message);
+  else log("🚀 モニター版：開拓村から冒険を始めます。船はメニューから呼び出せます。");
+ }
+ setCssImmersive(true);syncFullscreenButton();
+ if(monitorSave()){
+  const url=new URL(location.href);url.searchParams.set("start","load");
+  history.replaceState(history.state,"",url);
+ }
+ setInterval(()=>{if(!document.hidden)monitorSave();},30000);
+ window.addEventListener("pagehide",()=>monitorSave());
+}
