@@ -1,10 +1,10 @@
 import {ENTERPRISE_PERIOD_SECONDS} from "./station-enterprises.mjs?v=20261229-enterprise";
 import {launchIncomingMechMissile,stepMechDefense} from "./mech-defense.mjs?v=20261228-mech-arsenal";
-import {mechLockedContact,mechSalvoTargets,mechRadarTargets} from "./mech-mission.mjs?v=20261229-mech-return";
+import {mechLockedContact,mechSalvoTargets,mechRadarTargets} from "./mech-mission.mjs?v=20261230-mech-navigation";
 import {collectMechGroundContacts,mechConquestRetain,MECH_ENGAGEMENT_HEIGHT} from "./mech-ground-combat.mjs?v=20261228-mech-combat-fix";
 import {launchMechShot,advanceMechShots} from "./mech-projectiles.mjs?v=20261229-mech-return";
 import {CABIN_OUTFITS,CABIN_GEAR,applyCabinLife} from "./ship-cabin-life.mjs?v=20261228-life";
-import {mechTarget,mechCanUse} from "./crew-mech.mjs?v=20261229-mech-return";
+import {mechTarget,mechCanUse} from "./crew-mech.mjs?v=20261230-mech-navigation";
 import {dockPortId,dockPortName} from "./space-station.mjs?v=20261227-city-expansion";
 import {installOfficerCommandDialog,canOpenOfficerCommand,assignOfficerCompanion,officerCargoGateAvailable} from "./officer-command-ui.mjs?v=20261224-officer-rts";
 import {segmentContact} from "./deck-targeting.mjs?v=20261224-deck-sight";
@@ -17,7 +17,7 @@ import {PORTABLE_GEAR,encounterAltitude,SecurityArmory} from "./surface-security
 import {appearanceLabel} from "./gear-appearance.mjs?v=20261225-custom";
 import {SECURITY_IDS,securityMount} from "./ship-security.mjs?v=20261229-mech-return";
 import {CrewSortie} from "./crew-sortie.mjs?v=20261229-mech-return";
-import {collides,workshopObstacles,vehicleVisual} from "./vehicle-fleet.mjs?v=20261229-mech-return";
+import {collides,workshopObstacles,vehicleVisual} from "./vehicle-fleet.mjs?v=20261230-mech-navigation";
 import {PLANTS,plantSpec,planetHasFlora} from "./plant-catalog.mjs?v=20261228-flora";
 import {planWorldScenery} from "./world-scenery.mjs?v=20261228-flora";
 import {shipStatusText} from "./ship-first-officer.mjs?v=20261223-defense-watch";
@@ -40,7 +40,7 @@ import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261229-mech-return";
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261229-mech-return";
 import {SHIP_NOSE,SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
 import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261229-mech-return";
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261229-mech-lock-hud";
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=20261230-mech-navigation";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261227-avatar-types";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
@@ -73,7 +73,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261229-optics";
+import {ExplorerRenderer} from "./render.mjs?v=20261230-mech-navigation";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
@@ -4012,6 +4012,33 @@ function mechWaveStart(){
  if(!activeMechPose()||!w.canStart||!w.encounter.startWaves("mech"))return {ok:false,message:"開始不可：既存の接触・WAVEを確認"};
  running=true;simWorld.clock.paused=false;conquestDirty=true;return {ok:true,message:"大型ロボ WAVE 1/3 開始"};
 }
+// Navigation contacts are real encounter positions or loaded terrain resources,
+// not weapon locks. Mark the safe approach point separately from the visible object.
+function mechNavigationContacts(p){
+ if(p.space){
+  const out=[{id:"nav:home",name:"母艦・船尾",home:true,x:0,y:2,z:EXIT_RAMP.end,approach:{x:0,y:0,z:EXIT_RAMP.end+1.5},radius:.45}];
+  const c=voyage?.interior?.mechEVA&&shipCombatUI?.getCombat(voyage);
+  if(c){c.anchorEncounter(voyage);for(const t of c.nonHostiles){
+   const [x,y,z]=shipContactPosition(t,voyage);
+   const resource=t.faction==="resource",radius=resource?4.2:t.type==="station"?100:t.hull==="carrier"?42:t.hull==="cargo"?22:12;
+   out.push({id:"nav:space:"+t.id,name:t.name,faction:t.faction,x,y,z,approach:{x,y:y-(resource?2.2:0),z},radius});
+  }}
+  return out;
+ }
+ if(!activeMechPose())return [];
+ const site=surfaceShip?.present(solarSystem.currentId)?surfaceShip:null,frame=site&&crewShipFrame(controller,site),out=[];
+ if(frame){const q=shipLocalToWorld(frame.x,frame.z,frame.yaw,0,EXIT_RAMP.end+5),y=surfaceHeight(controller,q.x,q.z);
+  if(Number.isFinite(y))out.push({id:"nav:home",name:"母艦・船尾",home:true,...q,y,radius:1.2});}
+ const nearby=(renderer?.resourceNodes??[]).filter(n=>n.kind==="stone")
+  .map(n=>({n,d:Math.hypot(n.x-p.x,n.z-p.z)})).filter(t=>t.d<=300)
+  .sort((a,b)=>a.d-b.d);
+ for(const {n} of nearby){
+  const node=harvest.visual(n);if(!node)continue;const y=surfaceHeight(controller,n.x,n.z);if(!Number.isFinite(y))continue;
+  out.push({id:"nav:resource:"+n.id,name:node.name||"鉱床",faction:"resource",x:n.x,y:y+.7,z:n.z,approach:{x:n.x,y,z:n.z},radius:2.8});
+  if(out.length>=16)break;
+ }
+ return out;
+}
 function buggySurfaceContext(){
  if(!controller||!terrain||!solarSystem)return null;
  const site=surfaceShip?.present(solarSystem.currentId)?surfaceShip:null;
@@ -4021,7 +4048,7 @@ function buggySurfaceContext(){
  const steer=driverSteeringInput(controlMode==="stick"?stick.x:0,pressed("d")||pressed("arrowright"),pressed("a")||pressed("arrowleft"));
  const wave=activeMechPose()?enemyWaveState():null,body=bodyById(solarSystem.currentId),flightEnvironment={gravity:body?.gravity??planet.gravity,radiusM:planet.radiusM,pressure:body?.pressure??1,temperatureC:body?.temperatureC??16};
  const flightGround=(x,z)=>{const geo=controller.locationAt(x,z),g=terrainSurface(terrain,geo.lat,geo.lon);return g.water||g.lake||g.river?Math.max(0,Number.isFinite(g.waterLevelM)?g.waterLevelM:0):Number.isFinite(g.elevationM)?g.elevationM:null;};
- return {controller,site,bodyId:solarSystem.currentId,canDrive,steer,surfaceHatch:(p,open)=>{const frame=site&&crewShipFrame(controller,site);if(!canDrive||!frame||voyage?.active||site.flight==="landing"||Math.hypot(p.x-frame.x,p.z-frame.z)>180||p.lift>.05)return {ok:false,message:"着陸中の母艦から180m以内で操作してください"};const local=shipWorldToLocal(frame.x,frame.z,frame.yaw,p.x,p.z);if(!open&&Math.abs(local.x)<EXIT_RAMP.halfWidth+2&&local.z>SHIP_STERN-2&&local.z<EXIT_RAMP.end+2)return {ok:false,message:"ランプから離れてください"};site.hatchOpen=!!open;renderer.patchKey=null;surfaceShipUI?.update(true);return {ok:true,message:open?"外ハッチ開放・ランプ展開":"外ハッチ閉鎖"};},mechHome:p=>{if(p.space)return {x:0,y:0,z:EXIT_RAMP.end};const f=site&&crewShipFrame(controller,site);return f?{...shipLocalToWorld(f.x,f.z,f.yaw,0,EXIT_RAMP.end),y:site.padElevationM??0}:null;},flightEnvironment,flightGround,mechSonic,mechCombatStep,mechWaveStart,mechWaveAvailable:!!wave?.canStart,mechWaveLabel:wave?.encounter?.waveRunning?wave.encounter.status:"大型ロボ WAVE",mechMove:running?{forward:inputVector().forward,side:steer,turn:inputVector().turn}:{},mechAction:mechSurfaceAction,mechContacts,mechLanding,mechSpaceBlocked:(a,b)=>{
+ return {controller,site,bodyId:solarSystem.currentId,canDrive,steer,surfaceHatch:(p,open)=>{const frame=site&&crewShipFrame(controller,site);if(!canDrive||!frame||voyage?.active||site.flight==="landing"||Math.hypot(p.x-frame.x,p.z-frame.z)>180||p.lift>.05)return {ok:false,message:"着陸中の母艦から180m以内で操作してください"};const local=shipWorldToLocal(frame.x,frame.z,frame.yaw,p.x,p.z);if(!open&&Math.abs(local.x)<EXIT_RAMP.halfWidth+2&&local.z>SHIP_STERN-2&&local.z<EXIT_RAMP.end+2)return {ok:false,message:"ランプから離れてください"};site.hatchOpen=!!open;renderer.patchKey=null;surfaceShipUI?.update(true);return {ok:true,message:open?"外ハッチ開放・ランプ展開":"外ハッチ閉鎖"};},mechHome:p=>{if(p.space)return {x:0,y:0,z:EXIT_RAMP.end};const f=site&&crewShipFrame(controller,site);return f?{...shipLocalToWorld(f.x,f.z,f.yaw,0,EXIT_RAMP.end),y:site.padElevationM??0}:null;},flightEnvironment,flightGround,mechSonic,mechCombatStep,mechWaveStart,mechWaveAvailable:!!wave?.canStart,mechWaveLabel:wave?.encounter?.waveRunning?wave.encounter.status:"大型ロボ WAVE",mechMove:running?{forward:inputVector().forward,side:steer,turn:inputVector().turn}:{},mechAction:mechSurfaceAction,mechContacts,mechDestinations:mechNavigationContacts,mechLanding,mechSpaceBlocked:(a,b)=>{
    if(!voyage?.interior?.mechEVA)return false;const combat=shipCombatUI?.getCombat(voyage);if(!combat)return false;
    combat.anchorEncounter(voyage);return combat.nonHostiles.some(t=>{if(t.faction!=="resource")return false;const [x,y,z]=shipContactPosition(t,voyage);return Math.hypot(b.x-x,b.y+2.7-y,b.z-z)<3.2&&Math.hypot(a.x-x,a.y+2.7-y,a.z-z)>=Math.hypot(b.x-x,b.y+2.7-y,b.z-z);});
   },mechPaused:(wristTime?.worldDelta(1)??1)<=0||!!activeMechPose()&&!running,placePlayer:placeBuggyPlayer,

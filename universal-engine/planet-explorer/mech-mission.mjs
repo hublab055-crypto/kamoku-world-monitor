@@ -117,18 +117,39 @@ export function mechAimTarget(p,targets,range,heading=p.yaw,pitch=p.aimPitch??0,
 export function mechLockTarget(p,targets,range,heading,pitch,lockId=null){
  return lockId?mechAimTarget(p,targets.filter(t=>t.id===lockId),range,heading,pitch,{cone:.95}):mechAimTarget(p,targets,range,heading,pitch,{cone:.32});
 }
+// A launch is a continuous motion from the existing ship-local ramp pose.
+export function canMechEVALaunch(p,v,rampEnd){
+ return !!(mechReady(p)&&!p.space&&(p.hull??MECH_HULL_MAX)>0&&v?.active&&v.orbitalAirlockAllowed?.()&&v.hatchOpen&&v.interior?.orbitalExterior&&v.interior.suitOn&&v.airlock?.inner===false&&v.airlock.pressure<=.01&&v.airlock.cycle===null&&p.z>=rampEnd-2&&p.z<=rampEnd+.25&&Math.abs(p.x)<.8);
+}
+export function beginMechEVALaunch(p,rampEnd,{jump=true}={}){
+ return {...p,y:0,z:jump?p.z:rampEnd+.1,yaw:jump?Math.PI:p.yaw,aimPitch:0,space:true,standRequested:true,mechStance:1,
+  speed:0,vx:0,vy:0,vz:0,lift:0,flightEngaged:false,boostMode:false,upHeld:0,flightLean:0,flightVisualYaw:jump?Math.PI:p.yaw,
+  evaLaunchRemaining:jump?.58:0,thrust:false,spec:{...p.spec,eyeHeight:4.42}};
+}
 export function stepMechEVA(p,input,dt,{blocked=()=>false}={}){
  dt=clamp(finite(dt),0,.05);
  if(!(dt>0))return p;
- const ready=mechReady(p)&&!input.disabled;
+ const ready=mechReady(p)&&!input.disabled,healthy=(p.hull??MECH_HULL_MAX)>0;
  const ax=k=>ready?clamp(finite(input[k]),-1,1):0;
  const yaw=p.yaw+ax("turn")*1.6*dt,pitch=clamp(finite(p.aimPitch)+ax("look")*1.3*dt,-1.35,1.35);
+ const fuel=clamp(finite(p.fuel,MECH_FUEL_MAX),0,MECH_FUEL_MAX),upHeld=ready&&healthy&&input.up?finite(p.upHeld)+dt:0;
+ const flightEngaged=healthy&&fuel>0&&!input.endFlight&&!!(p.flightEngaged||upHeld>=.32||input.navFlight&&ready);
+ const launch=ready&&!flightEngaged&&finite(p.evaLaunchRemaining)>0,remaining=launch?Math.max(0,p.evaLaunchRemaining-dt):0;
  const f=ax("forward"),s=ax("side"),u=ready?Number(!!input.up)-Number(!!input.down):0;
- const fuel=clamp(finite(p.fuel,MECH_FUEL_MAX),0,MECH_FUEL_MAX),n=Math.max(1,Math.hypot(f,s,u)),speed=(fuel>0?(input.dash?32:14):4)*(input.carrying?.65:1);
- const dx=(Math.sin(yaw)*f*Math.cos(pitch)+Math.cos(yaw)*s)/n*speed*dt;
- const dy=(Math.sin(pitch)*f+u)/n*speed*dt,dz=(-Math.cos(yaw)*f*Math.cos(pitch)+Math.sin(yaw)*s)/n*speed*dt;
- const moving=Math.hypot(dx,dy,dz)>.0001,used=moving&&fuel>0?Math.min(fuel,dt*(1.15+(input.dash?.9:0))):0;
- const q={...p,fuel:fuel-used,charge:fuel-used,x:p.x+dx,y:p.y+dy,z:p.z+dz,yaw,aimPitch:pitch,mechStance:1,space:true,thrust:Math.hypot(dx,dy,dz)>.0001,speed:Math.hypot(dx,dy,dz)/dt,vx:dx/dt,vy:dy/dt,vz:dz/dt,actionTime:Math.max(0,finite(p.actionTime)-dt),ejectTime:Math.max(0,finite(p.ejectTime)-dt),spec:{...p.spec,eyeHeight:4.42}};
- if(fuel===0&&Math.hypot(q.x,q.y,q.z-32.5)>=Math.hypot(p.x,p.y,p.z-32.5)||Math.hypot(q.x,q.y,q.z)>MECH_EVA_RADIUS||blocked(p,q))return {...q,x:p.x,y:p.y,z:p.z,speed:0,vx:0,vy:0,vz:0,thrust:false};
+ const n=Math.max(1,Math.hypot(f,s,u)),speed=(fuel>0?(flightEngaged?(input.dash?48:24):(input.dash?32:14)):4)*(input.carrying?.65:1)*(healthy?1:.35);
+ let vx=(Math.sin(yaw)*f*Math.cos(pitch)+Math.cos(yaw)*s)/n*speed;
+ let vy=(Math.sin(pitch)*f+u)/n*speed,vz=(-Math.cos(yaw)*f*Math.cos(pitch)+Math.sin(yaw)*s)/n*speed;
+ // Navigation uses the same speed, fuel, collision and tether constraints as sticks.
+ const nav=input.navigation;
+ if(ready&&!launch&&nav&&[nav.x,nav.y,nav.z].every(Number.isFinite)){
+  const length=Math.max(1,Math.hypot(nav.x,nav.y,nav.z));vx=nav.x/length*speed;vy=nav.y/length*speed;vz=nav.z/length*speed;
+ }
+ if(launch){vx=0;vy=1.8;vz=9;}
+ const moving=Math.hypot(vx,vy,vz)>.0001,used=moving&&fuel>0&&!launch?Math.min(fuel,dt*(1.15+(input.dash?.9:0))):0;
+ const leanTarget=flightEngaged&&moving?Math.min(1.45,Math.atan2(Math.hypot(vx,vz),Math.max(2,Math.abs(vy)))):0;
+ const lean=finite(p.flightLean)+(leanTarget-finite(p.flightLean))*Math.min(1,dt*5);
+ const travelYaw=Math.hypot(vx,vz)>.05?Math.atan2(vx,-vz):yaw,visualYaw=finite(p.flightVisualYaw,yaw);
+ const q={...p,fuel:fuel-used,charge:fuel-used,x:p.x+vx*dt,y:p.y+vy*dt,z:p.z+vz*dt,yaw,aimPitch:pitch,mechStance:1,space:true,flightEngaged:flightEngaged&&fuel-used>0,upHeld,evaLaunchRemaining:remaining,flightLean:lean,flightVisualYaw:lean>.02?visualYaw+angle(visualYaw,travelYaw)*Math.min(1,dt*6):yaw,thrust:moving&&!launch&&fuel>0,flightMode:launch?"jump":flightEngaged?"powered":"eva",speed:Math.hypot(vx,vy,vz),vx,vy,vz,actionTime:Math.max(0,finite(p.actionTime)-dt),ejectTime:Math.max(0,finite(p.ejectTime)-dt),spec:{...p.spec,eyeHeight:4.42}};
+ if(fuel===0&&!launch&&Math.hypot(q.x,q.y,q.z-32.5)>=Math.hypot(p.x,p.y,p.z-32.5)||Math.hypot(q.x,q.y,q.z)>MECH_EVA_RADIUS||blocked(p,q))return {...q,x:p.x,y:p.y,z:p.z,speed:0,vx:0,vy:0,vz:0,thrust:false,evaLaunchRemaining:0};
  return q;
 }

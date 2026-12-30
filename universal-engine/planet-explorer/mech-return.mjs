@@ -3,7 +3,7 @@ import {EXIT_RAMP,SHIP_STERN,SHIP_NOSE} from "./ship-hangar-layout.mjs?v=2026122
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 import {surfaceHullBlocked,SURFACE_HANDOFF_Z} from "./buggy-surface-drive.mjs?v=20261229-mech-return";
 import {footprint} from "./buggy-drive.mjs?v=20261229-mech-return";
-import {advanceMechGait} from "./mech-motion.mjs?v=20261228-mech-arsenal";
+import {advanceMechGait} from "./mech-motion.mjs?v=20261230-mech-navigation";
 export const MECH_RETURN_RANGE=180;
 const angle=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 export function planMechReturn(p,frame){

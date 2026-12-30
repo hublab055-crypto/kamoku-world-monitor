@@ -1,6 +1,6 @@
 import {flightVelocity,landingEffect,sonicState} from "./mech-aerospace.mjs?v=20261228-mech-combat-fix";
-import {advanceMechGait,mechGaitLegs,mechFlightRoot} from "./mech-motion.mjs?v=20261228-mech-arsenal";
-import {advanceMechBoot,mechReady,mechAimTarget,stepMechEVA,MECH_FUEL_MAX} from "./mech-mission.mjs?v=20261229-mech-return";
+import {advanceMechGait,mechGaitLegs,mechFlightRoot} from "./mech-motion.mjs?v=20261230-mech-navigation";
+import {advanceMechBoot,mechReady,mechAimTarget,stepMechEVA,MECH_FUEL_MAX} from "./mech-mission.mjs?v=20261230-mech-navigation";
 // UE original M-01 walker, all dimensions in game metres. This is a game
 // movement and equipment model, not a real machine or weapon specification.
 export const MECH_SPEC=Object.freeze({name:"M-01 大型搭乗ロボ",mech:true,displacement:0,ratio:1,mass:8000,wheelRadius:.45,wheelbase:1.5,halfWidth:1.43,halfLength:1.6,maxSpeed:29.1,idleRPM:0,maxRPM:100,maxSteer:1.6,suspensionTravel:.35,eyeHeight:2.18});
