@@ -440,25 +440,19 @@ export class SquadEngine{
    {action:"idle",progress:0};
  }
  repositionAfterLanding(){
-  const lead=this.get("player").control;
-  this.agents.slice(1).forEach((a,i)=>{
-   a.control.setLanding(lead.lat,lead.lon,{allowWater:true});
-   a.control.x+=(i? -3:3);a.control.z+=(i?3:1);
-   const next=a.control.locationAt(a.control.x,a.control.z);
-   a.control.lat=next.lat;a.control.lon=next.lon;
-   a.control.altitudeM=lead.altitudeM;a.control.targetAltitudeM=lead.targetAltitudeM;
-   a.task=null;a.order="idle";a.rally={x:a.control.x,z:a.control.z};a.formationOverride=false;
-  });
-  // Rebase all additional troops on the newly selected landing location.
-  const extras=this.agents.slice(3);
+  const lead=this.get("player").control,extras=this.agents.slice(3);
   const offsets=tacticalOffsets(extras.map(a=>a.role||"sword"),2.4);
-  extras.forEach((a,i)=>{
-   a.control.setLanding(lead.lat,lead.lon,{allowWater:true});
-   a.control.x+=offsets[i]?.x||0;a.control.z+=offsets[i]?.z||0;
-   const site=a.control.locationAt(a.control.x,a.control.z);
-   a.control.lat=site.lat;a.control.lon=site.lon;
-   a.control.altitudeM=lead.altitudeM;a.control.targetAltitudeM=lead.targetAltitudeM;
-   a.control.clearMoveTarget();a.task=null;a.formationOverride=false;a.order="idle";
+  this.agents.slice(1).forEach((a,i)=>{
+   const ctl=a.control,off=i===0?{x:3,z:1}:i===1?{x:-3,z:3}:offsets[i-2]||{x:0,z:0};
+   ctl.setLanding(lead.origin.lat,lead.origin.lon,{allowWater:true});
+   ctl.x=lead.x+off.x;ctl.z=lead.z+off.z;
+   let site=ctl.locationAt(ctl.x,ctl.z),ground=terrainSurface(this.terrain,site.lat,site.lon);
+   if(lead.travelMode==="walk"&&(ground.water||ground.river||ground.elevationM>=2800)){
+    ctl.x=lead.x;ctl.z=lead.z;site=ctl.locationAt(ctl.x,ctl.z);
+   }
+   ctl.lat=site.lat;ctl.lon=site.lon;ctl.travelMode=lead.travelMode==="walk"?"walk":ctl.travelMode;
+   ctl.altitudeM=lead.altitudeM;ctl.targetAltitudeM=lead.targetAltitudeM;ctl.clearMoveTarget();
+   a.task=null;a.order="idle";a.rally={x:ctl.x,z:ctl.z};a.formationOverride=false;
   });
   this.frontier?.rebase();
  }
@@ -497,6 +491,8 @@ export class SquadEngine{
    if(Number.isFinite(s.hp))a.hp=Math.max(0,Math.min(a.maxHp,s.hp));
    a.combatCooldown=0;
   }
+  const lead=this.get("player").control;
+  if(this.agents.slice(1).some(a=>Math.abs(a.control.origin.lat-lead.origin.lat)>1e-8||Math.abs(a.control.origin.lon-lead.origin.lon)>1e-8))this.repositionAfterLanding();
   this.selected=new Set(Array.isArray(data.selected)?data.selected.filter(id=>this.get(id)):["player"]);
   if(!this.selected.size)this.selected.add("player");
   this.groups.restore(data.groups);

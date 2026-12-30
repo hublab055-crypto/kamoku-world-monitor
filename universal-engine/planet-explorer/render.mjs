@@ -98,6 +98,7 @@ import {CATALOG} from "./lifestyle.mjs";
 import {enemyMotion,HUMANOID_MONSTERS} from "./enemy-motion.mjs";
 import {furnitureGeometry,campGeometry,flameGeometry,dishGeometry} from "./lifestyle-geometry.mjs";
 import {plantSpec,planetHasFlora} from "./plant-catalog.mjs?v=20261228-flora";
+import {patchContactHeight} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {planWorldScenery,patchSceneryHeight} from "./world-scenery.mjs?v=20261228-flora";
 import {buildSceneryMeshes,buildSceneryInstances,sceneryPrototype} from "./scenery-geometry.mjs?v=20261228-flora";
 import {observationTowerGeometry,settlementResidentsGeometry,townInteriorGeometry} from "./settlement-geometry.mjs?v=0.8s-rooms";
@@ -4550,8 +4551,16 @@ export class ExplorerRenderer{
     }
     return false;
    };
-   const visible=(this.resourceHarvest?this.resourceHarvest.visible(plan.trees,Math.floor(this.planet.timeDays)):plan.trees)
-    .filter(n=>!this.fallingTrees.has(n.id)&&!blockedByOwner(n.x,n.z));
+   const lessonNodes=(this.monitorResources||[]).flatMap(node=>{
+    const p=geoLocal(s.origin.lat,s.origin.lon,node.lat,node.lon,this.planet.radiusM),x=p.eastM,z=p.northM;
+    const localX=x-cx,localZ=z-cz;
+    if(Math.abs(localX)>radius-1||Math.abs(localZ)>radius-1)return [];
+    return [{id:node.id,type:"pebble",kind:"stone",name:"小石（練習）",x,z,localX,localZ,
+     elevationM:patchContactHeight(this.groundPatchData,localX,localZ,heightAt(localX,localZ)),scale:.86,rotation:0}];
+   });
+   const trees=[...plan.trees,...lessonNodes];
+   const visible=(this.resourceHarvest?this.resourceHarvest.visible(trees,Math.floor(this.planet.timeDays)):trees)
+    .filter(n=>!this.fallingTrees.has(n.id)&&(n.id.startsWith("monitor-stone-")||!blockedByOwner(n.x,n.z)));
    const ownerGrass=ownerPlots.length||ownerLanes.length?
     plan.grass.filter(g=>!blockedByOwner(g.x+cx,g.z+cz)):plan.grass;
    const instanced=buildSceneryInstances({...plan,grass:ownerGrass,trees:visible},{quality:detail});
@@ -4620,7 +4629,7 @@ export class ExplorerRenderer{
    const p=1-this.marine.entrySeconds/this.marine.entryDuration;
    marinePose={action:"splash",pitch:.50+.8*p,baseY:waterY-1.12+1.8*Math.sin(Math.PI*p)};
   }
-  const feet=marinePose?.baseY??(s.travelMode==="boat"?waterY+(this.marine?.cabinId ? .46 : this.marine?.boarded?.kind==="sailing_ship"?1.65:.38):Math.max(ground,0));
+  const feet=marinePose?.baseY??(s.travelMode==="boat"?waterY+(this.marine?.cabinId ? .46 : this.marine?.boarded?.kind==="sailing_ship"?1.65:.38):Math.max(0,patchContactHeight(this.groundPatchData,px,pz,ground))+.025);
   const focusGeo=cameraMode==="free"?
     geoOffset(s.origin.lat,s.origin.lon,focusX,focusZ,this.planet.radiusM):{lat:s.lat,lon:s.lon};
   const focusGround=Math.max(0,terrainSurface(this.terrain,focusGeo.lat,focusGeo.lon).elevationM);
@@ -4962,9 +4971,9 @@ export class ExplorerRenderer{
    const world=crewPose?shipLocalToWorld(s.x,s.z,s.yaw,crewPose.x,crewPose.z):null;
    const unit=crewPose?{...base,x:world.x,z:world.z,yaw:s.yaw+crewPose.yaw,
     moving:crewPose.moving,totalDistanceM:shipboard.elapsed*1.2,movementSpeed:()=>1.15}:base;
-   const elevation=crewPose?waterY+(crewPose.zone==="cabin"?.46:1.65):
-    Math.max(0,terrainSurface(this.terrain,unit.lat,unit.lon).elevationM);
    const x=unit.x-this.cx,z=unit.z-this.cz;
+   const elevation=crewPose?waterY+(crewPose.zone==="cabin"?.46:1.65):
+    Math.max(0,patchContactHeight(this.groundPatchData,x,z,terrainSurface(this.terrain,unit.lat,unit.lon).elevationM))+.025;
    if(Math.abs(x)>radius||Math.abs(z)>radius)continue;
    const projected=projectScreen(vp,[x,elevation+(unit.jumpY||0)+1.6,z]);
    if(projected?.onScreen){
