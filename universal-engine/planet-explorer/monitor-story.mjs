@@ -70,3 +70,11 @@ export function monitorReturnAligned(p,target){
  const dx=target.x-p.x,dz=target.z-p.z,a=Math.atan2(dx,-dz)-p.yaw;
  return Math.hypot(dx,dz)<12&&Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))<.42;
 }
+
+/** Mission inventory is authoritative for a collected ore, independent of mining bag UI. */
+export function loadStoryOre(s,resources){
+ if(s.oreLoaded)return true;
+ if(Math.max(Number(s.ore)||0,s.oreIds?.length||0)<STORY_ORE_COUNT)return false;
+ if(resources)resources.meteorite=Math.max(0,(Number(resources.meteorite)||0)-STORY_ORE_COUNT);
+ s.oreLoaded=true;return true;
+}

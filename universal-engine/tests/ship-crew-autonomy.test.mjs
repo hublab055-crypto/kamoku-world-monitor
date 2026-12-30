@@ -24,7 +24,7 @@ test("NPCs walk through bulkhead doors and actually meet for conversation",()=>{
    moved||=distance>.0001;prev[j]=[c.x,c.z];
   });
   talked||=Boolean(s.routine.speech);
-  completed||=(s.routine.bonds["engineer:companion"]||0)>0;
+  completed||=(s.routine.bonds["navigator:companion"]||0)>0;
   if(completed&&s.routine.phase==="idle")break;
  }
  assert.equal(moved,true);
@@ -53,13 +53,13 @@ test("touchdown cancels NPC chats and returns crew to seats",()=>{
  assert.equal(s.routine.phase,"return");
  for(let i=0;i<1200;i++)step(s,{status:"touchdown",autopilot:true});
  assert.equal(s.routine.phase,"idle");
- assert.equal(s.crew.every(c=>c.id.startsWith("security")?!c.seated:c.seated),true);
+ assert.equal(s.crew.every(c=>(c.fixedDuty||c.id.startsWith("security"))?!c.seated:c.seated),true);
 });
 test("player following command overrides crew routine",()=>{
  const s=new ShipInterior();for(let i=0;i<120;i++)step(s);
- const member=s.crew.find(c=>c.id==="engineer");
+ const member=s.crew.find(c=>c.id==="companion");
  s.x=member.x+.72;s.z=member.z;
- assert.equal(s.setFollowing("engineer").ok,true);
+ assert.equal(s.setFollowing("companion").ok,true);
  assert.equal(member.following,true);
  assert.equal(member.routineTarget,null);
 });
@@ -74,9 +74,9 @@ test("save/restore retains roaming targets and clock deterministically",()=>{
 test("manual standing a chatting crew member stays in control, not automatic return",()=>{
  const s=new ShipInterior();
  for(let i=0;i<130;i++)step(s);
- const c=s.crew.find(x=>x.id==="engineer");
+ const c=s.crew.find(x=>x.id==="companion");
  s.x=c.x+.75;s.z=c.z;
- assert.equal(s.setCrewSeated("engineer",false).ok,true);
+ assert.equal(s.setCrewSeated("companion",false).ok,true);
  assert.equal(c.returning,false);
  assert.equal(c.routineTarget,null);
 });

@@ -97,7 +97,7 @@ export class ShipCrewGreetings {
   // Queue a visible salute as soon as the crew asset is ready. Facing
   // alignment is not required: officers turn toward approaching captains.
   const member=interior.nearCrew(CREW_GREET_RADIUS).find(actor=>
-   isReady(actor)&&!actor.monitorGuide&&!actor.duty&&!this.nearby.has(actor.id)&&
+   isReady(actor)&&!actor.monitorGuide&&!actor.fixedDuty&&!actor.duty&&!this.nearby.has(actor.id)&&
    !interior.routine?.pair.includes(actor.id));
   if(!member)return;
   const stand=member.seated?saluteStandPoint(interior,member):null;

@@ -1,3 +1,4 @@
+import {ENGINE_ROOM,GENERATOR,RESERVE_BANK,ENGINE_PANEL} from "./ship-engine-room.mjs";
 import {mechVisual} from "./crew-mech.mjs?v=20261230-mech-navigation";
 import {cityGreeneryGeometry,ringGreenerySector,greenerySectorCenter,GREENERY_SECTOR_LENGTH} from "./station-greenery-geometry.mjs?v=20261228-water-core";
 import {CREW_CABINS} from "./ship-cabin-life.mjs?v=20261228-life";
@@ -32,7 +33,7 @@ import {SECURITY_HANGAR_PADS,RADAR_MOUNT,OPTICAL_MOUNT,ROOF_DECK_Y,ROOF_RAMP,ROO
 import {buggyChaseCamera,cameraInRenderPatch} from "./buggy-camera.mjs?v=20261229-mech-return";
 import {PORT_BERTHS,PORT_OCCUPIED,PORT_FLOOR,officerFor,portStaff} from "./carrier-port.mjs?v=20261231-polish";
 import {guideGaze} from "./monitor-guide.mjs?v=20261231-polish";
-import {STORY_SMELTER} from "./monitor-story.mjs?v=20261231-polish";
+import {STORY_SMELTER} from "./monitor-story.mjs?v=20261231-power-room";
 import {MONITOR_BUGGY_LAYOUT} from "./buggy-spec.mjs?v=20261230-follow";
 import {CAROUSEL,CAROUSEL_SLOTS} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
 import {fastenerGeometry,FASTENER_SHAPES} from "./buggy-fastener-geometry.mjs";
@@ -53,10 +54,10 @@ import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
-import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261229-mech-return";
+import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261231-power-room";
 import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261231-polish";
-import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=20261227-avatar-types";
-import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261229-mech-return";
+import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=20261231-power-room";
+import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261231-power-room";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs";
 import {geoNormal,geoOffset,geoLocal,eastNorthUp,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
 import {buildRiverWaterPatch} from "./landscape-relief.mjs";
@@ -123,7 +124,7 @@ import {starshipDescentHeight} from "./surface-starship-landing.mjs?v=20261222-w
 import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261229-mech-return";
 import {shipCameraPose} from "./ship-view-controls.mjs?v=20261229-mech-return";
 import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261229-mech-return";
-import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261229-mech-return";
+import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261231-power-room";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {CAPTURE_DURATION_SECONDS,capturePose,captureStars,captureStarGeometry} from "./custody-effects.mjs?v=0.9i-capture";
 import {GUARD_POSTS} from "./law-system.mjs?v=0.9e-guard";
@@ -1957,9 +1958,9 @@ export class ExplorerRenderer{
   });
  }
  drawSecurityGear(vp,transform,actor,light){
-  const armory=this.surfaceStarship?.securityArmory,m=actor.id==="player"?armory?.player:armory?.members[actor.id];if(!m?.equipped)return;
+  const armory=this.surfaceStarship?.securityArmory,m=actor.id==="security-engine"?{equipped:"smg",flash:0}:actor.id==="player"?armory?.player:armory?.members[actor.id];if(!m?.equipped)return;
   const key=m.equipped,flash=m.flash>0,raised=flash||actor.id==="player"&&m.ready,root=multiply4(vp,transform),part=(shape,x,y,z,w,h,d,color)=>this.drawMesh(this.ownerPrimitiveMeshes[shape],multiply4(root,multiply4(translate(x,y,z),scale3(w,h,d))),light,1,.9,color);
-  const style=appearanceColors(key,armory.appearance(actor.id,key)),color=style.body,accent=style.accent;
+  const style=appearanceColors(key,armory?.appearance?.(actor.id,key)),color=style.body,accent=style.accent;
   if(key==="drone"){
    part("sphere",.46,raised?1.75:1.30,-.34,.34,.16,.32,color);part("cube",.46,raised?1.75:1.30,-.34,.65,.07,.24,color);
    part("sphere",.46,raised?1.82:1.37,-.34,.09,.07,.09,accent);
@@ -3316,6 +3317,13 @@ export class ExplorerRenderer{
     if(v.roofAirlock&&!v.roofAirlock.inner){const gate=multiply4(translate(0,UPPER_Y+1.35,ROOF_INNER_Z),scale3(ROOF_RAMP.halfWidth*2,2.7,.22));this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(vp,gate),[.75,.9,1],1,.86,[.24,.34,.40]);}
     if(!v.roofHatchOpen){const gate=multiply4(translate(0,UPPER_Y+1.35,ROOF_OUTER_Z),scale3(ROOF_RAMP.halfWidth*2,2.7,.22));this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(vp,gate),[.75,.9,1],1,.86,[.24,.34,.40]);}
     if(v.airlock&&!v.airlock.inner){const gate=multiply4(translate(0,HATCH_HEIGHT/2,INNER_HATCH_Z),scale3(EXIT_RAMP.halfWidth*2,HATCH_HEIGHT,.22));this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(vp,gate),[.75,.9,1],1,.86,[.24,.34,.40]);}
+    {const er=ENGINE_ROOM,plant=v.powerPlant,draw=(x,y,z,w,h,d,color)=>this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(vp,multiply4(translate(x,y,z),scale3(w,h,d))),[.75,.9,1],1,.86,color);
+     if(!v.interior.engineRoomDoorOpen)draw(0,er.doorHeight/2,er.wallZ,er.doorHalf*2,er.doorHeight,.22,[.24,.34,.40]);
+     const color=plant?.failed?[.95,.18,.10]:plant?.load>100?[1,.6,.12]:[.15,.8,.85];
+     for(const dx of [-.72,0,.72])draw(GENERATOR.x+dx,1.65,GENERATOR.z+GENERATOR.depth/2+.02,.25,1.2,.06,color);
+     draw(ENGINE_PANEL.x,1.4,ENGINE_PANEL.z,.9,.08,.48,color);
+     draw(RESERVE_BANK.x,1.6,RESERVE_BANK.z+RESERVE_BANK.depth/2+.02,RESERVE_BANK.width*Math.max(.03,(plant?.reserveSeconds??60)/60),.10,.06,[.2,.75,.95]);
+    }
     this.drawShipModelingBench(vp,xr?.mode==="vr"?workshopControls:[]);
     this.drawHangarBuggy(vp);
     const npcPose=this.crewSortie?.();if(npcPose){if(npcPose.parts?.length){const buggy=this.hangarBuggy?.();if(buggy)this.drawBuggyParts(vp,npcPose.parts,buggy);}this.drawMiningCrewDriver(vp,npcPose,[.72,.9,1],dt,0,0,npcPose.time);}

@@ -5,7 +5,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const angle=v=>Math.atan2(Math.sin(v),Math.cos(v));
 const space=new Set(["origin-orbit","parking-orbit","launch","cruise","approach","flyby","orbit"]);
-export const atDutyStation=(member,home)=>!!member&&!!home&&!member.following&&!member.returning&&!member.moving&&distance(member,home)<.45;
+export const atDutyStation=(member,home)=>!!member&&!!home&&!member.following&&!member.returning&&!member.moving&&(!home.deck||member.deck===home.deck)&&distance(member,home)<.45;
 export function crewFireReady(v){
  const i=v?.interior,m=i?.crew.find(c=>c.id==="companion");
  return !!(v?.active&&v.powerOn&&!v.inWarp&&!v.carrierDocking&&space.has(v.status)&&
@@ -58,6 +58,9 @@ export class CrewDuties {
    if(home.seated)member.seated=true;
    this.status[id]=label;return true;
   };
+  assign("engineer-machining","engine","加工中");
+  assign("engineer-maintenance","engine","整備中");
+  assign("security-engine","guard","機関室警備");
   if(this.navigator&&v.powerOn&&context.firstOfficer){
    if(assign("navigator","navigator","航法・通信")){
     context.firstOfficer.tick(dt,v,combat,context.officerContext);
@@ -81,7 +84,13 @@ export class CrewDuties {
     }
    }
   }else if(this.engineer&&v.powerOn){
-   const ready=assign("engineer","engine","反応炉監視");
+   const ready=assign("engineer","engine","発電機監視");
+   const plant=v.powerPlant;
+   if(plant?.failed){
+    if(plant.reason!=="tutorial")plant.requestRepair();
+    this.status.engineer=plant.statusText();
+    if(plant.repairTick(dt,ready))context.notify?.("機関士：発電機の修理が完了しました。");
+   }
    this.serviceClock=Math.max(0,this.serviceClock-dt);
    if(ready&&combat&&this.serviceClock<=0&&combat.player.hp>0){
     let result;

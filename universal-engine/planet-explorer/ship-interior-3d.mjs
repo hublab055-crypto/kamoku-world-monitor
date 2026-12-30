@@ -1,9 +1,10 @@
+import {ENGINE_ROOM,GENERATOR,RESERVE_BANK,ENGINE_PANEL} from "./ship-engine-room.mjs";
 import {personalCabinSoup} from "./ship-personal-cabin-geometry.mjs?v=20261228-life";
 import {ARMORY_SHELVES,ARMORY_SLOTS} from "./ship-armory-layout.mjs?v=20261224-access";
 import {UPPER_BULKHEADS,upperDoorHalfWidth,ROOF_HULL_Y,ROOF_DECK_Y,SECURITY_HANGAR_PADS,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261229-mech-return";
 import {UPPER_Y,DECK_RAMP,CAROUSEL_CONSOLE,MACHINING_BAY,SERVICE_BAY,PARKING,deckHeight,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
 import {SHIP_WIDTH,SHIP_HALF_WIDTH,LIVING_FURNITURE} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
-import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261229-mech-return";
+import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261231-power-room";
 import {XR_HOTAS} from "./ship-hotas-vr.mjs?v=20261229-mech-return";
 import {shipCelestialPosition} from "./ship-view-controls.mjs?v=20261229-mech-return";
 import {starDirections,inertialToShip,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261229-mech-return";
@@ -221,18 +222,6 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2,includeC
  box(a,5.45,.62,-10.45,1.3,1.24,1.55,"dark");
  box(a,5.45,1.32,-10.45,1.18,.14,1.45,"frame");
  for(const z of [-10.93,-10.45,-9.97])box(a,5.01,1.44,z,.65,.10,.35,"screen");
- // Reactor room: energy core, containment ribs, coolant pipes and engineer console.
- box(a,-4.35,.28,9.8,2.8,.56,4.15,"frame");
- box(a,-4.35,1.48,9.8,2.55,1.85,3.9,"dark");
- for(const z of [7.85,8.8,9.8,10.8,11.75]){
-  box(a,-4.35,1.57,z,2.8,2.35,.22,"frame");
-  box(a,-3.03,1.57,z,.08,1.42,.18,"line");
- }
- box(a,-4.35,1.60,9.8,1.65,1.55,3.45,[.09,.48,.65]);
- for(const x of [-5.45,-3.25])for(const y of [.69,2.33])box(a,x,y,9.8,.16,.16,4.15,"light");
- box(a,5.4,.64,9.75,1.9,1.28,3.7,"dark");
- for(const z of [8.15,9.15,10.15,11.15])box(a,4.61,1.30,z,.18,.55,.80,"screen");
- // Security checkpoint between reactor and the upper pressure chamber.
  // Armory: two facing open rows, no furniture or door across the aisle.
  for(const rack of ARMORY_SHELVES){
   const back=rack.z+(rack.kind==='weapons'?.26:-.26);
@@ -258,7 +247,7 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2,includeC
  // Crew duty seats: navigator on the bridge, engineer at engines,
  // companion in the common area. The captain's helm stays independent.
  for(const crew of SHIP_CREW){
-  if(crew.id.startsWith("security"))continue;
+  if(crew.deck==="lower"||!crew.seated||crew.id.startsWith("security"))continue;
   const cx=crew.x,cz=crew.z,yaw=crewSeatYaw(crew),c=Math.cos(yaw),s=Math.sin(yaw),start=a.length;
   box(a,0,CREW_CUSHION.centerY,0,.72,CREW_CUSHION.height,.70,"seat");
   box(a,0,1.04,-.31,.75,.98,.15,"seat");
@@ -278,9 +267,6 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2,includeC
    a[i+3]=c*nx+s*nz;a[i+5]=-s*nx+c*nz;
   }
  }
- // Engine room panels and reactor housing at aft wall.
- box(a,2.9,1.26,12.2,1.45,2.5,.65,"dark");
- for(let j=0;j<4;j++)box(a,2.75,1.0+j*.35,11.83,.65,.09,.08,j%2?"line":"light");
  for(let j=0;j<9;j++){
   const z=-11.1+j*2.7;
   box(a,-SHIP_HALF_WIDTH+.02,3.05,z,.1,.18,1.5,"line");
@@ -289,6 +275,7 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2,includeC
  // Starfield is rendered in the external inertial layer, never welded to
  // the cabin mesh: changing the ship's yaw/pitch rotates the visible stars.
  if(standIns)for(const crew of SHIP_CREW){
+  if(crew.deck==="lower")continue;
   const geometry=createShipCrewStandIn(crew,crew.seated),yaw=crewSeatYaw(crew),c=Math.cos(yaw),s=Math.sin(yaw);
   for(let i=0;i<geometry.length;i+=9){
    const x=geometry[i],z=geometry[i+2],nx=geometry[i+3],nz=geometry[i+5];
@@ -347,6 +334,26 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2,includeC
   }
  }
  box(a,DECK_RAMP.x,UPPER_Y-.17,(DECK_RAMP.openingEnd+SHIP_STERN)/2,2*DECK_RAMP.halfWidth,.36,SHIP_STERN-DECK_RAMP.openingEnd,"floor");
+ // Enclosed lower-deck machinery room.
+ const er=ENGINE_ROOM;
+ for(const side of [-1,1]){
+  box(a,side*(SHIP_HALF_WIDTH+er.doorHalf)/2,UPPER_Y/2,er.wallZ,SHIP_HALF_WIDTH-er.doorHalf,UPPER_Y,er.wallThickness,"wall");
+  box(a,side*(er.doorHalf+.06),er.doorHeight/2,er.wallZ,.14,er.doorHeight,.32,"frame");
+ }
+ box(a,0,(UPPER_Y+er.doorHeight)/2,er.wallZ,er.doorHalf*2,UPPER_Y-er.doorHeight,er.wallThickness,"frame");
+ const g=GENERATOR,b=RESERVE_BANK,p=ENGINE_PANEL;
+ box(a,g.x,.28,g.z,g.width,.56,g.depth,"frame");
+ box(a,g.x,1.42,g.z,g.width-.25,1.9,g.depth-.18,"dark");
+ for(const dz of [-.95,0,.95])box(a,g.x,1.45,g.z+dz,g.width,2.25,.18,"frame");
+ box(a,g.x,2.58,g.z,g.width-.4,.16,g.depth-.25,"frame");
+ for(const dx of [-.6,0,.6])box(a,b.x+dx,1,b.z,.52,2,b.depth,"dark");
+ box(a,b.x,.12,b.z,b.width,.24,b.depth,"frame");
+ box(a,p.x,.6,p.z,p.width,1.2,p.depth,"dark");
+ box(a,p.x,1.3,p.z,p.width,.15,p.depth,"frame");
+ if(standIns)for(const crew of SHIP_CREW.filter(c=>c.deck==="lower")){
+  const geometry=createShipCrewStandIn(crew,false),yaw=crew.yaw,c=Math.cos(yaw),sn=Math.sin(yaw);
+  for(let j=0;j<geometry.length;j+=9){const x=geometry[j],z=geometry[j+2],nx=geometry[j+3],nz=geometry[j+5];geometry[j]=crew.x+c*x+sn*z;geometry[j+2]=crew.z-sn*x+c*z;geometry[j+3]=c*nx+sn*nz;geometry[j+5]=-sn*nx+c*nz;for(let k=0;k<9;k++)a.push(geometry[j+k]);}
+ }
  // Lower workshop and large component service area markings.
  for(const b of [SERVICE_BAY,MACHINING_BAY]){
   for(const side of [-1,1]){
@@ -467,6 +474,7 @@ export function installShipInterior3D(canvas,{get}){
    const pos=shipCelestialPosition({yawDeg:(voyage.attitudeYawDeg||0)+18,pitchDeg:voyage.pitchDeg,distance:70,baseY:4});
    sphere(planetData,...pos,5*Math.pow(1-voyage.progress,2),color(origin.color));
   }
+  if(!voyage.interior.engineRoomDoorOpen)box(planetData,0,ENGINE_ROOM.doorHeight/2,ENGINE_ROOM.wallZ,ENGINE_ROOM.doorHalf*2,ENGINE_ROOM.doorHeight,.22,"dark");
   if(voyage.roofAirlock&&!voyage.roofAirlock.inner)box(planetData,0,UPPER_Y+1.34,ROOF_INNER_Z,ROOF_RAMP.halfWidth*2,2.72,.22,"dark");
   if(!voyage.roofHatchOpen)box(planetData,0,UPPER_Y+1.34,ROOF_OUTER_Z,ROOF_RAMP.halfWidth*2,2.72,.22,"dark");
   if(voyage.airlock&&!voyage.airlock.inner)box(planetData,0,HATCH_HEIGHT/2,INNER_HATCH_Z,EXIT_RAMP.halfWidth*2,HATCH_HEIGHT,.22,"dark");

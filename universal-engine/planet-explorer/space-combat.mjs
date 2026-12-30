@@ -30,7 +30,7 @@ const HOSTILES=Object.freeze([
  {id:"pirate-beta",hull:"battleship",name:"☠️ 海賊戦艦",bearing:-13,pitch:4,distance:340,hp:100,phase:1.8},
  {id:"pirate-gamma",hull:"fighter",name:"☠️ 海賊偵察機",bearing:17,pitch:-5,distance:400,hp:75,phase:3.6}
 ]);
-import {crewFireReady} from "./crew-duty.mjs?v=20261223-defense-watch";
+import {crewFireReady} from "./crew-duty.mjs?v=20261231-power-room";
 export function mechEVAEligible(voyage){return !!(voyage?.active&&voyage.orbitalAirlockAllowed?.()&&voyage.interior?.mechEVA);}
 export function combatEligible(voyage){
  return Boolean(voyage?.active&&!voyage.inWarp&&!voyage.carrierDocking&&(voyage.seated===true||
@@ -94,6 +94,7 @@ export function missileTrailPoint(start,end,fraction,seed=0){
 }
 export class SpaceCombat{
  constructor(saved=null){
+  this.powerPlantSnapshot=saved?.powerPlant||null;
   this.targets=HOSTILES.map(t=>{
    const yaw=t.bearing*Math.PI/180,pitch=t.pitch*Math.PI/180;
    return {...t,flareAmmo:2,ciwsAmmo:t.hull==="battleship"?24:0,defenseReady:0,faction:"hostile",shield:100,maxShield:100,maxHp:t.hp,shieldFlash:0,position:[Math.sin(yaw)*t.distance,Math.sin(pitch)*t.distance,
@@ -162,7 +163,7 @@ export class SpaceCombat{
   if(!step)return;
   this.elapsed+=step;this.voyage=voyage;
   this.restoreDockContact(voyage);
-  if(this.elapsed-this.lastHit>8&&this.parts.shield>0&&this.deckOps.effectiveShield())this.player.shield=Math.min(100,this.player.shield+step*4*this.parts.shield/100);
+  if(this.elapsed-this.lastHit>8&&this.parts.shield>0&&this.deckOps.effectiveShield()&&this.voyage?.powerPlant?.available!==false)this.player.shield=Math.min(100,this.player.shield+step*4*this.parts.shield/100);
   if(voyage&&!combatEligible(voyage)&&!crewFireReady(voyage)&&!this.manualEligible(voyage)&&!mechEVAEligible(voyage)){if(voyage.carrierDocking){this.lastShipPosition=shipEncounterPosition(voyage);this.shipPosition=this.lastShipPosition;this.shipVelocity=[0,0,0];}return;}
   if(voyage&&!this.lastShipPosition)this.anchorEncounter(voyage);
   this.player.shieldFlash=Math.max(0,this.player.shieldFlash-step);
@@ -266,7 +267,7 @@ export class SpaceCombat{
  }
  applyDamage(target,damage,id){
   const wasAlive=target.hp>0;
-  const absorbed=id==="player"&&!this.deckOps.effectiveShield()?0:Math.min(target.shield||0,damage);
+  const absorbed=id==="player"&&(!this.deckOps.effectiveShield()||this.voyage?.powerPlant?.available===false)?0:Math.min(target.shield||0,damage);
   target.shield=Math.max(0,(target.shield||0)-absorbed);
   if(absorbed)target.shieldFlash=.35;
   target.hp=Math.max(0,target.hp-(damage-absorbed));
@@ -365,11 +366,12 @@ export class SpaceCombat{
   this.defenseBursts.push({position,seconds:.55,total:.55});
   return true;
  }
- systemSnapshot(){return {deckOps:this.deckOps.snapshot(),industry:this.industry.snapshot(),weapon:this.weapon,fireControl:this.fireControl,ciwsEnabled:this.ciwsEnabled,ciwsAmmo:this.ciwsAmmo,flareAmmo:this.flareAmmo,rescueWait:Math.max(0,this.rescueAfter-this.elapsed),rechargeWait:Math.max(0,8-(this.elapsed-this.lastHit)),player:{hp:this.player.hp,shield:this.player.shield},parts:{...this.parts},supplies:{...this.supplies}};}
+ systemSnapshot(){return {powerPlant:this.voyage?.powerPlant?.snapshot()??this.powerPlantSnapshot,deckOps:this.deckOps.snapshot(),industry:this.industry.snapshot(),weapon:this.weapon,fireControl:this.fireControl,ciwsEnabled:this.ciwsEnabled,ciwsAmmo:this.ciwsAmmo,flareAmmo:this.flareAmmo,rescueWait:Math.max(0,this.rescueAfter-this.elapsed),rechargeWait:Math.max(0,8-(this.elapsed-this.lastHit)),player:{hp:this.player.hp,shield:this.player.shield},parts:{...this.parts},supplies:{...this.supplies}};}
  /** Resource targeting is independent of hostile locks; it uses the same
   * fire input, weapon cooldown, weapon integrity and 1.5 km range.
   */
  mine(id,voyage=this.voyage){
+  if(voyage?.powerPlant?.available===false)return {ok:false,message:"予備電力切れ"};
   if(!combatEligible(voyage))return {ok:false,message:"操縦席に着席し、宇宙航行中に採掘してください"};
   if(this.playerSurrendered)return {ok:false,message:"降伏中は兵装を使用できません"};
   if(this.parts.weapons<=0)return {ok:false,message:"採掘兵装が破損しています"};
@@ -380,6 +382,7 @@ export class SpaceCombat{
   const range=shipContactDistance(target,voyage);
   const result=this.industry.mine(id,{weapon:this.weapon,distance:range});
   if(!result.ok)return result;
+  if(!["rapid","missile"].includes(this.weapon))voyage?.powerPlant?.drawWeapon();
   if(this.weapon==="missile")this.missiles--;
   this.cooldown=this.config.cooldown;
   this.flashes.push({id,seconds:.5,shield:false});
@@ -638,8 +641,10 @@ export class SpaceCombat{
   // Prepare the path before consuming the loaded round. A valid, successful
   // trigger always generates one projectile, including when nothing is locked.
   if(!validFlight(spec))return {ok:false,message:"弾道を生成できません。砲塔を確認してください"};
+  if(v?.powerPlant?.available===false)return {ok:false,message:"予備電力切れ"};
   const result=this.deckOps.manual(id,"fire");if(!result.ok)return result;
   const shot=this.turretFlights.launch(spec);
+  if(!["machinegun","missile"].includes(mount.weapon))v?.powerPlant?.drawWeapon();
   return {ok:true,shotId:shot.id,message:shot.targetId!=null?"発射：着弾を追跡中":"発射：弾道を追跡中"};
  }
  manualSpaceShot(id,v){
@@ -647,6 +652,7 @@ export class SpaceCombat{
   return this.manualDeckShot(id,v);
  }
  fire(eligible=true){
+  if(this.voyage?.powerPlant?.available===false)return {ok:false,message:"予備電力切れ"};
   if(!eligible)return {ok:false,message:"操縦席に着席し、宇宙航行中に使用してください"};
   if(!this.enforceSensors())return {ok:false,message:"センサー故障・停止：手動砲塔で照準してください"};
   if(this.playerSurrendered)return {ok:false,message:"降伏中は発射できません。通信メニューから降伏を撤回してください"};
@@ -675,6 +681,7 @@ export class SpaceCombat{
    hits.push({id,name:target.name,pending:true,hp:target.hp});
   }
   if(!hits.length)return {ok:false,message:"砲塔旋回中、または対応する兵装が無効です"};
+  if(!["rapid","missile"].includes(this.weapon))this.voyage?.powerPlant?.drawWeapon(hits.length);
   if(this.weapon==="missile")this.missiles-=hits.length;
   if(this.elapsed<this.ceasefireUntil){
    this.ceasefireUntil=this.elapsed;

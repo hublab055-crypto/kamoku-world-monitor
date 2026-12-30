@@ -25,9 +25,9 @@ import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-cleara
 import {ExcavationLedger,excavationCounts,reachableNode,cargoMass} from "./excavator-work.mjs";
 import {installDeckOperationsUI} from "./ship-deck-operations-ui.mjs?v=20261229-mech-return";
 import {INNER_HATCH_Z,stationNear,roofAirlockNear} from "./ship-deck-operations.mjs?v=20261229-mech-return";
-import {CrewMining,advanceGroundCrew,crewGroundFireReady,atDutyStation} from "./crew-duty.mjs?v=20261228-life";
+import {CrewMining,advanceGroundCrew,crewGroundFireReady,atDutyStation} from "./crew-duty.mjs?v=20261231-power-room";
 import {stepSurfaceDrive as crewSurfaceStep,shipFrame as crewShipFrame,surfaceHullBlocked as crewHullBlocked,surfaceHeight as crewSurfaceHeight,surfacePoseSnapshot as crewSurfaceSnapshot} from "./buggy-surface-drive.mjs?v=20261229-mech-return";
-import {SpaceCombat} from "./space-combat.mjs?v=20261229-mech-return";
+import {SpaceCombat} from "./space-combat.mjs?v=20261231-power-room";
 import {aimTurret} from "./ship-turrets.mjs?v=20261229-mech-return";
 import {CAPTURE_RADIUS,TAX_RADIUS} from "./conquest-system.mjs?v=20261228-mech-flight";
 import {installConquestUI} from "./conquest-ui.mjs?v=20261219-conquest";
@@ -45,10 +45,10 @@ import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261227-avatar-types";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
 import {installHenshinUI} from "./henshin-ui.mjs?v=20261121-native";
-import {AVATAR_V10_STORAGE,normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261227-avatar-types";
+import {AVATAR_V10_STORAGE,normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261231-power-room";
 import {AVATAR_DAILY_ACTIONS} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
 import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=20261231-polish";
-import {shipContactDistance,shipContactPosition} from "./space-combat.mjs?v=20261229-mech-return";
+import {shipContactDistance,shipContactPosition} from "./space-combat.mjs?v=20261231-power-room";
 import {installShipPilotPanel} from "./ship-pilot-panel.mjs?v=20261229-mech-return";
 import {installMobileStarshipHUD} from "./mobile-starship-hud.mjs?v=20261219-carrier-port";
 import {installMobilePlayUI} from "./mobile-play-ui.mjs?v=20261205-fasteners";
@@ -58,25 +58,25 @@ import {SolarSystem,BODIES,STAR_SYSTEMS,bodyById,createCelestialPlanet,applyCele
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
-import {ShipJourney} from "./ship-journey.mjs?v=20261230-story";
-import {SHIP_CREW,SHIP_STATIONS} from "./ship-interior.mjs?v=20261230-story";
+import {ShipJourney} from "./ship-journey.mjs?v=20261231-power-room";
+import {SHIP_CREW,SHIP_STATIONS} from "./ship-interior.mjs?v=20261231-power-room";
 import {SurfaceStarship} from "./surface-starship.mjs?v=20261229-mech-return";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261222-walk-clearance";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
 import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261229-mech-return";
-import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261231-polish";
-import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261229-mech-return";
+import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261231-power-room";
+import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261231-power-room";
 import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20261229-mech-return";
 import {installCelestialSkyViewport} from "./celestial-sky-viewport.mjs?v=20261112-warp";
 import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261231-polish";
+import {ExplorerRenderer} from "./render.mjs?v=20261231-power-room";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
-import {STORY_STAGES,STORY_ORE_ID,STORY_ORE_COUNT,STORY_BAR_ID,STORY_PORT,STORY_COMPANY,monitorPortRoute,newStory,isStoryStage,storyAdvance,countOre,timedStage,prepareStoryTurning,storyTurningStep} from "./monitor-story.mjs?v=20261231-polish";
+import {STORY_STAGES,STORY_ORE_ID,STORY_ORE_COUNT,STORY_BAR_ID,STORY_PORT,STORY_COMPANY,monitorPortRoute,newStory,isStoryStage,storyAdvance,countOre,loadStoryOre,timedStage,prepareStoryTurning,storyTurningStep} from "./monitor-story.mjs?v=20261231-power-room";
 import {requestCarrierDocking} from "./carrier-docking.mjs?v=20261230-story";
 import {deckTransition} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
@@ -1338,7 +1338,10 @@ function doFrame(t,source="window",xrFrameInput=null){
    const previousOffset=voyage.planetOffset;
    const wasWarping=voyage.inWarp;
    if(voyage.interior?.mechEVA){voyage.setAutopilot(false);voyage.throttle=0;voyage.volThrottle=0;}
+   const powerFailedBefore=voyage.powerPlant?.failed,powerAvailableBefore=voyage.powerPlant?.available;
    const before=voyage.status,dockBefore=voyage.carrierDocking?.stage,portBefore=dockPortId(voyage.carrierDocking),advanced=voyage.tick(shipWorldDt,{...voyageUI?.translationInput(),airlockDt:dt});
+   if(!powerFailedBefore&&voyage.powerPlant?.failed)log("⚠ 機関士：発電機が過負荷で停止！ 予備電力60秒。推進・火器の負荷を下げてください。");
+   if(powerAvailableBefore&&voyage.powerPlant?.available===false)log("⚠ 機関士：予備電力が切れました。修理まで推進とエネルギー兵装を停止します。");
    if(voyage.canOpenHatch?.()&&!voyage.isCarrierDocked?.()&&surfaceShip?.present(solarSystem.currentId)&&surfaceShip.hatchOpen!==voyage.hatchOpen){surfaceShip.hatchOpen=voyage.hatchOpen;renderer.patchKey=null;}
    if(dockBefore!==voyage.carrierDocking?.stage){
     const stage=voyage.carrierDocking?.stage;
@@ -6271,8 +6274,9 @@ function installMonitorLesson(notify,save){
  const combat=()=>shipCombatUI?.getCombat(v());
  const setGenerator=ready=>{
   if(!surfaceShip)return;
-  if(!v()?.active){if(surfaceShip.shipSystems?.parts?.engine!==(ready?100:0))surfaceShip.shipSystems={...surfaceShip.shipSystems,parts:{...surfaceShip.shipSystems?.parts,engine:ready?100:0}};}
-  else {const c=combat();if(c&&c.parts.engine!==(ready?100:0)){c.parts.engine=ready?100:0;v().shipSystems=c.systemSnapshot();surfaceShip.shipSystems=v().shipSystems;}
+  if(!v()?.active){if(surfaceShip.shipSystems?.parts?.engine!==(ready?100:0)||!ready&&surfaceShip.shipSystems?.powerPlant?.reason!=="tutorial")surfaceShip.shipSystems={...surfaceShip.shipSystems,parts:{...surfaceShip.shipSystems?.parts,engine:ready?100:0},powerPlant:{failed:!ready,reason:ready?"":"tutorial",reserveSeconds:ready?60:0}};}
+  else {const plant=v().powerPlant;if(ready){if(plant.failed)plant.completeRepair();}else plant.trip("tutorial",0);
+   const c=combat();if(c&&c.parts.engine!==(ready?100:0)){c.parts.engine=ready?100:0;v().shipSystems=c.systemSnapshot();surfaceShip.shipSystems=v().shipSystems;}
    v().interior.duties.engineer=ready;
   }
  };
@@ -6366,7 +6370,7 @@ function installMonitorLesson(notify,save){
  }
  const smelterGoal=p=>p.deck==="lower"&&Math.hypot(p.x-4.65,p.z-4.35)<.72;
  const latheGoal=p=>p.deck==="lower"&&Math.hypot(p.x-1.6,p.z+2.95)<.7;
- const engineerGoal=p=>p.deck==="upper"&&Math.hypot(p.x-2,p.z-9.8)<.75;
+ const engineerGoal=p=>p.deck==="lower"&&Math.hypot(p.x-1.45,p.z+6.75)<.72;
  const helmGoal=p=>p.deck==="upper"&&Math.hypot(p.x,p.z+9.7)<1.55;
  function enterRide(returning=false){
   const l=L();if(!l.mine||!l.start)return false;
@@ -6486,12 +6490,12 @@ function installMonitorLesson(notify,save){
    if(!nearBuggy()){say("副官：バギーの近くまでスティックで歩いてください。");return;}
    controller.clearMoveTarget();l.returnRequested=true;enterRide(true);
   }else if(s==="smelt"){
-   if((actions.resources.meteorite||0)<STORY_ORE_COUNT){say("隕鉄が1個必要です。");return;}
-   actions.resources.meteorite-=STORY_ORE_COUNT;l.oreLoaded=true;next("smelting");
+   if(!loadStoryOre(l,actions.resources)){say("隕鉄が1個必要です。");return;}
+   next("smelting");
   }else if(s==="bar"){
    const r=w()?.makeBar(STORY_BAR_ID);if(r?.ok)next("machine");else say(r?.message||"鉄丸棒を用意できません。");
   }else if(s==="machine"&&v()?.interior&&latheGoal(v().interior)){
-   const r=w()?.mount(STORY_BAR_ID);if(r?.ok)next("cut");else say(r?.message||"加工機にセットできません。");
+   const r=w()?.mount(STORY_BAR_ID);if(r?.ok){l.barHanded=true;next("cut");}else say(r?.message||"加工機にセットできません。");
   }else if(s==="cut"){
    const m=w()?.machine;if(!m||!prepareStoryTurning(m)){say("丸棒をチャックに取り付けてください。");return;}l.cutStep=0;initialCut=true;next("cutting");
   }else if(s==="part"){
@@ -6515,7 +6519,7 @@ function installMonitorLesson(notify,save){
   }else if(s==="done"){hiddenDone=true;}
  }
  button.onclick=act;
- const word={travel:"副官：採掘地点に向かっています。",collect:"副官：隕鉄を1個集めましょう。私についてきてください。",return:"副官：集まりましたね。バギーまで歩いて戻りましょう。",workshop:"副官：工作スペースへ案内します。私についてきてください。",smelt:"副官：精錬機に隕鉄を1個投入してください。",smelting:"精錬機：隕鉄を溶解・成形中",bar:"副官：鉄の丸棒ができました。",machine:"副官：旋盤へ移動し、丸棒をセットしてください。",cut:"副官：加工を開始してください。",cutting:"加工機：エネルギージェネレータの修理軸を切削中",part:"副官：加工品を取り出してください。",engineer:"副官：機関士のところへ行きましょう。",repair:"機関士：その修理軸があれば発電機を直せます。",repairing:"機関士：部品を交換して、発電機を起動します。",helm:"副官：修理完了。操縦席へ案内します。",launch:"副官：離陸準備完了。宇宙ステーションへ向かいましょう。",flight:"副官：大気圏を離脱し、宇宙ステーションへ航行します。",dock:"港湾管制：入港許可。自動誘導中です。",disembark:"副官：入港しました。船を降りましょう。",officer:"管理官：オーウェン氏が会いたいといっています。",cityRide:"副官：港の二人乗りバギーまでついてきてください。",owen:"副官：オーウェン氏の会社まで歩きましょう。",delivery:"オーウェン氏：ようこそ。開拓地への配送任務をお願いできますか。",done:"初任務受領！ 配送へ出発できるようになりました。"};
+ const word={travel:"副官：採掘地点に向かっています。",collect:"副官：隕鉄を1個集めましょう。私についてきてください。",return:"副官：集まりましたね。バギーまで歩いて戻りましょう。",workshop:"副官：工作スペースへ案内します。私についてきてください。",smelt:"副官：精錬機に隕鉄を1個投入してください。",smelting:"精錬機：隕鉄を溶解・成形中",bar:"副官：鉄の丸棒ができました。",machine:"副官：加工担当のエンジニアに丸棒を渡しましょう。",cut:"加工担当：丸棒を受け取りました。加工します。",cutting:"加工機：エネルギージェネレータの修理軸を切削中",part:"副官：加工品を取り出してください。",engineer:"副官：機関士のところへ行きましょう。",repair:"機関士：その修理軸があれば発電機を直せます。",repairing:"機関士：部品を交換して、発電機を起動します。",helm:"副官：修理完了。操縦席へ案内します。",launch:"副官：離陸準備完了。宇宙ステーションへ向かいましょう。",flight:"副官：大気圏を離脱し、宇宙ステーションへ航行します。",dock:"港湾管制：入港許可。自動誘導中です。",disembark:"副官：入港しました。船を降りましょう。",officer:"管理官：オーウェン氏が会いたいといっています。",cityRide:"副官：港の二人乗りバギーまでついてきてください。",owen:"副官：オーウェン氏の会社まで歩きましょう。",delivery:"オーウェン氏：ようこそ。開拓地への配送任務をお願いできますか。",done:"初任務受領！ 配送へ出発できるようになりました。"};
  function draw(){
   const l=L(),s=l.stage,active=s!=="done",vv=v(),f=!vv?.active&&frame(),d=vv?.carrierDocking,p=d?.visitor;
   root.hidden=Boolean(xrUI?.active)||(!active&&hiddenDone);
@@ -6536,7 +6540,7 @@ function installMonitorLesson(notify,save){
   q("[data-progress]").textContent=active?"導入任務 "+(STORY_STAGES.indexOf(s)+1)+"/"+(STORY_STAGES.length-1):"導入任務 完了";
   const ready=s==="machine"&&vv?.interior&&latheGoal(vv.interior),oreReady=s==="collect"&&oreNodes().some(n=>miningDistance(controller,n)<=MINING_REACH_M),buggyReady=s==="return"&&!vv?.active&&!driving&&nearBuggy(),helmReady=s==="helm"&&vv?.isNearSeat(),portReady=s==="cityRide"&&!l.portRideStarted&&portBuggyReady();
   const officerReady=p&&d.monitorOfficer&&Math.hypot(p.x-d.monitorOfficer.x,p.z-d.monitorOfficer.z)<2.2;
-  const action={collect:actions.active?"採掘中…":oreReady?"隕鉄を採掘":"隕鉄へ歩いて近づく",return:manualDrive?(hangarBuggy.monitorReturnReady()?"自動入庫":"船尾ランプへ運転"):(driving||vv?.active?"帰艦・自動入庫中…":buggyReady?"バギーに乗って運転":"バギーまで歩いてください"),smelt:"隕鉄を1個投入",bar:"鉄の丸棒を入手",machine:ready?"丸棒を加工機にセット":"副官について歩いてください",cut:"加工を開始",part:"加工物を入手",repair:"加工物を機関士に渡す",helm:helmReady?"操縦席に座る":"副官について操縦席へ歩く",launch:"🚀 離陸",disembark:vv?.seated?"席を立つ":null,officer:officerReady?"入港証を受け取る":"管理官が近づいています…",cityRide:l.portRideStarted?null:portReady?"二人乗りバギーに同乗":"副官についてバギーまで歩く",delivery:"配送任務を受ける",done:"探索を続ける"}[s];
+  const action={collect:actions.active?"採掘中…":oreReady?"隕鉄を採掘":"隕鉄へ歩いて近づく",return:manualDrive?(hangarBuggy.monitorReturnReady()?"自動入庫":"船尾ランプへ運転"):(driving||vv?.active?"帰艦・自動入庫中…":buggyReady?"バギーに乗って運転":"バギーまで歩いてください"),smelt:"隕鉄を1個投入",bar:"鉄の丸棒を入手",machine:ready?"丸棒を加工担当に渡す":"副官について歩いてください",part:"加工品を受け取る",repair:"加工物を機関士に渡す",helm:helmReady?"操縦席に座る":"副官について操縦席へ歩く",launch:"🚀 離陸",disembark:vv?.seated?"席を立つ":null,officer:officerReady?"入港証を受け取る":"管理官が近づいています…",cityRide:l.portRideStarted?null:portReady?"二人乗りバギーに同乗":"副官についてバギーまで歩く",delivery:"配送任務を受ける",done:"探索を続ける"}[s];
   const wording=manualDrive?"副官：船の前まで運転してください。MOVEでステアリング、アクセル・ブレーキで走行します。":s==="cityRide"&&l.portRideStarted?"副官：会社まで運転します。":s==="disembark"&&!vv?.seated?"副官：先導します。ハッチまでスティックで歩いてください。":word[s];
   message.textContent=feedback||wording+(s==="collect"?" （"+Math.min(l.ore,STORY_ORE_COUNT)+"/"+STORY_ORE_COUNT+"）":s==="smelting"?" "+Math.round(l.workElapsed/6*100)+"%":s==="cutting"?" "+Math.round(l.cutStep/10*100)+"%":s==="repairing"?" "+Math.round(l.workElapsed/6*100)+"%":"");
   button.hidden=!action;button.textContent=action||"";
@@ -6546,6 +6550,7 @@ function installMonitorLesson(notify,save){
   if(!renderer||!controller||!planet||!actions||!squad||!hangarBuggy||xrUI?.active)return;
   if(bound!==renderer)setup();if(!L())return;
   const l=L(),vv=v(),s=l.stage;
+  if(vv)vv.monitorIntro=s!=="done";
   renderer.monitorStory=l;
   if(!vv?.active&&!hangarBuggy.surfaceDriving&&controller.travelMode==="walk"&&controller.altitudeM<=12.01&&controller.moving){const cam=renderer.cameraController;if(cam.mode!=="follow")cam.setMode("follow",controller);cam.config.yawOffset=0;cam.config.distanceM=5.5;cam.config.pitchRad=.22;}
   if(s!=="done"&&vv?.active){const c=combat();if(c){if(!combatHidden.has(c))combatHidden.set(c,c.targets);if(c.targets.length)c.targets=[];}}
@@ -6567,6 +6572,7 @@ function installMonitorLesson(notify,save){
    if(closeAndEnter(dt)&&leadingCabin("smelter",smelterGoal,dt))next("smelt");
   }else if(s==="smelting"&&timedStage(l,dt,6))next("bar");
   else if(s==="machine")leadingCabin("lathe",latheGoal,dt);
+  else if(s==="cut"&&timedStage(l,dt,2)){act();}
   else if(s==="cutting"){
    const m=w()?.machine;
    if(!initialCut){if(m&&prepareStoryTurning(m)){initialCut=true;l.cutStep=0;}else say("加工機を再準備してください。");}
