@@ -69,7 +69,7 @@ html[data-monitor-tutorial="active"] #space-flight .flight-actions button,
 html[data-monitor-tutorial="active"] #space-flight #flight-nearby button,
 html[data-monitor-tutorial="active"] #carrier-port .port-actions button{min-height:40px;min-width:0;padding:4px 7px;font-size:11px}
 html[data-monitor-tutorial="active"] #carrier-port .port-actions{top:auto;bottom:calc(116px + env(safe-area-inset-bottom,0px));max-height:22%;max-width:40%;right:8px}
-html[data-monitor-tutorial="active"][data-monitor-on-foot="port"] #stick-area:not([hidden]),
+html[data-ue-edition="monitor"][data-monitor-on-foot="port"] #stick-area:not([hidden]),
 html[data-monitor-manual-drive="true"] #stick-area:not([hidden]){display:flex!important;z-index:4100;pointer-events:auto}
 html[data-monitor-tutorial="active"] #carrier-port .port-dialog{top:auto;bottom:calc(120px + env(safe-area-inset-bottom,0px));padding:5px;max-height:32%;box-shadow:none;background:#0b202fac}
 html[data-monitor-manual-drive="true"] #buggy-quick-hud{left:auto;right:6px;width:min(195px,50%);bottom:calc(40px + env(safe-area-inset-bottom,0px));}
