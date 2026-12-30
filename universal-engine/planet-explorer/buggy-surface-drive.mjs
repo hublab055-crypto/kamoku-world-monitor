@@ -1,7 +1,7 @@
 // Seam between the ship's -Z nose / metre frame and planetary east/north.
 import {geoLocal,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
 import {shipLocalToWorld,shipWorldToLocal} from "./shipboard.mjs?v=0.8n-crew-walking";
-import {footprint,drivePose,stepDrive} from "./buggy-drive.mjs?v=20261229-mech-return";
+import {footprint,drivePose,stepDrive} from "./buggy-drive.mjs?v=20261230-follow";
 import {EXIT_RAMP,SHIP_STERN,SHIP_NOSE} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
