@@ -1,5 +1,5 @@
 import {isStationPort,dockPortId} from "./space-station.mjs?v=20261227-city-expansion";
-import {CREW_GESTURES} from "./ship-crew-greetings.mjs?v=20261223-defense-watch";
+import {CREW_GESTURES,crewGestureVisible} from "./ship-crew-greetings.mjs?v=20261231-polish";
 import {shipEncounterPosition} from "./space-combat.mjs?v=20261229-mech-return";
 import {departCarrier,cancelCarrierDocking} from "./carrier-docking.mjs?v=20261227-city-expansion";
 import {pickShipContact,installShipViewGestures} from "./ship-view-gestures.mjs?v=20261219-screw-rack";
@@ -20,7 +20,7 @@ function disk(ctx,x,y,r,color){
  ctx.strokeStyle="#b3c8e08a";ctx.lineWidth=1;ctx.stroke();
 }
 import {driverSteeringInput} from "./buggy-drive.mjs?v=20261229-mech-return";
-export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,onSave,getCargo,getCompanions,getWorldCanvas,getWorldRenderer,notify,onEditAvatar,onExitCrewTest,crewAvatarReady=()=>true,getCombat=()=>null,switchWeapon=()=>{},onHatch=()=>{},onCrewSpeech=()=>{},onOfficerCommand=()=>false,onArmoryTap=()=>false}){
+export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,onSave,getCargo,getCompanions,getWorldCanvas,getWorldRenderer,notify,onEditAvatar,onExitCrewTest,crewAvatarReady=()=>true,getCombat=()=>null,switchWeapon=()=>{},onHatch=()=>{},onCrewSpeech=()=>{},onOfficerCommand=()=>false,onArmoryTap=()=>false,crewRestrictedUnlocked=()=>false}){
  const style=document.createElement("style");
  style.textContent=`
  #space-flight[hidden]{display:none!important}
@@ -362,7 +362,8 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
   const target=people.find(person=>person.id===crewTarget),busy=interior.greetings.pair;
   const distance=target?interior.distance(target):Infinity;
   const loaded=Boolean(target&&crewAvatarReady(target));
-  const motionKey=target?Object.values(CREW_GESTURES).map(move=>
+  const gestures=Object.entries(CREW_GESTURES).filter(([id])=>crewGestureVisible(id,crewRestrictedUnlocked()));
+   const motionKey=target?gestures.map(([id,move])=>id+":" +
    Number(!busy&&(!move.distance||distance<=move.distance))).join(""):"";
   const key=[crewTarget,motionKey,...people.map(p=>p.id+(p.id==="companion"?companionName||"":"")),
    ...stations.map(s=>s.id)].join(":");
@@ -390,13 +391,14 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
     if(reply?.ok&&person.id==="navigator"&&!current.isCrewTest)onOfficerCommand(current);
    });
    row.append(talk);
-   for(const [id,move] of Object.entries(CREW_GESTURES)){
+   for(const [id,move] of gestures){
     const button=document.createElement("button");button.type="button";button.dataset.crewGesture=id;
-    button.textContent=gestureIcons[id]+" "+move.label;
+    button.textContent=(gestureIcons[id]||"")+" "+move.label;
     button.disabled=Boolean(busy||move.distance&&distance>move.distance);
     if(!loaded)button.title="アニメーションモデル読み込み中。動作は実行できます";
     else if(!busy&&button.disabled)button.title=move.distance+"m以内まで近づいてください";
     button.addEventListener("click",()=>{
+     if(!crewGestureVisible(id,crewRestrictedUnlocked()))return;
      const living=get()?.interior;
      const result=living?.greetings.start(living,person.id,id);
      if(result)$("flight-dialogue").textContent=result.message;
