@@ -5,7 +5,7 @@ import {pickShipContact} from "./ship-view-gestures.mjs?v=20261109-cabin-tap";
 import {installShipService} from "./ship-service-ui.mjs?v=20261229-mech-return";
 import {installTurretEditor} from "./ship-turret-editor.mjs?v=20261229-mech-return";
 import {normalizeTurrets} from "./ship-turrets.mjs?v=20261229-mech-return";
-import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261229-mech-return";
+import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261231-power-room";
 import {xrCockpitControlHit} from "./ship-control-hit.mjs?v=20261229-mech-return";
 import {xrHologramControlHit} from "./ship-hologram-vr.mjs?v=20261229-mech-return";
 import {installCockpitDashboard} from "./ship-cockpit-dashboard-ui.mjs?v=20261229-mech-return";
@@ -220,7 +220,7 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
  function active(){return combatEligible(getVoyage());}
  function getCombat(v=getVoyage()){
   if(!v?.active){previousVoyage=null;combat=null;return null;}
-  if(v!==previousVoyage){previousVoyage=v;combat=new SpaceCombat(v.shipSystems);
+  if(v!==previousVoyage){previousVoyage=v;combat=new SpaceCombat(v.shipSystems);combat.voyage=v;
    combat.restoreDockContact(v);
    let saved=null;try{saved=JSON.parse(localStorage.getItem("ue:ship-turrets:v1")||"null");}catch(_){}
    combat.turrets=normalizeTurrets(v.turrets||saved);combat.autoFire=Boolean(v.autoFire);if(typeof v.autoLockOn==="boolean")combat.fireControl=v.autoLockOn;

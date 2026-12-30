@@ -1,10 +1,10 @@
 import {isStationPort,dockPortId} from "./space-station.mjs?v=20261227-city-expansion";
-import {CREW_GESTURES,crewGestureVisible} from "./ship-crew-greetings.mjs?v=20261231-polish";
-import {shipEncounterPosition} from "./space-combat.mjs?v=20261229-mech-return";
+import {CREW_GESTURES,crewGestureVisible} from "./ship-crew-greetings.mjs?v=20261231-power-room";
+import {shipEncounterPosition} from "./space-combat.mjs?v=20261231-power-room";
 import {departCarrier,cancelCarrierDocking} from "./carrier-docking.mjs?v=20261227-city-expansion";
 import {pickShipContact,installShipViewGestures} from "./ship-view-gestures.mjs?v=20261219-screw-rack";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
-import {installShipInterior3D} from "./ship-interior-3d.mjs?v=20261229-mech-return";
+import {installShipInterior3D} from "./ship-interior-3d.mjs?v=20261231-power-room";
 import {groundScenePhase} from "./ship-shared-scene.mjs?v=20261229-mech-return";
 import {shipTouchAxes,shipTouchPilot} from "./ship-view-controls.mjs?v=20261229-mech-return";
 import {normalizeShipViewSettings,shipCameraStickDelta} from "./ship-dashboard-layout.mjs?v=20261116-crew-recall-v1";
@@ -409,7 +409,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
    panel.append(row);
   }
   for(const station of stations){
-   const button=document.createElement("button");button.type="button";button.textContent=station.id==="cargo"?"📦 貨物確認":station.id==="helm"?"🪑 操縦席":station.id==="engine"?"⚙️ 機関監視":"🧭 航法盤";
+   const button=document.createElement("button");button.type="button";button.textContent=station.id==="cargo"?"📦 貨物確認":station.id==="helm"?"🪑 操縦席":station.id==="engine"?"⚙️ 発電機制御":station.id==="engine-door"?(interior.engineRoomDoorOpen?"扉を閉じる":"機関室を開く"):"🧭 航法盤";
    button.addEventListener("click",()=>{
     if(station.id==="cargo"){showCargo();return;}
     if(station.id==="helm"){
@@ -419,6 +419,8 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
      render();return;
     }
     const current=get();
+    if(station.id==="engine-door"){const result=current.interior.toggleEngineRoomDoor();$("flight-dialogue").textContent=result.message;render();return;}
+    if(station.id==="engine"&&current?.powerPlant){const plant=current.powerPlant;if(plant.failed)plant.requestRepair();$("flight-dialogue").textContent=plant.statusText();return;}
     $("flight-dialogue").textContent=station.id==="engine"?
      "⚙️ 推進系：燃料"+Math.round(current?.fuel||0)+"%／スロットル"+Math.round((current?.throttle||0)*100)+"%":
      "🧭 航路：目的地 "+(bodyById(current?.destinationId)?.name||"未設定")+"／進捗 "+Math.round((current?.progress||0)*100)+"%";
@@ -641,7 +643,8 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
   $("flight-phase").textContent="段階："+v.phase+
    (height!==null?" ／ 対地高度 約"+height.toLocaleString("ja-JP")+"m":
     v.kind==="surface-to-surface"&&!v.autopilot&&["cruise","approach","flyby"].includes(v.status)?" ／ 惑星へ接近すると着陸降下":"");
-  $("flight-fuel").textContent="燃料："+Math.round(v.fuel)+"%";
+  $("flight-fuel").textContent="燃料："+Math.round(v.fuel)+"%"+(v.powerPlant?" / "+v.powerPlant.statusText():"");
+  $("flight-fuel").style.color=v.powerPlant?.failed||v.powerPlant?.load>100?"#ffa86a":"";
   const courseSpeed=Math.hypot(v.routeVelocity?.along||0,v.routeVelocity?.cross||0,v.verticalVelocity||0)*100;
   $("flight-heading").textContent="進路："+Math.round(v.heading)+"° / 機首："+Math.round(v.pitchDeg||0)+
    "° / "+(v.status==="atmosphere"?"速度 "+Math.round(v.airSpeed)+ " m/s ／ 重力 "+v.gravityMps2.toFixed(2)+" m/s²":"航路速度 "+courseSpeed.toFixed(2)+"%/秒")+

@@ -1,3 +1,4 @@
+import {ENGINE_ROOM,GENERATOR,RESERVE_BANK,ENGINE_PANEL,ENGINE_CREW,engineWallBlocked} from "./ship-engine-room.mjs";
 import {CABIN_USES,cabinUseAvailable,cabinPose,applyCabinLife,CREW_CABINS,crewCabinAt,crewCabinsBlocked,cabinRoute} from "./ship-cabin-life.mjs?v=20261228-life";
 import {normalizeCabin,cabinBlocked,cabinContains,cabinFootprint} from "./ship-personal-cabin.mjs?v=20261228-life";
 import {ARMORY_SHELVES} from "./ship-armory-layout.mjs?v=20261224-access";
@@ -5,10 +6,10 @@ import {ShipSecurity,isSecurity} from "./ship-security.mjs?v=20261229-mech-retur
 import {UPPER_BULKHEADS,upperDoorHalfWidth,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,ROOF_MIN_Z,roofFixtureBlocked,FIRE_CONTROL,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261229-mech-return";
 import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,CAROUSEL_CONSOLE,SERVICE_BAY,PARKING,SHIP_STERN,EXIT_RAMP,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
 import {SHIP_WIDTH,SHIP_WALK_LIMIT,LIVING_FURNITURE,footprint} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
-import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20261231-polish";
+import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20261231-power-room";
 import {ShipCrewSocial} from "./ship-crew-social.mjs?v=20261223-defense-watch";
-import {CrewDuties} from "./crew-duty.mjs?v=20261228-life";
-import {ShipCrewAutonomy} from "./ship-crew-autonomy.mjs?v=20261228-life";
+import {CrewDuties} from "./crew-duty.mjs?v=20261231-power-room";
+import {ShipCrewAutonomy} from "./ship-crew-autonomy.mjs?v=20261231-power-room";
 
 /** Local ship coordinates: forward -Z; lower floor Y=0. */
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -17,7 +18,7 @@ export const PILOT_SEAT_Z=-11.25;
 export const PILOT_ACCESS_Z=-9.7;
 export const SHIP_CREW=Object.freeze([
  {id:"navigator",name:"航法士",title:"副官",role:"航法・通信",x:-2.3,z:-10.8,yaw:0,seated:true},
- {id:"engineer",name:"機関士",role:"機関・整備",x:3.4,z:9.8,yaw:-Math.PI/2,seated:true},
+ ...ENGINE_CREW,
  {id:"companion",name:"同行者",role:"火器管制・通信",x:2.3,z:-10.8,yaw:0,seated:true},
  {id:"security",name:"保安員1",role:"左舷前部機銃・与圧室",x:-3.5,z:14.1,yaw:Math.PI/2,seated:false},
  {id:"security-2",name:"保安員2",role:"右舷前部機銃",x:3.5,z:14.7,yaw:-Math.PI/2,seated:false},
@@ -28,7 +29,8 @@ export const SHIP_STATIONS=Object.freeze([
  {id:"helm",name:"操縦席",x:0,z:PILOT_ACCESS_Z,radius:2.3},
  {id:"navigation",name:"航法コンソール",x:-2.3,z:-10.6,radius:1.8},
  {id:"cargo",name:"船倉マニフェスト",x:-1.8,z:13.55,radius:2.9},
- {id:"engine",name:"反応炉監視盤",x:4.2,z:9.8,radius:2.0},
+ {id:"engine",name:"発電機制御盤",...ENGINE_PANEL,deck:"lower",radius:2.6},
+ {id:"engine-door",name:"機関室 扉",x:0,z:ENGINE_ROOM.wallZ,deck:"lower",radius:2},
  {id:"hatch",name:"船尾ハッチ",x:0,z:SHIP_STERN-1,radius:3.0}
 ]);
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
@@ -39,14 +41,13 @@ const upperBlockers=[
  ...UPPER_BULKHEADS.flatMap(z=>[-1,1].map(side=>({x1:side<0?-SHIP_WIDTH/2:upperDoorHalfWidth(z),x2:side<0?-upperDoorHalfWidth(z):SHIP_WIDTH/2,z1:z-.13,z2:z+.13}))),
 ];
 const lowerBlockers=[
+ ...[GENERATOR,RESERVE_BANK,ENGINE_PANEL].map(footprint),
  footprint(BUGGY_PARTS_RACK),footprint(ENGINE_SERVICE_BENCH),footprint(CAROUSEL_CONSOLE),
  {x1:WORKPIECE_SHELF.x-WORKPIECE_SHELF.width/2,x2:WORKPIECE_SHELF.x+WORKPIECE_SHELF.width/2,z1:WORKPIECE_SHELF.z-WORKPIECE_SHELF.depth/2,z2:WORKPIECE_SHELF.z+WORKPIECE_SHELF.depth/2},
  ...Object.values(MACHINES).map(m=>({x1:m.x-m.width/2,x2:m.x+m.width/2,z1:m.z-m.depth/2,z2:m.z+m.depth/2})),
  ...[MODELING_BENCH,ASSEMBLY_BENCH,HOTPLATE].map(b=>({x1:b.x-b.width/2,x2:b.x+b.width/2,z1:b.z-b.depth/2,z2:b.z+b.depth/2})),
 ];
 upperBlockers.push(
- {x1:-5.75,x2:-2.95,z1:7.72,z2:11.9}, // reactor housing
- {x1:4.4,x2:6.4,z1:7.85,z2:11.65}, // monitoring console
  ...ARMORY_SHELVES.map(footprint), // weapon racks and ammunition shelving, separate clear aisle
  {x1:-1.0,x2:1.0,z1:PILOT_SEAT_Z-.65,z2:PILOT_SEAT_Z+.8}, // captain chair
  {x1:4.8,x2:6.1,z1:-11.25,z2:-9.6}
@@ -68,7 +69,9 @@ export class ShipInterior{
   }
   this.hatchPassable=Boolean(data.hatchPassable);this.orbitalExterior=Boolean(data.orbitalExterior);this.innerHatchOpen=data.innerHatchOpen!==false;
   this.suitOn=Boolean(data.suitOn);this.roofInnerOpen=data.roofInnerOpen!==false;this.roofOuterOpen=Boolean(data.roofOuterOpen);this.roofMounts=data.roofMounts;
+  this.engineRoomDoorOpen=Boolean(data.engineRoomDoorOpen);
   this.crew=SHIP_CREW.map(c=>{
+    if(c.fixedDuty)return {...c,moving:false,following:false,returning:false,seatLocked:false,suitOn:false,securityManaged:false};
     const prior=Array.isArray(data.crew)?data.crew.find(v=>v?.id===c.id):null;
     const migrate=prior?.seated&&![2,3,4,5].includes(data.layoutVersion);
     const x=!migrate&&valid(prior?.x)?clamp(prior.x,-SHIP_WALK_LIMIT,SHIP_WALK_LIMIT):c.x;
@@ -119,7 +122,8 @@ export class ShipInterior{
    const stand=this.greetings?.standingPosition(c);
    return Math.hypot(x-c.x,z-c.z)<.48||Boolean(stand&&Math.hypot(x-stand.x,z-stand.z)<.48);
   }))return false;
-  if(deck==="lower"&&this.vehicleBlocked?.(x,z))return false;
+  if(deck==="lower"&&(engineWallBlocked(x,z,this.engineRoomDoorOpen)||this.vehicleBlocked?.(x,z)))return false;
+  if(deck==="lower"&&!ignoreCrew&&this.crew.some(c=>c.deck==="lower"&&!c.monitorGuide&&Math.hypot(x-c.x,z-c.z)<.48))return false;
   const r=.27;
   if(deck==="upper"&&(cabinBlocked(this.personalCabin,x,z,r)||crewCabinsBlocked(x,z,r)))return false;
   return !(deck==="upper"?upperBlockers:lowerBlockers).some(b=>x+r>b.x1&&x-r<b.x2&&z+r>b.z1&&z-r<b.z2);
@@ -160,7 +164,13 @@ export class ShipInterior{
   return {ok:true,message:"🚶 操縦席から立ち上がりました"};
  }
  canReachCrew(crew){
-  if(this.deck!=="upper"||crew.deck&&crew.deck!=="upper"||crew.securityManaged)return false;
+  if(crew.securityManaged)return false;
+  if(this.deck==="lower"&&crew.deck==="lower"){
+   if((this.z-ENGINE_ROOM.wallZ)*(crew.z-ENGINE_ROOM.wallZ)>=0)return true;
+   const x=this.x+(crew.x-this.x)*(ENGINE_ROOM.wallZ-this.z)/(crew.z-this.z);
+   return this.engineRoomDoorOpen&&Math.abs(x)<ENGINE_ROOM.doorHalf-.27;
+  }
+  if(this.deck!=="upper"||crew.deck&&crew.deck!=="upper")return false;
   const room=crewCabinAt(this.x,this.z),other=crewCabinAt(crew.x,crew.z);
   if(room!==other||(cabinContains(this.x,this.z)!==cabinContains(crew.x,crew.z)))return false;
   return UPPER_BULKHEADS.every(wall=>{
@@ -173,7 +183,12 @@ export class ShipInterior{
   return this.crew.filter(c=>this.distance(c)<=radius&&this.canReachCrew(c))
    .sort((a,b)=>this.distance(a)-this.distance(b));
  }
- nearStations(radius=2.8){return SHIP_STATIONS.filter(c=>c.id==="helm"?this.nearHelm:c.id==="hatch"?this.deck==="lower"&&this.distance(c)<=Math.min(radius,c.radius):this.deck==="upper"&&this.distance(c)<=Math.min(radius,c.radius)).sort((a,b)=>this.distance(a)-this.distance(b));}
+ nearStations(radius=2.8){return SHIP_STATIONS.filter(c=>c.id==="helm"?this.nearHelm:c.id==="hatch"?this.deck==="lower"&&this.distance(c)<=Math.min(radius,c.radius):this.deck===(c.deck||"upper")&&this.distance(c)<=Math.min(radius,c.radius)).sort((a,b)=>this.distance(a)-this.distance(b));}
+ toggleEngineRoomDoor(){
+  if(this.deck!=="lower"||Math.hypot(this.x,this.z-ENGINE_ROOM.wallZ)>2)return {ok:false,message:"機関室の扉に近づいてください"};
+  if(this.engineRoomDoorOpen&&Math.abs(this.z-ENGINE_ROOM.wallZ)<.45)return {ok:false,message:"扉の通路から離れてください"};
+  this.engineRoomDoorOpen=!this.engineRoomDoorOpen;return {ok:true,message:"機関室の扉 "+(this.engineRoomDoorOpen?"開":"閉")};
+ }
  talk(id,voyage){
   const crew=this.crew.find(c=>c.id===id);
   if(!crew)return {ok:false,message:"乗員が見つかりません"};
@@ -184,7 +199,10 @@ export class ShipInterior{
    navigator:status==="orbit"?"目的天体の周回軌道に入りました。操縦席から着陸できます。":
     status==="preflight"?"航路を確認しました。操縦席から離陸できます。":
     "目的地への航路は順調です。進路がずれたら自動航行を使ってください。",
-   engineer:voyage?.fuel<18?"推進剤が少なくなっています。操縦盤の「整備・補給」から予備燃料や救援補給を利用できます。":
+    "engineer-machining":"加工品は加工機で製作します。",
+   "engineer-maintenance":"車両と部品の整備中です。",
+   "security-engine":"機関室を警備中です。",
+   engineer:voyage?.powerPlant?.failed?voyage.powerPlant.statusText():voyage?.fuel<18?"推進剤が少なくなっています。操縦盤の「整備・補給」から予備燃料や救援補給を利用できます。":
     "推進系は正常です。燃料は現在"+Math.round(voyage?.fuel??100)+"%。船倉の積荷も確認してください。",
    companion:"火器管制システムを監視しています。操縦室から自動防衛を操作できます。",
    security:"上部甲板へ出る前に宇宙服と与圧室のインターロックを確認してください。"
@@ -305,6 +323,7 @@ export class ShipInterior{
  setFollowing(id){
   const member=this.crew.find(m=>m.id===id);
   if(!member)return {ok:false,message:"乗員が見つかりません"};
+  if(member.fixedDuty)return {ok:false,message:"担当任務中です"};
   if(!member.following&&(this.seated||this.distance(member)>CREW_REACH||!this.canReachCrew(member)))
    return {ok:false,message:member.name+"の近くで追従を頼んでください"};
   member.cabinOrder=null;member.following=!member.following;
@@ -315,6 +334,7 @@ export class ShipInterior{
  setCrewSeated(id,seated){
   const member=this.crew.find(c=>c.id===id);
   if(!member)return {ok:false,message:"乗員が見つかりません"};
+  if(member.fixedDuty)return {ok:false,message:"担当任務中です"};
   if(isSecurity(member.id)&&seated)return {ok:false,message:"保安員は立哨中です"};
   if(this.seated||this.distance(member)>CREW_REACH||!this.canReachCrew(member))
    return {ok:false,message:"乗員の近くで着席を指示してください"};
@@ -351,7 +371,7 @@ export class ShipInterior{
   return this.social.deepen(id,kind);
  }
  snapshot(){const evac=!!this.mechEVA;return {schemaVersion:2,layoutVersion:5,deck:evac?"lower":this.deck,x:evac?0:this.x,z:evac?(INNER_HATCH_Z+SHIP_STERN)/2:this.z,yaw:evac?0:this.yaw,pitch:evac?0:this.pitch,mode:this.mode,
-   lastCrewId:this.lastCrewId,personalCabin:normalizeCabin(this.personalCabin),seated:this.seated,suitOn:this.suitOn,hatchPassable:this.hatchPassable,orbitalExterior:this.orbitalExterior,innerHatchOpen:this.innerHatchOpen,roofInnerOpen:this.roofInnerOpen,roofOuterOpen:this.roofOuterOpen,
+   engineRoomDoorOpen:this.engineRoomDoorOpen,lastCrewId:this.lastCrewId,personalCabin:normalizeCabin(this.personalCabin),seated:this.seated,suitOn:this.suitOn,hatchPassable:this.hatchPassable,orbitalExterior:this.orbitalExterior,innerHatchOpen:this.innerHatchOpen,roofInnerOpen:this.roofInnerOpen,roofOuterOpen:this.roofOuterOpen,
    crew:this.crew.map(c=>({id:c.id,x:c.x,z:c.z,yaw:c.yaw,deck:c.deck,suitOn:c.suitOn,securityManaged:c.securityManaged,following:c.following,seated:c.seated,returning:c.returning,seatLocked:c.seatLocked,
     routineTarget:c.routineTarget?{...c.routineTarget}:null})),social:this.social.snapshot(),routine:this.routine.snapshot(),duties:this.duties.snapshot(),security:this.security.snapshot()};}
  static fromSnapshot(data){return new ShipInterior([1,2].includes(data?.schemaVersion)?data:{});}

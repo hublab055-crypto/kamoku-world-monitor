@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {STORY_STAGES,STORY_BAR_ID,newStory,storyAdvance,countOre,prepareStoryTurning,storyTurningStep,guidedPedals,STORY_PORT,monitorPortRoute} from "../monitor-story.mjs";
+import {STORY_STAGES,STORY_BAR_ID,newStory,storyAdvance,countOre,loadStoryOre,prepareStoryTurning,storyTurningStep,guidedPedals,STORY_PORT,monitorPortRoute} from "../monitor-story.mjs";
 import {ManualMachine,FiveAxisMachine} from "../manual-machining.mjs";
 import {WorkshopParts} from "../workshop-parts.mjs";
 import {drivePose} from "../buggy-drive.mjs";
@@ -13,7 +13,7 @@ import {STATION_CONTACTS} from "../space-station.mjs";
 import {enterCarrierDeck,walkCarrier,officerFor,issueVisitPass} from "../carrier-port.mjs";
 test("monitor story advances sequentially and counts only its own one distinct ore node",()=>{
  const s=newStory("terra");assert.throws(()=>storyAdvance(s,"done"));storyAdvance(s,"collect");
- assert.equal(countOre(s,"ordinary-stone"),false);assert.equal(countOre(s,"monitor-meteorite-1"),true);assert.equal(countOre(s,"monitor-meteorite-1"),false);assert.equal(countOre(s,"monitor-meteorite-2"),false);assert.equal(s.ore,1);
+ assert.equal(countOre(s,"ordinary-stone"),false);assert.equal(countOre(s,"monitor-meteorite-1"),true);assert.equal(countOre(s,"monitor-meteorite-1"),false);assert.equal(countOre(s,"monitor-meteorite-2"),false);assert.equal(s.ore,1);const bag={meteorite:0};assert.equal(loadStoryOre(s,bag),true);assert.equal(loadStoryOre(s,bag),true);assert.equal(bag.meteorite,0);
  for(const stage of STORY_STAGES.slice(2))storyAdvance(s,stage);
  assert.equal(s.stage,"done");assert.equal(JSON.parse(JSON.stringify(s)).ore,1);
 });
@@ -33,7 +33,7 @@ test("monitor iron bar is a real inventory part and loses material on the five-a
 });
 test("ship workshop, engineer and helm are reachable over the real collision model",()=>{
  const v=new ShipJourney({originId:"terra",status:"docked",hatchOpen:false,airlock:{inner:true,pressure:1},interior:{schemaVersion:1,deck:"lower",x:1.55,z:SHIP_STERN-1.2,mode:"interior"}}),i=v.interior;
- const goals=[p=>p.deck==="lower"&&Math.hypot(p.x-4.65,p.z-4.35)<.72,p=>p.deck==="lower"&&Math.hypot(p.x-1.6,p.z+2.95)<.7,p=>p.deck==="upper"&&Math.hypot(p.x-2,p.z-9.8)<.75,p=>p.deck==="upper"&&Math.hypot(p.x,p.z+9.7)<1.55];
+ const goals=[p=>p.deck==="lower"&&Math.hypot(p.x-4.65,p.z-4.35)<.72,p=>p.deck==="lower"&&Math.hypot(p.x-1.6,p.z+2.95)<.7,p=>p.deck==="lower"&&Math.hypot(p.x-1.45,p.z+6.75)<.72,p=>p.deck==="upper"&&Math.hypot(p.x,p.z+9.7)<1.55];
  for(const goal of goals){const path=cabinPath(i,goal,deckTransition);assert.ok(path?.length);for(const p of path){for(let n=0;n<24&&Math.hypot(i.x-p.x,i.z-p.z)>.035;n++){let dx=p.x-i.x,dz=p.z-i.z,d=Math.hypot(dx,dz);i.yaw=Math.atan2(dx,-dz);i.walk(1,0,Math.min(.08,d/2.6));}assert.ok(Math.hypot(i.x-p.x,i.z-p.z)<.04);}assert.ok(goal(i));}
  assert.ok(v.sit().ok);assert.ok(v.setPower(true).ok);assert.ok(v.setEngineRunning(true).ok);assert.ok(v.launch().ok);
  v.horizon=false;v.pitchDeg=75;v.throttle=1;v.volThrottle=.8;for(let n=0;n<2000&&v.status==="atmosphere";n++)v.tick(.12);assert.equal(v.status,"origin-orbit");v.throttle=v.volThrottle=v.pitchDeg=0;v.radioEnabled=true;

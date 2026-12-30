@@ -1,6 +1,6 @@
 import {INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261229-mech-return";
 import {monitorDismountSpot} from "./monitor-guide.mjs?v=20261231-polish";
-import {monitorDriveInput,monitorReturnAligned} from "./monitor-story.mjs?v=20261231-polish";
+import {monitorDriveInput,monitorReturnAligned} from "./monitor-story.mjs?v=20261231-power-room";
 import {pedalInput,speedLabel,equipmentExtended} from "./vehicle-drive-controls.mjs?v=20261227-mech";
 import {EngineService,ENGINE_STAND,engineServiceBenchVisuals} from "./engine-service.mjs?v=20261229-mech-return";
 import {installEngineServiceUI} from "./engine-service-ui.mjs?v=20261229-mech-return";
