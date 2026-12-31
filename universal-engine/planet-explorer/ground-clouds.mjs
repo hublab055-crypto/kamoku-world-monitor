@@ -20,8 +20,10 @@ export function groundCloudGeometry({seed=77,cx=0,cz=0,radius=450,baseElevation=
  const out={positions:[],normals:[],colors:[],indices:[]};
  if(radius>9000)return out;
  const unit=275,reach=Math.max(600,Math.min(radius*1.6,2100));
- const ix0=Math.floor((cx-driftEast-reach)/unit),ix1=Math.ceil((cx-driftEast+reach)/unit);
- const iz0=Math.floor((cz-driftNorth-reach)/unit),iz1=Math.ceil((cz-driftNorth+reach)/unit);
+ // Change the source cell window only at tile boundaries; drift stays continuous.
+ const shiftX=Math.round(driftEast/unit)*unit,shiftZ=Math.round(driftNorth/unit)*unit;
+ const ix0=Math.floor((cx-shiftX-reach)/unit),ix1=Math.ceil((cx-shiftX+reach)/unit);
+ const iz0=Math.floor((cz-shiftZ-reach)/unit),iz1=Math.ceil((cz-shiftZ+reach)/unit);
  function addPuff(x,y,z,rx,ry,rz,col){
   const ns=11,nt=6,first=out.positions.length/3;
   for(let j=0;j<=nt;j++){
@@ -45,7 +47,7 @@ export function groundCloudGeometry({seed=77,cx=0,cz=0,radius=450,baseElevation=
   const wx=(ix+.18+hash(ix+3,iz,seed)*.65)*unit;
   const wz=(iz+.17+hash(ix,iz+7,seed)*.65)*unit;
   const baseX=wx-cx,baseZ=wz-cz;
-  if(Math.hypot(baseX+driftEast,baseZ+driftNorth)>reach)continue;
+  if(Math.hypot(baseX+shiftX,baseZ+shiftZ)>reach)continue;
   const x=baseX+driftEast,z=baseZ+driftNorth;
   const y=baseElevation+280+240*hash(ix-10,iz+9,seed);
   const shade=precipitation!=="none"?.70:1;
