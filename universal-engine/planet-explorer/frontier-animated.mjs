@@ -1,3 +1,4 @@
+import {animateHuman} from "./avatar-human-motion.mjs?v=human3";
 import {poseAvatarV10Gesture,poseAvatarV10MotionActor,poseAvatarV10Mining} from "./avatar-v10-motion.mjs?v=20270101-forward";
 import {samplePose} from "./rig.mjs?v=0.8p-fishing-motion";
 import {sampleAvatarDailyPose} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
@@ -340,10 +341,11 @@ export function poseFrontierRig(rig,bodyKind,time,faceKind="faceIdle",faceTime=t
   const v10Mining=rig.isV10&&bodyKind==="mine"&&poseAvatarV10Mining(rig,pose,opts.motionProgress,opts.hand||"right");
   if(!v10Mining)applyWeaponRigPose(rig,pose,bodyKind,opts.motionProgress,opts.variant||"overhead",opts.hand||"right");
  }
- applyAvatarDailyRigPose(rig,pose,bodyKind,time,{progress:opts.motionProgress??0,hand:opts.hand||"right"});
+ const appliedDaily=applyAvatarDailyRigPose(rig,pose,bodyKind,time,{progress:opts.motionProgress??0,hand:opts.hand||"right"});
  if(rig.isV10&&opts.shipSeatPose&&!seatedClip)poseAvatarV10Gesture(rig,pose,{motion:"chair_upright",time});
  if(rig.isV10&&opts.gesture)poseAvatarV10Gesture(rig,pose,opts.gesture);
  if(rig.isV10&&opts.motionActor)poseAvatarV10MotionActor(rig,pose,opts.motionActor);
+ if(rig.isV10&&opts.humanMotion&&!appliedDaily)animateHuman(rig,pose,bodyKind,time,opts,body);
  // Live neck/head tracking: the officer lowers her gaze when the player
  // is seated, and turns her eyes/head toward the nearby player while standing.
  if(rig.isV10&&opts.lookAt){
@@ -379,6 +381,10 @@ export function poseFrontierRig(rig,bodyKind,time,faceKind="faceIdle",faceTime=t
   if(!face||!face.tracks.some(t=>t.path==="weights")){
    blink=Math.max(blink,Math.max(0,1-Math.abs((faceTime%3.6)-.17)/.14));
    if(faceKind==="faceTalking")mouth=Math.max(mouth,.20+.65*Math.abs(Math.sin(faceTime*13)));
+  }
+  if(rig.isV10&&opts.humanMotion&&faceKind==="faceTalking"){
+   const syllable=.5+.5*Math.sin(faceTime*15+Math.sin(faceTime*4.3));
+   mouth=mouth*(.78+.22*syllable)+.09*syllable;
   }
   return [Math.min(1,Math.max(0,blink)),Math.min(1,Math.max(0,mouth))];
  });

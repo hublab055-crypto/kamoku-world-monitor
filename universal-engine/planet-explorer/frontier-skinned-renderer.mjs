@@ -1,18 +1,20 @@
+import {actorPhase,humanBuild} from "./avatar-human-motion.mjs?v=human3";
 import {avatarBaseModel,avatarModelScale,avatarMeshPalette,avatarModelProfile,juvenileAvatar,avatarSafeOutfit,avatarSafeAppearance} from "./avatar-model-profiles.mjs";
 import {avatarSurfaceParams,avatarViewOrigin,AVATAR_SURFACE_GLSL} from "./avatar-surface.mjs?v=20270101-human-detail-2";
 import {shipSeatOffset} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
 import {deformAvatarV10Face} from "./avatar-v10-face.mjs?v=1";
-import {deformAvatarReviewFace} from "./avatar-review-face.mjs?v=20261114-original";
+import {deformAvatarReviewFace} from "./avatar-review-face.mjs?v=human3";
 import {reviewShaderParams,reviewHairPreset} from "./avatar-review-adapter.mjs?v=20261114-original";
 import {shaderBodyParams,shaderSwimParams,isBodySurface} from "./avatar-v10-body.mjs?v=20261114-body";
 import {createAvatarV10BodyMesh,createAvatarV10FootMeshes} from "./avatar-v10-body-mesh.mjs?v=20261115-feet";
 import {createAvatarV10ProceduralBody} from "./avatar-v10-procedural-body.mjs?v=20270101-bridge-five";
 import {createAvatarV10InspectionMeshes} from "./avatar-v10-inspection-mesh.mjs?v=20270101-bridge-five";
-import {parseFrontierRig,poseFrontierRig,matIdentity,matMultiply} from "./frontier-animated.mjs?v=20270101-forward";
+import {parseFrontierRig,poseFrontierRig,matIdentity,matMultiply} from "./frontier-animated.mjs?v=human3";
 import {normalizeAvatarAnatomy} from "./avatar-anatomy-schema.mjs?v=20261118-obstetric";
 import {currentXRMotionActorPose} from "./xr-motion-actor.mjs?v=20261118-vr-mocap";
 import {isAvatarHandDetail,preserveAvatarSkinDetail} from "./avatar-v10-skin-detail.mjs?v=20261117-proportions-fix";
-const VS=`#version 300 es\nprecision highp float;\nprecision highp int;\nlayout(location=0) in vec3 aPos;\nlayout(location=1) in vec3 aNormal;\nlayout(location=2) in vec3 aColor;\nlayout(location=3) in vec2 aUv;\nlayout(location=4) in vec4 aJoints;\nlayout(location=5) in vec4 aWeights;\nlayout(location=6) in vec3 aMorph0;\nlayout(location=7) in vec3 aMorph1;\nuniform mat4 uVP,uAvatar,uNode;\nuniform sampler2D uBones;\nuniform bool uSkin;\nuniform vec2 uMorph;\nuniform vec3 uCenter;\nuniform float uScale;\nuniform vec3 uBodyTop,uBodyMid,uBodyLow;
+const VS=`#version 300 es\nprecision highp float;\nprecision highp int;\nlayout(location=0) in vec3 aPos;\nlayout(location=1) in vec3 aNormal;\nlayout(location=2) in vec3 aColor;\nlayout(location=3) in vec2 aUv;\nlayout(location=4) in vec4 aJoints;\nlayout(location=5) in vec4 aWeights;\nlayout(location=6) in vec3 aMorph0;\nlayout(location=7) in vec3 aMorph1;\nuniform mat4 uVP,uAvatar,uNode;\nuniform sampler2D uBones;\nuniform bool uSkin;\nuniform vec2 uMorph;\nuniform vec3 uCenter;\nuniform float uScale;\nuniform bool uLinearShape;
+uniform vec3 uBodyTop,uBodyMid,uBodyLow;
 uniform vec3 uReviewA,uReviewB,uReviewC,uReviewD;
 uniform vec3 uReviewVol,uReviewShape,uReviewFirm;
 uniform vec2 uReviewHair;
@@ -23,14 +25,15 @@ uniform bool uAnatomy;
 out vec3 vColor,vNormal;\nout vec3 vSurfacePosition;\nout vec2 vUv;\nout vec3 vBodyCoord;
 out vec3 vRestBodyCoord;\nmat4 bone(int j){\n return mat4(texelFetch(uBones,ivec2(0,j),0),texelFetch(uBones,ivec2(1,j),0),texelFetch(uBones,ivec2(2,j),0),texelFetch(uBones,ivec2(3,j),0));\n}\nvoid main(){\n vec4 p=vec4(aPos+aMorph0*uMorph.x+aMorph1*uMorph.y,1.0);\n mat4 m=uNode;\n if(uSkin){\n  float w=aWeights.x+aWeights.y+aWeights.z+aWeights.w;\n  m=w>.001?bone(int(aJoints.x))*aWeights.x+\n             bone(int(aJoints.y))*aWeights.y+\n             bone(int(aJoints.z))*aWeights.z+\n             bone(int(aJoints.w))*aWeights.w:mat4(1.0);\n }\n vec4 posed=m*p;\n vec3 v=(posed.xyz-uCenter)*uScale;
  float y=v.y;
- float shoulders=exp(-pow((y-1.42)/.20,2.));
- float chest=exp(-pow((y-1.22)/.20,2.));
- float waist=exp(-pow((y-.99)/.20,2.));
- float hips=exp(-pow((y-.83)/.18,2.));
- float arms=smoothstep(.27,.49,abs(v.x))*smoothstep(.67,.91,y)*(1.0-smoothstep(1.57,1.72,y));
- float hands=smoothstep(.52,.75,abs(v.x))*smoothstep(.65,.81,y)*(1.0-smoothstep(1.24,1.44,y));
- float legs=1.0-smoothstep(.65,.89,y);
- float feet=1.0-smoothstep(.07,.22,y);
+ float shapeY=uLinearShape?(aPos.y-uCenter.y)*uScale:y;
+ float shoulders=exp(-pow(abs(shapeY-1.42)/.20,2.));
+ float chest=exp(-pow(abs(shapeY-1.22)/.20,2.));
+ float waist=exp(-pow(abs(shapeY-.99)/.20,2.));
+ float hips=exp(-pow(abs(shapeY-.83)/.18,2.));
+ float arms=smoothstep(.27,.49,abs(uLinearShape?(aPos.x-uCenter.x)*uScale:v.x))*smoothstep(.67,.91,shapeY)*(1.0-smoothstep(1.57,1.72,shapeY));
+ float hands=smoothstep(.52,.75,abs(uLinearShape?(aPos.x-uCenter.x)*uScale:v.x))*smoothstep(.65,.81,shapeY)*(1.0-smoothstep(1.24,1.44,shapeY));
+ float legs=1.0-smoothstep(.65,.89,shapeY);
+ float feet=1.0-smoothstep(.07,.22,shapeY);
  float xWidth=1.0+uBodyTop.y*.19*shoulders+uBodyTop.z*.12*chest+
    uBodyMid.x*.16*waist+uBodyMid.y*.17*hips+uBodyMid.z*.13*arms+
    uBodyLow.x*.14*hands+uBodyLow.y*.14*legs+uBodyLow.z*.15*feet;
@@ -38,7 +41,13 @@ out vec3 vRestBodyCoord;\nmat4 bone(int j){\n return mat4(texelFetch(uBones,ivec
    uBodyMid.y*.12*hips+uBodyMid.z*.10*arms+uBodyLow.y*.10*legs;
  vBodyCoord=v;
  vRestBodyCoord=(aPos-uCenter)*uScale;
- v.x*=xWidth;v.z*=zWidth;v.y*=1.0+uBodyTop.x*.16;
+ if(uLinearShape){
+  // Skin the rest-space offset with the joint, so reaching forward does
+  // not stretch an arm or pull the hand away from a held object.
+  vec3 offset=vec3(vRestBodyCoord.x*(xWidth-1.0),0.,vRestBodyCoord.z*(zWidth-1.0));
+  v+=mat3(m)*offset*(1.0-hands);
+ }else{v.x*=xWidth;v.z*=zWidth;}
+ v.y*=1.0+uBodyTop.x*.16;
  // Original Avatar Review percent scales: head, torso, arms, legs, hands, feet.
  float ay=abs(v.x);
  float head=smoothstep(1.45,1.62,y);
@@ -279,7 +288,7 @@ export class SkinnedFrontierAsset{
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-   this.u=Object.fromEntries(["uVP","uAvatar","uNode","uBones","uSkin","uMorph","uScale","uCenter","uLight","uColorTexture","uTextured","uLinearColor","uGloves","uGloveColor","uBodyTop","uBodyMid","uBodyLow","uReviewA","uReviewB","uReviewC","uReviewD","uReviewVol","uReviewShape","uReviewFirm","uReviewHair","uReviewMotion","uReviewHairMesh","uStudySculpt","uStudyLimbs","uStudyMotion","uStudyLandmarks","uOpacity","uProfileTint","uProfileHair","uSurfaceParams","uViewOrigin","uSwimBody","uSwimFabric","uSwimStyle","uSwimColor","uAnatomy"].map(k=>[k,gl.getUniformLocation(this.program,k)]));
+   this.u=Object.fromEntries(["uVP","uAvatar","uNode","uBones","uSkin","uMorph","uScale","uCenter","uLight","uColorTexture","uTextured","uLinearColor","uGloves","uGloveColor","uLinearShape","uBodyTop","uBodyMid","uBodyLow","uReviewA","uReviewB","uReviewC","uReviewD","uReviewVol","uReviewShape","uReviewFirm","uReviewHair","uReviewMotion","uReviewHairMesh","uStudySculpt","uStudyLimbs","uStudyMotion","uStudyLandmarks","uOpacity","uProfileTint","uProfileHair","uSurfaceParams","uViewOrigin","uSwimBody","uSwimFabric","uSwimStyle","uSwimColor","uAnatomy"].map(k=>[k,gl.getUniformLocation(this.program,k)]));
   }catch(error){this.destroy();throw error;}
  }
  get triangles(){return this.rig.triangles;}
@@ -309,11 +318,15 @@ export class SkinnedFrontierAsset{
  pose(id,dt,{moving=false,motion="idle",talking=false,giving=false,motionProgress=null,variant="overhead",hand="right",time=null,gesture=null,lookAt=null,shipSeatTop}={}){
   let state=this.instances.get(id);
   if(!state){state={elapsed:0,face:0,kind:"idle",previous:null,fade:0};this.instances.set(id,state);}
-  const kind=Number.isFinite(shipSeatTop)?"Seated":giving?"gift":talking?"talk":motion!=="idle"?motion:moving?"walk":"idle";
+  const kind=Number.isFinite(shipSeatTop)?"Seated":giving?"gift":motion!=="idle"?motion:moving?"walk":talking?"talk":"idle";
   if(kind!==state.kind){state.kind=kind;state.elapsed=0;state.fade=.12;}
   const step=Math.min(.12,Math.max(0,dt));state.elapsed+=step;state.face+=step;
   const body=gesture&&!Number.isFinite(shipSeatTop)?"idle":kind;
   const options={motionProgress,variant,hand,moving};
+  if(this.rig.isV10){
+   options.humanMotion=true;
+   options.phase=actorPhase(id);
+  }
   if(Number.isFinite(shipSeatTop))options.shipSeatPose=true;
   if(lookAt)options.lookAt=lookAt;
   if(gesture)options.gesture=gesture;
@@ -321,7 +334,7 @@ export class SkinnedFrontierAsset{
    const actor=currentXRMotionActorPose(typeof performance!=="undefined"?performance.now():Date.now());
    if(actor)options.motionActor=actor;
   }
-  const pose=poseFrontierRig(this.rig,body,time??state.elapsed,talking||giving?"faceTalking":"faceIdle",state.face,options);
+  const pose=poseFrontierRig(this.rig,body,time??state.elapsed,talking||giving?"faceTalking":"faceIdle",state.face+(this.rig.isV10?options.phase:0),options);
   if(time!==null)state.fade=0;
   if(time===null&&state.fade>0&&state.previous){
    const blend=Math.max(0,Math.min(1,1-state.fade/.12));
@@ -348,7 +361,7 @@ export class SkinnedFrontierAsset{
   }
   if(!rig.isV10||!shape||!rig.faceLandmarks||mesh.appliedFace===shape)return;
   const female=["lyra","mina","sera"].includes(avatarBaseModel(fit?.model));
-  const data=fit?.appearance?deformAvatarReviewFace(mesh.source,shape,rig.faceLandmarks,female):
+  const data=fit?.appearance?deformAvatarReviewFace(mesh.source,shape,rig.faceLandmarks,female,true):
    deformAvatarV10Face(mesh.source,shape,rig.faceLandmarks);
   if(!data)return;
   const attributes=["positions","normals","colors","uv","joints","weights","morph0","morph1"];
@@ -388,6 +401,14 @@ export class SkinnedFrontierAsset{
   gl.uniform1i(this.u.uBones,0);gl.uniform1i(this.u.uColorTexture,1);
   gl.uniform1i(this.u.uLinearColor,rig.isV10?1:0);
   const body=rig.isV10&&!opts.fit?.appearance?shaderBodyParams(opts.fit?.body):Array(9).fill(0);
+  // Keep edited proportions. Vary the shoulder/waist taper of the six
+  // underlying rigs, staying within the original body slider range.
+  const tailored=Boolean(rig.isV10&&opts.fit?.appearance&&!opts.fit.preserveOriginal&&!juvenile&&["work","space","casual"].includes(opts.fit.outfit));
+  gl.uniform1i(this.u.uLinearShape,tailored?1:0);
+  if(tailored){
+   const build=humanBuild(avatarBaseModel(opts.fit.model));
+   body[1]=build[0];body[3]=build[1];body[4]=build[2];body[5]=build[3];body[7]=build[4];
+  }
   gl.uniform3fv(this.u.uBodyTop,asFloat(body.slice(0,3)));
   gl.uniform3fv(this.u.uBodyMid,asFloat(body.slice(3,6)));
   gl.uniform3fv(this.u.uBodyLow,asFloat(body.slice(6,9)));
