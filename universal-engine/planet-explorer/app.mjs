@@ -81,7 +81,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=skid-1";
+import {ExplorerRenderer} from "./render.mjs?v=skid-wing-2";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {RESCUE_STAGES,COMMS,RELIEF_SECONDS,rescueState,advanceRelief,recordRetreat,acceptStarway,RESCUE_M01,isRescueM01} from "./monitor-episode.mjs?v=20261231-m01-utility";
@@ -1466,7 +1466,8 @@ function doFrame(t,source="window",xrFrameInput=null){
    const wasWarping=voyage.inWarp;
    if(voyage.interior?.mechEVA){voyage.setAutopilot(false);voyage.throttle=0;voyage.volThrottle=0;}
    const powerFailedBefore=voyage.powerPlant?.failed,powerAvailableBefore=voyage.powerPlant?.available;
-   const before=voyage.status,dockBefore=voyage.carrierDocking?.stage,portBefore=dockPortId(voyage.carrierDocking),advanced=voyage.tick(shipWorldDt,{...voyageUI?.translationInput(),airlockDt:dt});
+   renderer.wingInput=voyageUI?.translationInput()||{};
+   const before=voyage.status,dockBefore=voyage.carrierDocking?.stage,portBefore=dockPortId(voyage.carrierDocking),advanced=voyage.tick(shipWorldDt,{...renderer.wingInput,airlockDt:dt});
    if(!powerFailedBefore&&voyage.powerPlant?.failed)log("⚠ 機関士：発電機が過負荷で停止！ 予備電力60秒。推進・火器の負荷を下げてください。");
    if(powerAvailableBefore&&voyage.powerPlant?.available===false)log("⚠ 機関士：予備電力が切れました。修理まで推進とエネルギー兵装を停止します。");
    if(voyage.canOpenHatch?.()&&!voyage.isCarrierDocked?.()&&surfaceShip?.present(solarSystem.currentId)&&surfaceShip.hatchOpen!==voyage.hatchOpen){surfaceShip.hatchOpen=voyage.hatchOpen;renderer.patchKey=null;}

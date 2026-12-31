@@ -41,6 +41,76 @@ function nozzle(g,x,y,z,r,depth,col,glow){
   tri(g,[x,y,z-depth*.28],point(i,r*.68,z-depth*.28),point(i+1,r*.68,z-depth*.28),glow);
  }
 }
+
+// Rounded trunk fairings leave the walkable roof, glazing and stern door clear.
+function fairing(g,side,hull){
+ const w=SHIP_HALF_WIDTH;
+ const rings=[[-14.0,4.1,.12,6.7,2.35],[-13.6,5,2.45,6.7,3.6],
+  [-12.8,6,3.65,6.8,4.3],[-11.6,7,4.24,6.85,4.85],
+  [-9,8.4,4,6.9,4.95],[-5,w-.15,3,6.9,5],
+  [2,w-.15,3.35,6.9,5],[10,w-.15,3.25,6.9,5],
+  [17,w-.15,2.92,6.9,5],[21,w-.15,2.35,6.9,4.99],
+  [23.5,w-.15,1.56,6.9,4.93],[24.7,w-.15,.75,6.9,4.7],
+  [25,w-.15,.1,6.9,3.8]].map(([z,x,r,y,h])=>{
+   const ring=Array.from({length:21},(_,i)=>{
+    const t=i*Math.PI/20;
+    return [side*(x+r*Math.sin(t)),y-h*Math.cos(t),z];
+   });
+   return side<0?ring.reverse():ring;
+  });
+ loft(g,rings,hull);
+}
+const TIP_X=SHIP_HALF_WIDTH+8.4,TIP_Y=6.9,TIP_Z=4;
+const ports=[
+ {axis:0,offset:1.58,r:.46},{axis:1,offset:1.92,r:.64},{axis:2,offset:3.06,r:.82}
+];
+function portCenter(side,axis,sign){
+ const p=[side*TIP_X,TIP_Y,TIP_Z];
+ p[axis]+=sign*ports[axis].offset;
+ return p;
+}
+function wing(g,side,hull,frame,light){
+ // Elliptical sections swept back to the lower half of the pod.
+ const rings=[[12,1,6.3,4.9,.94],[14,1.8,5.3,4.92,.81],
+  [16,3,3.6,5,.64],[18.9,4,2.08,5.66,.52]].map(([x,z,w,y,h])=>
+   Array.from({length:24},(_,i)=>{
+    const t=i*Math.PI/12;
+    return [side*x,y+h*Math.cos(t),z+side*w*Math.sin(t)];
+   }));
+ loft(g,rings,hull);
+ const pod=[[-2.9,.59],[-2.54,.8],[-1.8,.96],[0,1],[1.8,.96],[2.54,.8],[2.9,.59]];
+ loft(g,pod.map(([z,s])=>Array.from({length:24},(_,i)=>{
+  const t=i*Math.PI/12;
+  return [side*TIP_X+1.45*s*Math.cos(t),TIP_Y+1.78*s*Math.sin(t),TIP_Z+z];
+ })),hull);
+ for(const {axis,r} of ports)for(const sign of [-1,1]){
+  const origin=portCenter(side,axis,sign),start=g.positions.length;
+  nozzle(g,0,0,0,r,.64,frame,light);
+  for(const data of [g.positions,g.normals])for(let i=start;i<data.length;i+=3){
+   const [x,y,z]=data.slice(i,i+3);
+   const p=axis===0?[sign*z,y,-sign*x]:axis===1?[x,sign*z,-sign*y]:[sign*x,y,sign*z];
+   for(let j=0;j<3;j++)data[i+j]=p[j]+(data===g.positions?origin[j]:0);
+  }
+ }
+}
+// Local +Z is aft. Exhaust points opposite the commanded acceleration.
+export function wingJets(v,input={}){
+ if(!(v.fuel>0)||v.powerPlant?.available===false||v.isGrounded?.()||
+    ["docked","landed","touchdown","preflight"].includes(v.status))return [];
+ const jets=[],commands=[-input.strafe,-((v.volThrottle||0)+(input.lift||0)),v.inWarp?1:v.throttle];
+ for(const {axis,r} of ports){
+  const value=commands[axis];
+  if(!Number.isFinite(value)||Math.abs(value)<.01)continue;
+  const sign=Math.sign(value),amount=Math.min(1,Math.abs(value));
+  for(const side of [-1,1]){
+   const limit=axis===0&&side!==sign?2.9:axis===2?8:5;
+   jets.push({origin:portCenter(side,axis,sign),axis,sign,radius:r*.64,
+    length:(.45+(limit-.45)*amount)*(.96+.04*Math.sin((v.elapsedSeconds||0)*28))});
+  }
+ }
+ return jets;
+}
+
 export function spacecraftGroundGeometry(open=false,gearDown=true,rampEndY=-2){
  const g=builder(),hull=[.44,.56,.63],dark=[.075,.12,.17],frame=[.20,.32,.42],
   light=[.21,.86,.90],yellow=[.98,.72,.23],glass=[.07,.29,.46],ramp=[.27,.35,.42];
@@ -54,10 +124,8 @@ export function spacecraftGroundGeometry(open=false,gearDown=true,rampEndY=-2){
   box(g,side*2.7,7.4+UPPER_Y-3.2,-9.6,.31,1.10,2.9,glass);
   box(g,side*2.2,2.6,-13.4,.32,1.2,.22,frame);
   box(g,side*(SHIP_HALF_WIDTH+.12),3.6,4,.14,1.2,13.5,frame);
-  // Delta wing in plan (triangular aerodynamic profile).
-  const s=side;
-  tri(g,[s*(SHIP_HALF_WIDTH-.3),3.2,-4],[s*(SHIP_HALF_WIDTH+3.4),3.0,4],[s*(SHIP_HALF_WIDTH-.4),3.0,9],hull);
-  tri(g,[s*(SHIP_HALF_WIDTH-.4),3.0,9],[s*(SHIP_HALF_WIDTH+3.4),3.0,4],[s*(SHIP_HALF_WIDTH-.3),3.2,-4],hull);
+  fairing(g,side,hull);
+  wing(g,side,hull,frame,light);
   if(gearDown)for(const z of [-9.0,16.0]){
    box(g,side*(SHIP_HALF_WIDTH-2.5),0,z,.45,2.3,.43,frame);
    box(g,side*(SHIP_HALF_WIDTH-1.85),.12,z,1.15,.22,1.0,dark);
@@ -75,9 +143,20 @@ export function spacecraftGroundGeometry(open=false,gearDown=true,rampEndY=-2){
  for(const pad of SECURITY_HANGAR_PADS){box(g,pad.x,SHIP_ROOF_Y,pad.z,1.7,.09,2.1,dark);for(const side of [-1,1])box(g,pad.x+side*1.65,SHIP_ROOF_Y,pad.z+1.9,.075,3.4,.075,frame);box(g,pad.x,SHIP_ROOF_Y+3.32,pad.z+1.1,1.7,.20,1.03,frame);}
  // Low tapered bow under the existing flight-deck glazing. Keep the
  // forward sightline, interior shell, side passages and stern ramp intact.
- loft(g,[octagon(0,2.85,-17.6,.95,.43),octagon(0,2.95,-15.1,3.4,.65),
-  octagon(0,3.05,-12.0,SHIP_HALF_WIDTH,.88)],hull);
- for(const x of [-2.2,0,2.2])nozzle(g,x,2.95,x===0?-17.8:-15.75,.35,-.50,frame,light);
+ const bow=[[-17.6,.96,2.95,.61],[-17.35,1.67,3.03,.88],[-16.8,2.23,3.25,1.17],
+  [-15.9,2.62,3.7,1.66],[-15.1,3.42,4,2.02],[-14.1,5.5,4.22,2.34],
+  [-13.25,8.45,4.23,2.37],[-11.5,10.6,4.23,2.37]];
+ loft(g,bow.map(([z,w,y,h])=>Array.from({length:32},(_,i)=>{
+  const t=i*Math.PI/16;
+  return [w*Math.cos(t),y+h*Math.sin(t),z];
+ })),hull);
+ // Rounded brow above the crew window.
+ loft(g,[[-14.16,4.14,.24],[-13.86,5.4,1.03],[-12.8,7,1.58],[-11.5,9,1.82]]
+  .map(([z,w,h])=>Array.from({length:25},(_,i)=>{
+   const t=i*Math.PI/24;
+   return [w*Math.cos(t),7.85+h*2*Math.sin(t),z];
+  })),hull);
+ for(const x of [-1.8,0,1.8])nozzle(g,x,2.95,x===0?-17.8:-17.08,.35,-.50,frame,light);
  // Twin swept side nacelles and panel seams, inspired by the supplied
  // sketch's elongated outline and paired fore/aft propulsion ports.
  for(const sign of [-1,1]){
