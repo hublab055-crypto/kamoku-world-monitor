@@ -1,6 +1,6 @@
 import {INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261231-m01-utility";
 import {monitorDismountSpot} from "./monitor-guide.mjs?v=20261231-polish";
-import {monitorDriveInput,monitorReturnAligned} from "./monitor-story.mjs?v=20261231-power-room";
+import {departurePedals,monitorDriveInput,monitorReturnAligned} from "./monitor-story.mjs?v=skid-1";
 import {pedalInput,speedLabel,equipmentExtended} from "./vehicle-drive-controls.mjs?v=20261227-mech";
 import {EngineService,ENGINE_STAND,engineServiceBenchVisuals} from "./engine-service.mjs?v=20261231-bridge-decisions";
 import {installEngineServiceUI} from "./engine-service-ui.mjs?v=20261231-bridge-decisions";
@@ -476,6 +476,17 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  get activeMech(){const f=model.fleet,item=f.get(f.activeId);return item?.kind==="mech"&&f.drive?{id:item.id,pose:f.drive,firstPerson:!thirdPerson}:null;},
  get surfaceDriving(){return model.surfaceActive||model.fleet.surfaceActive;},
  get monitorRide(){return monitorRide;},
+ monitorDepart(target){
+  const v=getVoyage(),i=v?.interior;
+  if(!i||v.seated||!v.isGrounded()||model.fleet.drive)return false;
+  if(!model.drive&&!model.mount())return false;
+  const p=model.drive;
+  model.enableMonitorTwoSeats();thirdPerson=true;halt();
+  p.engine=true;reverse.checked=false;
+  Object.assign(i,{buggyMounted:true,buggyQuickDrive:true,x:p.x,z:p.z,deck:"lower",buggyHeading:p.yaw,buggyLookYaw:0,yaw:p.yaw,pitch:0,buggyEyeY:p.y+1.35});
+  monitorRide={outbound:true,target:{...target},manual:false,returning:false,arrived:false};
+  return true;
+ },
  monitorTwoSeats(on=true){model.monitorTwoSeats=!!on;},
  monitorStartRide(point,target,{returning=false}={}){
   const ctx=getSurfaceContext();if(!ctx?.canDrive||!model.complete||model.fleet.drive||getVoyage()?.active)return false;
@@ -651,7 +662,12 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
   quick("exit").disabled=!!monitorRide||Math.abs(p.speed)>.1;quick("exit").textContent="降りる";return;
  }
  if(!v?.active||!i||!v.isGrounded?.()){model.drive=null;if(i){i.buggyMounted=false;delete i.buggyQuickDrive;delete i.buggyEyeY;delete i.buggyHeading;delete i.buggyLookYaw;}controls.hidden=true;hud.hidden=true;halt();return;}
- model.tick(readPedals(model.drive,getSteer()),dt,{hatch:v.hatchOpen,innerHatch:v.airlock?.inner!==false,ground:getGround});
+ let pedals=readPedals(model.drive,getSteer());
+ if(monitorRide?.outbound){
+  const p=model.drive;
+  pedals=departurePedals(v,p);
+ }
+ model.tick(pedals,dt,{hatch:v.hatchOpen,innerHatch:v.airlock?.inner!==false,ground:getGround});
  if(canExitRamp(model.drive)&&-Math.cos(model.drive.yaw)*model.drive.speed>0){
   const ctx=getSurfaceContext(),frame=ctx&&shipFrame(ctx.controller,ctx.site);
   const p=frame&&shipToSurfacePose(model.drive,frame,(x,z)=>surfaceHeight(ctx.controller,x,z));
@@ -662,7 +678,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  }
  quick("engine").textContent=model.drive.engine?"エンジン ON":"エンジン OFF";quick("hatch").textContent=v.hatchOpen?"ハッチ閉":"ハッチ開";
  quick("speed").textContent=speedLabel(model.drive,false);
- quick("exit").disabled=Math.abs(model.drive.speed)>.1;quick("exit").textContent=model.onTurntable?"回転床で降車":model.nearTurntable?"回転床中央へ":"降りる";
+ quick("exit").disabled=!!monitorRide?.outbound||Math.abs(model.drive.speed)>.1;quick("exit").textContent=model.onTurntable?"回転床で降車":model.nearTurntable?"回転床中央へ":"降りる";
  const p=model.drive;i.buggyMounted=true;i.buggyQuickDrive=true;i.deck="lower";i.x=p.x;i.z=p.z;i.buggyHeading=p.yaw;i.yaw=wrapAngle(p.yaw+(i.buggyLookYaw??0));i.buggyEyeY=p.y+1.35;
  readout.textContent=" "+(p.engine?"ON":"OFF")+" ｜"+(Math.abs(p.speed)*3.6).toFixed(1)+" km/h ｜"+Math.round(p.rpm)+" rpm ｜減速比 "+p.spec.ratio.toFixed(2)+":1";
  }};

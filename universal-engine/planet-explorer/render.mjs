@@ -1,6 +1,6 @@
 import {detailedSphere,planetProgram} from "./planet-detail.mjs?v=hd27";
 import {createOrbitSky,flybyRocks} from "./terra-orbit.mjs?v=hd27";
-import {planetDistance,bedCamera,approachCenter,cabinLight,glideNorth} from "./monitor-opening.mjs?v=limb-glide-1";
+import {planetDistance,bedCamera,approachCenter,cabinLight,glideNorth,skidMotion} from "./monitor-opening.mjs?v=skid-1";
 import {bridgePortraitFov} from "./bridge-layout.mjs";
 import {groundFacilities,facilityParts} from "./starway-facility-scene.mjs?v=20261231-physical";
 import {largeShuttlePose} from "./large-ship.mjs?v=20261231-rescue-ring";
@@ -3175,6 +3175,12 @@ export class ExplorerRenderer{
    }
    if(!xr&&opening&&["wake","stand","rise"].includes(opening.phase))Object.assign(camera,bedCamera(opening,deckHeight("upper",person.z)));
    if(v.seated&&!chase&&!remote&&!xr)camera.fovDeg=bridgePortraitFov(camera.fovDeg,asp);
+   const skid=v.monitorBelly&&v.status==="atmosphere"?v.skidTime:null;
+   if(skid!=null&&!xr){
+    const a=skidMotion(skid).shake,dy=a*(Math.cos(74*skid)+.45*Math.sin(143*skid));
+    camera.eye[1]+=dy;camera.target[1]+=dy+a*.38*Math.sin(96*skid);
+    camera.target[0]+=a*.24*Math.sin(58*skid);
+   }
    const view=lookAt(camera.eye,camera.target),baseVP=multiply4(perspective(camera.fovDeg*DEG,asp,.12,42000),view);
    const zoom=!portableReady&&!person.buggyMounted&&!chase&&!remote&&!v.seated&&!crewCamera&&xr?.mode!=="vr"?(this.shipModelingControl?.()?.assemblyZoom??1):1;
    const fov=2*Math.atan(Math.tan(camera.fovDeg*DEG/2)/zoom);
@@ -3215,10 +3221,10 @@ export class ExplorerRenderer{
    let residualEast=v.airEast||0,residualNorth=v.airNorth||0,cloudCenterEast=0,cloudCenterNorth=0;
    // Line up short of the pad before the glide so there is no snap at touchdown.
    if(this.monitorStory?.opening&&["opening","reentry"].includes(this.monitorStory.stage)){
-    if(v.status==="entry")residualNorth=glideNorth(0)-280*(1-v.stageProgress**4);
+    if(v.status==="entry")residualNorth=glideNorth(0)-7800*(1-v.stageProgress)**2-3910*(1-v.stageProgress);
     if(v.status==="atmosphere"&&this.monitorStory.glideTime==null)residualNorth=glideNorth(0);
    }
-   if(arrival&&["atmosphere","vtol"].includes(v.status)){
+   if(arrival&&(["atmosphere","vtol"].includes(v.status)||v.monitorBelly&&v.status==="entry")){
     const east=Math.round(residualEast/500)*500,north=Math.round(residualNorth/500)*500;
     cloudCenterEast=east;cloudCenterNorth=north;
     const r=groundTerrain.planet.radiusM;
@@ -3244,7 +3250,10 @@ export class ExplorerRenderer{
      this.shipTerrainPatch=new Mesh(gl,patch);
      this.shipTerrainKey=key;
     }
-    const pad=Number.isFinite(site.padElevationM)?site.padElevationM:
+    const groundUnderHull=v.monitorBelly&&v.status==="atmosphere"&&phase.lift<160
+     ?terrainSurface(groundTerrain,site.lat+residualNorth/groundTerrain.planet.radiusM*180/Math.PI,site.lon).elevationM:null;
+    const pad=groundUnderHull!=null?groundUnderHull+(site.padElevationM-groundUnderHull)*Math.max(phase.lift/160,1-Math.min(1,Math.abs(residualNorth)/12)):
+     Number.isFinite(site.padElevationM)?site.padElevationM:
      terrainSurface(groundTerrain,site.lat,site.lon).elevationM;
     const groundMatrix=multiply4(multiply4(rotX(["entry","atmosphere"].includes(v.status)?-nose:0),rotateY(["entry","atmosphere","vtol"].includes(v.status)?yaw:-(site.yaw||0))),
      translate(-residualEast,-pad-2.0-phase.lift,residualNorth));
@@ -3304,6 +3313,18 @@ export class ExplorerRenderer{
     this.shipFlightClouds=[];this.shipFlightCloudKey="";
    }
    if(v.isGrounded?.()&&phase.showGround&&!arrival){this.drawSurfaceSecurity(vp,{shipLocal:true});this.drawImpactScars(multiply4(vp,translate(0,-2,0)),this.surfaceStarship);}
+   if(skid!=null){
+    // Dust rolling off the two sides of the belly, carried aft as the ship slows.
+    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+    for(let j=0;j<44;j++){
+     const age=(skid*1.25+j*.618)%1,side=j%2?1:-1;
+     if(age>skid*1.25)continue;
+     const radius=1.2+age*4,travel=age*(22+v.airSpeed*.6);
+     const model=multiply4(translate(side*(3.5+age*8+Math.sin(j*9)),-1+age*(7+2*Math.cos(j)),-19+travel),scale3(radius*1.6,radius,radius*2));
+     this.drawMesh(this.ownerPrimitiveMeshes.sphere,multiply4(vp,model),[.5,1,.2],.19*(1-age)*Math.min(1,v.airSpeed/7),.91,[.75,.54,.32]);
+    }
+    gl.depthMask(true);gl.disable(gl.BLEND);
+   }
    this.shipTargets=[];
    if(phase.showGlobe&&opening){
     const r=600/this.R;
@@ -3624,6 +3645,20 @@ export class ExplorerRenderer{
     this.drawSecurityGear(vp,multiply4(translate(camera.eye[0]+Math.sin(yaw)*.51,camera.eye[1]-1.52,camera.eye[2]+Math.cos(yaw)*.51),rotateY(yaw)),{id:"player"},[.72,.9,1]);
    }
     const cockpitVP=multiply4(vp,translate(0,UPPER_Y,0));
+    if(this.monitorStory?.stage==="repairing"){
+     const t=Math.min(1,this.monitorStory.workElapsed/4);
+     const mount=multiply4(translate(-1.6-1.58*t,1.32,-9.86-.44*t),rotZ(Math.PI/2));
+     for(const [y,r,h] of [[0,.102,.64],[.22,.15,.08],[-.22,.15,.08]]){
+      this.drawMesh(this.ownerPrimitiveMeshes.cylinder,multiply4(vp,multiply4(mount,multiply4(translate(0,y,0),scale3(r,h,r)))),[.5,.9,.3],1,.76,[.81,.86,.9]);
+     }
+    }
+    if(this.monitorStory?.stage==="inspect"&&this.monitorStory.partShown){
+     const t=Math.min(1,this.monitorStory.workElapsed/1.1);
+     const shaft=multiply4(translate(-3.15+1.82*t,1.06+.27*t,-10.3+.53*t),rotZ(1.42));
+     for(const [y,r,h,c] of [[-.16,.095,.27,[.64,.67,.7]],[.16,.095,.26,[.32,.34,.36]],[-.035,.108,.035,[.8,.23,.065]],[.26,.145,.06,[.44,.48,.53]]]){
+      this.drawMesh(this.ownerPrimitiveMeshes.cylinder,multiply4(vp,multiply4(shaft,multiply4(translate(0,y,0),scale3(r,h,r)))),[.6,.92,.5],1,.76,c);
+     }
+    }
     if(lightLevel<1)gl.uniform4f(this.uSceneTint,1,1,1,0);
     if(v.seated&&lightLevel>.5)this.drawCockpitRadar(cockpitVP,v);
     // Quest stereoscopic holograms share the same ship-local space and cockpit
