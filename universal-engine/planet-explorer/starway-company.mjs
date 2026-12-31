@@ -1,3 +1,4 @@
+import {restoreIndustries,industryAction,advanceIndustry} from "./starway-industries.mjs?v=20261231-industries";
 // Starway is a fictional single-player business. All amounts are in-game UC.
 // The company ledger and the industry cash accounts are committed together by
 // stationCityAction; none of these shipments credits the personal wallet.
@@ -54,7 +55,7 @@ export function restoreStarwayCompany(raw){
  const fleet=(Array.isArray(raw.fleet)?raw.fleet:[]).filter(x=>typeof x.id==="string"&&Object.hasOwn(FLEET_TYPES,x.type)&&PHASES.has(x.phase)).slice(0,16).map(x=>({...copy(x),name:clean(x.name)||FLEET_TYPES[x.type].name,remaining:Number.isFinite(x.remaining)?Math.min(1000,Math.max(0,x.remaining)):0,total:Number.isFinite(x.total)?Math.min(1000,Math.max(0,x.total)):0,captain:staff.some(s=>s.id===x.captain)?x.captain:null,auto:!!x.auto,jobId:jobs.some(j=>j.id===x.jobId)?x.jobId:null,insured:!!x.insured,trips:safe(x.trips),fuel:Number.isFinite(x.fuel)?Math.max(0,Math.min(100,x.fuel)):100}));
  return {version:1,name:clean(raw.name),cash:safe(raw.cash),signedBody:clean(raw.signedBody)||"terra",revision:safe(raw.revision),sequence:safe(raw.sequence),nextTemplate:safe(raw.nextTemplate),
   completed:safe(raw.completed),earned:safe(raw.earned),expenses:safe(raw.expenses),dividends:safe(raw.dividends),insurance:raw.insurance!==false,loan:safe(raw.loan),loanInterest:safe(raw.loanInterest),notice:typeof raw.notice==="string"?raw.notice.slice(0,180):"",
-  jobs,staff,fleet,stock:Object.fromEntries(Object.entries(SECTORS).map(([k,v])=>[k,integer(raw.stock?.[k],0,10000)?raw.stock[k]:v.stock])),received:Object.fromEntries(Object.keys(SECTORS).map(k=>[k,safe(raw.received?.[k])])),investments:Object.fromEntries(Object.keys(raw.investments||{}).filter(k=>typeof k==="string"&&integer(raw.investments[k],1,100000)).map(k=>[k,raw.investments[k]]))};
+  jobs,staff,fleet,industries:restoreIndustries(raw.industries),stock:Object.fromEntries(Object.entries(SECTORS).map(([k,v])=>[k,integer(raw.stock?.[k],0,10000)?raw.stock[k]:v.stock])),received:Object.fromEntries(Object.keys(SECTORS).map(k=>[k,safe(raw.received?.[k])])),investments:Object.fromEntries(Object.keys(raw.investments||{}).filter(k=>typeof k==="string"&&integer(raw.investments[k],1,100000)).map(k=>[k,raw.investments[k]]))};
 }
 export function companyOrders(c){return c?.jobs.filter(remaining)||[];}
 const nextId=(s,prefix)=>prefix+"-"+(++s.sequence);
@@ -183,8 +184,9 @@ export function starwayAction(city,market,action,args={}){
  const j=getJob(s,args.id),f=getShip(s,args.ship);
  if(action==="tick"){
   must(Number.isFinite(args.seconds)&&args.seconds>0&&args.seconds<=10,"経過時間が不正です");
-  const changed=advanceFleet(s,e,args.seconds);if(!changed)return {changed:false,message:""};
- }else if(action==="accept"){accept(s,e,j,"player");message=j.issuer+"： 受注完了。スターウェイ固定宇宙港で貨物を積み込んでください。";}
+  const fleetChanged=advanceFleet(s,e,args.seconds),industryChanged=advanceIndustry(s,e,args.seconds);if(!fleetChanged&&!industryChanged)return {changed:false,message:""};
+ }else if(action.startsWith("industry-")){message=industryAction(s,e,action.slice(9),args);}
+ else if(action==="accept"){accept(s,e,j,"player");message=j.issuer+"： 受注完了。スターウェイ固定宇宙港で貨物を積み込んでください。";}
  else if(action==="cancel"){
   must(j?.status==="accepted"&&j.assignee==="player"&&j.cargo===0,"積込前の自船の依頼のみ取消可能です");
   const client=companyAt(e,SECTORS[j.sector].client);add(client,j.escrow);

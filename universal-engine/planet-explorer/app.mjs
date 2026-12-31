@@ -1,7 +1,8 @@
+import {industryActive} from "./starway-industries.mjs?v=20261231-industries";
 import {AdaptiveAudio,assessThreat} from "./adaptive-audio.mjs?v=20261231-lucas";
 import {SpaceEffects,defaultSpaceMode,vesselThrust} from "./space-effects.mjs?v=20261231-lucas";
-import {installStarwayUI} from "./starway-ui.mjs";
-import {COMPANY_TICK_SECONDS,starwayOrbitalContacts} from "./starway-company.mjs";
+import {installStarwayUI} from "./starway-ui.mjs?v=20261231-industries";
+import {COMPANY_TICK_SECONDS,starwayOrbitalContacts} from "./starway-company.mjs?v=20261231-industries";
 import {ENTERPRISE_PERIOD_SECONDS} from "./station-enterprises.mjs?v=20261231-starway-business";
 import {launchIncomingMechMissile,stepMechDefense} from "./mech-defense.mjs?v=20261228-mech-arsenal";
 import {mechLockedContact,mechSalvoTargets,mechRadarTargets} from "./mech-mission.mjs?v=20261230-mech-navigation";
@@ -100,7 +101,7 @@ import {FactionStrategy} from "./faction-strategy.mjs?v=0.9g-strategy";
 import {installStrategyUI} from "./faction-strategy-ui.mjs?v=0.9g-strategy";
 import {installTerritoryUI} from "./territory-ui.mjs?v=0.9o-public-bonds";
 import {installOwnerEditor} from "./owner-editor-ui.mjs?v=0.9c-asset-v2";
-import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261231-starway-business";
+import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261231-industries";
 import {installDesignStudio} from "./design-studio-ui.mjs?v=20261127-carry";
 import {installAssetStudio} from "./asset-studio-ui.mjs?v=0.9c-asset-v2";
 import {BattleTest} from "./battle-test.mjs?v=20261228-mech-aerospace";
@@ -1293,7 +1294,7 @@ function doFrame(t,source="window",xrFrameInput=null){
      const legacy=Object.values(carrierGuild.data.missions).find(m=>m.client==="starway");
      const r=ledger.stationCity("starway-sign",{name:contract.company,body:contract.body||legacy?.body||solarSystem.currentId});
      if(r?.ok){for(const [id,m] of Object.entries(carrierGuild.data.missions))if(m.client==="starway"&&!m.done)delete carrierGuild.data.missions[id];saveCelestialVoyage();log(r.message);}
-    }else if(ledger.market.stationCity.starway.fleet.some(f=>f.phase!=="idle"||f.auto)){
+    }else if((ledger.market.stationCity.starway.fleet.some(f=>f.phase!=="idle"||f.auto)||industryActive(ledger.market.stationCity.starway))){
      const r=ledger.stationCity("starway-tick",{seconds:COMPANY_TICK_SECONDS});if(!r?.ok&&r?.message)log("運輸部門："+r.message);
     }
    }
@@ -3878,11 +3879,18 @@ const starwayContext=job=>{
  const d=voyage?.carrierDocking,p=d?.visitor;
  const sourceBody=shipModeling?.buggyLedger?.market?.stationCity?.starway?.signedBody;
  const loadAtPort=!!(p&&(!sourceBody||voyage.flightBodyId===sourceBody)&&dockPortId(d)==="orbital-station"&&!p.largeShipBoarded&&portNearby(d,EXIT_RAMP.end).some(n=>n.id==="guild"&&n.available));
- if(!job||voyage||!controller?.nearGround||solarSystem?.currentId!==job.body||townLife?.inside)return {loadAtPort};
+ const nearNpc=p&&!p.largeShipBoarded?portNearby(d,EXIT_RAMP.end).find(n=>n.available&&n.npc)?.npc:null;
+ const guildAtPort=!!(p&&!p.largeShipBoarded&&portNearby(d,EXIT_RAMP.end).some(n=>n.available&&n.id==="guild"));
+ const industryContext={loadAtPort,guildAtPort,nearNpc,site:solarSystem?.currentId,ground:!voyage&&!!controller?.nearGround,faction:carrierGuild.current?.name||null};
+ if(!job||voyage||!controller?.nearGround||solarSystem?.currentId!==job.body||townLife?.inside)return industryContext;
  const place=(settlementLocations||=settlementDestinations(terrain)).find(d=>d.id===job.destination);
- return place?{loadAtPort,body:job.body,destination:job.destination,distance:seaDistance({lat:controller.lat,lon:controller.lon},place,planet.radiusM)}:{loadAtPort};
+ return place?{...industryContext,body:job.body,destination:job.destination,distance:seaDistance({lat:controller.lat,lon:controller.lon},place,planet.radiusM)}:industryContext;
 };
-starwayUI=installStarwayUI({getLedger:()=>shipModeling?.buggyLedger,getContext:starwayContext,bodyName:id=>BODIES.find(b=>b.id===id)?.name||id,destinationName:id=>destinationById(id)?.name||id,
+starwayUI=installStarwayUI({getLedger:()=>shipModeling?.buggyLedger,getContext:starwayContext,foundFaction:(name,mark)=>{
+ if(!starwayContext().guildAtPort)return {ok:false,message:"任務受付へ移動してください"};
+ if(shipModeling?.buggyLedger?.market?.stationCity?.starway?.industries?.career!=="rebel")return {ok:false,message:"独立勢力ルートを選択してください"};
+ const r=carrierGuild.found(name,mark,planet.timeDays);if(r.ok){conquestDirty=true;saveCelestialVoyage();}return r;
+ },bodyName:id=>BODIES.find(b=>b.id===id)?.name||id,destinationName:id=>destinationById(id)?.name||id,
  available:()=>!!carrierGuild?.data?.starwayContract?.active&&(!monitorEdition||monitorLesson?.stage==="done")&&!xrUI?.active,notify:log});
 carrierPortUI=installCarrierPortUI({openStarway:()=>starwayUI?.open(),signStarway:name=>{
  // In the free-play edition players may sign directly with Beckett. The

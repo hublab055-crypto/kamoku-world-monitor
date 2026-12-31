@@ -1,4 +1,4 @@
-import {restoreCityMarket} from "./station-city-market.mjs?v=20261231-starway-business";
+import {restoreCityMarket} from "./station-city-market.mjs?v=20261231-industries";
 import {restoreShipyard} from "./shipyard.mjs?v=20261227-sphere";
 import {restoreIndustrialAssets} from "./uc-catalog.mjs?v=20261220-free-bike";
 import {cubeStock100} from "./workshop-starter-stock.mjs?v=20261205-starter";
