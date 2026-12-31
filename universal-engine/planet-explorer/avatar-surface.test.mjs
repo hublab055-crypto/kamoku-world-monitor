@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {avatarSurfaceMaterial,avatarSurfaceParams,avatarViewOrigin,AVATAR_SURFACES,AVATAR_SURFACE_GLSL} from "../avatar-surface.mjs";
+import {avatarSurfaceMaterial,avatarSurfaceParams,avatarViewOrigin,AVATAR_SURFACES,AVATAR_SURFACE_GLSL} from "./avatar-surface.mjs";
 const I=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
 test("face, skin, eyes and hair get separate materials",()=>{
  for(const name of ["Face and skull","Neck and ears","Palm_L","Bare_hand_R"])assert.equal(avatarSurfaceMaterial({name}),AVATAR_SURFACES.skin);
