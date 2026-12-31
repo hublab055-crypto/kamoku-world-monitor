@@ -59,7 +59,7 @@ export function openingSystems(v,o){
  }else if(o.phase==="recovery"||o.phase==="complete"){
   if(!v.powerPlant.reserveSeconds)v.powerPlant.reserveSeconds=60;
   v.powerOn=true;v.engineRunning=true;
-  if(o.time>=6||o.phase==="complete")v.enterAtmosphere();
+  if(o.time>=6||o.phase==="complete"){v.monitorBelly=true;v.enterAtmosphere();v.pitchDeg=emergencyPitch(0);}
  }
 }
 
@@ -90,24 +90,41 @@ const glideLines=[
 ];
 export const glideLine=t=>glideLines.findLast(line=>t>=line[0]);
 export const glideDuration=12;
-// Integrate 90 -> 20 m/s backwards from the existing safe landing site.
+// The ship initially skims the limb, then drops and finally flares.
+export function emergencyPitch(p){
+ return -6-65*smooth(p/.66)+54*smooth((p-.66)/.34);
+}
+export const skidDuration=7;
+export function skidMotion(t){
+ const u=Math.max(0,1-t/skidDuration);
+ return {speed:48*u*u,north:-48*skidDuration*u**3/3,
+  shake:.29*Math.exp(-7*t)+.057*u*u};
+}
+// Integrate 215 -> 48 m/s backwards from the beginning of the skid.
 export function glideNorth(t){
  const remaining=Math.max(0,glideDuration-t);
- return -remaining*(20+35*remaining/glideDuration);
+ return skidMotion(0).north-remaining*(48+83.5*remaining/glideDuration);
 }
 export function glideStep(v,story,dt){
  const t=story.glideTime=Math.min(glideDuration,(story.glideTime||0)+dt);
- v.gearMode="down";v.throttle=0;v.volThrottle=0;v.attitudeYawDeg=0;
- v.airSpeed=90-70*t/glideDuration;v.pitchDeg=-11+9*smooth(t/glideDuration);
+ v.monitorBelly=true;v.gearMode="up";v.throttle=0;v.volThrottle=0;v.attitudeYawDeg=0;
+ const u=t/glideDuration;
+ v.airSpeed=215-167*u;v.pitchDeg=-17+19*smooth(u);
  v.airEast=0;v.airNorth=glideNorth(t);
- if(t>=glideDuration){v.pitchDeg=0;v.airNorth=0;v.beginVTOL();}
+ v.airAltitude=700*(1-u)*(1-.84*u);v.airVerticalVelocity=-(700/glideDuration)*(1.84-1.68*u);
+ if(t<glideDuration)return;
+ const elapsed=story.skidTime=story.skidTime==null?0:Math.min(skidDuration,story.skidTime+dt);
+ const motion=skidMotion(elapsed);
+ v.skidTime=elapsed;v.airSpeed=motion.speed;v.airNorth=motion.north;v.airVerticalVelocity=0;
+ v.pitchDeg=2*Math.exp(-elapsed*4);
+ if(elapsed>=skidDuration){v.airNorth=0;v.status="touchdown";v.touchdownElapsed=0;v.pitchDeg=0;}
 }
 
 // Shared effects bus volume, no separate audio context or downloaded samples.
 export function flightNoise(){
  let nodes=null;
  return function update(ctx,v,volume){
-  const entry=v?.status==="entry",glide=v?.status==="atmosphere";
+  const entry=v?.status==="entry",glide=v?.status==="atmosphere",skid=glide&&v.skidTime!=null;
   if(!ctx||ctx.state!=="running"||!volume||!(entry||glide)){
    if(nodes){
     const {source,master}=nodes,now=source.context.currentTime;
@@ -127,14 +144,18 @@ export function flightNoise(){
     source.connect(filter);filter.connect(level);level.connect(master);
     return {filter,gain:level.gain};
    }
-   nodes={source,master,low:band("lowpass",165,.9),wind:band("bandpass",940,2.8)};
+   nodes={source,master,low:band("lowpass",165,.9),wind:band("bandpass",940,2.8),grit:band("bandpass",1750,.8)};
    master.gain.value=0;master.connect(ctx.destination);
    source.onended=()=>{source.disconnect();master.disconnect();};source.start();
   }
-  const {master,low,wind}=nodes,speed=Math.min(1,(v.airSpeed||0)/90);
+  const {master,low,wind,grit}=nodes,speed=Math.min(1,(v.airSpeed||0)/90);
   master.gain.setTargetAtTime(Math.min(1,volume),now,.1);
-  low.gain.setTargetAtTime(entry ? .45+1.9*v.stageProgress:0,now,.24);
+  const hit=skid?Math.exp(-v.skidTime*9):0;
+  const drag=skid?Math.sqrt(v.airSpeed/48):0;
+  low.gain.setTargetAtTime(entry ? .45+1.9*v.stageProgress:4.5*hit+drag,now,skid ? .012:.24);
+  grit.filter.frequency.setTargetAtTime(490+drag*1440,now,.04);
+  grit.gain.setTargetAtTime(.54*hit+drag*(.45+.14*Math.sin(now*43)+.09*Math.sin(now*117)),now,.015);
   wind.filter.frequency.setTargetAtTime(480+690*speed+70*Math.sin(now*2.1),now,.1);
-  wind.gain.setTargetAtTime(glide ? .28+.55*speed:0,now,.23);
+  wind.gain.setTargetAtTime(glide&&!skid ? .28+.55*speed:0,now,.23);
  };
 }
