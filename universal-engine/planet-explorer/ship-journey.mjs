@@ -1,3 +1,4 @@
+import {guidedEntryPitchDeg} from "./ship-entry-landscape.mjs?v=20261231-entry-pitch";
 import {ShipPowerPlant} from "./ship-power-plant.mjs";
 import {isStationPort,isDockPort,canonicalStationId} from "./space-station.mjs?v=20261231-orbital-nav";
 import {normalizeRadarRange} from "./ship-radar.mjs?v=20261223-defense-watch";
@@ -64,7 +65,8 @@ export class ShipJourney{
   // Missing fields in old saves default to a level ship facing forward.
   this.attitudeYawDeg=Number.isFinite(data.attitudeYawDeg)?
    ((data.attitudeYawDeg+180)%360+360)%360-180:0;
-  this.pitchDeg=Number.isFinite(data.pitchDeg)?((data.pitchDeg+180)%360+360)%360-180:0;
+  this.pitchDeg=this.status==="entry"?guidedEntryPitchDeg(this.stageProgress):
+   Number.isFinite(data.pitchDeg)?((data.pitchDeg+180)%360+360)%360-180:0;
   // Bank is part of the ship attitude, separate from yaw and camera look.
   this.rollDeg=finite(data.rollDeg)?clamp(data.rollDeg,-30,30):0;
   this.fuel=clamp(data.fuel??100,0,100);
@@ -535,8 +537,8 @@ export class ShipJourney{
  enterAtmosphere(){
   if(!this.readyToLand)return {ok:false,message:"目標の周回軌道上で着席し、進路偏差を±12°以内にしてください"};
   if(this.hatchOpen||this.roofHatchOpen)return {ok:false,message:"すべての外ハッチを閉じてください"};
-  this.status="entry";this.stageProgress=0;this.interior.hatchPassable=false;
-  return {ok:true,message:"🔥 大気圏突入開始。着陸姿勢を保持してください"};
+  this.status="entry";this.stageProgress=0;this.pitchDeg=guidedEntryPitchDeg(0);this.interior.hatchPassable=false;
+  return {ok:true,message:"🔥 大気圏突入開始。急角度で降下し、低高度で水平航行へ移行します"};
  }
  beginVTOL(){
   if(this.status!=="atmosphere"||!this.seated)return {ok:false,message:"大気圏内で操縦席に着席してください"};
@@ -607,6 +609,8 @@ export class ShipJourney{
  pitch(n){
   if(this.carrierDocking&&(this.carrierDocking.stage!=="approach"||this.carrierDocking.assist))return this.pitchDeg;
   if(!finite(n))throw Error("Invalid pitch");
+  // Entry is a guided sequence; free pitch control resumes in atmosphere.
+  if(this.status==="entry")return this.pitchDeg;
   this.pitchDeg=((this.pitchDeg+n+180)%360+360)%360-180;
   return this.pitchDeg;
  }
@@ -702,6 +706,7 @@ export class ShipJourney{
   }else if(this.status==="entry"){
    this.fuel=Math.max(0,this.fuel-step*Math.abs(thr)*.28);
    this.stageProgress=clamp(this.stageProgress+step*(.055+Math.max(0,thr)*.12),0,1);
+   this.pitchDeg=guidedEntryPitchDeg(this.stageProgress);
    if(this.stageProgress>=1){this.status="atmosphere";this.stageProgress=1;this.airAltitude=700;this.airEast=0;this.airNorth=0;this.airSpeed=0;this.airVerticalVelocity=0;}
   }else{
    const before=this.routeAlong;
