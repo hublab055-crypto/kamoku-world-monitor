@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {ShipJourney} from "./ship-journey.mjs";
 import {cabinPath} from "./monitor-tutorial.mjs";
 import {deckTransition} from "./ship-hangar-layout.mjs";
-import {newOpening,advanceOpening,dialogue,aperture,planetDistance,placeBedside,openingSystems} from "./monitor-opening.mjs";
+import {flightNoise,approachCenter,cabinLight,glideLine,glideStep,glideNorth,newOpening,advanceOpening,dialogue,aperture,planetDistance,placeBedside,openingSystems} from "./monitor-opening.mjs";
 
 test("wake, rise and helm wait for player input",()=>{
  const o=newOpening();
@@ -28,7 +28,7 @@ for(const order of [0,1])test("approach, saved blackout and landing, order "+ord
  for(const [dt,text] of [[0,"あれが"],[10,"亜光速"],[10,"重力圏"],[10,"スイングバイ"],[1,"9"],[1,"8"],[1,"なんだ"],[1,"エネルギー"],[1,"スラスター"]]){
   advanceOpening(o,dt);openingSystems(v,o);assert.ok(dialogue(o)[2].startsWith(text));assert.ok(planetDistance(o)<d);d=planetDistance(o);
  }
- assert.equal(v.powerPlant.available,false);assert.equal(aperture(o),0);
+ assert.equal(v.powerPlant.available,false);assert.equal(aperture(o),1);
  advanceOpening(o,2);o=JSON.parse(JSON.stringify(o));advanceOpening(o,300);assert.equal(o.phase,"decision");
  o.order=order;advanceOpening(o,0,"recovery");
  for(const text of ["予備エネルギー","軌道","大気圏","総員"]){
@@ -36,8 +36,53 @@ for(const order of [0,1])test("approach, saved blackout and landing, order "+ord
  }
  assert.equal(v.status,"entry");assert.equal(v.pitchDeg,-78);
  for(let k=0;k<2000&&v.status!=="landed";k++){
-  if(v.status==="atmosphere"){v.gearMode="down";assert.ok(v.beginVTOL().ok);}
+  if(v.status==="atmosphere")glideStep(v,o,.05);
   v.tick(.05);
  }
  assert.equal(v.status,"landed");assert.equal(v.powerPlant.failed,true);
+});
+
+test("clear limb, two light dips and continuous view through power failure",()=>{
+ const at=time=>({phase:"approach",time});
+ assert.ok(approachCenter(at(32))[0]>600);
+ assert.deepEqual([32,32.2,32.45,32.65,32.9,33].map(t=>cabinLight(at(t))>.5),[true,false,true,false,true,false]);
+ assert.equal(aperture({phase:"decision"}),1);
+ assert.deepEqual(approachCenter({phase:"decision"}),approachCenter({phase:"recovery",time:0}));
+ assert.equal(approachCenter({phase:"recovery",time:6})[0],0);
+});
+test("glide dialogue, save and approach to the original pad",()=>{
+ const v=new ShipJourney({originId:"terra",status:"atmosphere",seated:true,airAltitude:700});
+ let l={},north=glideNorth(0);
+ const speakers=[];
+ for(let k=0;k<240;k++){
+  glideStep(v,l,.05);
+  const speaker=glideLine(l.glideTime)[1];
+  if(speakers.at(-1)!==speaker)speakers.push(speaker);
+  assert.ok(v.airNorth>north);north=v.airNorth;
+  if(k===100)l=JSON.parse(JSON.stringify(l));
+  v.tick(.05);
+ }
+ assert.deepEqual(speakers,["操縦士","機関士","操縦士","機関士","副官"]);
+ assert.equal(v.status,"vtol");assert.equal(v.airNorth,0);assert.ok(v.airAltitude<700);
+});
+
+test("effects bus crossfades rumble to wind and stops on landing",()=>{
+ const gains=[],filters=[];
+ const param=()=>({setTargetAtTime(x){this.value=x;}});
+ const node={connect(){},disconnect(){}};
+ const ctx={state:"running",currentTime:0,sampleRate:8000,
+  createGain(){const gain=param();gains.push(gain);return {...node,gain};},
+  createBiquadFilter(){const frequency=param();filters.push(frequency);return {...node,frequency,Q:param()};},
+  createBuffer(_,size){return {getChannelData:()=>new Float32Array(size)};},
+  createBufferSource(){return source;}};
+ const source={...node,context:ctx,start(){this.started=true;},stop(){this.stopped=true;}};
+ const update=flightNoise();
+ update(ctx,{status:"entry",stageProgress:.8},.7);
+ assert.ok(source.started&&gains[1].value>0);assert.equal(gains[2].value,0);
+ update(ctx,{status:"atmosphere",airSpeed:90},.7);
+ assert.equal(gains[1].value,0);assert.ok(gains[2].value>0);
+ const high=filters[1].value;
+ update(ctx,{status:"atmosphere",airSpeed:20},.7);
+ assert.ok(filters[1].value<high);
+ update(ctx,{status:"vtol"},.7);assert.ok(source.stopped);assert.equal(gains[0].value,0);
 });

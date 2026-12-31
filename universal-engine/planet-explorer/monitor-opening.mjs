@@ -33,9 +33,7 @@ export function blackout(o){
 }
 function smooth(t){t=Math.max(0,Math.min(t,1));return t*t*(3-2*t);}
 export function aperture(o){
- if(blackout(o))return 0;
- if(o.phase==="wake")return smooth((o.time-6)/3);
- return o.phase==="recovery"?smooth((o.time-2)/.45):1;
+ return o.phase==="wake"?smooth((o.time-6)/3):1;
 }
 export function placeBedside(i){
  Object.assign(i,{x:-6.85,z:-2.35,deck:"upper",pitch:0,yaw:Math.atan2(-.65,-1.2)});
@@ -63,4 +61,80 @@ export function openingSystems(v,o){
   v.powerOn=true;v.engineRunning=true;
   if(o.time>=6||o.phase==="complete")v.enterAtmosphere();
  }
+}
+
+// The initial sight line passes 5% above the limb. After loss of control
+// the nose turns into the planet while the range continues to fall.
+export function approachCenter(o){
+ const d=planetDistance(o);
+ const fall=o.phase==="approach"?Math.max(0,o.time-33):o.phase==="decision"?4:o.phase==="recovery"?4+o.time:0;
+ const x=630*(1-smooth(fall/10));
+ return [x,-.025*d,-Math.sqrt(d*d-x*x)];
+}
+export function cabinLight(o){
+ if(!o)return 1;
+ if(o.phase==="approach"&&o.time>=32.15&&o.time<33){
+  const t=o.time-32.15;
+  return t<.17||t>.37&&t<.59 ? .24 : .88;
+ }
+ if(blackout(o))return .16;
+ return o.phase==="recovery" ? .16+.84*smooth((o.time-2)/.65):1;
+}
+
+const glideLines=[
+ [0,"操縦士","滑空に移行します！","companion"],
+ [2.2,"機関士","経験はあるのか！？","engineer"],
+ [4.4,"操縦士","士官学校の訓練以来です。","companion"],
+ [7.1,"機関士","なんてことだ！","engineer"],
+ [9,"副官","あなたはエネルギーの復旧に専念して！","navigator"]
+];
+export const glideLine=t=>glideLines.findLast(line=>t>=line[0]);
+export const glideDuration=12;
+// Integrate 90 -> 20 m/s backwards from the existing safe landing site.
+export function glideNorth(t){
+ const remaining=Math.max(0,glideDuration-t);
+ return -remaining*(20+35*remaining/glideDuration);
+}
+export function glideStep(v,story,dt){
+ const t=story.glideTime=Math.min(glideDuration,(story.glideTime||0)+dt);
+ v.gearMode="down";v.throttle=0;v.volThrottle=0;v.attitudeYawDeg=0;
+ v.airSpeed=90-70*t/glideDuration;v.pitchDeg=-11+9*smooth(t/glideDuration);
+ v.airEast=0;v.airNorth=glideNorth(t);
+ if(t>=glideDuration){v.pitchDeg=0;v.airNorth=0;v.beginVTOL();}
+}
+
+// Shared effects bus volume, no separate audio context or downloaded samples.
+export function flightNoise(){
+ let nodes=null;
+ return function update(ctx,v,volume){
+  const entry=v?.status==="entry",glide=v?.status==="atmosphere";
+  if(!ctx||ctx.state!=="running"||!volume||!(entry||glide)){
+   if(nodes){
+    const {source,master}=nodes,now=source.context.currentTime;
+    master.gain.setTargetAtTime(0,now,.06);source.stop(now+.35);nodes=null;
+   }
+   return;
+  }
+  const now=ctx.currentTime;
+  if(!nodes){
+   const source=ctx.createBufferSource(),master=ctx.createGain();
+   const buffer=ctx.createBuffer(1,ctx.sampleRate*4,ctx.sampleRate),data=buffer.getChannelData(0);
+   for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*(.76+.17*Math.sin(24*Math.PI*i/data.length)+.07*Math.sin(130*Math.PI*i/data.length));
+   source.buffer=buffer;source.loop=true;
+   function band(type,hz,q){
+    const filter=ctx.createBiquadFilter(),level=ctx.createGain();
+    filter.type=type;filter.frequency.value=hz;filter.Q.value=q;level.gain.value=0;
+    source.connect(filter);filter.connect(level);level.connect(master);
+    return {filter,gain:level.gain};
+   }
+   nodes={source,master,low:band("lowpass",165,.9),wind:band("bandpass",940,2.8)};
+   master.gain.value=0;master.connect(ctx.destination);
+   source.onended=()=>{source.disconnect();master.disconnect();};source.start();
+  }
+  const {master,low,wind}=nodes,speed=Math.min(1,(v.airSpeed||0)/90);
+  master.gain.setTargetAtTime(Math.min(1,volume),now,.1);
+  low.gain.setTargetAtTime(entry ? .45+1.9*v.stageProgress:0,now,.24);
+  wind.filter.frequency.setTargetAtTime(480+690*speed+70*Math.sin(now*2.1),now,.1);
+  wind.gain.setTargetAtTime(glide ? .28+.55*speed:0,now,.23);
+ };
 }
