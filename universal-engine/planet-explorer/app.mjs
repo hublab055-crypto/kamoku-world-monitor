@@ -1,4 +1,5 @@
-import {AdaptiveAudio,assessThreat} from "./adaptive-audio.mjs?v=20261231";
+import {AdaptiveAudio,assessThreat} from "./adaptive-audio.mjs?v=20261231-lucas";
+import {SpaceEffects,defaultSpaceMode,vesselThrust} from "./space-effects.mjs?v=20261231-lucas";
 import {installStarwayUI} from "./starway-ui.mjs";
 import {COMPANY_TICK_SECONDS,starwayOrbitalContacts} from "./starway-company.mjs";
 import {ENTERPRISE_PERIOD_SECONDS} from "./station-enterprises.mjs?v=20261231-starway-business";
@@ -30,7 +31,7 @@ import {installDeckOperationsUI} from "./ship-deck-operations-ui.mjs?v=20261229-
 import {INNER_HATCH_Z,stationNear,roofAirlockNear} from "./ship-deck-operations.mjs?v=20261229-mech-return";
 import {CrewMining,advanceGroundCrew,crewGroundFireReady,atDutyStation} from "./crew-duty.mjs?v=20261231-power-room";
 import {stepSurfaceDrive as crewSurfaceStep,shipFrame as crewShipFrame,surfaceHullBlocked as crewHullBlocked,surfaceHeight as crewSurfaceHeight,surfacePoseSnapshot as crewSurfaceSnapshot} from "./buggy-surface-drive.mjs?v=20261229-mech-return";
-import {SpaceCombat} from "./space-combat.mjs?v=20261231-rescue-ring";
+import {SpaceCombat} from "./space-combat.mjs?v=20261231-lucas";
 import {aimTurret} from "./ship-turrets.mjs?v=20261229-mech-return";
 import {CAPTURE_RADIUS,TAX_RADIUS} from "./conquest-system.mjs?v=20261228-mech-flight";
 import {installConquestUI} from "./conquest-ui.mjs?v=20261219-conquest";
@@ -51,7 +52,7 @@ import {installHenshinUI} from "./henshin-ui.mjs?v=20261121-native";
 import {AVATAR_V10_STORAGE,normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261231-power-room";
 import {AVATAR_DAILY_ACTIONS} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
 import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=20261231-polish";
-import {shipContactDistance,shipContactPosition} from "./space-combat.mjs?v=20261231-rescue-ring";
+import {shipContactDistance,shipContactPosition} from "./space-combat.mjs?v=20261231-lucas";
 import {installShipPilotPanel} from "./ship-pilot-panel.mjs?v=20261229-mech-return";
 import {installMobileStarshipHUD} from "./mobile-starship-hud.mjs?v=20261219-carrier-port";
 import {installMobilePlayUI} from "./mobile-play-ui.mjs?v=20261205-fasteners";
@@ -69,7 +70,7 @@ import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261222-w
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
 import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261229-mech-return";
 import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261231-power-room";
-import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261231-rescue-ring";
+import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261231-lucas";
 import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20261229-mech-return";
 import {installCelestialSkyViewport} from "./celestial-sky-viewport.mjs?v=20261112-warp";
 import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
@@ -525,11 +526,12 @@ function advanceSurfaceSecurity(v,combat,dt){
 }
 // Brief local game-warning tone. Browsers may require an initial user gesture.
 let shipAlarmAudio=null;
-const adaptiveAudio=new AdaptiveAudio();
+const adaptiveAudio=new AdaptiveAudio({defaultMode:defaultSpaceMode(monitorEdition)});
+const spaceEffects=new SpaceEffects();
 adaptiveAudio.installControls();
 let audioThreat=0,audioThreatTimer=0,lastAdaptiveAlarm=-Infinity;
 function updateAdaptiveMusic(dt,active){
- const v=voyage,c=renderer?.shipCombat||parkedCombat;
+ const v=voyage,c=v?.active?renderer?.shipCombat:parkedCombat;
  const enabled=active&&!crewTestState&&!law?.custody&&!law?.pendingDeath&&!law?.gameOver&&battle?.playerHp>0;
  audioThreatTimer-=dt;
  if(!enabled){audioThreat=0;audioThreatTimer=0;}
@@ -550,10 +552,22 @@ function updateAdaptiveMusic(dt,active){
   if(v?.active&&previous<.45&&audioThreat>=.55&&shipAlarmAudio?.currentTime-lastAdaptiveAlarm>12)playShipAlarm();
  }
  adaptiveAudio.tick(dt,{threat:audioThreat,speaking:!!crewVoice?.activeSpeaker,active:enabled});
+ const shipActive=!!v?.active,deck=v?.interior?.deck,grounded=!shipActive||v.isGrounded?.();
+ const onboard=shipActive&&!v.carrierDocking?.visitor&&!v.interior?.mechEVA&&!["roof","roof-ramp","ramp","outside"].includes(deck)&&!(v.inChamber?.()&&v.airlock?.pressure<.05)&&!(v.roofChamber?.()&&v.roofAirlock?.pressure<.05);
+ const body=bodyById((shipActive&&v.flightBodyId)||solarSystem?.currentId);
+ const basePressure=Number.isFinite(body?.pressure)?body.pressure:0;
+ let pressure=grounded?basePressure:0;
+ if(shipActive&&["atmosphere","vtol","touchdown"].includes(v.status))pressure=basePressure*Math.exp(-Math.max(0,v.airAltitude||0)/7000);
+ if(shipActive&&v.status==="ascent")pressure=basePressure*Math.max(0,1-(v.stageProgress||0));
+ if(shipActive&&v.status==="entry")pressure=basePressure*Math.max(0,v.stageProgress||0);
+ let distance=0;
+ if(!shipActive&&controller&&surfaceShip?.present(solarSystem?.currentId)){const pos=surfaceShip.offsetFromCoords(controller.origin,controller.x,controller.z,planet.radiusM);distance=pos?Math.hypot(pos.x-controller.x,pos.z-controller.z):Infinity;}
+ const shots=(c?.takeSoundEvents?.()||[]).map(s=>({...s,distance:s.own?distance:s.distance}));
+ spaceEffects.tick({mode:adaptiveAudio.spaceMode,volume:adaptiveAudio.effectsVolume,pressure,onboard,own:true,distance,thrust:vesselThrust(v),shots,active:enabled&&!document.hidden});
 }
 function prepareShipAlarmAudio(){
  try{const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;if(!Audio)return;
-  shipAlarmAudio??=new Audio();if(shipAlarmAudio.state==="suspended")shipAlarmAudio.resume().catch(()=>{});adaptiveAudio.unlock(shipAlarmAudio);
+  shipAlarmAudio??=new Audio();if(shipAlarmAudio.state==="suspended")shipAlarmAudio.resume().catch(()=>{});adaptiveAudio.unlock(shipAlarmAudio);void spaceEffects.unlock(shipAlarmAudio);
  }catch(_){/* Visual warning remains available. */}
 }
 document.addEventListener("pointerdown",prepareShipAlarmAudio,{passive:true});
