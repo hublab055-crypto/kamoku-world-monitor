@@ -161,16 +161,58 @@ export function multiply4(a,b){
  for(let c=0;c<4;c++)for(let r=0;r<4;r++)for(let k=0;k<4;k++)out[c*4+r]+=a[k*4+r]*b[c*4+k];
  return out;
 }
-const VERT=["#version 300 es","precision highp float;","layout(location=0) in vec3 aPos;","layout(location=1) in vec3 aNorm;","layout(location=2) in vec3 aColor;","layout(location=3) in vec4 aInstance;","layout(location=4) in vec2 aFacing;","uniform mat4 uMvp;uniform float uInstanced;uniform float uPlantWind;uniform float uPlantClock;","out vec3 vN;out vec3 vC;out float vDepth;","void main(){"," vec3 p=aPos,n=aNorm;"," if(uInstanced>0.5){","  float c=aFacing.x,s=aFacing.y;","  p=vec3((aPos.x*c+aPos.z*s)*aInstance.w,aPos.y*aInstance.w,(-aPos.x*s+aPos.z*c)*aInstance.w)+aInstance.xyz;","  n=vec3(aNorm.x*c+aNorm.z*s,aNorm.y,-aNorm.x*s+aNorm.z*c);","  float sway=min(2.0,max(0.0,aPos.y)*0.22);","  float phase=uPlantClock*1.65+aInstance.x*0.13+aInstance.z*0.09;","  p.x+=sin(phase)*uPlantWind*sway; p.z+=cos(phase*0.78)*uPlantWind*sway;"," }"," vN=n;vC=aColor;gl_Position=uMvp*vec4(p,1.0);vDepth=gl_Position.w;","}"].join("\n");
+const VERT=["#version 300 es","precision highp float;","layout(location=0) in vec3 aPos;","layout(location=1) in vec3 aNorm;","layout(location=2) in vec3 aColor;","layout(location=3) in vec4 aInstance;","layout(location=4) in vec2 aFacing;","uniform mat4 uMvp;uniform float uInstanced;uniform float uPlantWind;uniform float uPlantClock;","uniform float uHull;out vec3 vLocal,vEye;out vec3 vN;out vec3 vC;out float vDepth;","void main(){"," vec3 p=aPos,n=aNorm;"," if(uInstanced>0.5){","  float c=aFacing.x,s=aFacing.y;","  p=vec3((aPos.x*c+aPos.z*s)*aInstance.w,aPos.y*aInstance.w,(-aPos.x*s+aPos.z*c)*aInstance.w)+aInstance.xyz;","  n=vec3(aNorm.x*c+aNorm.z*s,aNorm.y,-aNorm.x*s+aNorm.z*c);","  float sway=min(2.0,max(0.0,aPos.y)*0.22);","  float phase=uPlantClock*1.65+aInstance.x*0.13+aInstance.z*0.09;","  p.x+=sin(phase)*uPlantWind*sway; p.z+=cos(phase*0.78)*uPlantWind*sway;"," }"," vLocal=p;vEye=vec3(0.);"," if(uHull>.5){vec4 eye=inverse(uMvp)*vec4(0.,0.,-1.,0.);vEye=eye.xyz-p*eye.w;}"," vN=n;vC=aColor;gl_Position=uMvp*vec4(p,1.0);vDepth=gl_Position.w;","}"].join("\n");
 const FRAG=["#version 300 es","precision highp float;",
-"in vec3 vN;in vec3 vC;in float vDepth;",
+"uniform float uHull;in vec3 vLocal,vEye;","in vec3 vN;in vec3 vC;in float vDepth;",
 "uniform vec3 uLight;uniform float uAlpha;uniform vec3 uTint;",
 "uniform float uAmbient;",
 "uniform vec3 uFogParams;uniform vec3 uFogColor;uniform vec4 uSceneTint;uniform float uSoftShadow;",
 "uniform float uXROcclusionEnabled;uniform vec4 uXROcclusionViewport;",
 "uniform sampler2D uXROcclusionDepth;",
 "out vec4 fragColor;",
-"void main(){",
+`
+// Match the exterior mesh palette. Keep lights, caution paint and crew uncoated.
+vec3 hullFinish(vec3 base){
+ vec3 n=normalize(vN), eye=normalize(vEye);
+ if(dot(n,eye)<0.) n=-n;
+ vec3 axis=abs(n);
+ vec2 uv=axis.y>max(axis.x,axis.z)?vLocal.xz:
+         (axis.x>axis.z?vLocal.yz:vLocal.yx);
+ uv/=vec2(1.45,3.2);
+ float footprint=max(length(dFdx(uv)),length(dFdy(uv)));
+ float detail=1.-smoothstep(.045,.23,footprint);
+ uv.y+=.5*mod(floor(uv.x),2.);
+ vec2 cell=floor(uv),q=fract(uv);
+ vec3 h=fract(vec3(cell.xyx)*vec3(.1031,.1030,.0973));
+ h+=dot(h,h.yzx+33.33);
+ float seed=fract((h.x+h.y)*h.z);
+ float repair=step(.86,seed)*detail;
+ vec2 edge=min(q,1.-q)*vec2(1.45,3.2);
+ float d=min(edge.x,edge.y);
+ float aa=clamp(footprint,.004,.08);
+ float seam=1.-smoothstep(.006,.017+aa,d);
+ float lip=smoothstep(.015,.026+aa,d)*(1.-smoothstep(.035,.049+aa,d));
+ float bolt=1.-smoothstep(.018,.026+aa,length(edge-.085));
+ bool glass=distance(vC,vec3(.07,.29,.46))<.01||distance(vC,vec3(.045,.21,.31))<.01;
+ if(!glass && distance(vC,vec3(.44,.56,.63))>.01 &&
+    distance(vC,vec3(.20,.32,.42))>.01)return base;
+ vec3 r=reflect(-eye,n);
+ float fresnel=pow(1.-clamp(dot(n,eye),0.,1.),4.);
+ float rough=glass?.08:mix(.53+.22*seed,.23,repair);
+ float sun=max(dot(r,normalize(uLight)),0.);
+ vec3 sky=mix(vec3(.15,.12,.10),vec3(.39,.61,.86),smoothstep(-.15,.18,r.y));
+ sky+=.45*exp(-abs(r.y)*(18.-rough*14.));
+ float shine=pow(sun,mix(240.,18.,rough))*(1.-rough);
+ vec3 metal=base;
+ if(!glass){
+  metal*=1.+detail*(seed-.5)*.17;
+  metal=mix(metal,base*vec3(1.29,1.07,.89),repair);
+ }
+ metal+=uTint*(sky*((glass?.22:.055)+.38*fresnel+.09*repair)+vec3(1.,.94,.81)*shine);
+ if(!glass)metal=metal*(1.-.62*detail*seam)+uTint*detail*(.09*lip+.25*bolt);
+ return metal;
+}
+`,"void main(){",
 " if(uXROcclusionEnabled>0.5){",
 "  vec2 uv=(gl_FragCoord.xy-uXROcclusionViewport.xy)/uXROcclusionViewport.zw;",
 "  float realMeters=texture(uXROcclusionDepth,clamp(uv,0.001,0.999)).r;",
@@ -179,6 +221,7 @@ const FRAG=["#version 300 es","precision highp float;",
 " if(uSoftShadow>0.5){fragColor=vec4(0.015,0.020,0.028,uAlpha*pow(clamp(vC.r,0.,1.),1.5));return;}",
  " float b=max(dot(normalize(vN),normalize(uLight)),0.0);",
 " vec3 lit=vC*uTint*(uAmbient+(1.0-uAmbient)*b);",
+" if(uHull>.5)lit=hullFinish(lit);",
  " lit*=mix(vec3(1.),uSceneTint.rgb,uSceneTint.a*(1.-smoothstep(.90,.99,uAmbient)));",
 " float f=clamp((vDepth-uFogParams.x)/max(1.0,uFogParams.y-uFogParams.x),0.0,1.0);",
 " float haze=(1.0-exp(-2.6*f))/(1.0-exp(-2.6))*uFogParams.z;",
@@ -190,7 +233,7 @@ function shader(gl,mode,src){
  return sh;
 }
 class Mesh{
- constructor(gl,b){
+ constructor(gl,b,hull=false){this.hull=hull;
   this.gl=gl;this.vao=gl.createVertexArray();this.buffers=[];
   gl.bindVertexArray(this.vao);
   for(const [i,values]of [[0,b.positions],[1,b.normals],[2,b.colors]]){
@@ -889,6 +932,7 @@ export class ExplorerRenderer{
   if(!gl.getProgramParameter(pg,gl.LINK_STATUS))throw Error("Shader link: "+gl.getProgramInfoLog(pg));
   this.program=pg;this.uMvp=gl.getUniformLocation(pg,"uMvp");this.uLight=gl.getUniformLocation(pg,"uLight");
   this.uAlpha=gl.getUniformLocation(pg,"uAlpha");this.uAmbient=gl.getUniformLocation(pg,"uAmbient");this.uTint=gl.getUniformLocation(pg,"uTint");this.uInstanced=gl.getUniformLocation(pg,"uInstanced");this.uPlantWind=gl.getUniformLocation(pg,"uPlantWind");this.uPlantClock=gl.getUniformLocation(pg,"uPlantClock");
+  this.uHull=gl.getUniformLocation(pg,"uHull");
   this.uFogParams=gl.getUniformLocation(pg,"uFogParams");this.uFogColor=gl.getUniformLocation(pg,"uFogColor");
    this.uSceneTint=gl.getUniformLocation(pg,"uSceneTint");this.uSoftShadow=gl.getUniformLocation(pg,"uSoftShadow");
    this.softShadowMesh=new Mesh(gl,softShadowGeometry());this.skyProgram=null;
@@ -1003,8 +1047,8 @@ export class ExplorerRenderer{
    this.shipTurretMeshes=Object.fromEntries(["pulse","missile","ciws","machinegun"].map(kind=>
     [kind,Object.fromEntries(Object.entries(shipTurretGeometry(kind)).map(([part,g])=>[part,new Mesh(gl,g)]))]));
    this.defaultGroundTurrets=normalizeTurrets();
-   this.shipCrewWindow=new Mesh(gl,spacecraftCockpitCrewWindowGeometry());
-   this.shipCrewWindowFrame=new Mesh(gl,spacecraftCockpitCrewWindowGeometry({standIns:false}));
+   this.shipCrewWindow=new Mesh(gl,spacecraftCockpitCrewWindowGeometry(),true);
+   this.shipCrewWindowFrame=new Mesh(gl,spacecraftCockpitCrewWindowGeometry({standIns:false}),true);
    // Small luminous three-dot radio bubbles stay in the same world-space
    // coordinate frame as each speaker (including stereoscopic Quest VR).
    const crewChatGlyph=builder();
@@ -1051,8 +1095,8 @@ export class ExplorerRenderer{
    this.shipTerrainPatch=null;this.shipTerrainKey="";
    this.shipFlightClouds=[];this.shipFlightCloudKey="";
    this.carrierMesh=new Mesh(gl,carrierGeometry());this.stationMeshes=new Map(STATION_CONTACTS.map(c=>[c.id,new Mesh(gl,stationGeometry(c.id))]));this.stationMesh=this.stationMeshes.get(STATION_ID);this.stationExteriorMeshes=new Map(STATION_CONTACTS.map(c=>[c.id,new Mesh(gl,stationExteriorGeometry(c.shape))]));this.stationCityMesh=new Mesh(gl,stationCityGeometry());this.habitatCityMesh=new Mesh(gl,curveHabitatGeometry(elevateCityScenery(stationCityGeometry({openSky:true,terraced:true,loop:true}))));this.habitatTerraceMeshes=stationTerraceGeometry({loop:true}).map(g=>new Mesh(gl,curveHabitatGeometry(g)));this.habitatRingMeshes=RING_IDS.map(id=>({id,shell:new Mesh(gl,ringShellGeometry(id)),streets:ringStreetGeometry(id).map(g=>new Mesh(gl,g)),blocks:ringNeighborhoodGeometry(id).map(g=>new Mesh(gl,g))}));this.habitatPolarMeshes=polarCapGeometry().map(g=>new Mesh(gl,g));this.habitatTramMesh=new Mesh(gl,ringTramGeometry());this.habitatEVMesh=new Mesh(gl,ringEVGeometry());this.habitatBridgeMesh=new Mesh(gl,ringTransferGeometry());this.habitatShaftMesh=new Mesh(gl,fixedHabitatShaftGeometry());this.habitatLandscapeMesh=new Mesh(gl,rotatingHabitatLandscape());this.habitatWaterMesh=new Mesh(gl,waterCoreGeometry());this.habitatWaterCageMesh=new Mesh(gl,waterCoreCageGeometry());this.habitatInnerGuides=innerTransferGuideGeometry().map(g=>new Mesh(gl,g));this.habitatFishMesh=new Mesh(gl,coreFishGeometry());this.yardMesh=new Mesh(gl,shipyardGeometry());this.yardCraneMesh=new Mesh(gl,shipyardCraneGeometry());this.yardShipMesh=null;this.yardShipKey="";this.largeInteriorMeshes=[];this.largeInteriorKey="";this.carrierOfficerMesh=new Mesh(gl,carrierOfficerGeometry());this.carrierGateMesh=new Mesh(gl,carrierGateGeometry());
-   this.shipGearUpMesh=new Mesh(gl,spacecraftGroundGeometry(false,false));
-   this.surfaceShipMeshes=[new Mesh(gl,spacecraftGroundGeometry(false)),new Mesh(gl,spacecraftGroundGeometry(true)),new Mesh(gl,spacecraftGroundGeometry(true,false,0))];
+   this.shipGearUpMesh=new Mesh(gl,spacecraftGroundGeometry(false,false),true);
+   this.surfaceShipMeshes=[new Mesh(gl,spacecraftGroundGeometry(false),true),new Mesh(gl,spacecraftGroundGeometry(true),true),new Mesh(gl,spacecraftGroundGeometry(true,false,0),true)];
    this.screenMarineFurniture=[];
    const rod=builder();
    box(rod,0,.05,0,.019,2.8,.019,[.53,.35,.16]);
@@ -2300,7 +2344,7 @@ export class ExplorerRenderer{
   }
   groundedRampMesh(site,exterior=false){
    const toe=rampEndHeight((x,z)=>shipGroundHeight(this.terrain,site,x,z)),key=exterior?"exteriorRamp":"interiorRamp";
-   if(this[key]?.toe!==toe){this[key]?.mesh.destroy();this[key]={toe,mesh:new Mesh(this.gl,exterior?spacecraftGroundGeometry(true,true,toe):sharedShipInteriorGeometry(true,toe))};}
+   if(this[key]?.toe!==toe){this[key]?.mesh.destroy();this[key]={toe,mesh:new Mesh(this.gl,exterior?spacecraftGroundGeometry(true,true,toe):sharedShipInteriorGeometry(true,toe),exterior)};}
    return this[key].mesh;
   }
   drawHangarBuggy(vp){
@@ -2601,7 +2645,9 @@ export class ExplorerRenderer{
   drawMesh(mesh,mvp,light,alpha=1,ambient=.25,tint=[1,1,1]){
   const gl=this.gl;gl.uniformMatrix4fv(this.uMvp,false,new Float32Array(mvp));
   gl.uniform3fv(this.uLight,new Float32Array(light));gl.uniform3fv(this.uTint,new Float32Array(tint));
-  gl.uniform1f(this.uAlpha,alpha);gl.uniform1f(this.uAmbient,ambient);gl.uniform1f(this.uInstanced,0);mesh.draw();
+  gl.uniform1f(this.uAlpha,alpha);gl.uniform1f(this.uAmbient,ambient);gl.uniform1f(this.uInstanced,0);if(mesh.hull)gl.uniform1f(this.uHull,1);
+  mesh.draw();
+  if(mesh.hull)gl.uniform1f(this.uHull,0);
  }
 
  beginTreeFall(node){
