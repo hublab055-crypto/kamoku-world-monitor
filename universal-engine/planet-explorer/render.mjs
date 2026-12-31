@@ -3,7 +3,7 @@ import {sortiePose} from "./landing-m01.mjs";
 import {scarUniform,inspectorPose} from "./landing-inspection.mjs?v=sortie-1";
 import {detailedSphere,planetProgram} from "./planet-detail.mjs?v=hd27";
 import {createOrbitSky,flybyRocks} from "./terra-orbit.mjs?v=hd27";
-import {planetDistance,bedCamera,approachCenter,cabinLight,skidMotion} from "./monitor-opening.mjs?v=left-glide-1";
+import {planetDistance,bedCamera,approachCenter,cabinLight,skidMotion,preEntryPose} from "./monitor-opening.mjs?v=continuous-fall-2";
 import {bridgePortraitFov,bridgeTouch} from "./bridge-layout.mjs?v=20270101-forward";
 import {groundFacilities,facilityParts} from "./starway-facility-scene.mjs?v=20261231-physical";
 import {largeShuttlePose} from "./large-ship.mjs?v=20261231-rescue-ring";
@@ -83,7 +83,7 @@ import {ownerPrimitiveGeometry} from "./owner-primitive-geometry.mjs?v=0.8y-soli
 import {placedBuildingGeometry} from "./placed-buildings-geometry.mjs?v=0.8h-church";
 import {TREE_FALL_SECONDS,fallingTreeYaw,fallingTreeAngle,scaledMatrix} from "./tree-fall.mjs";
 import {noise3} from "../planet/planet-core.mjs";
-import {faunaGeometry} from "./fauna-geometry.mjs?v=0.8g-grazing";
+import {faunaGeometry} from "./fauna-geometry.mjs?v=wildlife-2";
 import {agricultureGeometry} from "./agriculture-geometry.mjs?v=0.8g-crops";
 import {RIG_SEGMENTS,samplePose,jointTransforms,matrixMultiply,translate,rotX,bowDrawState} from "./rig.mjs?v=0.8p-fishing-motion";
 import {pickSurface} from "./picking.mjs";
@@ -107,7 +107,7 @@ import {ExpressionController,makeFaceParts,expressionPoseValues} from "./express
 import {rotZ} from "./rig.mjs?v=0.8p-fishing-motion";
 import {CameraController} from "./camera-controller.mjs";
 import {fogForGround,normalizeFogMode,sceneryRadiusForQuality,AdaptiveTerrainLOD} from "./atmosphere-lod.mjs";
-import {environmentOptics,opticalFog,colonyHaze,softShadowGeometry,SKY_VERT,SKY_FRAG} from "./environment-optics.mjs?v=hd27";
+import {environmentOptics,opticalFog,colonyHaze,softShadowGeometry,SKY_VERT,SKY_FRAG} from "./environment-optics.mjs?v=continuous-fall-2";
 import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20270101-forward";
 import {CATALOG} from "./lifestyle.mjs";
 import {enemyMotion,HUMANOID_MONSTERS} from "./enemy-motion.mjs";
@@ -132,8 +132,8 @@ import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT
 import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20270101-bridge-five";
 import {windshieldTelemetry,windshieldBodyId,compassLabel,pitchLadderOffset} from "./ship-windshield-hud.mjs?v=roof-motion-1";
 import {starshipDescentHeight} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
-import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=detail27";
-import {airborneTerrainGeometry,flightCloudLayers,cloudCrossingHaze} from "./ship-entry-landscape.mjs?v=20261231-entry-pitch";
+import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=continuous-fall-2";
+import {openingLandscapePhase,airborneTerrainGeometry,flightCloudLayers,cloudCrossingHaze} from "./ship-entry-landscape.mjs?v=continuous-fall-2";
 import {shipCameraPose} from "./ship-view-controls.mjs?v=20270101-bridge-five";
 import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20270101-bridge-five";
 import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20270101-bridge-five";
@@ -1241,7 +1241,7 @@ export class ExplorerRenderer{
    this.gl.uniform3fv(this.uFogParams,new Float32Array([fog.startM,fog.endM,fog.opacity]));
    this.gl.uniform3fv(this.uFogColor,new Float32Array(fog.color));
   }
-  drawAtmosphereSky(vp,optics){
+  drawAtmosphereSky(vp,optics,opacity=1){
    const gl=this.gl;
    if(this.xrView?.mode?.startsWith("mr-")||["drawArrays","uniform2f","isEnabled","deleteShader"].some(key=>typeof gl[key]!=="function"))return;
    if(!this.skyProgram&&!this.skyUnavailable){
@@ -1251,19 +1251,19 @@ export class ExplorerRenderer{
      gl.attachShader(program,vert);gl.attachShader(program,frag);gl.linkProgram(program);
      if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
      this.skyProgram=program;
-     this.skyUniforms=Object.fromEntries(["uVP","uZenith","uHorizon","uSun","uSunColor","uAirHalo"].map(k=>[k,gl.getUniformLocation(program,k)]));
+     this.skyUniforms=Object.fromEntries(["uVP","uZenith","uHorizon","uSun","uSunColor","uAirHalo","uSkyOpacity"].map(k=>[k,gl.getUniformLocation(program,k)]));
     }catch(e){this.skyUnavailable=true;if(program)gl.deleteProgram(program);console.warn("Atmosphere sky fallback",e);}
     finally{if(vert)gl.deleteShader(vert);if(frag)gl.deleteShader(frag);}
    }
-   if(!this.skyProgram){gl.clearColor(...optics.horizon,1);gl.clear(gl.COLOR_BUFFER_BIT);return;}
+   if(!this.skyProgram){if(opacity>=1){gl.clearColor(...optics.horizon,1);gl.clear(gl.COLOR_BUFFER_BIT);}return;}
    const depth=gl.isEnabled(gl.DEPTH_TEST),blend=gl.isEnabled(gl.BLEND),cull=gl.isEnabled(gl.CULL_FACE);
    try{
-    gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);gl.useProgram(this.skyProgram);
+    gl.disable(gl.DEPTH_TEST);if(opacity<1){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);}else gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);gl.useProgram(this.skyProgram);
     const u=this.skyUniforms;
     gl.uniformMatrix4fv(u.uVP,false,new Float32Array(vp));
     for(const [k,v] of [["uZenith",optics.zenith],["uHorizon",optics.horizon],["uSun",optics.sun],["uSunColor",optics.sunColor]])gl.uniform3fv(u[k],new Float32Array(v));
-    gl.uniform2f(u.uAirHalo,optics.scattering,optics.halo);gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);
-   }finally{gl.useProgram(this.program);if(depth)gl.enable(gl.DEPTH_TEST);if(blend)gl.enable(gl.BLEND);if(cull)gl.enable(gl.CULL_FACE);}
+    gl.uniform1f(u.uSkyOpacity,opacity);gl.uniform2f(u.uAirHalo,optics.scattering,optics.halo);gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);
+   }finally{gl.useProgram(this.program);if(depth)gl.enable(gl.DEPTH_TEST);if(blend)gl.enable(gl.BLEND);else gl.disable(gl.BLEND);if(cull)gl.enable(gl.CULL_FACE);}
   }
   drawSoftContact(vp,x,z,radius,opacity){
    if(!this.groundPatchData||opacity<=0||["isEnabled","getParameter","depthMask","blendFunc"].some(key=>typeof this.gl[key]!=="function"))return;
@@ -1433,20 +1433,22 @@ export class ExplorerRenderer{
     const projected=projectScreen(vp,[x,y+height,z]);
     if(projected?.onScreen)this.screenAnimals.push({...projected,id:a.id,kind:a.kind});
     const mounted=this.fauna.mountId===a.id;
-    const active=mounted?Boolean(actor.moving):Boolean(a.following);
-    const gait=mounted?this.fauna.gait:"walk";
+    const active=mounted?Boolean(actor.moving):Boolean(a.moving);
+    const gait=mounted?this.fauna.gait:a.fleeing?"gallop":"walk";
     const frequency=gait==="gallop"?12:gait==="trot"?8:4;
     const phase=this.fauna.elapsed*frequency;
     const bounce=active?(gait==="gallop"?.085:.035)*Math.abs(Math.sin(phase)):0;
     const pitch=active?(gait==="gallop"?.065:.022)*Math.sin(phase):0;
     const model=multiply4(translate(x,y+bounce,z),multiply4(rotateY(a.yaw),rotX(pitch)));
     let mesh=this.animalMeshes[a.kind];
-    if(a.kind==="horse"){
+    if(active||a.grazing||a.kind==="horse"&&Object.values(a.gear).some(Boolean)){
      const frame=active?Math.floor((phase%(Math.PI*2)+Math.PI*2)%(Math.PI*2)/(Math.PI*2)*12):0;
-     const key=a.id+":"+Object.values(a.gear).map(Boolean).join("/")+":"+gait+":"+frame+":"+Number(active)+":"+Number(a.grazing);
+     const key=a.kind+":"+Object.values(a.gear).map(Boolean).join("/")+":"+gait+":"+frame+":"+Number(active)+":"+Number(a.grazing);
      if(!this.horseTackMeshes.has(key)){
       const gaitPhase=frame/12*Math.PI*2;
-      this.horseTackMeshes.set(key,new Mesh(this.gl,faunaGeometry("horse",a.gear,{gait,phase:gaitPhase,moving:active,grazing:a.grazing})));
+      // Bounded shared cache across all animals (including different tack).
+      if(this.horseTackMeshes.size>=96){const oldest=this.horseTackMeshes.keys().next().value;this.horseTackMeshes.get(oldest).destroy();this.horseTackMeshes.delete(oldest);}
+      this.horseTackMeshes.set(key,new Mesh(this.gl,faunaGeometry(a.kind,a.gear,{gait,phase:gaitPhase,moving:active,grazing:a.grazing})));
      }
      mesh=this.horseTackMeshes.get(key);
     }
@@ -1669,7 +1671,7 @@ export class ExplorerRenderer{
  drawLawGuards(vp,light,s,radius){
   this.screenGuards=[];
   const post=GUARD_POSTS[this.settlementId],garrison=this.law?.district(this.settlementId);
-  if(!post||!garrison)return;
+  if(!post||!garrison||this.monitorStory?.version===2&&this.monitorStory.stage!=="done")return;
   const gx=post.x-this.cx,gz=post.z-this.cz;
   const getY=(x,z)=>{
    if(this.groundPatchData&&Math.abs(x-this.cx)<radius&&Math.abs(z-this.cz)<radius)
@@ -3239,10 +3241,12 @@ export class ExplorerRenderer{
    this.shipCrewHitPoints=[];this.shipCrewSpeechPoints=[];this.shipDeckShotMarkers=[];this.shipArmoryHitPoints=[];
    if(!v?.interior)return "ground";
    if(v.carrierDocking?.visitor)return this.renderCarrierDeck(asp,dt);
-   const phase=groundScenePhase(v),person=v.interior;
-   if(v.monitorBelly&&v.status==="entry")phase.lift=v.airAltitude;
    const opening=this.monitorStory?.stage==="opening"?this.monitorStory.opening:null;
-   const arriving=["entry","atmosphere","vtol","touchdown"].includes(v.status);
+   const preEntry=v.status==="orbit"&&opening?.phase==="recovery"&&opening.time>2?preEntryPose(opening):null;
+   const phase=openingLandscapePhase(groundScenePhase(v),opening,preEntry),person=v.interior;
+   // Keep the terrain and cloud LOD from the skid through the post-landing survey.
+   if(this.monitorStory?.scar&&v.isGrounded?.())phase.airborneLandscape=true;
+   const arriving=!!preEntry||["entry","atmosphere","vtol","touchdown"].includes(v.status);
    const viewBody=bodyById(arriving?v.flightBodyId:v.originId);
    const pressure=viewBody?.pressure??1,sky=pressure<.05?0:phase.sky;
    gl.clearColor(.012+sky*.39,.023+sky*.58,.051+sky*.71,1);
@@ -3389,6 +3393,50 @@ export class ExplorerRenderer{
     }
    }
    const contacts=shipSensorContacts(v,this.shipCombat);
+   this.shipTargets=[];
+   if(phase.showGlobe&&opening){
+    const r=600/this.R;
+    const planetVP=multiply4(vp,multiply4(translate(...approachCenter(opening)),scale3(r,r,r)));
+    const sun=sunlight;
+    if(this.planetDetail)this.planetDetail.draw(this.globe,planetVP,sun,0,bodyById(this.planet.id),this.program);
+    else this.drawMesh(this.globe,planetVP,sun,1,.14);
+    this.drawMesh(this.globeIslands,planetVP,sun,1,.56);
+    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+    if(this.planetDetail)this.planetDetail.draw(this.globe,planetVP,sun,1,bodyById(this.planet.id),this.program);
+    else this.drawMesh(this.cloud,planetVP,sun,.42,.32);
+    gl.depthMask(true);gl.disable(gl.BLEND);
+   }else if(phase.showGlobe){
+    const progress=v.progress||0;
+    const target=v.destinationId&&bodyById(v.destinationId);
+    const origin=bodyById(v.originId);
+    let hex=(target?.color||origin?.color||"#95bee5");
+    if(v.status==="ascent"||v.status==="origin-orbit")hex=origin?.color||hex;
+    hex=hex.replace("#","");
+    const rgb=[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255);
+    const remaining=Math.hypot(1-(v.routeAlong??progress),v.crossTrack||0);
+    const proximity=Math.max(0,1-Math.min(1,remaining));
+    const radius=contacts.find(c=>c.id==="planet")?.routeView?(v.status==="orbit"&&v.autopilot?80:300):v.status==="ascent"?100+phase.lift*.020:
+     ["cruise","approach","flyby","orbit"].includes(v.status)?
+      10+Math.pow(proximity,2.5)*210:120;
+    const celestial=contacts.find(c=>c.id==="planet")?.position||[0,-50,-420];
+    const planetProjection=projectScreen(vp,celestial);
+    if(planetProjection)this.shipTargets.push({...planetProjection,id:"planet",name:"目的惑星"});
+    const globe=multiply4(translate(...celestial),scale3(radius,radius,radius));
+    if(this.planetDetail){
+     const body=(v.status==="ascent"||v.status==="origin-orbit"?origin:target)||origin;
+     const local=body?.id===this.planet.id;
+     const matrix=multiply4(vp,multiply4(translate(...celestial),scale3(radius/this.R,radius/this.R,radius/this.R)));
+     const sun=sunlight;
+     this.planetDetail.draw(this.globe,matrix,sun,local?0:2,body,this.program,rgb);
+     if(local)this.drawMesh(this.globeIslands,matrix,sun,1,.56);
+     if((body?.pressure??1)>0){
+      gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+      this.planetDetail.draw(this.globe,matrix,sun,1,body,this.program);
+      gl.depthMask(true);gl.disable(gl.BLEND);
+     }
+    }else this.drawMesh(this.shipPlanetSphere,multiply4(vp,globe),[.86,.65,.52],1,.88,rgb);
+   }
+   if(phase.showGlobe&&phase.showGround)gl.clear(gl.DEPTH_BUFFER_BIT);
    // Entry needs the *destination's* terrain before the player reaches it.
    // Exactly the same geodetic pad is later used to place the visible hull.
    const arrival=arriving&&
@@ -3397,10 +3445,10 @@ export class ExplorerRenderer{
    let site=arrival?.site||(arriving&&v.flightBodyId!==this.planet.id?null:
     this.surfaceStarship?.present(this.planet.id)?this.surfaceStarship:
     v.launchSite?.bodyId===this.planet.id?v.launchSite:null);
-   let residualEast=v.airEast||0,residualNorth=v.airNorth||0,cloudCenterEast=0,cloudCenterNorth=0;
+   let residualEast=preEntry?.airEast??v.airEast??0,residualNorth=preEntry?.airNorth??v.airNorth??0,cloudCenterEast=0,cloudCenterNorth=0;
    // The scripted course travels along -Z; the terrain patch stores +Z north.
-   const northSign=v.monitorBelly?-1:1;
-   if(arrival&&(["atmosphere","vtol"].includes(v.status)||v.monitorBelly&&v.status==="entry")){
+   const northSign=v.monitorBelly||preEntry?-1:1;
+   if(arrival&&(preEntry||["atmosphere","vtol"].includes(v.status)||v.monitorBelly&&v.status==="entry")){
     const east=Math.round(residualEast/500)*500,north=Math.round(residualNorth/500)*500;
     cloudCenterEast=east;cloudCenterNorth=northSign*north;
     const r=groundTerrain.planet.radiusM;
@@ -3426,19 +3474,16 @@ export class ExplorerRenderer{
      this.shipTerrainPatch=new Mesh(gl,patch);
      this.shipTerrainKey=key;
     }
-    const groundUnderHull=v.monitorBelly&&v.status==="atmosphere"&&phase.lift<160
-     ?terrainSurface(groundTerrain,site.lat+northSign*residualNorth/groundTerrain.planet.radiusM*180/Math.PI,site.lon).elevationM:null;
-    const pad=groundUnderHull!=null?groundUnderHull+(site.padElevationM-groundUnderHull)*Math.max(phase.lift/160,1-Math.min(1,Math.abs(residualNorth)/12)):
-     Number.isFinite(site.padElevationM)?site.padElevationM:
+    const pad=Number.isFinite(site.padElevationM)?site.padElevationM:
      terrainSurface(groundTerrain,site.lat,site.lon).elevationM;
-    const groundMatrix=multiply4(v.monitorBelly&&["entry","atmosphere"].includes(v.status)&&!chase?inertialModel:multiply4(rotX(["entry","atmosphere"].includes(v.status)?-nose:0),rotateY(["entry","atmosphere","vtol"].includes(v.status)?yaw:-(site.yaw||0))),
+    const groundMatrix=multiply4((preEntry||v.monitorBelly&&["entry","atmosphere"].includes(v.status))&&!chase?inertialModel:multiply4(rotX(["entry","atmosphere"].includes(v.status)?-nose:0),rotateY(["entry","atmosphere","vtol"].includes(v.status)?yaw:-(site.yaw||0))),
      translate(-residualEast,-pad-2.0-phase.lift,residualNorth));
     const approachWeather=arrival?.weather?.sample?.(site.lat,site.lon,pad)||(!arrival?this.sceneWeather?.sample(site.lat,site.lon,pad):{});
     const localPressure=bodyById(groundTerrain.planet.id)?.pressure??1;
     const approachOptics=environmentOptics({planet:groundTerrain.planet,lat:site.lat,lon:site.lon,pressure:localPressure,weather:approachWeather,heightM:phase.lift,quality:this.adaptiveTerrainLOD.level});
     // Shader rays use the same tangent frame as the terrain, including pitch/yaw.
     // In vacuum keep the existing black sky and stars instead of blue haze.
-    if(phase.airborneLandscape&&localPressure>=.05)this.drawAtmosphereSky(multiply4(vp,groundMatrix),approachOptics);
+    if(phase.airborneLandscape&&localPressure>=.05)this.drawAtmosphereSky(multiply4(vp,groundMatrix),approachOptics,phase.groundBlend);
     let fog=opticalFog(fogForGround({mode:this.fogMode,weather:approachWeather,illumination:Math.max(0,approachOptics.sun[1]),cameraHeightM:phase.lift}),approachOptics);
     if(phase.airborneLandscape){
      const cover=Math.max(0,Math.min(1,Number.isFinite(approachWeather?.cloudCover)?approachWeather.cloudCover:.32));
@@ -3488,8 +3533,11 @@ export class ExplorerRenderer{
      if(phase.airborneLandscape)for(const layer of this.shipFlightClouds)this.drawMesh(layer.mesh,multiply4(map,cloudPose),localSun,layer.opacity);
     });
     gl.uniform4f?.(this.uSkid,...scarUniform(this.monitorStory,groundTerrain.planet,site));
+    const terrainAlpha=phase.airborneLandscape?phase.groundBlend:1;
+    if(terrainAlpha<1){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);}
     this.drawMesh(this.shipTerrainPatch,multiply4(vp,groundMatrix),
-     approachOptics.sun,1,.68);
+     approachOptics.sun,terrainAlpha,.68);
+    if(terrainAlpha<1)gl.disable(gl.BLEND);
     if(this.shipNearTerrainPatch)this.drawMesh(this.shipNearTerrainPatch,multiply4(vp,groundMatrix),approachOptics.sun,1,.68);
     flightAtlas?.end();
     if(cloudLocal)this.renderWeatherClouds(multiply4(vp,groundMatrix),localSun,{...parkedClouds,offset:cloudLocal});
@@ -3512,7 +3560,7 @@ export class ExplorerRenderer{
      // never write depth over the ship, windows or pilot.
      gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
      for(const layer of [...this.shipFlightClouds].sort((a,b)=>Math.abs(b.height-phase.lift)-Math.abs(a.height-phase.lift)))
-      this.drawMesh(layer.mesh,cloudVP,approachOptics.sun,layer.opacity,.78);
+      this.drawMesh(layer.mesh,cloudVP,approachOptics.sun,layer.opacity*terrainAlpha,.78);
      gl.depthMask(true);gl.disable(gl.BLEND);
     }
     this.setOpticalFog({startM:0,endM:1,opacity:0,color:[0,0,0]});
@@ -3534,49 +3582,6 @@ export class ExplorerRenderer{
      this.drawMesh(this.ownerPrimitiveMeshes.sphere,multiply4(vp,model),[.5,1,.2],.19*(1-age)*Math.min(1,v.airSpeed/7),.91,[.75,.54,.32]);
     }
     gl.depthMask(true);gl.disable(gl.BLEND);
-   }
-   this.shipTargets=[];
-   if(phase.showGlobe&&opening){
-    const r=600/this.R;
-    const planetVP=multiply4(vp,multiply4(translate(...approachCenter(opening)),scale3(r,r,r)));
-    const sun=sunlight;
-    if(this.planetDetail)this.planetDetail.draw(this.globe,planetVP,sun,0,bodyById(this.planet.id),this.program);
-    else this.drawMesh(this.globe,planetVP,sun,1,.14);
-    this.drawMesh(this.globeIslands,planetVP,sun,1,.56);
-    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-    if(this.planetDetail)this.planetDetail.draw(this.globe,planetVP,sun,1,bodyById(this.planet.id),this.program);
-    else this.drawMesh(this.cloud,planetVP,sun,.42,.32);
-    gl.depthMask(true);gl.disable(gl.BLEND);
-   }else if(phase.showGlobe){
-    const progress=v.progress||0;
-    const target=v.destinationId&&bodyById(v.destinationId);
-    const origin=bodyById(v.originId);
-    let hex=(target?.color||origin?.color||"#95bee5");
-    if(v.status==="ascent"||v.status==="origin-orbit")hex=origin?.color||hex;
-    hex=hex.replace("#","");
-    const rgb=[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255);
-    const remaining=Math.hypot(1-(v.routeAlong??progress),v.crossTrack||0);
-    const proximity=Math.max(0,1-Math.min(1,remaining));
-    const radius=contacts.find(c=>c.id==="planet")?.routeView?(v.status==="orbit"&&v.autopilot?80:300):v.status==="ascent"?100+phase.lift*.020:
-     ["cruise","approach","flyby","orbit"].includes(v.status)?
-      10+Math.pow(proximity,2.5)*210:120;
-    const celestial=contacts.find(c=>c.id==="planet")?.position||[0,-50,-420];
-    const planetProjection=projectScreen(vp,celestial);
-    if(planetProjection)this.shipTargets.push({...planetProjection,id:"planet",name:"目的惑星"});
-    const globe=multiply4(translate(...celestial),scale3(radius,radius,radius));
-    if(this.planetDetail){
-     const body=(v.status==="ascent"||v.status==="origin-orbit"?origin:target)||origin;
-     const local=body?.id===this.planet.id;
-     const matrix=multiply4(vp,multiply4(translate(...celestial),scale3(radius/this.R,radius/this.R,radius/this.R)));
-     const sun=sunlight;
-     this.planetDetail.draw(this.globe,matrix,sun,local?0:2,body,this.program,rgb);
-     if(local)this.drawMesh(this.globeIslands,matrix,sun,1,.56);
-     if((body?.pressure??1)>0){
-      gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-      this.planetDetail.draw(this.globe,matrix,sun,1,body,this.program);
-      gl.depthMask(true);gl.disable(gl.BLEND);
-     }
-    }else this.drawMesh(this.shipPlanetSphere,multiply4(vp,globe),[.86,.65,.52],1,.88,rgb);
    }
    for(const star of contacts.filter(contact=>contact.type==="star"&&(!phase.airborneLandscape||pressure<.05))){
     const projection=projectScreen(vp,star.position);
@@ -5568,6 +5573,7 @@ export class ExplorerRenderer{
   this.screenActors=[];
   for(const agent of actors){
    if(agent.id==="scout"&&buggyDriver?.twoSeats)continue;
+   if(this.monitorStory?.version===2&&this.monitorStory.stage!=="done"&&agent.id!=="player"&&agent.id!=="scout")continue;
    const base=agent.control,crewPose=onboard?shipboard.member(agent.id):null;
    if(onboard&&agent.id!=="player"&&(!crewPose||crewPose.zone!==person.zone))continue;
    const world=crewPose?shipLocalToWorld(s.x,s.z,s.yaw,crewPose.x,crewPose.z):null;
@@ -5593,10 +5599,10 @@ export class ExplorerRenderer{
    const motion=crewPose?{action:crewPose.task==="rest"?"sit":"idle",progress:0}:
     this.squad.getMotion(agent);
    const monitorGuide=agent.id==="scout"&&this.monitorStory?.version===2&&this.monitorStory.stage!=="done";
-    const crewModel=monitorGuide?"navigator":agent.id==="crew-companion"?"companion":/^crew-security(?:-[234])?$/.test(agent.id)?agent.id.slice(5):null;
-   if(crewModel&&(monitorGuide||["idle","sword"].includes(motion.action))){
+    const crewModel=monitorGuide||agent.id==="scout"?"navigator":agent.id==="artisan"?"engineer":agent.id==="crew-companion"?"companion":/^crew-security(?:-[234])?$/.test(agent.id)?agent.id.slice(5):null;
+   if(crewModel){
     const posed=multiply4(model,rotateY(unit.yaw||0)),attack=motion.action==="sword";
-    const opts=attack?{motion:"crew_sword",gesture:{motion:"crew_sword",time:motion.progress},time:motion.progress}:{motion:unit.moving?"walk":"idle",moving:unit.moving};
+    const opts=attack?{motion:"crew_sword",gesture:{motion:"crew_sword",time:motion.progress},time:motion.progress}:{motion:unit.moving?"walk":motion.action||"idle",moving:unit.moving,time:motion.progress};
     const asset=this.drawAvatarV10(monitorGuide?"monitor-ground-guide":crewModel,vp,posed,light,dt,monitorGuide?{fitOverride:this.avatarV10.navigator,motion:unit.moving?"walk":"idle",moving:!!unit.moving,lookAt:guideGaze(unit,s,unit.yaw||0)}:opts);
     if(asset){
      if(attack){
@@ -5606,6 +5612,8 @@ export class ExplorerRenderer{
      }
      continue;
     }
+    // Never mix the old skin into a V10 actor while its asset streams in.
+    continue;
    }
    const highDetail=actors.length<=16||actors.indexOf(agent)<10||
     (this.squad.selected.size<=6&&this.squad.selected.has(agent.id));

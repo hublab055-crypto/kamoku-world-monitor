@@ -134,6 +134,12 @@ export function entryPose(p){
  return {...course(north,speed),airAltitude:700+q*(h+q*(j+q*k)),
   airVerticalVelocity:-entryRate*(h+2*j*q+3*k*q*q),pitchDeg:emergencyPitch(p)};
 }
+/** Same tangent-plane flight coordinates before and after the entry boundary. */
+export function preEntryPose(opening){
+ const t=Math.max(0,6-(opening?.time||0)),first=entryPose(0);
+ const north=first.airNorth-first.airSpeed/Math.hypot(1,Math.tan(first.attitudeYawDeg*Math.PI/180))*t;
+ return {...course(north,first.airSpeed),airAltitude:first.airAltitude-first.airVerticalVelocity*t};
+}
 export function glidePose(t){
  const u=t/glideDuration;
  return {...course(glideNorth(t),215-167*u),
