@@ -1,4 +1,4 @@
-import {recordSkid,inspectionStep} from "./landing-inspection.mjs?v=20270101-bridge-five";
+import {recordSkid,inspectionStep} from "./landing-inspection.mjs?v=sortie-1";
 import {flightNoise,glideStep,glideLine,advanceOpening,aperture,blackout,dialogue,newOpening,openingSystems,orders,placeBedside} from "./monitor-opening.mjs?v=left-glide-1";
 import {scheduledStarwayContacts} from "./starway-traffic.mjs?v=20261231-orbital-nav";
 import {facilityDistance,facilitySiteClear,groundFacilities} from "./starway-facility-scene.mjs?v=20261231-physical";
@@ -82,12 +82,12 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=detail27";
+import {ExplorerRenderer} from "./render.mjs?v=sortie-1";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {RESCUE_STAGES,COMMS,RELIEF_SECONDS,rescueState,advanceRelief,recordRetreat,acceptStarway,RESCUE_M01,isRescueM01} from "./monitor-episode.mjs?v=20261231-m01-utility";
 import {beginSpokeLift,spokeLiftPose,finishSpokeLift} from "./station-spokes.mjs";
-import {STORY_SMELTER,incidentReport,inspectionGoal,boardingGoal,STORY_STAGES,STORY_ORE_ID,STORY_ORE_COUNT,STORY_BAR_ID,STORY_PORT,STORY_COMPANY,monitorPortRoute,newStory,isStoryStage,storyAdvance,countOre,loadStoryOre,timedStage,prepareStoryTurning,storyTurningStep} from "./monitor-story.mjs?v=detail27";
+import {STORY_SMELTER,incidentReport,inspectionGoal,boardingGoal,STORY_STAGES,STORY_ORE_ID,STORY_ORE_COUNT,STORY_BAR_ID,STORY_PORT,STORY_COMPANY,monitorPortRoute,newStory,isStoryStage,storyAdvance,countOre,loadStoryOre,timedStage,prepareStoryTurning,storyTurningStep} from "./monitor-story.mjs?v=sortie-1";
 import {requestCarrierDocking} from "./carrier-docking.mjs?v=20261231-orbital-nav";
 import {deckTransition} from "./ship-hangar-layout.mjs?v=20270101-forward";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
@@ -6850,6 +6850,9 @@ function installMonitorLesson(notify,save){
  function draw(){
   const l=L(),s=l.stage,active=s!=="done",vv=v(),f=!vv?.active&&frame(),d=vv?.carrierDocking,p=d?.visitor;
   root.hidden=Boolean(xrUI?.active)||(!active&&hiddenDone);
+  // Leave the story buttons, crew speech and windscreen instruments usable.
+  const cinematic=s==="reentry"||s==="crash"||s==="opening"&&["approach","decision","recovery"].includes(l.opening?.phase);
+  document.documentElement.toggleAttribute("data-monitor-flight",cinematic&&!xrUI?.active);
   document.documentElement.dataset.monitorTutorial=active?"active":"done";
   const manualDrive=!!hangarBuggy?.monitorRide?.manual&&!vv?.active;
   const driving=p?!!p.monitorRide:!!hangarBuggy?.monitorRide||!!vv?.interior?.buggyMounted;
@@ -6889,7 +6892,7 @@ function installMonitorLesson(notify,save){
   button.hidden=!action;button.textContent=action||"";
   button.disabled=s==="invitation"&&!!l.stationApproach||s==="delivery"&&!company.value.trim()||s==="collect"&&(!oreReady||!!actions.active)||s==="machine"&&!ready||s==="officer"&&!officerReady||s==="return"&&!(buggyReady||manualDrive&&hangarBuggy.monitorReturnReady())||s==="helm"&&!helmReady||s==="cityRide"&&!portReady;
  }
- return {reset(){shade.hidden=true;spoken="";delete document.documentElement.dataset.opening;bound=null;path=null;key="";initialCut=false;combatHidden.clear();},tick(dt){
+ return {reset(){document.documentElement.removeAttribute("data-monitor-flight");shade.hidden=true;spoken="";delete document.documentElement.dataset.opening;bound=null;path=null;key="";initialCut=false;combatHidden.clear();},tick(dt){
   if(!renderer||!controller||!planet||!actions||!squad||!hangarBuggy||xrUI?.active)return;
   if(bound!==renderer)setup();if(!L())return;
   const l=L(),vv=v(),s=l.stage;

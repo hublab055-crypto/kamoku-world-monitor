@@ -94,6 +94,13 @@
 .strategy-panel small{color:#c6dce5}
 @media(max-width:680px){.strategy-panel{top:43px;max-height:74vh}}
 </style>
+<style>
+/* Automatic approach through roll call. Keep the decision layer outside the HUD. */
+html[data-monitor-flight] :is(#quick-items,#ship-deck-ops,#action-command-bar,#archery-mode-bar,#action-pad,#hand-actions,#stick-area,#surface-starship,#ship-seat-quick,#ship-combat-markers,.ship-pilot-shortcuts,.viewport-overlay),
+html[data-monitor-flight] #space-flight > :not(.flight-display,.ship-crew-chat-bubble,.bridge-decisions),
+html[data-monitor-flight] #space-flight .flight-display > :not(canvas) {display:none!important}
+html[data-monitor-flight]:not([data-opening]) #monitor-lesson {top:auto!important;bottom:4%!important}
+</style>
 </head>
 <body>
 <header class="site-header">
@@ -1660,7 +1667,7 @@
 <script>
 /* Never start the shared game with unscoped storage on a monitor URL. */
 if(new URLSearchParams(location.search).get("edition")!=="monitor"||window.ueMonitor?.ready){
- document.write('<script type="module" src="./app.mjs?v=detail27"><\/script>');
+ document.write('<script type="module" src="./app.mjs?v=sortie-1"><\/script>');
  document.write('<script type="module" src="./ui-visibility.mjs?v=20261112-pilot"><\/script>');
 }else{location.replace("../monitor/?error=storage");}
 </script>
