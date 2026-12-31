@@ -42,8 +42,10 @@ test("takeoff announcement reflects launch result, not permission to fly",()=>{
  const o=new ShipFirstOfficer(),ship=v(),messages=[];
  o.launchNotice(ship,combat(),ctx({announce:t=>messages.push(t)}),{ok:false,message:"ハッチ開"});
  assert.match(messages[0],/見合わせ/);
+ o.launchNotice(ship,combat(),ctx({announce:t=>messages.push(t)}),{ok:false,pending:true,started:true,message:"全乗員へ。準備完了を報告してください。"});
+ assert.match(messages[1],/準備完了を報告/);assert.doesNotMatch(messages[1],/離陸します/);
  o.launchNotice(ship,combat(),ctx({announce:t=>messages.push(t)}),{ok:true});
- assert.match(messages[1],/離陸します/);assert.equal(ship.status,"docked");
+ assert.match(messages[2],/離陸します/);assert.equal(ship.status,"docked");
 });
 test("actual navigator presence and power gate reporting and work animation",()=>{
  const member={id:"navigator",x:1,z:2,seated:true},home={...member,yaw:0};

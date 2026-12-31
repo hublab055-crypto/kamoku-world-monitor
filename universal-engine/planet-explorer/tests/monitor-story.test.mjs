@@ -36,8 +36,11 @@ test("ship workshop, engineer and helm are reachable over the real collision mod
  const v=new ShipJourney({originId:"terra",status:"docked",hatchOpen:false,airlock:{inner:true,pressure:1},interior:{schemaVersion:1,deck:"lower",x:1.55,z:SHIP_STERN-1.2,mode:"interior"}}),i=v.interior;
  const goals=[p=>p.deck==="lower"&&Math.hypot(p.x-4.45,p.z+5.05)<.72,p=>p.deck==="lower"&&Math.hypot(p.x-1.6,p.z+2.95)<.7,p=>p.deck==="lower"&&Math.hypot(p.x-1.45,p.z+6.75)<.72,p=>p.deck==="upper"&&Math.hypot(p.x,p.z+9.7)<1.55];
  for(const goal of goals){const path=cabinPath(i,goal,deckTransition);assert.ok(path?.length);for(const p of path){for(let n=0;n<24&&Math.hypot(i.x-p.x,i.z-p.z)>.035;n++){let dx=p.x-i.x,dz=p.z-i.z,d=Math.hypot(dx,dz);i.yaw=Math.atan2(dx,-dz);i.walk(1,0,Math.min(.08,d/2.6));}assert.ok(Math.hypot(i.x-p.x,i.z-p.z)<.04);}assert.ok(goal(i));}
- assert.ok(v.sit().ok);assert.ok(v.setPower(true).ok);assert.ok(v.setEngineRunning(true).ok);assert.ok(v.launch().ok);
- v.horizon=false;v.pitchDeg=75;v.throttle=1;v.volThrottle=.8;for(let n=0;n<2000&&v.status==="atmosphere";n++)v.tick(.12);assert.equal(v.status,"origin-orbit");v.throttle=v.volThrottle=v.pitchDeg=0;v.radioEnabled=true;
+ assert.ok(v.sit().ok);assert.ok(v.setPower(true).ok);assert.ok(v.setEngineRunning(true).ok);
+ assert.equal(v.launch().started,true);assert.equal(v.launch().ok,false);
+ for(let n=0;n<200&&!v.departureReady;n++){i.advanceCrew(.12,{voyage:v,status:v.status});v.tick(.12);}
+ assert.ok(v.departureReady);assert.ok(v.launch().ok);assert.equal(v.status,"ascent");
+ for(let n=0;n<2000&&v.status==="ascent";n++)v.tick(.12);assert.equal(v.status,"origin-orbit");assert.equal(v.pitchDeg,70);v.throttle=v.volThrottle=v.pitchDeg=0;v.radioEnabled=true;
  const c=STATION_CONTACTS.find(x=>x.id===STORY_PORT),yaw=c.bearing*Math.PI/180,pitch=c.pitch*Math.PI/180;
  const contact={...c,position:[Math.sin(yaw)*Math.cos(pitch)*c.distance,Math.sin(pitch)*c.distance,Math.cos(yaw)*Math.cos(pitch)*c.distance]};
  assert.equal(requestCarrierDocking(v,contact).ok,false);v.selectNavigationTarget(contact);v.setAutopilot(true);
