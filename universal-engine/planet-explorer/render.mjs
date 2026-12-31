@@ -941,7 +941,7 @@ export class ExplorerRenderer{
   this.uXROcclusionEnabled=gl.getUniformLocation(pg,"uXROcclusionEnabled");
   this.uXROcclusionViewport=gl.getUniformLocation(pg,"uXROcclusionViewport");
   this.uXROcclusionDepth=gl.getUniformLocation(pg,"uXROcclusionDepth");
-  this.planetDetail=planetProgram(gl,shader);
+  this.planetDetail=gl.uniform1i&&gl.deleteShader?planetProgram(gl,shader):null;
   const earth=this.planetDetail?detailedSphere(terrain,planet,geoNormal,terrainSurface):sphereGeometry(terrain,planet);this.R=earth.R;
   this.globeIslands=new Mesh(gl,globeIslandGeometry(terrain,this.R));
   this.globe=new Mesh(gl,earth.ground);this.cloud=earth.clouds?new Mesh(gl,earth.clouds):null;
@@ -1090,7 +1090,7 @@ export class ExplorerRenderer{
    this.shipCockpitControls=[];this.shipControlLayout=["scan","weapon","fire","hatch"];
    this.shipShieldSphere=new Mesh(gl,celestialBallGeometry([.30,.68,1]));
    this.shipStars=new Mesh(gl,starfieldGeometry());
-   this.orbitSky=createOrbitSky(gl,shader,Mesh);
+   this.orbitSky=gl.isEnabled&&gl.deleteShader?createOrbitSky(gl,shader,Mesh):null;
    this.flybyDebris=new Mesh(gl,flybyRocks());
    this.shipExhaustMeshes={
     cruise:new Mesh(gl,exhaustGeometry("cruise")),
