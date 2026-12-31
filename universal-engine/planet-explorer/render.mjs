@@ -65,7 +65,7 @@ import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
-import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20270101-forward";
+import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20270101-departure-rescue";
 import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=human3";
 import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=20270101-bridge-five";
 import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=detail27";
@@ -132,11 +132,11 @@ import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT
 import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20270101-bridge-five";
 import {windshieldTelemetry,windshieldBodyId,compassLabel,pitchLadderOffset} from "./ship-windshield-hud.mjs?v=roof-motion-1";
 import {starshipDescentHeight} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
-import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=continuous-fall-2";
-import {openingLandscapePhase,airborneTerrainGeometry,flightCloudLayers,cloudCrossingHaze} from "./ship-entry-landscape.mjs?v=continuous-fall-2";
+import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20270101-departure-rescue";
+import {openingLandscapePhase,airborneTerrainGeometry,flightCloudLayers,cloudCrossingHaze} from "./ship-entry-landscape.mjs?v=20270101-departure-rescue";
 import {shipCameraPose} from "./ship-view-controls.mjs?v=20270101-bridge-five";
-import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20270101-bridge-five";
-import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20270101-bridge-five";
+import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20270101-departure-rescue";
+import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20270101-departure-rescue";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {CAPTURE_DURATION_SECONDS,capturePose,captureStars,captureStarGeometry} from "./custody-effects.mjs?v=0.9i-capture";
 import {GUARD_POSTS} from "./law-system.mjs?v=0.9e-guard";
@@ -2229,6 +2229,12 @@ export class ExplorerRenderer{
     const point=projectScreen(vp,[home?.x??actor.x,y+(seated?1.72:1.98),home?.z??actor.z]);
     if(point?.onScreen)this.shipCrewSpeechPoints.push({...point,id:actor.id});
    }
+   if(home&&!home.bridgeRole&&(this.shipVoyage?.departurePending||this.shipVoyage?.status==="ascent")){
+    const seat=multiply4(vp,transform);
+    for(const [x,y,z,w,h,d] of [[0,CREW_CUSHION.centerY,0,.72,CREW_CUSHION.height,.70],[0,1.04,-.31,.75,.98,.15],[0,.27,0,.17,.48,.17]]){
+     this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(seat,multiply4(translate(x,y,z),scale3(w,h,d))),light,1,.92,[.16,.28,.38]);
+    }
+   }
    const operating=home?.bridgeRole&&!member.moving&&!member.following;
    const clock=(person.duties?.clock||0)+actor.x*.7;
    const gesture=operating?{motion:"crew_hologram",time:clock}:actor.time===null?null:actor;
@@ -3337,6 +3343,19 @@ export class ExplorerRenderer{
    }
    if(!xr&&opening&&["wake","stand","rise"].includes(opening.phase))Object.assign(camera,bedCamera(opening,deckHeight("upper",person.z)));
    if(v.seated&&!chase&&!remote&&!xr)camera.fovDeg=bridgePortraitFov(camera.fovDeg,asp);
+   // Exterior optical reveal: frame the actual freighter, then return control
+   // before the first wave. Never override the head-tracked VR view.
+   const rescueStage=this.monitorStory?.stage;
+   const cargo=this.shipCombat?.nonHostiles.find(t=>t.id==="trade-caravan");
+   const preview=!xr&&cargo&&v.seated&&["distress","federal","civilian","help","warning"].includes(rescueStage);
+   if(preview){
+    const t=this.monitorStory.workElapsed||0,raw=rescueStage==="distress"?Math.min(1,t/2.3):rescueStage==="warning"?Math.min(1,Math.max(0,(4-t)/1.6)):1;
+    const zoom=raw*raw*(3-2*raw),target=shipContactPosition(cargo,v);
+    const eye=[0,7,-22];
+    camera.eye=camera.eye.map((n,k)=>n+(eye[k]-n)*zoom);
+    camera.target=camera.target.map((n,k)=>n+(target[k]-n)*zoom);
+    camera.fovDeg=camera.fovDeg+(Math.min(48,32/Math.max(.65,asp))-camera.fovDeg)*zoom;
+   }
    if(survey){
     const t=this.monitorStory.inspection.time;
     // Frame both launches before settling on the stern inspection.
@@ -3410,20 +3429,21 @@ export class ExplorerRenderer{
     const target=v.destinationId&&bodyById(v.destinationId);
     const origin=bodyById(v.originId);
     let hex=(target?.color||origin?.color||"#95bee5");
-    if(v.status==="ascent"||v.status==="origin-orbit")hex=origin?.color||hex;
+    if(v.status==="ascent"||v.status==="origin-orbit"&&!v.destinationId)hex=origin?.color||hex;
     hex=hex.replace("#","");
     const rgb=[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)/255);
     const remaining=Math.hypot(1-(v.routeAlong??progress),v.crossTrack||0);
     const proximity=Math.max(0,1-Math.min(1,remaining));
-    const radius=contacts.find(c=>c.id==="planet")?.routeView?(v.status==="orbit"&&v.autopilot?80:300):v.status==="ascent"?100+phase.lift*.020:
+    const radius=contacts.find(c=>c.id==="planet")?.routeView?(v.status==="orbit"&&v.autopilot?80:300):v.status==="ascent"?120:
      ["cruise","approach","flyby","orbit"].includes(v.status)?
       10+Math.pow(proximity,2.5)*210:120;
-    const celestial=contacts.find(c=>c.id==="planet")?.position||[0,-50,-420];
+    const planetContact=contacts.find(c=>c.id==="planet");
+    const celestial=planetContact?.position||[0,-50,-420];
     const planetProjection=projectScreen(vp,celestial);
-    if(planetProjection)this.shipTargets.push({...planetProjection,id:"planet",name:"目的惑星"});
+    if(planetProjection)this.shipTargets.push({...planetProjection,id:"planet",name:planetContact?.name||"目的惑星"});
     const globe=multiply4(translate(...celestial),scale3(radius,radius,radius));
     if(this.planetDetail){
-     const body=(v.status==="ascent"||v.status==="origin-orbit"?origin:target)||origin;
+     const body=(planetContact?.type==="origin"?origin:target)||origin;
      const local=body?.id===this.planet.id;
      const matrix=multiply4(vp,multiply4(translate(...celestial),scale3(radius/this.R,radius/this.R,radius/this.R)));
      const sun=sunlight;
@@ -3448,7 +3468,7 @@ export class ExplorerRenderer{
    let residualEast=preEntry?.airEast??v.airEast??0,residualNorth=preEntry?.airNorth??v.airNorth??0,cloudCenterEast=0,cloudCenterNorth=0;
    // The scripted course travels along -Z; the terrain patch stores +Z north.
    const northSign=v.monitorBelly||preEntry?-1:1;
-   if(arrival&&(preEntry||["atmosphere","vtol"].includes(v.status)||v.monitorBelly&&v.status==="entry")){
+   if((arrival||v.status==="ascent")&&site&&(preEntry||["ascent","atmosphere","vtol"].includes(v.status)||v.monitorBelly&&v.status==="entry")){
     const east=Math.round(residualEast/500)*500,north=Math.round(residualNorth/500)*500;
     cloudCenterEast=east;cloudCenterNorth=northSign*north;
     const r=groundTerrain.planet.radiusM;
@@ -3476,7 +3496,7 @@ export class ExplorerRenderer{
     }
     const pad=Number.isFinite(site.padElevationM)?site.padElevationM:
      terrainSurface(groundTerrain,site.lat,site.lon).elevationM;
-    const groundMatrix=multiply4((preEntry||v.monitorBelly&&["entry","atmosphere"].includes(v.status))&&!chase?inertialModel:multiply4(rotX(["entry","atmosphere"].includes(v.status)?-nose:0),rotateY(["entry","atmosphere","vtol"].includes(v.status)?yaw:-(site.yaw||0))),
+    const groundMatrix=multiply4((preEntry||v.monitorBelly&&["entry","atmosphere"].includes(v.status))&&!chase?inertialModel:multiply4(rotX(["entry","atmosphere","ascent"].includes(v.status)?-nose:0),rotateY(["entry","atmosphere","vtol","ascent"].includes(v.status)?yaw:-(site.yaw||0))),
      translate(-residualEast,-pad-2.0-phase.lift,residualNorth));
     const approachWeather=arrival?.weather?.sample?.(site.lat,site.lon,pad)||(!arrival?this.sceneWeather?.sample(site.lat,site.lon,pad):{});
     const localPressure=bodyById(groundTerrain.planet.id)?.pressure??1;
@@ -3636,6 +3656,19 @@ export class ExplorerRenderer{
     const color=c.faction==="friendly"?[.45,.77,1]:
      c.faction==="neutral"?[.45,.93,.65]:[.88,.75,.42];
     this.drawMesh(mesh,multiply4(vp,model),[.7,.9,.8],1,.88,color);
+    if(preview&&c.id==="trade-caravan"){
+     // Visible damage and intermittent incoming fire are an establishing shot,
+     // not a second damage simulation.
+     const seconds=this.monitorStory.workElapsed||0;
+     const enemies=contacts.filter(t=>t.faction==="hostile");
+     for(const [i,e] of enemies.entries()){
+      const f=(seconds*.85+i*.37)%1,p=e.position.map((n,k)=>n+(c.position[k]-n)*f);
+      const blast=multiply4(translate(...p),scale3(.85,.85,2.5));
+      this.drawMesh(this.shipPlanetSphere,multiply4(vp,blast),[1,.7,.22],1,1,[1,.45,.12]);
+     }
+     const f=(seconds*1.4)%1,hit=c.position.map((n,k)=>n+[8,5,-12][k]);
+     this.drawMesh(this.shipPlanetSphere,multiply4(vp,multiply4(translate(...hit),scale3(2+f*5,2+f*5,2+f*5))),[1,.6,.2],1-f,1,[1,.45,.12]);
+    }
     // Asteroid mining impacts are visible in chase/cockpit/Quest stereo views.
     const impact=this.shipCombat?.flashes?.find(f=>f.id===c.id&&f.seconds>0);
     if(impact&&c.type==="resource"){

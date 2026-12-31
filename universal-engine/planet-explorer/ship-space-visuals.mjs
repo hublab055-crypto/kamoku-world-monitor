@@ -1,6 +1,6 @@
 import {isStationPort,isDockPort} from "./space-station.mjs?v=20261231-orbital-nav";
 import {AU_M,orbitalPosition,bodyById,BODIES,STAR_SYSTEMS,systemIdFor} from "./solar-system.mjs?v=20261112-warp";
-import {shipContactPosition,shipContactDistance} from "./space-combat.mjs?v=20270101-bridge-five";
+import {shipContactPosition,shipContactDistance} from "./space-combat.mjs?v=20270101-departure-rescue";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const finite=n=>typeof n==="number"&&Number.isFinite(n);
 const norm=v=>{const d=Math.hypot(...v)||1;return v.map(x=>x/d);};
@@ -104,15 +104,16 @@ export function shipSensorContacts(v,combat=null){
   const routeView=(!v.interstellar||v.warpArrived)&&v.destinationId&&["origin-orbit","parking-orbit","launch","cruise","approach","flyby","orbit"].includes(status);
   // The destination occupies the SAME fixed route endpoint as entry detection.
   // Never normalize its position onto a camera-centred sphere.
-  const starPos=routeView?shipContactPosition({position:[0,0,12000]},v):
+  const departedOrigin=status==="ascent"||status==="origin-orbit"&&!v.destinationId;
+  const starPos=departedOrigin?inertialToShip([0,-425,0],yaw,pitch):routeView?shipContactPosition({position:[0,0,12000]},v):
    inertialToShip(d>1?offset.map(n=>n/d*425):[0,-35,-425],yaw,pitch);
   const a=orbitalPosition(v.originId,v.launchDay||0);
   const b=orbitalPosition(planet.id,(v.launchDay||0)+(v.flightDays||0));
   const baseAU=a&&b?Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z):1;
-  const distanceAU=Math.hypot(1-along,crossTrack,v.routeVertical||0)*baseAU;
+  const distanceAU=departedOrigin?Math.max(0,v.airAltitude||0)/AU_M:Math.hypot(1-along,crossTrack,v.routeVertical||0)*baseAU;
   const km=distanceAU*AU_M/1000;
   const distance=km<200000?Math.round(km).toLocaleString("ja-JP")+" km":distanceAU.toFixed(3)+" AU";
-  contacts.push({id:"planet",name:planet.name,type:"destination",icon:"◈",position:starPos,
+  contacts.push({id:"planet",name:planet.name,type:departedOrigin?"origin":"destination",icon:"◈",position:starPos,
    distance,routeView,estimate:true,color:"#7bdde8",distanceAU});
  }
  if(charting&&combat&&!v.inWarp){

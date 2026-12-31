@@ -48,16 +48,17 @@ test('saved seated pilot is placed at elevated captain station',()=>{
  const v=ship();assert.equal(v.interior.z,PILOT_SEAT_Z);assert.equal(ShipJourney.fromSnapshot(v.snapshot()).interior.z,PILOT_SEAT_Z);
 });
 
-test('a surface departure stays in controllable atmospheric flight until the pilot climbs to space',()=>{
+test('departure check holds on the ground before a continuous vertical-to-70-degree ascent',()=>{
  const v=ship({destinationId:null,status:'docked',hatchOpen:false,airAltitude:0,airSpeed:0});
- assert.equal(v.launch().ok,true);
- assert.equal(v.status,'atmosphere');
- v.tick(.1);
- assert.ok(v.airNorth>0);
- assert.equal(v.airAltitude,5);
- v.pitch(90);
- for(let i=0;i<800&&v.status==='atmosphere';i++)v.tick(.1);
- assert.equal(v.status,'origin-orbit');
+ assert.equal(v.launch().started,true);assert.equal(v.launch().ok,false);
+ assert.equal(v.status,'docked');
+ for(let i=0;i<200&&!v.departureReady;i++){v.interior.advanceCrew(.1,{voyage:v,status:v.status});v.tick(.1);}
+ assert.equal(v.departureReady,true);assert.equal(v.launch().ok,true);
+ assert.equal(v.status,'ascent');
+ v.tick(.1);assert.equal(v.airNorth,0);assert.ok(v.airAltitude>0);
+ assert.equal(v.pitch(90),0,'automatic ascent maintains a guided attitude');
+ for(let i=0;i<800&&v.status==='ascent';i++)v.tick(.1);
+ assert.equal(v.status,'origin-orbit');assert.equal(v.pitchDeg,70);assert.ok(v.airNorth>0);
  assert.equal(v.chooseDestination('cinder',18).ok,true);
  assert.equal(v.startTransfer().ok,true);
 });
@@ -75,12 +76,15 @@ test('planet gravity pulls an unpowered ship down, while powered stabilization h
 test('a landed ship can take off again from its destination planet',()=>{
  const v=ship({status:'landed',hatchOpen:false});
  v.landingSite={bodyId:'cinder',lat:28,lon:42,yaw:0,padElevationM:600};
- assert.equal(v.launch().ok,true);
+ assert.equal(v.launch().started,true);assert.equal(v.launch().ok,false);
+ for(let i=0;i<200&&!v.departureReady;i++){v.interior.advanceCrew(.1,{voyage:v,status:v.status});v.tick(.1);}
+ assert.equal(v.departureReady,true);assert.equal(v.launch().ok,true);
  assert.equal(v.flightBodyId,'cinder');
  assert.equal(v.originId,'cinder');
  assert.equal(v.destinationId,null);
- assert.equal(v.status,'atmosphere');
+ assert.equal(v.status,'ascent');
  assert.equal(v.launchSite.padElevationM,600);
+ const restored=ShipJourney.fromSnapshot(v.snapshot());assert.equal(restored.launchSite.padElevationM,600);
 });
 
 test('independent VOL thrust levels the ship during flight and moves vertically in space',()=>{

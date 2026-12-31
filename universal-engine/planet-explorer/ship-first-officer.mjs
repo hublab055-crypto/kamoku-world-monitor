@@ -51,7 +51,7 @@ export class ShipFirstOfficer{
  request(){this.requested=true;}
  launchNotice(v,combat,ctx,result){
   const s=inspectShip(v,combat);this.status=s;
-  const text=result.ok?"全乗員へ。離陸します。着席・安全確保をお願いします。":"離陸見合わせ。"+result.message;
+  const text=result.ok?"全員準備完了、着席及び気密確認。離陸許可、離陸します。":result.started?result.message:"離陸見合わせ。"+result.message;
   this.append("announcement",text,ctx);
   ctx.announce?.(text);this.activity="艦内放送";
  }

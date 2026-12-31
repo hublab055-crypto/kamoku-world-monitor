@@ -39,5 +39,7 @@ test("monitor route boards the real ship, seals the hatch, walks upstairs, sits 
  assert.ok(v.toggleHatch().ok);assert.ok(v.airlockAction("inner").ok);
  walk(p=>p.deck==="upper"&&Math.hypot(p.x,p.z+9.7)<1.55);
  assert.ok(v.sit().ok);assert.ok(v.setPower(true).ok);assert.ok(v.setEngineRunning(true).ok);
- assert.ok(v.launch().ok);assert.equal(v.status,"atmosphere");assert.ok(v.airAltitude>0);
+ assert.equal(v.launch().started,true);assert.equal(v.launch().ok,false);assert.equal(v.status,"docked");
+ for(let n=0;n<200&&!v.departureReady;n++){i.advanceCrew(.12,{voyage:v,status:v.status});v.tick(.12);}
+ assert.ok(v.departureReady);assert.ok(v.launch().ok);assert.equal(v.status,"ascent");v.tick(.12);assert.ok(v.airAltitude>0);
 });
