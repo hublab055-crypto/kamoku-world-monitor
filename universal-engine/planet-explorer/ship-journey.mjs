@@ -1,3 +1,4 @@
+import {advanceRoof,restoreRoof} from "./roof-protection.mjs";
 import {entryPose,entryRate} from "./monitor-opening.mjs?v=left-glide-1";
 import {guidedEntryPitchDeg} from "./ship-entry-landscape.mjs?v=20261231-entry-pitch";
 import {ShipPowerPlant} from "./ship-power-plant.mjs";
@@ -58,6 +59,7 @@ export class ShipJourney{
   this.routeVelocity={along:finite(data.routeVelocity?.along)?data.routeVelocity.along:
    (["cruise","approach"].includes(this.status)?this.progress>0?.018:0:0),
    cross:finite(data.routeVelocity?.cross)?data.routeVelocity.cross:0};
+  this.roofProtection=restoreRoof(this,data.roofProtection);
   this.stageProgress=clamp(data.stageProgress??0,0,1);
   this.touchdownElapsed=finite(data.touchdownElapsed)?clamp(data.touchdownElapsed,0,1.7):0;
   this.elapsedSeconds=Math.max(0,finite(data.elapsedSeconds)?data.elapsedSeconds:0);
@@ -622,6 +624,7 @@ export class ShipJourney{
  tick(dt,{strafe=0,lift=0,airlockDt=dt}={}){
   if(!finite(dt)||dt<0)throw Error("Invalid clock");
   const step=clamp(dt,0,.12);this.tickAirlock(airlockDt);
+  advanceRoof(this,step);
   this.powerPlant.advance(step,this,{allowFault:!this.monitorIntro});
   if(!this.powerPlant.available){this.throttle=0;this.volThrottle=0;this.autopilot=false;this.setWarp(false);this.warpSpeed=0;strafe=0;lift=0;
    if(this.carrierDocking&&!this.isCarrierDocked())return {days:0,advanced:0,status:this.status};
@@ -644,7 +647,8 @@ export class ShipJourney{
    const desired=Math.max(0,this.throttle)*180*engine;
    this.airSpeed+=(desired-this.airSpeed)*Math.min(1,step*.6);
    const braking=Math.min(this.airSpeed,Math.max(0,-this.throttle)*60*engine*step);
-   this.airSpeed-=braking;
+   // Extra roof drag on a nominal 320 t freighter. Scripted glide exits above.
+   this.airSpeed=Math.max(0,this.airSpeed-braking-step*this.roofProtection.drag/320000);
    const yaw=this.attitudeYawDeg*Math.PI/180,pitch=this.pitchDeg*Math.PI/180;
    this.airEast+=Math.sin(yaw)*Math.cos(pitch)*this.airSpeed*step;
    this.airNorth+=Math.cos(yaw)*Math.cos(pitch)*this.airSpeed*step;
@@ -747,7 +751,7 @@ export class ShipJourney{
  snapshot(){
   return {schemaVersion:2,kind:this.kind,originId:this.originId,destinationId:this.destinationId,
    status:this.status,flightDays:this.flightDays,launchDay:this.launchDay,launchSite:this.launchSite,landingSite:this.landingSite,progress:this.progress,
-   stageProgress:this.stageProgress,touchdownElapsed:this.touchdownElapsed,elapsedSeconds:this.elapsedSeconds,heading:this.heading,
+   roofProtection:{...this.roofProtection},stageProgress:this.stageProgress,touchdownElapsed:this.touchdownElapsed,elapsedSeconds:this.elapsedSeconds,heading:this.heading,
    attitudeYawDeg:this.attitudeYawDeg,pitchDeg:this.pitchDeg,rollDeg:this.rollDeg,
    volThrottle:this.volThrottle,horizon:this.horizon,gearMode:this.gearMode,
    warpProgress:this.warpProgress,warpSpeed:this.warpSpeed,warpEngaged:this.warpEngaged,warpArrived:this.warpArrived,

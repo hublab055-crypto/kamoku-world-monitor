@@ -48,7 +48,7 @@ export function windshieldTelemetry(v,{body=null,height=null}={}){
  const north=localFlight&&finite(v.airNorth)?v.airNorth:0;
  const coords=site&&(!body?.id||site.bodyId===body.id)?
   shipGeodeticPosition(site,east,north,body?.radiusM):null;
- return {headingDeg:heading,direction:compassLabel(heading),pitchDeg:pitch,rollDeg:finite(v.rollDeg)?v.rollDeg:0,
+ return {roof:v.roofProtection,headingDeg:heading,direction:compassLabel(heading),pitchDeg:pitch,rollDeg:finite(v.rollDeg)?v.rollDeg:0,
   altitudeM:altitude,speedMps:speed,lat:coords?.lat??null,lon:coords?.lon??null};
 }
 export function formatLatitude(lat){
@@ -120,6 +120,12 @@ export function paintWindshieldHUD(ctx,w,h,t){
  ctx.font="700 "+font(18)+"px ui-monospace,monospace";ctx.textBaseline="middle";
  ctx.textAlign="left";ctx.fillText("SPD",w*.12,cy-15*scale);
  ctx.fillText(t.speedMps===null?"—":Math.round(t.speedMps)+" m/s",w*.12,cy+13*scale);
+ if(t.roof?.travel>0){
+  ctx.save();ctx.font="600 "+font(12)+"px ui-monospace,monospace";
+  ctx.fillText("甲板 "+Math.round(t.roof.travel*100)+"%  "+Math.round(t.roof.temperature)+"°C",w*.12,cy+36*scale);
+  ctx.fillText("抵抗 "+(t.roof.drag/1000).toFixed(1)+" kN",w*.12,cy+53*scale);
+  ctx.restore();
+ }
  ctx.textAlign="right";ctx.fillText("ALT",w*.88,cy-15*scale);
  ctx.fillText(t.altitudeM===null?"—":Math.round(t.altitudeM).toLocaleString("en-US")+" m",w*.88,cy+13*scale);
  ctx.font="600 "+font(13)+"px ui-monospace,monospace";ctx.textAlign="center";ctx.fillStyle=line;
