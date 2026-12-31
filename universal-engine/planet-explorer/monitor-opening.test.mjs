@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {ShipJourney} from "./ship-journey.mjs";
 import {cabinPath} from "./monitor-tutorial.mjs";
 import {deckTransition} from "./ship-hangar-layout.mjs";
-import {emergencyPitch,skidMotion,flightNoise,approachCenter,cabinLight,glideLine,glideStep,glideNorth,newOpening,advanceOpening,dialogue,aperture,planetDistance,placeBedside,openingSystems} from "./monitor-opening.mjs";
+import {entryPose,glidePose,entryRate,emergencyPitch,skidMotion,flightNoise,approachCenter,cabinLight,glideLine,glideStep,glideNorth,newOpening,advanceOpening,dialogue,aperture,planetDistance,placeBedside,openingSystems} from "./monitor-opening.mjs";
 
 test("wake, rise and helm wait for player input",()=>{
  const o=newOpening();
@@ -44,7 +44,7 @@ for(const order of [0,1])test("approach, saved blackout and landing, order "+ord
 
 test("clear limb, two light dips and continuous view through power failure",()=>{
  const at=time=>({phase:"approach",time});
- assert.ok(approachCenter(at(32))[0]>600);
+ assert.ok(approachCenter(at(32))[0]<-600);
  assert.deepEqual([32,32.2,32.45,32.65,32.9,33].map(t=>cabinLight(at(t))>.5),[true,false,true,false,true,false]);
  assert.equal(aperture({phase:"decision"}),1);
  assert.deepEqual(approachCenter({phase:"decision"}),approachCenter({phase:"recovery",time:0}));
@@ -85,6 +85,8 @@ test("effects bus crossfades rumble to wind and stops on landing",()=>{
  const update=flightNoise();
  update(ctx,{status:"entry",stageProgress:.8},.7);
  assert.ok(source.started&&gains[1].value>0);assert.equal(gains[2].value,0);
+ update(ctx,{status:"entry",stageProgress:.93,airSpeed:280},.7);
+ assert.ok(gains[1].value>0&&gains[2].value>0);
  update(ctx,{status:"atmosphere",airSpeed:90},.7);
  assert.equal(gains[1].value,0);assert.ok(gains[2].value>0);
  const high=filters[1].value;
@@ -95,7 +97,36 @@ test("effects bus crossfades rumble to wind and stops on landing",()=>{
 });
 
 test("entry steepens gradually, then flares; vibration decays as the hull stops",()=>{
- assert.deepEqual([0,.33,.66,1].map(emergencyPitch),[-6,-38.5,-71,-17]);
+ assert.deepEqual([0,.275,.55,1].map(emergencyPitch),[-6,-38.5,-71,-17]);
  assert.ok(skidMotion(0).shake>skidMotion(1).shake);
  assert.ok(skidMotion(7).shake<.001);
+});
+
+test("keep the planet to port and turn left until lined up for the skid",()=>{
+ for(let i=0;i<=430;i++){
+  const o=i<=370?{phase:"approach",time:i/10}:{phase:"recovery",time:(i-370)/10};
+  const [x,y,z]=approachCenter(o);
+  assert.ok(x<=0&&y<0&&z<0);
+ }
+ let previous=entryPose(0);
+ for(let i=1;i<=2200;i++){
+  const next=i<=1000?entryPose(i/1000):glidePose((i-1000)/100);
+  assert.ok(next.attitudeYawDeg<=previous.attitudeYawDeg&&next.attitudeYawDeg>=0);
+  assert.ok(next.rollDeg>=0&&next.airNorth>previous.airNorth);
+  assert.ok(next.airAltitude<previous.airAltitude&&next.airSpeed<previous.airSpeed);
+  previous=next;
+ }
+ assert.equal(previous.attitudeYawDeg,0);
+});
+test("entry and glide match position, velocity, heading, bank and pitch rate at handoff",()=>{
+ const end=entryPose(1),start=glidePose(0),dt=.0001;
+ const before=entryPose(1-entryRate*dt),after=glidePose(dt);
+ for(const key of Object.keys(end)){
+  assert.ok(Math.abs(end[key]-start[key])<1e-8,key);
+  if(key!=="airVerticalVelocity")assert.ok(Math.abs((end[key]-before[key])/dt-(after[key]-start[key])/dt)<.02,key);
+ }
+ const v=new ShipJourney({originId:"terra",seated:true,status:"entry",stageProgress:.999});
+ v.monitorBelly=true;v.monitorIntro=true;v.tick(.05);
+ assert.equal(v.status,"atmosphere");
+ for(const key of Object.keys(end))assert.equal(v[key],end[key],key);
 });
