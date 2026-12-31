@@ -86,7 +86,7 @@ const expandedResidents=[
  ["nina","ニナ","教師","habitat-east","school"],["rui","ルイ","学生","housing-north","school"],
  ["dario","ダリオ","造船技師","housing-south","engineering"],["mara","マーラ","設計士","housing-garden","engineering"],
  ["hugo","ヒューゴ","ホテル従業員","housing-south","hotel"],["emi","エミ","旅行者","hotel","diner"],
- ["tariq","タリク","物流担当","housing-garden","logistics"],["eva","エヴァ","物流管理員","housing-south","logistics"],
+ ["tariq","タリク","物流担当","housing-garden","logistics"],["eva","エヴァ・ローレン","スターウェイ社 運輸部門担当","housing-south","logistics"],
  ["jun","ジュン","文化交流員","housing-north","cultural"],["maya","マヤ","芸術家","housing-garden","cultural"],
  ["liam","リアム","植物管理員","housing-south","garden-shop"],["aoi","アオイ","買い物客","housing-north","market"],
  ["sara","サラ","医療スタッフ","housing-garden","clinic"],["ken","ケン","貨物船乗員","hotel","logistics"],
@@ -110,7 +110,6 @@ export const CITY_NPCS=Object.freeze([
  clerk("nik","ニク","電子機器店員","electronics",[.38,.52,.68],[.66,.49,.35]),
  clerk("rosa","ローザ","食堂店主","diner",[.67,.40,.37],[.73,.54,.41]),
  ...expandedResidents,
- {id:"starway-dispatch",name:"エヴァ・ローレン",role:"スターウェイ社 運輸部門担当",color:[.22,.37,.50],skin:[.82,.66,.52],fixed:true,x:33,z:-578},
  {id:INVESTOR_ID,name:INVESTOR_NAME,role:"投資の神様・企業取締役",color:[.18,.22,.30],skin:[.84,.70,.59],fixed:true,x:34,z:-363}
 ]);
 const waypoint=(x,z,wait=0,activity="移動中")=>({x,z,wait,activity});

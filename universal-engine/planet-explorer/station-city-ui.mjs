@@ -25,9 +25,9 @@ export function showCityPanel(host,{id,person,ledger,getPerson,notify,close,open
   const npc=id.slice(9),n=beginCityChat(p,npc);
   if(!n)return close();
   el("h3",n.name+" ｜ "+n.role);
-  if(npc==="starway-dispatch"||npc===INVESTOR_ID){
-   if(city.starway){el("p",npc==="starway-dispatch"?"「新しい輸送依頼と艦隊運航を管理しています。会社台帳をご確認ください。」":"「信用を積み重ね、利益を再投資して輸送会社を育てましょう。」");button(host,"輸送依頼・会社管理",()=>{if(npc===INVESTOR_ID&&signStarway)signStarway(city.starway.name);else openStarway?.();});}
-   else if(npc==="starway-dispatch")el("p","「輸送委託契約の締結後に依頼をご案内します。」");
+  if(npc==="eva"||npc===INVESTOR_ID){
+   if(city.starway){el("p",npc==="eva"?"「新しい輸送依頼と艦隊運航を管理しています。会社台帳をご確認ください。」":"「信用を積み重ね、利益を再投資して輸送会社を育てましょう。」");button(host,"輸送依頼・会社管理",()=>{if(npc===INVESTOR_ID&&signStarway)signStarway(city.starway.name);else openStarway?.();});}
+   else if(npc==="eva")el("p","「輸送委託契約の締結後に依頼をご案内します。」");
    else if(signStarway){el("p","「まずは開拓地向けの輸送から始めてみませんか。」");const r=row(),name=el("input",undefined,r);name.placeholder="会社名";name.maxLength=48;name.setAttribute("aria-label","会社名");button(r,"輸送委託契約を申請",()=>{if(valid())signStarway(name.value);});}
   }
   const familiarity=el("p","交流 "+(city.social[npc]||0)+"回");
