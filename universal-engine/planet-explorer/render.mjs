@@ -1,5 +1,5 @@
 import {createOrbitSky,flybyRocks} from "./terra-orbit.mjs?v=1";
-import {planetDistance,bedCamera} from "./monitor-opening.mjs";
+import {planetDistance,bedCamera,approachCenter,cabinLight,glideNorth} from "./monitor-opening.mjs?v=limb-glide-1";
 import {bridgePortraitFov} from "./bridge-layout.mjs";
 import {groundFacilities,facilityParts} from "./starway-facility-scene.mjs?v=20261231-physical";
 import {largeShuttlePose} from "./large-ship.mjs?v=20261231-rescue-ring";
@@ -3148,6 +3148,11 @@ export class ExplorerRenderer{
     this.surfaceStarship?.present(this.planet.id)?this.surfaceStarship:
     v.launchSite?.bodyId===this.planet.id?v.launchSite:null);
    let residualEast=v.airEast||0,residualNorth=v.airNorth||0,cloudCenterEast=0,cloudCenterNorth=0;
+   // Line up short of the pad before the glide so there is no snap at touchdown.
+   if(this.monitorStory?.opening&&["opening","reentry"].includes(this.monitorStory.stage)){
+    if(v.status==="entry")residualNorth=glideNorth(0)-280*(1-v.stageProgress**4);
+    if(v.status==="atmosphere"&&this.monitorStory.glideTime==null)residualNorth=glideNorth(0);
+   }
    if(arrival&&["atmosphere","vtol"].includes(v.status)){
     const east=Math.round(residualEast/500)*500,north=Math.round(residualNorth/500)*500;
     cloudCenterEast=east;cloudCenterNorth=north;
@@ -3236,8 +3241,8 @@ export class ExplorerRenderer{
    if(v.isGrounded?.()&&phase.showGround&&!arrival){this.drawSurfaceSecurity(vp,{shipLocal:true});this.drawImpactScars(multiply4(vp,translate(0,-2,0)),this.surfaceStarship);}
    this.shipTargets=[];
    if(phase.showGlobe&&opening){
-    const d=planetDistance(opening),r=600/this.R;
-    const planetVP=multiply4(vp,multiply4(translate(0,-.025*d,-d),scale3(r,r,r)));
+    const r=600/this.R;
+    const planetVP=multiply4(vp,multiply4(translate(...approachCenter(opening)),scale3(r,r,r)));
     const sun=[.86,.65,.52];
     this.drawMesh(this.globe,planetVP,sun,1,.14);
     this.drawMesh(this.globeIslands,planetVP,sun,1,.56);
@@ -3502,6 +3507,9 @@ export class ExplorerRenderer{
      }
     }
    }else{
+    const lightLevel=cabinLight(opening);
+    // The sky and globe are already drawn. Tint only the cabin and its occupants.
+    if(lightLevel<1)gl.uniform4f(this.uSceneTint,.10,.22,.36,1-lightLevel);
     this.drawMesh(v.hatchOpen&&v.isGrounded?.()&&site?this.groundedRampMesh(site):this.shipUnifiedMeshes[v.interior.orbitalExterior?2:v.hatchOpen?1:0],vp,[.57,.89,.49],1,.83);
     const cabinKey=JSON.stringify(v.interior.personalCabin);
     if(this.personalCabinKey!==cabinKey||!this.personalCabinMesh){
@@ -3531,7 +3539,8 @@ export class ExplorerRenderer{
     this.drawSecurityGear(vp,multiply4(translate(camera.eye[0]+Math.sin(yaw)*.51,camera.eye[1]-1.52,camera.eye[2]+Math.cos(yaw)*.51),rotateY(yaw)),{id:"player"},[.72,.9,1]);
    }
     const cockpitVP=multiply4(vp,translate(0,UPPER_Y,0));
-    if(v.seated)this.drawCockpitRadar(cockpitVP,v);
+    if(lightLevel<1)gl.uniform4f(this.uSceneTint,1,1,1,0);
+    if(v.seated&&lightLevel>.5)this.drawCockpitRadar(cockpitVP,v);
     // Quest stereoscopic holograms share the same ship-local space and cockpit
     // state as physical controls. The 2D overlays remain desktop-only.
     if(xr?.mode==="vr"&&v.seated){
