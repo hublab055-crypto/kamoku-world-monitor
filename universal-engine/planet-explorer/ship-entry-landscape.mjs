@@ -1,0 +1,88 @@
+/** Ship approach scenery. All local distances are metres; no planet-sized mesh
+ * is used after entry. Rendering only: flight physics/save formats are unchanged. */
+import {groundCloudGeometry,cloudWind} from "./ground-clouds.mjs?v=0.8d-weather-drift";
+const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
+export function landscapePhase(voyage,escapeAltitude=12000){
+ const status=voyage?.status||"docked",p=clamp(Number(voyage?.stageProgress)||0);
+ const local=["entry","atmosphere","vtol"].includes(status);
+ const grounded=["docked","landed","touchdown"].includes(status);
+ const near=grounded||status==="ascent"||local;
+ const lift=status==="ascent"?p*p*7000:status==="entry"?700+(1-p)**2*6300:
+  local?Math.max(0,Number.isFinite(voyage.airAltitude)?voyage.airAltitude:700):0;
+ const sky=grounded||status==="vtol"?1:status==="ascent"?1-p:status==="entry"?p:
+  status==="atmosphere"?clamp((escapeAltitude-lift)/5000):0;
+ return {near,lift,sky,showGround:grounded||local||(status==="ascent"&&lift<1100),
+  showGlobe:!grounded&&!local,airborneLandscape:local};
+}
+// Each nested grid's radius is aligned to its coarser grid. A fine border
+// interpolates the coarse vertices, then the overlapping coarse cells are
+// omitted. It is one continuous surface, not a flat tile on top of a sphere.
+const TERRAIN_TIERS=[[32000,32],[6000,24],[1000,40],[250,32]];
+export function airborneTerrainGeometry(sample,planetRadiusM){
+ const patches=TERRAIN_TIERS.map(([r,n])=>sample(r,n));
+ const out={positions:[],normals:[],colors:[],indices:[]};
+ for(let k=0;k<patches.length;k++){
+  const patch=patches[k], [radius,n]=TERRAIN_TIERS[k], next=TERRAIN_TIERS[k+1]?.[0]??0;
+  const pos=patch.vertices??patch.positions,offset=out.positions.length/3;
+  const parent=patches[k-1],parentSpec=TERRAIN_TIERS[k-1];
+  const interpolate=(array,component,x,z)=>{
+   const [r,res]=parentSpec,d=2*r/res;
+   const u=clamp((x+r)/d,0,res),v=clamp((r-z)/d,0,res);
+   const i=Math.min(res-1,Math.floor(u)),j=Math.min(res-1,Math.floor(v));
+   const a=u-i,b=v-j,at=(ii,jj)=>array[3*(jj*(res+1)+ii)+component];
+   return (at(i,j)*(1-a)+at(i+1,j)*a)*(1-b)+(at(i,j+1)*(1-a)+at(i+1,j+1)*a)*b;
+  };
+  for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
+   const ix=(j*(n+1)+i)*3,x=pos[ix],z=pos[ix+2];
+   let y=pos[ix+1],normal=Array.from(patch.normals.slice(ix,ix+3)),color=Array.from(patch.colors.slice(ix,ix+3));
+   if(parent&&(i===0||j===0||i===n||j===n)){
+    y=interpolate(parent.vertices??parent.positions,1,x,z);
+    normal=normal.map((_,c)=>interpolate(parent.normals,c,x,z));
+    color=color.map((_,c)=>interpolate(parent.colors,c,x,z));
+   }
+   // Stable spherical sag, measured from the landing tangent plane. No sag
+   // at the actual touchdown point; the local hills still come from terrain.
+   const r=Number.isFinite(planetRadiusM)&&planetRadiusM>0?planetRadiusM:Infinity;
+   if(Number.isFinite(r)){
+    const d2=Math.min(x*x+z*z,.95*r*r);
+    y-=d2/(r+Math.sqrt(r*r-d2));
+    normal[0]+=x/r*normal[1];normal[2]+=z/r*normal[1];
+   }
+   const len=Math.hypot(...normal)||1;
+   out.positions.push(x,y,z);out.normals.push(...normal.map(v=>v/len));out.colors.push(...color);
+  }
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+   const d=2*radius/n,x=-radius+(i+.5)*d,z=radius-(j+.5)*d;
+   if(next&&Math.abs(x)<next&&Math.abs(z)<next)continue;
+   const a=offset+j*(n+1)+i,b=a+1,c=a+n+1,e=c+1;
+   out.indices.push(a,c,b,b,c,e);
+  }
+ }
+ return out;
+}
+// A low deck and two broader, elevated cloud banks. They occupy real
+// world-space heights, rather than growing or scaling with entry progress.
+const CLOUD_TIERS=[
+ {height:430,scale:2.8,vertical:1.1},
+ {height:2450,scale:5.4,vertical:2.7},
+ {height:5100,scale:8.0,vertical:3.4}
+];
+export function flightCloudLayers({pressure=1,weather={},seed=77,centerEast=0,centerNorth=0,latitude=0,timeDays=0}={}){
+ const cover=clamp(Number.isFinite(weather?.cloudCover)?weather.cloudCover:.32);
+ if(pressure<.05||cover<.04)return [];
+ const wind=cloudWind({...weather,cloudCover:cover},latitude,timeDays);
+ return CLOUD_TIERS.map(({height,scale,vertical},i)=>{
+  const geometry=groundCloudGeometry({seed:(Number(seed)||77)+i*173,cx:centerEast/scale,
+   cz:-centerNorth/scale,radius:4000,baseElevation:0,cloudCover:cover,precipitation:weather.precipitation});
+  for(let k=0;k<geometry.positions.length;k+=3){
+   geometry.positions[k]*=scale;geometry.positions[k+2]*=scale;
+   geometry.positions[k+1]=height+(geometry.positions[k+1]-400)*vertical;
+   const x=geometry.normals[k]/scale,y=geometry.normals[k+1]/vertical,z=geometry.normals[k+2]/scale,l=Math.hypot(x,y,z)||1;
+   geometry.normals[k]=x/l;geometry.normals[k+1]=y/l;geometry.normals[k+2]=z/l;
+  }
+  return {height,halfThickness:150*vertical,opacity:wind.opacity*(i===0?.82:.9),geometry};
+ }).filter(layer=>layer.geometry.indices.length>0);
+}
+export function cloudCrossingHaze(layers,altitude){
+ return clamp(Math.max(0,...layers.map(l=>l.opacity*Math.max(0,1-Math.abs(l.height-altitude)/l.halfThickness))),0,.72);
+}
