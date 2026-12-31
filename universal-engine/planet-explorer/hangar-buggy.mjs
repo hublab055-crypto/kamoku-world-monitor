@@ -13,8 +13,8 @@ import {restoreSurfacePose,parkedSurfacePose,surfacePoseSnapshot,surfaceHeight,s
 import {restoredFasteners,restoredFastenerTypes,FASTENER_TYPES,rackPose,partsRackVisuals,removalPose,boltRemovalPose,fastenerMeshes,pickMaintenanceTarget,craneDragPoint,snapCraneTarget} from "./buggy-maintenance-gestures.mjs?v=20270101-bridge-five";
 import {installFactoryUI} from "./factory-ui.mjs?v=20270101-bridge-five";
 import {HangarHandling,installHandling,craneHeadPosition} from "./hangar-handling.mjs?v=20270101-bridge-five";
-import {VehicleFleet,collides,vehicleVisual,ensureMiningVehicle,ensureMotorcycle,ensureMech,ensureSecondMech} from "./vehicle-fleet.mjs?v=detail27";
-import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=detail27";
+import {VehicleFleet,collides,vehicleVisual,ensureMiningVehicle,ensureMotorcycle,ensureMech,ensureSecondMech} from "./vehicle-fleet.mjs?v=m01-hatch-boot";
+import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=m01-hatch-boot";
 import {FloorFabrication,engineVisual,frameVisual} from "./floor-fabrication.mjs?v=20261222-walk-clearance";
 import {installFloorFabrication} from "./floor-fabrication-ui.mjs?v=20261222-walk-clearance";
 import {platePreview,exchangeBuggyPlate,DRIVE_PART_SLOTS,drivePartPreview,exchangeBuggyDrivePart} from "./buggy-workpiece.mjs?v=20261222-walk-clearance";
@@ -620,6 +620,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  quick("turn-status").hidden=!model.turntableMotion;quick("turn-status").textContent=model.turntableMotion?(rotationBlocked?"回転床から離れてください":"回転床：出口方向へ旋回中"):"";
  if(maintenance)updateService();
  const item=model.fleet.get(model.fleet.activeId);
+ if(item?.kind==="mech"&&model.fleet.drive?.bootRemaining>0)hud.hidden=true;
  quick("engine").disabled=item?.kind==="mech"&&(!!model.fleet.drive?.space||model.fleet.drive?.bootRemaining>0);
  hud.querySelector(".buggy-pedals").hidden=item?.kind==="mech";
  quick("arm").hidden=!fleetUI.quickActive||item?.kind!=="excavator";

@@ -14,7 +14,7 @@ import {mechLockedContact,mechSalvoTargets,mechRadarTargets} from "./mech-missio
 import {collectMechGroundContacts,mechConquestRetain,MECH_ENGAGEMENT_HEIGHT} from "./mech-ground-combat.mjs?v=20261228-mech-combat-fix";
 import {launchMechShot,advanceMechShots} from "./mech-projectiles.mjs?v=20261229-mech-return";
 import {CABIN_OUTFITS,CABIN_GEAR,applyCabinLife} from "./ship-cabin-life.mjs?v=20261228-life";
-import {mechTarget,mechCanUse} from "./crew-mech.mjs?v=detail27";
+import {mechTarget,mechCanUse} from "./crew-mech.mjs?v=m01-hatch-boot";
 import {dockPortId,dockPortName} from "./space-station.mjs?v=20261231-orbital-nav";
 import {installOfficerCommandDialog,canOpenOfficerCommand,assignOfficerCompanion,officerCargoGateAvailable} from "./officer-command-ui.mjs?v=20261224-officer-rts";
 import {segmentContact} from "./deck-targeting.mjs?v=20261224-deck-sight";
@@ -27,7 +27,7 @@ import {PORTABLE_GEAR,encounterAltitude,SecurityArmory} from "./surface-security
 import {appearanceLabel} from "./gear-appearance.mjs?v=20261231-personal-combat";
 import {SECURITY_IDS,securityMount} from "./ship-security.mjs?v=20261231-deck-training";
 import {CrewSortie} from "./crew-sortie.mjs?v=20270101-bridge-five";
-import {collides,workshopObstacles,vehicleVisual} from "./vehicle-fleet.mjs?v=detail27";
+import {collides,workshopObstacles,vehicleVisual} from "./vehicle-fleet.mjs?v=m01-hatch-boot";
 import {PLANTS,plantSpec,planetHasFlora} from "./plant-catalog.mjs?v=20261228-flora";
 import {planWorldScenery} from "./world-scenery.mjs?v=20261228-flora";
 import {shipStatusText} from "./ship-first-officer.mjs?v=20270101-departure-rescue";
@@ -50,7 +50,7 @@ import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20270101-bridge-five";
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20270101-bridge-five";
 import {SHIP_NOSE,SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20270101-forward";
 import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20270101-bridge-five";
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=detail27";
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=m01-hatch-boot";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20270101-bridge-five";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
