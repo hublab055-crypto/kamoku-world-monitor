@@ -1,3 +1,4 @@
+import {recordSkid,inspectionStep} from "./landing-inspection.mjs";
 import {flightNoise,glideStep,glideLine,advanceOpening,aperture,blackout,dialogue,newOpening,openingSystems,orders,placeBedside} from "./monitor-opening.mjs?v=skid-1";
 import {scheduledStarwayContacts} from "./starway-traffic.mjs?v=20261231-orbital-nav";
 import {facilityDistance,facilitySiteClear,groundFacilities} from "./starway-facility-scene.mjs?v=20261231-physical";
@@ -81,12 +82,12 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=skid-m01-3";
+import {ExplorerRenderer} from "./render.mjs?v=inspection-1";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {RESCUE_STAGES,COMMS,RELIEF_SECONDS,rescueState,advanceRelief,recordRetreat,acceptStarway,RESCUE_M01,isRescueM01} from "./monitor-episode.mjs?v=20261231-m01-utility";
 import {beginSpokeLift,spokeLiftPose,finishSpokeLift} from "./station-spokes.mjs";
-import {incidentReport,inspectionGoal,boardingGoal,STORY_STAGES,STORY_ORE_ID,STORY_ORE_COUNT,STORY_BAR_ID,STORY_PORT,STORY_COMPANY,monitorPortRoute,newStory,isStoryStage,storyAdvance,countOre,loadStoryOre,timedStage,prepareStoryTurning,storyTurningStep} from "./monitor-story.mjs?v=skid-1";
+import {incidentReport,inspectionGoal,boardingGoal,STORY_STAGES,STORY_ORE_ID,STORY_ORE_COUNT,STORY_BAR_ID,STORY_PORT,STORY_COMPANY,monitorPortRoute,newStory,isStoryStage,storyAdvance,countOre,loadStoryOre,timedStage,prepareStoryTurning,storyTurningStep} from "./monitor-story.mjs?v=inspection-1";
 import {requestCarrierDocking} from "./carrier-docking.mjs?v=20261231-orbital-nav";
 import {deckTransition} from "./ship-hangar-layout.mjs?v=20261231-bridge-decisions";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
@@ -6806,6 +6807,9 @@ function installMonitorLesson(notify,save){
    if(rtsMode)squad.choose("player");
    if(!startSurfaceMining(squad.get("player"),"right",node).ok)say("副官：隕鉄の採掘を確認してください。");
   }else if(s==="return"){
+   if(l.inspection&&!l.inspection.done){
+    surfaceShip.hatchOpen=true;say("整備班が帰艦中です。ランプが空くまでお待ちください。");return;
+   }
    if(hangarBuggy.monitorRide?.manual){if(!hangarBuggy.monitorAutoReturn())say("副官：船尾ランプの正面まで運転してください。");return;}
    if(!nearBuggy()){say("副官：バギーの近くまでスティックで歩いてください。");return;}
    controller.clearMoveTarget();l.returnRequested=true;enterRide(true);
@@ -6894,6 +6898,9 @@ function installMonitorLesson(notify,save){
    vv.monitorBelly=!!l.opening&&["opening","reentry"].includes(s);
   }
   renderer.monitorStory=l;
+  if(l.skidTime!=null&&!l.scar&&["reentry","crash","inspect","board","outbound","scan","travel","collect","return","workshop"].includes(s))recordSkid(l,vv?.landingSite||surfaceShip);
+  inspectionStep(l,vv,surfaceShip,dt);
+  if(l.inspection?.done&&feedback.startsWith("整備班が帰艦中"))feedback="";
   if(!vv?.active&&!hangarBuggy.surfaceDriving&&controller.travelMode==="walk"&&controller.altitudeM<=12.01&&controller.moving){const cam=renderer.cameraController;if(cam.mode!=="follow")cam.setMode("follow",controller);cam.config.yawOffset=0;cam.config.distanceM=5.5;cam.config.pitchRad=.22;}
   if(s!=="done"&&vv?.active){const c=combat();if(c){
    if(!combatHidden.has(c))combatHidden.set(c,c.targets);
@@ -6910,7 +6917,7 @@ function installMonitorLesson(notify,save){
   if(s==="reentry"&&vv?.active){
    if(vv.status==="entry"){vv.throttle=0;vv.gearMode="up";}
    if(vv.status==="atmosphere"&&l.opening){
-    glideStep(vv,l,dt);
+    glideStep(vv,l,dt);recordSkid(l,vv.landingSite);
     const [,,line,id]=glideLine(l.glideTime);
     if(l.skidTime==null&&spoken!==line){
      spoken=line;draw();
