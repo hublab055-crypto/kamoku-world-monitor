@@ -12,7 +12,7 @@ import {mechLockedContact,mechSalvoTargets,mechRadarTargets} from "./mech-missio
 import {collectMechGroundContacts,mechConquestRetain,MECH_ENGAGEMENT_HEIGHT} from "./mech-ground-combat.mjs?v=20261228-mech-combat-fix";
 import {launchMechShot,advanceMechShots} from "./mech-projectiles.mjs?v=20261229-mech-return";
 import {CABIN_OUTFITS,CABIN_GEAR,applyCabinLife} from "./ship-cabin-life.mjs?v=20261228-life";
-import {mechTarget,mechCanUse} from "./crew-mech.mjs?v=m01-detail-1";
+import {mechTarget,mechCanUse} from "./crew-mech.mjs?v=m01-metal-1";
 import {dockPortId,dockPortName} from "./space-station.mjs?v=20261231-orbital-nav";
 import {installOfficerCommandDialog,canOpenOfficerCommand,assignOfficerCompanion,officerCargoGateAvailable} from "./officer-command-ui.mjs?v=20261224-officer-rts";
 import {segmentContact} from "./deck-targeting.mjs?v=20261224-deck-sight";
@@ -25,7 +25,7 @@ import {PORTABLE_GEAR,encounterAltitude,SecurityArmory} from "./surface-security
 import {appearanceLabel} from "./gear-appearance.mjs?v=20261231-personal-combat";
 import {SECURITY_IDS,securityMount} from "./ship-security.mjs?v=20261231-deck-training";
 import {CrewSortie} from "./crew-sortie.mjs?v=20261231-bridge-decisions";
-import {collides,workshopObstacles,vehicleVisual} from "./vehicle-fleet.mjs?v=m01-detail-1";
+import {collides,workshopObstacles,vehicleVisual} from "./vehicle-fleet.mjs?v=m01-metal-1";
 import {PLANTS,plantSpec,planetHasFlora} from "./plant-catalog.mjs?v=20261228-flora";
 import {planWorldScenery} from "./world-scenery.mjs?v=20261228-flora";
 import {shipStatusText} from "./ship-first-officer.mjs?v=20261223-defense-watch";
@@ -48,7 +48,7 @@ import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261231-bridge-decisio
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261231-bridge-decisions";
 import {SHIP_NOSE,SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261231-bridge-decisions";
 import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261231-bridge-decisions";
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=skid-1";
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=skid-m01-3";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261231-bridge-decisions";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
@@ -81,7 +81,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=skid-wing-2";
+import {ExplorerRenderer} from "./render.mjs?v=skid-m01-3";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {RESCUE_STAGES,COMMS,RELIEF_SECONDS,rescueState,advanceRelief,recordRetreat,acceptStarway,RESCUE_M01,isRescueM01} from "./monitor-episode.mjs?v=20261231-m01-utility";

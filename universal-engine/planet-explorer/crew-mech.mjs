@@ -91,7 +91,14 @@ export function mechVisual(v,p){
   return [tube(u,v,.18,dark),tube(off(t(.45)),w,.091,silver),tube(off(t(.53)),off(t(.69)),.21,steel),cyl(...u,.23,.14,.23,orange),cyl(...w,.18,.11,.18,silver)];
  };
  const root=mechFlightRoot(p),stream=clamp((p.flightLean??0)/1.45,0,1);
- const emit=(role,details)=>{if(v.service?.removed===role)return;parts.push({id:v.id+"-mech-"+role,shape:"cube",...root,details});};
+ const emit=(role,details)=>{if(v.service?.removed===role)return;
+  // Mark only structural materials. Cargo, lamps, exhaust and safety paint keep their own finish.
+  if(role!=="cargo"&&!role.endsWith("Fx"))for(const q of details){
+   if(q.color===armor)q.metal="plate";
+   else if(q.color===silver)q.metal="polished";
+   else if(q.color===steel||q.color===dark)q.metal="satin";
+  }
+  parts.push({id:v.id+"-mech-"+role,shape:"cube",...root,details});};
  const hipY=gait.hipY,bob=hipY-lerp(1.22,2.71),chestY=lerp(1.95,3.75)+bob,shoulderY=lerp(2.14,4.28)+bob;
  // Outer bearing stacks track joint centres through kneeling and flight.
  const bearing=([x,y,z],k,offset,r)=>[
