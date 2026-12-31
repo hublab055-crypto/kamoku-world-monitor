@@ -1,3 +1,4 @@
+import {advanceSortie} from "./landing-m01.mjs";
 import {skidMotion,skidDuration} from "./monitor-opening.mjs?v=skid-1";
 import {geoLocal} from "./geo.mjs?v=0.8y-harbor";
 import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20270101-forward";
@@ -47,10 +48,11 @@ export function inspectionStep(l,v,ship,dt){
  const team=l.inspection;
  if(!team||team.done)return;
  if(l.stage==="collect"||l.stage==="return")team.returning=true;
+ advanceSortie(team,v,ship,dt);
  if(team.returning){
   if(!ship.hatchOpen||v?.interior?.buggyMounted)return;
   team.time=Math.max(0,Math.min(outsideAt,team.time)-dt);
-  if(team.time===0)team.done=true;
+  if(team.time===0&&!team.launch)team.done=true;
  }else{
   team.time+=dt;
   if(l.stage==="crash"&&team.time>5.55&&v?.seated&&v.hatchOpen&&v.toggleHatch({remote:true}).ok){
