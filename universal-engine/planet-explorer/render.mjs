@@ -1,3 +1,4 @@
+import {detailedSphere,planetProgram} from "./planet-detail.mjs?v=1";
 import {createOrbitSky,flybyRocks} from "./terra-orbit.mjs?v=1";
 import {planetDistance,bedCamera,approachCenter,cabinLight,glideNorth} from "./monitor-opening.mjs?v=limb-glide-1";
 import {bridgePortraitFov} from "./bridge-layout.mjs";
@@ -940,9 +941,10 @@ export class ExplorerRenderer{
   this.uXROcclusionEnabled=gl.getUniformLocation(pg,"uXROcclusionEnabled");
   this.uXROcclusionViewport=gl.getUniformLocation(pg,"uXROcclusionViewport");
   this.uXROcclusionDepth=gl.getUniformLocation(pg,"uXROcclusionDepth");
-  const earth=sphereGeometry(terrain,planet);this.R=earth.R;
+  this.planetDetail=planetProgram(gl,shader);
+  const earth=this.planetDetail?detailedSphere(terrain,planet,geoNormal,terrainSurface):sphereGeometry(terrain,planet);this.R=earth.R;
   this.globeIslands=new Mesh(gl,globeIslandGeometry(terrain,this.R));
-  this.globe=new Mesh(gl,earth.ground);this.cloud=new Mesh(gl,earth.clouds);
+  this.globe=new Mesh(gl,earth.ground);this.cloud=earth.clouds?new Mesh(gl,earth.clouds):null;
   this.orbitDetail=null;this.orbitDetailCenter=null;this.orbitDetailRadius=0;
   this.patch=null;this.distantLandscape=null;this.distantCenter=null;this.distantKey=null;this.lakeWater=null;this.riverWater=null;this.oceanWave=null;this.lastWaveAt=-1;this.marineClock=0;this.marine=null;this.groundClouds=null;this.trees=[];this.meadow=[];this.settlement=[];this.settlementDecor=[];this.residentMeshes=[];this.settlementId="pioneer";this.townInterior=null;this.townRoomMeshes=new Map();this.townIndoorAvatarMesh=null;this.screenTownResidents=[];this.screenTownBuildings=[];this.townSites=[];this.sceneryStats=null;this.patchKey=null;
    this.railway=null;this.railwaySecurity=null;this.trainInterior=null;this.trainClock=0;
@@ -3244,10 +3246,12 @@ export class ExplorerRenderer{
     const r=600/this.R;
     const planetVP=multiply4(vp,multiply4(translate(...approachCenter(opening)),scale3(r,r,r)));
     const sun=[.86,.65,.52];
-    this.drawMesh(this.globe,planetVP,sun,1,.14);
+    if(this.planetDetail)this.planetDetail.draw(this.globe,planetVP,sun,0,bodyById(this.planet.id),this.program);
+    else this.drawMesh(this.globe,planetVP,sun,1,.14);
     this.drawMesh(this.globeIslands,planetVP,sun,1,.56);
     gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-    this.drawMesh(this.cloud,planetVP,sun,.42,.32);
+    if(this.planetDetail)this.planetDetail.draw(this.globe,planetVP,sun,1,bodyById(this.planet.id),this.program);
+    else this.drawMesh(this.cloud,planetVP,sun,.42,.32);
     gl.depthMask(true);gl.disable(gl.BLEND);
    }else if(phase.showGlobe){
     const progress=v.progress||0;
@@ -3266,7 +3270,19 @@ export class ExplorerRenderer{
     const planetProjection=projectScreen(vp,celestial);
     if(planetProjection)this.shipTargets.push({...planetProjection,id:"planet",name:"目的惑星"});
     const globe=multiply4(translate(...celestial),scale3(radius,radius,radius));
-    this.drawMesh(this.shipPlanetSphere,multiply4(vp,globe),[.86,.91,.55],1,.88,rgb);
+    if(this.planetDetail){
+     const body=(v.status==="ascent"||v.status==="origin-orbit"?origin:target)||origin;
+     const local=body?.id===this.planet.id;
+     const matrix=multiply4(vp,multiply4(translate(...celestial),scale3(radius/this.R,radius/this.R,radius/this.R)));
+     const sun=[.86,.65,.52];
+     this.planetDetail.draw(this.globe,matrix,sun,local?0:2,body,this.program,rgb);
+     if(local)this.drawMesh(this.globeIslands,matrix,sun,1,.56);
+     if((body?.pressure??1)>0){
+      gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+      this.planetDetail.draw(this.globe,matrix,sun,1,body,this.program);
+      gl.depthMask(true);gl.disable(gl.BLEND);
+     }
+    }else this.drawMesh(this.shipPlanetSphere,multiply4(vp,globe),[.86,.91,.55],1,.88,rgb);
    }
    for(const star of contacts.filter(contact=>contact.type==="star"&&(!phase.airborneLandscape||pressure<.05))){
     const projection=projectScreen(vp,star.position);
@@ -3952,7 +3968,8 @@ export class ExplorerRenderer{
   const spin=-this.planet.rotationAngle,tilt=-this.planet.axialTiltDeg*DEG,sun=this.planet.solarDirection;
   const cs=Math.cos(spin),ss=Math.sin(spin),x=cs*sun.x+ss*sun.z,z=-ss*sun.x+cs*sun.z;
   const ct=Math.cos(tilt),st=Math.sin(tilt),light=[x,ct*sun.y-st*z,st*sun.y+ct*z];
-  this.drawMesh(this.globe,vp,light,1,.14);
+  if(this.planetDetail)this.planetDetail.draw(this.globe,vp,light,0,bodyById(this.planet.id),this.program);
+    else this.drawMesh(this.globe,vp,light,1,.14);
   this.drawMesh(this.globeIslands,vp,light,1,.56);
   // The global globe is coarse (degrees per triangle). Refine only the
   // visible landing neighbourhood as we move toward the cloud deck.
@@ -3976,7 +3993,9 @@ export class ExplorerRenderer{
    this.drawMesh(this.orbitDetail,vp,light,1,.22);
   }
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-  this.drawMesh(this.cloud,vp,light,.33,.32);gl.depthMask(true);gl.disable(gl.BLEND);
+  if(this.planetDetail)this.planetDetail.draw(this.globe,vp,light,1,bodyById(this.planet.id),this.program);
+    else this.drawMesh(this.cloud,vp,light,.33,.32);
+  gl.depthMask(true);gl.disable(gl.BLEND);
   control?.updateMechTargets?.(mechLocalVP? t=>projectScreen(mechLocalVP,[t.x-flight.pose.x,t.y-flight.pose.y,t.z-flight.pose.z]):null);
   if(mechLocalVP){
    // Draw metre-scale cockpit/chase objects in a second depth pass, avoiding
@@ -4187,7 +4206,8 @@ export class ExplorerRenderer{
   gl.useProgram(this.program);
   gl.uniform1f(this.uXROcclusionEnabled,0);
   gl.uniform3fv(this.uFogParams,new Float32Array([0,1,0]));
-  this.drawMesh(this.globe,vp,[.64,.93,.49],1,.92,[.38,1,.64]);
+  if(this.planetDetail)this.planetDetail.draw(this.globe,vp,[.64,.93,.49],3,bodyById(this.planet.id),this.program,[.38,1,.64]);
+  else this.drawMesh(this.globe,vp,[.64,.93,.49],1,.92,[.38,1,.64]);
  }
  /**
   * Headset-space first-person body: the head is deliberately hidden so it
@@ -5301,7 +5321,7 @@ export class ExplorerRenderer{
    for(const mesh of this.shipCrewFallbacks.values())mesh.destroy();
    this.shipCrewTalkMarker?.destroy();
    for(const fall of this.fallingTrees.values())fall.mesh.destroy();this.fallingTrees.clear();
-   this.orbitSky?.destroy();this.flybyDebris?.destroy();this.softShadowMesh?.destroy();if(this.skyProgram)this.gl.deleteProgram(this.skyProgram);
+   this.planetDetail?.destroy();this.orbitSky?.destroy();this.flybyDebris?.destroy();this.softShadowMesh?.destroy();if(this.skyProgram)this.gl.deleteProgram(this.skyProgram);
    this.gl.deleteProgram(this.program);
  }
 }
