@@ -13,8 +13,8 @@ test("seated pelvis follows seat height and animated model scale",()=>{
  assert.ok(Math.abs(y+.4-.74)<1e-9);
  assert.ok(Math.abs(z+.2)<1e-9);
 });
-test("crew face their chair direction and navigator faces forward",()=>{
- assert.equal(crewSeatYaw({id:"navigator",yaw:0}),Math.PI);
+test("crew face their inward-facing chair direction",()=>{
+ assert.equal(crewSeatYaw({id:"navigator",yaw:1.20}),1.20);
  assert.equal(crewSeatYaw({id:"engineer",yaw:-Math.PI/2}),-Math.PI/2);
 });
 test("missing pelvis uses finite nominal fallback",()=>{

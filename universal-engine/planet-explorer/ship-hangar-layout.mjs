@@ -1,3 +1,4 @@
+import {bridgeFloorOffset} from "./bridge-layout.mjs";
 import {accessDeck,accessHeight,UPPER_DECK_Y,ROOF_DECK_Y,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261229-mech-return";
 import {CAROUSEL,CAROUSEL_SLOTS,STERN_Z} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
 // Ship-local metres, floor of the lower deck at Y=0.
@@ -21,7 +22,7 @@ export const PARKING=Object.freeze({x:CAROUSEL_SLOTS[0].x,z:CAROUSEL_SLOTS[0].z}
 export const BUGGY_TURNTABLE=Object.freeze({...PARKING,radius:CAROUSEL.padRadius,captureRadius:.40,yaw:Math.atan2(-PARKING.x,PARKING.z-SHIP_STERN),angularSpeed:Math.PI/2});
 export const lowerDeck=i=>!!i&&(i.deck===undefined||i.deck==="lower");
 export function deckHeight(deck,z,hatch=true,rampEndY=-2){
- if(deck==="upper")return UPPER_Y;
+ if(deck==="upper")return UPPER_Y+bridgeFloorOffset(z);
  const access=accessHeight(deck,z);if(access!==null)return access;
  if(deck==="ramp")return UPPER_Y*Math.max(0,Math.min(1,(DECK_RAMP.end-z)/(DECK_RAMP.end-DECK_RAMP.descentStart)));
  return hatch&&z>EXIT_RAMP.start?rampEndY*Math.min(1,(z-EXIT_RAMP.start)/(EXIT_RAMP.end-EXIT_RAMP.start)):0;

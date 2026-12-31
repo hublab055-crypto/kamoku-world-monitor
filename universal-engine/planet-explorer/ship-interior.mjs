@@ -1,10 +1,12 @@
+import {BRIDGE_SEAT_Z,BRIDGE_ACCESS_Z,BRIDGE_CREW_Z,BRIDGE_CREW_X} from "./bridge-layout.mjs";
+import {BridgeDecisions} from "./bridge-decisions.mjs";
 import {ENGINE_ROOM,GENERATOR,RESERVE_BANK,ENGINE_PANEL,ENGINE_CREW,engineWallBlocked} from "./ship-engine-room.mjs";
 import {CABIN_USES,cabinUseAvailable,cabinPose,applyCabinLife,CREW_CABINS,crewCabinAt,crewCabinsBlocked,cabinRoute} from "./ship-cabin-life.mjs?v=20261228-life";
 import {normalizeCabin,cabinBlocked,cabinContains,cabinFootprint} from "./ship-personal-cabin.mjs?v=20261228-life";
 import {ARMORY_SHELVES} from "./ship-armory-layout.mjs?v=20261224-access";
 import {ShipSecurity,isSecurity} from "./ship-security.mjs?v=20261231-deck-training";
 import {UPPER_BULKHEADS,upperDoorHalfWidth,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,ROOF_MIN_Z,roofFixtureBlocked,FIRE_CONTROL,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261229-mech-return";
-import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,CAROUSEL_CONSOLE,SERVICE_BAY,PARKING,SHIP_STERN,EXIT_RAMP,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
+import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,CAROUSEL_CONSOLE,SERVICE_BAY,PARKING,SHIP_STERN,EXIT_RAMP,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261231-bridge-decisions";
 import {SHIP_WIDTH,SHIP_WALK_LIMIT,LIVING_FURNITURE,footprint} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20261231-deck-training";
 import {ShipCrewSocial} from "./ship-crew-social.mjs?v=20261223-defense-watch";
@@ -14,12 +16,12 @@ import {ShipCrewAutonomy} from "./ship-crew-autonomy.mjs?v=20261231-power-room";
 /** Local ship coordinates: forward -Z; lower floor Y=0. */
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const valid=v=>Number.isFinite(v);
-export const PILOT_SEAT_Z=-11.25;
-export const PILOT_ACCESS_Z=-9.7;
+export const PILOT_SEAT_Z=BRIDGE_SEAT_Z;
+export const PILOT_ACCESS_Z=BRIDGE_ACCESS_Z;
 export const SHIP_CREW=Object.freeze([
- {id:"navigator",name:"航法士",title:"副官",role:"航法・通信",x:-2.3,z:-10.8,yaw:0,seated:true},
+ {id:"navigator",name:"航法士",title:"副官",role:"航法・通信",x:-BRIDGE_CREW_X,z:BRIDGE_CREW_Z,yaw:1.20,seated:true},
  ...ENGINE_CREW,
- {id:"companion",name:"同行者",role:"火器管制・通信",x:2.3,z:-10.8,yaw:0,seated:true},
+ {id:"companion",name:"同行者",title:"火器管制官",role:"火器管制・通信",x:BRIDGE_CREW_X,z:BRIDGE_CREW_Z,yaw:-1.20,seated:true},
  {id:"security",name:"保安員1",role:"左舷前部機銃・与圧室",x:-3.5,z:14.1,yaw:Math.PI/2,seated:false},
  {id:"security-2",name:"保安員2",role:"右舷前部機銃",x:3.5,z:14.7,yaw:-Math.PI/2,seated:false},
  {id:"security-3",name:"保安員3",role:"左舷後部機銃",x:-2.1,z:15.65,yaw:Math.PI/2,seated:false},
@@ -27,7 +29,7 @@ export const SHIP_CREW=Object.freeze([
 ]);
 export const SHIP_STATIONS=Object.freeze([
  {id:"helm",name:"操縦席",x:0,z:PILOT_ACCESS_Z,radius:2.3},
- {id:"navigation",name:"航法コンソール",x:-2.3,z:-10.6,radius:1.8},
+ {id:"navigation",name:"航法コンソール",x:-BRIDGE_CREW_X,z:BRIDGE_CREW_Z,radius:1.8},
  {id:"cargo",name:"船倉マニフェスト",x:-1.8,z:13.55,radius:2.9},
  {id:"engine",name:"発電機制御盤",...ENGINE_PANEL,deck:"lower",radius:2.6},
  {id:"engine-door",name:"機関室 扉",x:0,z:ENGINE_ROOM.wallZ,deck:"lower",radius:2},
@@ -48,7 +50,8 @@ const lowerBlockers=[
  ...[MODELING_BENCH,ASSEMBLY_BENCH,HOTPLATE].map(b=>({x1:b.x-b.width/2,x2:b.x+b.width/2,z1:b.z-b.depth/2,z2:b.z+b.depth/2})),
 ];
 upperBlockers.push(
- ...ARMORY_SHELVES.map(footprint), // weapon racks and ammunition shelving, separate clear aisle
+ ...ARMORY_SHELVES.map(footprint),
+ ...[-1,1].map(side=>({x1:side*2.9-.6,x2:side*2.9+.6,z1:-12.43,z2:-11.81})), // weapon racks and ammunition shelving, separate clear aisle
  {x1:-1.0,x2:1.0,z1:PILOT_SEAT_Z-.65,z2:PILOT_SEAT_Z+.8}, // captain chair
  {x1:4.8,x2:6.1,z1:-11.25,z2:-9.6}
 );
@@ -73,7 +76,7 @@ export class ShipInterior{
   this.crew=SHIP_CREW.map(c=>{
     if(c.fixedDuty)return {...c,moving:false,following:false,returning:false,seatLocked:false,suitOn:false,securityManaged:false};
     const prior=Array.isArray(data.crew)?data.crew.find(v=>v?.id===c.id):null;
-    const migrate=prior?.seated&&![2,3,4,5].includes(data.layoutVersion);
+    const migrate=prior?.seated&&((data.bridgeLayout!==1&&["navigator","companion"].includes(c.id))||![2,3,4,5].includes(data.layoutVersion));
     const x=!migrate&&valid(prior?.x)?clamp(prior.x,-SHIP_WALK_LIMIT,SHIP_WALK_LIMIT):c.x;
     const oldArmoryHome=c.id==="security"?{x:-3.5,z:14.7}:c.id==="security-3"?{x:-2.1,z:15.3}:null;
     const moveHome=oldArmoryHome&&prior&&!prior.securityManaged&&!prior.following&&(!prior.deck||prior.deck==="upper")&&Math.hypot(prior.x-oldArmoryHome.x,prior.z-oldArmoryHome.z)<.30;
@@ -86,6 +89,8 @@ export class ShipInterior{
       {x:clamp(prior.routineTarget.x,-SHIP_WALK_LIMIT,SHIP_WALK_LIMIT),z:clamp(prior.routineTarget.z,-12.4,SHIP_STERN-.3)}:null,
      moving:false};
    });
+   this.bridge=new BridgeDecisions(data.bridge);
+   if(this.seated){this.x=0;this.z=PILOT_SEAT_Z;this.deck="upper";}
    this.social=new ShipCrewSocial(data.social);
    this.routine=new ShipCrewAutonomy(data.routine);
    this.duties=new CrewDuties(data.duties);this.security=new ShipSecurity(data.security);
@@ -93,7 +98,7 @@ export class ShipInterior{
   if(this.deck==="upper"&&this.z>DECK_RAMP.start&&this.z<DECK_RAMP.openingEnd&&Math.abs(this.x-DECK_RAMP.x)<DECK_RAMP.halfWidth+.27)this.x=DECK_RAMP.x-DECK_RAMP.halfWidth-.29;
   if(this.deck==="lower"&&this.z>INNER_HATCH_Z+.28)this.x=clamp(this.x,-EXIT_RAMP.halfWidth+.27,EXIT_RAMP.halfWidth-.27);
   if(this.deck==="lower"&&this.z>DECK_RAMP.start&&this.z<DECK_RAMP.end&&Math.abs(this.x)<DECK_RAMP.halfWidth+.27){this.x=DECK_RAMP.x;this.z=DECK_RAMP.end+.08;}
-  if(!this.canOccupy(this.x,this.z,{ignoreCrew:true})){this.x=0;this.z=-8.2;this.deck="upper";}
+  if(!this.seated&&!this.canOccupy(this.x,this.z,{ignoreCrew:true})){this.x=0;this.z=-8.2;this.deck="upper";}
  }
  get floorY(){return deckHeight(this.deck,this.z,this.hatchPassable,this.rampEndY);}
  canOccupy(x,z,{ignoreCrew=false,deck=this.deck}={}){
@@ -194,6 +199,7 @@ export class ShipInterior{
   if(!crew)return {ok:false,message:"乗員が見つかりません"};
   if(this.distance(crew)>CREW_REACH||!this.canReachCrew(crew))return {ok:false,message:crew.name+"には近づいてから話しかけてください"};
   this.lastCrewId=crew.id;
+  if(voyage?.active&&!voyage.isCrewTest&&id==="navigator")this.bridge.request("navigation");
   const status=voyage?.status;
   const responses={
    navigator:status==="orbit"?"目的天体の周回軌道に入りました。操縦席から着陸できます。":
@@ -207,7 +213,9 @@ export class ShipInterior{
    companion:"火器管制システムを監視しています。操縦室から自動防衛を操作できます。",
    security:"上部甲板へ出る前に宇宙服と与圧室のインターロックを確認してください。"
   };
-  return {ok:true,name:crew.name,message:responses[crew.id]||responses.security};
+  const message=responses[crew.id]||responses.security;
+  this.bridge.last={speakerId:id,text:message,remaining:6};
+  return {ok:true,name:crew.name,message};
  }
 
  // Context-sensitive furniture interaction; real gameplay state is committed by UI.
@@ -276,6 +284,7 @@ export class ShipInterior{
   this.social.advance(dt);
   if(!valid(dt)||dt<=0)return;
   if(this.cabinActivity&&((this.cabinActivity.elapsed+=Math.min(.16,dt))>=this.cabinActivity.duration||["ascent","vtol","touchdown","entry"].includes(context.status)))this.cabinActivity=null;
+  this.bridge.advance(Math.min(.16,dt),context);
   this.duties.prepare(this,dt,context,SHIP_CREW);
   this.routine.advance(this,dt,context);
   for(const [i,member] of this.crew.entries()){
@@ -370,7 +379,7 @@ export class ShipInterior{
    return {ok:false,message:"乗員に近づいてください"};
   return this.social.deepen(id,kind);
  }
- snapshot(){const evac=!!this.mechEVA;return {schemaVersion:2,layoutVersion:5,deck:evac?"lower":this.deck,x:evac?0:this.x,z:evac?(INNER_HATCH_Z+SHIP_STERN)/2:this.z,yaw:evac?0:this.yaw,pitch:evac?0:this.pitch,mode:this.mode,
+ snapshot(){const evac=!!this.mechEVA;return {schemaVersion:2,layoutVersion:5,bridgeLayout:1,bridge:this.bridge.snapshot(),deck:evac?"lower":this.deck,x:evac?0:this.x,z:evac?(INNER_HATCH_Z+SHIP_STERN)/2:this.z,yaw:evac?0:this.yaw,pitch:evac?0:this.pitch,mode:this.mode,
    engineRoomDoorOpen:this.engineRoomDoorOpen,lastCrewId:this.lastCrewId,personalCabin:normalizeCabin(this.personalCabin),seated:this.seated,suitOn:this.suitOn,hatchPassable:this.hatchPassable,orbitalExterior:this.orbitalExterior,innerHatchOpen:this.innerHatchOpen,roofInnerOpen:this.roofInnerOpen,roofOuterOpen:this.roofOuterOpen,
    crew:this.crew.map(c=>({id:c.id,x:c.x,z:c.z,yaw:c.yaw,deck:c.deck,suitOn:c.suitOn,securityManaged:c.securityManaged,following:c.following,seated:c.seated,returning:c.returning,seatLocked:c.seatLocked,
     routineTarget:c.routineTarget?{...c.routineTarget}:null})),social:this.social.snapshot(),routine:this.routine.snapshot(),duties:this.duties.snapshot(),security:this.security.snapshot()};}

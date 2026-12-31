@@ -1,6 +1,6 @@
 import {FactoryRunner,FACTORY_NODES} from "./factory-program.mjs";
-import {sourceItems,pickCargo,placeCargo} from "./gantry-cargo.mjs?v=20261229-mech-return";
-import {handlingAction} from "./hangar-handling.mjs?v=20261229-mech-return";
+import {sourceItems,pickCargo,placeCargo} from "./gantry-cargo.mjs?v=20261231-bridge-decisions";
+import {handlingAction} from "./hangar-handling.mjs?v=20261231-bridge-decisions";
 const check=(condition,message)=>{if(!condition)throw Error(message);};
 const result=r=>check(r?.ok,r?.message??"設備操作失敗");
 export function factoryAdapter(model,ledger,machine){

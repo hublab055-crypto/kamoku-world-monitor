@@ -1,3 +1,4 @@
+import {PILOT_SEAT_Z} from "../planet-explorer/ship-interior.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -11,7 +12,7 @@ const ray=(x,y,z)=>[1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1];
 test("all four cockpit switches including hatch are in reach of the pilot",()=>{
  assert.deepEqual(COCKPIT_SWITCHES.map(c=>c.id),["scan","weapon","fire","hatch"]);
  for(const switchCap of COCKPIT_SWITCHES)
-  assert.ok(Math.hypot(switchCap.position[0],switchCap.position[1]-1.25,switchCap.position[2]+11.25)<1);
+  assert.ok(Math.hypot(switchCap.position[0],switchCap.position[1]-1.25,switchCap.position[2]-PILOT_SEAT_Z)<1);
 });
 const controlRay=(id,dx=0,dz=0)=>{
  const p=COCKPIT_SWITCHES.find(c=>c.id===id).position;
