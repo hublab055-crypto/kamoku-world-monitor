@@ -369,11 +369,12 @@ export class SquadEngine{
  }
  /** Call once per animation frame before the lead controller updates.
   * Automatic commands never override direct input; manual orders have cooldown. */
- advance(dt,{manualLead=false}={}){
+ advance(dt,{manualLead=false,eligible=()=>true}={}){
   if(!Number.isFinite(dt)||dt<0)throw TypeError("Invalid squad delta");
   dt=clamp(dt,0,.1);
   if(dt>0)this.updateFormationFollowers(dt,null,null,{manualLead});
   for(const a of this.agents){
+   if(!eligible(a)){a.control.clearMoveTarget();a.control.moving=false;continue;}
    if(a.hp<=0){a.control.clearMoveTarget();a.task=null;a.auto=false;a.status="戦闘不能";continue;}
    if(a.id!=="player"&&a.mechStagger>0){a.mechStagger=Math.max(0,a.mechStagger-dt);a.control.moving=false;continue;}
    if(a.id!=="player"){

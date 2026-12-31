@@ -1,5 +1,5 @@
 /** Shared WebGL2 geometry: the cabin is drawn on the same framebuffer and view matrix as the world. */
-import {landscapePhase} from "./ship-entry-landscape.mjs?v=20261231-entry-landscape";
+import {landscapePhase} from "./ship-entry-landscape.mjs?v=continuous-fall-2";
 import {ESCAPE_ALTITUDE_M} from "./ship-journey.mjs?v=20270101-bridge-five";
 import {createShipGeometry} from "./ship-interior-3d.mjs?v=detail27";
 export function triangleSoupToIndexed(soup){
