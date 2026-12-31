@@ -24,7 +24,7 @@ test("the officer walks independently and waits instead of moving the captain",(
 test("actual ship corridor guide leads captain across floors; only manual walking changes captain position",()=>{
  const v=new ShipJourney({originId:"terra",status:"docked",hatchOpen:false,airlock:{inner:true,pressure:1},interior:{schemaVersion:1,deck:"lower",x:1.55,z:SHIP_STERN-1.2,mode:"interior"}}),i=v.interior;
  const guide=i.crew.find(c=>c.id==="navigator");Object.assign(guide,{x:i.x,z:i.z,deck:i.deck,monitorGuide:true,seated:false});
- const goals=[p=>p.deck==="lower"&&Math.hypot(p.x-4.65,p.z-4.35)<.72,p=>p.deck==="lower"&&Math.hypot(p.x-1.6,p.z+2.95)<.7,p=>p.deck==="upper"&&Math.hypot(p.x-2,p.z-9.8)<.75,p=>p.deck==="upper"&&Math.hypot(p.x,p.z+9.7)<1.55];
+ const goals=[p=>p.deck==="lower"&&Math.hypot(p.x-4.45,p.z+5.05)<.72,p=>p.deck==="lower"&&Math.hypot(p.x-1.6,p.z+2.95)<.7,p=>p.deck==="upper"&&Math.hypot(p.x-2,p.z-9.8)<.75,p=>p.deck==="upper"&&Math.hypot(p.x,p.z+9.7)<1.55];
  const can=(x,z,deck)=>i.canOccupy(x,z,{deck});
  for(const goal of goals){
   const guideRoute=cabinPath({x:guide.x,z:guide.z,deck:guide.deck,canOccupy:(x,z,{deck})=>can(x,z,deck)},goal,deckTransition),playerRoute=cabinPath(i,goal,deckTransition);

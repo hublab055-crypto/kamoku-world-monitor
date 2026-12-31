@@ -77,6 +77,14 @@ export function stepMech(p,input,dt,{surface=false,space=false,ground,blocked=()
 }
 export function mechCanUse(p,surface){return !!(mechReady(p)&&(p.hull??200)>0&&!(p.landingRemaining>0)&&(surface||p?.space));}
 export function mechTarget(p,targets,range,heading=p.yaw,pitch=p.aimPitch??0,options){return mechAimTarget(p,targets,range,heading,pitch,options);}
+export const BOARD_SECONDS=3.6;
+export function boardingPose(t){
+ const smooth=(a,b)=>{const x=clamp((t-a)/(b-a),0,1);return x*x*(3-2*x);};
+ const climb=smooth(.15,.66),enter=smooth(.62,.87);
+ return {hatch:smooth(0,.2)*(1-smooth(.82,1)),climb,enter,
+  z:-1.65+.65*smooth(0,.32)+.94*enter,y:.86*climb+.33*enter,
+  turn:Math.PI*enter,step:Math.sin(6*Math.PI*climb)*.045*(1-enter)};
+}
 export function mechVisual(v,p){
  const steel=[.38,.48,.49],armor=[.64,.67,.57],dark=[.09,.14,.17],blue=[.15,.60,.72],silver=[.69,.73,.74],orange=[.90,.57,.15];
  const parts=[],s=clamp(p.mechStance??(v.surfacePose?1:0),0,1),air=p.space||p.lift>.1,gait=mechGaitLegs({...p,mechStance:s});
@@ -88,7 +96,9 @@ export function mechVisual(v,p){
   // Telescoping ornamental cylinder follows the two changing joint centres.
   const t=f=>a.map((n,i)=>n+(b[i]-n)*f),off=q=>[q[0]+k*.25,q[1],q[2]+.15],u=off(t(.13)),v=off(t(.62)),w=off(t(.92));
   const tube=(a,b,d,c)=>{const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];return {shape:"cylinder",x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,z:(a[2]+b[2])/2,w:d,h:Math.hypot(dx,dy,dz),d,color:c,rx:Math.atan2(Math.hypot(dx,dz),dy),ry:Math.atan2(dx,dz),center:true};};
-  return [tube(u,v,.18,dark),tube(off(t(.45)),w,.091,silver),tube(off(t(.53)),off(t(.69)),.21,steel),cyl(...u,.23,.14,.23,orange),cyl(...w,.18,.11,.18,silver)];
+  const hose=f=>{const q=off(t(f));return [q[0]+k*(.12+.075*Math.sin(f*Math.PI)),q[1],q[2]+.08];};
+  return [tube(hose(.14),hose(.48),.044,dark),tube(hose(.48),hose(.87),.044,dark),
+   tube(hose(.44),hose(.49),.061,silver),tube(off(t(.16)),off(t(.22)),.202,silver),tube(u,v,.18,dark),tube(off(t(.45)),w,.091,silver),tube(off(t(.53)),off(t(.69)),.21,steel),cyl(...u,.23,.14,.23,orange),cyl(...w,.18,.11,.18,silver)];
  };
  const root=mechFlightRoot(p),stream=clamp((p.flightLean??0)/1.45,0,1);
  const emit=(role,details)=>{if(v.service?.removed===role)return;
@@ -130,6 +140,9 @@ export function mechVisual(v,p){
  const hatchOpen=clamp(v.boardingProgress??(v.boarding?1:0),0,1),ha=hatchOpen*2.55;
  // Keep the visor frame and inspection lamps rigidly attached to the hinge.
  const trim=(x,y,z,w,h,d,c)=>box(x,chestY+.29+y*Math.cos(ha)+z*Math.sin(ha),-.52-y*Math.sin(ha)+z*Math.cos(ha),w,h,d,c,-ha);
+ if(hatchOpen>0)emit("access",[-1,1].flatMap(k=>[
+  link([k*.32,1.47,-.48],[k*.32,1.47-1.23*hatchOpen,-.48-.54*hatchOpen],.049,steel),
+  ...[.28,.56,.84].map(f=>box(k*.16,1.47-1.23*f*hatchOpen,-.48-.54*f*hatchOpen,.32,.044,.12,silver))]));
  emit("hatch",[
   trim(0,-.45,-.085,.98,.16,.05,steel),
   ...[-1,1].flatMap(k=>[trim(k*.485,-.27,-.087,.065,.49,.05,armor),
@@ -139,6 +152,10 @@ export function mechVisual(v,p){
  for(const {k,knee,hip,foot,armSwing:walk} of gait.legs){
   emit(k<0?"leftLeg":"rightLeg",[
    ...bearing(knee,k,.29,.45),
+   ...[.22,.52,.80].map(f=>{
+    const q=u=>knee.map((n,i)=>n+(foot[i]-n)*u+[k*.09,.04,-.235][i]);
+    return link(q(f-.11),q(f+.11),.205,armor);
+   }),
    box(foot[0],foot[1]+.072,foot[2]-.38,.62,.134,.29,armor,-.24),
    box(foot[0],Math.max(.15,foot[1]-.1),foot[2]-.515,.44,.074,.034,orange),
    link(hip,knee,.55,steel),link(knee,foot,.46,armor),...hydraulic(hip,knee,k),...hydraulic(knee,foot,k),cyl(...knee,.55,.24,.55,dark),cyl(...hip,.48,.25,.48,silver),
@@ -155,6 +172,10 @@ export function mechVisual(v,p){
   if(k>0)rightHand=hand;else leftHand=hand;
   emit(k<0?"leftArm":"rightArm",[
    ...bearing(elbow,k,.225,.32),
+   box(k*1.05,shoulderY+.37,.015,.76,.17,.84,armor,-.12),
+   box(k*1.38,shoulderY+.15,.015,.10,.39,.75,steel),
+   ...[-1,1].map(j=>cyl(k*1.44,shoulderY+.19,j*.23,.084,.046,.084,silver)),
+   ...[-1,1].map(j=>link([k*.64,chestY+.31,.34],[k*1.07,shoulderY+.12,.41+j*.055],.055,j<0?dark:steel)),
    ...bearing(shoulder,k,.32,.42),
    box(k*1.02,shoulderY+.06,-.38,.49,.28,.05,dark),
    ...[-1,0,1].map(i=>box(k*1.02,shoulderY+.06+i*.085,-.414,.41,.04,.055,i===1?orange:steel,-.28)),

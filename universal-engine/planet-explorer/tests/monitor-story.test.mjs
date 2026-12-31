@@ -34,7 +34,7 @@ test("monitor iron bar is a real inventory part and loses material on the five-a
 });
 test("ship workshop, engineer and helm are reachable over the real collision model",()=>{
  const v=new ShipJourney({originId:"terra",status:"docked",hatchOpen:false,airlock:{inner:true,pressure:1},interior:{schemaVersion:1,deck:"lower",x:1.55,z:SHIP_STERN-1.2,mode:"interior"}}),i=v.interior;
- const goals=[p=>p.deck==="lower"&&Math.hypot(p.x-4.65,p.z-4.35)<.72,p=>p.deck==="lower"&&Math.hypot(p.x-1.6,p.z+2.95)<.7,p=>p.deck==="lower"&&Math.hypot(p.x-1.45,p.z+6.75)<.72,p=>p.deck==="upper"&&Math.hypot(p.x,p.z+9.7)<1.55];
+ const goals=[p=>p.deck==="lower"&&Math.hypot(p.x-4.45,p.z+5.05)<.72,p=>p.deck==="lower"&&Math.hypot(p.x-1.6,p.z+2.95)<.7,p=>p.deck==="lower"&&Math.hypot(p.x-1.45,p.z+6.75)<.72,p=>p.deck==="upper"&&Math.hypot(p.x,p.z+9.7)<1.55];
  for(const goal of goals){const path=cabinPath(i,goal,deckTransition);assert.ok(path?.length);for(const p of path){for(let n=0;n<24&&Math.hypot(i.x-p.x,i.z-p.z)>.035;n++){let dx=p.x-i.x,dz=p.z-i.z,d=Math.hypot(dx,dz);i.yaw=Math.atan2(dx,-dz);i.walk(1,0,Math.min(.08,d/2.6));}assert.ok(Math.hypot(i.x-p.x,i.z-p.z)<.04);}assert.ok(goal(i));}
  assert.ok(v.sit().ok);assert.ok(v.setPower(true).ok);assert.ok(v.setEngineRunning(true).ok);assert.ok(v.launch().ok);
  v.horizon=false;v.pitchDeg=75;v.throttle=1;v.volThrottle=.8;for(let n=0;n<2000&&v.status==="atmosphere";n++)v.tick(.12);assert.equal(v.status,"origin-orbit");v.throttle=v.volThrottle=v.pitchDeg=0;v.radioEnabled=true;

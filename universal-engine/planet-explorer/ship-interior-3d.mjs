@@ -308,6 +308,12 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2,includeC
    for(let j=0;j<9;j++)a.push(geometry[i+j]);
   }
  }
+ // Glazing seals, raised aluminium reveals and overhead service runs.
+ for(const k of [-1,1]){
+  for(const x of [3.13,3.18])box(a,k*x,1.51,-12.90,.035,2.86,.055,x===3.13?"dark":"frame");
+  for(const y of [.13,2.90])box(a,k*1.57,y,-12.90,3.14,.045,.075,"frame");
+  for(const y of [.13,2.75])box(a,k*10.39,y,-10,.08,.06,5.8,"frame");
+ }
  // Raise the existing cockpit and living deck; leave the workshop at Y=0.
  for(let i=1;i<a.length;i+=9)a[i]+=UPPER_Y;
  if(includeCabin)for(const n of personalCabinSoup(undefined,UPPER_Y))a.push(n);
@@ -315,6 +321,23 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2,includeC
  for(const side of [-1,1]){
   box(a,side*(SHIP_HALF_WIDTH+.08),UPPER_Y/2,(SHIP_STERN-13.1)/2,.23,UPPER_Y,SHIP_STERN+13.1,"wall");
   box(a,side*(SHIP_HALF_WIDTH+EXIT_RAMP.halfWidth)/2,UPPER_Y/2,SHIP_STERN+.08,SHIP_HALF_WIDTH-EXIT_RAMP.halfWidth,UPPER_Y,.27,"wall");
+ }
+ // Round pipe bundles, insulated cables and band clamps along both decks.
+ for(const side of [-1,1])for(const [height,start] of [[UPPER_Y-.95,-12.7],[UPPER_Y+2.52,-6.6]]){
+  const x=side*(SHIP_HALF_WIDTH-.24);
+  for(const [dy,r,col] of [[0,.105,[.48,.57,.64]],[.26,.068,[.56,.33,.17]],[-.22,.031,[.055,.08,.11]],[-.31,.029,[.13,.43,.54]],[-.40,.027,[.73,.34,.12]]]){
+   for(let n=0;n<10;n++){
+    const segment=i=>{const t=i*Math.PI/5;return [Math.cos(t),Math.sin(t)]};
+    for(const [i,z] of [[n,start],[n,24],[n+1,24],[n,start],[n+1,24],[n+1,start]]){
+     const [nx,ny]=segment(i);a.push(x+r*nx,height+dy+r*ny,z,nx,ny,0,...col);
+    }
+   }
+  }
+  for(let z=start+.36;z<24;z+=2.2){
+   box(a,x,height-.06,z,.24,.86,.063,"frame");
+   box(a,x-side*.13,height-.06,z,.035,.14,.09,"dark");
+   box(a,side*(SHIP_HALF_WIDTH-.06),height-1.29,z,.10,1.36,.085,"frame");
+  }
  }
  box(a,0,UPPER_Y/2,-13.08,SHIP_WIDTH,UPPER_Y,.27,"wall");
  box(a,0,(HATCH_HEIGHT+UPPER_Y)/2,SHIP_STERN+.08,EXIT_RAMP.halfWidth*2,UPPER_Y-HATCH_HEIGHT,.28,"wall");
