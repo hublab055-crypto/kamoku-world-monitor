@@ -52,24 +52,32 @@ export function planetDistance(o){
 }
 export function openingSystems(v,o){
  if(v.status!=="orbit")return;
- v.throttle=0;v.volThrottle=0;v.heading=0;v.pitchDeg=0;v.attitudeYawDeg=0;
+ v.throttle=0;v.volThrottle=0;v.heading=0;
+ const fall=fallFraction(o);
+ v.pitchDeg=-6*smooth(fall);
+ v.attitudeYawDeg=entryPose(0).attitudeYawDeg+8*(1-smooth(fall));
+ v.rollDeg=12*smooth(fall);
  if(blackout(o)){
   v.powerPlant.trip("tutorial",0);v.powerPlant.reserveSeconds=0;
   v.powerOn=false;v.engineRunning=false;v.autopilot=false;
  }else if(o.phase==="recovery"||o.phase==="complete"){
   if(!v.powerPlant.reserveSeconds)v.powerPlant.reserveSeconds=60;
   v.powerOn=true;v.engineRunning=true;
-  if(o.time>=6||o.phase==="complete"){v.monitorBelly=true;v.enterAtmosphere();v.pitchDeg=emergencyPitch(0);}
+  if(o.time>=6||o.phase==="complete"){v.monitorBelly=true;if(v.enterAtmosphere().ok)Object.assign(v,entryPose(0));}
  }
 }
 
 // The initial sight line passes 5% above the limb. After loss of control
 // the nose turns into the planet while the range continues to fall.
+function fallFraction(o){
+ return (o.phase==="approach"?Math.max(0,o.time-33):o.phase==="decision"?4:o.phase==="recovery"?4+o.time:0)/10;
+}
 export function approachCenter(o){
- const d=planetDistance(o);
- const fall=o.phase==="approach"?Math.max(0,o.time-33):o.phase==="decision"?4:o.phase==="recovery"?4+o.time:0;
- const x=630*(1-smooth(fall/10));
- return [x,-.025*d,-Math.sqrt(d*d-x*x)];
+ // Port is -X. Let the limb sink below the nose instead of crossing to starboard.
+ const d=planetDistance(o),f=smooth(fallFraction(o));
+ const x=630*(f-1),down=.025+f*(Math.asin(600/680)-6*Math.PI/180-.025);
+ const range=Math.sqrt(d*d-x*x);
+ return [x,-range*Math.sin(down),-range*Math.cos(down)];
 }
 export function cabinLight(o){
  if(!o)return 1;
@@ -92,7 +100,9 @@ export const glideLine=t=>glideLines.findLast(line=>t>=line[0]);
 export const glideDuration=12;
 // The ship initially skims the limb, then drops and finally flares.
 export function emergencyPitch(p){
- return -6-65*smooth(p/.66)+54*smooth((p-.66)/.34);
+ // Begin easing out sooner. Both sides of the glide boundary pitch up at 3.8 deg/s.
+ const u=Math.max(0,(p-.55)/.45);
+ return p>=1?-17:-6-65*smooth(p/.55)+54*smooth(u)+(3.8*.45/entryRate)*u*u*(u-1);
 }
 export const skidDuration=7;
 export function skidMotion(t){
@@ -105,13 +115,35 @@ export function glideNorth(t){
  const remaining=Math.max(0,glideDuration-t);
  return skidMotion(0).north-remaining*(48+83.5*remaining/glideDuration);
 }
+export const entryRate=.055;
+const glideSink=700*1.84/glideDuration;
+function course(north,speed){
+ // East offset and its tangent come from the same arc. The heading decreases
+ // all the way to zero, where the belly skid runs straight along the pad.
+ const d=Math.max(0,-north+skidMotion(0).north),k=d/(d+3000);
+ const slope=.45*k*(2-k);
+ return {airNorth:north,airEast:-.45*d*k,airSpeed:speed*Math.hypot(1,slope),
+  attitudeYawDeg:Math.atan(slope)*180/Math.PI,rollDeg:12*smooth(d/3500)};
+}
+export function entryPose(p){
+ const q=1-p,a=215/entryRate,b=(167/glideDuration)/(2*entryRate**2),c=11710-a-b;
+ const north=glideNorth(0)-q*(a+q*(b+q*c));
+ const speed=entryRate*(a+2*b*q+3*c*q*q);
+ // Hermite altitude matches the glide's 700 m height and downward velocity.
+ const h=glideSink/entryRate,j=3*6300-2*h-130/entryRate,k=6300-h-j;
+ return {...course(north,speed),airAltitude:700+q*(h+q*(j+q*k)),
+  airVerticalVelocity:-entryRate*(h+2*j*q+3*k*q*q),pitchDeg:emergencyPitch(p)};
+}
+export function glidePose(t){
+ const u=t/glideDuration;
+ return {...course(glideNorth(t),215-167*u),
+  pitchDeg:-17+19*smooth(u)+3.8*glideDuration*u*(1-u)**2,
+  airAltitude:700*(1-u)*(1-.84*u),airVerticalVelocity:-(700/glideDuration)*(1.84-1.68*u)};
+}
 export function glideStep(v,story,dt){
  const t=story.glideTime=Math.min(glideDuration,(story.glideTime||0)+dt);
- v.monitorBelly=true;v.gearMode="up";v.throttle=0;v.volThrottle=0;v.attitudeYawDeg=0;
- const u=t/glideDuration;
- v.airSpeed=215-167*u;v.pitchDeg=-17+19*smooth(u);
- v.airEast=0;v.airNorth=glideNorth(t);
- v.airAltitude=700*(1-u)*(1-.84*u);v.airVerticalVelocity=-(700/glideDuration)*(1.84-1.68*u);
+ v.monitorBelly=true;v.gearMode="up";v.throttle=0;v.volThrottle=0;
+ Object.assign(v,glidePose(t));
  if(t<glideDuration)return;
  const elapsed=story.skidTime=story.skidTime==null?0:Math.min(skidDuration,story.skidTime+dt);
  const motion=skidMotion(elapsed);
@@ -152,10 +184,11 @@ export function flightNoise(){
   master.gain.setTargetAtTime(Math.min(1,volume),now,.1);
   const hit=skid?Math.exp(-v.skidTime*9):0;
   const drag=skid?Math.sqrt(v.airSpeed/48):0;
-  low.gain.setTargetAtTime(entry ? .45+1.9*v.stageProgress:4.5*hit+drag,now,skid ? .012:.24);
+  const blend=entry?smooth((v.stageProgress-.81)/.19):1;
+  low.gain.setTargetAtTime(entry ? (.45+1.9*v.stageProgress)*(1-blend):4.5*hit+drag,now,skid ? .012:.24);
   grit.filter.frequency.setTargetAtTime(490+drag*1440,now,.04);
   grit.gain.setTargetAtTime(.54*hit+drag*(.45+.14*Math.sin(now*43)+.09*Math.sin(now*117)),now,.015);
   wind.filter.frequency.setTargetAtTime(480+690*speed+70*Math.sin(now*2.1),now,.1);
-  wind.gain.setTargetAtTime(glide&&!skid ? .28+.55*speed:0,now,.23);
+  wind.gain.setTargetAtTime(skid?0:blend*(.28+.55*speed),now,.23);
  };
 }

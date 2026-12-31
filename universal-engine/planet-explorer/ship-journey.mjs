@@ -1,4 +1,4 @@
-import {emergencyPitch} from "./monitor-opening.mjs?v=skid-1";
+import {entryPose,entryRate} from "./monitor-opening.mjs?v=left-glide-1";
 import {guidedEntryPitchDeg} from "./ship-entry-landscape.mjs?v=20261231-entry-pitch";
 import {ShipPowerPlant} from "./ship-power-plant.mjs";
 import {isStationPort,isDockPort,canonicalStationId} from "./space-station.mjs?v=20261231-orbital-nav";
@@ -629,7 +629,7 @@ export class ShipJourney{
   const docking=tickCarrierDocking(this,step);if(docking)return docking;
   // Return to wings-level when the pilot releases the stick. Autolevel
   // is stronger when horizon hold or autopilot is selected.
-  this.rollDeg*=Math.exp(-step*(this.horizon||this.autopilot?4.2:1.55));
+  if(!this.monitorBelly)this.rollDeg*=Math.exp(-step*(this.horizon||this.autopilot?4.2:1.55));
   if(Math.abs(this.rollDeg)<.025)this.rollDeg=0;
   if(this.inWarp&&this.canTranslate)return this.tickWarp(step);
   if(this.canTranslate&&this.pendingDestination)this.applyPendingDestination();
@@ -711,9 +711,14 @@ export class ShipJourney{
    if(this.stageProgress>=1){this.status="origin-orbit";this.stageProgress=0;this.applyPendingDestination();}
   }else if(this.status==="entry"){
    this.fuel=Math.max(0,this.fuel-step*Math.abs(thr)*.28);
-   this.stageProgress=clamp(this.stageProgress+step*(.055+Math.max(0,thr)*.12),0,1);
-   this.pitchDeg=this.monitorBelly?emergencyPitch(this.stageProgress):guidedEntryPitchDeg(this.stageProgress);
-   if(this.stageProgress>=1){this.status="atmosphere";this.stageProgress=1;this.airAltitude=700;this.airEast=0;this.airNorth=0;this.airSpeed=0;this.airVerticalVelocity=0;}
+   this.stageProgress=clamp(this.stageProgress+step*(this.monitorBelly?entryRate:.055+Math.max(0,thr)*.12),0,1);
+   if(this.monitorBelly){
+    Object.assign(this,entryPose(this.stageProgress));
+    if(this.stageProgress>=1)this.status="atmosphere";
+   }else{
+    this.pitchDeg=guidedEntryPitchDeg(this.stageProgress);
+    if(this.stageProgress>=1){this.status="atmosphere";this.stageProgress=1;this.airAltitude=700;this.airEast=0;this.airNorth=0;this.airSpeed=0;this.airVerticalVelocity=0;}
+   }
   }else{
    const before=this.routeAlong;
    const motion=advanceRouteMotion({
