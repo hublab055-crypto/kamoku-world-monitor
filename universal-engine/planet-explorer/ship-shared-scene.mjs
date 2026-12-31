@@ -1,4 +1,5 @@
 /** Shared WebGL2 geometry: the cabin is drawn on the same framebuffer and view matrix as the world. */
+import {landscapePhase} from "./ship-entry-landscape.mjs?v=20261231-entry-landscape";
 import {ESCAPE_ALTITUDE_M} from "./ship-journey.mjs?v=20261231-power-room";
 import {createShipGeometry} from "./ship-interior-3d.mjs?v=20261231-power-room";
 export function triangleSoupToIndexed(soup){
@@ -34,14 +35,5 @@ export function celestialBallGeometry(color=[.5,.65,.84],rings=22,sectors=42){
 }
 /** Coordinate mapping from starship world frame to its local camera origin; floor at y=0. */
 export function groundScenePhase(voyage){
- const status=voyage?.status||"docked",p=Math.max(0,Math.min(1,voyage?.stageProgress||0));
- const near=status==="docked"||status==="landed"||status==="touchdown"||status==="ascent"||status==="entry"||status==="atmosphere"||status==="vtol";
- const lift=status==="ascent"?Math.pow(p,2)*7000:status==="entry"?700+Math.pow(1-p,2)*6300:["atmosphere","vtol"].includes(status)?voyage.airAltitude:0;
- const sky=status==="docked"||status==="landed"||status==="touchdown"?1:
-   status==="ascent"?1-p:status==="entry"?p:status==="atmosphere"?Math.max(0,Math.min(1,(ESCAPE_ALTITUDE_M-lift)/5000)):status==="vtol"?1:0;
- // While entering, a wide destination terrain patch replaces the orbit planet
- // before the spacecraft drops into the low-altitude landing corridor.
- const terrainDistance=status==="entry"?5000:1100;
- return {near,lift,sky,showGround:near&&lift<terrainDistance,
-  showGlobe:!["atmosphere","vtol"].includes(status)&&status!=="docked"&&status!=="landed"&&status!=="touchdown"&&!(status==="entry"&&lift<3500)};
+ return landscapePhase(voyage,ESCAPE_ALTITUDE_M);
 }
