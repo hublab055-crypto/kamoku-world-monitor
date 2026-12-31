@@ -3,7 +3,7 @@ import {groundFacilities,facilityParts} from "./starway-facility-scene.mjs?v=202
 import {largeShuttlePose} from "./large-ship.mjs?v=20261231-rescue-ring";
 import {spokeGeometry,spokeLiftPose,spokeDistrictMatrix} from "./station-spokes.mjs";
 import {ENGINE_ROOM,GENERATOR,RESERVE_BANK,ENGINE_PANEL} from "./ship-engine-room.mjs";
-import {mechVisual} from "./crew-mech.mjs?v=20261230-mech-navigation";
+import {mechVisual} from "./crew-mech.mjs?v=20261231-m01-utility";
 import {cityGreeneryGeometry,ringGreenerySector,greenerySectorCenter,GREENERY_SECTOR_LENGTH} from "./station-greenery-geometry.mjs?v=20261228-water-core";
 import {CREW_CABINS} from "./ship-cabin-life.mjs?v=20261228-life";
 import {personalCabinGeometry} from "./ship-personal-cabin-geometry.mjs?v=20261228-life";
@@ -33,7 +33,7 @@ import {appearanceColors} from "./gear-appearance.mjs?v=20261231-personal-combat
 import {deckFlightVisuals,turretMuzzle} from "./turret-flight.mjs?v=20261224-deck-sight";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 import {radarGridGeometry,RADAR_RADIUS,normalizeRadarRange,SENSOR_COLORS} from "./ship-radar.mjs?v=20261223-defense-watch";
-import {SECURITY_HANGAR_PADS,RADAR_MOUNT,OPTICAL_MOUNT,ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,BARRIER_MOUNT,INNER_HATCH_Z,turretShotVisual,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261229-mech-return";
+import {SECURITY_HANGAR_PADS,RADAR_MOUNT,OPTICAL_MOUNT,ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,BARRIER_MOUNT,INNER_HATCH_Z,turretShotVisual,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261231-m01-utility";
 import {buggyChaseCamera,cameraInRenderPatch} from "./buggy-camera.mjs?v=20261229-mech-return";
 import {PORT_BERTHS,PORT_OCCUPIED,PORT_FLOOR,officerFor,portStaff} from "./carrier-port.mjs?v=20261231-orbital-nav";
 import {guideGaze} from "./monitor-guide.mjs?v=20261231-polish";
@@ -42,7 +42,7 @@ import {MONITOR_BUGGY_LAYOUT} from "./buggy-spec.mjs?v=20261230-follow";
 import {CAROUSEL,CAROUSEL_SLOTS} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
 import {fastenerGeometry,FASTENER_SHAPES} from "./buggy-fastener-geometry.mjs";
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261229-mech-return";
-import {normalizeTurrets,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261229-mech-return";
+import {normalizeTurrets,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261231-m01-utility";
 import {shipTurretGeometry,TURRET_TRUNNION_Y} from "./ship-turret-geometry.mjs?v=20261229-mech-return";
 import {UPPER_Y,deckHeight,lowerDeck,BUGGY_TURNTABLE,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
 import {partQuat,quaternionMatrix} from "./assembly-pose.mjs";
@@ -58,7 +58,7 @@ import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
-import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261231-deck-training";
+import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261231-m01-utility";
 import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261231-deck-training";
 import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=20261231-power-room";
 import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261231-deck-training";
@@ -129,7 +129,7 @@ import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,g
 import {airborneTerrainGeometry,flightCloudLayers,cloudCrossingHaze} from "./ship-entry-landscape.mjs?v=20261231-entry-pitch";
 import {shipCameraPose} from "./ship-view-controls.mjs?v=20261229-mech-return";
 import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261231-orbital-nav";
-import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261231-orbital-nav";
+import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261231-m01-utility";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {CAPTURE_DURATION_SECONDS,capturePose,captureStars,captureStarGeometry} from "./custody-effects.mjs?v=0.9i-capture";
 import {GUARD_POSTS} from "./law-system.mjs?v=0.9e-guard";
@@ -1771,7 +1771,7 @@ export class ExplorerRenderer{
  }
  drawRoofSensors(vp,ops,external=true,elapsed=0){
   const y=ROOF_DECK_Y+(external?2:0),light=[.8,.9,1];
-  for(const pad of SECURITY_HANGAR_PADS)this.drawHostileMech(vp,translate(pad.x,y+.09,pad.z),{yaw:0,security:true});
+  for(const pad of SECURITY_HANGAR_PADS.slice(ops?.storyM01Deployed??0))this.drawHostileMech(vp,translate(pad.x,y+.09,pad.z),{yaw:0,security:true,utility:true});
   for(const m of [RADAR_MOUNT,OPTICAL_MOUNT]){
    const part=ops?.modules?.[m.id];if(part?.installed===false)continue;
    const online=part?.integrity!==0,base=multiply4(vp,translate(m.x,y,m.z)),draw=(shape,transform,color)=>this.drawMesh(this.ownerPrimitiveMeshes[shape],multiply4(base,transform),light,1,.90,color);
@@ -1877,7 +1877,7 @@ export class ExplorerRenderer{
  // Stylised original game-unit meshes; reuse pooled primitive geometry.
  drawHostileMech(vp,base,unit){
   const root=multiply4(base,rotateY(-unit.yaw)),tint=unit.security?[.48,.82,1]:unit.flash>0?[1,.55,.35]:[.68,.37,.30];
-  const parts=mechVisual({id:"hostile",gear:{hand:"autocannon",shoulder:"cannon"}},{x:0,y:0,z:0,yaw:0,mechStance:unit.security?0:1,gaitPhase:unit.gaitPhase??0,gaitBlend:unit.gaitBlend??0,gaitForward:1,actionTime:unit.actionTime??0,actionSlot:"hand"});
+  const parts=mechVisual({id:"hostile",gear:unit.utility?{hand:"drill",left:"grapple",shoulder:"none"}:{hand:"autocannon",shoulder:"cannon"}},{x:0,y:0,z:0,yaw:0,mechStance:unit.utility?.8:unit.security?0:1,gaitPhase:unit.gaitPhase??0,gaitBlend:unit.gaitBlend??0,gaitForward:1,actionTime:unit.actionTime??0,actionSlot:"hand"});
   for(const p of parts)for(const q of p.details??[]){const mesh=this.ownerPrimitiveMeshes[q.shape];if(!mesh)continue;
    const rotation=multiply4(rotateY(q.ry??0),q.axis==="x"?rotZ(-Math.PI/2):rotX(q.rx??0)),scale=scale3(q.w,q.h,q.d),local=q.center?multiply4(translate(0,-q.h/2,0),scale):scale;
    const m=multiply4(root,multiply4(translate(q.x,q.y,q.z),multiply4(rotation,local)));

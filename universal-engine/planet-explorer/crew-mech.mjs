@@ -1,10 +1,13 @@
 import {flightVelocity,landingEffect,sonicState} from "./mech-aerospace.mjs?v=20261228-mech-combat-fix";
 import {advanceMechGait,mechGaitLegs,mechFlightRoot} from "./mech-motion.mjs?v=20261230-mech-navigation";
-import {advanceMechBoot,mechReady,mechAimTarget,stepMechEVA,MECH_FUEL_MAX} from "./mech-mission.mjs?v=20261230-mech-navigation";
+import {advanceMechBoot,mechReady,mechAimTarget,stepMechEVA,MECH_FUEL_MAX} from "./mech-mission.mjs?v=20261231-m01-utility";
 // UE original M-01 walker, all dimensions in game metres. This is a game
 // movement and equipment model, not a real machine or weapon specification.
-export const MECH_SPEC=Object.freeze({name:"M-01 大型搭乗ロボ",mech:true,displacement:0,ratio:1,mass:8000,wheelRadius:.45,wheelbase:1.5,halfWidth:1.43,halfLength:1.6,maxSpeed:29.1,idleRPM:0,maxRPM:100,maxSteer:1.6,suspensionTravel:.35,eyeHeight:2.18});
+export const MECH_SPEC=Object.freeze({name:"M-01 汎用作業ロボ",mech:true,displacement:0,ratio:1,mass:8000,wheelRadius:.45,wheelbase:1.5,halfWidth:1.43,halfLength:1.6,maxSpeed:29.1,idleRPM:0,maxRPM:100,maxSteer:1.6,suspensionTravel:.35,eyeHeight:2.18});
+export const MECH_WORK_LOADOUT=Object.freeze({hand:"drill",left:"grapple",shoulder:"none"});
+export const MECH_DEFENSE_LOADOUT=Object.freeze({hand:"autocannon",left:"grapple",shoulder:"cannon"});
 export const MECH_GEAR=Object.freeze({
+ none:{name:"肩部ユニットなし",slot:"shoulder",range:0,cooldown:0,inactive:true},
  cannon:{name:"砲塔",slot:"shoulder",range:95,damage:24,cooldown:1.2},
  missile:{name:"ミサイル",slot:"shoulder",range:140,damage:38,cooldown:2.0},
  autocannon:{name:"機関砲",slot:"hand",range:36,damage:8,cooldown:.2},
@@ -18,7 +21,12 @@ export const MECH_GEAR=Object.freeze({
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 const unit=n=>Number.isFinite(n)?clamp(n,-1,1):0;
 export function restoreMechGear(raw){
- const hand=MECH_GEAR[raw?.hand]?.slot==="hand"?raw.hand:"drill",left=MECH_GEAR[raw?.left]?.slot==="hand"&&raw.left!==hand?raw.left:hand==="grapple"?"drill":"grapple";return {hand,left,shoulder:MECH_GEAR[raw?.shoulder]?.slot==="shoulder"?raw.shoulder:"missile"};
+ const hand=MECH_GEAR[raw?.hand]?.slot==="hand"?raw.hand:"drill",left=MECH_GEAR[raw?.left]?.slot==="hand"&&raw.left!==hand?raw.left:hand==="grapple"?"drill":"grapple";return {hand,left,shoulder:MECH_GEAR[raw?.shoulder]?.slot==="shoulder"?raw.shoulder:MECH_WORK_LOADOUT.shoulder};
+}
+// Physical unit exchange only while stopped at a ship service berth.
+export function mechCanRefit(fleet,item,p){
+ if(!fleet||item?.kind!=="mech"||!p||fleet.surfaceActive||p.space||p.freeSpace||!mechReady(p)||Math.abs(p.speed??Infinity)>=.1||p.landingRemaining>0||item.mechCargo)return false;
+ const bay=fleet.bayPose?.(item.bay);return !!bay&&Math.hypot(p.x-bay.x,p.z-bay.z)<.7;
 }
 export function stepMech(p,input,dt,{surface=false,space=false,ground,blocked=()=>false,environment={}}={}){
  if(!Number.isFinite(dt)||dt<=0)return p;
@@ -149,7 +157,7 @@ export function mechVisual(v,p){
    ]:g==="hammer"?[box(sign*1.14,handY-.68*Math.cos(swing),handZ-.68*Math.sin(swing),.64,.32,.42,steel,-swing),box(sign*1.14,handY-.68*Math.cos(swing),handZ-.68*Math.sin(swing)-.12,.58,.18,.13,orange,-swing)]:g==="axe"?[box(sign*1.14,handY-.66*Math.cos(swing),handZ-.66*Math.sin(swing),.64,.30,.16,silver,-swing),box(sign*1.14,handY-.65,handZ-.10,.31,.23,.23,orange)]:[box(sign*1.14,handY-.55,handZ,.46,.22,.32,dark),box(sign*1.31,handY-.72,handZ,.11,.24,.24,steel),box(sign*.97,handY-.72,handZ,.11,.24,.24,steel)])]);
  }
  }
- if(s>.45) {emit("shoulderGear",gear.shoulder==="missile"?[
+ if(s>.45&&gear.shoulder!=="none") {emit("shoulderGear",gear.shoulder==="missile"?[
   box(-.68,shoulderY+.37,.10,1.16,.66,.83,steel),
   box(-.68,shoulderY+.37,-.34,1.12,.63,.08,dark),
   ...Array.from({length:8},(_,i)=>box(-.68+(i%4-1.5)*.25,shoulderY+.23+Math.floor(i/4)*.28,-.40,.19,.19,.13,orange))

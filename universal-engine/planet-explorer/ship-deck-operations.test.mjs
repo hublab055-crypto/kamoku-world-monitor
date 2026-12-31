@@ -424,3 +424,11 @@ test("landed roof manual firing works without a capture point, target or saved l
   assert.equal(c.turretFlights.shots.length,0);assert.equal(c.turretFlights.impacts.length,0);
  }
 });
+
+test("automatic deck game fire is paced globally while maintaining independent ammo",()=>{
+ const o=new ShipDeckOperations(),mounts=normalizeTurrets(),target={hp:100,faction:"hostile",local:[0,1,-50]};const aim=m=>{m.aligned=true;};
+ const first=o.autoMachineGunShots(mounts,[target],aim);assert.equal(first.length,1);assert.equal(first[0].damage,4);
+ assert.equal(o.autoMachineGunShots(mounts,[target],aim).length,0);for(let i=0;i<4;i++)o.tick(.12);
+ const second=o.autoMachineGunShots(mounts,[target],aim);assert.equal(second.length,1);assert.notEqual(second[0].mount.id,first[0].mount.id);
+ const cannon=o.autoShot(mounts,[target],aim);assert.equal(cannon.damage,18);assert.equal(o.autoShot(mounts,[target],aim),null);
+});

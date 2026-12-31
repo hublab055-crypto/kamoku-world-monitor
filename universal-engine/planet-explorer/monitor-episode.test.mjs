@@ -47,3 +47,9 @@ test("large ship remains moored while the shuttle transports passengers",()=>{
  for(let i=0;i<SHUTTLE_SECONDS*10;i++)stepLargeShip(s,spec,.1);
  assert.ok(canLeaveLargeShip(s,spec));assert.equal(largeShuttlePose(s).progress,1);assert.deepEqual(s.position,LARGE_DOCK);
 });
+
+test("two distinct M01 operators and spoiler-free anomaly clues",async()=>{
+ const {RESCUE_M01,isRescueM01}=await import("./monitor-episode.mjs");
+ assert.equal(new Set(RESCUE_M01.map(m=>m.pilot)).size,2);assert.equal(new Set(RESCUE_M01.map(m=>m.id)).size,2);assert.ok(RESCUE_M01.every(m=>isRescueM01(m.id)));assert.equal(isRescueM01("trade-caravan"),false);
+ assert.match(COMMS.federal[1],/1\.5光SOL.*5箇所/);assert.match(COMMS.reentry[1],/重力場細動/);assert.match(COMMS.retreat[1],/私掠船/);
+});

@@ -3,16 +3,16 @@ import {deckLookAngles,deckTargetAngles} from "./deck-targeting.mjs?v=20261224-d
 import {GroundDefenseRadar,RADAR_SWEEP_RATE} from "./ground-defense-radar.mjs?v=20261223-defense-watch";
 import {TurretFlights,turretMuzzle,aimedContact,flightPoint,groundFlightEnd,validFlight} from "./turret-flight.mjs?v=20261224-deck-sight";
 import {radarPoint,opticalPoint,normalizeRadarRange,SENSOR_IDS} from "./ship-radar.mjs?v=20261223-defense-watch";
-import {ShipDeckOperations,stationNear,roofEquipmentNear,MACHINEGUN_RECOVERY,MACHINEGUN_DAMAGE,MACHINEGUN_AMMO,MACHINEGUN_IDS} from "./ship-deck-operations.mjs?v=20261229-mech-return";
-import {normalizeTurrets,aimTurret,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261229-mech-return";
+import {ShipDeckOperations,stationNear,roofEquipmentNear,MACHINEGUN_RECOVERY,MACHINEGUN_DAMAGE,MACHINEGUN_AMMO,MACHINEGUN_IDS} from "./ship-deck-operations.mjs?v=20261231-m01-utility";
+import {normalizeTurrets,aimTurret,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261231-m01-utility";
 import {ASTEROID_CONTACTS,SpaceIndustry} from "./space-resource-industry.mjs?v=20261116";
 /** Shipboard targeting core. No DOM/WebXR dependency; one combat session per voyage.
  * Contacts share the integrated voyage route frame; this is a local encounter
  * simulation rather than a network-authoritative solar-system physics engine.
  */
 export const SHIP_WEAPONS=Object.freeze({
- rapid:Object.freeze({name:"機銃（速射）",locks:1,cooldown:MACHINEGUN_RECOVERY,damage:MACHINEGUN_DAMAGE,ammo:MACHINEGUN_AMMO}),
- pulse:Object.freeze({name:"パルス砲",locks:1,cooldown:.22,damage:25,ammo:Infinity}),
+ rapid:Object.freeze({name:"機銃（速射）",locks:1,cooldown:.36,damage:4,ammo:MACHINEGUN_AMMO}),
+ pulse:Object.freeze({name:"パルス砲",locks:1,cooldown:.42,damage:20,ammo:Infinity}),
  missile:Object.freeze({name:"誘導ミサイル",locks:3,cooldown:1.3,damage:65,ammo:12})
 });
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -617,7 +617,7 @@ export class SpaceCombat{
   const target=chosen||contacts.find(q=>lock!=null&&String(q.id)===String(lock))||aimedContact(origin,direction,contacts,180);
   const destination=guided&&target?target.local:origin.map((n,k)=>n+direction[k]*180);
   const flight=groundFlightEnd(origin,destination,height);
-  return {scene:"ground",origin,end:flight.end,weapon:mount.weapon,targetId:flight.ground&&!guided?null:target?.id,damage:mount.weapon==="machinegun"?MACHINEGUN_DAMAGE:mount.weapon==="missile"?65:damage,ground:flight.ground,manual,mountId:mount.id,guided};
+  return {scene:"ground",origin,end:flight.end,weapon:mount.weapon,targetId:flight.ground&&!guided?null:target?.id,damage:manual?(mount.weapon==="machinegun"?MACHINEGUN_DAMAGE:mount.weapon==="missile"?65:damage):damage,ground:flight.ground,manual,mountId:mount.id,guided};
  }
  launchGroundShot(mount,options){const shot=this.turretFlights.launch(this.groundShotSpec(mount,options));if(shot)this.emitSound(mount.weapon);return shot;}
  manualDeckShot(id,v,{contacts=[],height=null}={}){
