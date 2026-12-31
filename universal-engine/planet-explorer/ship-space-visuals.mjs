@@ -1,6 +1,6 @@
-import {isStationPort,isDockPort} from "./space-station.mjs?v=20261227-city-expansion";
-import {AU_M,orbitalPosition,bodyById,STAR_SYSTEMS,systemIdFor} from "./solar-system.mjs?v=20261112-warp";
-import {shipContactPosition,shipContactDistance} from "./space-combat.mjs?v=20261229-mech-return";
+import {isStationPort,isDockPort} from "./space-station.mjs?v=20261231-orbital-nav";
+import {AU_M,orbitalPosition,bodyById,BODIES,STAR_SYSTEMS,systemIdFor} from "./solar-system.mjs?v=20261112-warp";
+import {shipContactPosition,shipContactDistance} from "./space-combat.mjs?v=20261231-orbital-nav";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const finite=n=>typeof n==="number"&&Number.isFinite(n);
 const norm=v=>{const d=Math.hypot(...v)||1;return v.map(x=>x/d);};
@@ -73,16 +73,27 @@ export function shipSensorContacts(v,combat=null){
  if(!v)return [];
  const status=v.status||"docked",t=finite(v.elapsedSeconds)?v.elapsedSeconds:0;
  const yaw=v.attitudeYawDeg||0,pitch=v.pitchDeg||0,contacts=[];
- const flying=!["docked","landed","preflight","touchdown"].includes(status);
- const activeSystem=systemIdFor(v.warpArrived?v.destinationId:v.originId);
- if(v.canTranslate&&!v.inWarp){
+ const flying=Boolean(v.canTranslate||v.carrierDocking||["origin-orbit","parking-orbit","launch","cruise","approach","flyby","orbit"].includes(status));
+ const charting=flying||v.canPreselectNavigation;
+ const activeSystem=systemIdFor(v.canPreselectNavigation?v.flightBodyId:v.warpArrived?v.destinationId:v.originId);
+ if(charting&&!v.inWarp){
   const current=STAR_SYSTEMS.find(system=>system.id===activeSystem);
   for(const star of STAR_SYSTEMS){
    if(star===current)continue;
    const delta=sub(star.offset,current.offset),length=Math.hypot(...delta);
    const position=inertialToShip(norm([delta[0],delta[1],-delta[2]]).map(n=>n*1600),yaw,pitch);
    contacts.push({id:"star:"+star.id,name:star.name+"恒星系",type:"star",icon:"✦",position,
-    distance:(length/63241).toFixed(1)+" 光年",color:star.color});
+    distance:(length/63241).toFixed(1)+" 光年",color:star.color,charted:true});
+  }
+ }
+ if(v.canPreselectNavigation){
+  const origin=orbitalPosition(v.flightBodyId,v.launchDay||0);
+  if(origin)for(const body of BODIES.filter(b=>b.landable&&b.id!==v.flightBodyId&&systemIdFor(b.id)===activeSystem)){
+   const other=orbitalPosition(body.id,v.launchDay||0);
+   const delta=[other.x-origin.x,other.y-origin.y,other.z-origin.z],length=Math.hypot(...delta);
+   contacts.push({id:"body:"+body.id,name:body.name,type:"waypoint",icon:"◈",charted:true,
+    position:inertialToShip(norm([delta[0],delta[1],-delta[2]]).map(n=>n*1600),yaw,pitch),
+    distance:length<.01?Math.round(length*AU_M/1000).toLocaleString("ja-JP")+" km":length.toFixed(2)+" AU"});
   }
  }
  const planet=bodyById(v.interstellar&&!v.warpArrived?v.originId:v.destinationId||v.originId);
@@ -104,18 +115,19 @@ export function shipSensorContacts(v,combat=null){
   contacts.push({id:"planet",name:planet.name,type:"destination",icon:"◈",position:starPos,
    distance,routeView,estimate:true,color:"#7bdde8",distanceAU});
  }
- if(flying&&combat&&!v.inWarp){
+ if(charting&&combat&&!v.inWarp){
   // One authoritative encounter list: WebGL, scan, lock-on and HUD all read
   // the same object positions. No independent "fake pirate/trader" objects.
   for(const c of combat.allContacts||[]){
-   if(isDockPort(c.id)&&!v.canTranslate&&!v.carrierDocking)continue;
+   const charted=isDockPort(c.id);
+   if(!flying&&!charted)continue;
    const d=shipContactDistance(c,v);
    const category=c.faction==="friendly"?"friendly":
     c.faction==="neutral"?"neutral":c.faction==="resource"?"resource":"hostile";
    const icon=isStationPort(c.id)?"🛰️":{friendly:"🔹",neutral:"🟢",resource:"♦",hostile:"🔸"}[category];
    contacts.push({id:c.id,name:c.name,type:c.type||"ship",hull:c.hull,faction:category,icon,
-    position:shipContactPosition(c,v),distance:d.toFixed(d<1000?0:1)+" m",
-    rangeM:d,estimate:false,visual:true,
+    position:shipContactPosition(c,v),distance:d>=1000?(d/1000).toFixed(1)+" km":d.toFixed(0)+" m",
+    rangeM:d,estimate:!flying,visual:flying,charted,velocity:c.velocity,
     surrendered:Boolean(c.surrendered),destroyed:Boolean(c.hp<=0)});
   }
  }

@@ -1,6 +1,6 @@
 import {FACILITY_INTERACT_M} from "./starway-facility-scene.mjs?v=20261231-physical";
 import {MATERIALS,STARS,FACILITIES,TRADES,HELP,BUILD_ORDERS,outputFor} from "./starway-industries.mjs?v=20261231-physical";
-import {SECTORS,FLEET_TYPES,FLEET_PHASES,companyOrders,fleetProgress,DISPATCHER} from "./starway-company.mjs?v=20261231-physical";
+import {SECTORS,FLEET_TYPES,FLEET_PHASES,companyOrders,fleetProgress,DISPATCHER} from "./starway-company.mjs?v=20261231-orbital-nav";
 import {STATION_ENTERPRISES} from "./station-enterprises.mjs?v=20261231-starway-business";
 const fmt=n=>(n||0).toLocaleString("ja-JP");
 const status={offered:"新規依頼",accepted:"積込待ち",loaded:"配送中",transit:"航行中",unloading:"荷下ろし中",delivered:"決済済み"};

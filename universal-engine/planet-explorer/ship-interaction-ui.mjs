@@ -1,6 +1,6 @@
 import {installCabinLifeUI} from "./ship-cabin-life-ui.mjs?v=20261228-life";
 import {installPersonalCabinUI} from "./ship-personal-cabin-ui.mjs?v=20261228-life";
-import {isStationPort,dockPortId} from "./space-station.mjs?v=20261227-city-expansion";
+import {isStationPort,dockPortId} from "./space-station.mjs?v=20261231-orbital-nav";
 import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
 /** Adds ship-specific navigation and proximity controls to the existing voyage HUD. */
 export function installShipInteractionUI({get,getRoutes,onSit,onStand,onHatch,onExit,onTransfer,onChooseRoute,notify,onCabinSave,onCabinLife,getCabinGear}){

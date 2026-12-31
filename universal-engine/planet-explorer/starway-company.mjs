@@ -1,3 +1,4 @@
+import {routeLegPose} from "./starway-traffic.mjs?v=20261231-orbital-nav";
 import {restoreIndustries,industryAction,advanceIndustry} from "./starway-industries.mjs?v=20261231-physical";
 // Starway is a fictional single-player business. All amounts are in-game UC.
 // The company ledger and the industry cash accounts are committed together by
@@ -223,27 +224,19 @@ export function starwayAction(city,market,action,args={}){
  }else throw Error("会社操作が不明です");
  touch(s);return {changed:true,message};
 }
-// The same autonomous shipment states produce friendly cargo contacts in the
-// departure/arrival orbit. Deep-space transit remains the route simulation;
-// a cargo ship cannot appear at both endpoints of an interplanetary leg.
-export function starwayOrbitalContacts(s,body,port){
+// Each saved fleet job follows a direction derived from its actual origin and
+// destination. No duplicate contact at both endpoints during deep-space transit.
+export function starwayOrbitalContacts(s,body,port,day=0){
  if(!s||!Array.isArray(port)||port.length!==3||!port.every(Number.isFinite))return [];
  const contacts=[];
  for(let i=0;i<s.fleet.length;i++){
   const f=s.fleet[i],j=getJob(s,f.jobId);if(!j||!["loading","outbound","unloading","returning"].includes(f.phase))continue;
-  const home=s.signedBody,end=j.body,t=fleetProgress(f);let radial;
-  if(f.phase==="loading"&&body===home)radial=70;
-  if(f.phase==="outbound"){
-   if(body===home&&(home===end||t<.35))radial=70+t*1500;
-   if(body===end&&(home===end||t>.65))radial=70+(1-t)*1500;
-  }
-  if(f.phase==="unloading"&&body===end)radial=170;
-  if(f.phase==="returning"){
-   if(body===end&&(home===end||t<.35))radial=170+t*1500;
-   if(body===home&&(home===end||t>.65))radial=70+(1-t)*1500;
-  }
-  if(radial===undefined)continue;
-  contacts.push({id:"starway-fleet-"+f.id,name:f.name+"・"+FLEET_PHASES[f.phase],type:"ship",hull:"cargo",faction:"friendly",monitorFixed:true,position:[port[0]+220+i*85,port[1]+35+i%3*16,port[2]+radial],hp:100,maxHp:100,shield:100});
+  const home=s.signedBody,end=j.body,t=fleetProgress(f),returning=f.phase==="returning";
+  const from=returning?end:home,to=returning?home:end;
+  const progress=f.phase==="loading"?0:f.phase==="unloading"?1:t;
+  const pose=routeLegPose(from,to,body,progress,port,{day,lane:220+i*85,speed:["loading","unloading"].includes(f.phase)?0:150});
+  if(!pose)continue;
+  contacts.push({id:"starway-fleet-"+f.id,name:f.name+"・"+FLEET_PHASES[f.phase],type:"ship",hull:"cargo",faction:"friendly",monitorFixed:true,...pose,hp:100,maxHp:100,shield:100});
  }
  return contacts;
 }

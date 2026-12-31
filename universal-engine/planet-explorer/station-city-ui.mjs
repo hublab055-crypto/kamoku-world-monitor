@@ -1,7 +1,7 @@
 import {INVESTOR_ID,enterprisePortfolio,ENTERPRISE_PERIOD_SECONDS,STATION_ENTERPRISES} from "./station-enterprises.mjs?v=20261231-starway-business";
 import {CITY_NPCS,CITY_TOPICS,beginCityChat,isCity,cityNearby} from "./station-city.mjs?v=20261231-starway-business";
-import {CITY_GOODS} from "./station-city-market.mjs?v=20261231-starway-business";
-import {marketPrice} from "./workshop-market.mjs?v=20261229-enterprise";
+import {CITY_GOODS} from "./station-city-market.mjs?v=20261231-orbital-nav";
+import {marketPrice} from "./workshop-market.mjs?v=20261231-orbital-nav";
 const fmt=n=>(n||0).toLocaleString("ja-JP");
 export function showCityPanel(host,{id,person,ledger,getPerson,notify,close,openStarway,signStarway,refresh}){
  const p=person,city=ledger?.market?.stationCity;

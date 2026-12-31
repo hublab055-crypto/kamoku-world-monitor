@@ -23,7 +23,7 @@ import {largeInteriorGeometry} from "./large-ship-geometry.mjs?v=20261226-city";
 import {largeLayout} from "./large-ship.mjs?v=20261231-rescue-ring";
 import {YARD_CENTER,activeYardShip,jobProgress,shipRatings} from "./shipyard.mjs?v=20261231-rescue-ring";
 import {shipyardGeometry,shipyardCraneGeometry,shipyardShipGeometry} from "./shipyard-geometry.mjs?v=20261226-city";
-import {STATION_ID,STATION_CONTACTS,isStationPort,stationHasShipyard,stationOccupied,isDockPort,dockPortId} from "./space-station.mjs?v=20261227-city-expansion";
+import {STATION_ID,STATION_CONTACTS,isStationPort,stationHasShipyard,stationOccupied,isDockPort,dockPortId} from "./space-station.mjs?v=20261231-orbital-nav";
 import {ARMORY_SHELVES,ARMORY_SLOTS} from "./ship-armory-layout.mjs?v=20261224-access";
 import {armoryDisplayHits} from "./armory-display.mjs?v=20261225-rack-select";
 import {encounterAltitude} from "./surface-security.mjs?v=20261228-mech-combat-fix";
@@ -34,7 +34,7 @@ import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-cleara
 import {radarGridGeometry,RADAR_RADIUS,normalizeRadarRange,SENSOR_COLORS} from "./ship-radar.mjs?v=20261223-defense-watch";
 import {SECURITY_HANGAR_PADS,RADAR_MOUNT,OPTICAL_MOUNT,ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,BARRIER_MOUNT,INNER_HATCH_Z,turretShotVisual,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261229-mech-return";
 import {buggyChaseCamera,cameraInRenderPatch} from "./buggy-camera.mjs?v=20261229-mech-return";
-import {PORT_BERTHS,PORT_OCCUPIED,PORT_FLOOR,officerFor,portStaff} from "./carrier-port.mjs?v=20261231-starway-business";
+import {PORT_BERTHS,PORT_OCCUPIED,PORT_FLOOR,officerFor,portStaff} from "./carrier-port.mjs?v=20261231-orbital-nav";
 import {guideGaze} from "./monitor-guide.mjs?v=20261231-polish";
 import {STORY_SMELTER} from "./monitor-story.mjs?v=20261231-rescue-ring";
 import {MONITOR_BUGGY_LAYOUT} from "./buggy-spec.mjs?v=20261230-follow";
@@ -60,7 +60,7 @@ import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
 import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261231-power-room";
 import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261231-polish";
 import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=20261231-power-room";
-import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261231-power-room";
+import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261231-orbital-nav";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs";
 import {geoNormal,geoOffset,geoLocal,eastNorthUp,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
 import {buildRiverWaterPatch} from "./landscape-relief.mjs";
@@ -116,19 +116,19 @@ import {custodyFacilityGeometry,custodyFacilityDoorGeometry,custodyAtriumGuardra
 import {railwayJourneyPose,railwayTrackSamples,railwayStationCoordinates} from "./railway-world.mjs?v=0.8x-rail-safety";
 import {trackGeometry,trackFenceGeometry,trackCrossingGeometry,wheelSpokesGeometry,connectingRodGeometry,steamPuffGeometry,locomotiveMotion} from "./railway-animated-geometry.mjs?v=0.8z-crossing";
 import {guardGeometry,guardPostGeometry} from "./guard-geometry.mjs?v=0.9e-guard";
-import {carrierGeometry,stationGeometry,carrierGateGeometry,carrierOfficerGeometry} from "./carrier-geometry.mjs?v=20261228-station-greenery";
-import {CARRIER_GATE,dockingPosition,dockingPoint} from "./carrier-docking.mjs?v=20261231-rescue-ring";
+import {carrierGeometry,stationGeometry,carrierGateGeometry,carrierOfficerGeometry} from "./carrier-geometry.mjs?v=20261231-orbital-nav";
+import {CARRIER_GATE,dockingPosition,dockingPoint} from "./carrier-docking.mjs?v=20261231-orbital-nav";
 import {spacecraftGroundGeometry,spacecraftCockpitCrewWindowGeometry} from "./spacecraft-ground-geometry.mjs?v=20261229-mech-return";
 import {COCKPIT_SWITCHES,COCKPIT_LEVER} from "./ship-control-hit.mjs?v=20261229-mech-return";
-import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT_X,XR_HOLO_READOUT_Y,xrHologramReadouts} from "./ship-hologram-vr.mjs?v=20261229-mech-return";
+import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT_X,XR_HOLO_READOUT_Y,xrHologramReadouts} from "./ship-hologram-vr.mjs?v=20261231-orbital-nav";
 import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20261229-mech-return";
 import {windshieldTelemetry,windshieldBodyId,compassLabel,pitchLadderOffset} from "./ship-windshield-hud.mjs?v=20261116-pitch-ladder";
 import {starshipDescentHeight} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
-import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261231-entry-landscape";
+import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261231-orbital-nav";
 import {airborneTerrainGeometry,flightCloudLayers,cloudCrossingHaze} from "./ship-entry-landscape.mjs?v=20261231-entry-landscape";
 import {shipCameraPose} from "./ship-view-controls.mjs?v=20261229-mech-return";
-import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261229-mech-return";
-import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261231-rescue-ring";
+import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261231-orbital-nav";
+import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261231-orbital-nav";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {CAPTURE_DURATION_SECONDS,capturePose,captureStars,captureStarGeometry} from "./custody-effects.mjs?v=0.9i-capture";
 import {GUARD_POSTS} from "./law-system.mjs?v=0.9e-guard";
@@ -3181,8 +3181,18 @@ export class ExplorerRenderer{
    for(const star of contacts.filter(contact=>contact.type==="star"&&(!phase.airborneLandscape||pressure<.05))){
     const projection=projectScreen(vp,star.position);
     if(projection)this.shipTargets.push({...projection,id:star.id,name:star.name});
-    const point=multiply4(translate(...star.position),scale3(5,5,5));
-    this.drawMesh(this.shipPlanetSphere,multiply4(vp,point),[.8,.9,1],1,1);
+    if(v.canTranslate){const point=multiply4(translate(...star.position),scale3(5,5,5));
+     this.drawMesh(this.shipPlanetSphere,multiply4(vp,point),[.8,.9,1],1,1);}
+   }
+   for(const c of contacts.filter(c=>c.charted&&isDockPort(c.id)||c.type==="waypoint")){
+    const projection=projectScreen(vp,c.position);
+    if(projection)this.shipTargets.push({...projection,id:c.id,name:c.name,faction:c.faction,type:c.type,distance:c.rangeM});
+   }
+   if(xr?.mode==="vr")for(const c of contacts.filter(c=>c.charted&&(!c.visual||c.rangeM>5000))){
+    const length=Math.hypot(...c.position)||1;
+    const point=c.position.map(n=>n*Math.min(1,1200/length));
+    const size=Math.max(2,Math.hypot(...point)*.004);
+    this.drawMesh(this.shipContactGem,multiply4(vp,multiply4(translate(...point),scale3(size,size,size))),[1,1,1],1,.99,[.27,.78,1]);
    }
    // Every hologram/sensor glyph shares the corresponding 3D target position.
    // Non-hostiles have no weapon locks and are drawn once, never as duplicate ships.
@@ -3203,8 +3213,10 @@ export class ExplorerRenderer{
       this.drawMesh(this.carrierGateMesh,multiply4(vp,model),[1,1,1],1,1);
      continue;
     }
-    const model=multiply4(translate(...c.position),
-     scale3(...(c.type==="resource"?[2.5,2.1,2.4]:CONTACT_HULL_SCALE[c.hull]||[.8,.8,.8])));
+    const heading=c.hull==="cargo"&&c.velocity?.some(n=>Math.abs(n)>0)?encounterPointToShip(c.velocity,v):null;
+    const orientation=heading?multiply4(rotateY(Math.atan2(-heading[0],-heading[2])),rotX(Math.atan2(heading[1]-2,Math.hypot(heading[0],heading[2])))):rotateY(0);
+    const model=multiply4(translate(...c.position),multiply4(orientation,
+     scale3(...(c.type==="resource"?[2.5,2.1,2.4]:CONTACT_HULL_SCALE[c.hull]||[.8,.8,.8]))));
     if(c.hull==="solar-facility"){
      const f=this.companyIndustries?.facilities.find(f=>c.id==="starway-solar-"+f.id);
      if(f)this.drawCompanyFacility(multiply4(vp,translate(...c.position)),f,[.85,.95,1]);
@@ -3242,7 +3254,7 @@ export class ExplorerRenderer{
      const pos=shipContactPosition(contact,v);
      const category=contact.faction||"hostile";
      const projected=projectScreen(vp,pos);
-     if(projected)this.shipTargets.push({...projected,id:contact.id,name:contact.name,
+     if(projected&&!isDockPort(contact.id))this.shipTargets.push({...projected,id:contact.id,name:contact.name,
       faction:category,type:contact.type||"ship",distance:Math.hypot(
        pos[0],pos[1]-2,pos[2])});
      if(category==="hostile"){

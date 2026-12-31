@@ -1,15 +1,16 @@
-import {STATION_CONTACTS,isStationPort,isDockPort,dockPortId} from "./space-station.mjs?v=20261227-city-expansion";
+import {systemIdFor} from "./solar-system.mjs?v=20261112-warp";
+import {STATION_CONTACTS,isStationPort,isDockPort,dockPortId} from "./space-station.mjs?v=20261231-orbital-nav";
 import {nextRadarRange,normalizeRadarRange} from "./ship-radar.mjs?v=20261223-defense-watch";
-import {CARRIER_ID,carrierDockingLabel,requestCarrierDocking,toggleCarrierAssist,cancelCarrierDocking,departCarrier} from "./carrier-docking.mjs?v=20261231-rescue-ring";
+import {CARRIER_ID,carrierDockingLabel,requestCarrierDocking,toggleCarrierAssist,cancelCarrierDocking,departCarrier} from "./carrier-docking.mjs?v=20261231-orbital-nav";
 import {pickShipContact} from "./ship-view-gestures.mjs?v=20261109-cabin-tap";
 import {installShipService} from "./ship-service-ui.mjs?v=20261229-mech-return";
 import {installTurretEditor} from "./ship-turret-editor.mjs?v=20261229-mech-return";
 import {normalizeTurrets} from "./ship-turrets.mjs?v=20261229-mech-return";
-import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261231-lucas";
+import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261231-orbital-nav";
 import {xrCockpitControlHit} from "./ship-control-hit.mjs?v=20261229-mech-return";
-import {xrHologramControlHit} from "./ship-hologram-vr.mjs?v=20261229-mech-return";
+import {xrHologramControlHit} from "./ship-hologram-vr.mjs?v=20261231-orbital-nav";
 import {installCockpitDashboard} from "./ship-cockpit-dashboard-ui.mjs?v=20261229-mech-return";
-import {installSpaceIndustryUI} from "./space-resource-industry-ui.mjs?v=20261224-deck-sight";
+import {installSpaceIndustryUI} from "./space-resource-industry-ui.mjs?v=20261231-orbital-nav";
 
 /** Screen-space markers share the real WebGL ship projection. XR uses the
  * same projected contacts for gaze dwell, but no DOM markers in the headset.
@@ -18,7 +19,7 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
  onHatch=()=>({ok:false,message:"ハッチ制御は利用できません"}),
  onLaunch=()=>({ok:false,message:"離陸できません"}),onTransfer=()=>({ok:false,message:"航路が未設定です"}),onLand=()=>({ok:false,message:"着陸できません"}),
  onCamera=()=>({ok:false,message:"視点切替不可"}),onWide=()=>({ok:false,message:"広画面不可"}),
- getViewSettings=()=>({}),setViewSettings=()=>{},onStar=()=>{},tradeWares=[],onTrade=()=>{}}){
+ getViewSettings=()=>({}),setViewSettings=()=>{},onStar=()=>{},onBody=()=>{},tradeWares=[],onTrade=()=>{}}){
  const root=document.getElementById("space-flight");
  const actions=root?.querySelector(".flight-actions");
  if(!root||!actions)return {getCombat:()=>null,update:()=>{},fire:()=>false,active:()=>false};
@@ -222,6 +223,10 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
   if(!v?.active){previousVoyage=null;combat=null;return null;}
   if(v!==previousVoyage){previousVoyage=v;combat=new SpaceCombat(v.shipSystems);combat.voyage=v;
    combat.restoreDockContact(v);
+   if(!v.carrierDocking&&(v.canPreselectNavigation||v.canTranslate))combat.anchorEncounter(v);
+   // Old navigation saves may point to a retired station or its former 1.9km position.
+   const port=combat.nonHostiles.find(c=>c.id===v.navigationTarget?.id&&isDockPort(c.id));
+   if(port&&v.navigationTarget.kind!=="charted-port")v.selectNavigationTarget(port);
    let saved=null;try{saved=JSON.parse(localStorage.getItem("ue:ship-turrets:v1")||"null");}catch(_){}
    combat.turrets=normalizeTurrets(v.turrets||saved);combat.autoFire=Boolean(v.autoFire);if(typeof v.autoLockOn==="boolean")combat.fireControl=v.autoLockOn;
    if(v.turrets)v.turrets=normalizeTurrets(combat.turrets);
@@ -371,10 +376,12 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
  function selectNavigation(id){
   const v=getVoyage(),model=getCombat();if(!v||!model)return;
   if(id.startsWith("star:")){onStar(id.slice(5));return;}
+  if(id.startsWith("body:")){onBody(id.slice(5));return;}
   radioFeedback="";
   const contact=id==="planet"?{id:"planet",name:"目的惑星",position:[0,0,12000]}:model.allContacts.find(c=>c.id===id);
   if(!contact)return;
   if(v.carrierDocking){notify("着艦手続き中は航行目標を変更できません");return;}
+  if(v.canPreselectNavigation&&!isDockPort(id)){notify("大気圏内では登録済みの宇宙港・恒星系を選択できます");return;}
   const navigationSelected=v.selectNavigationTarget?.(contact);
   if(contact.faction==="resource"){
    if(!combatEligible(v)){notify("🪑 採掘ロックは操縦席から宇宙航行中に使用してください");return;}
@@ -387,7 +394,7 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
    const locked=model.lockContact(id,v);
    notify(locked?"🎯 攻撃ロック："+contact.name:"🎯 航行目標："+contact.name+"／攻撃ロック射程外（1.5km）");return;
   }
-  if(navigationSelected)notify(isDockPort(id)?contact.name+"：通信から入港・着艦申請できます":"🎯 航行目標："+contact.name+"／自動操縦ONで追航します");
+  if(navigationSelected)notify(v.canPreselectNavigation?"🧭 "+contact.name+"を捕捉しました。宇宙空間到達後に追航できます":isDockPort(id)?contact.name+"：自動操縦で接近し5km以内で着艦申請できます":"🎯 航行目標："+contact.name+"／自動操縦ONで追航します");
  }
  let gamepadTriggerHeld=false,resourceGazeId=null,resourceGazeSeconds=0;
  // The main WebGL canvas is the hit region for pointer lock; in VR gaze owns it.
@@ -432,13 +439,14 @@ export function installSpaceCombatUI({getVoyage,getRenderer,isVR=()=>false,notif
   model?.syncVisibility(projections,dt,{vr,eligible:engage,voyage:v,mechanismDt});
   // Quest centre-gaze can acquire an ore target without a flat DOM panel.
   // Hostile dwell locking remains owned by SpaceCombat.syncVisibility.
-  if(vr&&engage&&model?.lockSensorsReady(v)){
-   const candidate=projections.filter(p=>p.onScreen&&
-    model.nonHostiles.some(c=>c.id===p.id&&(c.faction==="resource"||isDockPort(c.id)))).map(p=>({
+  if(vr&&v?.seated&&!v.carrierDocking&&!v.inWarp&&(engage||v.canPreselectNavigation)){
+   const candidate=projections.filter(p=>p.onScreen&&(
+    p.id.startsWith("star:")||p.id.startsWith("body:")||isDockPort(p.id)||
+    engage&&model?.lockSensorsReady(v)&&model.nonHostiles.some(c=>c.id===p.id&&c.faction==="resource"))).map(p=>({
       ...p,delta:Math.hypot(p.u-.5,p.v-.5)
     })).filter(p=>p.delta<.065).sort((a,b)=>a.delta-b.delta)[0];
    if(candidate?.id!==resourceGazeId){resourceGazeId=candidate?.id||null;resourceGazeSeconds=0;}
-   if(resourceGazeId&&v.navigationTarget?.id!==resourceGazeId){
+   if(resourceGazeId&&v.navigationTarget?.id!==resourceGazeId&&resourceGazeId!=="star:"+(v.destinationSystemId||"")&&resourceGazeId!=="body:"+(v.pendingDestination?.id||"")&&(!v.pendingDestination||resourceGazeId!=="star:"+systemIdFor(v.pendingDestination.id))){
     resourceGazeSeconds+=Math.max(0,Math.min(.12,Number.isFinite(dt)?dt:0));
     if(resourceGazeSeconds>=.85){selectNavigation(resourceGazeId);resourceGazeSeconds=0;}
    }
