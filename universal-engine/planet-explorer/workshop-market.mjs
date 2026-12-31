@@ -1,4 +1,4 @@
-import {restoreCityMarket} from "./station-city-market.mjs?v=20261229-enterprise";
+import {restoreCityMarket} from "./station-city-market.mjs?v=20261231-starway-business";
 import {restoreShipyard} from "./shipyard.mjs?v=20261227-sphere";
 import {restoreIndustrialAssets} from "./uc-catalog.mjs?v=20261220-free-bike";
 import {cubeStock100} from "./workshop-starter-stock.mjs?v=20261205-starter";
@@ -58,3 +58,4 @@ export function creditCarrierPayroll(state,key,through,rate,persist){
  const amount=payable*rate;m.balance+=amount;m.carrierPayroll[key]=previous+payable;
  try{persist();return {ok:true,amount,through:previous+payable};}catch(e){m.balance-=amount;if(previous)m.carrierPayroll[key]=previous;else delete m.carrierPayroll[key];return {ok:false,message:"給与保存失敗"};}
 }
+

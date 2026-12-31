@@ -1,4 +1,4 @@
-import {INVESTOR_ID,INVESTOR_NAME} from "./station-enterprises.mjs?v=20261231-rescue-ring";
+import {INVESTOR_ID,INVESTOR_NAME} from "./station-enterprises.mjs?v=20261231-starway-business";
 import {cityGreeneryLayout} from "./station-greenery-layout.mjs?v=20261228-station-greenery";
 import {TERRACE_BANDS} from "./station-terraces.mjs?v=20261228-terraces";
 // ASTRA-01 pressurised habitat. Coordinates share the dock's walk/world frame.
@@ -110,6 +110,7 @@ export const CITY_NPCS=Object.freeze([
  clerk("nik","ニク","電子機器店員","electronics",[.38,.52,.68],[.66,.49,.35]),
  clerk("rosa","ローザ","食堂店主","diner",[.67,.40,.37],[.73,.54,.41]),
  ...expandedResidents,
+ {id:"starway-dispatch",name:"エヴァ・ローレン",role:"スターウェイ社 運輸部門担当",color:[.22,.37,.50],skin:[.82,.66,.52],fixed:true,x:33,z:-578},
  {id:INVESTOR_ID,name:INVESTOR_NAME,role:"投資の神様・企業取締役",color:[.18,.22,.30],skin:[.84,.70,.59],fixed:true,x:34,z:-363}
 ]);
 const waypoint=(x,z,wait=0,activity="移動中")=>({x,z,wait,activity});

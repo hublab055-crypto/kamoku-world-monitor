@@ -1,17 +1,17 @@
 import {beginSpokeLift,finishSpokeLift,spokeLiftPose} from "./station-spokes.mjs";
 import {PortWalkControls,lookPort,portFloorPoint} from "./port-walk-controls.mjs?v=20261231-polish";
-import {RING_NAMES,RING_LENGTH,TRANSFER_SECONDS,ringId,ringOffset,ringSign,ringElevation,ringSurface,ringDistrict,ringDistance,ringDeltaZ,ringAction,transferPose,EV_SPEED,TRAM_SPEED} from "./station-rings.mjs?v=20261229-enterprise";
+import {RING_NAMES,RING_LENGTH,TRANSFER_SECONDS,ringId,ringOffset,ringSign,ringElevation,ringSurface,ringDistrict,ringDistance,ringDeltaZ,ringAction,transferPose,EV_SPEED,TRAM_SPEED} from "./station-rings.mjs?v=20261231-starway-business";
 import {rotatingHabitat,habitatGravity} from "./rotating-habitat.mjs?v=20261228-terraces";
-import {showCityPanel} from "./station-city-ui.mjs?v=20261231-rescue-ring";
-import {isCity,cityDistrict,CITY_NPCS,endCityChat} from "./station-city.mjs?v=20261231-rescue-ring";
+import {showCityPanel} from "./station-city-ui.mjs?v=20261231-starway-business";
+import {isCity,cityDistrict,CITY_NPCS,endCityChat} from "./station-city.mjs?v=20261231-starway-business";
 import {installLargeShipUI} from "./large-ship-ui.mjs?v=20261231-rescue-ring";
 import {renderShipyardPanel,yardJobText} from "./shipyard-ui.mjs?v=20261227-city-expansion";
 import {jobProgress} from "./shipyard.mjs?v=20261231-rescue-ring";
 import {isStationPort,stationHasShipyard,dockPortId,dockPortName} from "./space-station.mjs?v=20261227-city-expansion";
-import {portNearby,issueVisitPass,leaveCarrierDeck,validPass,PORT_BERTHS,stationService,beginPortStaffChat,endPortStaffChat} from "./carrier-port.mjs?v=20261231-rescue-ring";
+import {portNearby,issueVisitPass,leaveCarrierDeck,validPass,PORT_BERTHS,stationService,beginPortStaffChat,endPortStaffChat} from "./carrier-port.mjs?v=20261231-starway-business";
 import {QUESTS,PORT_FACTIONS} from "./carrier-guild.mjs?v=20261219-conquest";
 import {marketPrice} from "./workshop-market.mjs?v=20261229-enterprise";
-export function installCarrierPortUI({getRenderer,getVoyage,getCombat,getGuild,getLedger,getDay,getBody,getBodies,getDestinations,getName,deliveryContext,save,notify,rampEnd}){
+export function installCarrierPortUI({openStarway,signStarway,getRenderer,getVoyage,getCombat,getGuild,getLedger,getDay,getBody,getBodies,getDestinations,getName,deliveryContext,save,notify,rampEnd}){
  const panel=document.createElement("section");panel.id="carrier-port";panel.hidden=true;
  const style=document.createElement("style");style.textContent=`
  #carrier-port{position:absolute;inset:0;z-index:38;pointer-events:none;color:#e7f6fc;font:13px system-ui}
@@ -55,7 +55,7 @@ export function installCarrierPortUI({getRenderer,getVoyage,getCombat,getGuild,g
   const g=getGuild(),ledger=getLedger();
   button(dialog,"閉じる",close);
   if(id.startsWith("city-")){
-   showCityPanel(dialog,{id,person:p,ledger,getPerson:()=>getVoyage()?.carrierDocking?.visitor,notify,close,refresh:next=>showService(next||id)});
+   showCityPanel(dialog,{id,person:p,ledger,getPerson:()=>getVoyage()?.carrierDocking?.visitor,notify,close,signStarway:name=>{const r=signStarway?.(name);if(r?.message)notify(r.message);if(r?.ok){close();openStarway?.();}return r;},openStarway:()=>{close();openStarway?.();},refresh:next=>showService(next||id)});
    return;
   }
   if(id==="shipyard"){
@@ -93,7 +93,7 @@ export function installCarrierPortUI({getRenderer,getVoyage,getCombat,getGuild,g
    for(const item of ledger?.market.listings||[]){const r=row(item.name);button(r,"購入 "+marketPrice(ledger.market,"parts",item.base,true)+" UC",()=>{run(()=>ledger.trade("buy-part",item.id));showService(id);});}
    return;
   }
-  heading("任務受付");line(dialog,"探索：新天体で100m踏査／採掘：新天体で鉱物5個／討伐は撃破後報告。コンクエストは惑星上の拠点に10 SOL連続滞在し奪還部隊を撃退。占領時に貢献度を反映、給与は毎SOL自動入金。");
+  heading("任務受付");if(ledger?.market?.stationCity?.starway)button(dialog,"スターウェイ貨物受渡・会社管理",()=>{close();openStarway?.();});line(dialog,"探索：新天体で100m踏査／採掘：新天体で鉱物5個／討伐は撃破後報告。コンクエストは惑星上の拠点に10 SOL連続滞在し奪還部隊を撃退。占領時に貢献度を反映、給与は毎SOL自動入金。");
   for(const proof of g.proofs()){const r=row(QUESTS[proof.kind].name+"・"+bodyName(proof.body)+(proof.detail?"／"+proof.detail:""));button(r,QUESTS[proof.kind].reward?"報告 "+QUESTS[proof.kind].reward.toLocaleString()+" UC":"占領報告",()=>{run(()=>g.claim(proof.id,(amount,receipt)=>ledger.credit(amount,receipt)));showService(id);});}
   const dr=row("配送申請");const bodies=getBodies();const target=select(dr,bodies);const dest=select(dr,getDestinations());button(dr,"申請",()=>{run(()=>g.accept("delivery",target.value,dest.value));showService(id);});
   const er=row("商船団護衛（現地航路1,200m）");button(er,"申請",()=>{run(()=>g.accept("escort",getBody()));showService(id);});

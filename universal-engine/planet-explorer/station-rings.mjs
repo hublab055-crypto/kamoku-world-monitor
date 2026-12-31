@@ -1,6 +1,6 @@
 // Full independent rotating habitat rings. Coordinates are metres in their own charts.
 import {HABITAT_RADIUS as R,HABITAT_ENTRY as ENTRY,HABITAT_OMEGA,habitatSpin,habitatFrame,habitatFloorRay,spinHabitatMatrix} from "./rotating-habitat.mjs?v=20261228-terraces";
-import {CITY_MIN_Z,cityWalls,cityNearby,cityDistrict,endCityChat} from "./station-city.mjs?v=20261231-rescue-ring";
+import {CITY_MIN_Z,cityWalls,cityNearby,cityDistrict,endCityChat} from "./station-city.mjs?v=20261231-starway-business";
 import {cityElevation,terraceSurface} from "./station-terraces.mjs?v=20261228-terraces";
 import {INNER_TRANSFER_RADIUS,RADIAL_LIFT_SECONDS,SYNC_SECONDS,TRANSFER_SECONDS,CORE_STATUS} from "./station-water-core.mjs?v=20261228-water-core";
 export {TRANSFER_SECONDS};

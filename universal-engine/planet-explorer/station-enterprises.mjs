@@ -16,7 +16,13 @@ export const STATION_ENTERPRISES=Object.freeze({
  diner:spec("セレス食堂","飲食",70000,220,11500,8100),
  engineering:spec("技術者ギルド","設備・設計",220000,480,34000,25200),
  logistics:spec("物流サービスセンター","物流・輸送",240000,450,39000,27500),
- hotel:spec("オービタルホテル","宿泊",150000,260,20000,14800)
+ hotel:spec("オービタルホテル","宿泊",150000,260,20000,14800),
+ energy:spec("スターウェイ・エナジー","エネルギー",520000,420,78000,52000),
+ insurance:spec("スターウェイ・アシュアランス","保険",450000,400,52000,32000),
+ manufacturing:spec("スターウェイ精密製造","製造",420000,420,66000,44000),
+ shipbuilding:spec("スターウェイ造船","製造・造船",650000,460,96000,68000),
+ investment:spec("スターウェイ・キャピタル","投資",600000,460,48000,26000),
+ bank:spec("スターウェイ銀行","金融",850000,450,65000,39000)
 });
 export const ENTERPRISE_POLICIES=Object.freeze({stable:"安定経営・配当",expand:"設備・事業拡張",efficient:"原価・運営改善",rescue:"資金・経営再建"});
 const int=(n,min,max,fallback)=>Number.isSafeInteger(n)&&n>=min&&n<=max?n:fallback;
@@ -24,8 +30,8 @@ const capped=n=>Math.min(MAX,Math.max(0,Math.round(n)));
 const initialPrice=100;
 const initialContribution=Object.values(STATION_ENTERPRISES).reduce((a,b)=>a+b.shares*initialPrice,0);
 function restoreCompany(d,raw){
- const c={cash:d.cash+d.shares*initialPrice,shares:d.shares,invested:d.shares*initialPrice,storeSales:0,revenue:0,expenses:0,profit:0,equipment:0,lastInjection:0,lastDividend:0,totalDividends:0,policy:"stable"};
- for(const k of ["cash","invested","storeSales","revenue","expenses","lastInjection","lastDividend","totalDividends"])c[k]=int(raw?.[k],0,MAX,c[k]);
+ const c={cash:d.cash+d.shares*initialPrice,shares:d.shares,invested:d.shares*initialPrice,storeSales:0,contractSales:0,contractExpenses:0,externalShares:0,pendingExternalDividend:0,revenue:0,expenses:0,profit:0,equipment:0,lastInjection:0,lastDividend:0,totalDividends:0,policy:"stable"};
+ for(const k of ["cash","invested","storeSales","contractSales","contractExpenses","externalShares","pendingExternalDividend","revenue","expenses","lastInjection","lastDividend","totalDividends"])c[k]=int(raw?.[k],0,MAX,c[k]);
  c.shares=int(raw?.shares,0,MAX_INVESTOR_SHARES,c.shares);
  c.profit=int(raw?.profit,-MAX,MAX,0);c.equipment=int(raw?.equipment,0,30,0);
  if(Object.hasOwn(ENTERPRISE_POLICIES,raw?.policy))c.policy=raw.policy;
@@ -35,7 +41,7 @@ export function restoreEnterpriseEconomy(raw){
  return {version:1,period:int(raw?.period,0,1000000,0),cash:int(raw?.cash,0,MAX,INVESTOR_START_UC-initialContribution),
   dividends:int(raw?.dividends,0,MAX,0),companies:Object.fromEntries(Object.entries(STATION_ENTERPRISES).map(([id,d])=>[id,restoreCompany(d,raw?.companies?.[id])]))};
 }
-export const enterpriseStake=c=>c.shares/(FOUNDER_SHARES+c.shares);
+export const enterpriseStake=c=>c.shares/(FOUNDER_SHARES+c.shares+(c.externalShares||0));
 export function enterprisePortfolio(e){
  return Object.entries(STATION_ENTERPRISES).map(([id,def])=>{const c=e.companies[id];return {id,...def,...c,stake:enterpriseStake(c),policyLabel:ENTERPRISE_POLICIES[c.policy]};});
 }
@@ -47,7 +53,7 @@ export function recordEnterpriseSale(e,shop,amount){
  c.cash+=amount;c.storeSales+=amount;return true;
 }
 function invest(e,c,limit){
- const price=Math.max(50,Math.floor(c.cash/(FOUNDER_SHARES+c.shares)));
+ const price=Math.max(50,Math.floor(c.cash/(FOUNDER_SHARES+c.shares+(c.externalShares||0))));
  const shares=Math.min(MAX_INVESTOR_SHARES-c.shares,Math.floor(Math.min(limit,e.cash,MAX-c.cash,MAX-c.invested)/price));
  if(shares<=0)return 0;
  const amount=shares*price;e.cash-=amount;c.cash+=amount;c.shares+=shares;c.invested+=amount;return amount;
@@ -73,7 +79,7 @@ export function advanceEnterpriseEconomy(e,stock,goods){
   if(c.policy==="expand"&&c.equipment<30&&c.cash>d.cost*6+8000){
    costs+=spend(c,8000);c.equipment++;
   }
-  c.revenue=capped(npc+c.storeSales);c.expenses=capped(costs);c.profit=c.revenue-c.expenses;c.storeSales=0;
+  c.revenue=capped(npc+c.storeSales+c.contractSales);c.expenses=capped(costs+c.contractExpenses);c.profit=c.revenue-c.expenses;c.storeSales=0;c.contractSales=0;c.contractExpenses=0;
   c.lastInjection=0;c.lastDividend=0;
   // Board decision based on finances, not the player balance.
   if(c.cash<d.cost*5){c.policy="rescue";c.lastInjection=invest(e,c,Math.max(0,d.cost*7-c.cash));}
@@ -85,7 +91,8 @@ export function advanceEnterpriseEconomy(e,stock,goods){
    const payment=Math.max(0,Math.min(Math.floor(c.profit*.25),c.cash-d.cost*5));
    // Limit distribution if the investor wallet is full; founders receive the remainder.
    const received=Math.min(MAX-e.cash,Math.floor(payment*enterpriseStake(c)));
-   if(payment>0&&received>0){c.cash-=payment;e.cash+=received;e.dividends=capped(e.dividends+received);c.lastDividend=received;c.totalDividends=capped(c.totalDividends+received);}
+   const external=Math.min(MAX-c.pendingExternalDividend,Math.floor(payment*c.externalShares/(FOUNDER_SHARES+c.shares+(c.externalShares||0))));
+   if(payment>0&&(received>0||external>0)){c.cash-=payment;e.cash+=received;e.dividends=capped(e.dividends+received);c.lastDividend=received;c.totalDividends=capped(c.totalDividends+received);c.pendingExternalDividend+=external;}
   }
  }
  return true;
