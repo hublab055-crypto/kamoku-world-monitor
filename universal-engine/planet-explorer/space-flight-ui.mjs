@@ -1,15 +1,16 @@
+import {placeCrewBubbles} from "./bridge-layout.mjs?v=20270101-bridge-five";
 import {isStationPort,dockPortId} from "./space-station.mjs?v=20261231-orbital-nav";
-import {CREW_GESTURES,crewGestureVisible} from "./ship-crew-greetings.mjs?v=20261231-deck-training";
-import {shipEncounterPosition} from "./space-combat.mjs?v=20261231-bridge-decisions";
+import {CREW_GESTURES,crewGestureVisible} from "./ship-crew-greetings.mjs?v=20270101-bridge-five";
+import {shipEncounterPosition} from "./space-combat.mjs?v=20270101-bridge-five";
 import {departCarrier,cancelCarrierDocking} from "./carrier-docking.mjs?v=20261231-orbital-nav";
 import {pickShipContact,installShipViewGestures} from "./ship-view-gestures.mjs?v=20261219-screw-rack";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
-import {installShipInterior3D} from "./ship-interior-3d.mjs?v=20261231-bridge-decisions";
-import {groundScenePhase} from "./ship-shared-scene.mjs?v=20261231-bridge-decisions";
-import {shipTouchAxes,shipTouchPilot} from "./ship-view-controls.mjs?v=20261231-bridge-decisions";
+import {installShipInterior3D} from "./ship-interior-3d.mjs?v=20270101-bridge-five";
+import {groundScenePhase} from "./ship-shared-scene.mjs?v=20270101-bridge-five";
+import {shipTouchAxes,shipTouchPilot} from "./ship-view-controls.mjs?v=20270101-bridge-five";
 import {normalizeShipViewSettings,shipCameraStickDelta} from "./ship-dashboard-layout.mjs?v=20261116-crew-recall-v1";
-import {installShipSensorHUD} from "./ship-sensor-hud.mjs?v=20261231-bridge-decisions";
-import {installShipCockpitHologram} from "./ship-cockpit-hologram.mjs?v=20261231-bridge-decisions";
+import {installShipSensorHUD} from "./ship-sensor-hud.mjs?v=20270101-bridge-five";
+import {installShipCockpitHologram} from "./ship-cockpit-hologram.mjs?v=20270101-bridge-five";
 import {windshieldTelemetry,windshieldBodyId,paintWindshieldHUD} from "./ship-windshield-hud.mjs?v=20261116-pitch-ladder";
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function disk(ctx,x,y,r,color){
@@ -19,7 +20,7 @@ function disk(ctx,x,y,r,color){
  ctx.fillStyle=gradient;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
  ctx.strokeStyle="#b3c8e08a";ctx.lineWidth=1;ctx.stroke();
 }
-import {driverSteeringInput} from "./buggy-drive.mjs?v=20261231-bridge-decisions";
+import {driverSteeringInput} from "./buggy-drive.mjs?v=20270101-bridge-five";
 export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,onSave,getCargo,getCompanions,getWorldCanvas,getWorldRenderer,notify,onEditAvatar,onExitCrewTest,crewAvatarReady=()=>true,getCombat=()=>null,switchWeapon=()=>{},onHatch=()=>{},onCrewSpeech=()=>{},onOfficerCommand=()=>false,onArmoryTap=()=>false,crewRestrictedUnlocked=()=>false}){
  const style=document.createElement("style");
  style.textContent=`
@@ -59,10 +60,10 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
  #space-flight #flight-dialogue:not(:empty){background:#102f3fe9;padding:5px 10px;border-radius:7px;color:#ccefe8;max-height:82px;overflow:auto}
  #space-flight #flight-view{background:#2d5061;color:#e4f5ff}
  #space-flight .ship-crew-chat-bubble{position:absolute;z-index:278;pointer-events:none;
-  max-width:min(260px,58vw);min-width:125px;padding:7px 10px;
+  box-sizing:border-box;width:max-content;max-width:min(235px,43vw);min-width:85px;padding:7px 10px;
   background:#0a293be9;border:1px solid #68cabfc9;border-radius:12px;
   box-shadow:0 2px 15px #0007;color:#ecfffa;font:12px/1.5 system-ui;
-  transform:translate(-50%,-120%);text-shadow:0 1px 2px #001}
+  text-shadow:0 1px 2px #001}
  #space-flight .bridge-decisions{pointer-events:auto;z-index:285;position:absolute;bottom:82px;left:50%;transform:translateX(-50%);width:min(330px,80vw);max-height:40%;overflow:auto;color:#e8f5fa;background:#102b3fef;border:1px solid #77b7c9;border-radius:9px;padding:8px;box-sizing:border-box}
  #space-flight .bridge-decisions[hidden]{display:none!important}
  #space-flight .bridge-decisions section{margin:4px 0;padding:5px;border-bottom:1px solid #53758a}
@@ -70,9 +71,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
  #space-flight .bridge-decisions small{color:#f5c77f}
  #space-flight .ship-crew-chat-bubble[hidden]{display:none!important}
  #space-flight .ship-crew-chat-bubble strong{display:block;font-size:11px;color:#8ee7db}
- #space-flight .ship-crew-chat-bubble::after{content:"";position:absolute;bottom:-6px;left:50%;
-  width:9px;height:9px;background:#0a293b;border-right:1px solid #68cabc;
-  border-bottom:1px solid #68cabc;transform:translateX(-50%) rotate(45deg)}
+ #space-flight .crew-bubble-line{position:absolute;height:1px;background:#68cabc;transform-origin:0 50%;pointer-events:none}
  #space-flight #ship-3d-canvas{touch-action:none}
  #space-flight.integrated{position:absolute;inset:0;z-index:3500;padding:3px;background:transparent;pointer-events:none;overflow-y:auto}
  #space-flight.integrated .flight-head,#space-flight.integrated .flight-readout,
@@ -165,11 +164,8 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
   '<div id="flight-walk" class="flight-walk"><button type="button" data-flight-move="leftTurn">↶ 視点</button><button type="button" data-flight-move="forward">↑ 前進</button><button type="button" data-flight-move="back">↓ 後退</button><button type="button" data-flight-move="left">← 横移動</button><button type="button" data-flight-move="right">横移動 →</button><button type="button" data-flight-move="rightTurn">視点 ↷</button></div><div id="flight-nearby" class="flight-crew"></div><div id="flight-dialogue" role="status" aria-live="polite"></div><div class="flight-actions"><button type="button" id="flight-left">◀ 左旋回</button><button type="button" id="flight-right">右旋回 ▶</button><button type="button" id="flight-auto">自動航行</button><button type="button" id="flight-translate" aria-pressed="false" hidden>平行移動</button><button type="button" id="flight-main" class="primary">🚀 離陸</button></div>'+
   '<div class="flight-guide">船内：WASD／方向ボタンで歩行、Q/E・ドラッグで見回し。操縦盤の青=スキャン、黄=兵装、赤=発射。船外ハッチ右側の点灯スイッチはVRトリガーで開閉。Quest Xは近接乗船・着席に対応。宇宙戦：📡スキャンで🔹味方・♦資源・🔸敵性・🟢中立を可視化。敵をタップ／VRで視線保持してロックオン♦️、トリガー・Space・発射ボタンで攻撃。📻通信で停戦・降伏の交渉ができます。</div>';
  (document.querySelector(".canvas-wrap")||document.body).append(root);
- const crewChatBubble=document.createElement("div");
- crewChatBubble.className="ship-crew-chat-bubble";crewChatBubble.hidden=true;
- crewChatBubble.setAttribute("role","status");
- crewChatBubble.setAttribute("aria-live","polite");
- root.append(crewChatBubble);
+ const crewBubbles=new Map();
+ function clearCrewBubbles(){for(const bubble of crewBubbles.values())bubble.remove();crewBubbles.clear();}
  const decisionPanel=document.createElement("div");decisionPanel.className="bridge-decisions";decisionPanel.hidden=true;
  decisionPanel.setAttribute("aria-label","艦長の未決案件");root.append(decisionPanel);
  let decisionKey="";
@@ -201,7 +197,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
    if(timer.textContent!==label)timer.textContent=label;
   }
  }
- let chatKey="";
+
  const holograms=installShipCockpitHologram({root,getVoyage:get,getCombat,onLaunch,onTransfer,onLand,onHatch,switchWeapon,notify});
  const $=id=>root.querySelector("#"+id);
  const screen=$("flight-canvas"),ctx=screen.getContext("2d"),shipCanvas=$("ship-3d-canvas");
@@ -342,8 +338,8 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
  let crewTarget=null,crewView=false,activeVoyage=null;
  function showCrew(id){
   const current=get(),interior=current?.interior;
-  if(!interior||!interior.nearCrew().some(person=>person.id===id))return false;
-  if(interior.seated&&["navigator","companion"].includes(id)){
+  if(!interior||!interior.canTalkToCrew(interior.crew.find(person=>person.id===id)))return false;
+  if(interior.seated&&interior.crew.find(c=>c.id===id)?.bridgeRole){
    const reply=interior.talk(id,current);
    if(reply.ok){onCrewSpeech(id,reply.message,interior);renderDecisions(current);return true;}
   }
@@ -367,38 +363,45 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
   crewView=!crewView;syncShipCamera();
  });
  function renderCrewChat(v,interiorView){
-  const pending=v?.interior?.bridge?.items?.[0];
-  const speech=v?.interior?.bridge?.last?{...v.interior.bridge.last,topic:"報告"}:pending?{...pending,topic:"判断待ち"}:v?.interior?.routine?.speech;
-  if(!speech||(!interiorView&&(!v?.seated||chase||remotePilot))||root.hidden){
-   crewChatBubble.hidden=true;chatKey="";return;
-  }
   const viewport=unified?worldCanvas:shipCanvas;
   const viewer=getWorldRenderer?.();
-  const point=viewer?.shipCrewHitPoints?.find(p=>p.id===speech.speakerId);
-  if(!point||!point.onScreen||!viewport){
-   crewChatBubble.hidden=true;return;
-  }
-  const actor=v.interior.crew.find(c=>c.id===speech.speakerId);
-  const key=[speech.speakerId,speech.line,speech.topic,speech.text].join(":");
-  if(key!==chatKey){
-   chatKey=key;
-   crewChatBubble.replaceChildren();
-   const label=document.createElement("strong");
-   label.textContent=(actor?.title||actor?.name||"クルー")+" · "+speech.topic;
-   const text=document.createElement("span");text.textContent="「"+speech.text+"」";
-   crewChatBubble.append(label,text);
+  const speeches=v?.interior?.bridge?.speeches(v.interior.routine?.speech)||[];
+  if(!viewport||(!interiorView&&(!v?.seated||chase||remotePilot))||root.hidden){
+   clearCrewBubbles();return;
   }
   const rect=viewport.getBoundingClientRect(),parent=root.getBoundingClientRect();
-  crewChatBubble.style.left=Math.max(90,Math.min(parent.width-90,
-   rect.left-parent.left+point.u*rect.width))+"px";
-  crewChatBubble.style.top=Math.max(95,
-   rect.top-parent.top+point.v*rect.height-18)+"px";
-  crewChatBubble.hidden=false;
+  const active=new Set(),positions=[];
+  for(const speech of speeches){
+   const point=viewer?.shipCrewSpeechPoints?.find(p=>p.id===speech.speakerId&&p.onScreen);
+   if(!point)continue;
+   const id=speech.speakerId,actor=v.interior.crew.find(c=>c.id===id);
+   active.add(id);
+   let bubble=crewBubbles.get(id);
+   if(!bubble){
+    bubble=document.createElement("div");bubble.className="ship-crew-chat-bubble";
+    bubble.dataset.speaker=id;bubble.setAttribute("role","status");
+    bubble.append(document.createElement("strong"),document.createElement("span"),document.createElement("i"));
+    bubble.lastChild.className="crew-bubble-line";root.append(bubble);crewBubbles.set(id,bubble);
+   }
+   const label=(actor?.title||actor?.name||"クルー")+" · "+speech.topic,text="「"+speech.text+"」";
+   if(bubble.firstChild.textContent!==label)bubble.firstChild.textContent=label;
+   if(bubble.children[1].textContent!==text)bubble.children[1].textContent=text;
+   positions.push({id,x:rect.left-parent.left+point.u*rect.width,y:rect.top-parent.top+point.v*rect.height,w:bubble.offsetWidth,h:bubble.offsetHeight});
+  }
+  for(const [id,bubble] of crewBubbles)if(!active.has(id)){bubble.remove();crewBubbles.delete(id);}
+  for(const p of placeCrewBubbles(positions,parent.width,parent.height)){
+   const bubble=crewBubbles.get(p.id),line=bubble.lastChild;
+   bubble.style.left=p.left+"px";bubble.style.top=p.top+"px";
+   const startX=Math.max(8,Math.min(p.w-8,p.x-p.left)),startY=p.h;
+   const dx=p.x-p.left-startX,dy=p.y-p.top-startY;
+   line.style.left=startX+"px";line.style.top=startY+"px";
+   line.style.width=Math.hypot(dx,dy)+"px";line.style.transform="rotate("+Math.atan2(dy,dx)+"rad)";
+  }
  }
  function updateNearby(){
   const v=get(),interior=v?.interior;
   if(!interior||interior.mode!=="interior")return;
-  const people=interior.nearCrew(),stations=v.isCrewTest?[]:interior.nearStations();
+  const people=interior.seated?interior.crew.filter(c=>interior.canTalkToCrew(c)):interior.nearCrew(),stations=v.isCrewTest?[]:interior.nearStations();
   const companionName=getCompanions?.()?.[0];
   if(!people.some(person=>person.id===crewTarget))crewTarget=null;
   const target=people.find(person=>person.id===crewTarget),busy=interior.greetings.pair;
@@ -638,10 +641,10 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
  function render(dt=0){
   const v=get();
   if(activeVoyage!==v){
-   activeVoyage=v;decisionKey="";decisionPanel.replaceChildren();remotePilot=false;crewTarget=null;crewView=false;nearKey="";lastView="";
+   clearCrewBubbles();activeVoyage=v;decisionKey="";decisionPanel.replaceChildren();remotePilot=false;crewTarget=null;crewView=false;nearKey="";lastView="";
    root.classList.toggle("is-crew-test",Boolean(v?.isCrewTest));
   }
-  root.hidden=!v?.active||!!v.carrierDocking?.visitor;if(root.hidden){remotePilot=false;decisionPanel.hidden=true;crewChatBubble.hidden=true;holograms.update({visible:false});held.clear();resetShipStick();resetLookStick();shipSensors.hide();return;}
+  root.hidden=!v?.active||!!v.carrierDocking?.visitor;if(root.hidden){remotePilot=false;decisionPanel.hidden=true;clearCrewBubbles();holograms.update({visible:false});held.clear();resetShipStick();resetLookStick();shipSensors.hide();return;}
   $("flight-crew-exit").hidden=!v.isCrewTest;
   $("flight-cancel").hidden=v.isCrewTest||!v.canCancelDeparture;
   $("flight-view").hidden=Boolean(v.isCrewTest);

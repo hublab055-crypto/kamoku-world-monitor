@@ -1,13 +1,13 @@
 // Individual excavator sortie. Never occupies the player's active driving slot.
 // All transitions use the same ship-local footprint, ground and gate checks.
 import {CAROUSEL} from "./hangar-carousel.mjs?v=20261222-next-round";
-import {footprint,drivingSurface} from "./buggy-drive.mjs?v=20261231-bridge-decisions";
-import {EXIT_RAMP,SHIP_STERN} from "./ship-hangar-layout.mjs?v=20261231-bridge-decisions";
+import {footprint,drivingSurface} from "./buggy-drive.mjs?v=20270101-bridge-five";
+import {EXIT_RAMP,SHIP_STERN} from "./ship-hangar-layout.mjs?v=20270101-bridge-five";
 import {INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261229-mech-return";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
-import {shipToSurfacePose,surfaceToShipPose,canExitRamp,canEnterRamp} from "./buggy-surface-drive.mjs?v=20261231-bridge-decisions";
+import {shipToSurfacePose,surfaceToShipPose,canExitRamp,canEnterRamp} from "./buggy-surface-drive.mjs?v=20270101-bridge-five";
 import {shipLocalToWorld,shipWorldToLocal} from "./shipboard.mjs?v=0.8n-crew-walking";
-import {DEFAULT_ARM} from "./purchased-vehicle.mjs?v=20261231-bridge-decisions";
+import {DEFAULT_ARM} from "./purchased-vehicle.mjs?v=20270101-bridge-five";
 import {approachArm} from "./crew-mining-work.mjs";
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const wrap=n=>Math.atan2(Math.sin(n),Math.cos(n));

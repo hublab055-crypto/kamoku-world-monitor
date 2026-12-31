@@ -1,4 +1,4 @@
-import {crewPhase} from "./ship-crew-greetings.mjs?v=20261231-deck-training";
+import {crewPhase} from "./ship-crew-greetings.mjs?v=20270101-bridge-five";
 
 const sub=(a,b)=>a.map((x,i)=>x-b[i]);
 const add=(a,b)=>a.map((x,i)=>x+b[i]);

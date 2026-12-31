@@ -1,4 +1,4 @@
-import {GANTRY_STATIONS,sourceItems} from "./gantry-cargo.mjs?v=20261231-bridge-decisions";
+import {GANTRY_STATIONS,sourceItems} from "./gantry-cargo.mjs?v=20270101-bridge-five";
 
 // Keep only identity and marker coordinates. Re-read the live object at pickup.
 export function transportTargets(model,ledger){

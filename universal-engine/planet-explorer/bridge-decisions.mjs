@@ -10,7 +10,21 @@ export class BridgeDecisions{
   },{});
   this.alert=Boolean(data?.alert);
   this.navigationOffered=Boolean(data?.navigationOffered);
-  this.last=null;
+  this.reports=new Map();
+ }
+ report(speakerId,text,remaining=6){
+  if(!speakerId||!text||!(remaining>0))return;
+  this.reports.delete(speakerId);
+  this.reports.set(speakerId,{speakerId,text,remaining});
+ }
+ get last(){return [...this.reports.values()].at(-1)||null;}
+ set last(value){if(value)this.report(value.speakerId,value.text,value.remaining);else this.reports.clear();}
+ speeches(routine){
+  const bySpeaker=new Map();
+  if(routine)bySpeaker.set(routine.speakerId,routine);
+  for(const p of this.items)bySpeaker.set(p.speakerId,{...p,topic:"判断待ち"});
+  for(const p of this.reports.values())bySpeaker.set(p.speakerId,{...p,topic:"報告"});
+  return [...bySpeaker.values()];
  }
  request(id){const d=definitions[id];if(!d||this.pending[id])return false;this.pending[id]={remaining:d.seconds??null};return true;}
  get items(){return Object.keys(this.pending).map(id=>({id,...definitions[id],...this.pending[id]})).sort((a,b)=>(a.remaining??Infinity)-(b.remaining??Infinity));}
@@ -33,7 +47,7 @@ export class BridgeDecisions{
  }
  advance(dt,{voyage:v,combat,conquest=false,notify}={}){
   if(!Number.isFinite(dt)||dt<=0)return;
-  if(this.last&&(this.last.remaining-=dt)<=0)this.last=null;
+  for(const [id,line] of this.reports)if((line.remaining-=dt)<=0)this.reports.delete(id);
   if(!v||v.isCrewTest)return;
   if(v.seated&&!v.monitorIntro&&v.status==="orbit"&&!this.navigationOffered){this.navigationOffered=true;this.request("navigation");}
   // Only a new actual sensor/ground alert creates a timed decision.

@@ -1,9 +1,9 @@
-import {UPPER_Y,deckHeight} from "./ship-hangar-layout.mjs?v=20261231-bridge-decisions";
+import {UPPER_Y,deckHeight} from "./ship-hangar-layout.mjs?v=20270101-bridge-five";
 import {installSocialUI} from "./xr-social-ui.mjs";
 import {sampleSocialPose} from "./xr-social.mjs";
 import {xrAnchor,xrStage,xrMul,xrTranslate,xrTableHit,xrPlacementFromHit,xrPlanetHit,xrPointerYaw,xrHeading} from "./xr-spatial.mjs?v=0.9r-vr-controls";
 import {xrButtonEdges,xrVRMovement,xrControllerSources,xrVRActorYaw,xrStick} from "./xr-quest-controls.mjs?v=20261115-ship-heading";
-import {VRShipHotas,xrShipLocalPoint,xrShipLiftAxis} from "./ship-hotas-vr.mjs?v=20261231-bridge-decisions";
+import {VRShipHotas,xrShipLocalPoint,xrShipLiftAxis} from "./ship-hotas-vr.mjs?v=20270101-bridge-five";
 // Controller yaw in ship-local coordinates; undefined when vertical.
 function benchPose(pose,stage){
  const p=xrShipLocalPoint(pose,stage);if(!p)return null;
