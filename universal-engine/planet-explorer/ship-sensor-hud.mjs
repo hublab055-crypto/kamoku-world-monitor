@@ -78,9 +78,10 @@ export function installShipSensorHUD(root,{getRenderer=()=>null}={}){
    node.querySelector(".flight-sensor-arrow").textContent=icon+
     (pos.visible?"":" "+pointing+(fallback.behind?" 後方":""));
    node.querySelector(".flight-sensor-name").textContent=contact.name;
+   const readableDistance=contact.rangeM>=1000?(contact.rangeM/1000).toFixed(1)+" km":contact.distance;
    node.querySelector(".flight-sensor-distance").textContent=
-    (contact.estimate?"推定 ":"")+contact.distance+(locked?" · LOCK":selected?" · 追跡":"");
-   node.setAttribute("aria-label",icon+" "+contact.name+" "+contact.distance+
+    (contact.estimate?"推定 ":"")+readableDistance+(locked?" · LOCK":selected?" · 追跡":"");
+   node.setAttribute("aria-label",icon+" "+contact.name+" "+readableDistance+
     (pos.visible?" 画面内":" 画面外"));
   }
   for(const [id,node] of nodes)if(!present.has(id)){node.remove();nodes.delete(id);}

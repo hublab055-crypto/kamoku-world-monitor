@@ -76,7 +76,7 @@ export function shipSensorContacts(v,combat=null){
  const flying=Boolean(v.canTranslate||v.carrierDocking||["origin-orbit","parking-orbit","launch","cruise","approach","flyby","orbit"].includes(status));
  const charting=flying||v.canPreselectNavigation;
  const activeSystem=systemIdFor(v.canPreselectNavigation?v.flightBodyId:v.warpArrived?v.destinationId:v.originId);
- if(charting&&!v.inWarp){
+ if((v.canTranslate||v.canPreselectNavigation)&&!v.inWarp){
   const current=STAR_SYSTEMS.find(system=>system.id===activeSystem);
   for(const star of STAR_SYSTEMS){
    if(star===current)continue;
@@ -126,7 +126,7 @@ export function shipSensorContacts(v,combat=null){
     c.faction==="neutral"?"neutral":c.faction==="resource"?"resource":"hostile";
    const icon=isStationPort(c.id)?"🛰️":{friendly:"🔹",neutral:"🟢",resource:"♦",hostile:"🔸"}[category];
    contacts.push({id:c.id,name:c.name,type:c.type||"ship",hull:c.hull,faction:category,icon,
-    position:shipContactPosition(c,v),distance:d>=1000?(d/1000).toFixed(1)+" km":d.toFixed(0)+" m",
+    position:shipContactPosition(c,v),distance:d.toFixed(d<1000?0:1)+" m",
     rangeM:d,estimate:!flying,visual:flying,charted,velocity:c.velocity,
     surrendered:Boolean(c.surrendered),destroyed:Boolean(c.hp<=0)});
   }
