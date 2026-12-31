@@ -1,5 +1,5 @@
 import {DASHBOARD_ACTIONS,DEFAULT_DASHBOARD_SLOTS,normalizeDashboardSlots} from "./ship-dashboard-layout.mjs?v=20261108-ciws-captain";
-import {COCKPIT_SWITCHES} from "./ship-control-hit.mjs?v=20261231-bridge-decisions";
+import {COCKPIT_SWITCHES} from "./ship-control-hit.mjs?v=20270101-bridge-five";
 
 /** One editable mapping drives touchscreen buttons and the four physical 3D caps.
  * DOM is built from whitelisted options only; preferences never run arbitrary code.

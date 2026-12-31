@@ -1,16 +1,16 @@
-import {BRIDGE_SEAT_Z,BRIDGE_ACCESS_Z,BRIDGE_CREW_Z,BRIDGE_CREW_X} from "./bridge-layout.mjs";
-import {BridgeDecisions} from "./bridge-decisions.mjs";
+import {BRIDGE_SEAT_Z,BRIDGE_ACCESS_Z,BRIDGE_CREW_Z,BRIDGE_CREW_X,BRIDGE_STAFF} from "./bridge-layout.mjs?v=20270101-bridge-five";
+import {BridgeDecisions} from "./bridge-decisions.mjs?v=20270101-bridge-five";
 import {ENGINE_ROOM,GENERATOR,RESERVE_BANK,ENGINE_PANEL,ENGINE_CREW,engineWallBlocked} from "./ship-engine-room.mjs";
 import {CABIN_USES,cabinUseAvailable,cabinPose,applyCabinLife,CREW_CABINS,crewCabinAt,crewCabinsBlocked,cabinRoute} from "./ship-cabin-life.mjs?v=20261228-life";
 import {normalizeCabin,cabinBlocked,cabinContains,cabinFootprint} from "./ship-personal-cabin.mjs?v=20261228-life";
 import {ARMORY_SHELVES} from "./ship-armory-layout.mjs?v=20261224-access";
 import {ShipSecurity,isSecurity} from "./ship-security.mjs?v=20261231-deck-training";
 import {UPPER_BULKHEADS,upperDoorHalfWidth,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,ROOF_MIN_Z,roofFixtureBlocked,FIRE_CONTROL,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261231-m01-utility";
-import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,CAROUSEL_CONSOLE,SERVICE_BAY,PARKING,SHIP_STERN,EXIT_RAMP,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261231-bridge-decisions";
+import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,CAROUSEL_CONSOLE,SERVICE_BAY,PARKING,SHIP_STERN,EXIT_RAMP,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20270101-bridge-five";
 import {SHIP_WIDTH,SHIP_WALK_LIMIT,LIVING_FURNITURE,footprint} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
-import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20261231-deck-training";
-import {ShipCrewSocial} from "./ship-crew-social.mjs?v=20261223-defense-watch";
-import {CrewDuties} from "./crew-duty.mjs?v=20261231-power-room";
+import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20270101-bridge-five";
+import {ShipCrewSocial} from "./ship-crew-social.mjs?v=20270101-bridge-five";
+import {CrewDuties} from "./crew-duty.mjs?v=20270101-bridge-five";
 import {ShipCrewAutonomy} from "./ship-crew-autonomy.mjs?v=20261231-power-room";
 
 /** Local ship coordinates: forward -Z; lower floor Y=0. */
@@ -19,9 +19,8 @@ const valid=v=>Number.isFinite(v);
 export const PILOT_SEAT_Z=BRIDGE_SEAT_Z;
 export const PILOT_ACCESS_Z=BRIDGE_ACCESS_Z;
 export const SHIP_CREW=Object.freeze([
- {id:"navigator",name:"航法士",title:"副官",role:"航法・通信",x:-BRIDGE_CREW_X,z:BRIDGE_CREW_Z,yaw:1.20,seated:true},
+ ...BRIDGE_STAFF,
  ...ENGINE_CREW,
- {id:"companion",name:"同行者",title:"火器管制官",role:"火器管制・通信",x:BRIDGE_CREW_X,z:BRIDGE_CREW_Z,yaw:-1.20,seated:true},
  {id:"security",name:"保安員1",role:"左舷前部機銃・与圧室",x:-3.5,z:14.1,yaw:Math.PI/2,seated:false},
  {id:"security-2",name:"保安員2",role:"右舷前部機銃",x:3.5,z:14.7,yaw:-Math.PI/2,seated:false},
  {id:"security-3",name:"保安員3",role:"M01 1号機・採掘／荷役・保安",x:-2.1,z:15.65,yaw:Math.PI/2,seated:false},
@@ -51,7 +50,7 @@ const lowerBlockers=[
 ];
 upperBlockers.push(
  ...ARMORY_SHELVES.map(footprint),
- ...[-1,1].map(side=>({x1:side*2.9-.6,x2:side*2.9+.6,z1:-12.43,z2:-11.81})), // weapon racks and ammunition shelving, separate clear aisle
+ ...[-1,1].map(side=>({x1:side*4.35-.6,x2:side*4.35+.6,z1:-12.43,z2:-11.81})), // weapon racks and ammunition shelving, separate clear aisle
  {x1:-1.0,x2:1.0,z1:PILOT_SEAT_Z-.65,z2:PILOT_SEAT_Z+.8}, // captain chair
  {x1:4.8,x2:6.1,z1:-11.25,z2:-9.6}
 );
@@ -184,6 +183,7 @@ export class ShipInterior{
    return Math.abs(x)<upperDoorHalfWidth(wall)-.27;
   });
  }
+ canTalkToCrew(c){return !!c&&this.canReachCrew(c)&&(this.distance(c)<=CREW_REACH||this.seated&&c.bridgeRole&&c.seated);}
  nearCrew(radius=CREW_REACH){
   return this.crew.filter(c=>this.distance(c)<=radius&&this.canReachCrew(c))
    .sort((a,b)=>this.distance(a)-this.distance(b));
@@ -197,7 +197,7 @@ export class ShipInterior{
  talk(id,voyage){
   const crew=this.crew.find(c=>c.id===id);
   if(!crew)return {ok:false,message:"乗員が見つかりません"};
-  if(this.distance(crew)>CREW_REACH||!this.canReachCrew(crew))return {ok:false,message:crew.name+"には近づいてから話しかけてください"};
+  if(!this.canTalkToCrew(crew))return {ok:false,message:crew.name+"には近づいてから話しかけてください"};
   this.lastCrewId=crew.id;
   if(voyage?.active&&!voyage.isCrewTest&&id==="navigator")this.bridge.request("navigation");
   const status=voyage?.status;
@@ -210,11 +210,14 @@ export class ShipInterior{
    "security-engine":"機関室を警備中です。",
    engineer:voyage?.powerPlant?.failed?voyage.powerPlant.statusText():voyage?.fuel<18?"推進剤が少なくなっています。操縦盤の「整備・補給」から予備燃料や救援補給を利用できます。":
     "推進系は正常です。燃料は現在"+Math.round(voyage?.fuel??100)+"%。船倉の積荷も確認してください。",
+   helmsman: voyage?.autopilot?"自動航行で進路を維持しています。":"手動操舵に対応します。",
+   "bridge-engineer":voyage?.powerPlant?.failed?voyage.powerPlant.statusText():"推進剤残量 "+Math.round(voyage?.fuel??100)+"%。機関監視中です。",
+   communications:"艦長、艦内外の通信を担当します。通信指示をお待ちしています。",
    companion:"火器管制システムを監視しています。操縦室から自動防衛を操作できます。",
    security:"上部甲板へ出る前に宇宙服と与圧室のインターロックを確認してください。"
   };
   const message=responses[crew.id]||responses.security;
-  this.bridge.last={speakerId:id,text:message,remaining:6};
+  this.bridge.report(id,message,6);
   return {ok:true,name:crew.name,message};
  }
 

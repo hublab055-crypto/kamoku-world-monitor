@@ -1,4 +1,4 @@
-import {avatarV10Skeleton,avatarV10SkinWeights} from "./avatar-v10-procedural-body.mjs?v=20261117-proportions";
+import {avatarV10Skeleton,avatarV10SkinWeights} from "./avatar-v10-procedural-body.mjs?v=20270101-bridge-five";
 
 /** Lightweight educational proxies, NOT organ scans, clinical anatomy,
  * medical measurements or a surgical model. Uses the authored V10 skeleton.

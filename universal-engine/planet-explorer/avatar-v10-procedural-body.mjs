@@ -1,4 +1,4 @@
-import {matIdentity,matTRS,matMultiply} from "./frontier-animated.mjs?v=20261231-deck-training";
+import {matIdentity,matTRS,matMultiply} from "./frontier-animated.mjs?v=20270101-bridge-five";
 
 /** Clothing-independent, watertight adult study surface.
  *

@@ -11,6 +11,9 @@ const STORAGE_KEY='universal-engine:avatar-social-voice:settings:v1';
 const CREW={
  navigator:{role:'officer',warmth:.58,formality:.94,expressiveness:.48,rate:.96,pitch:1.0},
  engineer:{role:'engineer',warmth:.7,formality:.48,expressiveness:.65,rate:.98,pitch:.98},
+ helmsman:{role:'officer',warmth:.55,formality:.85,expressiveness:.5,rate:1,pitch:.98},
+ 'bridge-engineer':{role:'engineer',warmth:.60,formality:.8,expressiveness:.5,rate:.96,pitch:.96},
+ communications:{role:'officer',warmth:.65,formality:.82,expressiveness:.65,rate:1.02,pitch:1.04},
  companion:{role:'companion',warmth:.84,formality:.36,expressiveness:.78,rate:1.0,pitch:1.02}
 };
 const LEVELS={comrade:'colleague',friend:'friend',bestFriend:'close_friend',lover:'partner',family:'family'};
@@ -30,7 +33,7 @@ export function crewVoiceProfile(id,interior){
 export class ShipSocialVoice {
  constructor({voice=null,doc=globalThis.document,storage=globalThis.localStorage,getRenderer=()=>null,getAvatarModel=id=>({navigator:'lyra',engineer:'elio',companion:'mina'})[id],onError=()=>{}}={}){
   this.doc=doc;this.storage=storage;this.getRenderer=getRenderer;this.getAvatarModel=getAvatarModel;this.onError=onError;
-  this.voiceNames={navigator:'',engineer:'',companion:''};this.tuning=Object.fromEntries(Object.keys(CREW).map(id=>[id,{rate:1,pitch:1}]));
+  this.voiceNames=Object.fromEntries(Object.keys(CREW).map(id=>[id,'']));this.tuning=Object.fromEntries(Object.keys(CREW).map(id=>[id,{rate:1,pitch:1}]));
   this.voiceRows=[];this.voiceChangeHandler=null;
   this.enabled=false;this.activated=false;this.subtitles=true;this.activeSpeaker=null;
   this.interior=null;this.routineKey='';this.greetId=null;
@@ -104,8 +107,10 @@ export class ShipSocialVoice {
    interrupt:plan.interrupt,voice:plan.voice});
  }
  speak(id,text,{interior=this.interior,event='report',distance=0,viaRadio=false,interrupt=false,voice=null}={}){
-  if(!this.enabled||!this.activated||!CREW[id]||!safe(text)||!interior?.crew?.some(c=>c.id===id))return false;
+  if(!safe(text)||!interior?.crew?.some(c=>c.id===id))return false;
   if(!viaRadio&&Number.isFinite(distance)&&distance>8&&!interrupt)return false;
+  if(event!=="report"||interior.routine?.speech?.text!==text)interior.bridge?.report(id,safe(text),6);
+  if(!this.enabled||!this.activated||!CREW[id])return false;
   try{const base=CREW[id];
    void this.voice.say(id,safe(text),{interrupt,voiceName:this.voiceNames[id]||null,voiceStyle:this.voiceStyle(id),
     rate:cap((voice?.rate??base.rate)*this.tuning[id].rate,.80,1.22),
@@ -115,7 +120,7 @@ export class ShipSocialVoice {
  }
  /** Explicit '話す' command: use the exact existing ShipInterior.talk() text. */
  sayReport(interior,id,text){const member=interior?.crew?.find(c=>c.id===id);
-  if(member&&interior.bridge&&safe(text))interior.bridge.last={speakerId:id,text:safe(text),remaining:6};
+  if(member&&interior.bridge&&safe(text))interior.bridge.report(id,safe(text),6);
   return member?this.speak(id,text,{interior,event:'report',distance:interior.distance(member)}):false;}
  /** Reuse pre-existing ShipCrewSocial status without promoting relationships from dialogue. */
  sayInteraction(interior,id,action){
@@ -139,6 +144,7 @@ export class ShipSocialVoice {
   if(!this.enabled||!this.activated)this.setEnabled(true);
   const lines={navigator:'艦長、お帰りなさい。航路の確認は完了しています。',
    engineer:'推進器の点検は完了しました。いつでも出航できます。',
+   helmsman:'操舵席、航行準備完了。','bridge-engineer':'機関監視、準備完了。',communications:'通信席、待機中です。',
    companion:'おかえり！今日はどの星を探検する？'};
   const base=CREW[id];
   try{void this.voice.say(id,lines[id],{interrupt:true,voiceName:this.voiceNames[id]||null,
@@ -177,7 +183,7 @@ export class ShipSocialVoice {
   if(parent.id!=='ship-crew-social')body.style.cssText+='position:absolute;right:0;top:100%;';
   const info=this.doc.createElement('p');info.textContent='端末内の日本語音声をキャラクターごとに選べます。自動選択は声の名前から推定します。';
   body.append(info);
-  for(const [id,title] of [['navigator','副官'],['engineer','機関士'],['companion','同行者']]){
+  for(const [id,title] of [['navigator','副官'],['engineer','機関室担当'],['companion','火器管制官'],['helmsman','操舵士'],['bridge-engineer','機関士'],['communications','通信士']]){
    const label=this.doc.createElement('label');label.style.cssText='display:block;margin-top:9px';
    label.append(this.doc.createTextNode(title+' '));
    const select=this.doc.createElement('select');select.setAttribute('aria-label',title+'の声');

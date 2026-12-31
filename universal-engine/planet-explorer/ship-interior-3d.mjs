@@ -1,14 +1,14 @@
-import {BRIDGE_STEPS,bridgeFloorOffset} from "./bridge-layout.mjs";
+import {BRIDGE_STEPS,bridgeFloorOffset} from "./bridge-layout.mjs?v=20270101-bridge-five";
 import {ENGINE_ROOM,GENERATOR,RESERVE_BANK,ENGINE_PANEL} from "./ship-engine-room.mjs";
 import {personalCabinSoup} from "./ship-personal-cabin-geometry.mjs?v=20261228-life";
 import {ARMORY_SHELVES,ARMORY_SLOTS} from "./ship-armory-layout.mjs?v=20261224-access";
 import {UPPER_BULKHEADS,upperDoorHalfWidth,ROOF_HULL_Y,ROOF_DECK_Y,SECURITY_HANGAR_PADS,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261229-mech-return";
-import {UPPER_Y,DECK_RAMP,CAROUSEL_CONSOLE,MACHINING_BAY,SERVICE_BAY,PARKING,deckHeight,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261231-bridge-decisions";
+import {UPPER_Y,DECK_RAMP,CAROUSEL_CONSOLE,MACHINING_BAY,SERVICE_BAY,PARKING,deckHeight,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20270101-bridge-five";
 import {SHIP_WIDTH,SHIP_HALF_WIDTH,LIVING_FURNITURE} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
-import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261231-bridge-decisions";
-import {XR_HOTAS} from "./ship-hotas-vr.mjs?v=20261231-bridge-decisions";
-import {shipCelestialPosition} from "./ship-view-controls.mjs?v=20261231-bridge-decisions";
-import {starDirections,inertialToShip,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261231-bridge-decisions";
+import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20270101-bridge-five";
+import {XR_HOTAS} from "./ship-hotas-vr.mjs?v=20270101-bridge-five";
+import {shipCelestialPosition} from "./ship-view-controls.mjs?v=20270101-bridge-five";
+import {starDirections,inertialToShip,shipSensorContacts} from "./ship-space-visuals.mjs?v=20270101-bridge-five";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {CREW_CUSHION,PILOT_CUSHION,crewSeatYaw,cushionTop} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
 const rad=Math.PI/180;
@@ -217,7 +217,7 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2,includeC
   box(a,side*.65,.78,seatZ+.44,.22,.07,.10,"frame");
  }
  bridgeDetail(a);
- for(const side of [-1,1]){box(a,side*2.9,.12,-12.12,1.20,1.14,.62,"dark");box(a,side*2.9,.72,-12.12,1.16,.12,.58,"frame");box(a,side*2.9,.80,-12.12,1.05,.06,.46,"screen");}
+ for(const side of [-1,1]){box(a,side*4.35,.12,-12.12,1.20,1.14,.62,"dark");box(a,side*4.35,.72,-12.12,1.16,.12,.58,"frame");box(a,side*4.35,.80,-12.12,1.05,.06,.46,"screen");}
  // Thin cyan combiner marks on the front window; target HUD is drawn through it.
  for(const x of [-1.4,1.4])box(a,x,1.75,-13.05,.035,.30,.025,"line");
  // Individual crew cabins now share the personal-cabin geometry and collision layout.
@@ -247,8 +247,7 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2,includeC
   box(a,ROOF_RAMP.halfWidth+.15,1.30,z-.12,.22,.42,.10,"screen");
  }
  for(const side of [-1,1])box(a,side*(ROOF_RAMP.halfWidth+.12),1.63,(ROOF_INNER_Z+ROOF_OUTER_Z)/2,.22,3.26,ROOF_OUTER_Z-ROOF_INNER_Z,"wall");
- // Crew duty seats: navigator on the bridge, engineer at engines,
- // companion in the common area. The captain's helm stays independent.
+ // Five bridge duty seats on the lower tier; separate captain chair.
  for(const crew of SHIP_CREW){
   if(crew.deck==="lower"||!crew.seated||crew.id.startsWith("security"))continue;
   const cx=crew.x,cz=crew.z,yaw=crewSeatYaw(crew),c=Math.cos(yaw),s=Math.sin(yaw),start=a.length;
@@ -263,6 +262,11 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2,includeC
   for(const side of [-1,1]){
    box(a,side*.34,.43,0,.07,.16,.65,"frame");
    box(a,side*.36,1.04,-.38,.07,.70,.08,"frame");
+  }
+  if(crew.bridgeRole){
+   box(a,0,.63,.73,.62,.23,.28,"dark");
+   box(a,0,.79,.73,.58,.06,.27,"screen");
+   box(a,0,.29,.73,.14,.57,.14,"frame");
   }
   for(let i=start;i<a.length;i+=9){
    const x=a[i],z=a[i+2],nx=a[i+3],nz=a[i+5];

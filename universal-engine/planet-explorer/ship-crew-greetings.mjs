@@ -1,4 +1,4 @@
-import {bridgeFloorOffset} from "./bridge-layout.mjs";
+import {bridgeFloorOffset} from "./bridge-layout.mjs?v=20270101-bridge-five";
 import {crewSeatYaw} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
 
 export const CREW_GESTURES = Object.freeze({
@@ -99,6 +99,8 @@ export class ShipCrewGreetings {
   // alignment is not required: officers turn toward approaching captains.
   const member=interior.nearCrew(CREW_GREET_RADIUS).find(actor=>
    isReady(actor)&&!actor.monitorGuide&&!actor.fixedDuty&&!actor.duty&&!this.nearby.has(actor.id)&&
+   // The additional watch officers stay at their consoles; manual gestures remain available.
+   !(actor.bridgeRole&&actor.seated&&!["navigator","companion"].includes(actor.id))&&
    !interior.routine?.pair.includes(actor.id));
   if(!member)return;
   const stand=member.seated?saluteStandPoint(interior,member):null;

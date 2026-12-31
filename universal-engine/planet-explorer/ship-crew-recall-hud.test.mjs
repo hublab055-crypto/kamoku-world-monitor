@@ -63,7 +63,7 @@ test("gravity turn banks the hull, release levels it and roll persists",()=>{
 });
 test("crew get duty seats, can stand and follow without losing saved state",()=>{
  const interior=new ShipInterior();
- assert.equal(interior.crew.length,10);
+ assert.equal(interior.crew.length,13);
  assert.equal(interior.crew.filter(c=>/^security(?:-[234])?$/.test(c.id)).length,4);
  assert.equal(interior.crew.every(c=>c.fixedDuty||/^security(?:-[234])?$/.test(c.id)?!c.seated:c.seated),true);
  interior.x=-2.3;interior.z=-10.8;

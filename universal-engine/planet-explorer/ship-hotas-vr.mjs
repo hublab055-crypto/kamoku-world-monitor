@@ -1,4 +1,4 @@
-import {PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261231-bridge-decisions";
+import {PILOT_SEAT_Z} from "./ship-interior.mjs?v=20270101-bridge-five";
 
 /** Real-world reach targets for Quest 3S grip-operated HOTAS, ship-local metres. */
 export const XR_HOTAS=Object.freeze({
