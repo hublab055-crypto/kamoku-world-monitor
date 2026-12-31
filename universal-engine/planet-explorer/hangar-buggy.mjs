@@ -7,7 +7,7 @@ import {installEngineServiceUI} from "./engine-service-ui.mjs?v=20270101-bridge-
 import {autoEntryReady,entryReady,beginParking,advanceParking} from "./hangar-parking.mjs?v=20270101-bridge-five";
 import {installCarouselUI} from "./hangar-carousel-ui.mjs?v=20270101-bridge-five";
 import {HangarCarousel,CAROUSEL,carouselClear,inCarousel} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
-import {hangarShutterPlacement} from "./ship-hangar-layout.mjs?v=20270101-bridge-five";
+import {hangarShutterPlacement} from "./ship-hangar-layout.mjs?v=20270101-forward";
 import {installUCMarket} from "./uc-market-ui.mjs?v=20270101-bridge-five";
 import {restoreSurfacePose,parkedSurfacePose,surfacePoseSnapshot,surfaceHeight,stepSurfaceDrive,shipFrame,shipToSurfacePose,surfaceToShipPose,canExitRamp,approachingRamp,surfaceHullBlocked} from "./buggy-surface-drive.mjs?v=20270101-bridge-five";
 import {restoredFasteners,restoredFastenerTypes,FASTENER_TYPES,rackPose,partsRackVisuals,removalPose,boltRemovalPose,fastenerMeshes,pickMaintenanceTarget,craneDragPoint,snapCraneTarget} from "./buggy-maintenance-gestures.mjs?v=20270101-bridge-five";
@@ -20,7 +20,7 @@ import {installFloorFabrication} from "./floor-fabrication-ui.mjs?v=20261222-wal
 import {platePreview,exchangeBuggyPlate,DRIVE_PART_SLOTS,drivePartPreview,exchangeBuggyDrivePart} from "./buggy-workpiece.mjs?v=20261222-walk-clearance";
 import {restoreBuggySpec,validateBuggySpec,changedSlots,driveSpec,SPEC_LIMITS,SPEED_UPGRADE_PRESET,monitorBuggySpec,MONITOR_BUGGY_LAYOUT} from "./buggy-spec.mjs?v=20261230-follow";
 import {drivePose,stepDrive,drivingSurface,footprint,vehiclePoint,DRIVE} from "./buggy-drive.mjs?v=20270101-bridge-five";
-import {SERVICE_BAY,PARKING,SHIP_STERN,BUGGY_TURNTABLE,HATCH_SWITCH,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20270101-bridge-five";
+import {SERVICE_BAY,PARKING,SHIP_STERN,BUGGY_TURNTABLE,HATCH_SWITCH,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20270101-forward";
 const part=(id,name,shape,x,y,z,w,h,d,boltCount,color,axis="y")=>({id,name,shape,x,y,z,w,h,d,boltCount,color,axis});
 const steel=[.46,.52,.56],black=[.09,.12,.14],orange=[.87,.46,.13];
 export const BUGGY_PARTS=Object.freeze([

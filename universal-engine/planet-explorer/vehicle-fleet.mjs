@@ -13,7 +13,7 @@ import {FloorFabrication,engineVisual} from "./floor-fabrication.mjs?v=20261222-
 import {newWorkpieceId} from "./workshop-parts.mjs?v=20261206-identity";
 import {stepDrive,footprint,drivingSurface,vehiclePoint} from "./buggy-drive.mjs?v=20270101-bridge-five";
 import {driveSpec,vehiclePerformanceLimits} from "./buggy-spec.mjs?v=20261230-follow";
-import {PARKING,SERVICE_BAY} from "./ship-hangar-layout.mjs?v=20270101-bridge-five";
+import {PARKING,SERVICE_BAY} from "./ship-hangar-layout.mjs?v=20270101-forward";
 export const VEHICLE_BAYS=Object.freeze(CAROUSEL_SLOTS.slice(1));
 export const compatibleBay=(kind,index)=>kind==="excavator"?index===2:!!VEHICLE_BAYS[index]&&index!==2;
 const copy=v=>JSON.parse(JSON.stringify(v)),fail=m=>{throw Error(m);},finite=Number.isFinite;

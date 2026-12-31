@@ -1,4 +1,4 @@
-import {deckHeight} from "./ship-hangar-layout.mjs?v=20270101-bridge-five";
+import {deckHeight} from "./ship-hangar-layout.mjs?v=20270101-forward";
 /** Touch control & wide/third-person camera geometry for the existing ship renderer.
  * The ship always faces local -Z. Camera changes never mutate the ship or its save.
  */

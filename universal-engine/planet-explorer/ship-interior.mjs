@@ -1,4 +1,4 @@
-import {BRIDGE_SEAT_Z,BRIDGE_ACCESS_Z,BRIDGE_CREW_Z,BRIDGE_CREW_X,BRIDGE_STAFF} from "./bridge-layout.mjs?v=20270101-bridge-five";
+import {BRIDGE_SEAT_Z,BRIDGE_ACCESS_Z,BRIDGE_CREW_Z,BRIDGE_CREW_X,BRIDGE_STAFF} from "./bridge-layout.mjs?v=20270101-forward";
 import {BridgeDecisions} from "./bridge-decisions.mjs?v=20270101-bridge-five";
 import {ENGINE_ROOM,GENERATOR,RESERVE_BANK,ENGINE_PANEL,ENGINE_CREW,engineWallBlocked} from "./ship-engine-room.mjs";
 import {CABIN_USES,cabinUseAvailable,cabinPose,applyCabinLife,CREW_CABINS,crewCabinAt,crewCabinsBlocked,cabinRoute} from "./ship-cabin-life.mjs?v=20261228-life";
@@ -6,9 +6,9 @@ import {normalizeCabin,cabinBlocked,cabinContains,cabinFootprint} from "./ship-p
 import {ARMORY_SHELVES} from "./ship-armory-layout.mjs?v=20261224-access";
 import {ShipSecurity,isSecurity} from "./ship-security.mjs?v=20261231-deck-training";
 import {UPPER_BULKHEADS,upperDoorHalfWidth,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,ROOF_MIN_Z,roofFixtureBlocked,FIRE_CONTROL,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261231-m01-utility";
-import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,CAROUSEL_CONSOLE,SERVICE_BAY,PARKING,SHIP_STERN,EXIT_RAMP,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20270101-bridge-five";
+import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,CAROUSEL_CONSOLE,SERVICE_BAY,PARKING,SHIP_STERN,EXIT_RAMP,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20270101-forward";
 import {SHIP_WIDTH,SHIP_WALK_LIMIT,LIVING_FURNITURE,footprint} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
-import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20270101-bridge-five";
+import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20270101-forward";
 import {ShipCrewSocial} from "./ship-crew-social.mjs?v=20270101-bridge-five";
 import {CrewDuties} from "./crew-duty.mjs?v=20270101-bridge-five";
 import {ShipCrewAutonomy} from "./ship-crew-autonomy.mjs?v=20261231-power-room";

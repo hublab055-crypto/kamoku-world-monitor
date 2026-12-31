@@ -1,4 +1,4 @@
-import {bridgeFloorOffset} from "./bridge-layout.mjs?v=20270101-bridge-five";
+import {bridgeFloorOffset} from "./bridge-layout.mjs?v=20270101-forward";
 import {crewSeatYaw} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
 
 export const CREW_GESTURES = Object.freeze({

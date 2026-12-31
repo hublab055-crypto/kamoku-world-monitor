@@ -1,4 +1,4 @@
-import {SHIP_STERN,EXIT_RAMP,SHIP_ROOF_Y,HATCH_HEIGHT,UPPER_Y} from "./ship-hangar-layout.mjs?v=20270101-bridge-five";
+import {SHIP_STERN,EXIT_RAMP,SHIP_ROOF_Y,HATCH_HEIGHT,UPPER_Y} from "./ship-hangar-layout.mjs?v=20270101-forward";
 import {SECURITY_HANGAR_PADS,ROOF_HULL_Y,ROOF_RAMP} from "./ship-deck-operations.mjs?v=20261229-mech-return";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 /** Procedural reusable exterior mesh; forward is local -Z and rear hatch follows SHIP_STERN. */

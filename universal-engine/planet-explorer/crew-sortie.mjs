@@ -2,7 +2,7 @@
 // All transitions use the same ship-local footprint, ground and gate checks.
 import {CAROUSEL} from "./hangar-carousel.mjs?v=20261222-next-round";
 import {footprint,drivingSurface} from "./buggy-drive.mjs?v=20270101-bridge-five";
-import {EXIT_RAMP,SHIP_STERN} from "./ship-hangar-layout.mjs?v=20270101-bridge-five";
+import {EXIT_RAMP,SHIP_STERN} from "./ship-hangar-layout.mjs?v=20270101-forward";
 import {INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261229-mech-return";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 import {shipToSurfacePose,surfaceToShipPose,canExitRamp,canEnterRamp} from "./buggy-surface-drive.mjs?v=20270101-bridge-five";

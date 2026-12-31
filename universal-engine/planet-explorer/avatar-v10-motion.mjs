@@ -1,4 +1,5 @@
-import {crewPhase} from "./ship-crew-greetings.mjs?v=20270101-bridge-five";
+import {bridgeTouch} from "./bridge-layout.mjs?v=20270101-forward";
+import {crewPhase} from "./ship-crew-greetings.mjs?v=20270101-forward";
 
 const sub=(a,b)=>a.map((x,i)=>x-b[i]);
 const add=(a,b)=>a.map((x,i)=>x+b[i]);
@@ -143,6 +144,14 @@ export function poseAvatarV10Gesture(rig,pose,{motion,time,grip,yaw=0,x=0,z=0}) 
   arm("R",native([-.15+Math.sin(a)*extension,1.22+.14*Math.sin(Math.PI*t),Math.cos(a)*extension]),[Math.sin(a),-.12,Math.cos(a)],[0,1,0],.98,.4,[-.65,-1,.2]);
   arm("L",native([.25,1.12,.22]),[0,-1,.2],[0,0,1],.7,.4,[.6,-1,.1]);
   pose[chest].rotation=combine(angle(yAxis,.35*Math.sin(a)),pose[chest].rotation);
+  return;
+ }
+ if(motion==="crew_hologram"){
+  for(const side of [-1,1]){
+   const [px,py,pz]=bridgeTouch(time,side);
+   arm(side<0?"R":"L",native([px,py,pz-.09]),[0,.06,1],[0,1,0],.98,.18,[side*.68,-1,.08]);
+  }
+  pose[head].rotation=combine(angle(yAxis,.09*Math.sin(time*1.35)),pose[head].rotation);
   return;
  }
  if(motion?.startsWith("crew_")){

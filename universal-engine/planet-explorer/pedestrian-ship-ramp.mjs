@@ -1,4 +1,4 @@
-import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20270101-bridge-five";
+import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20270101-forward";
 import {shipWorldToLocal,shipLocalToWorld} from "./shipboard.mjs";
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 // Ship interior forward is -Z; the planet controller's forward is +north.
