@@ -3,7 +3,7 @@
  * Vertices are batched by scene type; no individual WebGL draw per grass blade.
  */
 import {plantSpec,plantLod} from "./plant-catalog.mjs?v=20261228-flora";
-import {appendPlant} from "./plant-geometry.mjs?v=20261228-flora";
+import {appendPlant} from "./plant-geometry.mjs?v=hd27";
 const fresh=()=>({positions:[],normals:[],colors:[],indices:[]});
 function tri(b,a,c,d,color){
   const u=c.map((n,i)=>n-a[i]),v=d.map((n,i)=>n-a[i]);

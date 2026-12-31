@@ -1,6 +1,6 @@
 // One shared indexed grid. Coast coverage and elevation remain tied to the terrain sampler.
 export function detailedSphere(terrain,planet,geoNormal,sample){
- const positions=[],colors=[],normals=[],indices=[],R=600,rows=144,cols=288;
+ const positions=[],colors=[],normals=[],indices=[],R=600,rows=180,cols=360;
  for(let j=0;j<=rows;j++){
   const lat=180*j/rows-90;
   for(let i=0;i<cols;i++){
@@ -65,23 +65,27 @@ void main(){
  vec3 p=n*vec3(19.,25.,19.)+seed;
  float warp=noise3(p*.25);
  float f=cloud(p+warp*3.);
+ float footprint=length(fwidth(n));
+ float fine=(noise3(p*16.+warp*4.)-.5)*(1.-smoothstep(.001,.004,footprint));
+ float grain=(noise3(p*67.)-.5)*(1.-smoothstep(.00025,.001,footprint));
  if(layer==1){
   if(face<0. && length(eyeVector+point)>601.2)discard;
-  float cover=smoothstep(.46,.70,f+.08*(warp-.5));
-  color=vec4(vec3(.93,.965,1.)*sun+vec3(.09,.16,.22)*rim*day,cover*.84*air);
+  float cover=smoothstep(.44,.68,f+.13*fine+.07*grain+.12*(warp-.5));
+  color=vec4(mix(vec3(.61,.7,.8),vec3(1.),cover)*sun+vec3(.09,.16,.22)*rim*day,cover*.84*air);
   return;
  }
  vec3 base;
  if(layer==2){
   base=tint*(.54+.76*f)+vec3(.16)*smoothstep(.53,.76,f);
  }else{
-  float coast=data.x+(f-.5)*.42;
+  float coast=data.x+(f-.5)*.55+.16*fine+.07*grain;
   float width=clamp(fwidth(coast),.018,.25);
   float sea=smoothstep(.5-width,.5+width,coast);
   float height=data.y+.24*(f-.5);
   vec3 land=mix(vec3(.09,.34,.19),vec3(.64,.49,.29),smoothstep(.2,.67,height+.28*warp));
   land=mix(land,vec3(.87,.92,.97),smoothstep(.78,1.03,max(height,data.z*1.19+.15*(f-.5))));
-  land*=.68+.60*f;
+  float ridges=1.-abs(2.*noise3(p*5.+f*3.)-1.);
+  land*=.68+.60*f+.26*fine+.14*grain+.32*(ridges-.5)*smoothstep(.12,.7,height);
   vec3 water=mix(vec3(.018,.12,.31),vec3(.025,.51,.61),1.-smoothstep(.48,.99,coast));
   water+=.4*pow(max(dot(reflect(-l,n),v),0.),65.);
   base=mix(land,water,sea);

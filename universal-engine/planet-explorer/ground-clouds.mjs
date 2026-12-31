@@ -23,14 +23,16 @@ export function groundCloudGeometry({seed=77,cx=0,cz=0,radius=450,baseElevation=
  const ix0=Math.floor((cx-reach)/unit),ix1=Math.ceil((cx+reach)/unit);
  const iz0=Math.floor((cz-reach)/unit),iz1=Math.ceil((cz+reach)/unit);
  function addPuff(x,y,z,rx,ry,rz,col){
-  const ns=8,nt=4,first=out.positions.length/3;
+  const ns=11,nt=6,first=out.positions.length/3;
   for(let j=0;j<=nt;j++){
    const phi=j*Math.PI/nt;
    for(let i=0;i<=ns;i++){
     const theta=2*Math.PI*i/ns;
     const sx=Math.sin(phi)*Math.cos(theta),sy=Math.cos(phi),sz=Math.sin(phi)*Math.sin(theta);
-    out.positions.push(x+sx*rx,y+sy*ry,z+sz*rz);
-    out.normals.push(sx,sy,sz);out.colors.push(...col);
+    const billow=1+.12*Math.sin(5*sx+3*sy)*Math.cos(6*sz-2*sy)+.07*Math.cos(8*sy+4*sz);
+    const shade=.89+.11*sy+.24*(billow-1);
+    out.positions.push(x+sx*rx*billow,y+sy*ry*billow*(sy<0?.65:1),z+sz*rz*billow);
+    out.normals.push(sx,sy,sz);out.colors.push(col[0]*shade,col[1]*shade,col[2]*shade);
    }
   }
   for(let j=0;j<nt;j++)for(let i=0;i<ns;i++){
