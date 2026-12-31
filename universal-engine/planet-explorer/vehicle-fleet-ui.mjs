@@ -12,7 +12,7 @@ import {stepExcavatorArm,cargoMass,BUCKET_LIMIT_KG,BED_LIMIT_KG} from "./excavat
 import {usesDriveHUD,equipmentExtended} from "./vehicle-drive-controls.mjs?v=20261227-mech";
 import {installFleetActions} from "./fleet-service.mjs?v=20261229-mech-return";
 import {shipFrame,shipToSurfacePose,surfaceToShipPose,canExitRamp,approachingRamp,surfaceHeight,surfaceHullBlocked} from "./buggy-surface-drive.mjs?v=20270101-bridge-five";
-import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20270101-bridge-five";
+import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20270101-forward";
 import {transactFleet,VEHICLE_BAYS,workshopObstacles} from "./vehicle-fleet.mjs?v=20270101-bridge-five";
 export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,onHatch,{container,readPedals,getSteer,halt,getSurfaceContext=()=>null,onSurfaceExit=()=>false,onSurfaceReturn=()=>false,cameraMode=null,syncCameraButton=()=>{},getMechMove=()=>({})}={}){
  const section=document.createElement("details");section.innerHTML=`<summary>購入・新造車両の運転</summary><small>探査バイク・採掘車・大型搭乗ロボは各1台を無料初期配備。</small>

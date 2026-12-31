@@ -1,5 +1,5 @@
 import {inCarousel} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
-import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20270101-bridge-five";
+import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20270101-forward";
 import {INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261229-mech-return";
 import {drivingSurface,footprint} from "./buggy-drive.mjs?v=20270101-bridge-five";
 import {collides,workshopObstacles} from "./vehicle-fleet.mjs?v=20270101-bridge-five";

@@ -1,11 +1,11 @@
-import {BRIDGE_STEPS,bridgeFloorOffset} from "./bridge-layout.mjs?v=20270101-bridge-five";
+import {BRIDGE_STEPS,bridgeFloorOffset} from "./bridge-layout.mjs?v=20270101-forward";
 import {ENGINE_ROOM,GENERATOR,RESERVE_BANK,ENGINE_PANEL} from "./ship-engine-room.mjs";
 import {personalCabinSoup} from "./ship-personal-cabin-geometry.mjs?v=20261228-life";
 import {ARMORY_SHELVES,ARMORY_SLOTS} from "./ship-armory-layout.mjs?v=20261224-access";
 import {UPPER_BULKHEADS,upperDoorHalfWidth,ROOF_HULL_Y,ROOF_DECK_Y,SECURITY_HANGAR_PADS,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261229-mech-return";
-import {UPPER_Y,DECK_RAMP,CAROUSEL_CONSOLE,MACHINING_BAY,SERVICE_BAY,PARKING,deckHeight,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20270101-bridge-five";
+import {UPPER_Y,DECK_RAMP,CAROUSEL_CONSOLE,MACHINING_BAY,SERVICE_BAY,PARKING,deckHeight,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20270101-forward";
 import {SHIP_WIDTH,SHIP_HALF_WIDTH,LIVING_FURNITURE} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
-import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20270101-bridge-five";
+import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20270101-forward";
 import {XR_HOTAS} from "./ship-hotas-vr.mjs?v=20270101-bridge-five";
 import {shipCelestialPosition} from "./ship-view-controls.mjs?v=20270101-bridge-five";
 import {starDirections,inertialToShip,shipSensorContacts} from "./ship-space-visuals.mjs?v=20270101-bridge-five";
@@ -264,9 +264,26 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2,includeC
    box(a,side*.36,1.04,-.38,.07,.70,.08,"frame");
   }
   if(crew.bridgeRole){
-   box(a,0,.63,.73,.62,.23,.28,"dark");
-   box(a,0,.79,.73,.58,.06,.27,"screen");
-   box(a,0,.29,.73,.14,.57,.14,"frame");
+   const accent=({navigator:[.24,.95,1],companion:[1,.58,.26],helmsman:[.32,.78,1],"bridge-engineer":[.35,1,.69],communications:[.81,.62,1]})[crew.id];
+   box(a,0,.43,.62,.13,.86,.12,"frame");
+   box(a,0,.86,.62,.86,.065,.17,"dark");
+   box(a,0,.90,.62,.76,.012,.08,accent);
+   // Floating open corners, fine reticle and two banks of capacitive keys.
+   for(const side of [-1,1]){
+    for(const sign of [-1,1]){
+     box(a,side*.46,1.22+sign*.19,.55,.014,.10,.009,accent);
+     box(a,side*.385,1.22+sign*.24,.55,.16,.012,.009,accent);
+    }
+    for(let i=0;i<5;i++)box(a,side*(.19+.05*i),1.37,.545,.032,.018+.05*((i+crew.id.length)%5)/5,.009,accent);
+    for(let j=0;j<3;j++)for(let i=0;i<3;i++)
+     box(a,side*(.195+.095*i),1.09+.078*j,.545,.074,.012,.009,accent);
+   }
+   for(let i=0;i<24;i++){
+    const t=i*Math.PI/12,u=t+.21;
+    rib(a,.134*Math.cos(t),1.21+.134*Math.sin(t),.134*Math.cos(u),1.21+.134*Math.sin(u),.55,.009,.008,accent);
+   }
+   box(a,0,1.21,.55,.15,.009,.008,accent);
+   box(a,0,1.21,.55,.009,.15,.008,accent);
   }
   for(let i=start;i<a.length;i+=9){
    const x=a[i],z=a[i+2],nx=a[i+3],nz=a[i+5];

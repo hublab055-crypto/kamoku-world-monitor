@@ -4,16 +4,18 @@ export const BRIDGE_ACCESS_Z=-8.35;
 export const BRIDGE_CREW_Z=-11.75;
 export const BRIDGE_CREW_X=1.55;
 export const BRIDGE_STAFF=Object.freeze([
- {id:"navigator",name:"航法士",title:"副官",role:"航法・業務統括",x:-BRIDGE_CREW_X,z:BRIDGE_CREW_Z,yaw:1.20},
- {id:"companion",name:"同行者",title:"火器管制官",role:"火器管制",x:BRIDGE_CREW_X,z:BRIDGE_CREW_Z,yaw:-1.20},
- {id:"helmsman",name:"操舵士",title:"操舵士",role:"操舵・航行",x:0,z:-12.18,yaw:2.45},
- {id:"bridge-engineer",name:"機関士",title:"機関士",role:"推進・電力監視",x:-3.05,z:-12.18,yaw:1.20},
- {id:"communications",name:"通信士",title:"通信士",role:"艦内外通信",x:3.05,z:-12.18,yaw:-1.20}
-].map(c=>Object.freeze({...c,bridgeRole:true,seated:true})));
+ {id:"navigator",name:"航法士",title:"副官",role:"航法・業務統括",x:-BRIDGE_CREW_X,z:BRIDGE_CREW_Z},
+ {id:"companion",name:"同行者",title:"火器管制官",role:"火器管制",x:BRIDGE_CREW_X,z:BRIDGE_CREW_Z},
+ {id:"helmsman",name:"操舵士",title:"操舵士",role:"操舵・航行",x:0,z:-12.18},
+ {id:"bridge-engineer",name:"機関士",title:"機関士",role:"推進・電力監視",x:-3.05,z:-12.18},
+ {id:"communications",name:"通信士",title:"通信士",role:"艦内外通信",x:3.05,z:-12.18}
+].map(c=>Object.freeze({...c,yaw:Math.PI,bridgeRole:true,seated:true})));
 export const BRIDGE_STEPS=Object.freeze([
- {from:-13.1,to:-11.32,y:-.45},
- {from:-11.32,to:-11.12,y:-.30},
- {from:-11.12,to:-10.92,y:-.15}
+ {from:-13.1,to:-11.32,y:-.75},
+ {from:-11.32,to:-11.12,y:-.60},
+ {from:-11.12,to:-10.92,y:-.45},
+ {from:-10.92,to:-10.72,y:-.30},
+ {from:-10.72,to:-10.52,y:-.15}
 ]);
 export function bridgeFloorOffset(z){return BRIDGE_STEPS.find(s=>z<s.to)?.y??0;}
 
@@ -42,4 +44,10 @@ export function placeCrewBubbles(points,width,height){
   placed.push({...p,...candidates[0]});
  }
  return placed;
+}
+
+// Shared fingertip targets and light feedback in local seat coordinates.
+export function bridgeTouch(t,side){
+ const phase=t*2.7+(side>0?Math.PI:0),press=Math.pow(Math.max(0,Math.cos(phase)),4);
+ return [side*(.29+.095*Math.sin(phase*.63)),1.17+.075*Math.sin(phase*.86),.42+.095*press,press];
 }

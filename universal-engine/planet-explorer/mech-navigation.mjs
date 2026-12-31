@@ -1,6 +1,6 @@
 // Game-world destination guidance; no teleport or bypass of the vehicle controller.
 import {MECH_EVA_RADIUS} from "./mech-mission.mjs?v=20261230-mech-navigation";
-import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20270101-bridge-five";
+import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20270101-forward";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const finitePoint=t=>!!t&&[t.x,t.y,t.z].every(Number.isFinite);
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);

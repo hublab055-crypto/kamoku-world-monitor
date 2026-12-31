@@ -1,5 +1,5 @@
 import {shipLocalToWorld,shipWorldToLocal} from "./shipboard.mjs?v=0.8n-crew-walking";
-import {EXIT_RAMP,SHIP_STERN,SHIP_NOSE} from "./ship-hangar-layout.mjs?v=20270101-bridge-five";
+import {EXIT_RAMP,SHIP_STERN,SHIP_NOSE} from "./ship-hangar-layout.mjs?v=20270101-forward";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 import {surfaceHullBlocked,SURFACE_HANDOFF_Z} from "./buggy-surface-drive.mjs?v=20270101-bridge-five";
 import {footprint} from "./buggy-drive.mjs?v=20270101-bridge-five";

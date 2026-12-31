@@ -11,9 +11,9 @@ test("captain sees reachable symmetric forward crew one step tier below",()=>{
  const s=new ShipInterior({x:0,z:PILOT_ACCESS_Z});assert.ok(s.sit().ok);
  const [l,r]=["navigator","companion"].map(id=>SHIP_CREW.find(c=>c.id===id));
  assert.ok(l.x<0&&r.x>0&&l.z<PILOT_SEAT_Z&&r.z===l.z);
- assert.ok(Math.abs(deckHeight("upper",PILOT_SEAT_Z)-deckHeight("upper",l.z)-.45)<1e-9);
+ assert.ok(Math.abs(deckHeight("upper",PILOT_SEAT_Z)-deckHeight("upper",l.z)-.75)<1e-9);
  assert.ok(s.nearCrew().some(c=>c.id===l.id)&&s.nearCrew().some(c=>c.id===r.id));
- assert.ok(crewSeatYaw(l)>0&&crewSeatYaw(r)<0);
+ assert.ok(crewSeatYaw(l)===Math.PI&&crewSeatYaw(r)===Math.PI);
  const camera=shipCameraPose({interior:s});
  for(const c of [l,r])assert.ok(Math.abs(Math.atan2(c.x,camera.eye[2]-c.z))<Math.PI/3);
  assert.ok(s.stand().ok&&s.canOccupy(s.x,s.z,{ignoreCrew:true}));
@@ -67,7 +67,7 @@ test("five stations are seated, in camera range, and reachable by captain",()=>{
  for(const c of crew){
   assert.ok(c.seated&&s.canTalkToCrew(c));
   assert.ok(Math.abs(Math.atan2(c.x,eye[2]-c.z))<55*Math.PI/180);
-  assert.ok(Math.abs(deckHeight("upper",s.z)-deckHeight("upper",c.z)-.45)<1e-9);
+  assert.ok(Math.abs(deckHeight("upper",s.z)-deckHeight("upper",c.z)-.75)<1e-9);
   assert.ok(s.talk(c.id,{fuel:50}).ok);
  }
  assert.equal(s.bridge.speeches().length,5);
@@ -93,5 +93,16 @@ test("coincident avatar callouts separate while retaining original head anchors"
   assert.equal(p.x,190);assert.equal(p.y,280);
   assert.ok(p.left>=0&&p.top>=0&&p.left+p.w<=380&&p.top+p.h<=600);
   for(const q of placed.filter(q=>q.id!==p.id))assert.ok(p.left+p.w<=q.left||q.left+q.w<=p.left||p.top+p.h<=q.top||q.top+q.h<=p.top);
+ }
+});
+test("five forward consoles and two extra 15 cm risers",async()=>{
+ const {BRIDGE_STEPS,BRIDGE_STAFF,bridgeTouch}=await import("./bridge-layout.mjs");
+ assert.equal(BRIDGE_STEPS.length,5);
+ for(const [i,s] of BRIDGE_STEPS.entries())assert.ok(Math.abs(s.y+.15*(5-i))<1e-6);
+ assert.equal(BRIDGE_STAFF.find(c=>c.id==="helmsman").x,0);
+ for(const c of BRIDGE_STAFF)assert.equal(c.yaw,Math.PI);
+ for(let t=0;t<10;t+=.05)for(const side of [-1,1]){
+  const [x,y,z]=bridgeTouch(t,side);
+  assert.ok(Math.abs(x)<.46&&y>1&&y<1.4&&z<.55);
  }
 });

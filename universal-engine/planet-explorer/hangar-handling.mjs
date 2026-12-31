@@ -1,5 +1,5 @@
 import {transportTargets,resolveTarget,installTargetMarkers} from "./gantry-targets.mjs?v=20270101-bridge-five";
-import {BUGGY_PARTS_RACK,UPPER_Y} from "./ship-hangar-layout.mjs?v=20270101-bridge-five";
+import {BUGGY_PARTS_RACK,UPPER_Y} from "./ship-hangar-layout.mjs?v=20270101-forward";
 import {GANTRY_STATIONS,GANTRY_BOUNDS,CRANE_HANDS,SAFE_HEAD_Y,cargoItem,cargoGeometry,cargoVisual,pickCargo,placeCargo} from "./gantry-cargo.mjs?v=20270101-bridge-five";
 import {axisQuat,rotateVec} from "./assembly-pose.mjs";
 import {checkedOrientation,gantryJointPose,validatedGantryAxes,gantryExtents,gantryPartAt,uprightGantryYaw} from "./gantry-pose.mjs?v=20261222-walk-clearance";

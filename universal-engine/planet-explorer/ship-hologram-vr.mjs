@@ -1,4 +1,4 @@
-import {PILOT_SEAT_Z} from "./ship-interior.mjs?v=20270101-bridge-five";
+import {PILOT_SEAT_Z} from "./ship-interior.mjs?v=20270101-forward";
 import {snapHologramLever} from "./ship-cockpit-hologram.mjs?v=20270101-bridge-five";
 
 /** Pilot-relative metres. All opaque controls remain below the seated pilot eye line (Y=1.25). */

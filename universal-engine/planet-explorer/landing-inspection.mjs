@@ -1,6 +1,6 @@
 import {skidMotion,skidDuration} from "./monitor-opening.mjs?v=skid-1";
 import {geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20270101-bridge-five";
+import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20270101-forward";
 
 const length=-skidMotion(0).north;
 export function recordSkid(story,site){

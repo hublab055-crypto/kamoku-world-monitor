@@ -2,7 +2,7 @@ import {scarUniform,inspectorPose} from "./landing-inspection.mjs?v=20270101-bri
 import {detailedSphere,planetProgram} from "./planet-detail.mjs?v=hd27";
 import {createOrbitSky,flybyRocks} from "./terra-orbit.mjs?v=hd27";
 import {planetDistance,bedCamera,approachCenter,cabinLight,skidMotion} from "./monitor-opening.mjs?v=left-glide-1";
-import {bridgePortraitFov} from "./bridge-layout.mjs?v=20270101-bridge-five";
+import {bridgePortraitFov,bridgeTouch} from "./bridge-layout.mjs?v=20270101-forward";
 import {groundFacilities,facilityParts} from "./starway-facility-scene.mjs?v=20261231-physical";
 import {largeShuttlePose} from "./large-ship.mjs?v=20261231-rescue-ring";
 import {spokeGeometry,spokeLiftPose,spokeDistrictMatrix} from "./station-spokes.mjs";
@@ -48,7 +48,7 @@ import {fastenerGeometry,FASTENER_SHAPES} from "./buggy-fastener-geometry.mjs";
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20270101-bridge-five";
 import {normalizeTurrets,CIWS_MOUNT} from "./ship-turrets.mjs?v=20270101-bridge-five";
 import {shipTurretGeometry,TURRET_TRUNNION_Y} from "./ship-turret-geometry.mjs?v=20270101-bridge-five";
-import {UPPER_Y,deckHeight,lowerDeck,BUGGY_TURNTABLE,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT} from "./ship-hangar-layout.mjs?v=20270101-bridge-five";
+import {UPPER_Y,deckHeight,lowerDeck,BUGGY_TURNTABLE,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT} from "./ship-hangar-layout.mjs?v=20270101-forward";
 import {partQuat,quaternionMatrix} from "./assembly-pose.mjs";
 import {WORKPIECE_SHELF,shelfSlot,chainTravel,GRIPPER} from "./workshop-cell.mjs?v=20261222-walk-clearance";
 import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261222-walk-clearance";
@@ -62,10 +62,10 @@ import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
-import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20270101-bridge-five";
+import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20270101-forward";
 import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20270101-bridge-five";
 import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=20270101-bridge-five";
-import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20270101-bridge-five";
+import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20270101-forward";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
 import {geoNormal,geoOffset,geoLocal,eastNorthUp,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
 import {buildRiverWaterPatch} from "./landscape-relief.mjs";
@@ -105,7 +105,7 @@ import {rotZ} from "./rig.mjs?v=0.8p-fishing-motion";
 import {CameraController} from "./camera-controller.mjs";
 import {fogForGround,normalizeFogMode,sceneryRadiusForQuality,AdaptiveTerrainLOD} from "./atmosphere-lod.mjs";
 import {environmentOptics,opticalFog,colonyHaze,softShadowGeometry,SKY_VERT,SKY_FRAG} from "./environment-optics.mjs?v=hd27";
-import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20270101-bridge-five";
+import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20270101-forward";
 import {CATALOG} from "./lifestyle.mjs";
 import {enemyMotion,HUMANOID_MONSTERS} from "./enemy-motion.mjs";
 import {furnitureGeometry,campGeometry,flameGeometry,dishGeometry} from "./lifestyle-geometry.mjs";
@@ -2175,8 +2175,17 @@ export class ExplorerRenderer{
     const point=projectScreen(vp,[home?.x??actor.x,y+(seated?1.72:1.98),home?.z??actor.z]);
     if(point?.onScreen)this.shipCrewSpeechPoints.push({...point,id:actor.id});
    }
-   const gesture=actor.time===null?null:actor;
-   const gaze=member?.monitorGuide?guideGaze(actor,person,yaw):!player&&actor.talking?{yaw:0,pitch:.04+.035*Math.sin((person.routine?.clock||0)*2)}:
+   const operating=home?.bridgeRole&&!member.moving&&!member.following;
+   const clock=(person.duties?.clock||0)+actor.x*.7;
+   const gesture=operating?{motion:"crew_hologram",time:clock}:actor.time===null?null:actor;
+   if(operating){
+    const board=multiply4(vp,transform);
+    for(const side of [-1,1]){
+     const [px,py,,press]=bridgeTouch(clock,side),size=.035+.035*press;
+     this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(board,multiply4(translate(px,py,.529),scale3(size,size,.009))),light,1,1,[.56+.44*press,1,1]);
+    }
+   }
+   const gaze=operating?{yaw:0,pitch:-.06}:member?.monitorGuide?guideGaze(actor,person,yaw):!player&&actor.talking?{yaw:0,pitch:.04+.035*Math.sin((person.routine?.clock||0)*2)}:
     !player&&distance<3.4?{
     yaw:Math.max(-.45,Math.min(.45,Math.atan2(person.x-actor.x,person.z-actor.z)-yaw)),
     pitch:Math.max(-.30,Math.min(.22,Math.atan2((person.seated?1.19:1.59)-1.59,Math.max(.35,distance))))
