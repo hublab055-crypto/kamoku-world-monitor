@@ -115,6 +115,7 @@ export class ShipSocialVoice {
  }
  /** Explicit '話す' command: use the exact existing ShipInterior.talk() text. */
  sayReport(interior,id,text){const member=interior?.crew?.find(c=>c.id===id);
+  if(member&&interior.bridge&&safe(text))interior.bridge.last={speakerId:id,text:safe(text),remaining:6};
   return member?this.speak(id,text,{interior,event:'report',distance:interior.distance(member)}):false;}
  /** Reuse pre-existing ShipCrewSocial status without promoting relationships from dialogue. */
  sayInteraction(interior,id,action){

@@ -66,7 +66,7 @@ test("crew get duty seats, can stand and follow without losing saved state",()=>
  assert.equal(interior.crew.length,10);
  assert.equal(interior.crew.filter(c=>/^security(?:-[234])?$/.test(c.id)).length,4);
  assert.equal(interior.crew.every(c=>c.fixedDuty||/^security(?:-[234])?$/.test(c.id)?!c.seated:c.seated),true);
- interior.x=-2.3;interior.z=-8.5;
+ interior.x=-2.3;interior.z=-10.8;
  const first=interior.crew.find(c=>c.id==="navigator");
  assert.ok(interior.setCrewSeated("navigator",false).ok);
  assert.equal(first.seated,false);

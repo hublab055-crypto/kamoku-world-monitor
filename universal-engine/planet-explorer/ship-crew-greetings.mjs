@@ -1,4 +1,5 @@
-import {crewSeatYaw} from "./ship-seat-alignment.mjs";
+import {bridgeFloorOffset} from "./bridge-layout.mjs";
+import {crewSeatYaw} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
 
 export const CREW_GESTURES = Object.freeze({
  salute:{label:"敬礼",seconds:2.2},
@@ -124,6 +125,7 @@ export class ShipCrewGreetings {
   const position=(start,sign)=>({x:start.x+sign*dx*step,z:start.z+sign*dz*step});
   if(step>0){
    const a=position(origin,1),b=position(member,-1);
+   if(interior.deck==="upper"&&bridgeFloorOffset(a.z)!==bridgeFloorOffset(b.z))return {ok:false,message:"同じ段に移動してから交流してください"};
    if(!interior.canOccupy(a.x,a.z,{ignoreCrew:true})||!interior.canOccupy(b.x,b.z,{ignoreCrew:true}))
     return {ok:false,message:"通路の広い側で乗員に近づいてください"};
   }

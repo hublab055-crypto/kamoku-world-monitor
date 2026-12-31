@@ -1,6 +1,6 @@
-import {ENGINE_SERVICE_BENCH as B} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
-import {ENGINE_PARTS} from "./engine-service.mjs?v=20261229-mech-return";
-import {pickMaintenanceTarget} from "./buggy-maintenance-gestures.mjs?v=20261229-mech-return";
+import {ENGINE_SERVICE_BENCH as B} from "./ship-hangar-layout.mjs?v=20261231-bridge-decisions";
+import {ENGINE_PARTS} from "./engine-service.mjs?v=20261231-bridge-decisions";
+import {pickMaintenanceTarget} from "./buggy-maintenance-gestures.mjs?v=20261231-bridge-decisions";
 
 export function installEngineServiceUI({container,model,getVoyage,save,log}){
  const hud=document.createElement("div");

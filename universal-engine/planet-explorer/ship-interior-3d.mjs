@@ -1,15 +1,16 @@
+import {BRIDGE_STEPS,bridgeFloorOffset} from "./bridge-layout.mjs";
 import {ENGINE_ROOM,GENERATOR,RESERVE_BANK,ENGINE_PANEL} from "./ship-engine-room.mjs";
 import {personalCabinSoup} from "./ship-personal-cabin-geometry.mjs?v=20261228-life";
 import {ARMORY_SHELVES,ARMORY_SLOTS} from "./ship-armory-layout.mjs?v=20261224-access";
 import {UPPER_BULKHEADS,upperDoorHalfWidth,ROOF_HULL_Y,ROOF_DECK_Y,SECURITY_HANGAR_PADS,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261229-mech-return";
-import {UPPER_Y,DECK_RAMP,CAROUSEL_CONSOLE,MACHINING_BAY,SERVICE_BAY,PARKING,deckHeight,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
+import {UPPER_Y,DECK_RAMP,CAROUSEL_CONSOLE,MACHINING_BAY,SERVICE_BAY,PARKING,deckHeight,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261231-bridge-decisions";
 import {SHIP_WIDTH,SHIP_HALF_WIDTH,LIVING_FURNITURE} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
-import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261231-deck-training";
-import {XR_HOTAS} from "./ship-hotas-vr.mjs?v=20261229-mech-return";
-import {shipCelestialPosition} from "./ship-view-controls.mjs?v=20261229-mech-return";
-import {starDirections,inertialToShip,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261231-orbital-nav";
+import {SHIP_CREW,SHIP_STATIONS,PILOT_SEAT_Z} from "./ship-interior.mjs?v=20261231-bridge-decisions";
+import {XR_HOTAS} from "./ship-hotas-vr.mjs?v=20261231-bridge-decisions";
+import {shipCelestialPosition} from "./ship-view-controls.mjs?v=20261231-bridge-decisions";
+import {starDirections,inertialToShip,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261231-bridge-decisions";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
-import {CREW_CUSHION,PILOT_CUSHION,crewSeatYaw,cushionTop} from "./ship-seat-alignment.mjs";
+import {CREW_CUSHION,PILOT_CUSHION,crewSeatYaw,cushionTop} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
 const rad=Math.PI/180;
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 function color(hex){const h=hex.replace("#","");return [parseInt(h.slice(0,2),16)/255,parseInt(h.slice(2,4),16)/255,parseInt(h.slice(4,6),16)/255];}
@@ -92,8 +93,8 @@ function bridgeDetail(a){
  }
  // Recessed-looking deck seams (top surface only); no raised collision.
  for(const z of [-12.0,-9.5,-7.0,-3.5,-1.0,1.5,4.0]){
-  box(a,0,.014,z,2.72,.008,.025,rubber);
-  for(const s of [-1,1])box(a,s*1.22,.015,z+.10,.22,.009,.045,warm);
+  box(a,0,.014+bridgeFloorOffset(z),z,2.72,.008,.025,rubber);
+  for(const s of [-1,1])box(a,s*1.22,.015+bridgeFloorOffset(z+.10),z+.10,.22,.009,.045,warm);
  }
  // Ceiling utilities and light strips are kept above head height.
  for(const s of [-1,1])for(const z of [-3.6,-.7,2.2]){
@@ -140,7 +141,8 @@ export function createShipCrewStandIn(crew,seated=false){
 export function createShipGeometry(open=false,standIns=true,rampEndY=-2,includeCabin=true){
  const a=[];
  // Main pressure hull uses the shared width and deck dimensions.
- box(a,0,-.17,(DECK_RAMP.start-13.1)/2,SHIP_WIDTH,.36,DECK_RAMP.start+13.1,"floor");
+ for(const step of BRIDGE_STEPS){box(a,0,step.y-.18,(step.from+step.to)/2,SHIP_WIDTH,.36,step.to-step.from,"floor");box(a,0,step.y+.012,step.to-.027,SHIP_WIDTH,.024,.055,"line");}
+ box(a,0,-.18,(DECK_RAMP.start+BRIDGE_STEPS.at(-1).to)/2,SHIP_WIDTH,.36,DECK_RAMP.start-BRIDGE_STEPS.at(-1).to,"floor");
  for(const [lo,hi] of [[-SHIP_HALF_WIDTH,DECK_RAMP.x-DECK_RAMP.halfWidth],[DECK_RAMP.x+DECK_RAMP.halfWidth,SHIP_HALF_WIDTH]])box(a,(lo+hi)/2,-.17,(DECK_RAMP.start+SHIP_STERN)/2,hi-lo,.36,SHIP_STERN-DECK_RAMP.start,"floor");
  // Panoramic flight deck: side glazing and two skylights are genuinely open.
  // Keeping solid pressure-hull sections aft avoids fake painted-on windows.
@@ -215,6 +217,7 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2,includeC
   box(a,side*.65,.78,seatZ+.44,.22,.07,.10,"frame");
  }
  bridgeDetail(a);
+ for(const side of [-1,1]){box(a,side*2.9,.12,-12.12,1.20,1.14,.62,"dark");box(a,side*2.9,.72,-12.12,1.16,.12,.58,"frame");box(a,side*2.9,.80,-12.12,1.05,.06,.46,"screen");}
  // Thin cyan combiner marks on the front window; target HUD is drawn through it.
  for(const x of [-1.4,1.4])box(a,x,1.75,-13.05,.035,.30,.025,"line");
  // Individual crew cabins now share the personal-cabin geometry and collision layout.
@@ -263,7 +266,7 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2,includeC
   }
   for(let i=start;i<a.length;i+=9){
    const x=a[i],z=a[i+2],nx=a[i+3],nz=a[i+5];
-   a[i]=cx+c*x+s*z;a[i+2]=cz-s*x+c*z;
+   a[i]=cx+c*x+s*z;a[i+1]+=bridgeFloorOffset(cz);a[i+2]=cz-s*x+c*z;
    a[i+3]=c*nx+s*nz;a[i+5]=-s*nx+c*nz;
   }
  }
@@ -279,7 +282,7 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2,includeC
   const geometry=createShipCrewStandIn(crew,crew.seated),yaw=crewSeatYaw(crew),c=Math.cos(yaw),s=Math.sin(yaw);
   for(let i=0;i<geometry.length;i+=9){
    const x=geometry[i],z=geometry[i+2],nx=geometry[i+3],nz=geometry[i+5];
-   geometry[i]=crew.x+c*x+s*z;geometry[i+2]=crew.z-s*x+c*z;
+   geometry[i]=crew.x+c*x+s*z;geometry[i+1]+=bridgeFloorOffset(crew.z);geometry[i+2]=crew.z-s*x+c*z;
    geometry[i+3]=c*nx+s*nz;geometry[i+5]=-s*nx+c*nz;
    for(let j=0;j<9;j++)a.push(geometry[i+j]);
   }

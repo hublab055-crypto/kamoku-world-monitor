@@ -1,3 +1,4 @@
+import {PILOT_SEAT_Z} from "../planet-explorer/ship-interior.mjs";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ShipJourney} from '../planet-explorer/ship-journey.mjs';
@@ -43,8 +44,8 @@ test('friendly and mineral contacts survive the final hostile, with offscreen di
  const point=projectShipHudTarget([100,2,100],{eye:[0,2,0],target:[0,2,-1],fovDeg:108},844,390);
  assert.equal(point.visible,false);assert.equal(point.behind,true);assert.ok(Number.isFinite(point.angleDeg));
 });
-test('saved seated pilot is placed next to front window',()=>{
- const v=ship();assert.equal(v.interior.z,-11.25);assert.equal(ShipJourney.fromSnapshot(v.snapshot()).interior.z,-11.25);
+test('saved seated pilot is placed at elevated captain station',()=>{
+ const v=ship();assert.equal(v.interior.z,PILOT_SEAT_Z);assert.equal(ShipJourney.fromSnapshot(v.snapshot()).interior.z,PILOT_SEAT_Z);
 });
 
 test('a surface departure stays in controllable atmospheric flight until the pilot climbs to space',()=>{

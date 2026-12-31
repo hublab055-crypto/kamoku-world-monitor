@@ -9,7 +9,7 @@ import {avatarBaseModel} from "../planet-explorer/avatar-model-profiles.mjs";
 import {deformAvatarV10Face} from "../planet-explorer/avatar-v10-face.mjs";
 import {parseFrontierRig,poseFrontierRig} from "../planet-explorer/frontier-animated.mjs";
 
-const deck=()=>new ShipInterior({x:-1.32,z:-9.85,yaw:-Math.PI/4});
+const deck=()=>new ShipInterior({x:-.55,z:SHIP_CREW[0].z,yaw:-Math.PI/4});
 const load=model=>parseFrontierRig(gunzipSync(readFileSync(new URL(
  "../original-assets/avatar-v10/"+avatarBaseModel(model)+".glb.gz",import.meta.url))));
 function passTime(interior,seconds){
@@ -38,7 +38,7 @@ test("automatic attention and salute rearm only after leaving the crew's vicinit
  assert.deepEqual([reseated.x,reseated.z],[home.x,home.z]);
  interior.x=0;interior.z=-6.5;
  passTime(interior,.25);
- interior.x=-1.32;interior.z=-9.85;
+ interior.x=-.55;interior.z=SHIP_CREW[0].z;
  passTime(interior,.15);
  assert.equal(greetings.formal.member.id,"navigator");
 });
