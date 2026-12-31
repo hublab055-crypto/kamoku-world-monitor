@@ -13,7 +13,7 @@ import {restoreSurfacePose,parkedSurfacePose,surfacePoseSnapshot,surfaceHeight,s
 import {restoredFasteners,restoredFastenerTypes,FASTENER_TYPES,rackPose,partsRackVisuals,removalPose,boltRemovalPose,fastenerMeshes,pickMaintenanceTarget,craneDragPoint,snapCraneTarget} from "./buggy-maintenance-gestures.mjs?v=20261231-bridge-decisions";
 import {installFactoryUI} from "./factory-ui.mjs?v=20261231-bridge-decisions";
 import {HangarHandling,installHandling,craneHeadPosition} from "./hangar-handling.mjs?v=20261231-bridge-decisions";
-import {VehicleFleet,collides,vehicleVisual,ensureMiningVehicle,ensureMotorcycle,ensureMech} from "./vehicle-fleet.mjs?v=m01-metal-1";
+import {VehicleFleet,collides,vehicleVisual,ensureMiningVehicle,ensureMotorcycle,ensureMech,ensureSecondMech} from "./vehicle-fleet.mjs?v=deck-shield-1";
 import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=20261231-m01-utility";
 import {FloorFabrication,engineVisual,frameVisual} from "./floor-fabrication.mjs?v=20261222-walk-clearance";
 import {installFloorFabrication} from "./floor-fabrication-ui.mjs?v=20261222-walk-clearance";
@@ -385,13 +385,14 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  const halt=()=>{stop();safetyBrake=true;};window.addEventListener("blur",halt);document.addEventListener("visibilitychange",()=>{if(document.hidden)halt();});
  const save=()=>{if(ledger)ledger.save(model.snapshot());else storage.setItem("ue-hangar-buggy-v1",JSON.stringify(model.snapshot()));};
  // Older saves receive both free starter vehicles when their berths are clear.
- const starterPending=new Map([[ensureMiningVehicle,"採掘用シャベルカー＋ダンプ"],[ensureMotorcycle,"探査バイク"],[ensureMech,"大型搭乗ロボ M-01"]]);
+ const starterPending=new Map([[ensureMiningVehicle,"採掘用シャベルカー＋ダンプ"],[ensureMotorcycle,"探査バイク"],[ensureMech,"格納庫 M-01 1号機"],[ensureSecondMech,"格納庫 M-01 2号機"]]);
  let starterElapsed=1;const starterLast=new Map();
  function placeStarterVehicles(dt=0){
   if(!starterPending.size||factoryUI?.running)return;
   starterElapsed+=dt;if(starterElapsed<1)return;starterElapsed=0;
   const v=getVoyage(),avatar=v?.active&&v.interior?.deck==="lower"?v.interior:null;
   for(const [ensure,name] of starterPending){
+   if(ensure===ensureSecondMech&&starterPending.has(ensureMech))continue;
    const r=ensure(model,save,{avatar});
    if(ensure===ensureMech)model.mechStarterStatus=r;
    if(r.status==="created"||r.status==="exists")starterPending.delete(ensure);

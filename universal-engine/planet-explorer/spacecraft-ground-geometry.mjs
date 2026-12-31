@@ -60,7 +60,7 @@ function fairing(g,side,hull){
   });
  loft(g,rings,hull);
 }
-const TIP_X=SHIP_HALF_WIDTH+8.4,TIP_Y=6.9,TIP_Z=4;
+const TIP_X=SHIP_HALF_WIDTH+12.4,TIP_Y=6.9,TIP_Z=4;
 const ports=[
  {axis:0,offset:1.58,r:.46},{axis:1,offset:1.92,r:.64},{axis:2,offset:3.06,r:.82}
 ];
@@ -71,8 +71,8 @@ function portCenter(side,axis,sign){
 }
 function wing(g,side,hull,frame,light){
  // Elliptical sections swept back to the lower half of the pod.
- const rings=[[12,1,6.3,4.9,.94],[14,1.8,5.3,4.92,.81],
-  [16,3,3.6,5,.64],[18.9,4,2.08,5.66,.52]].map(([x,z,w,y,h])=>
+ const rings=[[12,1,8.1,4.9,1.05],[15,1.8,6.8,4.92,.91],
+  [19,3,4.7,5,.74],[TIP_X,4,2.42,5.66,.52]].map(([x,z,w,y,h])=>
    Array.from({length:24},(_,i)=>{
     const t=i*Math.PI/12;
     return [side*x,y+h*Math.cos(t),z+side*w*Math.sin(t)];
@@ -111,6 +111,35 @@ export function wingJets(v,input={}){
  return jets;
 }
 
+// Two armoured bays and a low centre shutter share the roof airlock flight interlock.
+export function roofShieldClosed(status){
+ return ["ascent","entry","atmosphere","vtol","touchdown"].includes(status);
+}
+export function roofShieldGeometry(){
+ const g=builder(),plate=[.44,.56,.63],edge=[.20,.32,.42];
+ function cover(x,front,rear,half,height,rake){
+  // Each leaf has a swept leading face and a recessed central seal.
+  const profile=[[front,0],[front+rake,height],[rear-.38,height],[rear,0]];
+  for(const side of [-1,1]){
+   const line=offset=>profile.map(([z,y])=>[x+side*offset,y,z]);
+   const inner=line(.035),outer=line(half);
+   for(let j=0;j<3;j++){
+    const points=[inner[j],inner[j+1],outer[j+1],outer[j]];
+    quad(g,...(side>0?points:points.reverse()),j===1?plate:edge);
+   }
+   quad(g,...(side>0?outer.reverse():outer),edge);
+   quad(g,...(side>0?inner:inner.reverse()),edge);
+  }
+  const seam=profile.map(([z,y])=>[x-.035,y*.985,z]);
+  for(let j=0;j<3;j++){
+   const right=i=>[x+.035,seam[i][1],seam[i][2]];
+   quad(g,seam[j],seam[j+1],right(j+1),right(j),edge);
+  }
+ }
+ for(const p of SECURITY_HANGAR_PADS)cover(p.x,p.z-4.45,p.z+2.65,1.82,3.85,2.22);
+ cover(ROOF_RAMP.x,ROOF_RAMP.start-.72,ROOF_RAMP.end+.52,ROOF_RAMP.halfWidth+.35,1.16,.68);
+ return g;
+}
 export function spacecraftGroundGeometry(open=false,gearDown=true,rampEndY=-2){
  const g=builder(),hull=[.44,.56,.63],dark=[.075,.12,.17],frame=[.20,.32,.42],
   light=[.21,.86,.90],yellow=[.98,.72,.23],glass=[.07,.29,.46],ramp=[.27,.35,.42];
@@ -127,8 +156,14 @@ export function spacecraftGroundGeometry(open=false,gearDown=true,rampEndY=-2){
   fairing(g,side,hull);
   wing(g,side,hull,frame,light);
   if(gearDown)for(const z of [-9.0,16.0]){
-   box(g,side*(SHIP_HALF_WIDTH-2.5),0,z,.45,2.3,.43,frame);
-   box(g,side*(SHIP_HALF_WIDTH-1.85),.12,z,1.15,.22,1.0,dark);
+   const x=side*(SHIP_HALF_WIDTH-2.25);
+   box(g,x,0,z,1.62,.29,1.55,dark);
+   box(g,x,.29,z,1.38,.21,1.29,frame);
+   for(const end of [-1,1]){
+    box(g,x,.49,z+end*.63,.47,.98,.35,hull);
+    box(g,x,1.13,z+end*.63,.64,1.01,.49,frame);
+    box(g,x,1.19,z+end*.63,.66,.095,.51,yellow);
+   }
   }
   box(g,side*2.4,3.9,-11.1,.20,.20,1.55,light);
  }

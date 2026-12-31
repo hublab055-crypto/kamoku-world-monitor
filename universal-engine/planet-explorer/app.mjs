@@ -26,7 +26,7 @@ import {PORTABLE_GEAR,encounterAltitude,SecurityArmory} from "./surface-security
 import {appearanceLabel} from "./gear-appearance.mjs?v=20261231-personal-combat";
 import {SECURITY_IDS,securityMount} from "./ship-security.mjs?v=20261231-deck-training";
 import {CrewSortie} from "./crew-sortie.mjs?v=20261231-bridge-decisions";
-import {collides,workshopObstacles,vehicleVisual} from "./vehicle-fleet.mjs?v=m01-metal-1";
+import {collides,workshopObstacles,vehicleVisual} from "./vehicle-fleet.mjs?v=deck-shield-1";
 import {PLANTS,plantSpec,planetHasFlora} from "./plant-catalog.mjs?v=20261228-flora";
 import {planWorldScenery} from "./world-scenery.mjs?v=20261228-flora";
 import {shipStatusText} from "./ship-first-officer.mjs?v=20261223-defense-watch";
@@ -49,7 +49,7 @@ import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261231-bridge-decisio
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261231-bridge-decisions";
 import {SHIP_NOSE,SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261231-bridge-decisions";
 import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20261231-bridge-decisions";
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=skid-m01-3";
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=deck-shield-1";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=20261231-bridge-decisions";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
