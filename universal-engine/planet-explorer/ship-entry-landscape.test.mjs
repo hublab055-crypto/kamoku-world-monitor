@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {landscapePhase,airborneTerrainGeometry,flightCloudLayers,cloudCrossingHaze} from "./ship-entry-landscape.mjs";
+import {guidedEntryPitchDeg,landscapePhase,airborneTerrainGeometry,flightCloudLayers,cloudCrossingHaze} from "./ship-entry-landscape.mjs";
 
 test("planet ball is never rendered during entry or atmospheric flight; descent joins the same 700m surface",()=>{
  assert.equal(landscapePhase({status:"orbit"}).showGlobe,true);
@@ -70,4 +70,20 @@ test("renderer switches to the continuous terrain and draws clouds in the common
  assert.match(render,/phase\.airborneLandscape\?\s*airborneTerrainGeometry/);
  assert.match(render,/drawMesh\(layer\.mesh,cloudVP/);
  assert.match(render,/localPressure>=\.05\)this\.drawAtmosphereSky/);
+});
+
+test("guided entry holds a near-vertical nose angle before smooth level flight",()=>{
+ assert.equal(guidedEntryPitchDeg(0),-78);
+ assert.equal(guidedEntryPitchDeg(.24),-78);
+ let last=-78;
+ for(let i=0;i<=100;i++){
+  const pitch=guidedEntryPitchDeg(i/100);
+  assert.ok(pitch>=last); assert.ok(pitch<=0);last=pitch;
+ }
+ assert.equal(last,0);
+ assert.ok(guidedEntryPitchDeg(.5)<-45);
+ assert.ok(guidedEntryPitchDeg(.9)>-10);
+ const render=readFileSync(new URL("./render.mjs",import.meta.url),"utf8");
+ assert.match(render,/rotX\(\["entry","atmosphere"\]\.includes\(v\.status\)\?-nose:0\)/);
+ assert.doesNotMatch(render,/landingAttitude=v\.status==="entry"/);
 });
