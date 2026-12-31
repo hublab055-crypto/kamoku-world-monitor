@@ -104,10 +104,13 @@ export function workshopObstacles(model){const p=model.drive??model.parkedLocati
  export function ensureMech(model,persist,options){return ensureStarterVehicle("mech",model,persist,options);}
  export function ensureMiningVehicle(model,persist,options){return ensureStarterVehicle("excavator",model,persist,options);}
  export function ensureMotorcycle(model,persist,options){return ensureStarterVehicle("motorcycle",model,persist,options);}
- function ensureStarterVehicle(kind,model,persist,{avatar=null}={}){
+ export function ensureSecondMech(model,persist,options){
+  return ensureStarterVehicle("mech",model,persist,options,2);
+ }
+ function ensureStarterVehicle(kind,model,persist,{avatar=null}={},ordinal=1){
  const fleet=model.fleet;
  if(model.fleetError||model.floorError)return {status:"unavailable",message:"車両・床上台帳の確認が必要です"};
- const owned=fleet.vehicles.find(v=>v.kind===kind);
+ const owned=fleet.vehicles.filter(v=>v.kind===kind)[ordinal-1];
  if(owned)return {status:"exists",id:owned.id};
  const bays=fleet.freeBays(kind);
  if(!bays.length)return {status:"blocked",message:"空き駐車枠なし"};
