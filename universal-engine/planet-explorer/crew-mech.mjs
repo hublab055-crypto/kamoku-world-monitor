@@ -93,7 +93,20 @@ export function mechVisual(v,p){
  const root=mechFlightRoot(p),stream=clamp((p.flightLean??0)/1.45,0,1);
  const emit=(role,details)=>{if(v.service?.removed===role)return;parts.push({id:v.id+"-mech-"+role,shape:"cube",...root,details});};
  const hipY=gait.hipY,bob=hipY-lerp(1.22,2.71),chestY=lerp(1.95,3.75)+bob,shoulderY=lerp(2.14,4.28)+bob;
+ // Outer bearing stacks track joint centres through kneeling and flight.
+ const bearing=([x,y,z],k,offset,r)=>[
+  cyl(x+k*offset,y,z,r,.13,r,dark),
+  cyl(x+k*(offset+.075),y,z,r*.74,.055,r*.74,steel),
+  cyl(x+k*(offset+.11),y,z,r*.34,.04,r*.34,orange)
+ ];
  emit("frame",[
+  ...[-1,1].flatMap(k=>[
+   box(k*.48,chestY+.43,-.524,.18,.10,.06,silver),
+   box(k*.61,chestY-.1,-.49,.085,.33,.055,orange),
+   link([k*.16,hipY+.15,-.34],[k*.54,chestY-.43,-.33],.12,steel)
+  ]),
+  box(0,hipY,-.42,.52,.23,.08,armor),
+  box(0,hipY,-.47,.32,.08,.04,dark),
   box(0,hipY,0,1.32,.54,.8,dark),box(0,chestY,.38,1.42,lerp(1.06,1.36),.30,armor),
   ...[-1,1].flatMap(k=>[box(k*.64,chestY,-.02,.27,lerp(.88,1.18),.8,armor),box(k*.53,chestY-.18,.05,.16,.44,.38,dark)]),
   box(0,chestY-.42,-.04,.99,.19,.83,steel),
@@ -108,11 +121,19 @@ export function mechVisual(v,p){
   ...[-1,1].flatMap(k=>[box(k*.65,chestY,.48,.25,.72,.38,orange),box(k*.65,chestY-.12,-.43,.13,.57,.10,dark)])]);
  // The chest hatch opens visibly during boarding, then closes over the seat.
  const hatchOpen=clamp(v.boardingProgress??(v.boarding?1:0),0,1),ha=hatchOpen*2.55;
- emit("hatch",[box(0,chestY+.29-Math.cos(ha)*.31,-.52-Math.sin(ha)*.31,1.08,.62,.15,hatchOpen>.03?armor:dark,-ha),
+ // Keep the visor frame and inspection lamps rigidly attached to the hinge.
+ const trim=(x,y,z,w,h,d,c)=>box(x,chestY+.29+y*Math.cos(ha)+z*Math.sin(ha),-.52-y*Math.sin(ha)+z*Math.cos(ha),w,h,d,c,-ha);
+ emit("hatch",[
+  trim(0,-.45,-.085,.98,.16,.05,steel),
+  ...[-1,1].flatMap(k=>[trim(k*.485,-.27,-.087,.065,.49,.05,armor),
+   trim(k*.37,-.45,-.12,.14,.06,.03,orange)]),box(0,chestY+.29-Math.cos(ha)*.31,-.52-Math.sin(ha)*.31,1.08,.62,.15,hatchOpen>.03?armor:dark,-ha),
   ...(hatchOpen<.03?[box(0,chestY+.10,-.60,.86,.24,.06,blue)]:[box(0,chestY-.22,-.35,.55,.35,.18,silver)])]);
  let rightHand=null,leftHand=null;
  for(const {k,knee,hip,foot,armSwing:walk} of gait.legs){
   emit(k<0?"leftLeg":"rightLeg",[
+   ...bearing(knee,k,.29,.45),
+   box(foot[0],foot[1]+.072,foot[2]-.38,.62,.134,.29,armor,-.24),
+   box(foot[0],Math.max(.15,foot[1]-.1),foot[2]-.515,.44,.074,.034,orange),
    link(hip,knee,.55,steel),link(knee,foot,.46,armor),...hydraulic(hip,knee,k),...hydraulic(knee,foot,k),cyl(...knee,.55,.24,.55,dark),cyl(...hip,.48,.25,.48,silver),
    box(foot[0],Math.max(.15,foot[1]-.10),foot[2],.74,.30,1.02,dark),
    box(k*.61,knee[1]+.05,knee[2]-.29,.43,.30,.12,armor),
@@ -126,10 +147,18 @@ export function mechVisual(v,p){
   }
   if(k>0)rightHand=hand;else leftHand=hand;
   emit(k<0?"leftArm":"rightArm",[
+   ...bearing(elbow,k,.225,.32),
+   ...bearing(shoulder,k,.32,.42),
+   box(k*1.02,shoulderY+.06,-.38,.49,.28,.05,dark),
+   ...[-1,0,1].map(i=>box(k*1.02,shoulderY+.06+i*.085,-.414,.41,.04,.055,i===1?orange:steel,-.28)),
    cyl(...shoulder,.60,.33,.60,dark),box(k*1.02,shoulderY+.06,0,.61,.52,.74,armor),
    link(shoulder,elbow,.36,steel),link(elbow,hand,.40,armor),...hydraulic(shoulder,elbow,k),...hydraulic(elbow,hand,k),cyl(...elbow,.40,.23,.40,silver),
    box(...hand,.40,.32,.37,dark),...[-1,0,1].map(j=>box(hand[0]+j*.11,hand[1]-.19,hand[2]-.07,.08,.15,.19,steel))]);
   emit("thruster"+k,[box(k*.52,chestY-.09,.67,.48,.85,.43,dark),
+   box(k*.52,chestY+.19,.89,.39,.13,.065,armor),
+   ...[0,1,2].map(i=>box(k*.52,chestY-.02-i*.13,.9,.35,.055,.1,steel,.28)),
+   cyl(k*.52,chestY-.49,.70,.43,.09,.43,orange,"y"),
+   cyl(k*.52,chestY-.72,.70,.41,.075,.41,dark,"y"),
    cyl(k*.52,chestY-.59,.70,.35,.24,.35,silver,"y"),
    ...(p.thrust?[cyl(k*.52,chestY-.94,.70,.27,.55,.27,blue,"y"),
     ...(Math.abs(p.thrustSide??0)>.05?[{...cyl(k*.83,chestY-.12,.67,.21,.52,.21,blue,"x"),ry:0}]:[]),
@@ -149,9 +178,30 @@ export function mechVisual(v,p){
    box(sign*1.14,handY-.24,handZ-.15,.28,.32,.30,armor),box(sign*1.14,handY+.01,handZ-.94+kick,.26,.24,.29,dark)];
    const angle=(p.flightLean??0),c=Math.cos(angle),sn=Math.sin(angle),pivot=hand??[sign*1.14,handY,handZ];
    emit(slot==="hand"?"handGear":"leftGear",gunParts.map(g=>{const dy=g.y-pivot[1],dz=g.z-pivot[2];return {...g,y:pivot[1]+dy*c-dz*sn,z:pivot[2]+dy*sn+dz*c,rx:(g.rx??0)+angle};}));
+  }else if(g==="drill"||g==="grapple"){
+   const x=sign*1.14,remaining=p.actionSlot===slot?clamp((p.actionTime??0)/MECH_GEAR[g].cooldown,0,1):0;
+   const stroke=Math.sin(Math.PI*remaining),z=handZ;
+   const shaft=(depth,width,height,color)=>cyl(x,handY-depth,z,width,height,width,color,"y");
+   const tool=[shaft(.215,.29,.28,steel),shaft(.34,.36,.085,orange)];
+   if(g==="drill"){
+    tool.push(shaft(.45,.31,.15,dark),shaft(.635,.165,.34,silver),shaft(.84,.085,.12,steel));
+    for(let i=0;i<7;i++){
+     const width=.32-i*.032;
+     tool.push({...box(x,handY-.53-i*.045,z,width,.055,.08,orange),ry:i*.65-remaining*Math.PI*6});
+    }
+   }else{
+    tool.push(box(x,handY-.44,z,.55,.16,.28,dark));
+    for(const side of [-1,1]){
+     const pivot=x+side*.21,tip=x+side*(.31-.18*stroke);
+     tool.push({...shaft(.44,.15,.31,orange),x:pivot,rx:Math.PI/2},
+      link([pivot,handY-.44,z],[tip,handY-.76,z],.115,steel),
+      box(tip-side*.05,handY-.76,z,.20,.09,.15,armor));
+    }
+   }
+   emit(slot==="hand"?"handGear":"leftGear",tool);
   }else emit(slot==="hand"?"handGear":"leftGear",[
    box(sign*1.14,handY-.25*Math.cos(swing),handZ-.25*Math.sin(swing),.18,.68,.18,steel,-swing),
-   ...(g==="drill"?[cyl(sign*1.14,handY-.58,handZ-.20,.32,.55,.32,orange,"y")]:g==="sword"?[
+   ...(g==="sword"?[
     box(sign*1.14,handY-.36,handZ-.20,.42,.12,.17,orange,-swing),
     box(sign*1.14,handY-.87*Math.cos(swing),handZ-.87*Math.sin(swing),.16,1.12,.11,silver,-swing)
    ]:g==="hammer"?[box(sign*1.14,handY-.68*Math.cos(swing),handZ-.68*Math.sin(swing),.64,.32,.42,steel,-swing),box(sign*1.14,handY-.68*Math.cos(swing),handZ-.68*Math.sin(swing)-.12,.58,.18,.13,orange,-swing)]:g==="axe"?[box(sign*1.14,handY-.66*Math.cos(swing),handZ-.66*Math.sin(swing),.64,.30,.16,silver,-swing),box(sign*1.14,handY-.65,handZ-.10,.31,.23,.23,orange)]:[box(sign*1.14,handY-.55,handZ,.46,.22,.32,dark),box(sign*1.31,handY-.72,handZ,.11,.24,.24,steel),box(sign*.97,handY-.72,handZ,.11,.24,.24,steel)])]);
