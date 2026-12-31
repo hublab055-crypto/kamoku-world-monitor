@@ -3341,11 +3341,11 @@ export class ExplorerRenderer{
       endM:Math.max(650,fog.endM*(1-haze*.75)),opacity:Math.min(.96,fog.opacity+haze*.20)};
     }
     this.setOpticalFog(fog);
-    gl.uniform4f(this.uSkid,...scarUniform(this.monitorStory,groundTerrain.planet,site));
+    gl.uniform4f?.(this.uSkid,...scarUniform(this.monitorStory,groundTerrain.planet,site));
     this.drawMesh(this.shipTerrainPatch,multiply4(vp,groundMatrix),
      approachOptics.sun,1,.68);
     if(this.shipNearTerrainPatch)this.drawMesh(this.shipNearTerrainPatch,multiply4(vp,groundMatrix),approachOptics.sun,1,.68);
-    gl.uniform4f(this.uSkid,0,0,0,0);
+    gl.uniform4f?.(this.uSkid,0,0,0,0);
     // Existing nearby settlements belong only to the origin planetary terrain;
     // never show an old planet's village in the destination landing window.
     if(!arrival&&phase.lift<390&&this.shipGroundState?.origin&&Number.isFinite(this.cx)){
@@ -5116,13 +5116,13 @@ export class ExplorerRenderer{
      this.distantCenter.cx-this.cx,0,this.distantCenter.cz-this.cz)),light,1,.83);
    gl.depthMask(true);
   }
-  gl.uniform4f(this.uSkid,...scarUniform(this.monitorStory,this.planet,s.origin,this.cx,this.cz));
+  gl.uniform4f?.(this.uSkid,...scarUniform(this.monitorStory,this.planet,s.origin,this.cx,this.cz));
   if(s.travelMode==="dive"){
    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
    this.drawMesh(this.patch,vp,light,.5,.66);
    gl.depthMask(true);gl.disable(gl.BLEND);
   }else this.drawMesh(this.patch,vp,light,1,.58);
-  gl.uniform4f(this.uSkid,0,0,0,0);
+  gl.uniform4f?.(this.uSkid,0,0,0,0);
   if(!mr&&!underwater&&!room&&!onboard&&!drivingBuggy&&!currentSurface.water){
     const opacity=(.22+.34*Math.max(0,optics.sun[1]))*(1-optics.clouds*.45);
     if(this.xrView?.mode!=="vr"||this.xrView.showAvatar)this.drawSoftContact(vp,px,pz,.78,opacity/(1+Math.max(0,s.jumpY||0)*3));
