@@ -537,3 +537,12 @@ test("new M01 starts with work units; refit is confined to the stationary berth"
  const fleet={bayPose:()=>({x:1,z:2})},item={kind:"mech",bay:0},p={x:1,z:2,speed:0,engine:true};
  assert.equal(mechCanRefit(fleet,item,p),true);assert.equal(mechCanRefit(fleet,item,{...p,space:true}),false);assert.equal(mechCanRefit(fleet,item,{...p,x:10}),false);assert.equal(mechCanRefit(fleet,{...item,mechCargo:{}},p),false);
 });
+test("M01 tool motion is isolated to the active wrist",()=>{
+ const model=(actionSlot,actionTime)=>mechVisual({id:"m",gear:{hand:"drill",left:"grapple",shoulder:"none"}},{...pose(),mechStance:1,actionSlot,actionTime});
+ const wrist=(parts,slot)=>parts.find(q=>q.id==="m-mech-"+slot+"Gear").details;
+ const idle=model(null,0),drilling=model("hand",.275),gripping=model("left",.425);
+ assert.deepEqual(wrist(idle,"hand"),wrist(gripping,"hand"));
+ assert.deepEqual(wrist(idle,"left"),wrist(drilling,"left"));
+ assert.notEqual(wrist(idle,"hand").at(-1).ry,wrist(drilling,"hand").at(-1).ry);
+ assert.ok(wrist(gripping,"left").at(-1).x<wrist(idle,"left").at(-1).x);
+});
