@@ -1,3 +1,4 @@
+import {planetDistance,bedCamera} from "./monitor-opening.mjs";
 import {groundFacilities,facilityParts} from "./starway-facility-scene.mjs?v=20261231-physical";
 import {largeShuttlePose} from "./large-ship.mjs?v=20261231-rescue-ring";
 import {spokeGeometry,spokeLiftPose,spokeDistrictMatrix} from "./station-spokes.mjs";
@@ -2968,6 +2969,7 @@ export class ExplorerRenderer{
    if(!v?.interior)return "ground";
    if(v.carrierDocking?.visitor)return this.renderCarrierDeck(asp,dt);
    const phase=groundScenePhase(v),person=v.interior;
+   const opening=this.monitorStory?.stage==="opening"?this.monitorStory.opening:null;
    const arriving=["entry","atmosphere","vtol","touchdown"].includes(v.status);
    const viewBody=bodyById(arriving?v.flightBodyId:v.originId);
    const pressure=viewBody?.pressure??1,sky=pressure<.05?0:phase.sky;
@@ -2980,7 +2982,7 @@ export class ExplorerRenderer{
    // the camera nor the exterior hull is a second spacecraft simulation.
    const portableReady=this.playerPortableAimActive&&person.deck==="roof";
    const remote=!portableReady&&this.shipRemotePilot&&!v.seated&&!person.buggyMounted;
-   const chase=!person.buggyMounted&&this.xrView?.mode!=="vr"&&this.shipCameraMode==="chase"&&Boolean(v.seated||remote||person.mode==="cockpit");
+   const chase=!opening&&!person.buggyMounted&&this.xrView?.mode!=="vr"&&this.shipCameraMode==="chase"&&Boolean(v.seated||remote||person.mode==="cockpit");
    const landingAttitude=v.status==="touchdown"&&v.seated?-.08*(1-(v.touchdownElapsed||0)/1.7):0;
    const camera=shipCameraPose({mode:chase?"chase":"cockpit",
     wide:this.shipWideView,fovDeg:this.shipCockpitFov,distance:this.shipChaseDistance,
@@ -3001,8 +3003,8 @@ export class ExplorerRenderer{
      }}));
    }
    const interaction=person.greetings.pair;
-   const monitorWalk=this.monitorStory?.version===2&&!person.buggyMounted&&!xr&&!chase&&!remote&&!person.seated&&!interaction;
-    const crewCamera=monitorWalk||!person.buggyMounted&&!xr&&!chase&&!remote&&!person.seated&&!["ramp","roof","roof-ramp"].includes(person.deck)&&person.z<INNER_HATCH_Z-.28&&!(person.deck==="upper"&&person.z>=ROOF_INNER_Z-1)&&Boolean(this.shipCrewView||interaction||person.cabinActivity);
+   const monitorWalk=!opening&&this.monitorStory?.version===2&&!person.buggyMounted&&!xr&&!chase&&!remote&&!person.seated&&!interaction;
+    const crewCamera=monitorWalk||!person.buggyMounted&&!xr&&!chase&&!remote&&!person.seated&&!["ramp","roof","roof-ramp"].includes(person.deck)&&person.z<INNER_HATCH_Z-.28&&!(person.deck==="upper"&&person.z>=ROOF_INNER_Z-1)&&!opening&&Boolean(this.shipCrewView||interaction||person.cabinActivity);
    if(!crewCamera)this.shipCrewCamera=null;
    if(crewCamera){
     const yaw=monitorWalk?Math.PI-person.yaw:person.greetings.playerYaw??(Math.PI-person.yaw);
@@ -3056,6 +3058,7 @@ export class ExplorerRenderer{
      camera.target=point;
     }
    }
+   if(!xr&&opening&&["wake","stand","rise"].includes(opening.phase))Object.assign(camera,bedCamera(opening,deckHeight("upper",person.z)));
    const view=lookAt(camera.eye,camera.target),baseVP=multiply4(perspective(camera.fovDeg*DEG,asp,.12,42000),view);
    const zoom=!portableReady&&!person.buggyMounted&&!chase&&!remote&&!v.seated&&!crewCamera&&xr?.mode!=="vr"?(this.shipModelingControl?.()?.assemblyZoom??1):1;
    const fov=2*Math.atan(Math.tan(camera.fovDeg*DEG/2)/zoom);
@@ -3170,7 +3173,16 @@ export class ExplorerRenderer{
    }
    if(v.isGrounded?.()&&phase.showGround&&!arrival){this.drawSurfaceSecurity(vp,{shipLocal:true});this.drawImpactScars(multiply4(vp,translate(0,-2,0)),this.surfaceStarship);}
    this.shipTargets=[];
-   if(phase.showGlobe){
+   if(phase.showGlobe&&opening){
+    const d=planetDistance(opening),r=600/this.R;
+    const planetVP=multiply4(vp,multiply4(translate(0,-.025*d,-d),scale3(r,r,r)));
+    const sun=[.86,.65,.52];
+    this.drawMesh(this.globe,planetVP,sun,1,.14);
+    this.drawMesh(this.globeIslands,planetVP,sun,1,.56);
+    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+    this.drawMesh(this.cloud,planetVP,sun,.42,.32);
+    gl.depthMask(true);gl.disable(gl.BLEND);
+   }else if(phase.showGlobe){
     const progress=v.progress||0;
     const target=v.destinationId&&bodyById(v.destinationId);
     const origin=bodyById(v.originId);
