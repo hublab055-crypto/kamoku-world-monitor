@@ -1,4 +1,4 @@
-import {INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261229-mech-return";
+import {INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261231-m01-utility";
 import {monitorDismountSpot} from "./monitor-guide.mjs?v=20261231-polish";
 import {monitorDriveInput,monitorReturnAligned} from "./monitor-story.mjs?v=20261231-power-room";
 import {pedalInput,speedLabel,equipmentExtended} from "./vehicle-drive-controls.mjs?v=20261227-mech";
@@ -13,8 +13,8 @@ import {restoreSurfacePose,parkedSurfacePose,surfacePoseSnapshot,surfaceHeight,s
 import {restoredFasteners,restoredFastenerTypes,FASTENER_TYPES,rackPose,partsRackVisuals,removalPose,boltRemovalPose,fastenerMeshes,pickMaintenanceTarget,craneDragPoint,snapCraneTarget} from "./buggy-maintenance-gestures.mjs?v=20261231-bridge-decisions";
 import {installFactoryUI} from "./factory-ui.mjs?v=20261231-bridge-decisions";
 import {HangarHandling,installHandling,craneHeadPosition} from "./hangar-handling.mjs?v=20261231-bridge-decisions";
-import {VehicleFleet,collides,vehicleVisual,ensureMiningVehicle,ensureMotorcycle,ensureMech} from "./vehicle-fleet.mjs?v=20261231-bridge-decisions";
-import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=20261231-bridge-decisions";
+import {VehicleFleet,collides,vehicleVisual,ensureMiningVehicle,ensureMotorcycle,ensureMech} from "./vehicle-fleet.mjs?v=20261231-m01-utility";
+import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=20261231-m01-utility";
 import {FloorFabrication,engineVisual,frameVisual} from "./floor-fabrication.mjs?v=20261222-walk-clearance";
 import {installFloorFabrication} from "./floor-fabrication-ui.mjs?v=20261222-walk-clearance";
 import {platePreview,exchangeBuggyPlate,DRIVE_PART_SLOTS,drivePartPreview,exchangeBuggyDrivePart} from "./buggy-workpiece.mjs?v=20261222-walk-clearance";

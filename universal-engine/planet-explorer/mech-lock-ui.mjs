@@ -1,5 +1,5 @@
 // In-game M-01 targeting: the same live contacts and range as the weapon system.
-import {mechRadarTargets,mechTargetDistance} from "./mech-mission.mjs?v=20261230-mech-navigation";
+import {mechRadarTargets,mechTargetDistance} from "./mech-mission.mjs?v=20261231-m01-utility";
 export function mechLockCandidates(p,contacts,gears){
  const ranged=Object.entries(gears).filter(([,g])=>g&&!g.tool&&g.range>5);
  const range=Math.max(0,...ranged.map(([,g])=>g.range));

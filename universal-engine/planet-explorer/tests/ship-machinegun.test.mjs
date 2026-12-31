@@ -57,9 +57,11 @@ test("automatic landed machinegun is independent from the slower AA cycle and st
  const m=c.turrets.find(m=>m.id===id),target={id:"raid",hp:99,local:[0,m.y+.63,-40]};
  const first=o.autoMachineGunShot(c.turrets,[target],aimTurret);assert.equal(first.mount.id,id);
  assert.equal(o.turrets[id].ammo,2);assert.equal(o.autoMachineGunShot(c.turrets,[target],aimTurret),null);
- for(let k=0;k<3;k++)o.tickMechanisms(.06);
+ for(let k=0;k<3;k++)o.tick(.06);
+ assert.equal(o.autoMachineGunShot(c.turrets,[target],aimTurret),null); // shared auto cadence
+ for(let k=0;k<4;k++)o.tick(.06);
  assert.ok(o.autoMachineGunShot(c.turrets,[target],aimTurret));assert.equal(o.turrets[id].ammo,1);
- for(let k=0;k<3;k++)o.tickMechanisms(.06);
+ for(let k=0;k<7;k++)o.tick(.06);
  o.damage("optical",100);assert.equal(o.autoMachineGunShot(c.turrets,[target],aimTurret),null);assert.equal(o.turrets[id].ammo,1);
  o.modules.optical.integrity=100;o.manual(id,"mode","manual");assert.equal(o.autoMachineGunShot(c.turrets,[target],aimTurret),null);
 });

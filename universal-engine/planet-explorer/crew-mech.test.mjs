@@ -24,7 +24,7 @@ test("drive cannot pass blocked geometry or missing land",()=>{
  p=stepMech(pose(),{forward:1},.05,{...surface,ground:(x,z)=>z<0?null:0});assert.equal(p.z,0);
 });
 test("equipment categories, default restoration and hostile-only contact",()=>{
- assert.equal(Object.keys(MECH_GEAR).length,9);assert.deepEqual(restoreMechGear({hand:"missile",shoulder:"drill"}),{hand:"drill",left:"grapple",shoulder:"missile"});
+ assert.equal(Object.keys(MECH_GEAR).length,10);assert.deepEqual(restoreMechGear({hand:"missile",shoulder:"drill"}),{hand:"drill",left:"grapple",shoulder:"none"});
  assert.deepEqual(restoreMechGear({hand:"hammer",left:"grapple",shoulder:"cannon"}),{hand:"hammer",left:"grapple",shoulder:"cannon"});
  const enemy={faction:"hostile",hp:10,x:.1,z:-3},ally={faction:"friendly",hp:10,x:0,z:-1};
  assert.equal(mechTarget(pose(),[ally,enemy],5),enemy);
@@ -198,7 +198,7 @@ test("live orbit UI boards at pad, runs real airlock, releases EVA and returns",
  assert.equal(f.drive.flightEngaged,true);assert.equal(v.interior.mechEVA,true);
  const p=f.drive;
  contacts=[{id:"near",name:"近距離機",x:p.x+5,y:p.y+4.42,z:p.z-10,hp:50,faction:"hostile"},{id:"far",name:"遠距離機",x:p.x+10,y:p.y+4.42,z:p.z-80,hp:50,faction:"hostile"}];
- item.gear.hand="autocannon";ui.update(.05);
+ item.gear.hand="autocannon";item.gear.shoulder="missile";ui.update(.05);
  ui.updateMechTargets(t=>({onScreen:true,u:t.id==="near"?.3:.7,v:.4}));
  const marker=mechPanel.querySelector("[data-target-markers]").children.find(b=>b.dataset.target==="far");
  assert.ok(marker);marker.click({stopPropagation(){}});assert.equal(f.drive.lockId,"far");
@@ -527,4 +527,13 @@ test("streamlined flight tilts rigid joints and retains the hand weapon while th
  const rack=parts.find(q=>q.id.endsWith("shoulderGear"));assert.equal(rack.details.length,10);
  const camera=buggyChaseCamera(p,{lookYaw:0,lookPitch:.25});
  assert.ok(camera.target[2]<p.z-30&&camera.target[1]>p.y+4&&camera.eye[2]>p.z);
+});
+
+test("new M01 starts with work units; refit is confined to the stationary berth",async()=>{
+ const {mechCanRefit,MECH_WORK_LOADOUT,MECH_DEFENSE_LOADOUT}=await import("./crew-mech.mjs");
+ const {restoreMechSystems,mechEquipmentCommand}=await import("./mech-mission.mjs");
+ assert.deepEqual(restoreMechGear(),MECH_WORK_LOADOUT);assert.deepEqual(restoreMechGear(MECH_DEFENSE_LOADOUT),MECH_DEFENSE_LOADOUT);
+ assert.equal(mechEquipmentCommand(restoreMechSystems(),"none","fire").ok,false);
+ const fleet={bayPose:()=>({x:1,z:2})},item={kind:"mech",bay:0},p={x:1,z:2,speed:0,engine:true};
+ assert.equal(mechCanRefit(fleet,item,p),true);assert.equal(mechCanRefit(fleet,item,{...p,space:true}),false);assert.equal(mechCanRefit(fleet,item,{...p,x:10}),false);assert.equal(mechCanRefit(fleet,{...item,mechCargo:{}},p),false);
 });

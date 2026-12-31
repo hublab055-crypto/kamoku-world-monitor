@@ -134,7 +134,7 @@ export class ShipDeckOperations{
    ammo:clamp(Math.floor(finite(a?.ammo,isMachineGun(id)?MACHINEGUN_AMMO:60)),0,999),
    chamber:["empty","loaded","spent"].includes(a?.chamber)?a.chamber:"empty",
    cooldown:0,flash:0,recoil:0,shotAt:null,reloadRequested:false}];}));
-  this.groundCooldown=0;this.attackCooldown=0;this.groundCursor=0;
+  this.groundCooldown=0;this.attackCooldown=0;this.groundCursor=0;this.autoGunCooldown=0;this.autoGunCursor=0;
  }
  snapshot(){return {autoLanding:this.autoLanding,barrierOn:this.barrierOn,selected:this.selected,
   modules:Object.fromEntries(Object.entries(this.modules).map(([id,p])=>[id,{...p,removed:p.removed===null?null:{integrity:p.removed}}])),
@@ -142,7 +142,7 @@ export class ShipDeckOperations{
  ready(id){const p=this.modules[id];return !!p?.installed&&p.integrity>0;}
  effectiveShield(){return this.barrierOn&&this.ready("barrier");}
  damage(id,amount){const p=this.modules[id];if(p?.installed&&amount>0)p.integrity=Math.max(0,p.integrity-amount);}
- tick(dt,mechanismDt=dt){const step=clamp(finite(dt,0),0,.12);this.groundCooldown=Math.max(0,this.groundCooldown-step);this.attackCooldown=Math.max(0,this.attackCooldown-step);
+ tick(dt,mechanismDt=dt){const step=clamp(finite(dt,0),0,.12);this.groundCooldown=Math.max(0,this.groundCooldown-step);this.autoGunCooldown=Math.max(0,this.autoGunCooldown-step);this.attackCooldown=Math.max(0,this.attackCooldown-step);
   this.tickMechanisms(mechanismDt);}
  tickMechanisms(dt){
   const step=clamp(finite(dt,0),0,.12);if(!step)return;
@@ -227,12 +227,14 @@ export class ShipDeckOperations{
   if(!this.autoLanding||!this.ready("radar")||!this.ready("optical"))return [];
   const target=enemies.find(e=>e.hp>0&&!["unknown","neutral","friendly"].includes(e.faction)&&e.local&&Math.hypot(e.local[0],e.local[2])>=9&&Math.hypot(e.local[0],e.local[2])<=180);
   if(!target)return [];
-  const shots=[];
-  for(const m of mounts.filter(m=>m.weapon==="machinegun")){
+  const shots=[],guns=mounts.filter(m=>m.weapon==="machinegun");
+  // Game balance: alternate the ready automatic mounts on a shared cadence.
+  for(let k=0;k<guns.length;k++){
+   const index=(this.autoGunCursor+k)%guns.length,m=guns[index];
    const t=this.turrets[m.id];
    if(allowed&&!allowed.has(m.id)||!m.enabled||!this.ready(m.id)||t.mode!=="auto"||(!t.ammo&&t.chamber!=="loaded"))continue;
    aim(m,target.local,.12);Object.assign(t,{yaw:m.yaw,pitch:m.pitch});
-   if(m.aligned&&this.automaticMachineGun(m))shots.push({target,damage:MACHINEGUN_DAMAGE,mount:m});
+   if(m.aligned&&this.autoGunCooldown<=0&&this.automaticMachineGun(m)){shots.push({target,damage:4,mount:m});this.autoGunCooldown=.36;this.autoGunCursor=(index+1)%guns.length;break;}
   }
   return shots;
  }
@@ -254,7 +256,7 @@ export class ShipDeckOperations{
    const index=(this.groundCursor+k)%mounts.length,m=mounts[index],t=this.turrets[m.id];
    if(!available.includes(m)||!m.aligned||t.cooldown>0)continue;
    if(t.chamber!=="loaded")t.ammo--;t.chamber="empty";this.markShot(m.id);
-   this.groundCursor=(index+1)%mounts.length;this.groundCooldown=.6;return {target,damage:25,mount:m};
+   this.groundCursor=(index+1)%mounts.length;this.groundCooldown=1.05;return {target,damage:18,mount:m};
   }
   return null;
  }

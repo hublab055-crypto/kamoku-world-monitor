@@ -5,7 +5,7 @@ import {CABIN_USES,cabinUseAvailable,cabinPose,applyCabinLife,CREW_CABINS,crewCa
 import {normalizeCabin,cabinBlocked,cabinContains,cabinFootprint} from "./ship-personal-cabin.mjs?v=20261228-life";
 import {ARMORY_SHELVES} from "./ship-armory-layout.mjs?v=20261224-access";
 import {ShipSecurity,isSecurity} from "./ship-security.mjs?v=20261231-deck-training";
-import {UPPER_BULKHEADS,upperDoorHalfWidth,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,ROOF_MIN_Z,roofFixtureBlocked,FIRE_CONTROL,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261229-mech-return";
+import {UPPER_BULKHEADS,upperDoorHalfWidth,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,ROOF_MIN_Z,roofFixtureBlocked,FIRE_CONTROL,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261231-m01-utility";
 import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,CAROUSEL_CONSOLE,SERVICE_BAY,PARKING,SHIP_STERN,EXIT_RAMP,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20261231-bridge-decisions";
 import {SHIP_WIDTH,SHIP_WALK_LIMIT,LIVING_FURNITURE,footprint} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20261231-deck-training";
@@ -24,8 +24,8 @@ export const SHIP_CREW=Object.freeze([
  {id:"companion",name:"同行者",title:"火器管制官",role:"火器管制・通信",x:BRIDGE_CREW_X,z:BRIDGE_CREW_Z,yaw:-1.20,seated:true},
  {id:"security",name:"保安員1",role:"左舷前部機銃・与圧室",x:-3.5,z:14.1,yaw:Math.PI/2,seated:false},
  {id:"security-2",name:"保安員2",role:"右舷前部機銃",x:3.5,z:14.7,yaw:-Math.PI/2,seated:false},
- {id:"security-3",name:"保安員3",role:"左舷後部機銃",x:-2.1,z:15.65,yaw:Math.PI/2,seated:false},
- {id:"security-4",name:"保安員4",role:"右舷後部機銃",x:2.1,z:15.3,yaw:-Math.PI/2,seated:false}
+ {id:"security-3",name:"保安員3",role:"M01 1号機・採掘／荷役・保安",x:-2.1,z:15.65,yaw:Math.PI/2,seated:false},
+ {id:"security-4",name:"保安員4",role:"M01 2号機・採掘／荷役・保安",x:2.1,z:15.3,yaw:-Math.PI/2,seated:false}
 ]);
 export const SHIP_STATIONS=Object.freeze([
  {id:"helm",name:"操縦席",x:0,z:PILOT_ACCESS_Z,radius:2.3},

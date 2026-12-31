@@ -8,7 +8,7 @@ export const MECH_FUEL_MAX=200;
 export const MECH_HULL_MAX=200;
 const HEAT={cannon:22,missile:22,autocannon:7,shotgun:16};
 const AMMO={cannon:12,missile:8,autocannon:100,shotgun:8};
-const GEAR=["cannon","missile","autocannon","shotgun","sword","hammer","axe","drill","grapple"];
+const GEAR=["none","cannon","missile","autocannon","shotgun","sword","hammer","axe","drill","grapple"];
 export function restoreMechSystems(raw={}){
  const equipment=Object.fromEntries(GEAR.map(k=>{
   const s=raw?.equipment?.[k]??{},cap=AMMO[k]??0;
@@ -27,7 +27,7 @@ export function coolMechSystems(s,dt){
  for(const g of Object.values(s?.equipment??{})){g.heat=Math.max(0,finite(g.heat)-Math.max(0,finite(dt))*12);if(g.heat<=35)g.overheat=false;}
 }
 export function mechEquipmentCommand(s,id,action,requested=1){
- const gun=s?.equipment?.[id],cap=AMMO[id]??0;if(!gun)return {ok:false,message:"装備を選択してください"};
+ const gun=s?.equipment?.[id],cap=AMMO[id]??0;if(!gun||id==="none")return {ok:false,message:"装備を選択してください"};
  let fired=0;
  if(action==="repair"){
   if(gun.condition>=100&&!gun.jam)return {ok:false,message:"整備不要"};
@@ -65,7 +65,7 @@ export function advanceMechWeaponCycle(s,id,dt){
  return null;
 }
 export function mechWeaponState(s,id){
- const g=s?.equipment?.[id],cap=mechCapacity(id);if(!g)return "未装備";
+ const g=s?.equipment?.[id],cap=mechCapacity(id);if(!g||id==="none")return "未装備";
  if(g.jam||g.condition<=0)return "故障・修理";
  if(g.overheat)return "冷却 "+Math.ceil(Math.max(0,g.heat-35)/12)+"秒";
  if(g.spent)return "排莢中";

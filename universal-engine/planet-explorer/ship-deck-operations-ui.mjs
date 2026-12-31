@@ -1,5 +1,5 @@
 import {paintOpticalScope} from "./ship-radar.mjs?v=20261223-defense-watch";
-import {MODULES,isMachineGun,stationNear,INNER_HATCH_Z,roofAirlockNear,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261229-mech-return";
+import {MODULES,isMachineGun,stationNear,INNER_HATCH_Z,roofAirlockNear,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261231-m01-utility";
 export function installDeckOperationsUI({getVoyage,getCombat,notify,onAirlock,onRoofAirlock,onOuter,onFire,getTargets=()=>[]}){
  const host=document.querySelector(".canvas-wrap");if(!host)return {update(){}};
  const root=document.createElement("details");root.id="ship-deck-ops";root.hidden=true;
