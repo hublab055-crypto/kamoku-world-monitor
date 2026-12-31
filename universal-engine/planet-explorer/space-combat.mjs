@@ -119,7 +119,7 @@ export class SpaceCombat{
   if(saved?.player){this.player.hp=clamp(saved.player.hp,0,100);this.player.shield=clamp(saved.player.shield,0,100);}
   this.lastHeading=null;this.headingRate=0;this.playerRangeTravel=0;
   this.lastShipPosition=null;this.shipPosition=[0,0,0];
-  this.radioEvents=[];this.radioSequence=0;this.playerSurrendered=false;
+  this.radioEvents=[];this.soundEvents=[];this.radioSequence=0;this.playerSurrendered=false;
   this.ceasefireUntil=0;this.warningSent=false;
  }
  /** Restore the selected port and reconstruct the original encounter anchor.
@@ -296,9 +296,12 @@ export class SpaceCombat{
   if(!this.locked.includes(id)&&this.locked.length>=this.config.locks)this.locked.shift();
   return this.acquire(id);
  }
+ emitSound(weapon,{own=true,distance=0}={}){this.soundEvents.push({weapon,own,distance});if(this.soundEvents.length>32)this.soundEvents.shift();}
+ takeSoundEvents(){return this.soundEvents.splice(0);}
  launchEnemyMissile(attacker,voyage){
   const ship=shipEncounterPosition(voyage),delta=ship.map((n,i)=>n-attacker.position[i]);
   const length=Math.hypot(...delta)||1;
+  this.emitSound("enemy-missile",{own:false,distance:length});
   this.projectiles.push({id:attacker.id,uid:++this.missileSequence,weapon:"enemy-missile",enemy:true,
    position:[...attacker.position],direction:delta.map(n=>n/length),seconds:12,total:12,hp:12});
  }
@@ -389,6 +392,7 @@ export class SpaceCombat{
   this.projectiles.push({id,weapon:this.weapon,seconds:Math.max(.15,range/900),total:Math.max(.15,range/900),
    damage:0,enemy:false,muzzle:[0,2,-7],
    origin:shipPointToEncounter([0,2,-7],voyage),impact:target.position.slice()});
+  this.emitSound(this.weapon);
   voyage.shipSystems=this.systemSnapshot();
   return result;
  }
@@ -612,7 +616,7 @@ export class SpaceCombat{
   const flight=groundFlightEnd(origin,destination,height);
   return {scene:"ground",origin,end:flight.end,weapon:mount.weapon,targetId:flight.ground&&!guided?null:target?.id,damage:mount.weapon==="machinegun"?MACHINEGUN_DAMAGE:mount.weapon==="missile"?65:damage,ground:flight.ground,manual,mountId:mount.id,guided};
  }
- launchGroundShot(mount,options){return this.turretFlights.launch(this.groundShotSpec(mount,options));}
+ launchGroundShot(mount,options){const shot=this.turretFlights.launch(this.groundShotSpec(mount,options));if(shot)this.emitSound(mount.weapon);return shot;}
  manualDeckShot(id,v,{contacts=[],height=null}={}){
   if(!v?.active||roofEquipmentNear(v.interior,this.turrets)!==id||v.inWarp||v.carrierDocking||this.playerSurrendered||!v.powerOn)
    return {ok:false,message:"対象の上部甲板砲塔・電源・航行状態を確認してください"};
@@ -643,7 +647,7 @@ export class SpaceCombat{
   if(!validFlight(spec))return {ok:false,message:"弾道を生成できません。砲塔を確認してください"};
   if(v?.powerPlant?.available===false)return {ok:false,message:"予備電力切れ"};
   const result=this.deckOps.manual(id,"fire");if(!result.ok)return result;
-  const shot=this.turretFlights.launch(spec);
+  const shot=this.turretFlights.launch(spec);if(shot)this.emitSound(mount.weapon);
   if(!["machinegun","missile"].includes(mount.weapon))v?.powerPlant?.drawWeapon();
   return {ok:true,shotId:shot.id,message:shot.targetId!=null?"発射：着弾を追跡中":"発射：弾道を追跡中"};
  }
@@ -681,6 +685,7 @@ export class SpaceCombat{
    hits.push({id,name:target.name,pending:true,hp:target.hp});
   }
   if(!hits.length)return {ok:false,message:"砲塔旋回中、または対応する兵装が無効です"};
+  this.emitSound(this.weapon);
   if(!["rapid","missile"].includes(this.weapon))this.voyage?.powerPlant?.drawWeapon(hits.length);
   if(this.weapon==="missile")this.missiles-=hits.length;
   if(this.elapsed<this.ceasefireUntil){
