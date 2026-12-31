@@ -546,3 +546,12 @@ test("M01 tool motion is isolated to the active wrist",()=>{
  assert.notEqual(wrist(idle,"hand").at(-1).ry,wrist(drilling,"hand").at(-1).ry);
  assert.ok(wrist(gripping,"left").at(-1).x<wrist(idle,"left").at(-1).x);
 });
+test("M01 separates armor, polished rods and satin frame from lights and markings",()=>{
+ const parts=mechVisual({id:"m",gear:restoreMechGear()},{...pose(),mechStance:1,thrust:true});
+ const details=parts.flatMap(p=>p.details);
+ for(const type of ["plate","polished","satin"])assert.ok(details.some(q=>q.metal===type));
+ for(const q of details){
+  if(q.metal)assert.ok(Math.min(q.w,q.h,q.d)>0);
+  if(["0.15,0.6,0.72","0.9,0.57,0.15"].includes(q.color.join()))assert.equal(q.metal,undefined);
+ }
+});

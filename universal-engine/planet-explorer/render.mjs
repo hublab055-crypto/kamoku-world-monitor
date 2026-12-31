@@ -6,7 +6,7 @@ import {groundFacilities,facilityParts} from "./starway-facility-scene.mjs?v=202
 import {largeShuttlePose} from "./large-ship.mjs?v=20261231-rescue-ring";
 import {spokeGeometry,spokeLiftPose,spokeDistrictMatrix} from "./station-spokes.mjs";
 import {ENGINE_ROOM,GENERATOR,RESERVE_BANK,ENGINE_PANEL} from "./ship-engine-room.mjs";
-import {mechVisual} from "./crew-mech.mjs?v=m01-detail-1";
+import {mechVisual} from "./crew-mech.mjs?v=m01-metal-1";
 import {cityGreeneryGeometry,ringGreenerySector,greenerySectorCenter,GREENERY_SECTOR_LENGTH} from "./station-greenery-geometry.mjs?v=20261228-water-core";
 import {CREW_CABINS} from "./ship-cabin-life.mjs?v=20261228-life";
 import {personalCabinGeometry} from "./ship-personal-cabin-geometry.mjs?v=20261228-life";
@@ -165,7 +165,7 @@ export function multiply4(a,b){
 }
 const VERT=["#version 300 es","precision highp float;","layout(location=0) in vec3 aPos;","layout(location=1) in vec3 aNorm;","layout(location=2) in vec3 aColor;","layout(location=3) in vec4 aInstance;","layout(location=4) in vec2 aFacing;","uniform mat4 uMvp;uniform float uInstanced;uniform float uPlantWind;uniform float uPlantClock;","uniform float uHull;out vec3 vLocal,vEye;out vec3 vN;out vec3 vC;out float vDepth;","void main(){"," vec3 p=aPos,n=aNorm;"," if(uInstanced>0.5){","  float c=aFacing.x,s=aFacing.y;","  p=vec3((aPos.x*c+aPos.z*s)*aInstance.w,aPos.y*aInstance.w,(-aPos.x*s+aPos.z*c)*aInstance.w)+aInstance.xyz;","  n=vec3(aNorm.x*c+aNorm.z*s,aNorm.y,-aNorm.x*s+aNorm.z*c);","  float sway=min(2.0,max(0.0,aPos.y)*0.22);","  float phase=uPlantClock*1.65+aInstance.x*0.13+aInstance.z*0.09;","  p.x+=sin(phase)*uPlantWind*sway; p.z+=cos(phase*0.78)*uPlantWind*sway;"," }"," vLocal=p;vEye=vec3(0.);"," if(uHull>.5){vec4 eye=inverse(uMvp)*vec4(0.,0.,-1.,0.);vEye=eye.xyz-p*eye.w;}"," vN=n;vC=aColor;gl_Position=uMvp*vec4(p,1.0);vDepth=gl_Position.w;","}"].join("\n");
 const FRAG=["#version 300 es","precision highp float;",
-"uniform float uHull;uniform vec3 uTerrain;in vec3 vLocal,vEye;","in vec3 vN;in vec3 vC;in float vDepth;",
+"uniform float uHull;uniform vec3 uPartSize;uniform vec3 uTerrain;in vec3 vLocal,vEye;","in vec3 vN;in vec3 vC;in float vDepth;",
 "uniform vec3 uLight;uniform float uAlpha;uniform vec3 uTint;",
 "uniform float uAmbient;",
 "uniform vec3 uFogParams;uniform vec3 uFogColor;uniform vec4 uSceneTint;uniform float uSoftShadow;",
@@ -179,6 +179,45 @@ float soilNoise(vec2 p){
  vec4 h=fract(q*.1031);
  h*=h+33.33;h=fract(h*(h+h));
  return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);
+}
+// Unit primitives have different scales. Work in part-local metres so seams
+// move with the joint and bolt heads stay circular on rectangular plates.
+vec3 mechFinish(vec3 base){
+ vec3 n=normalize(vN/uPartSize),eye=normalize(vEye*uPartSize);
+ if(dot(n,eye)<0.)n=-n;
+ vec3 a=abs(n),p=(vLocal-vec3(0.,.5,0.))*uPartSize;
+ float rough=uHull>3.5?.19:.41;
+ float rim=0.,bolt=0.;
+ if(uHull<2.5){
+  bool top=a.y>max(a.x,a.z),side=a.x>a.z;
+  vec2 size=top?uPartSize.xz:(side?uPartSize.yz:uPartSize.xy);
+  vec2 pos=top?p.xz:(side?p.yz:p.xy);
+  vec2 span=size/max(vec2(1.),floor(size/vec2(.39,.32)+.5));
+  vec2 uv=(pos+.5*size)/span;
+  float aa=max(.0006,max(length(dFdx(pos)),length(dFdy(pos))));
+  float fade=(1.-smoothstep(.008,.035,aa))*smoothstep(.095,.19,min(size.x,size.y));
+  vec2 edge=(.5-abs(fract(uv)-.5))*span;
+  float d=min(edge.x,edge.y);
+  float seam=1.-smoothstep(.001,.004+aa,d);
+  rim=fade*(1.-seam)*(1.-smoothstep(.005,.011+aa,d));
+  vec2 delta=edge-.029;
+  float radius=length(delta);
+  float socket=1.-smoothstep(.012,.016+aa,radius);
+  float cap=1.-smoothstep(.008,.011+aa,radius);
+  float recess=1.-smoothstep(.002,.004+aa,radius);
+  bolt=fade*(cap-recess);
+  float seed=fract(dot(floor(uv),vec2(.621,.387))+dot(size,vec2(3.7,5.1)));
+  float repairPanel=step(.74,seed)*fade;
+  base*=mix(vec3(1.),vec3(.82,.89,.98),repairPanel)*(1.+fade*(seed-.5)*.19);
+  base*=1.-fade*(.67*seam+.7*socket);
+  rough=.52-.22*repairPanel;
+ }
+ vec3 r=reflect(-eye,n);
+ float fresnel=pow(1.-clamp(dot(n,eye),0.,1.),4.);
+ vec3 sky=mix(vec3(.15,.12,.10),vec3(.39,.61,.86),smoothstep(-.15,.18,r.y));
+ sky+=.45*exp(-abs(r.y)*(18.-rough*14.));
+ float shine=pow(max(dot(r,normalize(uLight)),0.),mix(180.,18.,rough))*(1.-rough);
+ return base+sky*(.15-.21*rough+.32*fresnel)+vec3(1.,.94,.81)*shine+vec3(.15*rim+.48*bolt);
 }
 // Match the exterior mesh palette. Keep lights, caution paint and crew uncoated.
 vec3 hullFinish(vec3 base){
@@ -230,7 +269,7 @@ vec3 hullFinish(vec3 base){
 " if(uSoftShadow>0.5){fragColor=vec4(0.015,0.020,0.028,uAlpha*pow(clamp(vC.r,0.,1.),1.5));return;}",
  " float b=max(dot(normalize(vN),normalize(uLight)),0.0);",
 " vec3 lit=vC*uTint*(uAmbient+(1.0-uAmbient)*b);",
-" if(uHull>.5)lit=hullFinish(lit);",
+" if(uHull>1.5)lit=mechFinish(lit);else if(uHull>.5)lit=hullFinish(lit);",
 ` if(uTerrain.x>.5 && vC.b<vC.r*1.65){
  vec2 p=vLocal.xz+uTerrain.yz;
  float fine=1.-smoothstep(12.,85.,vDepth);
@@ -950,7 +989,7 @@ export class ExplorerRenderer{
   if(!gl.getProgramParameter(pg,gl.LINK_STATUS))throw Error("Shader link: "+gl.getProgramInfoLog(pg));
   this.program=pg;this.uMvp=gl.getUniformLocation(pg,"uMvp");this.uLight=gl.getUniformLocation(pg,"uLight");
   this.uAlpha=gl.getUniformLocation(pg,"uAlpha");this.uAmbient=gl.getUniformLocation(pg,"uAmbient");this.uTint=gl.getUniformLocation(pg,"uTint");this.uInstanced=gl.getUniformLocation(pg,"uInstanced");this.uPlantWind=gl.getUniformLocation(pg,"uPlantWind");this.uPlantClock=gl.getUniformLocation(pg,"uPlantClock");
-  this.uTerrain=gl.getUniformLocation(pg,"uTerrain");this.uHull=gl.getUniformLocation(pg,"uHull");
+  this.uPartSize=gl.getUniformLocation(pg,"uPartSize");  this.uTerrain=gl.getUniformLocation(pg,"uTerrain");this.uHull=gl.getUniformLocation(pg,"uHull");
   this.uFogParams=gl.getUniformLocation(pg,"uFogParams");this.uFogColor=gl.getUniformLocation(pg,"uFogColor");
    this.uSceneTint=gl.getUniformLocation(pg,"uSceneTint");this.uSoftShadow=gl.getUniformLocation(pg,"uSoftShadow");
    this.softShadowMesh=new Mesh(gl,softShadowGeometry());this.skyProgram=null;
@@ -1947,7 +1986,7 @@ export class ExplorerRenderer{
   for(const p of parts)for(const q of p.details??[]){const mesh=this.ownerPrimitiveMeshes[q.shape];if(!mesh)continue;
    const rotation=multiply4(rotateY(q.ry??0),q.axis==="x"?rotZ(-Math.PI/2):rotX(q.rx??0)),scale=scale3(q.w,q.h,q.d),local=q.center?multiply4(translate(0,-q.h/2,0),scale):scale;
    const m=multiply4(root,multiply4(translate(q.x,q.y,q.z),multiply4(rotation,local)));
-   this.drawMesh(mesh,multiply4(vp,m),[.64,.89,.42],1,.88,q.color.map((c,i)=>c*tint[i]));
+   this.drawMesh(mesh,multiply4(vp,m),[.64,.89,.42],1,.88,q.color.map((c,i)=>c*tint[i]),q);
   }
  }
  drawSurfaceSecurityUnit(vp,base,unit){
@@ -2431,7 +2470,7 @@ export class ExplorerRenderer{
       const rotation=multiply4(rotateY(q.ry??0),q.axis==="x"?rotZ(-Math.PI/2):rotX(q.rx??0));
       const scale=scale3(q.w,q.h,q.d),local=q.center?multiply4(translate(0,-q.h/2,0),scale):scale;
       const m=multiply4(root,multiply4(translate(q.x,q.y,q.z),multiply4(rotation,local)));
-      this.drawMesh(mesh,multiply4(vp,m),[.72,.9,1],1,.86,selectedPart?highlight:q.color);
+      this.drawMesh(mesh,multiply4(vp,m),[.72,.9,1],1,.86,selectedPart?highlight:q.color,selectedPart?null:q);
      }
      continue;
     }
@@ -2663,15 +2702,19 @@ export class ExplorerRenderer{
     this.drawMesh(mesh,multiply4(vp,matrix),light,1,.86,tint);
    }
   }
-  drawMesh(mesh,mvp,light,alpha=1,ambient=.25,tint=[1,1,1]){
+  drawMesh(mesh,mvp,light,alpha=1,ambient=.25,tint=[1,1,1],part=null){
   const gl=this.gl;gl.uniformMatrix4fv(this.uMvp,false,new Float32Array(mvp));
   gl.uniform3fv(this.uLight,new Float32Array(light));gl.uniform3fv(this.uTint,new Float32Array(tint));
-  gl.uniform1f(this.uAlpha,alpha);gl.uniform1f(this.uAmbient,ambient);gl.uniform1f(this.uInstanced,0);if(mesh.hull)gl.uniform1f(this.uHull,1);
+  gl.uniform1f(this.uAlpha,alpha);gl.uniform1f(this.uAmbient,ambient);gl.uniform1f(this.uInstanced,0);
+  if(part?.metal){
+   gl.uniform3f(this.uPartSize,part.w,part.h,part.d);
+   gl.uniform1f(this.uHull,part.metal==="plate"?2:part.metal==="polished"?4:3);
+  }else if(mesh.hull)gl.uniform1f(this.uHull,1);
   const terrain=mesh===this.patch||mesh===this.shipTerrainPatch||mesh===this.shipNearTerrainPatch;
   if(terrain)gl.uniform3fv(this.uTerrain,mesh===this.patch?[1,this.cx||0,this.cz||0]:[1,0,0]);
   mesh.draw();
   if(terrain)gl.uniform3fv(this.uTerrain,[0,0,0]);
-  if(mesh.hull)gl.uniform1f(this.uHull,0);
+  if(mesh.hull||part?.metal)gl.uniform1f(this.uHull,0);
  }
 
  beginTreeFall(node){
