@@ -112,15 +112,17 @@ export function wingJets(v,input={}){
 }
 
 // Two armoured bays and a low centre shutter share the roof airlock flight interlock.
-export function roofShieldClosed(status){
- return ["ascent","entry","atmosphere","vtol","touchdown"].includes(status);
-}
-export function roofShieldGeometry(){
+export {roofShieldClosed} from "./roof-protection.mjs";
+export const roofLeaves=[...SECURITY_HANGAR_PADS.map(p=>[p.x,1.82]),[ROOF_RAMP.x,ROOF_RAMP.halfWidth+.35]]
+ .flatMap(([x,half])=>[-1,1].map(side=>({x,side,pivot:x+side*half})));
+export function roofShieldGeometry(leaf){
  const g=builder(),plate=[.44,.56,.63],edge=[.20,.32,.42];
  function cover(x,front,rear,half,height,rake){
+  if(leaf&&leaf.x!==x)return;
   // Each leaf has a swept leading face and a recessed central seal.
   const profile=[[front,0],[front+rake,height],[rear-.38,height],[rear,0]];
   for(const side of [-1,1]){
+   if(leaf&&leaf.side!==side)continue;
    const line=offset=>profile.map(([z,y])=>[x+side*offset,y,z]);
    const inner=line(.035),outer=line(half);
    for(let j=0;j<3;j++){
@@ -128,8 +130,9 @@ export function roofShieldGeometry(){
     quad(g,...(side>0?points:points.reverse()),j===1?plate:edge);
    }
    quad(g,...(side>0?outer.reverse():outer),edge);
-   quad(g,...(side>0?inner:inner.reverse()),edge);
+   // The sliding inner edge stays open above the stowed machine.
   }
+  if(leaf?.side===1)return;
   const seam=profile.map(([z,y])=>[x-.035,y*.985,z]);
   for(let j=0;j<3;j++){
    const right=i=>[x+.035,seam[i][1],seam[i][2]];
