@@ -37,14 +37,14 @@ export function loopBuffer(ctx,buffer){
  return out;
 }
 export class AdaptiveAudio{
- constructor({storage=globalThis.localStorage,doc=globalThis.document}={}){
-  this.storage=storage;this.doc=doc;this.enabled=true;this.volume=.7;this.alarmVolume=.8;
+ constructor({storage=globalThis.localStorage,doc=globalThis.document,defaultMode="realistic"}={}){
+  this.storage=storage;this.doc=doc;this.enabled=true;this.volume=.7;this.alarmVolume=.8;this.spaceMode=defaultMode==="lucas"?"lucas":"realistic";this.effectsVolume=.75;
   this.mix={hold:0,intensity:0,master:0};this.tracks={};this.loading=false;this.ctx=null;this.duckUntil=0;
   try{const s=JSON.parse(storage?.getItem("ue-adaptive-audio-v1")||"null");
-   if(s){this.enabled=s.enabled!==false;this.volume=clamp(Number.isFinite(s.volume)?s.volume:.7);this.alarmVolume=clamp(Number.isFinite(s.alarmVolume)?s.alarmVolume:.8);}
+   if(s){this.enabled=s.enabled!==false;this.volume=clamp(Number.isFinite(s.volume)?s.volume:.7);this.alarmVolume=clamp(Number.isFinite(s.alarmVolume)?s.alarmVolume:.8);if(["lucas","realistic"].includes(s.spaceMode))this.spaceMode=s.spaceMode;this.effectsVolume=clamp(Number.isFinite(s.effectsVolume)?s.effectsVolume:.75);}
   }catch{}
  }
- save(){try{this.storage?.setItem("ue-adaptive-audio-v1",JSON.stringify({enabled:this.enabled,volume:this.volume,alarmVolume:this.alarmVolume}));}catch{}}
+ save(){try{this.storage?.setItem("ue-adaptive-audio-v1",JSON.stringify({enabled:this.enabled,volume:this.volume,alarmVolume:this.alarmVolume,spaceMode:this.spaceMode,effectsVolume:this.effectsVolume}));}catch{}}
  unlock(ctx){
   if(!ctx||this.loading||this.ctx===ctx)return;
   this.ctx=ctx;this.loading=true;
@@ -69,13 +69,14 @@ export class AdaptiveAudio{
  installControls(){
   const toolbar=this.doc?.getElementById("viewport-toolbar");if(!toolbar)return;
   const el=this.doc.createElement("details");el.className="ue-audio-settings";
-  el.innerHTML='<summary>🔊 音響設定</summary><button type="button" data-toggle></button><label>BGM <input data-music type="range" min="0" max="100" step="5" aria-label="BGM音量"></label><label>警報 <input data-alarm type="range" min="0" max="100" step="5" aria-label="警報音量"></label>';
+  el.innerHTML='<summary>🔊 音響設定</summary><button type="button" data-toggle></button><label>BGM <input data-music type="range" min="0" max="100" step="5" aria-label="BGM音量"></label><label>警報 <input data-alarm type="range" min="0" max="100" step="5" aria-label="警報音量"></label><label>音響モード <select data-mode aria-label="宇宙音響モード"><option value="lucas">ルーカスモード</option><option value="realistic">リアルモード</option></select></label><label>効果音 <input data-effects type="range" min="0" max="100" step="5" aria-label="効果音量"></label>';
   el.style.cssText="padding:5px;min-width:130px;color:inherit";
-  const btn=el.querySelector("[data-toggle]"),music=el.querySelector("[data-music]"),alarm=el.querySelector("[data-alarm]");
-  const sync=()=>{btn.textContent=this.enabled?"BGM ON":"BGM OFF";btn.setAttribute("aria-pressed",String(this.enabled));music.value=Math.round(this.volume*100);alarm.value=Math.round(this.alarmVolume*100);};
+  const btn=el.querySelector("[data-toggle]"),music=el.querySelector("[data-music]"),alarm=el.querySelector("[data-alarm]"),mode=el.querySelector("[data-mode]"),effects=el.querySelector("[data-effects]");
+  const sync=()=>{btn.textContent=this.enabled?"BGM ON":"BGM OFF";btn.setAttribute("aria-pressed",String(this.enabled));music.value=Math.round(this.volume*100);alarm.value=Math.round(this.alarmVolume*100);mode.value=this.spaceMode;effects.value=Math.round(this.effectsVolume*100);};
   btn.onclick=()=>{this.enabled=!this.enabled;this.save();sync();};
   music.oninput=()=>{this.volume=Number(music.value)/100;this.save();};
   alarm.oninput=()=>{this.alarmVolume=Number(alarm.value)/100;this.save();};
+  mode.onchange=()=>{this.spaceMode=mode.value;this.save();};effects.oninput=()=>{this.effectsVolume=Number(effects.value)/100;this.save();};
   sync();toolbar.append(el);
  }
 }
