@@ -1,8 +1,8 @@
-import {scarUniform,inspectorPose} from "./landing-inspection.mjs";
+import {scarUniform,inspectorPose} from "./landing-inspection.mjs?v=20270101-bridge-five";
 import {detailedSphere,planetProgram} from "./planet-detail.mjs?v=hd27";
 import {createOrbitSky,flybyRocks} from "./terra-orbit.mjs?v=hd27";
 import {planetDistance,bedCamera,approachCenter,cabinLight,skidMotion} from "./monitor-opening.mjs?v=left-glide-1";
-import {bridgePortraitFov} from "./bridge-layout.mjs";
+import {bridgePortraitFov} from "./bridge-layout.mjs?v=20270101-bridge-five";
 import {groundFacilities,facilityParts} from "./starway-facility-scene.mjs?v=20261231-physical";
 import {largeShuttlePose} from "./large-ship.mjs?v=20261231-rescue-ring";
 import {spokeGeometry,spokeLiftPose,spokeDistrictMatrix} from "./station-spokes.mjs";
@@ -45,10 +45,10 @@ import {STORY_SMELTER} from "./monitor-story.mjs?v=20261231-rescue-ring";
 import {MONITOR_BUGGY_LAYOUT} from "./buggy-spec.mjs?v=20261230-follow";
 import {CAROUSEL,CAROUSEL_SLOTS} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
 import {fastenerGeometry,FASTENER_SHAPES} from "./buggy-fastener-geometry.mjs";
-import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20261231-bridge-decisions";
-import {normalizeTurrets,CIWS_MOUNT} from "./ship-turrets.mjs?v=20261231-m01-utility";
-import {shipTurretGeometry,TURRET_TRUNNION_Y} from "./ship-turret-geometry.mjs?v=20261231-bridge-decisions";
-import {UPPER_Y,deckHeight,lowerDeck,BUGGY_TURNTABLE,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT} from "./ship-hangar-layout.mjs?v=20261231-bridge-decisions";
+import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20270101-bridge-five";
+import {normalizeTurrets,CIWS_MOUNT} from "./ship-turrets.mjs?v=20270101-bridge-five";
+import {shipTurretGeometry,TURRET_TRUNNION_Y} from "./ship-turret-geometry.mjs?v=20270101-bridge-five";
+import {UPPER_Y,deckHeight,lowerDeck,BUGGY_TURNTABLE,SHIP_STERN,EXIT_RAMP,HATCH_HEIGHT} from "./ship-hangar-layout.mjs?v=20270101-bridge-five";
 import {partQuat,quaternionMatrix} from "./assembly-pose.mjs";
 import {WORKPIECE_SHELF,shelfSlot,chainTravel,GRIPPER} from "./workshop-cell.mjs?v=20261222-walk-clearance";
 import {machineButtonPoints,visibleWorkshopControls} from "./workshop-view-hud.mjs?v=20261222-walk-clearance";
@@ -62,10 +62,10 @@ import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
-import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261231-m01-utility";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261231-deck-training";
-import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=20261231-power-room";
-import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261231-bridge-decisions";
+import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20270101-bridge-five";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20270101-bridge-five";
+import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=20270101-bridge-five";
+import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20270101-bridge-five";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
 import {geoNormal,geoOffset,geoLocal,eastNorthUp,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
 import {buildRiverWaterPatch} from "./landscape-relief.mjs";
@@ -105,7 +105,7 @@ import {rotZ} from "./rig.mjs?v=0.8p-fishing-motion";
 import {CameraController} from "./camera-controller.mjs";
 import {fogForGround,normalizeFogMode,sceneryRadiusForQuality,AdaptiveTerrainLOD} from "./atmosphere-lod.mjs";
 import {environmentOptics,opticalFog,colonyHaze,softShadowGeometry,SKY_VERT,SKY_FRAG} from "./environment-optics.mjs?v=hd27";
-import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20261231-deck-training";
+import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20270101-bridge-five";
 import {CATALOG} from "./lifestyle.mjs";
 import {enemyMotion,HUMANOID_MONSTERS} from "./enemy-motion.mjs";
 import {furnitureGeometry,campGeometry,flameGeometry,dishGeometry} from "./lifestyle-geometry.mjs";
@@ -123,17 +123,17 @@ import {trackGeometry,trackFenceGeometry,trackCrossingGeometry,wheelSpokesGeomet
 import {guardGeometry,guardPostGeometry} from "./guard-geometry.mjs?v=0.9e-guard";
 import {carrierGeometry,stationGeometry,carrierGateGeometry,carrierOfficerGeometry} from "./carrier-geometry.mjs?v=20261231-orbital-nav";
 import {CARRIER_GATE,dockingPosition,dockingPoint} from "./carrier-docking.mjs?v=20261231-orbital-nav";
-import {roofShieldClosed,roofShieldGeometry,wingJets,spacecraftGroundGeometry,spacecraftCockpitCrewWindowGeometry} from "./spacecraft-ground-geometry.mjs?v=deck-shield-1";
-import {COCKPIT_SWITCHES,COCKPIT_LEVER} from "./ship-control-hit.mjs?v=20261231-bridge-decisions";
-import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT_X,XR_HOLO_READOUT_Y,xrHologramReadouts} from "./ship-hologram-vr.mjs?v=20261231-bridge-decisions";
-import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20261231-bridge-decisions";
+import {roofShieldClosed,roofShieldGeometry,wingJets,spacecraftGroundGeometry,spacecraftCockpitCrewWindowGeometry} from "./spacecraft-ground-geometry.mjs?v=20270101-bridge-five";
+import {COCKPIT_SWITCHES,COCKPIT_LEVER} from "./ship-control-hit.mjs?v=20270101-bridge-five";
+import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT_X,XR_HOLO_READOUT_Y,xrHologramReadouts} from "./ship-hologram-vr.mjs?v=20270101-bridge-five";
+import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20270101-bridge-five";
 import {windshieldTelemetry,windshieldBodyId,compassLabel,pitchLadderOffset} from "./ship-windshield-hud.mjs?v=20261116-pitch-ladder";
 import {starshipDescentHeight} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
-import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261231-bridge-decisions";
+import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20270101-bridge-five";
 import {airborneTerrainGeometry,flightCloudLayers,cloudCrossingHaze} from "./ship-entry-landscape.mjs?v=20261231-entry-pitch";
-import {shipCameraPose} from "./ship-view-controls.mjs?v=20261231-bridge-decisions";
-import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261231-bridge-decisions";
-import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261231-m01-utility";
+import {shipCameraPose} from "./ship-view-controls.mjs?v=20270101-bridge-five";
+import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20270101-bridge-five";
+import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20270101-bridge-five";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {CAPTURE_DURATION_SECONDS,capturePose,captureStars,captureStarGeometry} from "./custody-effects.mjs?v=0.9i-capture";
 import {GUARD_POSTS} from "./law-system.mjs?v=0.9e-guard";
@@ -1108,7 +1108,7 @@ export class ExplorerRenderer{
    this.avatarV10Assets=new AvatarV10Assets(gl);
    this.shipCrewFallbacks=new Map();
    this.shipCrewView=false;
-   this.shipCrewHitPoints=[];this.shipArmoryHitPoints=[];
+   this.shipCrewHitPoints=[];this.shipCrewSpeechPoints=[];this.shipArmoryHitPoints=[];
    this.shipCrewCamera=null;
    this.shipUnifiedMeshes=[
     new Mesh(gl,sharedShipInteriorGeometry(false)),
@@ -2171,6 +2171,10 @@ export class ExplorerRenderer{
    const home=!player&&seated?SHIP_CREW.find(item=>item.id===actor.id):null;
    const yaw=cabinPose?actor.yaw:home?crewSeatYaw(home):player&&seated?Math.PI:actor.yaw;
    const transform=multiply4(translate(home?.x??actor.x,y,home?.z??actor.z),rotateY(yaw));
+   if(sameRoom||player){
+    const point=projectScreen(vp,[home?.x??actor.x,y+(seated?1.72:1.98),home?.z??actor.z]);
+    if(point?.onScreen)this.shipCrewSpeechPoints.push({...point,id:actor.id});
+   }
    const gesture=actor.time===null?null:actor;
    const gaze=member?.monitorGuide?guideGaze(actor,person,yaw):!player&&actor.talking?{yaw:0,pitch:.04+.035*Math.sin((person.routine?.clock||0)*2)}:
     !player&&distance<3.4?{
@@ -2181,12 +2185,12 @@ export class ExplorerRenderer{
     if(this.xrView?.mode==="vr"&&!this.xrView.showAvatar&&this.henshin.transformed)continue;
     if(this.drawHenshinAvatar(vp,transform,{moving:person.greetings.playerMoving}))continue;
    }
-   const voiceSpeaking=!player&&(this.shipVoiceSpeakerId===actor.id||person.bridge?.last?.speakerId===actor.id);
+   const voiceSpeaking=!player&&(this.shipVoiceSpeakerId===actor.id||person.bridge?.reports?.has(actor.id));
    const asset=this.drawAvatarV10(actor.id,vp,transform,light,dt,{motion:actor.motion,moving:actor.motion==="walk",
     talking:Boolean(actor.speaking||voiceSpeaking),time:actor.time,gesture,lookAt:gaze,
     shipSeatTop:cabinPose?.seatTop??(seated?cushionTop(player?PILOT_CUSHION:CREW_CUSHION):undefined),
     spaceSuit:player?person.suitOn:actor.suitOn,firstPerson:player&&this.xrView?.mode==="vr"&&!this.xrView.showAvatar});
-   if(!player&&(actor.speaking||this.shipVoiceSpeakerId===actor.id)){
+   if(!player&&(actor.speaking||voiceSpeaking)&&!person.bridge?.reports?.has(actor.id)){
     const floatY=y+2.18+.055*Math.sin((person.routine?.clock||0)*3);
     const mark=multiply4(vp,translate(actor.x,floatY,actor.z));
     this.drawMesh(this.shipCrewTalkMarker,mark,light,1,.98);
@@ -3133,7 +3137,7 @@ export class ExplorerRenderer{
   }
   renderUnifiedShip(asp,dt=1/60){
    const gl=this.gl,v=this.shipVoyage;
-   this.shipCrewHitPoints=[];this.shipDeckShotMarkers=[];this.shipArmoryHitPoints=[];
+   this.shipCrewHitPoints=[];this.shipCrewSpeechPoints=[];this.shipDeckShotMarkers=[];this.shipArmoryHitPoints=[];
    if(!v?.interior)return "ground";
    if(v.carrierDocking?.visitor)return this.renderCarrierDeck(asp,dt);
    const phase=groundScenePhase(v),person=v.interior;

@@ -58,3 +58,40 @@ test("scripted monitor introduction does not insert a competing navigation decis
  b.advance(1,{voyage:v});assert.equal(b.items.length,0);
  v.monitorIntro=false;b.advance(1,{voyage:v});assert.equal(b.items[0].id,"navigation");
 });
+
+test("five stations are seated, in camera range, and reachable by captain",()=>{
+ const s=new ShipInterior({seated:true,layoutVersion:5});
+ const crew=s.crew.filter(c=>c.bridgeRole);
+ assert.deepEqual(crew.map(c=>c.title).sort(),["副官","操舵士","機関士","火器管制官","通信士"].sort());
+ const eye=shipCameraPose({interior:s}).eye;
+ for(const c of crew){
+  assert.ok(c.seated&&s.canTalkToCrew(c));
+  assert.ok(Math.abs(Math.atan2(c.x,eye[2]-c.z))<55*Math.PI/180);
+  assert.ok(Math.abs(deckHeight("upper",s.z)-deckHeight("upper",c.z)-.45)<1e-9);
+  assert.ok(s.talk(c.id,{fuel:50}).ok);
+ }
+ assert.equal(s.bridge.speeches().length,5);
+ assert.ok(s.crew.some(c=>c.id==="engineer"&&c.deck==="lower"));
+ const restored=ShipInterior.fromSnapshot(s.snapshot());
+ assert.equal(restored.crew.filter(c=>c.bridgeRole&&c.seated).length,5);
+});
+test("independent head callouts, timers and unresolved decisions",()=>{
+ const b=new BridgeDecisions();
+ b.request("navigation");b.request("tactical");
+ b.report("helmsman","操舵報告",2);b.report("communications","通信報告",6);
+ assert.equal(b.speeches().length,4);
+ b.advance(3);
+ assert.deepEqual(b.speeches().map(p=>p.speakerId).sort(),["companion","communications","navigator"].sort());
+ b.advance(4);
+ assert.equal(b.speeches().length,2);assert.equal(b.items.length,2);
+});
+test("coincident avatar callouts separate while retaining original head anchors",async()=>{
+ const {placeCrewBubbles}=await import("./bridge-layout.mjs");
+ const points=Array.from({length:5},(_,i)=>({id:String(i),x:190,y:280,w:120,h:60}));
+ const placed=placeCrewBubbles(points,380,600);
+ for(const p of placed){
+  assert.equal(p.x,190);assert.equal(p.y,280);
+  assert.ok(p.left>=0&&p.top>=0&&p.left+p.w<=380&&p.top+p.h<=600);
+  for(const q of placed.filter(q=>q.id!==p.id))assert.ok(p.left+p.w<=q.left||q.left+q.w<=p.left||p.top+p.h<=q.top||q.top+q.h<=p.top);
+ }
+});

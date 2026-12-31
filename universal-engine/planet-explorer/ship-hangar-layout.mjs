@@ -1,4 +1,4 @@
-import {bridgeFloorOffset} from "./bridge-layout.mjs";
+import {bridgeFloorOffset} from "./bridge-layout.mjs?v=20270101-bridge-five";
 import {accessDeck,accessHeight,UPPER_DECK_Y,ROOF_DECK_Y,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261229-mech-return";
 import {CAROUSEL,CAROUSEL_SLOTS,STERN_Z} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
 // Ship-local metres, floor of the lower deck at Y=0.

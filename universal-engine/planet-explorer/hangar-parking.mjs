@@ -1,9 +1,9 @@
 import {inCarousel} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
-import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20261231-bridge-decisions";
+import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20270101-bridge-five";
 import {INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261229-mech-return";
-import {drivingSurface,footprint} from "./buggy-drive.mjs?v=20261231-bridge-decisions";
-import {collides,workshopObstacles} from "./vehicle-fleet.mjs?v=20261231-bridge-decisions";
-import {DEFAULT_ARM} from "./purchased-vehicle.mjs?v=20261231-bridge-decisions";
+import {drivingSurface,footprint} from "./buggy-drive.mjs?v=20270101-bridge-five";
+import {collides,workshopObstacles} from "./vehicle-fleet.mjs?v=20270101-bridge-five";
+import {DEFAULT_ARM} from "./purchased-vehicle.mjs?v=20270101-bridge-five";
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 function ready(model,v,automatic){
  const p=model.drive??model.fleet.drive;

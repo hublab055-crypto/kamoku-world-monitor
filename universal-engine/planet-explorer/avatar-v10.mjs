@@ -7,7 +7,7 @@ export const AVATAR_V10_MODELS = Object.freeze({
  ...Object.fromEntries(Object.entries(AVATAR_MODEL_PROFILES).map(([id,p])=>[id,p.label]))
 });
 export const AVATAR_V10_OUTFITS = Object.freeze({work:"作業服",casual:"普段着",space:"宇宙服",swim:"水着（全身・専用マテリアル）",base:"素体（全身ベースメッシュ）"});
-export const AVATAR_V10_DEFAULTS = Object.freeze({player:"ren",navigator:"lyra",engineer:"elio","engineer-machining":"ren","engineer-maintenance":"sera","security-engine":"noah",companion:"mina",security:"noah","security-2":"ren","security-3":"sera","security-4":"lyra"});
+export const AVATAR_V10_DEFAULTS = Object.freeze({player:"ren",navigator:"lyra",engineer:"elio","engineer-machining":"ren","engineer-maintenance":"sera","security-engine":"noah",companion:"mina",helmsman:"ren","bridge-engineer":"noah",communications:"sera",security:"noah","security-2":"ren","security-3":"sera","security-4":"lyra"});
 export const AVATAR_V10_FACE = [
  ["眉", [["browSize","大きさ"],["browShape","アーチ"],["browHeight","位置"]]],
  ["目", [["eyeSize","大きさ"],["eyeShape","つり目・たれ目"],["eyeSpacing","間隔"],["eyeHeight","高さ"]]],
