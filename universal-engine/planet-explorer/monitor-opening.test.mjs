@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {ShipJourney} from "./ship-journey.mjs";
 import {cabinPath} from "./monitor-tutorial.mjs";
 import {deckTransition} from "./ship-hangar-layout.mjs";
-import {flightNoise,approachCenter,cabinLight,glideLine,glideStep,glideNorth,newOpening,advanceOpening,dialogue,aperture,planetDistance,placeBedside,openingSystems} from "./monitor-opening.mjs";
+import {emergencyPitch,skidMotion,flightNoise,approachCenter,cabinLight,glideLine,glideStep,glideNorth,newOpening,advanceOpening,dialogue,aperture,planetDistance,placeBedside,openingSystems} from "./monitor-opening.mjs";
 
 test("wake, rise and helm wait for player input",()=>{
  const o=newOpening();
@@ -34,7 +34,7 @@ for(const order of [0,1])test("approach, saved blackout and landing, order "+ord
  for(const text of ["予備エネルギー","軌道","大気圏","総員"]){
   advanceOpening(o,2);openingSystems(v,o);assert.ok(dialogue(o)[2].startsWith(text));assert.ok(v.powerPlant.available);
  }
- assert.equal(v.status,"entry");assert.equal(v.pitchDeg,-78);
+ assert.equal(v.status,"entry");assert.equal(v.pitchDeg,-6);
  for(let k=0;k<2000&&v.status!=="landed";k++){
   if(v.status==="atmosphere")glideStep(v,o,.05);
   v.tick(.05);
@@ -63,7 +63,13 @@ test("glide dialogue, save and approach to the original pad",()=>{
   v.tick(.05);
  }
  assert.deepEqual(speakers,["操縦士","機関士","操縦士","機関士","副官"]);
- assert.equal(v.status,"vtol");assert.equal(v.airNorth,0);assert.ok(v.airAltitude<700);
+ assert.equal(v.status,"atmosphere");assert.equal(v.gearDown,false);assert.equal(v.airAltitude,0);
+ assert.equal(v.airNorth,-112);assert.equal(v.airSpeed,48);
+ let prev=v.airSpeed;
+ for(let j=0;j<141&&v.status==="atmosphere";j++){
+  glideStep(v,l,.05);v.tick(.05);assert.ok(v.airSpeed<=prev);prev=v.airSpeed;
+ }
+ assert.equal(v.status,"touchdown");assert.equal(v.airNorth,0);assert.equal(v.airSpeed,0);
 });
 
 test("effects bus crossfades rumble to wind and stops on landing",()=>{
@@ -84,5 +90,12 @@ test("effects bus crossfades rumble to wind and stops on landing",()=>{
  const high=filters[1].value;
  update(ctx,{status:"atmosphere",airSpeed:20},.7);
  assert.ok(filters[1].value<high);
- update(ctx,{status:"vtol"},.7);assert.ok(source.stopped);assert.equal(gains[0].value,0);
+ update(ctx,{status:"atmosphere",skidTime:0,airSpeed:48},.7);assert.ok(gains[3].value>0);assert.equal(gains[2].value,0);
+ update(ctx,{status:"touchdown"},.7);assert.ok(source.stopped);assert.equal(gains[0].value,0);
+});
+
+test("entry steepens gradually, then flares; vibration decays as the hull stops",()=>{
+ assert.deepEqual([0,.33,.66,1].map(emergencyPitch),[-6,-38.5,-71,-17]);
+ assert.ok(skidMotion(0).shake>skidMotion(1).shake);
+ assert.ok(skidMotion(7).shake<.001);
 });
