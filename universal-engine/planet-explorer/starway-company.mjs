@@ -1,4 +1,4 @@
-import {restoreIndustries,industryAction,advanceIndustry} from "./starway-industries.mjs?v=20261231-industries";
+import {restoreIndustries,industryAction,advanceIndustry} from "./starway-industries.mjs?v=20261231-physical";
 // Starway is a fictional single-player business. All amounts are in-game UC.
 // The company ledger and the industry cash accounts are committed together by
 // stationCityAction; none of these shipments credits the personal wallet.

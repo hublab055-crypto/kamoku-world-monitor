@@ -1,3 +1,4 @@
+import {solarFacilities} from "./starway-facility-scene.mjs?v=20261231-physical";
 import {BODIES,STAR_SYSTEMS,systemIdFor,bodyById,orbitalPosition,skyFromSurface} from "./solar-system.mjs?v=20261112-warp";
 export function installSolarSystemUI({get,onTravel,onMine,notify}){
  const style=document.createElement("style");
@@ -21,7 +22,7 @@ export function installSolarSystemUI({get,onTravel,onMine,notify}){
  function render(force=false){
   const data=get();if(!data?.planet||!data?.controller||!data?.solarSystem)return;
   const {planet,controller,solarSystem:system}=data;
-  const updatedKey=system.currentId+":"+Math.floor(planet.timeDays*1440);
+  const updatedKey=system.currentId+":"+Math.floor(planet.timeDays*1440)+":"+JSON.stringify(data.industries?.facilities.filter(f=>f.type==="solar").map(f=>[f.id,f.site,f.au,f.phase]));
   if(!force&&updatedKey===key)return;key=updatedKey;
   const visible=skyFromSurface(system.currentId,planet,controller.lat,controller.lon,planet.timeDays).filter(s=>s.visible);
   hint.textContent=controller.altitudeM<=12?visible.slice(0,3).map(s=>(s.kind==="star"?"☀ ":"✦ ")+s.name).join(" ・ "):"";
@@ -46,6 +47,11 @@ export function installSolarSystemUI({get,onTravel,onMine,notify}){
    ctx.fillStyle=b.color;ctx.beginPath();ctx.arc(x,y,b.kind==="moon"?2:4,0,Math.PI*2);ctx.fill();
    if(b.id===system.currentId){ctx.strokeStyle="#fff";ctx.beginPath();ctx.arc(x,y,8,0,Math.PI*2);ctx.stroke();}
    ctx.font="9px system-ui";ctx.fillStyle="#dceaf3";ctx.fillText(b.name,x+4,y-4);
+  }
+  for(const f of solarFacilities(data.industries,star.id,planet.timeDays)){
+   const r=54*Math.sqrt(f.au),x=cx+r*Math.cos(f.angle),y=cy+r*.48*Math.sin(f.angle);
+   ctx.strokeStyle="#7d7845";ctx.beginPath();ctx.ellipse(cx,cy,r,r*.48,0,0,Math.PI*2);ctx.stroke();
+   ctx.fillStyle=f.phase==="building"?"#b8b8b8":"#ffcd66";ctx.fillRect(x-3,y-3,6,6);ctx.fillText(f.id+" "+f.au+" AU",x+5,y+10);
   }
   const sc=sky.getContext("2d");sc.clearRect(0,0,350,140);sc.font="10px system-ui";
   for(const [az,name] of [[0,"N"],[90,"E"],[180,"S"],[270,"W"],[360,"N"]]){

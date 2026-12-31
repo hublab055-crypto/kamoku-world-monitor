@@ -1,12 +1,13 @@
-import {MATERIALS,STARS,FACILITIES,TRADES,HELP,BUILD_ORDERS,outputFor} from "./starway-industries.mjs?v=20261231-industries";
-import {SECTORS,FLEET_TYPES,FLEET_PHASES,companyOrders,fleetProgress,DISPATCHER} from "./starway-company.mjs?v=20261231-industries";
+import {FACILITY_INTERACT_M} from "./starway-facility-scene.mjs?v=20261231-physical";
+import {MATERIALS,STARS,FACILITIES,TRADES,HELP,BUILD_ORDERS,outputFor} from "./starway-industries.mjs?v=20261231-physical";
+import {SECTORS,FLEET_TYPES,FLEET_PHASES,companyOrders,fleetProgress,DISPATCHER} from "./starway-company.mjs?v=20261231-physical";
 import {STATION_ENTERPRISES} from "./station-enterprises.mjs?v=20261231-starway-business";
 const fmt=n=>(n||0).toLocaleString("ja-JP");
 const status={offered:"新規依頼",accepted:"積込待ち",loaded:"配送中",transit:"航行中",unloading:"荷下ろし中",delivered:"決済済み"};
 // A company radio and ledger is available after the transport agreement.
 // All interactions use the existing local workshop transaction and real
 // player proximity supplied by app.mjs rather than a remote complete button.
-export function installStarwayUI({getLedger,getContext,bodyName,destinationName,available,notify,foundFaction}){
+export function installStarwayUI({getLedger,getContext,bodyName,destinationName,available,notify,foundFaction,inspectFacility}){
  const host=document.querySelector(".canvas-wrap")||document.body;
  const style=document.createElement("style");style.textContent=`
  #starway-launch{position:absolute;right:12px;top:90px;z-index:40;color:#e9f7ff;border:1px solid #7098a9;background:#102938eb;border-radius:8px;padding:8px;font:12px system-ui;cursor:pointer}
@@ -43,7 +44,7 @@ export function installStarwayUI({getLedger,getContext,bodyName,destinationName,
   const ledger=getLedger();if(!ledger||!available())return;
   const s=get(),j=s?.jobs.find(j=>j.id===args.id);
   const context=getContext(j);
-  const result=ledger.stationCity("starway-"+action,{...args,...((action==="load"||action==="deliver")?context:action.startsWith("industry-help")?{nearNpc:context.nearNpc}:action==="industry-build"&&args.type!=="solar"?{site:context.site}:{})});
+  const result=ledger.stationCity("starway-"+action,{...args,...((action==="load"||action==="deliver")?context:action.startsWith("industry-help")?{nearNpc:context.nearNpc}:(action==="industry-build"&&args.type!=="solar"||action==="industry-place")?{site:context.site,anchor:context.anchor,ground:context.ground,radius:context.radius}:action==="industry-run"?{site:context.site,ground:context.ground,distance:context.distances?.[args.id]}:action.startsWith("industry-raid-")?{orbital:context.orbital,orbitBody:context.orbitBody,raidId:context.raidId,raidDistance:context.raidDistance,surrendered:context.surrendered,destroyed:context.destroyed}:{})});
   if(result?.message){notify(result.message);say(result.message);}
   render();
  }
@@ -142,15 +143,24 @@ export function installStarwayUI({getLedger,getContext,bodyName,destinationName,
     p(c,"建設資材：精錬材6・加工部品4。恒星からの距離に応じて発電量が変化します。");
     btn(r,"軌道建設を発注",()=>act("industry-build",{type,site:star.value,au:Number(au.value)}),!s.completed||s.cash<t.cost);
    }else{
-    p(c,"建設地："+bodyName(ctx.site)+(type==="mine"?"":" ｜ 精錬材1"));
-    btn(c,"建設を発注",()=>act("industry-build",{type}),!s.completed||s.cash<t.cost||!ctx.ground);
+    p(c,"建設地："+bodyName(ctx.site)+(type==="mine"?"":" ｜ 精錬材1")+"。正面38mの平坦な空き地に配置。"+(ctx.anchor?" 建設可能":" 建設場所を探してください"));
+    btn(c,"建設を発注",()=>act("industry-build",{type}),!s.completed||s.cash<t.cost||!ctx.anchor);
    }
   }
   for(const f of i.facilities){
    const c=card(panel),t=FACILITIES[f.type];heading(c,t.name+" ｜ "+(f.type==="solar"?STARS[f.site]+" "+f.au+" AU":bodyName(f.site)));
    p(c,({building:"建設中",idle:"待機",working:"稼働中"})[f.phase]+" ｜ "+Math.ceil(f.remaining)+"秒 ｜ 完了 "+f.cycles+"回");
    p(c,"生産量："+Object.entries(outputFor(f)).map(([k,n])=>MATERIALS[k]+"×"+n).join("／"));
-   btn(c,"稼働開始",()=>act("industry-run",{id:f.id}),f.phase!=="idle");
+   if(f.type==="solar"){
+    p(c,"恒星系マップに軌道を表示。整備接近表示は局所航行での模型確認です。");
+    btn(c,ctx.inspection===f.id?"整備接近表示を解除":"整備接近表示",()=>{const r=inspectFacility?.(f.id);if(r?.message)notify(r.message);render();},ctx.inspection!==f.id&&ctx.orbitStar!==f.site);
+   }else if(f.anchor){
+    p(c,"座標 "+f.anchor.lat.toFixed(5)+", "+f.anchor.lon.toFixed(5)+(Number.isFinite(ctx.distances?.[f.id])?" ｜ 距離 "+Math.round(ctx.distances[f.id])+"m":""));
+   }else{
+    p(c,"旧設備：現地未配置。既存の生産設備を追加費用なしで配置できます。");
+    btn(c,"地上に配置",()=>act("industry-place",{id:f.id}),ctx.site!==f.site||!ctx.anchor);
+   }
+   btn(c,"稼働開始",()=>act("industry-run",{id:f.id}),f.phase!=="idle"||!!f.anchor&&!(ctx.distances?.[f.id]<=FACILITY_INTERACT_M));
    btn(c,f.auto?"自動稼働を停止":"社員による自動稼働",()=>act("industry-auto",{id:f.id,enabled:!f.auto}));
   }
   heading(panel,"請負建設");
@@ -173,7 +183,18 @@ export function installStarwayUI({getLedger,getContext,bodyName,destinationName,
   heading(panel,"活動方針");
   const r=row(panel);for(const [id,n] of [["civilian","市民・実業家"],["outlaw","海賊・無法者"],["rebel","反乱・独立勢力"]])btn(r,n,()=>act("industry-career",{career:id}),i.career===id);
   if(i.career==="outlaw"){p(panel,"裏社会の貨物取引：手配費2,500 UC、成功報酬12,000 UC。摘発・指名手配上昇、公認販売停止のリスクがあります。");btn(panel,i.illicit?"裏取引中 "+Math.ceil(i.illicit.remaining)+"秒":"違法貨物取引を手配",()=>act("industry-illicit"),!!i.illicit||i.heat>=80);}
-  if(i.heat>0)btn(panel,"制裁金 "+fmt(i.heat*350)+" UC を精算",()=>act("industry-restitution"),!!i.illicit);
+  if(i.career==="outlaw"){
+   heading(panel,"海賊任務：無人保安艇の拿捕");const m=i.raidMission;
+   if(m?.phase!=="active"){p(panel,"周回軌道で受注。降伏の受諾後、150m以内で貨物を回収。成功報酬26,000 UC、手配度+35。撃沈は失敗。");btn(panel,"拿捕任務を受注（3,500 UC）",()=>act("industry-raid-accept"),!ctx.orbital||i.heat>=80);}
+   else{
+    p(panel,"宙域 "+bodyName(m.body)+" ｜ "+(Number.isFinite(ctx.raidDistance)?Math.round(ctx.raidDistance)+"m":"対象宙域へ航行")+" ｜ "+(ctx.surrendered?"降伏済み":"交戦・降伏交渉待ち"));
+    if(!m.wing)btn(panel,"随伴艇を雇う（4,000 UC）",()=>act("industry-raid-wing"));
+    else btn(panel,m.assist?"随伴艇：攻撃停止":"随伴艇：援護攻撃",()=>act("industry-raid-assist",{enabled:!m.assist}));
+    btn(panel,"貨物回収・売却",()=>act("industry-raid-capture"),!ctx.surrendered||ctx.raidDistance>150||ctx.orbitBody!==m.body);
+    btn(panel,"任務を放棄",()=>act("industry-raid-abort"));
+   }
+  }
+  if(i.heat>0)btn(panel,"制裁金 "+fmt(i.heat*350)+" UC を精算",()=>act("industry-restitution"),!!i.illicit||i.raidMission?.phase==="active");
   if(i.career==="rebel"){p(panel,"空母の任務受付で独立勢力を創設し、惑星のコンクエストポイントを攻略してください。既存の占領・税率・国庫システムで国取りを進めます。");
    if(!ctx.faction){const r=row(panel),name=el(r,"input"),mark=el(r,"input");name.placeholder="勢力名";name.maxLength=24;mark.placeholder="紋章";mark.maxLength=3;mark.style.width="60px";
     btn(r,"独立勢力を創設",()=>{const result=foundFaction?.(name.value,mark.value);if(result?.message){notify(result.message);say(result.message);}render();},!ctx.guildAtPort);}
@@ -196,7 +217,7 @@ export function installStarwayUI({getLedger,getContext,bodyName,destinationName,
   // Refresh reachability even while walking. Do not rebuild an actively edited field.
   if(performance.now()-lastCheck<500)return;lastCheck=performance.now();
   const j=s.jobs.find(j=>j.assignee==="player"&&j.status!=="delivered"),ctx=getContext(j);
-  const stamp=JSON.stringify([ctx.loadAtPort,ctx.body,ctx.destination,ctx.nearNpc,ctx.guildAtPort,ctx.ground,ctx.site,ctx.faction,Number.isFinite(ctx.distance)?Math.floor(ctx.distance/5):null]);
+  const stamp=JSON.stringify([ctx.loadAtPort,ctx.body,ctx.destination,ctx.nearNpc,ctx.guildAtPort,ctx.ground,!!ctx.anchor,ctx.orbitStar,ctx.inspection,ctx.orbital,ctx.orbitBody,ctx.surrendered,Number.isFinite(ctx.raidDistance)?Math.floor(ctx.raidDistance/5):null,Object.values(ctx.distances||{}).map(n=>Math.floor(n/5)),ctx.site,ctx.faction,Number.isFinite(ctx.distance)?Math.floor(ctx.distance/5):null]);
   if((revision!==s.revision||stamp!==lastContext)&&!panel.contains(document.activeElement?.closest?.("input,select"))){lastContext=stamp;render();}
  }
  return {update,open,close};

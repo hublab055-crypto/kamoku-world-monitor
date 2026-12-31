@@ -1,4 +1,4 @@
-import {stationCityAction} from "./station-city-market.mjs?v=20261231-industries";
+import {stationCityAction} from "./station-city-market.mjs?v=20261231-physical";
 import {shipyardAction} from "./shipyard.mjs?v=20261227-sphere";
 import {createFactoryMachine} from "./factory-machine.mjs?v=20261220-factory";
 import {recoverVehicle} from "./vehicle-salvage.mjs?v=20261223-defense-watch";
@@ -14,7 +14,7 @@ import {NC_KINDS,prepareNC,beginNC,stopNC,verifyQRStock} from "./machining-nc.mj
 import {beginDatum,beginCurrentHeightCenter,beginZDatum,beginParallelDatum,datumTarget,GAUGE_LENGTH} from "./machining-datum.mjs?v=20261210-fourjaw-runout";
 import {TeachProgram,TEACH_OPS,sampleMachineLoad,validateTeach} from "./machining-teach.mjs?v=20261209-custom-tool";
 import {restoreCraft,craftAction} from "./workshop-craft-orders.mjs?v=20261219-uc-market";
-import {restoreMarket,tradeWorkshop,creditCarrierReward,creditCarrierPayroll} from "./workshop-market.mjs?v=20261231-industries";
+import {restoreMarket,tradeWorkshop,creditCarrierReward,creditCarrierPayroll} from "./workshop-market.mjs?v=20261231-physical";
 import {THREADS} from "./workshop-threads.mjs?v=20261205-fasteners";
 import {assemblyDropPoint} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 import {WorkshopParts,encodeStock} from "./workshop-parts.mjs?v=20261205-starter";

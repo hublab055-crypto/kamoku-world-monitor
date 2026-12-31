@@ -1,3 +1,4 @@
+import {restoreFacilityAnchor,facilitySiteClear,FACILITY_INTERACT_M} from "./starway-facility-scene.mjs?v=20261231-physical";
 // Company operations share the atomic Starway account; these are game units, not real prices.
 const MAX=1_000_000_000, LIMIT=10000;
 export const MATERIALS={ore:"鉄鉱石",water:"水",food:"農産物",metal:"精錬材",parts:"加工部品",energy:"電力（MWh）",goods:"生活用品"};
@@ -31,10 +32,11 @@ const must=(c,m)=>{if(!c)throw Error(m);};
 const bounded=(n,max)=>Number.isFinite(n)?Math.min(max,Math.max(0,n)):0;
 export function restoreIndustries(raw){
  return {version:1,sequence:safe(raw?.sequence),stock:Object.fromEntries(Object.keys(MATERIALS).map(k=>[k,safe(raw?.stock?.[k],LIMIT)])),
-  facilities:(Array.isArray(raw?.facilities)?raw.facilities:[]).filter(f=>f&&Object.hasOwn(FACILITIES,f.type)&&typeof f.id==="string").slice(0,24).map(f=>({id:f.id,type:f.type,site:String(f.site||"terra").slice(0,48),au:[.2,.3,.5].includes(f.au)?f.au:.3,remaining:bounded(f.remaining,60),phase:["building","idle","working"].includes(f.phase)?f.phase:"idle",auto:!!f.auto,cycles:safe(f.cycles)})),
+  facilities:(Array.isArray(raw?.facilities)?raw.facilities:[]).filter(f=>f&&Object.hasOwn(FACILITIES,f.type)&&typeof f.id==="string").slice(0,24).map(f=>({id:f.id,type:f.type,site:String(f.site||"terra").slice(0,48),anchor:f.type==="solar"?null:restoreFacilityAnchor(f.anchor),au:[.2,.3,.5].includes(f.au)?f.au:.3,remaining:bounded(f.remaining,60),phase:["building","idle","working"].includes(f.phase)?f.phase:"idle",auto:!!f.auto,cycles:safe(f.cycles)})),
   operators:safe(raw?.operators,24),construction:Object.fromEntries(Object.keys(BUILD_ORDERS).map(k=>{const r=raw?.construction?.[k];return [k,r&&["working","done"].includes(r.phase)?{phase:r.phase,remaining:bounded(r.remaining,40),escrow:safe(r.escrow)}:{phase:"offered",remaining:0,escrow:0}];})),
   tasks:Object.fromEntries(Object.keys(HELP).map(k=>[k,["accepted","done"].includes(raw?.tasks?.[k])?raw.tasks[k]:"offered"])),
-  reputation:safe(raw?.reputation,100),heat:safe(raw?.heat,100),career:["civilian","outlaw","rebel"].includes(raw?.career)?raw.career:"civilian",illicit:raw?.illicit&&int(raw.illicit.remaining,0,30)?{remaining:raw.illicit.remaining}:null,raids:safe(raw?.raids),sales:safe(raw?.sales),costs:safe(raw?.costs)};
+  reputation:safe(raw?.reputation,100),heat:safe(raw?.heat,100),career:["civilian","outlaw","rebel"].includes(raw?.career)?raw.career:"civilian",illicit:raw?.illicit&&int(raw.illicit.remaining,0,30)?{remaining:raw.illicit.remaining}:null,raidMission:raw?.raidMission&&typeof raw.raidMission.id==="string"&&typeof raw.raidMission.body==="string"&&["active","captured","failed"].includes(raw.raidMission.phase)?{id:raw.raidMission.id,body:raw.raidMission.body,phase:raw.raidMission.phase,wing:!!raw.raidMission.wing,assist:!!raw.raidMission.assist}:null,
+  raids:safe(raw?.raids),sales:safe(raw?.sales),costs:safe(raw?.costs)};
 }
 function pay(s,e,id,n){
  const c=e.companies[id];must(c&&s.cash>=n&&c.cash+n<=MAX,"会社資金または取引先残高を確認してください");
@@ -86,14 +88,21 @@ export function industryAction(s,e,action,a){
  if(action==="build"){
   const t=FACILITIES[a.type];must(t&&i.facilities.length<24,"設備種別・建設枠を確認してください");
   const solar=a.type==="solar";must(solar?Object.hasOwn(STARS,a.site)&&[.2,.3,.5].includes(a.au):typeof a.site==="string"&&a.site.length>0&&a.site.length<=48,"建設予定地が不正です");
+  const anchor=solar?null:restoreFacilityAnchor(a.anchor);
+  must(solar||anchor&&a.ground===true&&facilitySiteClear(i.facilities,a.site,anchor,a.radius),"地上の平坦な空き地に建設地点を指定してください");
   // Advanced construction uses actual processed company inventory.
   const materials=solar?{metal:6,parts:4}:a.type==="mine"?{}:{metal:1};
   must(has(i,materials),"建設資材が不足しています（精錬材・加工部品）");
   pay(s,e,"engineering",t.cost);adjust(i,materials,-1);
-  i.facilities.push({id:"FAC-"+(++i.sequence),type:a.type,site:a.site,au:solar?a.au:.3,phase:"building",remaining:t.build,auto:false,cycles:0});
+  i.facilities.push({id:"FAC-"+(++i.sequence),type:a.type,site:a.site,anchor,au:solar?a.au:.3,phase:"building",remaining:t.build,auto:false,cycles:0});
   return t.name+"の建設を発注しました。";
  }
- if(action==="run"){must(f,"設備を選んでください");start(s,e,f);return "生産を開始しました。";}
+ if(action==="place"){
+  must(f&&f.type!=="solar"&&!f.anchor&&f.site===a.site&&a.ground===true,"未配置の旧設備と同じ惑星の建設地点を選んでください");
+  const anchor=restoreFacilityAnchor(a.anchor);
+  must(anchor&&facilitySiteClear(i.facilities,f.site,anchor,a.radius),"地上の平坦な空き地に建設地点を指定してください");f.anchor=anchor;return "既存設備の実物を配置しました（追加費用なし）。";
+ }
+ if(action==="run"){must(f,"設備を選んでください");must(!f.anchor||(a.site===f.site&&a.ground===true&&Number.isFinite(a.distance)&&a.distance>=0&&a.distance<=FACILITY_INTERACT_M),"地上設備28m以内で操作してください");start(s,e,f);return "生産を開始しました。";}
  if(action==="hire-operator"){
   must(i.operators<24,"作業員雇用上限");pay(s,e,"engineering",6000);i.operators++;return "生産・設備作業員を1人雇用しました。";
  }
@@ -117,8 +126,30 @@ export function industryAction(s,e,action,a){
   receive(s,e,t.client,t.reward);i.stock[t.item]-=t.qty;i.tasks[a.npc]="done";i.reputation=Math.min(100,i.reputation+10);
   return t.name+"： 助かりました。報酬をお支払いします。";
  }
- if(action==="career"){must(["civilian","outlaw","rebel"].includes(a.career),"進路を選択してください");must(!i.illicit,"進行中の裏取引を完了してください");i.career=a.career;return "活動方針を変更しました。指名手配履歴は維持されます。";}
+ if(action==="career"){must(["civilian","outlaw","rebel"].includes(a.career),"進路を選択してください");must(!i.illicit&&i.raidMission?.phase!=="active","進行中の裏取引・海賊任務を完了してください");i.career=a.career;return "活動方針を変更しました。指名手配履歴は維持されます。";}
+ if(action==="raid-accept"){
+  must(i.career==="outlaw"&&i.heat<80&&i.raidMission?.phase!=="active"&&a.orbital===true&&typeof a.orbitBody==="string","無法者として周回軌道に出てください");
+  pay(s,e,"logistics",3500);i.raidMission={id:"RAID-"+(++i.sequence),body:a.orbitBody,phase:"active",wing:false,assist:false};
+  return "裏社会：無人貨物保安艇を拿捕してください。撃沈では報酬を受け取れません。";
+ }
+ if(action==="raid-wing"){
+  const m=i.raidMission;must(m?.phase==="active"&&!m.wing,"随伴艇を雇える任務がありません");pay(s,e,"logistics",4000);m.wing=true;return "海賊傭兵の随伴艇が合流します。";
+ }
+ if(action==="raid-assist"){
+  const m=i.raidMission;must(m?.phase==="active"&&m.wing,"随伴艇未配属");m.assist=!!a.enabled;return m.assist?"随伴艇：援護攻撃を開始。":"随伴艇：攻撃を停止、待機します。";
+ }
+ if(action==="raid-capture"||action==="raid-failed"){
+  const m=i.raidMission;must(m?.phase==="active"&&a.raidId===m.id&&a.orbitBody===m.body,"進行中の任務と宙域を確認してください");
+  if(action==="raid-capture"){
+   must(a.surrendered===true&&Number.isFinite(a.raidDistance)&&a.raidDistance>=0&&a.raidDistance<=150,"降伏した対象船150m以内で貨物を回収してください");
+   receive(s,e,"logistics",26000);m.phase="captured";i.heat=Math.min(100,i.heat+35);return "違法貨物を回収・売却しました。指名手配度が上昇しました。";
+  }
+  must(a.destroyed===true,"撃沈または任務放棄が必要です");m.phase="failed";i.heat=Math.min(100,i.heat+45);return "保安艇撃沈：任務失敗。指名手配度が上昇しました。";
+ }
+ if(action==="raid-abort"){
+  const m=i.raidMission;must(m?.phase==="active","進行中の任務がありません");m.phase="failed";i.heat=Math.min(100,i.heat+10);return "任務を放棄しました。手配履歴と費用は残ります。";
+ }
  if(action==="illicit"){must(i.career==="outlaw"&&!i.illicit&&i.heat<80,"裏社会の依頼を受けられません");pay(s,e,"logistics",2500);i.illicit={remaining:30};return "裏社会：違法貨物の取引を手配しました。摘発される危険があります。";}
- if(action==="restitution"){must(i.heat>0&&!i.illicit,"精算対象がありません");pay(s,e,"bank",i.heat*350);i.heat=0;return "ゲーム内の制裁金を精算しました。公認取引を再開できます。";}
+ if(action==="restitution"){must(i.heat>0&&!i.illicit&&i.raidMission?.phase!=="active","精算対象がありません");pay(s,e,"bank",i.heat*350);i.heat=0;return "ゲーム内の制裁金を精算しました。公認取引を再開できます。";}
  throw Error("事業操作が不明です");
 }
