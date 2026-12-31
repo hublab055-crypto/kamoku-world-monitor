@@ -1,5 +1,5 @@
-import {stepLargeShip,largeNearby,largeRoom,largeStageLabel,largeLayout,flightSpeed,canLeaveLargeShip} from "./large-ship.mjs?v=20261227-sphere";
-import {activeYardShip,shipRatings} from "./shipyard.mjs?v=20261227-sphere";
+import {stepLargeShip,largeNearby,largeRoom,largeStageLabel,largeLayout,flightSpeed,canLeaveLargeShip,largeShuttlePose} from "./large-ship.mjs?v=20261231-rescue-ring";
+import {activeYardShip,shipRatings} from "./shipyard.mjs?v=20261231-rescue-ring";
 export function installLargeShipUI({getYard,act,leave,save,notify}){
  const host=document.createElement("section");host.id="large-ship-hud";host.hidden=true;
  const style=document.createElement("style");style.textContent=`
@@ -38,24 +38,30 @@ export function installLargeShipUI({getYard,act,leave,save,notify}){
   checkpoint+=dt;tick+=dt;
   if(checkpoint>=5){checkpoint=0;const r=act("large-save");if(!r?.ok)notify(r?.message||"大型艦の保存に失敗しました");}
   const n=largeNearby(s,spec),manual=s.stage==="manual",dock=s.stage==="docked";
-  const st=[s.seated,s.stage,s.view,n.helm,n.lift,n.hatch,flightSpeed(s)<.5,s.fuel>=12,vr].join("|");
+  const shuttle=largeShuttlePose(s);
+  const st=[!!shuttle,s.seated,s.stage,s.view,n.helm,n.lift,n.hatch,flightSpeed(s)<.5,s.fuel>=12,vr].join("|");
   if(st!==stamp){
    stamp=st;actions.replaceChildren();
-   move.hidden=s.seated&&!manual;
+   move.hidden=!!shuttle||s.seated&&!manual;
    for(const key of ["up","down","brake"])buttons[key].hidden=!s.seated;
-   if(!s.seated){
+   if(shuttle){button(actions,"シャトル航行中",()=>{}).disabled=true;}
+   else if(!s.seated){
     if(n.helm)button(actions,"操縦席に着席",()=>execute("sit"));
     if(n.lift)button(actions,s.person.deck===0?"昇降機 ↑ 2F":"昇降機 ↓ 1F",()=>execute("lift"));
-    if(canLeaveLargeShip(s,spec))button(actions,"下船・造船所へ",()=>{clear();leave();});
+    if(canLeaveLargeShip(s,spec)){
+     button(actions,"中型シャトルで下船・荷下ろし",()=>execute("shuttle"));
+     for(const [k,label] of [["structural","構造"],["equipment","設備"],["electronics","電装"]])button(actions,label+"キット積込",()=>{const r=act("shuttle-load",{material:k});notify(r.message);if(r.ok)save();});
+    }
    }else{
     if(dock)button(actions,"自動出港",()=>execute("launch")).disabled=s.fuel<12;
     if(manual)button(actions,"自動帰港",()=>execute("return"));
     if(dock||manual)button(actions,"操縦席から立つ",()=>execute("stand")).disabled=flightSpeed(s)>.5;
     if(!vr)button(actions,s.view==="cockpit"?"外部追従視点":"操縦席視点",()=>execute("view",{view:s.view==="cockpit"?"chase":"cockpit"}));
    }
-   if(dock&&(s.seated||n.hatch))button(actions,"燃料補給",()=>execute("refuel"));
+   if(!shuttle&&dock&&(s.seated||n.hatch))button(actions,"燃料補給",()=>execute("refuel"));
    button(actions,"保存",()=>{const r=act("large-save");if(r?.message)notify(r.message);if(r?.ok){const g=save();notify(g?.message||"大型艦を保存しました");}});
   }
+  if(shuttle){status.textContent="中型シャトル｜人員・貨物輸送 "+Math.round(shuttle.progress*100)+"%";if(shuttle.progress>=1){clear();leave();}return 0;}
   if(tick>=.15||!status.textContent){tick=0;
    const l=largeLayout(spec),p=s.person;
    const dir=q=>{const a=Math.atan2(q.x-p.x,-(q.z-p.z))-p.yaw;const arrows=["↑","↗","→","↘","↓","↙","←","↖"];return arrows[((Math.round(a/(Math.PI/4))%8)+8)%8]+" "+Math.ceil(Math.hypot(q.x-p.x,q.z-p.z))+"m";};

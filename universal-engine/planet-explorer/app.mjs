@@ -1,4 +1,4 @@
-import {ENTERPRISE_PERIOD_SECONDS} from "./station-enterprises.mjs?v=20261229-enterprise";
+import {ENTERPRISE_PERIOD_SECONDS} from "./station-enterprises.mjs?v=20261231-rescue-ring";
 import {launchIncomingMechMissile,stepMechDefense} from "./mech-defense.mjs?v=20261228-mech-arsenal";
 import {mechLockedContact,mechSalvoTargets,mechRadarTargets} from "./mech-mission.mjs?v=20261230-mech-navigation";
 import {collectMechGroundContacts,mechConquestRetain,MECH_ENGAGEMENT_HEIGHT} from "./mech-ground-combat.mjs?v=20261228-mech-combat-fix";
@@ -27,13 +27,13 @@ import {installDeckOperationsUI} from "./ship-deck-operations-ui.mjs?v=20261229-
 import {INNER_HATCH_Z,stationNear,roofAirlockNear} from "./ship-deck-operations.mjs?v=20261229-mech-return";
 import {CrewMining,advanceGroundCrew,crewGroundFireReady,atDutyStation} from "./crew-duty.mjs?v=20261231-power-room";
 import {stepSurfaceDrive as crewSurfaceStep,shipFrame as crewShipFrame,surfaceHullBlocked as crewHullBlocked,surfaceHeight as crewSurfaceHeight,surfacePoseSnapshot as crewSurfaceSnapshot} from "./buggy-surface-drive.mjs?v=20261229-mech-return";
-import {SpaceCombat} from "./space-combat.mjs?v=20261231-power-room";
+import {SpaceCombat} from "./space-combat.mjs?v=20261231-rescue-ring";
 import {aimTurret} from "./ship-turrets.mjs?v=20261229-mech-return";
 import {CAPTURE_RADIUS,TAX_RADIUS} from "./conquest-system.mjs?v=20261228-mech-flight";
 import {installConquestUI} from "./conquest-ui.mjs?v=20261219-conquest";
 import {CarrierGuild} from "./carrier-guild.mjs?v=20261228-mech-flight";
-import {enterCarrierDeck,leaveCarrierDeck,portNearby,issueVisitPass,officerFor,walkCarrier} from "./carrier-port.mjs?v=20261231-polish";
-import {installCarrierPortUI} from "./carrier-port-ui.mjs?v=20261231-polish";
+import {enterCarrierDeck,leaveCarrierDeck,portNearby,issueVisitPass,officerFor,walkCarrier} from "./carrier-port.mjs?v=20261231-rescue-ring";
+import {installCarrierPortUI} from "./carrier-port-ui.mjs?v=20261231-rescue-ring";
 import {pedestrianRampEntry,pedestrianRampExit,walkingShipYaw} from "./pedestrian-ship-ramp.mjs?v=20261229-mech-return";
 import {blockedByStoneWall} from "./construction-system.mjs";
 import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261229-mech-return";
@@ -48,7 +48,7 @@ import {installHenshinUI} from "./henshin-ui.mjs?v=20261121-native";
 import {AVATAR_V10_STORAGE,normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261231-power-room";
 import {AVATAR_DAILY_ACTIONS} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
 import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=20261231-polish";
-import {shipContactDistance,shipContactPosition} from "./space-combat.mjs?v=20261231-power-room";
+import {shipContactDistance,shipContactPosition} from "./space-combat.mjs?v=20261231-rescue-ring";
 import {installShipPilotPanel} from "./ship-pilot-panel.mjs?v=20261229-mech-return";
 import {installMobileStarshipHUD} from "./mobile-starship-hud.mjs?v=20261219-carrier-port";
 import {installMobilePlayUI} from "./mobile-play-ui.mjs?v=20261205-fasteners";
@@ -58,7 +58,7 @@ import {SolarSystem,BODIES,STAR_SYSTEMS,bodyById,createCelestialPlanet,applyCele
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
-import {ShipJourney} from "./ship-journey.mjs?v=20261231-power-room";
+import {ShipJourney} from "./ship-journey.mjs?v=20261231-rescue-ring";
 import {SHIP_CREW,SHIP_STATIONS} from "./ship-interior.mjs?v=20261231-power-room";
 import {SurfaceStarship} from "./surface-starship.mjs?v=20261229-mech-return";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
@@ -66,18 +66,20 @@ import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261222-w
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
 import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261229-mech-return";
 import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261231-power-room";
-import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261231-power-room";
+import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261231-rescue-ring";
 import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20261229-mech-return";
 import {installCelestialSkyViewport} from "./celestial-sky-viewport.mjs?v=20261112-warp";
 import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261231-power-room";
+import {ExplorerRenderer} from "./render.mjs?v=20261231-rescue-ring";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
-import {STORY_STAGES,STORY_ORE_ID,STORY_ORE_COUNT,STORY_BAR_ID,STORY_PORT,STORY_COMPANY,monitorPortRoute,newStory,isStoryStage,storyAdvance,countOre,loadStoryOre,timedStage,prepareStoryTurning,storyTurningStep} from "./monitor-story.mjs?v=20261231-power-room";
-import {requestCarrierDocking} from "./carrier-docking.mjs?v=20261230-story";
+import {RESCUE_STAGES,COMMS,RELIEF_SECONDS,rescueState,advanceRelief,recordRetreat,acceptStarway} from "./monitor-episode.mjs";
+import {beginSpokeLift,spokeLiftPose,finishSpokeLift} from "./station-spokes.mjs";
+import {STORY_STAGES,STORY_ORE_ID,STORY_ORE_COUNT,STORY_BAR_ID,STORY_PORT,STORY_COMPANY,monitorPortRoute,newStory,isStoryStage,storyAdvance,countOre,loadStoryOre,timedStage,prepareStoryTurning,storyTurningStep} from "./monitor-story.mjs?v=20261231-rescue-ring";
+import {requestCarrierDocking} from "./carrier-docking.mjs?v=20261231-rescue-ring";
 import {deckTransition} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
@@ -1277,6 +1279,7 @@ function doFrame(t,source="window",xrFrameInput=null){
   renderer.shipyardState=yardLedger?.market?.shipyard;
   parkedCombat=null;parkedCombatShip=null;renderer.parkedShipCombat=null;renderer.parkedShipCombatShip=null;
   renderer.shipCombat=shipCombatUI?.getCombat(voyage)||null;
+  if(carrierGuild?.data?.pirateNotice?.hostile&&renderer.shipCombat&&!voyage.monitorIntro&&!renderer.shipCombat.monitorRescue){for(const t of renderer.shipCombat.targets)if(t.id==="pirate-beta")t.name="☠️ 私掠船・ID追跡中";}
   if(surfaceShip&&!crewTestState){surfaceShip.shipSystems=renderer.shipCombat?.systemSnapshot()||voyage.shipSystems;surfaceShip.fuel=voyage.fuel;}
   renderer.surfaceStarship=surfaceShip;
   renderer.shipGroundState=controller;
@@ -6258,7 +6261,7 @@ if(new URLSearchParams(location.search).get("crew-test")==="1")startCrewTest();
 // Guided first play: the lesson tracks real resources, boarding and ship controls.
 function installMonitorLesson(notify,save){
  const root=document.createElement("section");root.id="monitor-lesson";root.hidden=true;
- root.innerHTML='<div data-progress></div><div data-text role="status"></div><div data-guide hidden><span data-guide-arrow aria-hidden="true">↑</span><span data-guide-distance></span></div><div data-bearing><span data-arrow aria-hidden="true">↑</span><span data-direction></span><span data-coords></span></div><button type="button" data-action></button>';
+ root.innerHTML='<div data-progress></div><div data-speaker hidden></div><div data-text role="status"></div><div data-battle hidden></div><input data-company maxlength="64" placeholder="会社名" hidden><button data-secondary type="button" hidden></button><div data-guide hidden><span data-guide-arrow aria-hidden="true">↑</span><span data-guide-distance></span></div><div data-bearing><span data-arrow aria-hidden="true">↑</span><span data-direction></span><span data-coords></span></div><button type="button" data-action></button>';
  document.querySelector(".canvas-wrap")?.append(root);
  const q=s=>root.querySelector(s),message=q("[data-text]"),bearing=q("[data-bearing]"),arrow=q("[data-arrow]"),direction=q("[data-direction]"),coords=q("[data-coords]"),button=q("[data-action]");
  let bound=null,path=null,key="",retry=0,feedback="",elapsed=0,initialCut=false,hiddenDone=false,combatHidden=new Map(),portWaypoint=0,guideStuck=0,guideWaiting=false;
@@ -6275,7 +6278,7 @@ function installMonitorLesson(notify,save){
  const setGenerator=ready=>{
   if(!surfaceShip)return;
   if(!v()?.active){if(surfaceShip.shipSystems?.parts?.engine!==(ready?100:0)||!ready&&surfaceShip.shipSystems?.powerPlant?.reason!=="tutorial")surfaceShip.shipSystems={...surfaceShip.shipSystems,parts:{...surfaceShip.shipSystems?.parts,engine:ready?100:0},powerPlant:{failed:!ready,reason:ready?"":"tutorial",reserveSeconds:ready?60:0}};}
-  else {const plant=v().powerPlant;if(ready){if(plant.failed)plant.completeRepair();}else plant.trip("tutorial",0);
+  else {const plant=v().powerPlant;if(ready){if(plant.failed)plant.completeRepair();}else {plant.trip("tutorial",0);plant.reserveSeconds=0;}
    const c=combat();if(c&&c.parts.engine!==(ready?100:0)){c.parts.engine=ready?100:0;v().shipSystems=c.systemSnapshot();surfaceShip.shipSystems=v().shipSystems;}
    v().interior.duties.engineer=ready;
   }
@@ -6310,7 +6313,11 @@ function installMonitorLesson(notify,save){
     for(let k=0;k<24&&planet.illumination(controller.lat,controller.lon)<.45;k++)planet.timeDays+=1/24;
     solarSystem.sync(planet.timeDays);
    }
-   setGenerator(false);
+   if(!pad){say("緊急着陸地点を確保できません。NEWから再開してください。");return;}
+   voyage=new ShipJourney({originId:solarSystem.currentId,status:"entry",seated:true,hatchOpen:false,stageProgress:0,landingSite:{...pad,bodyId:solarSystem.currentId},fuel:100});
+   voyage.monitorIntro=true;voyage.powerPlant.trip("tutorial",60);
+   running=false;simWorld.clock.paused=true;renderer.shipVoyage=voyage;voyageUI?.show();
+   try{prepareShipArrival();}catch(e){say("緊急着陸準備："+e.message);}
   }
   const ally=squad?.get("scout");if(ally){ally.name="副官";ally.auto=false;ally.formationOverride=true;}
   if(L().stage!=="done"){hangarBuggy.model.enableMonitorTwoSeats();const player=squad?.get("player");if(player){player.auto=false;player.formationOverride=true;}
@@ -6394,14 +6401,65 @@ function installMonitorLesson(notify,save){
  }
  function flightStep(dt){const vv=v();if(!vv)return;
   if(vv.status==="atmosphere"){vv.horizon=false;vv.pitchDeg=75;vv.throttle=1;vv.volThrottle=.8;}
-  let t=dt*2.5;while(t>0&&(vv.status==="atmosphere"||L().stage==="dock"&&!vv.isCarrierDocked())){const step=Math.min(.12,t);vv.tick(step,{airlockDt:0});t-=step;}
+  let t=dt*2.5;while(t>0&&vv.status==="atmosphere"){const step=Math.min(.12,t);vv.tick(step,{airlockDt:0});t-=step;}
   if(L().stage==="flight"&&vv.status==="origin-orbit"){
    vv.throttle=0;vv.volThrottle=0;vv.pitchDeg=0;vv.radioEnabled=true;
    const c=combat();c?.anchorEncounter(vv);
-   if(c){const target=c.nonHostiles.find(t=>t.id===STORY_PORT);const r=requestCarrierDocking(vv,target);if(r.ok){next("dock");notify(r.message);}else say(r.message);}
+   if(c){next("distress");}
   }
  }
- function exitShip(dt){
+ function rescueContacts(c,vv){
+  const r=rescueState(L()),origin=[vv.crossTrack,vv.routeVertical,vv.routeAlong].map(n=>n*12000);
+  if(!combatHidden.has(c))combatHidden.set(c,c.targets);
+  const originals=combatHidden.get(c);
+  if(!c.monitorRescue){
+   c.anchorEncounter(vv);c.monitorRescue=true;
+   const civilian=c.nonHostiles.find(t=>t.id==="trade-caravan");
+   if(civilian){civilian.name="スターウェイ社・民間船";civilian.monitorFixed=true;civilian.position=origin.map((n,i)=>n+[110,-10,420][i]);civilian.hp=r.civilianHull;civilian.maxHp=100;civilian.shield=0;}
+   const federation=c.nonHostiles.find(t=>t.id==="fleet-carrier");
+   if(federation)federation.position=origin.map((n,i)=>n+[0,400,6500][i]);
+   for(const [i,t] of originals.entries()){
+    const saved=r.targets[t.id];t.position=saved?.position||origin.map((n,k)=>n+[[40,0,260],[-80,12,360],[115,-8,400]][i%3][k]);
+    if(saved){t.hp=saved.hp;t.shield=saved.shield;}
+   }
+  }
+  return originals;
+ }
+ function battleStart(){
+  const vv=v(),c=combat();if(!vv||!c)return;
+  const targets=rescueContacts(c,vv);c.targets=targets;c.enemyCooldown=8;
+  c.applyDamage(c.player,12,"player");c.fireControl=true;vv.autoLockOn=true;vv.autoFire=false;
+  vv.interior.duties.fire=true;
+  for(const member of vv.interior.crew){member.suitOn=true;member.returning=true;member.following=false;}
+  vv.interior.suitOn=true;
+  playShipAlarm();notify(COMMS.battle[1]);crewVoice?.sayReport(vv.interior,"navigator",COMMS.battle[1]);
+ }
+ function battleStep(dt){
+  const vv=v(),c=combat();if(!c)return;
+  const originals=rescueContacts(c,vv);c.targets=originals;
+  const r=advanceRelief(L(),dt,originals);
+  const origin=[vv.crossTrack,vv.routeVertical,vv.routeAlong].map(n=>n*12000);
+  if(r.elapsed>4){
+   let mech=c.nonHostiles.find(t=>t.id==="story-m01");
+   if(!mech){mech={id:"story-m01",name:"M01・スクランブル",type:"ship",hull:"mech",faction:"friendly",monitorFixed:true,position:origin.map((n,i)=>n+[0,-4,-18][i]),hp:100,maxHp:100,shield:0,distance:20};c.nonHostiles.push(mech);notify("M01：スクランブル発進しました。");}
+   const enemy=originals.filter(t=>t.hp>0).sort((a,b)=>a.hp-b.hp)[0];
+   const goal=enemy?enemy.position.map((n,i)=>n+[30,10,-65][i]):origin.map((n,i)=>n+[35,0,-35][i]);
+   const delta=goal.map((n,i)=>n-mech.position[i]),distance=Math.hypot(...delta);mech.position=mech.position.map((n,i)=>n+delta[i]*Math.min(1,dt*35/(distance||1)));
+   r.mechCooldown=Math.max(0,(r.mechCooldown||0)-dt);
+   if(enemy&&distance<250&&r.mechCooldown===0){r.mechCooldown=9;c.projectiles.push({id:enemy.id,weapon:"pulse",damage:8,origin:[...mech.position],impact:[...enemy.position],seconds:.25,total:.25});}
+  }
+  const civilian=c.nonHostiles.find(t=>t.id==="trade-caravan");if(civilian)civilian.hp=r.civilianHull;
+  if(!r.federalArrived)return;
+  const ship=[vv.crossTrack,vv.routeVertical,vv.routeAlong].map(n=>n*12000);
+  const fed=c.nonHostiles.find(t=>t.id==="fleet-carrier");
+  if(fed){fed.name="連邦軍・救援艦隊";fed.position=ship.map((n,i)=>n+[-260,80,780][i]);}
+  c.locked=[];c.projectiles=c.projectiles.filter(p=>!p.enemy);c.autoFire=false;c.ceasefireUntil=c.elapsed+60;
+  recordRetreat(L(),surfaceShip?.id||("UE-"+(squad?.get("player")?.name||"CAPTAIN")),originals.some(t=>t.hp>0));
+  carrierGuild.data.pirateNotice={shipId:r.wantedShipId||null,hostile:r.threat,casualties:r.casualties.length};
+  c.nonHostiles=c.nonHostiles.filter(t=>t.id!=="story-m01");
+  next(r.casualties.length?"pirateRescue":"relief");
+ }
+ function exitShip(dt,ground=false){
   const vv=v(),i=vv?.interior;if(!i)return;
   if(vv.carrierDocking?.visitor){restoreGuide(i);next("officer");return;}
   if(vv.seated)return; // The captain chooses when to stand.
@@ -6420,7 +6478,7 @@ function installMonitorLesson(notify,save){
    if(vv.airlock.inner){const r=shipAirlock("inner");if(!r.ok)say(r.message);return;}
    const r=shipToggleHatch();if(!r.ok)say(r.message);return;
   }
-  if(i.z>=EXIT_RAMP.end-.15){const r=shipEgress();if(r.ok){restoreGuide(i);next("officer");}else say(r.message);return;}
+  if(i.z>=EXIT_RAMP.end-.15){const r=shipEgress();if(r.ok){restoreGuide(i);next(ground?"scan":"officer");}else say(r.message);return;}
   leadingCabin("station-ramp",p=>p.deck==="lower"&&p.z>EXIT_RAMP.end-.6&&Math.abs(p.x)<.65,dt);
  }
  function officer(dt){
@@ -6459,7 +6517,10 @@ function installMonitorLesson(notify,save){
   }
   if(!ride){
    p.monitorRide=false;p.monitorParkedBuggy=l.companyBuggy||{x:0,z:STORY_COMPANY.z,yaw:0};
-   if(portGuideWalk(dt,{x:STORY_COMPANY.x-2.2,z:STORY_COMPANY.z})){p.monitorGuide=null;next("delivery");}
+   if(portGuideWalk(dt,{x:STORY_COMPANY.x-2.2,z:STORY_COMPANY.z})){p.monitorGuide=null;
+    if(!l.hqVisit){l.hqVisit=true;beginSpokeLift(p,"hq");save();}
+    else if(!p.spokeLift)next("delivery");
+   }
    return;
   }
   p.monitorRide=true;p.monitorGuide=null;p.monitorParkedBuggy=null;
@@ -6479,7 +6540,15 @@ function installMonitorLesson(notify,save){
  }
  function act(){
   const l=L(),s=l.stage;feedback="";
-  if(s==="collect"){
+  if(s==="crash"&&v()?.seated){const r=shipStand();if(!r.ok)say(r.message);}
+  else if(s==="scan"){next("travel");notify("地表スキャン：隕鉄を検出しました。");}
+  else if(s==="help"){next("warning");}
+  else if(s==="pirateRescue"){const r=rescueState(l);r.decision="rescue";r.casualties.forEach(x=>{x.needsRescue=false;x.rescued=true;});carrierGuild.data.pirateNotice.rescued=r.casualties.length;next("relief");}
+  else if(s==="invitation"){
+   const vv=v(),c=combat(),target=c?.nonHostiles.find(t=>t.id===STORY_PORT);if(!vv||!target)return;
+   vv.throttle=0;vv.volThrottle=0;vv.radioEnabled=true;
+   const r=requestCarrierDocking(vv,target);if(r.ok){next("dock");notify(r.message);}else say(r.message);
+  }else if(s==="collect"){
    if(actions.active)return;
    const node=oreNodes().find(n=>miningDistance(controller,n)<=MINING_REACH_M);
    if(!node){say("副官の近くまでスティックで歩き、隕鉄に近づいてください。");return;}
@@ -6514,12 +6583,15 @@ function installMonitorLesson(notify,save){
    if(!portBuggyReady()){say("副官の近くのバギーまで歩いてください。");return;}
    const p=v().carrierDocking.visitor,b=l.portBuggy;carrierPortUI?.close();carrierPortUI?.cancelMove();Object.assign(p,{x:b.x,z:b.z,yaw:b.yaw,pitch:0,monitorRide:true,monitorGuide:null});l.portRideStarted=true;portWaypoint=0;save();
   }else if(s==="delivery"){
+   if(!company.value.trim()){say("会社名を入力してください。");return;}
    const r=carrierGuild.activeDelivery?{ok:true}:carrierGuild.accept("delivery",solarSystem.currentId,"pioneer");
-   if(r.ok){l.deliveryAccepted=true;next("done");notify("配送任務を受領しました。");}else say(r.message);
+   if(r.ok&&acceptStarway(l,company.value)){carrierGuild.data.starwayContract={company:rescueState(l).company,active:true,signedDay:planet.timeDays};if(carrierGuild.activeDelivery)carrierGuild.activeDelivery.client="starway";l.deliveryAccepted=true;next("done");notify("スターウェイ社の輸送委託先に採用されました。");}else say(r.message);
   }else if(s==="done"){hiddenDone=true;}
  }
  button.onclick=act;
- const word={travel:"副官：採掘地点に向かっています。",collect:"副官：隕鉄を1個集めましょう。私についてきてください。",return:"副官：集まりましたね。バギーまで歩いて戻りましょう。",workshop:"副官：工作スペースへ案内します。私についてきてください。",smelt:"副官：精錬機に隕鉄を1個投入してください。",smelting:"精錬機：隕鉄を溶解・成形中",bar:"副官：鉄の丸棒ができました。",machine:"副官：加工担当のエンジニアに丸棒を渡しましょう。",cut:"加工担当：丸棒を受け取りました。加工します。",cutting:"加工機：エネルギージェネレータの修理軸を切削中",part:"副官：加工品を取り出してください。",engineer:"副官：機関士のところへ行きましょう。",repair:"機関士：その修理軸があれば発電機を直せます。",repairing:"機関士：部品を交換して、発電機を起動します。",helm:"副官：修理完了。操縦席へ案内します。",launch:"副官：離陸準備完了。宇宙ステーションへ向かいましょう。",flight:"副官：大気圏を離脱し、宇宙ステーションへ航行します。",dock:"港湾管制：入港許可。自動誘導中です。",disembark:"副官：入港しました。船を降りましょう。",officer:"管理官：オーウェン氏が会いたいといっています。",cityRide:"副官：港の二人乗りバギーまでついてきてください。",owen:"副官：オーウェン氏の会社まで歩きましょう。",delivery:"オーウェン氏：ようこそ。開拓地への配送任務をお願いできますか。",done:"初任務受領！ 配送へ出発できるようになりました。"};
+ q("[data-secondary]").onclick=()=>{if(L().stage==="pirateRescue"){rescueState(L()).decision="federal";next("relief");}};
+ const company=q("[data-company]");company.addEventListener("input",()=>{draw();});
+ const word={reentry:COMMS.reentry[1],crash:COMMS.crash[1],scan:COMMS.scan[1],travel:"副官：採掘地点に向かっています。",collect:"副官：隕鉄を1個集めましょう。私についてきてください。",return:"副官：集まりましたね。バギーまで歩いて戻りましょう。",workshop:"副官：工作スペースへ案内します。私についてきてください。",smelt:"副官：精錬機に隕鉄を1個投入してください。",smelting:"精錬機：隕鉄を溶解・成形中",bar:"副官：鉄の丸棒ができました。",machine:"副官：加工担当のエンジニアに丸棒を渡しましょう。",cut:"加工担当：丸棒を受け取りました。加工します。",cutting:"加工機：エネルギージェネレータの修理軸を切削中",part:"副官：加工品を取り出してください。",engineer:"副官：機関士のところへ行きましょう。",repair:"機関士：その修理軸があれば発電機を直せます。",repairing:"機関士：部品を交換して、発電機を起動します。",helm:"副官：修理完了。操縦席へ案内します。",launch:"副官：離陸準備完了。宇宙ステーションへ向かいましょう。",flight:"副官：大気圏を離脱し、宇宙ステーションへ航行します。",dock:"港湾管制：入港許可。自動誘導中です。",disembark:"副官：入港しました。船を降りましょう。",officer:"管理官：オーウェン氏が会いたいといっています。",cityRide:"副官：港の二人乗りバギーまでついてきてください。",owen:"副官：オーウェン氏の会社まで歩きましょう。",delivery:"オーウェン氏：ようこそ。開拓地への配送任務をお願いできますか。",done:"初任務受領！ 配送へ出発できるようになりました。"};
  function draw(){
   const l=L(),s=l.stage,active=s!=="done",vv=v(),f=!vv?.active&&frame(),d=vv?.carrierDocking,p=d?.visitor;
   root.hidden=Boolean(xrUI?.active)||(!active&&hiddenDone);
@@ -6540,11 +6612,18 @@ function installMonitorLesson(notify,save){
   q("[data-progress]").textContent=active?"導入任務 "+(STORY_STAGES.indexOf(s)+1)+"/"+(STORY_STAGES.length-1):"導入任務 完了";
   const ready=s==="machine"&&vv?.interior&&latheGoal(vv.interior),oreReady=s==="collect"&&oreNodes().some(n=>miningDistance(controller,n)<=MINING_REACH_M),buggyReady=s==="return"&&!vv?.active&&!driving&&nearBuggy(),helmReady=s==="helm"&&vv?.isNearSeat(),portReady=s==="cityRide"&&!l.portRideStarted&&portBuggyReady();
   const officerReady=p&&d.monitorOfficer&&Math.hypot(p.x-d.monitorOfficer.x,p.z-d.monitorOfficer.z)<2.2;
-  const action={collect:actions.active?"採掘中…":oreReady?"隕鉄を採掘":"隕鉄へ歩いて近づく",return:manualDrive?(hangarBuggy.monitorReturnReady()?"自動入庫":"船尾ランプへ運転"):(driving||vv?.active?"帰艦・自動入庫中…":buggyReady?"バギーに乗って運転":"バギーまで歩いてください"),smelt:"隕鉄を1個投入",bar:"鉄の丸棒を入手",machine:ready?"丸棒を加工担当に渡す":"副官について歩いてください",part:"加工品を受け取る",repair:"加工物を機関士に渡す",helm:helmReady?"操縦席に座る":"副官について操縦席へ歩く",launch:"🚀 離陸",disembark:vv?.seated?"席を立つ":null,officer:officerReady?"入港証を受け取る":"管理官が近づいています…",cityRide:l.portRideStarted?null:portReady?"二人乗りバギーに同乗":"副官についてバギーまで歩く",delivery:"配送任務を受ける",done:"探索を続ける"}[s];
+  const action={crash:vv?.seated?"席を立つ":null,scan:"地表スキャン",help:"助ける",pirateRescue:"負傷者を救助する",invitation:"宇宙ステーションへ",collect:actions.active?"採掘中…":oreReady?"隕鉄を採掘":"隕鉄へ歩いて近づく",return:manualDrive?(hangarBuggy.monitorReturnReady()?"自動入庫":"船尾ランプへ運転"):(driving||vv?.active?"帰艦・自動入庫中…":buggyReady?"バギーに乗って運転":"バギーまで歩いてください"),smelt:"隕鉄を1個投入",bar:"鉄の丸棒を入手",machine:ready?"丸棒を加工担当に渡す":"副官について歩いてください",part:"加工品を受け取る",repair:"加工物を機関士に渡す",helm:helmReady?"操縦席に座る":"副官について操縦席へ歩く",launch:"🚀 離陸",disembark:vv?.seated?"席を立つ":null,officer:officerReady?"入港証を受け取る":"管理官が近づいています…",cityRide:l.portRideStarted?null:portReady?"二人乗りバギーに同乗":"副官についてバギーまで歩く",delivery:"輸送委託契約を締結する",done:"探索を続ける"}[s];
   const wording=manualDrive?"副官：船の前まで運転してください。MOVEでステアリング、アクセル・ブレーキで走行します。":s==="cityRide"&&l.portRideStarted?"副官：会社まで運転します。":s==="disembark"&&!vv?.seated?"副官：先導します。ハッチまでスティックで歩いてください。":word[s];
-  message.textContent=feedback||wording+(s==="collect"?" （"+Math.min(l.ore,STORY_ORE_COUNT)+"/"+STORY_ORE_COUNT+"）":s==="smelting"?" "+Math.round(l.workElapsed/6*100)+"%":s==="cutting"?" "+Math.round(l.cutStep/10*100)+"%":s==="repairing"?" "+Math.round(l.workElapsed/6*100)+"%":"");
+  const comm=COMMS[s],speaker=q("[data-speaker]"),battle=q("[data-battle]"),secondary=q("[data-secondary]");
+  speaker.hidden=!comm;speaker.textContent=comm?.[0]||"";root.dataset.communication=String(!!comm);
+  root.dataset.emergency=String(s==="battle"||s==="reentry");
+  company.hidden=s!=="delivery";secondary.hidden=s!=="pirateRescue";secondary.textContent="連邦軍に救助を委ねる";
+  battle.hidden=s!=="battle";
+  if(s==="battle"){const r=rescueState(l),n=Math.max(0,Math.ceil(RELIEF_SECONDS-r.elapsed));battle.textContent="連邦軍到着まで "+Math.floor(n/60)+":"+String(n%60).padStart(2,"0")+"　民間船 船体 "+Math.round(r.civilianHull)+"%";}
+  const lift=p&&spokeLiftPose(p);const line=s==="dock"&&vv?.carrierDocking?vv.phase:lift?"スターウェイ本社・高速展望エレベーター　"+Math.round(lift.progress*100)+"%":s==="retreat"&&!rescueState(l).threat?"連邦軍：救援に到着しました。敵艦の生存者を捜索します。":comm?.[1]||wording;
+  message.textContent=feedback||line+(s==="collect"?" （"+Math.min(l.ore,STORY_ORE_COUNT)+"/"+STORY_ORE_COUNT+"）":s==="smelting"?" "+Math.round(l.workElapsed/6*100)+"%":s==="cutting"?" "+Math.round(l.cutStep/10*100)+"%":s==="repairing"?" "+Math.round(l.workElapsed/6*100)+"%":"");
   button.hidden=!action;button.textContent=action||"";
-  button.disabled=s==="collect"&&(!oreReady||!!actions.active)||s==="machine"&&!ready||s==="officer"&&!officerReady||s==="return"&&!(buggyReady||manualDrive&&hangarBuggy.monitorReturnReady())||s==="helm"&&!helmReady||s==="cityRide"&&!portReady;
+  button.disabled=s==="delivery"&&!company.value.trim()||s==="collect"&&(!oreReady||!!actions.active)||s==="machine"&&!ready||s==="officer"&&!officerReady||s==="return"&&!(buggyReady||manualDrive&&hangarBuggy.monitorReturnReady())||s==="helm"&&!helmReady||s==="cityRide"&&!portReady;
  }
  return {reset(){bound=null;path=null;key="";initialCut=false;combatHidden.clear();},tick(dt){
   if(!renderer||!controller||!planet||!actions||!squad||!hangarBuggy||xrUI?.active)return;
@@ -6553,10 +6632,36 @@ function installMonitorLesson(notify,save){
   if(vv)vv.monitorIntro=s!=="done";
   renderer.monitorStory=l;
   if(!vv?.active&&!hangarBuggy.surfaceDriving&&controller.travelMode==="walk"&&controller.altitudeM<=12.01&&controller.moving){const cam=renderer.cameraController;if(cam.mode!=="follow")cam.setMode("follow",controller);cam.config.yawOffset=0;cam.config.distanceM=5.5;cam.config.pitchRad=.22;}
-  if(s!=="done"&&vv?.active){const c=combat();if(c){if(!combatHidden.has(c))combatHidden.set(c,c.targets);if(c.targets.length)c.targets=[];}}
-  if(s==="done"){for(const [c,targets] of combatHidden){if(c.encounterOrigin&&targets.length)for(const t of targets)t.position=t.position.map((n,i)=>n+c.encounterOrigin[i]);c.targets=targets;}combatHidden.clear();if(vv?.carrierDocking?.visitor){vv.carrierDocking.visitor.monitorRide=false;vv.carrierDocking.visitor.monitorGuide=null;vv.carrierDocking.visitor.monitorParkedBuggy=l.companyBuggy||null;}}
-  else if(!l.generatorReady){setGenerator(false);}
-  if(s==="travel"&&!vv?.active){
+  if(s!=="done"&&vv?.active){const c=combat();if(c){
+   if(!combatHidden.has(c))combatHidden.set(c,c.targets);
+   if(RESCUE_STAGES.includes(s))rescueContacts(c,vv);
+   if(s==="battle")c.targets=combatHidden.get(c);
+   else if(s==="retreat"&&rescueState(l).threat){
+    c.targets=combatHidden.get(c).filter(t=>t.hp>0);c.ceasefireUntil=c.elapsed+2;
+    for(const t of c.targets){t.position=t.position.map((n,i)=>n+(i===2?dt*1350:0));}
+   }else if(c.targets.length)c.targets=[];
+  }}
+  if(s==="done"){for(const [c,targets] of combatHidden){if(!c.monitorRescue){if(c.encounterOrigin&&targets.length)for(const t of targets)t.position=t.position.map((n,i)=>n+c.encounterOrigin[i]);c.targets=targets;}else c.targets=[];}combatHidden.clear();if(vv?.carrierDocking?.visitor){vv.carrierDocking.visitor.monitorRide=false;vv.carrierDocking.visitor.monitorGuide=null;vv.carrierDocking.visitor.monitorParkedBuggy=l.companyBuggy||null;}}
+  else if(!l.generatorReady&&!["reentry"].includes(s)){setGenerator(false);}
+  if(s==="reentry"&&vv?.active){
+   if(vv.status==="entry"){vv.throttle=.72;vv.pitchDeg=-12;}
+   if(vv.status==="atmosphere"){
+    vv.gearMode="down";vv.pitchDeg=0;vv.airSpeed=0;vv.airEast=0;vv.airNorth=0;
+    vv.airAltitude=Math.min(vv.airAltitude,180);vv.beginVTOL();
+   }
+   if(vv.status==="vtol"){vv.airAltitude=Math.max(0,vv.airAltitude-dt*22); }
+   if(vv.status==="landed"){l.generatorReady=false;setGenerator(false);next("crash");}
+  }else if(s==="crash"){if(!vv?.active)next("scan");else exitShip(dt,true);}
+  else if(s==="distress"||s==="federal"||s==="civilian"||s==="warning"||s==="owenRadio"){
+   if(timedStage(l,dt,s==="warning"?4:7)){
+    if(s==="warning"){battleStart();next("battle");}
+    else next({distress:"federal",federal:"civilian",civilian:"help",owenRadio:"invitation"}[s]);
+   }
+  }else if(s==="battle"){battleStep(dt);}
+  else if(s==="relief"&&timedStage(l,dt,4)){next("retreat");}
+  else if(s==="retreat"&&timedStage(l,dt,5)){
+   const c=combat();if(c){c.targets=[];c.locked=[];c.projectiles=[];}next("owenRadio");
+  }else if(s==="travel"&&!vv?.active){
    if(enterRide()&&hangarBuggy.monitorRide?.arrived&&hangarBuggy.monitorEndRide()){
     renderer.monitorResources=l.stones;renderer.patchKey=null;const a=squad.get("scout");if(a){const c=a.control;c.x=controller.x-1.8;c.z=controller.z+1.8;c.travelMode="walk";c.jumpY=0;c.jumpV=0;c.clearMoveTarget();c.altitudeM=2.5;c.targetAltitude(2.5);const g=c.locationAt(c.x,c.z);c.lat=g.lat;c.lon=g.lon;}next("collect");
    }
@@ -6588,7 +6693,11 @@ function installMonitorLesson(notify,save){
   }else if(s==="flight"||s==="dock"){if(vv?.isCarrierDocked()&&s==="dock")next("disembark");else flightStep(dt);}
   else if(s==="disembark")exitShip(dt);
   else if(s==="officer")officer(dt);
-  else if(s==="cityRide"||s==="owen")portMove(dt,s==="cityRide");
+  else if(s==="cityRide"||s==="owen"){
+   const visitor=vv?.carrierDocking?.visitor;
+   if(visitor?.spokeLift){if(finishSpokeLift(visitor)){save();next("delivery");}}
+   else portMove(dt,s==="cityRide");
+  }
   if(vv?.carrierDocking?.visitor&&["cityRide","owen","delivery","done"].includes(l.stage))vv.carrierDocking.visitor.monitorOwen=true;
   elapsed+=dt;if(elapsed>=.15){elapsed=0;draw();}
  }};

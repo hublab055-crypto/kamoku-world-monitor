@@ -88,3 +88,11 @@ html[data-monitor-tutorial="active"] #seamless-ship{background:transparent!impor
 html[data-monitor-tutorial="active"] #seamless-ship #ship-instructions,
 html[data-monitor-tutorial="active"] #seamless-ship #ship-prompt{display:none!important}
 html[data-monitor-tutorial="active"] #space-flight.integrated .flight-head{background:transparent!important;box-shadow:none!important;border:0!important}
+/* Speaker-labelled communication bubbles; no blocking overlay over steering. */
+html[data-monitor-tutorial="active"] #monitor-lesson[data-communication="true"] [data-text]{background:#102e40e8;border:1px solid #6aabba;border-radius:3px 12px 12px 12px;padding:8px 11px;white-space:normal;text-shadow:none;box-shadow:0 4px 18px #0006}
+#monitor-lesson [data-speaker]{width:max-content;max-width:100%;color:#b5ecff;background:#0b2436;border-radius:6px 6px 0 0;padding:4px 9px;font-size:11px;font-weight:750;text-shadow:none}
+#monitor-lesson[data-emergency="true"] [data-speaker]{background:#802f35;color:#fff}
+#monitor-lesson[data-emergency="true"] [data-text]{border-color:#d86b70}
+#monitor-lesson [data-battle]{background:#1b283bdf;border-radius:6px;padding:5px 8px;text-align:center;font-variant-numeric:tabular-nums;color:#ffc1b0}
+#monitor-lesson [data-company],#monitor-lesson [data-secondary]{display:block;pointer-events:auto;margin:5px auto;width:min(100%,240px);box-sizing:border-box;padding:8px;background:#142f42;color:#fff;border:1px solid #74b6ce;border-radius:6px;font:inherit}
+#monitor-lesson [data-company][hidden],#monitor-lesson [data-secondary][hidden]{display:none!important}

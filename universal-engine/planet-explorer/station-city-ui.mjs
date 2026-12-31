@@ -1,5 +1,5 @@
-import {INVESTOR_ID,enterprisePortfolio,ENTERPRISE_PERIOD_SECONDS,STATION_ENTERPRISES} from "./station-enterprises.mjs?v=20261229-enterprise";
-import {CITY_NPCS,CITY_TOPICS,beginCityChat,isCity,cityNearby} from "./station-city.mjs?v=20261230-story";
+import {INVESTOR_ID,enterprisePortfolio,ENTERPRISE_PERIOD_SECONDS,STATION_ENTERPRISES} from "./station-enterprises.mjs?v=20261231-rescue-ring";
+import {CITY_NPCS,CITY_TOPICS,beginCityChat,isCity,cityNearby} from "./station-city.mjs?v=20261231-rescue-ring";
 import {CITY_GOODS} from "./station-city-market.mjs?v=20261229-enterprise";
 import {marketPrice} from "./workshop-market.mjs?v=20261229-enterprise";
 const fmt=n=>(n||0).toLocaleString("ja-JP");
@@ -34,7 +34,7 @@ export function showCityPanel(host,{id,person,ledger,getPerson,notify,close,refr
   }));
   if(npc===INVESTOR_ID&&city.enterprise){
    const e=city.enterprise,portfolio=enterprisePortfolio(e);
-   el("h3","ハート投資・経営台帳");
+   el("h3","スターウェイ投資・経営台帳");
    el("p","第 "+e.period+" 期決算 ｜ 投資家手元資金 "+fmt(e.cash)+" UC");
    el("p","出資 "+portfolio.length+"社 ｜ 累計出資 "+fmt(portfolio.reduce((a,c)=>a+c.invested,0))+" UC ｜ 累計配当 "+fmt(e.dividends)+" UC");
    el("p","ゲーム進行中 "+ENTERPRISE_PERIOD_SECONDS+"秒ごとに経営判断・決算を更新");
@@ -55,7 +55,7 @@ export function showCityPanel(host,{id,person,ledger,getPerson,notify,close,refr
  const shop=id.slice("city-shop-".length),near=cityNearby(p).find(q=>q.id===id);
  if(!near?.available)return close();
  el("h3",near.name);el("p","残高 "+fmt(ledger.market.balance)+" UC");
- const company=city.enterprise?.companies[shop];if(company&&STATION_ENTERPRISES[shop]){const status=enterprisePortfolio(city.enterprise).find(c=>c.id===shop);el("p","ハート取締役 出資比率 "+(status.stake*100).toFixed(1)+"% ｜ "+status.policyLabel);}
+ const company=city.enterprise?.companies[shop];if(company&&STATION_ENTERPRISES[shop]){const status=enterprisePortfolio(city.enterprise).find(c=>c.id===shop);el("p","ベケット取締役 出資比率 "+(status.stake*100).toFixed(1)+"% ｜ "+status.policyLabel);}
  if(shop==="hardware"){
   el("p","船内工作室と共通の素材・締結部品を取引します。");
   for(const s of ledger.stacks||[]){

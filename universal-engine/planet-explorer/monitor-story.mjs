@@ -1,16 +1,16 @@
 /** Original monitor campaign: deterministic guide controls and explicit, saveable steps. */
 export const STORY_BAR_ID="monitor-story-iron-bar-v2";
-export const STORY_STAGES=Object.freeze(["travel","collect","return","workshop","smelt","smelting","bar","machine","cut","cutting","part","engineer","repair","repairing","helm","launch","flight","dock","disembark","officer","cityRide","owen","delivery","done"]);
+export const STORY_STAGES=Object.freeze(["reentry","crash","scan","travel","collect","return","workshop","smelt","smelting","bar","machine","cut","cutting","part","engineer","repair","repairing","helm","launch","flight","distress","federal","civilian","help","warning","battle","pirateRescue","relief","retreat","owenRadio","invitation","dock","disembark","officer","cityRide","owen","delivery","done"]);
 export const STORY_SMELTER=Object.freeze({x:5.65,z:4.35,width:.8,depth:.85});
 export const STORY_COMPANY=Object.freeze({x:34,z:-581});
 export const STORY_PORT="orbital-station";
 export const STORY_ORE_COUNT=1;
 export const STORY_ORE_ID="monitor-meteorite-";
-export function newStory(bodyId){return {version:2,stage:"travel",bodyId,stones:[],ore:0,oreLoaded:false,generatorReady:false,barId:STORY_BAR_ID,cutStep:0,workElapsed:0};}
+export function newStory(bodyId){return {version:2,stage:"reentry",bodyId,stones:[],ore:0,oreLoaded:false,generatorReady:false,barId:STORY_BAR_ID,cutStep:0,workElapsed:0};}
 export function isStoryStage(stage){return STORY_STAGES.includes(stage);}
 export function storyAdvance(s,next){
  const n=STORY_STAGES.indexOf(s.stage),m=STORY_STAGES.indexOf(next);
- if(m!==n+1)throw Error("導入任務の工程順序が不正です");
+ if(m!==n+1&&!(s.stage==="battle"&&next==="relief"))throw Error("導入任務の工程順序が不正です");
  s.stage=next;s.workElapsed=0;return s;
 }
 export function guidedPedals(p,target,{returning=false}={}){

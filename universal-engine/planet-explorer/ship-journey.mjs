@@ -2,7 +2,7 @@ import {ShipPowerPlant} from "./ship-power-plant.mjs";
 import {isStationPort,isDockPort} from "./space-station.mjs?v=20261227-city-expansion";
 import {normalizeRadarRange} from "./ship-radar.mjs?v=20261223-defense-watch";
 import {ShipAirlock,INNER_HATCH_Z,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,roofAirlockNear} from "./ship-deck-operations.mjs?v=20261229-mech-return";
-import {restoreCarrierDocking,carrierDockingLabel,tickCarrierDocking} from "./carrier-docking.mjs?v=20261230-story";
+import {restoreCarrierDocking,carrierDockingLabel,tickCarrierDocking} from "./carrier-docking.mjs?v=20261231-rescue-ring";
 import {atHub} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
 import {SHIP_STERN,EXIT_RAMP,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
 import {bodyById,systemIdFor} from "./solar-system.mjs?v=20261112-warp";

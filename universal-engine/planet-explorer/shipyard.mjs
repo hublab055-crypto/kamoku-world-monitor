@@ -1,4 +1,4 @@
-import {createLargeSession,restoreLargeSession,largeAction,canLeaveLargeShip} from "./large-ship.mjs?v=20261227-sphere";
+import {createLargeSession,restoreLargeSession,largeAction,canLeaveLargeShip} from "./large-ship.mjs?v=20261231-rescue-ring";
 // ASTRA-01 large-ship construction. All quantities, duration and costs are
 // fictional game balance values; materials are bulk kits, not real kg.
 export const YARD_CENTER=Object.freeze([410,0,0]);
@@ -66,7 +66,7 @@ export function restoreShipyard(raw){
  for(const s of (Array.isArray(raw.ships)?raw.ships:[]).slice(0,8)){
   if(!s||!/^Y-S-\d+$/.test(s.id)||!own(YARD_TEMPLATES,s.template)||!int(s.structure,0,3)||!register(s.id))continue;
   const extensions=int(s.extensions,0,5)&&shipDesign(s).length+30*s.extensions<=YARD_MAX_LENGTH?s.extensions:0;
-  const ship={id:s.id,template:s.template,name:safeName(s.name,shipName(s)),structure:s.structure,design:shipDesign(s),fuel:Number.isFinite(s.fuel)?Math.min(100,Math.max(0,s.fuel)):100,extensions,reinforced:!!s.reinforced,commissioned:!!s.commissioned&&s.structure===3,modules:{}};
+  const ship={id:s.id,template:s.template,name:safeName(s.name,shipName(s)),structure:s.structure,design:shipDesign(s),fuel:Number.isFinite(s.fuel)?Math.min(100,Math.max(0,s.fuel)):100,extensions,reinforced:!!s.reinforced,commissioned:!!s.commissioned&&s.structure===3,modules:{},cargoManifest:Object.fromEntries(Object.keys(YARD_MATERIALS).map(k=>[k,int(s.cargoManifest?.[k],0,10000)?s.cargoManifest[k]:0]))};
   for(const k of Object.keys(YARD_SLOTS)){const p=s.modules?.[k];if(ship.structure===3&&partOk(p)&&p.slot===k&&register(p.id))ship.modules[k]=cleanPart(p);}
   y.ships.push(ship);
  }
@@ -124,16 +124,23 @@ export function shipyardAction(market,action,args={},persist=()=>{},now=Date.now
   if(action==="tick"){msg=finish(y);}
   else {
    if(y.job)throw Error("現在の工程が完了するまでお待ちください");
-   if(y.session&&!["board","large-action","large-leave"].includes(action))throw Error("先に大型艦を帰港させ下船してください");
+   if(y.session&&!["board","large-action","large-leave","shuttle-load"].includes(action))throw Error("先に大型艦を帰港させ下船してください");
    if(action==="board"){
     const s=dockedRequired(y);if(!s.commissioned||!allInstalled(s))throw Error("竣工済みの全ユニット装着艦のみ乗船できます");
     if(!y.session)y.session=createLargeSession(shipRatings(s),s.fuel??100);msg="大型艦へ乗船："+s.name;
    }else if(action==="large-action"){
     const s=dockedRequired(y);if(!y.session)throw Error("大型艦に乗船してください");
     const r=largeAction(y.session,shipRatings(s),args.action,args);if(!r.ok)throw Error(r.message);msg=r.message;
+   }else if(action==="shuttle-load"){
+    const s=dockedRequired(y),session=y.session,k=args.material;
+    if(!session||session.shuttle||!canLeaveLargeShip(session,shipRatings(s))||!own(YARD_MATERIALS,k)||y.materials[k]<1)throw Error("係留中の乗降ロビーと倉庫在庫を確認してください");
+    s.cargoManifest??={};const sum=Object.values(s.cargoManifest).reduce((a,b)=>a+b,0);if(sum>=20)throw Error("シャトル1便の積載上限20キット");
+    y.materials[k]--;s.cargoManifest[k]=(s.cargoManifest[k]||0)+1;msg=YARD_MATERIALS[k].name+" を大型艦貨物台帳へ搬入";
    }else if(action==="large-leave"){
     const s=dockedRequired(y);if(!y.session||!canLeaveLargeShip(y.session,shipRatings(s)))throw Error("乾ドックの乗降ハッチまで戻ってください");
-    s.fuel=y.session.fuel;y.session=null;msg="造船所管制盤へ戻りました";
+    s.fuel=y.session.fuel;
+    if(y.session.shuttle){for(const k of Object.keys(YARD_MATERIALS)){const n=s.cargoManifest?.[k]||0;if(y.materials[k]+n>10000)throw Error("荷下ろし先の倉庫が満杯です");y.materials[k]+=n;if(s.cargoManifest)s.cargoManifest[k]=0;}msg="中型シャトル到着：乗員下船・貨物荷下ろし完了";}
+    else msg="造船所管制盤へ戻りました";y.session=null;
    }else if(action==="buy"){
     const k=args.material,n=args.quantity;if(!own(YARD_MATERIALS,k)||!int(n,1,100))throw Error("資材・購入数を確認");
     if(y.materials[k]+n>10000)throw Error("造船倉庫上限");
