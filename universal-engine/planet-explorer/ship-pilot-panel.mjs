@@ -1,4 +1,4 @@
-import {SHIP_WEAPONS} from "./space-combat.mjs?v=20261231-orbital-nav";
+import {SHIP_WEAPONS} from "./space-combat.mjs?v=20261231-bridge-decisions";
 const STORAGE_KEY="ue:pilot-action-slots:v1";
 
 export function installShipPilotPanel({getVoyage,getCombat,switchWeapon,getCargo,actionOptions,defaults,commands}){

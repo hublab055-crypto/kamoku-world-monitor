@@ -1,5 +1,5 @@
 import {avatarBaseModel,avatarModelScale,avatarMeshPalette,juvenileAvatar,avatarSafeOutfit,avatarSafeAppearance} from "./avatar-model-profiles.mjs";
-import {shipSeatOffset} from "./ship-seat-alignment.mjs";
+import {shipSeatOffset} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
 import {deformAvatarV10Face} from "./avatar-v10-face.mjs?v=1";
 import {deformAvatarReviewFace} from "./avatar-review-face.mjs?v=20261114-original";
 import {reviewShaderParams,reviewHairPreset} from "./avatar-review-adapter.mjs?v=20261114-original";

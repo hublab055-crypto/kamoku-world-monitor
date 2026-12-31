@@ -5,9 +5,9 @@ import {normalizeRadarRange} from "./ship-radar.mjs?v=20261223-defense-watch";
 import {ShipAirlock,INNER_HATCH_Z,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,roofAirlockNear} from "./ship-deck-operations.mjs?v=20261231-m01-utility";
 import {restoreCarrierDocking,carrierDockingLabel,tickCarrierDocking} from "./carrier-docking.mjs?v=20261231-orbital-nav";
 import {atHub} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
-import {SHIP_STERN,EXIT_RAMP,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
+import {SHIP_STERN,EXIT_RAMP,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261231-bridge-decisions";
 import {bodyById,systemIdFor} from "./solar-system.mjs?v=20261112-warp";
-import {SpaceVoyage} from "./space-voyage.mjs?v=20261229-mech-return";
+import {SpaceVoyage} from "./space-voyage.mjs?v=20261231-bridge-decisions";
 import {ShipInterior,PILOT_SEAT_Z,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=20261231-m01-utility";
 import {normalizeTurrets} from "./ship-turrets.mjs?v=20261231-m01-utility";
 import {advanceManualRoute,advanceRouteMotion,routeIntercept,remainingRouteFraction} from "./ship-route-motion.mjs?v=20261110-brake";
@@ -99,7 +99,7 @@ export class ShipJourney{
   this.syncAirlock();
   this.interior.mode=this.seated?"cockpit":"interior";
   this.interior.seated=this.seated;
-  if(this.seated){this.interior.z=PILOT_SEAT_Z;this.interior.deck="upper";}
+  if(this.seated){this.interior.x=0;this.interior.z=PILOT_SEAT_Z;this.interior.deck="upper";}
   if(!this.canOpenHatch()&&!(orbitalSaved&&this.interior.deck==="lower"&&this.interior.z>INNER_HATCH_Z+.3))this.hatchOpen=false;
   this.airlockWalk=null;this.airlockSequence=null;this.airlockMessage="";
   // Restore the crew's ownership if an NPC was actually in the lock or slope

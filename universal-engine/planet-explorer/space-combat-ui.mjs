@@ -4,13 +4,13 @@ import {nextRadarRange,normalizeRadarRange} from "./ship-radar.mjs?v=20261223-de
 import {CARRIER_ID,carrierDockingLabel,requestCarrierDocking,toggleCarrierAssist,cancelCarrierDocking,departCarrier} from "./carrier-docking.mjs?v=20261231-orbital-nav";
 import {pickShipContact} from "./ship-view-gestures.mjs?v=20261109-cabin-tap";
 import {installShipService} from "./ship-service-ui.mjs?v=20261229-mech-return";
-import {installTurretEditor} from "./ship-turret-editor.mjs?v=20261229-mech-return";
-import {normalizeTurrets} from "./ship-turrets.mjs?v=20261229-mech-return";
-import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261231-orbital-nav";
-import {xrCockpitControlHit} from "./ship-control-hit.mjs?v=20261229-mech-return";
-import {xrHologramControlHit} from "./ship-hologram-vr.mjs?v=20261231-orbital-nav";
-import {installCockpitDashboard} from "./ship-cockpit-dashboard-ui.mjs?v=20261229-mech-return";
-import {installSpaceIndustryUI} from "./space-resource-industry-ui.mjs?v=20261231-orbital-nav";
+import {installTurretEditor} from "./ship-turret-editor.mjs?v=20261231-bridge-decisions";
+import {normalizeTurrets} from "./ship-turrets.mjs?v=20261231-bridge-decisions";
+import {SpaceCombat,SHIP_WEAPONS,combatEligible,shipContactDistance} from "./space-combat.mjs?v=20261231-bridge-decisions";
+import {xrCockpitControlHit} from "./ship-control-hit.mjs?v=20261231-bridge-decisions";
+import {xrHologramControlHit} from "./ship-hologram-vr.mjs?v=20261231-bridge-decisions";
+import {installCockpitDashboard} from "./ship-cockpit-dashboard-ui.mjs?v=20261231-bridge-decisions";
+import {installSpaceIndustryUI} from "./space-resource-industry-ui.mjs?v=20261231-bridge-decisions";
 
 /** Screen-space markers share the real WebGL ship projection. XR uses the
  * same projected contacts for gaze dwell, but no DOM markers in the headset.

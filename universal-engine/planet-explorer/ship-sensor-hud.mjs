@@ -1,6 +1,6 @@
 import {systemIdFor} from "./solar-system.mjs?v=20261112-warp";
-import {shipCameraPose} from "./ship-view-controls.mjs?v=20261229-mech-return";
-import {shipSensorContacts,projectShipHudTarget} from "./ship-space-visuals.mjs?v=20261231-orbital-nav";
+import {shipCameraPose} from "./ship-view-controls.mjs?v=20261231-bridge-decisions";
+import {shipSensorContacts,projectShipHudTarget} from "./ship-space-visuals.mjs?v=20261231-bridge-decisions";
 
 /** Transparent in-scene contact typography, never a boxed viewport/window.
  * Reads exactly the same world positions and ranges as WebGL ship meshes.

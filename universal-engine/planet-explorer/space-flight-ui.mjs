@@ -1,15 +1,15 @@
 import {isStationPort,dockPortId} from "./space-station.mjs?v=20261231-orbital-nav";
 import {CREW_GESTURES,crewGestureVisible} from "./ship-crew-greetings.mjs?v=20261231-deck-training";
-import {shipEncounterPosition} from "./space-combat.mjs?v=20261231-orbital-nav";
+import {shipEncounterPosition} from "./space-combat.mjs?v=20261231-bridge-decisions";
 import {departCarrier,cancelCarrierDocking} from "./carrier-docking.mjs?v=20261231-orbital-nav";
 import {pickShipContact,installShipViewGestures} from "./ship-view-gestures.mjs?v=20261219-screw-rack";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
-import {installShipInterior3D} from "./ship-interior-3d.mjs?v=20261231-deck-training";
-import {groundScenePhase} from "./ship-shared-scene.mjs?v=20261231-deck-training";
-import {shipTouchAxes,shipTouchPilot} from "./ship-view-controls.mjs?v=20261229-mech-return";
+import {installShipInterior3D} from "./ship-interior-3d.mjs?v=20261231-bridge-decisions";
+import {groundScenePhase} from "./ship-shared-scene.mjs?v=20261231-bridge-decisions";
+import {shipTouchAxes,shipTouchPilot} from "./ship-view-controls.mjs?v=20261231-bridge-decisions";
 import {normalizeShipViewSettings,shipCameraStickDelta} from "./ship-dashboard-layout.mjs?v=20261116-crew-recall-v1";
-import {installShipSensorHUD} from "./ship-sensor-hud.mjs?v=20261231-orbital-nav";
-import {installShipCockpitHologram} from "./ship-cockpit-hologram.mjs?v=20261231-orbital-nav";
+import {installShipSensorHUD} from "./ship-sensor-hud.mjs?v=20261231-bridge-decisions";
+import {installShipCockpitHologram} from "./ship-cockpit-hologram.mjs?v=20261231-bridge-decisions";
 import {windshieldTelemetry,windshieldBodyId,paintWindshieldHUD} from "./ship-windshield-hud.mjs?v=20261116-pitch-ladder";
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function disk(ctx,x,y,r,color){
@@ -19,7 +19,7 @@ function disk(ctx,x,y,r,color){
  ctx.fillStyle=gradient;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
  ctx.strokeStyle="#b3c8e08a";ctx.lineWidth=1;ctx.stroke();
 }
-import {driverSteeringInput} from "./buggy-drive.mjs?v=20261229-mech-return";
+import {driverSteeringInput} from "./buggy-drive.mjs?v=20261231-bridge-decisions";
 export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,onSave,getCargo,getCompanions,getWorldCanvas,getWorldRenderer,notify,onEditAvatar,onExitCrewTest,crewAvatarReady=()=>true,getCombat=()=>null,switchWeapon=()=>{},onHatch=()=>{},onCrewSpeech=()=>{},onOfficerCommand=()=>false,onArmoryTap=()=>false,crewRestrictedUnlocked=()=>false}){
  const style=document.createElement("style");
  style.textContent=`
@@ -63,6 +63,11 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
   background:#0a293be9;border:1px solid #68cabfc9;border-radius:12px;
   box-shadow:0 2px 15px #0007;color:#ecfffa;font:12px/1.5 system-ui;
   transform:translate(-50%,-120%);text-shadow:0 1px 2px #001}
+ #space-flight .bridge-decisions{pointer-events:auto;z-index:285;position:absolute;bottom:82px;left:50%;transform:translateX(-50%);width:min(330px,80vw);max-height:40%;overflow:auto;color:#e8f5fa;background:#102b3fef;border:1px solid #77b7c9;border-radius:9px;padding:8px;box-sizing:border-box}
+ #space-flight .bridge-decisions[hidden]{display:none!important}
+ #space-flight .bridge-decisions section{margin:4px 0;padding:5px;border-bottom:1px solid #53758a}
+ #space-flight .bridge-decisions button{display:block;width:100%;min-height:40px;margin:3px 0;border:1px solid #669aaf;border-radius:6px;color:#fff;background:#1b4057}
+ #space-flight .bridge-decisions small{color:#f5c77f}
  #space-flight .ship-crew-chat-bubble[hidden]{display:none!important}
  #space-flight .ship-crew-chat-bubble strong{display:block;font-size:11px;color:#8ee7db}
  #space-flight .ship-crew-chat-bubble::after{content:"";position:absolute;bottom:-6px;left:50%;
@@ -165,6 +170,37 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
  crewChatBubble.setAttribute("role","status");
  crewChatBubble.setAttribute("aria-live","polite");
  root.append(crewChatBubble);
+ const decisionPanel=document.createElement("div");decisionPanel.className="bridge-decisions";decisionPanel.hidden=true;
+ decisionPanel.setAttribute("aria-label","艦長の未決案件");root.append(decisionPanel);
+ let decisionKey="";
+ function renderDecisions(v){
+  const items=v.interior.bridge?.items||[];
+  decisionPanel.hidden=!items.length;
+  const key=items.map(i=>i.id).join(":");
+  if(key!==decisionKey){
+   decisionKey=key;decisionPanel.replaceChildren();
+   for(const item of items){
+    const section=document.createElement("section");
+    const title=document.createElement("strong");title.textContent=(item.speakerId==="navigator"?"副官":"火器管制官")+" — 判断待ち";
+    const prompt=document.createElement("div");prompt.textContent=item.text;
+    const timer=document.createElement("small");timer.dataset.decisionTimer=item.id;
+    section.append(title,prompt,timer);
+    for(const [id,label] of item.options){
+     const button=document.createElement("button");button.type="button";button.textContent=label;
+     button.onclick=()=>{const current=get();if(current!==v)return;
+      const result=v.interior.bridge.answer(item.id,id,v,getCombat?.());
+      notify?.(result.message);if(result.ok){onCrewSpeech(item.speakerId,result.message,v.interior);onSave?.();}renderDecisions(v);
+     };section.append(button);
+    }
+    decisionPanel.append(section);
+   }
+  }
+  for(const timer of decisionPanel.querySelectorAll("[data-decision-timer]")){
+   const item=items.find(i=>i.id===timer.dataset.decisionTimer);
+   const label=item?.remaining===null?"回答まで保持":"残り "+Math.ceil(item?.remaining||0)+" 秒";
+   if(timer.textContent!==label)timer.textContent=label;
+  }
+ }
  let chatKey="";
  const holograms=installShipCockpitHologram({root,getVoyage:get,getCombat,onLaunch,onTransfer,onLand,onHatch,switchWeapon,notify});
  const $=id=>root.querySelector("#"+id);
@@ -306,7 +342,12 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
  let crewTarget=null,crewView=false,activeVoyage=null;
  function showCrew(id){
   const current=get(),interior=current?.interior;
-  if(!interior||interior.mode!=="interior"||interior.seated||!interior.nearCrew().some(person=>person.id===id))return false;
+  if(!interior||!interior.nearCrew().some(person=>person.id===id))return false;
+  if(interior.seated&&["navigator","companion"].includes(id)){
+   const reply=interior.talk(id,current);
+   if(reply.ok){onCrewSpeech(id,reply.message,interior);renderDecisions(current);return true;}
+  }
+  if(interior.mode!=="interior"||interior.seated)return false;
   if(id==="navigator"&&!current.isCrewTest){
    const reply=interior.talk(id,current);
    if(reply?.ok&&onOfficerCommand(current)){
@@ -326,8 +367,9 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
   crewView=!crewView;syncShipCamera();
  });
  function renderCrewChat(v,interiorView){
-  const speech=v?.interior?.routine?.speech;
-  if(!speech||!interiorView||root.hidden){
+  const pending=v?.interior?.bridge?.items?.[0];
+  const speech=v?.interior?.bridge?.last?{...v.interior.bridge.last,topic:"報告"}:pending?{...pending,topic:"判断待ち"}:v?.interior?.routine?.speech;
+  if(!speech||(!interiorView&&(!v?.seated||chase||remotePilot))||root.hidden){
    crewChatBubble.hidden=true;chatKey="";return;
   }
   const viewport=unified?worldCanvas:shipCanvas;
@@ -596,10 +638,10 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
  function render(dt=0){
   const v=get();
   if(activeVoyage!==v){
-   activeVoyage=v;remotePilot=false;crewTarget=null;crewView=false;nearKey="";lastView="";
+   activeVoyage=v;decisionKey="";decisionPanel.replaceChildren();remotePilot=false;crewTarget=null;crewView=false;nearKey="";lastView="";
    root.classList.toggle("is-crew-test",Boolean(v?.isCrewTest));
   }
-  root.hidden=!v?.active||!!v.carrierDocking?.visitor;if(root.hidden){remotePilot=false;crewChatBubble.hidden=true;holograms.update({visible:false});held.clear();resetShipStick();resetLookStick();shipSensors.hide();return;}
+  root.hidden=!v?.active||!!v.carrierDocking?.visitor;if(root.hidden){remotePilot=false;decisionPanel.hidden=true;crewChatBubble.hidden=true;holograms.update({visible:false});held.clear();resetShipStick();resetLookStick();shipSensors.hide();return;}
   $("flight-crew-exit").hidden=!v.isCrewTest;
   $("flight-cancel").hidden=v.isCrewTest||!v.canCancelDeparture;
   $("flight-view").hidden=Boolean(v.isCrewTest);
@@ -615,7 +657,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
   $("flight-view").textContent=v.kind==="surface-to-surface"?(v.seated?"🚶 立って船内へ":"🪑 着席"):(interiorView?"🛰️ 操縦席の星図":"🚶 3D船内");
   if(lastView!==v.interior.mode){lastView=v.interior.mode;crewTarget=null;nearKey="";$("flight-dialogue").textContent="";}
   if(interiorView){updateNearby();if(!unified)ship3D.render();}
-   renderCrewChat(v,interiorView);
+   renderCrewChat(v,interiorView);renderDecisions(v);
 
   const target=bodyById(v.destinationId||(v.status==="atmosphere"?v.originId:null))||{name:"目的地未設定",color:"#a8e2e6"},origin=bodyById(v.originId);
   $("flight-route").textContent=v.isCrewTest?"船内クルーテスト":"🚀 "+origin.name+" → "+target.name+(v.navigationTarget?" ／ 🎯 "+v.navigationTarget.name:"");

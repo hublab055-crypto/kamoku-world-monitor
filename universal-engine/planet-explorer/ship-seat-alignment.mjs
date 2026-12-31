@@ -4,7 +4,7 @@ export const PILOT_CUSHION=Object.freeze({centerY:.53,height:.26});
 export const cushionTop=c=>c.centerY+c.height/2;
 export function crewSeatYaw(member){
  // Models face +Z; the navigator faces the bow (-Z).
- return member.id==="navigator"?Math.PI:member.yaw;
+ return member.yaw;
 }
 export function shipSeatOffset(rig,pose,top){
  const index=rig.nodes.findIndex(n=>/^(pelvis|hips|hip)$/i.test(n.name||""));
