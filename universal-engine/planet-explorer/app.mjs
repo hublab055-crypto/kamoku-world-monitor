@@ -1,4 +1,4 @@
-import {advanceOpening,aperture,blackout,dialogue,newOpening,openingSystems,orders,placeBedside} from "./monitor-opening.mjs?v=20261231-m01-utility";
+import {flightNoise,glideStep,glideLine,advanceOpening,aperture,blackout,dialogue,newOpening,openingSystems,orders,placeBedside} from "./monitor-opening.mjs?v=limb-glide-1";
 import {scheduledStarwayContacts} from "./starway-traffic.mjs?v=20261231-orbital-nav";
 import {facilityDistance,facilitySiteClear,groundFacilities} from "./starway-facility-scene.mjs?v=20261231-physical";
 import {industryActive} from "./starway-industries.mjs?v=20261231-physical";
@@ -81,7 +81,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261231-terra-orbit";
+import {ExplorerRenderer} from "./render.mjs?v=limb-glide-1";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {RESCUE_STAGES,COMMS,RELIEF_SECONDS,rescueState,advanceRelief,recordRetreat,acceptStarway,RESCUE_M01,isRescueM01} from "./monitor-episode.mjs?v=20261231-m01-utility";
@@ -541,6 +541,7 @@ function advanceSurfaceSecurity(v,combat,dt){
 }
 // Brief local game-warning tone. Browsers may require an initial user gesture.
 let shipAlarmAudio=null;
+const updateFlightNoise=flightNoise();
 const adaptiveAudio=new AdaptiveAudio({defaultMode:defaultSpaceMode(monitorEdition)});
 const spaceEffects=new SpaceEffects();
 adaptiveAudio.installControls();
@@ -578,6 +579,8 @@ function updateAdaptiveMusic(dt,active){
  let distance=0;
  if(!shipActive&&controller&&surfaceShip?.present(solarSystem?.currentId)){const pos=surfaceShip.offsetFromCoords(controller.origin,controller.x,controller.z,planet.radiusM);distance=pos?Math.hypot(pos.x-controller.x,pos.z-controller.z):Infinity;}
  const shots=(c?.takeSoundEvents?.()||[]).map(s=>({...s,distance:s.own?distance:s.distance}));
+ const descent=monitorEdition&&monitorLesson?.opening&&["opening","reentry"].includes(monitorLesson.stage);
+ updateFlightNoise(shipAlarmAudio,descent&&enabled&&!document.hidden?v:null,adaptiveAudio.effectsVolume*(crewVoice?.activeSpeaker ? .55:1));
  spaceEffects.tick({mode:adaptiveAudio.spaceMode,volume:adaptiveAudio.effectsVolume,pressure,onboard,own:true,distance,thrust:vesselThrust(v),shots,active:enabled&&!document.hidden});
 }
 function prepareShipAlarmAudio(){
@@ -6848,7 +6851,8 @@ function installMonitorLesson(notify,save){
   const officerReady=p&&d.monitorOfficer&&Math.hypot(p.x-d.monitorOfficer.x,p.z-d.monitorOfficer.z)<2.2;
   const action={crash:vv?.seated?"席を立つ":null,scan:"地表スキャン",help:"助ける",pirateRescue:"負傷者を救助する",invitation:l.stationApproach?"ASTRA-01へ航行中…":"宇宙ステーションへ",collect:actions.active?"採掘中…":oreReady?"隕鉄を採掘":"隕鉄へ歩いて近づく",return:manualDrive?(hangarBuggy.monitorReturnReady()?"自動入庫":"船尾ランプへ運転"):(driving||vv?.active?"帰艦・自動入庫中…":buggyReady?"バギーに乗って運転":"バギーまで歩いてください"),smelt:"隕鉄を1個投入",bar:"鉄の丸棒を入手",machine:ready?"丸棒を加工担当に渡す":"副官について歩いてください",part:"加工品を受け取る",repair:"加工物を機関士に渡す",helm:helmReady?"操縦席に座る":"副官について操縦席へ歩く",launch:"🚀 離陸",disembark:vv?.seated?"席を立つ":null,officer:officerReady?"入港証を受け取る":"管理官が近づいています…",cityRide:l.portRideStarted?null:portReady?"二人乗りバギーに同乗":"副官についてバギーまで歩く",delivery:"輸送委託契約を締結する",done:"探索を続ける"}[s];
   const wording=manualDrive?"副官：船の前まで運転してください。MOVEでステアリング、アクセル・ブレーキで走行します。":s==="cityRide"&&l.portRideStarted?"副官：会社まで運転します。":s==="disembark"&&!vv?.seated?"副官：先導します。ハッチまでスティックで歩いてください。":word[s];
-  const comm=s==="reentry"&&l.opening?["副官","機首を引き起こします。衝撃に備えてください！"]:COMMS[s],speaker=q("[data-speaker]"),battle=q("[data-battle]"),secondary=q("[data-secondary]");
+  const gliding=s==="reentry"&&l.opening&&vv?.status==="atmosphere";
+  const comm=gliding?glideLine(l.glideTime||0).slice(1,3):s==="reentry"&&l.opening?["副官",vv?.status==="entry"?"機首を引き起こします。衝撃に備えてください！":"接地に備えてください！"]:COMMS[s],speaker=q("[data-speaker]"),battle=q("[data-battle]"),secondary=q("[data-secondary]");
   speaker.hidden=!comm;speaker.textContent=comm?.[0]||"";root.dataset.communication=String(!!comm);
   root.dataset.emergency=String(s==="battle"||s==="reentry");
   company.hidden=s!=="delivery";secondary.hidden=s!=="pirateRescue";secondary.textContent="連邦軍に救助を委ねる";
@@ -6888,7 +6892,14 @@ function installMonitorLesson(notify,save){
   else if(!l.generatorReady&&!["opening","reentry"].includes(s)){setGenerator(false);}
   if(s==="reentry"&&vv?.active){
    if(vv.status==="entry"){vv.throttle=0;}
-   if(vv.status==="atmosphere"){
+   if(vv.status==="atmosphere"&&l.opening){
+    glideStep(vv,l,dt);
+    const [,,line,id]=glideLine(l.glideTime);
+    if(spoken!==line){
+     spoken=line;draw();
+     crewVoice?.speak(id,line,{interior:vv.interior,viaRadio:true,interrupt:true});
+    }
+   }else if(vv.status==="atmosphere"){
     vv.gearMode="down";vv.pitchDeg=0;vv.airSpeed=0;vv.airEast=0;vv.airNorth=0;
     vv.beginVTOL();
    }
