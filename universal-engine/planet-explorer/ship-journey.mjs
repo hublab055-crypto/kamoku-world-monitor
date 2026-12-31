@@ -1,3 +1,4 @@
+import {emergencyPitch} from "./monitor-opening.mjs?v=skid-1";
 import {guidedEntryPitchDeg} from "./ship-entry-landscape.mjs?v=20261231-entry-pitch";
 import {ShipPowerPlant} from "./ship-power-plant.mjs";
 import {isStationPort,isDockPort,canonicalStationId} from "./space-station.mjs?v=20261231-orbital-nav";
@@ -117,6 +118,7 @@ export class ShipJourney{
  }
  get canCancelDeparture(){return !this.carrierDocking&&!this.inWarp&&this.status==="origin-orbit"&&!this.launchSite;}
  get gearDown(){
+  if(this.monitorBelly&&["entry","atmosphere","touchdown"].includes(this.status))return false;
   if(this.carrierDocking&&["align","berth","descend","docked","depart-rise","depart-align","depart-exit"].includes(this.carrierDocking.stage))return true;
   if(this.isGrounded()||["vtol","touchdown"].includes(this.status))return true;
   return this.gearMode==="down"||this.gearMode==="auto"&&this.status==="atmosphere"&&this.airAltitude<=25;
@@ -631,6 +633,10 @@ export class ShipJourney{
   if(Math.abs(this.rollDeg)<.025)this.rollDeg=0;
   if(this.inWarp&&this.canTranslate)return this.tickWarp(step);
   if(this.canTranslate&&this.pendingDestination)this.applyPendingDestination();
+  // Scripted emergency glide and skid own altitude and velocity until the hull stops.
+  if(this.monitorBelly&&this.status==="atmosphere"){
+   this.elapsedSeconds+=step;return {days:0,advanced:0,status:this.status};
+  }
   if(this.status==="atmosphere"){
    const volPower=Math.abs(this.volThrottle);
    if(this.horizon)this.pitchDeg*=Math.exp(-step*4);
@@ -706,7 +712,7 @@ export class ShipJourney{
   }else if(this.status==="entry"){
    this.fuel=Math.max(0,this.fuel-step*Math.abs(thr)*.28);
    this.stageProgress=clamp(this.stageProgress+step*(.055+Math.max(0,thr)*.12),0,1);
-   this.pitchDeg=guidedEntryPitchDeg(this.stageProgress);
+   this.pitchDeg=this.monitorBelly?emergencyPitch(this.stageProgress):guidedEntryPitchDeg(this.stageProgress);
    if(this.stageProgress>=1){this.status="atmosphere";this.stageProgress=1;this.airAltitude=700;this.airEast=0;this.airNorth=0;this.airSpeed=0;this.airVerticalVelocity=0;}
   }else{
    const before=this.routeAlong;
