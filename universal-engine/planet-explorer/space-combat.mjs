@@ -430,7 +430,7 @@ export class SpaceCombat{
   this.radioEvents=this.radioEvents.slice(-8);
   this.lastMessage=message;
  }
- get combatTargets(){return this.liveTargets.filter(t=>t.faction==="hostile"&&!t.surrendered);}
+ get combatTargets(){return this.monitorPreview?[]:this.liveTargets.filter(t=>t.faction==="hostile"&&!t.surrendered);}
  get allContacts(){return [...this.liveTargets,...this.nonHostiles];}
  sensorReady(id,v=this.voyage){return v?.powerOn!==false&&!v?.inWarp&&this.deckOps.ready(id);}
  lockSensorsReady(v=this.voyage){return SENSOR_IDS.every(id=>this.sensorReady(id,v));}

@@ -1,6 +1,6 @@
 import {advanceRoof,restoreRoof} from "./roof-protection.mjs";
 import {entryPose,entryRate} from "./monitor-opening.mjs?v=left-glide-1";
-import {guidedEntryPitchDeg} from "./ship-entry-landscape.mjs?v=20261231-entry-pitch";
+import {guidedEntryPitchDeg} from "./ship-entry-landscape.mjs?v=20270101-departure-rescue";
 import {ShipPowerPlant} from "./ship-power-plant.mjs";
 import {isStationPort,isDockPort,canonicalStationId} from "./space-station.mjs?v=20261231-orbital-nav";
 import {normalizeRadarRange} from "./ship-radar.mjs?v=20261223-defense-watch";
@@ -10,12 +10,20 @@ import {atHub} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
 import {SHIP_STERN,EXIT_RAMP,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20270101-forward";
 import {bodyById,systemIdFor} from "./solar-system.mjs?v=20261112-warp";
 import {SpaceVoyage} from "./space-voyage.mjs?v=20270101-bridge-five";
-import {ShipInterior,PILOT_SEAT_Z,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=20270101-forward";
+import {ShipInterior,SHIP_CREW,PILOT_SEAT_Z,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=20270101-departure-rescue";
 import {normalizeTurrets} from "./ship-turrets.mjs?v=20270101-bridge-five";
 import {advanceManualRoute,advanceRouteMotion,routeIntercept,remainingRouteFraction} from "./ship-route-motion.mjs?v=20261110-brake";
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const finite=n=>Number.isFinite(n);
 export const ESCAPE_ALTITUDE_M=12000;
+const ease=n=>{const t=clamp(n,0,1);return t*t*(3-2*t);};
+export function ascentControls(seconds){
+ const t=Math.max(0,seconds);
+ return {pitchDeg:70*ease((t-5)/17),volThrottle:1-ease((t-4)/9),throttle:ease((t-4)/10)};
+}
+export function departureReady(member,home){
+ return !!member&&member.seated&&!member.moving&&!member.following&&!member.returning&&!member.securityManaged&&!member.monitorGuide&&member.deck===(home.deck||"upper")&&Math.hypot(member.x-home.x,member.z-home.z)<.45;
+}
 
 /** Shared 3D cabin and flight state. Landed => player stays inside until hatch egress. */
 export class ShipJourney{
@@ -61,6 +69,10 @@ export class ShipJourney{
    cross:finite(data.routeVelocity?.cross)?data.routeVelocity.cross:0};
   this.roofProtection=restoreRoof(this,data.roofProtection);
   this.stageProgress=clamp(data.stageProgress??0,0,1);
+  this.departurePending=this.isGrounded()&&data.departurePending===true;
+  this.departureElapsed=this.departurePending?clamp(data.departureElapsed??0,0,60):0;
+  this.ascentElapsed=Math.max(0,Number(data.ascentElapsed)||0);
+  this.departedSurface=Boolean(data.departedSurface||this.status==="ascent");
   this.touchdownElapsed=finite(data.touchdownElapsed)?clamp(data.touchdownElapsed,0,1.7):0;
   this.elapsedSeconds=Math.max(0,finite(data.elapsedSeconds)?data.elapsedSeconds:0);
   this.heading=clamp(data.heading??0,-60,60);
@@ -122,7 +134,7 @@ export class ShipJourney{
  get gearDown(){
   if(this.monitorBelly&&["entry","atmosphere","touchdown"].includes(this.status))return false;
   if(this.carrierDocking&&["align","berth","descend","docked","depart-rise","depart-align","depart-exit"].includes(this.carrierDocking.stage))return true;
-  if(this.isGrounded()||["vtol","touchdown"].includes(this.status))return true;
+  if(this.isGrounded()||["vtol","touchdown"].includes(this.status)||this.status==="ascent"&&this.airAltitude<25)return true;
   return this.gearMode==="down"||this.gearMode==="auto"&&this.status==="atmosphere"&&this.airAltitude<=25;
  }
  cycleGear(){
@@ -190,6 +202,8 @@ export class ShipJourney{
  get phase(){
   if(this.carrierDocking)return carrierDockingLabel(this);
   if(this.inWarp)return this.warpEngaged?"ワープ航行":"ワープ減速";
+  if(this.isGrounded()&&this.departurePending)return "離陸前点呼 "+this.departureCount+"/"+SHIP_CREW.length;
+  if(this.status==="ascent")return this.ascentElapsed<5?"スラスター・垂直上昇":this.ascentElapsed<22?"アフターバーナー・上昇加速":"大気圏離脱・上昇70°";
   return {docked:"地表・停泊中",ascent:"離陸・大気圏上昇","origin-orbit":"出発惑星の周回軌道",
    cruise:"惑星間巡航",approach:"目的惑星へ接近",flyby:"目標軌道を通過・再接近中",orbit:"目的惑星の周回軌道",
    entry:"大気圏突入",atmosphere:"大気圏内航行",vtol:"VTOL垂直着陸",touchdown:"接地・エンジン停止",landed:"地表・着陸完了"}[this.status]||"航行中";
@@ -474,6 +488,8 @@ export class ShipJourney{
   return {ok:true,message:"🪑 操縦席に着席しました。航行システムを操作できます"};
  }
  stand(){
+  if(this.status==="ascent")return {ok:false,message:"大気圏離脱までシートベルトを締めて着席してください"};
+  if(this.departurePending)this.cancelDepartureCheck();
   if(this.carrierDocking&&this.carrierDocking.stage!=="docked")return {ok:false,message:"着艦・発艦が完了するまで着席してください"};
   if(!this.seated)return {ok:false,message:"すでに立っています"};
   this.seated=false;this.interior.seated=false;this.interior.mode="interior";
@@ -482,13 +498,38 @@ export class ShipJourney{
  }
  canDisembark(){return !this.carrierDocking?.visitor&&!this.interior.buggyMounted&&this.canOpenHatch()&&!this.seated&&this.hatchOpen&&this.interior.deck==="lower"&&
   (this.isNearHatch()||this.interior.z>=EXIT_RAMP.end-.9);}
+ get departureCount(){return SHIP_CREW.filter(h=>departureReady(this.interior.crew.find(m=>m.id===h.id),h)).length;}
+ get departureReady(){return this.departurePending&&this.departureElapsed>=2&&this.seated&&this.departureCount===SHIP_CREW.length&&!this.interior.greetings.pair&&!this.interior.greetings.formal&&!this.interior.security.activeId&&!this.interior.security.outside(this.interior)&&!this.hatchOpen&&!this.roofHatchOpen&&this.airlock.cycle===null&&this.airlock.pressure>=.99&&this.roofAirlock.cycle===null&&this.roofAirlock.pressure>=.99;}
+ cancelDepartureCheck(){
+  this.departurePending=false;this.departureElapsed=0;
+  for(const m of this.interior.crew){const h=SHIP_CREW.find(c=>c.id===m.id);if(h&&!h.seated)m.seated=false;}
+  this.interior.security.request("auto");
+ }
+ advanceDepartureCheck(dt){
+  if(!this.departurePending||!this.isGrounded())return;
+  if(!this.seated){this.cancelDepartureCheck();return;}
+  this.departureElapsed=Math.min(60,this.departureElapsed+dt);
+  this.interior.security.request("recall");
+  for(const [index,h] of SHIP_CREW.entries()){
+   const m=this.interior.crew.find(c=>c.id===h.id);
+   if(!m||m.securityManaged||m.monitorGuide||m.deck!==(h.deck||"upper"))continue;
+   m.following=false;m.routineTarget=null;m.cabinOrder=null;
+   if(Math.hypot(m.x-h.x,m.z-h.z)>=.45){m.seated=false;m.returning=true;continue;}
+   if(this.departureElapsed>=.5+index*.10){m.seated=true;m.returning=false;m.moving=false;m.yaw=h.yaw;}
+  }
+ }
  launch(){
-  if(this.interior.security?.outside(this.interior)){this.interior.security.request("recall");return {ok:false,message:"保安班の帰艦を待ってください"};}
   if(!this.powerOn||!this.engineRunning||!this.powerPlant.available)return {ok:false,message:"主電源とエンジンを起動してください"};
   if(!["docked","landed"].includes(this.status))return {ok:false,message:"現在は地表から離陸できません"};
-  if(this.hatchOpen||this.roofHatchOpen||this.airlock.cycle!==null||this.airlock.pressure<.99)return {ok:false,message:"外ハッチを閉じて再与圧してから離陸してください"};
   if(!this.seated)return {ok:false,message:"操縦席に着席してください"};
   if(this.fuel<3)return {ok:false,message:"燃料が不足しています"};
+  if(!this.departurePending){
+   this.departurePending=true;this.departureElapsed=0;
+   this.interior.security.request("recall");
+   this.interior.routine.end(this.interior);
+   return {ok:false,pending:true,started:true,message:"全乗員へ。出発準備、各自の持ち場に戻り着席して準備完了を報告してください。"};
+  }
+  if(!this.departureReady)return {ok:false,pending:true,message:"離陸待機：着席 "+this.departureCount+"/"+SHIP_CREW.length+"。帰艦・外ハッチ閉鎖・再与圧も確認してください。"};
   if(this.status==="landed"){
    this.originId=this.flightBodyId;this.destinationId=null;
    this.warpArrived=false;this.warpProgress=0;
@@ -496,9 +537,11 @@ export class ShipJourney{
    this.launchSite=this.landingSite;this.landingSite=null;
    this.routeAlong=0;this.crossTrack=0;this.routeVertical=0;this.progress=0;
   }
-  this.stageProgress=0;this.status="atmosphere";this.interior.hatchPassable=false;
-  this.volThrottle=0;this.airAltitude=5;this.airSpeed=0;this.airVerticalVelocity=0;this.airEast=0;this.airNorth=0;
-  return {ok:true,message:"🚀 離陸しました。機首を向けて大気圏内を飛行できます。高度12,000mまで上昇すると重力圏を離脱できます"};
+  this.stageProgress=0;this.status="ascent";this.interior.hatchPassable=false;
+  this.departurePending=false;this.ascentElapsed=0;this.departedSurface=true;
+  this.autopilot=false;this.horizon=false;this.pitchDeg=0;this.rollDeg=0;this.throttle=0;
+  this.volThrottle=1;this.airAltitude=0;this.airSpeed=0;this.airVerticalVelocity=0;this.airEast=0;this.airNorth=0;
+  return {ok:true,message:"全乗員着席・気密確認。離陸許可。垂直スラスター点火、上昇開始。"};
  }
  chooseDestination(id,flightDays,{fromStar=false}={}){
   if(this.carrierDocking)return {ok:false,message:"着艦手続き終了後に航路を設定してください"};
@@ -614,7 +657,7 @@ export class ShipJourney{
   if(this.carrierDocking&&(this.carrierDocking.stage!=="approach"||this.carrierDocking.assist))return this.pitchDeg;
   if(!finite(n))throw Error("Invalid pitch");
   // Entry is a guided sequence; free pitch control resumes in atmosphere.
-  if(this.status==="entry")return this.pitchDeg;
+  if(this.status==="entry"||this.status==="ascent")return this.pitchDeg;
   this.pitchDeg=((this.pitchDeg+n+180)%360+360)%360-180;
   return this.pitchDeg;
  }
@@ -629,6 +672,7 @@ export class ShipJourney{
   if(!this.powerPlant.available){this.throttle=0;this.volThrottle=0;this.autopilot=false;this.setWarp(false);this.warpSpeed=0;strafe=0;lift=0;
    if(this.carrierDocking&&!this.isCarrierDocked())return {days:0,advanced:0,status:this.status};
   }
+  this.advanceDepartureCheck(step);
   const docking=tickCarrierDocking(this,step);if(docking)return docking;
   // Return to wings-level when the pilot releases the stick. Autolevel
   // is stronger when horizon hold or autopilot is selected.
@@ -709,10 +753,28 @@ export class ShipJourney{
   const thr=this.fuel>0&&this.powerPlant.available?this.throttle:0;
   let days=0,advanced=0;
   if(this.status==="ascent"){
-   this.fuel=Math.max(0,this.fuel-step*Math.abs(thr)*.28);
-   // Atmospheric launch still uses the earlier simplified ascent sequence.
-   this.stageProgress=clamp(this.stageProgress+step*(.07+Math.max(0,thr)*.10),0,1);
-   if(this.stageProgress>=1){this.status="origin-orbit";this.stageProgress=0;this.applyPendingDestination();}
+   if(!this.engineRunning||!this.powerPlant.available||this.fuel<=0){
+    this.status="atmosphere";this.volThrottle=0;this.throttle=0;this.cancelDepartureCheck();
+    return {days:0,advanced:0,status:this.status};
+   }
+   this.ascentElapsed+=step;
+   Object.assign(this,ascentControls(this.ascentElapsed));
+   const pitch=this.pitchDeg*Math.PI/180,yaw=this.attitudeYawDeg*Math.PI/180;
+   const desired=this.throttle*480;
+   this.airSpeed+=(desired-this.airSpeed)*Math.min(1,step*.35);
+   this.airVerticalVelocity+=(this.volThrottle*52-this.airVerticalVelocity)*Math.min(1,step*.8);
+   this.airAltitude=Math.min(ESCAPE_ALTITUDE_M,this.airAltitude+(this.airVerticalVelocity+Math.sin(pitch)*this.airSpeed)*step);
+   this.airEast+=Math.sin(yaw)*Math.cos(pitch)*this.airSpeed*step;
+   this.airNorth+=Math.cos(yaw)*Math.cos(pitch)*this.airSpeed*step;
+   this.stageProgress=this.airAltitude/ESCAPE_ALTITUDE_M;
+   this.fuel=Math.max(0,this.fuel-step*(.025+.028*this.throttle+.02*this.volThrottle));
+   if(this.airAltitude>=ESCAPE_ALTITUDE_M){
+    this.status="origin-orbit";this.stageProgress=0;this.volThrottle=0;this.throttle=0;
+    const speed=this.airSpeed/12000;
+    this.routeVelocity={along:Math.cos(pitch)*Math.cos(yaw)*speed,cross:Math.cos(pitch)*Math.sin(yaw)*speed};
+    this.verticalVelocity=Math.sin(pitch)*speed;
+    this.cancelDepartureCheck();this.applyPendingDestination();
+   }
   }else if(this.status==="entry"){
    this.fuel=Math.max(0,this.fuel-step*Math.abs(thr)*.28);
    this.stageProgress=clamp(this.stageProgress+step*(this.monitorBelly?entryRate:.055+Math.max(0,thr)*.12),0,1);
@@ -751,6 +813,7 @@ export class ShipJourney{
  snapshot(){
   return {schemaVersion:2,kind:this.kind,originId:this.originId,destinationId:this.destinationId,
    status:this.status,flightDays:this.flightDays,launchDay:this.launchDay,launchSite:this.launchSite,landingSite:this.landingSite,progress:this.progress,
+   departurePending:this.departurePending,departureElapsed:this.departureElapsed,ascentElapsed:this.ascentElapsed,departedSurface:this.departedSurface,
    roofProtection:{...this.roofProtection},stageProgress:this.stageProgress,touchdownElapsed:this.touchdownElapsed,elapsedSeconds:this.elapsedSeconds,heading:this.heading,
    attitudeYawDeg:this.attitudeYawDeg,pitchDeg:this.pitchDeg,rollDeg:this.rollDeg,
    volThrottle:this.volThrottle,horizon:this.horizon,gearMode:this.gearMode,

@@ -1,15 +1,15 @@
 import {placeCrewBubbles} from "./bridge-layout.mjs?v=20270101-forward";
 import {isStationPort,dockPortId} from "./space-station.mjs?v=20261231-orbital-nav";
 import {CREW_GESTURES,crewGestureVisible} from "./ship-crew-greetings.mjs?v=20270101-forward";
-import {shipEncounterPosition} from "./space-combat.mjs?v=20270101-bridge-five";
+import {shipEncounterPosition} from "./space-combat.mjs?v=20270101-departure-rescue";
 import {departCarrier,cancelCarrierDocking} from "./carrier-docking.mjs?v=20261231-orbital-nav";
 import {pickShipContact,installShipViewGestures} from "./ship-view-gestures.mjs?v=20261219-screw-rack";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {installShipInterior3D} from "./ship-interior-3d.mjs?v=20270101-forward";
-import {groundScenePhase} from "./ship-shared-scene.mjs?v=20270101-bridge-five";
+import {groundScenePhase} from "./ship-shared-scene.mjs?v=20270101-departure-rescue";
 import {shipTouchAxes,shipTouchPilot} from "./ship-view-controls.mjs?v=20270101-bridge-five";
 import {normalizeShipViewSettings,shipCameraStickDelta} from "./ship-dashboard-layout.mjs?v=20261116-crew-recall-v1";
-import {installShipSensorHUD} from "./ship-sensor-hud.mjs?v=20270101-bridge-five";
+import {installShipSensorHUD} from "./ship-sensor-hud.mjs?v=20270101-departure-rescue";
 import {installShipCockpitHologram} from "./ship-cockpit-hologram.mjs?v=20270101-bridge-five";
 import {windshieldTelemetry,windshieldBodyId,paintWindshieldHUD} from "./ship-windshield-hud.mjs?v=roof-motion-1";
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -650,7 +650,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
   $("flight-view").hidden=Boolean(v.isCrewTest);
   $("flight-save").hidden=Boolean(v.isCrewTest);
   syncShipCamera();
-  shipSensors.update(v,{visible:canPilot(v),chase,wide,fovDeg:viewSettings.fov,
+  shipSensors.update(v,{visible:canPilot(v)&&!v.monitorRescuePreview,chase,wide,fovDeg:viewSettings.fov,
    distance:chaseDistance,orbitYaw,orbitPitch});
   if(!ship3D.supported&&v.interior.mode==="interior")v.interior.mode="cockpit";
   applyMove(dt);
@@ -665,8 +665,8 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
   const target=bodyById(v.destinationId||(v.status==="atmosphere"?v.originId:null))||{name:"目的地未設定",color:"#a8e2e6"},origin=bodyById(v.originId);
   $("flight-route").textContent=v.isCrewTest?"船内クルーテスト":"🚀 "+origin.name+" → "+target.name+(v.navigationTarget?" ／ 🎯 "+v.navigationTarget.name:"");
   const entryView=["entry","atmosphere","vtol","touchdown"].includes(v.status);
-  const height=entryView?Math.round(groundScenePhase(v).lift):null;
-  const gravityBody=entryView||["docked","landed"].includes(v.status)?bodyById(v.flightBodyId||v.originId):null;
+  const height=entryView||v.status==="ascent"?Math.round(groundScenePhase(v).lift):null;
+  const gravityBody=entryView||["docked","landed","ascent"].includes(v.status)?bodyById(v.flightBodyId||v.originId):null;
   const gAlt=height??0;
   const gravity=gravityBody?gravityBody.gravity*Math.pow(gravityBody.radiusM/(gravityBody.radiusM+gAlt),2):null;
   holograms.update({visible:seatedPilot(v)&&!chase&&!interiorView,altitude:height,gravity});
@@ -692,7 +692,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
   $("flight-fuel").style.color=v.powerPlant?.failed||v.powerPlant?.load>100?"#ffa86a":"";
   const courseSpeed=Math.hypot(v.routeVelocity?.along||0,v.routeVelocity?.cross||0,v.verticalVelocity||0)*100;
   $("flight-heading").textContent="進路："+Math.round(v.heading)+"° / 機首："+Math.round(v.pitchDeg||0)+
-   "° / "+(v.status==="atmosphere"?"速度 "+Math.round(v.airSpeed)+ " m/s ／ 重力 "+v.gravityMps2.toFixed(2)+" m/s²":"航路速度 "+courseSpeed.toFixed(2)+"%/秒")+
+   "° / "+(["atmosphere","ascent"].includes(v.status)?"速度 "+Math.round(v.airSpeed)+ " m/s ／ 重力 "+v.gravityMps2.toFixed(2)+" m/s²":"航路速度 "+courseSpeed.toFixed(2)+"%/秒")+
    (v.canTranslate?" / XYZ "+shipEncounterPosition(v).map(n=>Math.round(n)).join(", ")+" m":"");
   $("flight-auto").textContent=v.autopilot?"🧭 自動ON":"🧭 自動OFF";
   $("flight-auto").setAttribute("aria-pressed",String(v.autopilot));
@@ -704,12 +704,12 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
   renderVOL(v,Math.round((v.volThrottle||0)*100)+"%");
 
   const groundReady=["preflight","docked","landed"].includes(v.status);
-  main.textContent=v.status==="atmosphere"?"🛬 VTOL着陸":v.status==="vtol"?"🛬 垂直降下中":groundReady?"🚀 離陸":v.readyToLand?"🔥 大気圏突入":
+  main.textContent=v.status==="atmosphere"?"🛬 VTOL着陸":v.status==="vtol"?"🛬 垂直降下中":groundReady?(v.departurePending?(v.departureReady?"🚀 離陸許可":"点呼・着席 "+v.departureCount+"/"+v.interior.crew.length):"📢 出発準備") :v.readyToLand?"🔥 大気圏突入":
    v.status==="origin-orbit"&&v.destinationId?"🛰️ 惑星間航行開始":
    v.status==="origin-orbit"||v.status==="parking-orbit"?"🧭 航路を設定":
    v.status==="touchdown"?"🛬 接地確認":v.status==="landed"?"✅ 着陸完了":"🛰️ 航行中";
   main.disabled=v.kind==="surface-to-surface"?
-   !(v.seated&&(groundReady||v.status==="atmosphere"||v.readyToLand||v.status==="origin-orbit"&&v.destinationId)):!(groundReady?(v.seated!==false&&v.hatchOpen!==true):v.readyToLand);
+   !(v.seated&&(groundReady&&(!v.departurePending||v.departureReady)||v.status==="atmosphere"||v.readyToLand||v.status==="origin-orbit"&&v.destinationId)):!(groundReady?(v.seated!==false&&v.hatchOpen!==true):v.readyToLand);
   if(v.carrierDocking){main.textContent=v.carrierDocking.stage==="docked"?(isStationPort(dockPortId(v.carrierDocking))?"🚀 出港":"🚀 発艦"):v.carrierDocking.stage.startsWith("depart")?"発艦中":"着艦中止";main.disabled=!v.seated||v.carrierDocking.stage.startsWith("depart");}
   if(v.seated===false){
    $("flight-left").disabled=true;$("flight-right").disabled=true;

@@ -73,7 +73,7 @@ export class ShipInterior{
   this.suitOn=Boolean(data.suitOn);this.roofInnerOpen=data.roofInnerOpen!==false;this.roofOuterOpen=Boolean(data.roofOuterOpen);this.roofMounts=data.roofMounts;
   this.engineRoomDoorOpen=Boolean(data.engineRoomDoorOpen);
   this.crew=SHIP_CREW.map(c=>{
-    if(c.fixedDuty)return {...c,moving:false,following:false,returning:false,seatLocked:false,suitOn:false,securityManaged:false};
+    if(c.fixedDuty)return {...c,moving:false,following:false,returning:false,seatLocked:false,suitOn:false,securityManaged:false,seated:data.crew?.find?.(v=>v?.id===c.id)?.seated===true};
     const prior=Array.isArray(data.crew)?data.crew.find(v=>v?.id===c.id):null;
     const migrate=prior?.seated&&((data.bridgeLayout!==1&&["navigator","companion"].includes(c.id))||![2,3,4,5].includes(data.layoutVersion));
     const x=!migrate&&valid(prior?.x)?clamp(prior.x,-SHIP_WALK_LIMIT,SHIP_WALK_LIMIT):c.x;
@@ -288,8 +288,11 @@ export class ShipInterior{
   if(!valid(dt)||dt<=0)return;
   if(this.cabinActivity&&((this.cabinActivity.elapsed+=Math.min(.16,dt))>=this.cabinActivity.duration||["ascent","vtol","touchdown","entry"].includes(context.status)))this.cabinActivity=null;
   this.bridge.advance(Math.min(.16,dt),context);
-  this.duties.prepare(this,dt,context,SHIP_CREW);
-  this.routine.advance(this,dt,context);
+  const departure=context.voyage?.departurePending||context.status==="ascent";
+  if(!departure){
+   this.duties.prepare(this,dt,context,SHIP_CREW);
+   this.routine.advance(this,dt,context);
+  }
   for(const [i,member] of this.crew.entries()){
    if(member.monitorGuide)continue;
    if(member.securityManaged||member.deck!=="upper"){member.cabinOrder=null;continue;}

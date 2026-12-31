@@ -16,16 +16,16 @@ export function landscapePhase(voyage,escapeAltitude=12000){
  const local=["entry","atmosphere","vtol"].includes(status);
  const grounded=["docked","landed","touchdown"].includes(status);
  const near=grounded||status==="ascent"||local;
- const lift=status==="ascent"?p*p*7000:status==="entry"?
+ const lift=status==="ascent"?Math.max(0,Number(voyage.airAltitude)||0):status==="entry"?
   voyage.monitorBelly&&Number.isFinite(voyage.airAltitude)?voyage.airAltitude:700+(1-p)**2*6300:
   local?Math.max(0,Number.isFinite(voyage.airAltitude)?voyage.airAltitude:700):0;
  // In the ordinary journey crossfade from the orbit globe over the first
  // few seconds. The scripted opening has already faded before entry begins.
- const groundBlend=status==="entry"&&!voyage.monitorBelly?smooth(p/.20):grounded||local?1:0;
- const sky=grounded||status==="vtol"?1:status==="ascent"?1-p:local?
+ const groundBlend=status==="ascent"?1-smooth((lift-8500)/3500):status==="entry"&&!voyage.monitorBelly?smooth(p/.20):grounded||local?1:0;
+ const sky=grounded||status==="vtol"?1:status==="ascent"?clamp(1-lift/escapeAltitude):local?
   clamp((escapeAltitude-lift)/(escapeAltitude-700))*groundBlend:0;
- return {near,lift,sky,groundBlend,showGround:grounded||local||(status==="ascent"&&lift<1100),
-  showGlobe:!grounded&&(!local||groundBlend<1),airborneLandscape:local||status==="touchdown"};
+ return {near,lift,sky,groundBlend,showGround:grounded||local||(status==="ascent"&&groundBlend>0),
+  showGlobe:!grounded&&(status==="ascent"?groundBlend<1:!local||groundBlend<1),airborneLandscape:local||status==="ascent"||status==="touchdown"};
 }
 /** Start the local landscape during the recovery/fall, before the entry state. */
 export function openingLandscapePhase(phase,opening,pose){
