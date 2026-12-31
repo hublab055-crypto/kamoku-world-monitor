@@ -322,7 +322,11 @@ export class SkinnedFrontierAsset{
   if(kind!==state.kind){state.kind=kind;state.elapsed=0;state.fade=.12;}
   const step=Math.min(.12,Math.max(0,dt));state.elapsed+=step;state.face+=step;
   const body=gesture&&!Number.isFinite(shipSeatTop)?"idle":kind;
-  const options={motionProgress,variant,hand,moving,humanMotion:this.rig.isV10,phase:actorPhase(id)};
+  const options={motionProgress,variant,hand,moving};
+  if(this.rig.isV10){
+   options.humanMotion=true;
+   options.phase=actorPhase(id);
+  }
   if(Number.isFinite(shipSeatTop))options.shipSeatPose=true;
   if(lookAt)options.lookAt=lookAt;
   if(gesture)options.gesture=gesture;
