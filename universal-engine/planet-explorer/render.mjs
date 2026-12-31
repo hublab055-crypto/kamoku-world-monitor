@@ -1,3 +1,4 @@
+import {groundFacilities,facilityParts} from "./starway-facility-scene.mjs?v=20261231-physical";
 import {largeShuttlePose} from "./large-ship.mjs?v=20261231-rescue-ring";
 import {spokeGeometry,spokeLiftPose,spokeDistrictMatrix} from "./station-spokes.mjs";
 import {ENGINE_ROOM,GENERATOR,RESERVE_BANK,ENGINE_PANEL} from "./ship-engine-room.mjs";
@@ -2157,6 +2158,23 @@ export class ExplorerRenderer{
   const ship=multiply4(translate(at.eastM+p.x-this.cx,.15,at.northM+p.z-this.cz),rotateY(p.yaw));
   this.drawMesh(this.passengerSteamerMesh,multiply4(vp,ship),light,1,.86);
  }
+ drawCompanyFacility(vp,f,light){
+   for(const p of facilityParts(f,this.mechanismElapsed||0)){
+    const mesh=this.ownerPrimitiveMeshes[p.shape];if(!mesh)continue;
+    const transform=multiply4(translate(p.x,p.y,p.z),multiply4(rotateY(p.yaw),scale3(p.w,p.h,p.d)));
+    this.drawMesh(mesh,multiply4(vp,transform),light,1,.86,p.color);
+   }
+ }
+ drawCompanyGround(vp,light,s,radius){
+   for(const f of groundFacilities(this.companyIndustries,this.companyBody)){
+    const p=geoLocal(s.origin.lat,s.origin.lon,f.anchor.lat,f.anchor.lon,this.planet.radiusM);
+    if(Math.abs(p.eastM-s.x)>radius||Math.abs(p.northM-s.z)>radius)continue;
+    const site=terrainSurface(this.terrain,f.anchor.lat,f.anchor.lon);
+    if(site.water||site.river)continue;
+    const model=multiply4(translate(p.eastM-this.cx,site.elevationM,p.northM-this.cz),rotateY(f.anchor.yaw));
+    this.drawCompanyFacility(multiply4(vp,model),f,light);
+   }
+ }
  drawOwnerWorld(vp,light,s,radius){
    if(!this.ownerWorld)return;
    const mechanismOverrides=ownerMechanismPoseOverrides(this.ownerWorld,this.mechanismElapsed||0);
@@ -3144,6 +3162,11 @@ export class ExplorerRenderer{
     }
     const model=multiply4(translate(...c.position),
      scale3(...(c.type==="resource"?[2.5,2.1,2.4]:CONTACT_HULL_SCALE[c.hull]||[.8,.8,.8])));
+    if(c.hull==="solar-facility"){
+     const f=this.companyIndustries?.facilities.find(f=>c.id==="starway-solar-"+f.id);
+     if(f)this.drawCompanyFacility(multiply4(vp,translate(...c.position)),f,[.85,.95,1]);
+     continue;
+    }
     if(c.hull==="mech"){
      const base=multiply4(vp,translate(...c.position)),cube=this.ownerPrimitiveMeshes.cube;
      for(const [x,y,z,w,h,d] of [[0,0,0,3,4,2],[0,2.7,0,1.3,1.2,1.3],[-2,0,0,1,4,1],[2,0,0,1,4,1],[-.9,-3,0,1.3,3,1.5],[.9,-3,0,1.3,3,1.5]])this.drawMesh(cube,multiply4(base,multiply4(translate(x,y,z),scale3(w,h,d))),[.85,.95,1],1,.95,[.5,.7,.85]);
@@ -4915,6 +4938,7 @@ export class ExplorerRenderer{
    }
    this.drawPlacedStructures(vp,light,s,radius);
    this.drawOwnerWorld(vp,light,s,radius);
+   this.drawCompanyGround(vp,light,s,radius);
   // Resource hit-testing is local to the camera, not all 16k wood/stone nodes.
   this.screenResources=[];
   const farPick=cameraMode==="tactical"&&camera.heightM>70;

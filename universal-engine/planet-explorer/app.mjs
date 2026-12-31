@@ -1,8 +1,9 @@
-import {industryActive} from "./starway-industries.mjs?v=20261231-industries";
+import {facilityDistance,facilitySiteClear,groundFacilities} from "./starway-facility-scene.mjs?v=20261231-physical";
+import {industryActive} from "./starway-industries.mjs?v=20261231-physical";
 import {AdaptiveAudio,assessThreat} from "./adaptive-audio.mjs?v=20261231-lucas";
 import {SpaceEffects,defaultSpaceMode,vesselThrust} from "./space-effects.mjs?v=20261231-lucas";
-import {installStarwayUI} from "./starway-ui.mjs?v=20261231-industries";
-import {COMPANY_TICK_SECONDS,starwayOrbitalContacts} from "./starway-company.mjs?v=20261231-industries";
+import {installStarwayUI} from "./starway-ui.mjs?v=20261231-physical";
+import {COMPANY_TICK_SECONDS,starwayOrbitalContacts} from "./starway-company.mjs?v=20261231-physical";
 import {ENTERPRISE_PERIOD_SECONDS} from "./station-enterprises.mjs?v=20261231-starway-business";
 import {launchIncomingMechMissile,stepMechDefense} from "./mech-defense.mjs?v=20261228-mech-arsenal";
 import {mechLockedContact,mechSalvoTargets,mechRadarTargets} from "./mech-mission.mjs?v=20261230-mech-navigation";
@@ -53,16 +54,16 @@ import {installHenshinUI} from "./henshin-ui.mjs?v=20261121-native";
 import {AVATAR_V10_STORAGE,normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261231-power-room";
 import {AVATAR_DAILY_ACTIONS} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
 import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=20261231-polish";
-import {shipContactDistance,shipContactPosition} from "./space-combat.mjs?v=20261231-lucas";
+import {shipEncounterPosition,shipContactDistance,shipContactPosition} from "./space-combat.mjs?v=20261231-lucas";
 import {installShipPilotPanel} from "./ship-pilot-panel.mjs?v=20261229-mech-return";
 import {installMobileStarshipHUD} from "./mobile-starship-hud.mjs?v=20261219-carrier-port";
 import {installMobilePlayUI} from "./mobile-play-ui.mjs?v=20261205-fasteners";
 import {Multiverse} from "../core.mjs";
 import {Planet} from "../planet/planet-core.mjs";
-import {SolarSystem,BODIES,STAR_SYSTEMS,bodyById,createCelestialPlanet,applyCelestialClimate} from "./solar-system.mjs?v=20261112-warp";
+import {SolarSystem,BODIES,STAR_SYSTEMS,systemIdFor,bodyById,createCelestialPlanet,applyCelestialClimate} from "./solar-system.mjs?v=20261112-warp";
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
-import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261112-warp";
+import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261231-physical";
 import {ShipJourney} from "./ship-journey.mjs?v=20261231-rescue-ring";
 import {SHIP_CREW,SHIP_STATIONS} from "./ship-interior.mjs?v=20261231-power-room";
 import {SurfaceStarship} from "./surface-starship.mjs?v=20261229-mech-return";
@@ -78,7 +79,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261231-starway-business";
+import {ExplorerRenderer} from "./render.mjs?v=20261231-physical";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {RESCUE_STAGES,COMMS,RELIEF_SECONDS,rescueState,advanceRelief,recordRetreat,acceptStarway} from "./monitor-episode.mjs";
@@ -101,7 +102,7 @@ import {FactionStrategy} from "./faction-strategy.mjs?v=0.9g-strategy";
 import {installStrategyUI} from "./faction-strategy-ui.mjs?v=0.9g-strategy";
 import {installTerritoryUI} from "./territory-ui.mjs?v=0.9o-public-bonds";
 import {installOwnerEditor} from "./owner-editor-ui.mjs?v=0.9c-asset-v2";
-import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261231-industries";
+import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261231-physical";
 import {installDesignStudio} from "./design-studio-ui.mjs?v=20261127-carry";
 import {installAssetStudio} from "./asset-studio-ui.mjs?v=0.9c-asset-v2";
 import {BattleTest} from "./battle-test.mjs?v=20261228-mech-aerospace";
@@ -1306,6 +1307,7 @@ function doFrame(t,source="window",xrFrameInput=null){
    if(result&&!result.ok)log(result.message);
   }
  }
+ if(renderer){renderer.companyIndustries=shipModeling?.buggyLedger?.market?.stationCity?.starway?.industries;renderer.companyBody=solarSystem?.currentId;}
  starwayUI?.update();
  if(renderer&&worldActive)renderer.mechanismElapsed=(renderer.mechanismElapsed||0)+dt;
  wristUI?.refresh();
@@ -1353,12 +1355,37 @@ function doFrame(t,source="window",xrFrameInput=null){
    advanceShipGroundRadar(voyage,combat,dt);
    const body=voyage.status==="origin-orbit"?voyage.originId:voyage.flightBodyId;
    const localOrbit=["origin-orbit","orbit"].includes(voyage.status);
-   combat.nonHostiles=combat.nonHostiles.filter(c=>!c.id.startsWith("starway-fleet-"));
-   if(localOrbit&&!voyage.monitorIntro&&carrierGuild.data.starwayContract?.active){
+   combat.nonHostiles=combat.nonHostiles.filter(c=>!c.id.startsWith("starway-fleet-")&&!c.id.startsWith("starway-solar-")&&!c.id.startsWith("starway-pirate-wing-"));
+   if(localOrbit&&!crewTestState&&!voyage.monitorIntro&&carrierGuild.data.starwayContract?.active){
+    if(!voyage.carrierDocking)combat.anchorEncounter(voyage);
     const station=combat.nonHostiles.find(c=>c.id==="orbital-station");
-    if(station)combat.nonHostiles.push(...starwayOrbitalContacts(yardLedger?.market?.stationCity?.starway,body,station.position));
+    if(station){
+     combat.nonHostiles.push(...starwayOrbitalContacts(yardLedger?.market?.stationCity?.starway,body,station.position));
+     const f=yardLedger?.market?.stationCity?.starway?.industries?.facilities.find(f=>f.id===starwayInspection&&f.type==="solar"&&f.site===systemIdFor(body));
+     if(f&&!voyage.carrierDocking)combat.nonHostiles.push({id:"starway-solar-"+f.id,name:"発電所・整備接近 "+f.au+" AU",type:"ship",hull:"solar-facility",faction:"friendly",monitorFixed:true,position:station.position.map((n,k)=>n+[400,90,480][k]),hp:100,maxHp:100,shield:100,velocity:[0,0,0]});
+    }
    }
-   combat.onDefeat=(target,id)=>{carrierGuild.defeat(body,id);conquestDirty=true;};
+   const raid=yardLedger?.market?.stationCity?.starway?.industries?.raidMission;
+   const activeRaid=localOrbit&&!crewTestState&&!voyage.monitorIntro&&!voyage.carrierDocking&&raid?.phase==="active"&&body===raid.body;
+   const raidId=activeRaid?"starway-raid-"+raid.id:null;
+   combat.targets=combat.targets.filter(t=>!t.id.startsWith("starway-raid-")||t.id===raidId);
+   if(activeRaid){
+    const origin=shipEncounterPosition(voyage);
+    let target=combat.targets.find(t=>t.id===raidId);
+    if(!target){target={id:raidId,name:"連邦無人貨物保安艇",hull:"cargo",faction:"hostile",hp:100,maxHp:100,shield:100,maxShield:100,shieldFlash:0,flareAmmo:0,ciwsAmmo:0,defenseReady:0,bearing:0,pitch:0,phase:0,distance:450,position:origin.map((v,k)=>v+[45,15,450][k]),velocity:[0,0,0]};combat.targets.push(target);}
+    if(raid.wing){
+     const wing={id:"starway-pirate-wing-"+raid.id,name:raid.assist?"海賊随伴艇・援護中":"海賊随伴艇・待機",type:"ship",hull:"fighter",faction:"friendly",monitorFixed:true,position:origin.map((n,k)=>n+[-65,15,30][k]),hp:100,maxHp:100,shield:100,velocity:[0,0,0]};
+     combat.nonHostiles.push(wing);
+     // The escort fires only in range, under orders, and ceases before destruction.
+     if(raid.assist&&!target.surrendered&&target.hp>45&&shipContactDistance(target,voyage)<650&&combat.elapsed>=(combat.starwayWingNext||0)){
+      combat.starwayWingNext=combat.elapsed+3;combat.applyDamage(target,10,target.id);
+     }
+    }
+   }
+   combat.onDefeat=(target,id)=>{
+    if(activeRaid&&id===raidId){const r=yardLedger.stationCity("starway-industry-raid-failed",{raidId:raid.id,orbitBody:body,destroyed:true});if(r?.message)log(r.message);}
+    else carrierGuild.defeat(body,id);conquestDirty=true;
+   };
    combat.onEscortTick=(step,ship,contacts)=>{if(localOrbit)carrierGuild.escortTick(body,step,ship,contacts);};
   }
   if(voyage.carrierDocking?.visitor){
@@ -3875,18 +3902,42 @@ designStudio=installDesignStudio({getWorld:()=>ownerWorld,canPlace:designCanPlac
  getDefaultGround:parts=>{if(!designCanPlace())return null;const d=Math.max(5,...parts.map(p=>Math.hypot(p.x,p.z)+Math.max(p.width,p.depth)/2+3));const g=controller.locationAt(controller.x+Math.sin(controller.yaw)*d,controller.z+Math.cos(controller.yaw)*d);return {...g,surface:terrainSurface(terrain,g.lat,g.lon)};},
  onCommit:()=>{ownerUI?.reset();if(renderer)renderer.patchKey=null;saveOwnerJournal();},log});
 shipModeling=installShipModelingBench({getVoyage:()=>voyage,getWorld:()=>ownerWorld,onCommit:saveOwnerJournal,log,taxQuote:gross=>quoteConquestTrade(gross,"UC"),taxCommit:commitConquestTrade});
+let starwayInspection=null;
 const starwayContext=job=>{
  const d=voyage?.carrierDocking,p=d?.visitor;
  const sourceBody=shipModeling?.buggyLedger?.market?.stationCity?.starway?.signedBody;
  const loadAtPort=!!(p&&(!sourceBody||voyage.flightBodyId===sourceBody)&&dockPortId(d)==="orbital-station"&&!p.largeShipBoarded&&portNearby(d,EXIT_RAMP.end).some(n=>n.id==="guild"&&n.available));
  const nearNpc=p&&!p.largeShipBoarded?portNearby(d,EXIT_RAMP.end).find(n=>n.available&&n.npc)?.npc:null;
  const guildAtPort=!!(p&&!p.largeShipBoarded&&portNearby(d,EXIT_RAMP.end).some(n=>n.available&&n.id==="guild"));
- const industryContext={loadAtPort,guildAtPort,nearNpc,site:solarSystem?.currentId,ground:!voyage&&!!controller?.nearGround,faction:carrierGuild.current?.name||null};
+ const site=solarSystem?.currentId,ground=conquestGround()&&designCanPlace(),radius=planet?.radiusM;
+ const industries=shipModeling?.buggyLedger?.market?.stationCity?.starway?.industries;
+ const distances={};let anchor=null;
+ if(ground){
+  const here={lat:controller.lat,lon:controller.lon,yaw:controller.yaw};
+  for(const f of groundFacilities(industries,site))distances[f.id]=facilityDistance(here,f.anchor,radius);
+  const x=controller.x+Math.sin(controller.yaw)*38,z=controller.z+Math.cos(controller.yaw)*38;
+  const g=controller.locationAt(x,z),surfaces=[[0,0],[-14,-12],[14,-12],[-14,12],[14,12]].map(([dx,dz])=>{const q=controller.locationAt(x+dx,z+dz);return terrainSurface(terrain,q.lat,q.lon);});
+  const candidate={lat:g.lat,lon:g.lon,yaw:controller.yaw};
+  const existing=[...(ownerWorld?.buildings||[]),...(ownerWorld?.primitives||[])].some(b=>facilityDistance(candidate,{lat:b.lat,lon:b.lon,yaw:0},radius)<22);
+  const ship=surfaceShip?.present(site)?surfaceShip:null;
+  const nearShip=ship&&facilityDistance(candidate,{lat:ship.lat,lon:ship.lon,yaw:0},radius)<45;
+  if(!existing&&!nearShip&&surfaces.every(v=>!v.water&&!v.river&&Number.isFinite(v.elevationM))&&Math.max(...surfaces.map(v=>v.elevationM))-Math.min(...surfaces.map(v=>v.elevationM))<=3&&facilitySiteClear(industries?.facilities||[],site,candidate,radius))anchor=candidate;
+ }
+ const orbital=!!voyage?.active&&!voyage.carrierDocking&&!voyage.monitorIntro&&["origin-orbit","orbit"].includes(voyage.status);
+ const orbitBody=orbital?(voyage.status==="origin-orbit"?voyage.originId:voyage.flightBodyId):null;
+ const raid=industries?.raidMission,raidTarget=raid&&renderer?.shipCombat?.targets.find(t=>t.id==="starway-raid-"+raid.id);
+ const raidDistance=orbital&&raidTarget?shipContactDistance(raidTarget,voyage):null;
+ const industryContext={loadAtPort,guildAtPort,nearNpc,site,ground,anchor,radius,distances,orbital,orbitBody,raidId:raid?.id,raidDistance,surrendered:!!raidTarget?.surrendered&&raidTarget.hp>0,destroyed:raidTarget?.hp<=0,orbitStar:orbitBody?systemIdFor(orbitBody):null,inspection:starwayInspection,faction:carrierGuild.current?.name||null};
  if(!job||voyage||!controller?.nearGround||solarSystem?.currentId!==job.body||townLife?.inside)return industryContext;
  const place=(settlementLocations||=settlementDestinations(terrain)).find(d=>d.id===job.destination);
  return place?{...industryContext,body:job.body,destination:job.destination,distance:seaDistance({lat:controller.lat,lon:controller.lon},place,planet.radiusM)}:industryContext;
 };
-starwayUI=installStarwayUI({getLedger:()=>shipModeling?.buggyLedger,getContext:starwayContext,foundFaction:(name,mark)=>{
+starwayUI=installStarwayUI({getLedger:()=>shipModeling?.buggyLedger,getContext:starwayContext,inspectFacility:id=>{
+ const ctx=starwayContext();const f=shipModeling?.buggyLedger?.market?.stationCity?.starway?.industries?.facilities.find(f=>f.id===id&&f.type==="solar");
+ if(id===starwayInspection){starwayInspection=null;return {ok:true,message:"発電所の整備接近表示を解除しました。"};}
+ if(!f||ctx.orbitStar!==f.site)return {ok:false,message:"発電所と同じ恒星系の惑星周回軌道に進んでください。"};
+ starwayInspection=id;return {ok:true,message:"整備接近表示：発電所を局所航行シーンに表示しました（軌道距離は恒星系マップ参照）。"};
+ },foundFaction:(name,mark)=>{
  if(!starwayContext().guildAtPort)return {ok:false,message:"任務受付へ移動してください"};
  if(shipModeling?.buggyLedger?.market?.stationCity?.starway?.industries?.career!=="rebel")return {ok:false,message:"独立勢力ルートを選択してください"};
  const r=carrierGuild.found(name,mark,planet.timeDays);if(r.ok){conquestDirty=true;saveCelestialVoyage();}return r;
@@ -5664,7 +5715,7 @@ mediaUI=installMediaUI({getController:()=>controller,getRenderer:()=>renderer,
 const worldTablet=installWorldTablet({setCameraMode,getCameraMode:()=>renderer?.cameraController?.mode,
  getRenderer:()=>renderer,getController:()=>controller,getXRActive:()=>Boolean(xrUI?.active),notify:log});
 henshinUI=installHenshinUI({runtime:henshin,audio:henshinAudio,getXR:()=>xrUI,notify:log});
-solarUI=installSolarSystemUI({get:()=>({solarSystem,planet,controller}),
+solarUI=installSolarSystemUI({get:()=>({solarSystem,planet,controller,industries:shipModeling?.buggyLedger?.market?.stationCity?.starway?.industries}),
  onTravel:startCelestialVoyage,onMine:mineAsteroids,notify:log});
 voyageUI=installSpaceFlightUI({get:()=>voyage,
  onLaunch:launchCelestialVoyage,onTransfer:startShipTransfer,onLand:finishCelestialVoyage,

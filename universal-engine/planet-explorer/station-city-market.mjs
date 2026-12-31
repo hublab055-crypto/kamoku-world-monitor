@@ -1,4 +1,4 @@
-import {restoreStarwayCompany,starwayAction,advanceStarwayPeriod} from "./starway-company.mjs?v=20261231-industries";
+import {restoreStarwayCompany,starwayAction,advanceStarwayPeriod} from "./starway-company.mjs?v=20261231-physical";
 import {restoreEnterpriseEconomy,advanceEnterpriseEconomy,recordEnterpriseSale,INVESTOR_ID,investorDialogue} from "./station-enterprises.mjs?v=20261231-starway-business";
 import {CITY_NPCS,CITY_TOPICS,cityReply} from "./station-city.mjs?v=20261231-starway-business";
 export const CITY_GOODS=Object.freeze({

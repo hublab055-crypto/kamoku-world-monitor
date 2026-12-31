@@ -3,7 +3,11 @@ import assert from "node:assert/strict";
 import {restoreCityMarket,stationCityAction} from "../station-city-market.mjs";
 import {outputFor} from "../starway-industries.mjs";
 const run=(m,a,args={},ok=true)=>{const r=stationCityAction(m,"starway-"+a,args);assert.equal(r.ok,ok,r.message);return r;};
-const op=(m,a,args={},ok=true)=>run(m,"industry-"+a,args,ok);
+const op=(m,a,args={},ok=true)=>{
+ if(a==="build"&&args.type!=="solar")args={anchor:{lat:0,lon:i(m).facilities.length*.001,yaw:0},ground:true,radius:6371000,...args};
+ if(a==="run")args={site:"terra",ground:true,distance:10,...args};
+ return run(m,"industry-"+a,args,ok);
+};
 const s=m=>m.stationCity.starway;
 const i=m=>s(m).industries;
 const tick=(m,n)=>{for(let t=0;t<n;t++)run(m,"tick",{seconds:5});};
@@ -31,4 +35,25 @@ test("citizen request requires NPC context, consumes goods and settles once; con
 });
 test("illegal career risk persists on switching, restricts lawful sales, restitution removes heat",()=>{
  const m=setup();op(m,"illicit",{},false);op(m,"career",{career:"outlaw"});for(let n=0;n<3;n++){op(m,"illicit");tick(m,6);}assert.ok(i(m).heat>=60);op(m,"career",{career:"civilian"});op(m,"buy",{item:"water",qty:1});op(m,"sell",{item:"water",qty:1},false);op(m,"restitution");assert.equal(i(m).heat,0);op(m,"sell",{item:"water",qty:1});
+});
+test("physical site is saved, overlap rejected, manual operation needs actual proximity, legacy site may be placed once",()=>{
+ const m=setup(),anchor={lat:1,lon:2,yaw:.3};
+ op(m,"build",{type:"mine",site:"terra",anchor,ground:false},false);
+ op(m,"build",{type:"mine",site:"terra",anchor});
+ const id=i(m).facilities[0].id;op(m,"build",{type:"mine",site:"terra",anchor},false);
+ tick(m,4);op(m,"run",{id,distance:29},false);op(m,"run",{id,site:"nix",distance:1},false);op(m,"run",{id,distance:5});tick(m,4);
+ m.stationCity=restoreCityMarket(JSON.parse(JSON.stringify(m.stationCity)));assert.equal(i(m).facilities[0].anchor.lat,1);
+ // Previous saved companies retain their financed equipment without duplication.
+ i(m).facilities[0].anchor=null;
+ run(m,"industry-place",{id,site:"terra",anchor,ground:true});run(m,"industry-place",{id,site:"terra",anchor,ground:true},false);
+});
+test("pirate contract requires space, supports paid auxiliary wing, capture requires surrender and range, payout once and failed destruction no reward",()=>{
+ const m=setup();op(m,"career",{career:"outlaw"});
+ op(m,"raid-accept",{orbital:false,orbitBody:"terra"},false);op(m,"raid-accept",{orbital:true,orbitBody:"terra"});
+ const raidId=i(m).raidMission.id;op(m,"raid-wing");op(m,"raid-wing",{},false);op(m,"raid-assist",{enabled:true});assert.equal(i(m).raidMission.assist,true);
+ op(m,"career",{career:"civilian"},false);
+ const cash=s(m).cash;op(m,"raid-capture",{raidId,orbitBody:"terra",raidDistance:151,surrendered:true},false);op(m,"raid-capture",{raidId,orbitBody:"terra",raidDistance:100,surrendered:false},false);
+ op(m,"raid-capture",{raidId,orbitBody:"terra",raidDistance:100,surrendered:true});assert.equal(s(m).cash,cash+26000);assert.equal(i(m).heat,35);
+ op(m,"raid-capture",{raidId,orbitBody:"terra",raidDistance:100,surrendered:true},false);
+ op(m,"raid-accept",{orbital:true,orbitBody:"terra"});const cash2=s(m).cash;op(m,"raid-failed",{raidId:i(m).raidMission.id,orbitBody:"terra",destroyed:true});assert.equal(s(m).cash,cash2);assert.equal(i(m).heat,80);
 });
