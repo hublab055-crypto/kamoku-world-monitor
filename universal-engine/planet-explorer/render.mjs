@@ -121,7 +121,7 @@ import {trackGeometry,trackFenceGeometry,trackCrossingGeometry,wheelSpokesGeomet
 import {guardGeometry,guardPostGeometry} from "./guard-geometry.mjs?v=0.9e-guard";
 import {carrierGeometry,stationGeometry,carrierGateGeometry,carrierOfficerGeometry} from "./carrier-geometry.mjs?v=20261231-orbital-nav";
 import {CARRIER_GATE,dockingPosition,dockingPoint} from "./carrier-docking.mjs?v=20261231-orbital-nav";
-import {spacecraftGroundGeometry,spacecraftCockpitCrewWindowGeometry} from "./spacecraft-ground-geometry.mjs?v=20261231-bridge-decisions";
+import {wingJets,spacecraftGroundGeometry,spacecraftCockpitCrewWindowGeometry} from "./spacecraft-ground-geometry.mjs?v=rounded-wing-1";
 import {COCKPIT_SWITCHES,COCKPIT_LEVER} from "./ship-control-hit.mjs?v=20261231-bridge-decisions";
 import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT_X,XR_HOLO_READOUT_Y,xrHologramReadouts} from "./ship-hologram-vr.mjs?v=20261231-bridge-decisions";
 import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20261231-bridge-decisions";
@@ -3483,6 +3483,12 @@ export class ExplorerRenderer{
     const bankedVP=multiply4(vp,rotZ(bank));
     this.drawMesh(v.interior.orbitalExterior?this.surfaceShipMeshes[2]:v.gearDown===false?this.shipGearUpMesh:v.hatchOpen&&v.isGrounded?.()&&site?this.groundedRampMesh(site,true):this.surfaceShipMeshes[v.hatchOpen?1:0],
      bankedVP,[.57,.89,.49],1,.83);
+    for(const jet of wingJets(v,this.wingInput)){
+     const {axis,sign,origin,radius,length}=jet;
+     const aim=axis===0?rotateY(sign*Math.PI/2):axis===1?rotX(-sign*Math.PI/2):rotateY(sign<0?Math.PI:0);
+     const model=multiply4(translate(...origin),multiply4(aim,scale3(radius,radius,length)));
+     this.drawMesh(this.shipExhaustMeshes.cruise,multiply4(bankedVP,model),[1,1,1],1,.98);
+    }
     this.drawShipWindowCrew(vp,rotZ(bank),[1,1,1],dt);
     if(Math.abs(v.volThrottle)>.01&&v.fuel>0&&!v.isGrounded?.()){
      for(const x of [-2.7,2.7]){
@@ -3500,7 +3506,7 @@ export class ExplorerRenderer{
      const length=(2+amount*14+120*(v.warpSpeed||0))*pulse;
      const radius=.48+amount*.38;
      for(const x of [-2.15,0,2.15]){
-      const local=backwards?multiply4(translate(x,2.95,x===0?-17.8:-15.75),
+      const local=backwards?multiply4(translate(Math.sign(x)*1.8,2.95,x===0?-17.8:-17.08),
        rotateY(Math.PI)):translate(x,6.8,22.1);
       this.drawMesh(mesh,multiply4(vp,multiply4(local,scale3(radius,radius,length))),
        [1,1,1],1,.98);
