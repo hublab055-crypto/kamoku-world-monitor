@@ -10,17 +10,29 @@ export function guidedEntryPitchDeg(progress=0){
  const ease=t*t*(3-2*t);
  return t===1?0:-78*(1-ease);
 }
+const smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
 export function landscapePhase(voyage,escapeAltitude=12000){
  const status=voyage?.status||"docked",p=clamp(Number(voyage?.stageProgress)||0);
  const local=["entry","atmosphere","vtol"].includes(status);
  const grounded=["docked","landed","touchdown"].includes(status);
  const near=grounded||status==="ascent"||local;
- const lift=status==="ascent"?p*p*7000:status==="entry"?700+(1-p)**2*6300:
+ const lift=status==="ascent"?p*p*7000:status==="entry"?
+  voyage.monitorBelly&&Number.isFinite(voyage.airAltitude)?voyage.airAltitude:700+(1-p)**2*6300:
   local?Math.max(0,Number.isFinite(voyage.airAltitude)?voyage.airAltitude:700):0;
- const sky=grounded||status==="vtol"?1:status==="ascent"?1-p:status==="entry"?p:
-  status==="atmosphere"?clamp((escapeAltitude-lift)/5000):0;
- return {near,lift,sky,showGround:grounded||local||(status==="ascent"&&lift<1100),
-  showGlobe:!grounded&&!local,airborneLandscape:local};
+ // In the ordinary journey crossfade from the orbit globe over the first
+ // few seconds. The scripted opening has already faded before entry begins.
+ const groundBlend=status==="entry"&&!voyage.monitorBelly?smooth(p/.20):grounded||local?1:0;
+ const sky=grounded||status==="vtol"?1:status==="ascent"?1-p:local?
+  clamp((escapeAltitude-lift)/(escapeAltitude-700))*groundBlend:0;
+ return {near,lift,sky,groundBlend,showGround:grounded||local||(status==="ascent"&&lift<1100),
+  showGlobe:!grounded&&(!local||groundBlend<1),airborneLandscape:local||status==="touchdown"};
+}
+/** Start the local landscape during the recovery/fall, before the entry state. */
+export function openingLandscapePhase(phase,opening,pose){
+ if(opening?.phase!=="recovery"||!pose)return phase;
+ const groundBlend=smooth((opening.time-2)/4),lift=pose.airAltitude;
+ return {...phase,lift,groundBlend,sky:clamp((12000-lift)/(12000-700))*groundBlend,
+  showGround:groundBlend>0,showGlobe:groundBlend<1,airborneLandscape:groundBlend>0};
 }
 // Each nested grid's radius is aligned to its coarser grid. A fine border
 // interpolates the coarse vertices, then the overlapping coarse cells are

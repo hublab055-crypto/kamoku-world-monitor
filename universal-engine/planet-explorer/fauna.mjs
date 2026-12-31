@@ -177,7 +177,7 @@ export class FaunaWorld {
   const tired=this.mount.stamina<12;
   return tired?HORSE_GAITS.walk:HORSE_GAITS[this.gait];
  }
- advance(dt,actor,passable=()=>true){
+ advance(dt,actor,passable=()=>true,vehicle=null){
   dt=clamp(dt,0,.1);this.elapsed+=dt;
   const ridden=this.mount;
   if(ridden){
@@ -187,9 +187,28 @@ export class FaunaWorld {
   }
   for(let i=0;i<this.animals.length;i++){
    const a=this.animals[i];
-   a.grazing=false;
+   a.grazing=false;a.moving=false;
    a.hunger=clamp(a.hunger-.024*dt,0,100);
-   if(a===ridden)continue;
+   if(a===ridden||a===this.custodyMount)continue;
+   // Speed-dependent alert radius. Stop grazing immediately and run away
+   // from the actual vehicle rather than the camera or the on-foot player.
+   if(!a.tame){
+    const near=vehicle&&[vehicle.x,vehicle.z].every(Number.isFinite);
+    const range=near?Math.hypot(a.x-vehicle.x,a.z-vehicle.z):Infinity;
+    const alert=near?Math.min(65,12+Math.abs(vehicle.speed||0)*1.5):0;
+    if(near&&range<alert){a.fleeFor=3.8;a.threatX=vehicle.x;a.threatZ=vehicle.z;}
+    else a.fleeFor=Math.max(0,(a.fleeFor||0)-dt);
+    if(a.fleeFor>0){
+     const dx=a.x-a.threatX,dz=a.z-a.threatZ,angle=Math.hypot(dx,dz)>.01?Math.atan2(dx,dz):a.yaw;
+     const speed={horse:10,cattle:6.8,sheep:6,goat:7,chicken:3.4,dog:9,cat:7.5}[a.kind]||6;
+     a.fleeing=true;
+     for(const offset of [0,.38,-.38,.8,-.8,1.35,-1.35]){
+      if(this.step(a,Math.sin(angle+offset),Math.cos(angle+offset),speed*dt,passable))break;
+     }
+     continue;
+    }
+   }
+   a.fleeing=false;
    if(["horse","cattle","sheep","goat","chicken"].includes(a.kind)&&
     !a.following&&a.hunger<91&&Math.sin(this.elapsed*.75+i*2.1)>.05){
     a.grazing=true;a.hunger=clamp(a.hunger+.30*dt,0,100);
@@ -213,8 +232,9 @@ export class FaunaWorld {
   const length=Math.hypot(dx,dz)||1;
   const x=a.x+dx/length*distance,z=a.z+dz/length*distance;
   if(passable(a.x,a.z,x,z)){
-   a.x=x;a.z=z;a.yaw=Math.atan2(dx,dz);
+   a.x=x;a.z=z;a.yaw=Math.atan2(dx,dz);a.moving=distance>0;return true;
   }
+  return false;
  }
  snapshot(){
   return {version:1,mountId:this.mountId,custodyMountId:this.custodyMountId,gait:this.gait,

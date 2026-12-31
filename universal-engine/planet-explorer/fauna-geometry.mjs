@@ -20,60 +20,85 @@ function spike(m,x,y,z,h,r,c,n=6){
   tri(m,[x+r*Math.cos(a),y,z+r*Math.sin(a)],[x+r*Math.cos(b),y,z+r*Math.sin(b)],[x,y+h,z],c);
  }
 }
+// Rounded anatomy with indexed smooth normals. A single mesh remains
+// compatible with the engine's existing WebGL2 fauna/horse tack pipeline.
+function ellipsoid(m,center,radius,color,{tilt=0,detail=12,texture=0}={}){
+ const k=m.positions.length/3,n=detail,r=Math.max(6,Math.floor(n*.7)),c=Math.cos(tilt),s=Math.sin(tilt);
+ for(let i=0;i<=r;i++){
+  const phi=Math.PI*i/r;
+  for(let j=0;j<=n;j++){
+   const theta=2*Math.PI*j/n,x=Math.sin(phi)*Math.cos(theta),y=Math.cos(phi),z=Math.sin(phi)*Math.sin(theta);
+   m.positions.push(center[0]+x*radius[0],center[1]+y*radius[1]*c-z*radius[2]*s,center[2]+y*radius[1]*s+z*radius[2]*c);
+   const nx=x/radius[0],ny=y/radius[1],nz=z/radius[2],len=Math.hypot(nx,ny,nz)||1;
+   m.normals.push(nx/len,(ny*c-nz*s)/len,(ny*s+nz*c)/len);
+   const grain=texture*(.57*Math.sin(theta*7+phi*8)+.43*Math.cos(theta*13-phi*5));
+   m.colors.push(...color.map(v=>Math.max(0,Math.min(1,v*(1+grain+.08*y)))));
+  }
+ }
+ for(let i=0;i<r;i++)for(let j=0;j<n;j++){const a=k+i*(n+1)+j,b=a+n+1;m.indices.push(a,a+1,b,b,a+1,b+1);}
+}
+function limb(m,a,b,rx,rz,color,detail=10){
+ const dy=b[1]-a[1],dz=b[2]-a[2],dx=b[0]-a[0];
+ ellipsoid(m,a.map((v,i)=>(v+b[i])*.5),[rx,Math.hypot(dx,dy,dz)*.58,rz],color,{tilt:Math.atan2(dz,dy),detail});
+}
 export function faunaGeometry(kind,gear={},pose={}){
  const m=mesh(),coat={
   horse:[.53,.37,.22],cattle:[.38,.24,.17],sheep:[.77,.70,.57],goat:[.57,.46,.33],
   chicken:[.66,.31,.16],dog:[.47,.50,.49],cat:[.53,.50,.38]
- }[kind]||[.6,.5,.4];
- const dark=[.20,.17,.14],pale=[.83,.75,.60];
+ }[kind]||[.6,.5,.4],dark=[.17,.135,.105],pale=[.83,.75,.60],fur=kind==="sheep"?.2:.1;
+ const oval=(pos,rad,col=coat,opts={})=>ellipsoid(m,pos,rad,col,{texture:fur,...opts});
+ const phase=pose.moving?(pose.phase||0):0,run=pose.gait==="gallop";
  if(kind==="chicken"){
-  cube(m,0,.37,0,.42,.42,.59,coat);cube(m,0,.66,.25,.24,.29,.25,coat);
-  spike(m,0,.86,.27,.17,.13,[.86,.16,.09]);spike(m,0,.65,.46,-.14,.10,[.9,.7,.18]);
-  cube(m,-.13,.02,-.09,.05,.37,.06,dark);cube(m,.13,.02,-.09,.05,.37,.06,dark);
-  spike(m,0,.55,-.35,.38,.16,dark);
+  oval([0,.43,-.03],[.22,.23,.33]);oval([0,.66,.21],[.13,.20,.14],coat);
+  oval([0,.79,.29],[.115,.115,.13]);oval([0,.83,.405],[.07,.045,.10],[.91,.72,.25]);
+  for(const x of [-.09,.09]){
+   oval([x,.80,.34],[.028,.028,.028],dark,{detail:8});
+   oval([x*1.75,.44,-.07],[.08,.15,.25],dark,{tilt:-.25});
+   const z=.1*Math.sin(phase+(x<0?0:Math.PI));limb(m,[x,.32,0],[x,.035,z],.023,.023,[.75,.53,.24]);
+   oval([x,.035,z+.045],[.045,.021,.085],[.75,.53,.24]);
+  }
+  for(let j=0;j<4;j++)oval([(j-1.5)*.035,.88,.29],[.032,.07,.045],[.8,.10,.07],{detail:8});
+  for(let j=0;j<5;j++)oval([(j-2)*.033,.56,-.32],[.045,.21,.075],dark,{tilt:-.75,detail:8});
   return m;
  }
- const small=kind==="cat",wolf=kind==="dog";
- const scale=small?.48:wolf?.76:kind==="sheep"?.92:kind==="goat"?.95:kind==="cattle"?1.35:1.18;
- const shoulder=kind==="cattle"?1.35:kind==="horse"?1.47:kind==="sheep"?.94:kind==="goat"?1.07:small?.53:.85;
- const bodyD=kind==="horse"?1.55:kind==="cattle"?1.56:1.18;
- cube(m,0,shoulder*.48,-.07,scale*.69,shoulder*.56,bodyD,coat);
- for(const x of [-scale*.23,scale*.23])for(const z of [-bodyD*.37,bodyD*.37]){
-  const legIndex=(x>0?1:0)+(z>0?2:0);
-  const phase=(pose.phase||0)+(pose.gait==="trot"?(legIndex===0||legIndex===3?0:Math.PI):
-    pose.gait==="gallop"?(z>0?0:Math.PI*.7)+(x>0?.4:0):legIndex*Math.PI*.5);
-  const swing=kind==="horse"&&pose.moving?Math.sin(phase)*(pose.gait==="gallop"?.29:pose.gait==="trot"?.21:.13):0;
-  const lift=Math.max(0,Math.cos(phase))*(pose.moving?.09:0);
-  const legZ=z+swing;
-  cube(m,x,.08+lift,legZ,scale*.17,shoulder*.40,scale*.19,coat);
-  if(kind==="horse")cube(m,x,lift,legZ,scale*.20,.13,scale*.20,dark);
+ const small=kind==="cat",wolf=kind==="dog",horse=kind==="horse",cow=kind==="cattle",sheep=kind==="sheep",goat=kind==="goat";
+ const scale=small?.48:wolf?.76:sheep?.92:goat?.95:cow?1.35:1.18;
+ const h=cow?1.35:horse?1.47:sheep?.94:goat?1.07:small?.53:.85;
+ const d=horse?1.55:cow?1.56:1.18*scale,w=scale*(cow?.44:sheep?.43:.34);
+ oval([0,h*.72,-.07],[w,h*.34,d*.55],coat,{detail:18});
+ oval([0,h*.76,d*.30],[w*.89,h*.30,d*.27],coat,{detail:14});
+ oval([0,h*.74,-d*.39],[w*.96,h*.29,d*.23],coat);
+ for(const x of [-w*.72,w*.72])for(const z of [-d*.38,d*.36]){
+  const ph=phase+((x>0)===(z>0)?0:Math.PI),swing=pose.moving?Math.sin(ph)*h*(run?.38:.20):0,lift=pose.moving?Math.max(0,Math.cos(ph))*h*(run?.22:.10):0;
+  const hip=[x,h*.67,z],knee=[x,h*.33+lift*.3,z+swing*.38],foot=[x,.055+lift,z+swing];
+  limb(m,hip,knee,w*.27,w*.31,coat);limb(m,knee,foot,w*.15,w*.17,horse||cow?dark:coat);
+  oval(foot,[w*.23,.07*scale,w*.28],dark,{detail:8});
  }
- const neckZ=bodyD*.41,headDrop=pose.grazing?shoulder*.58:0;
- const headForward=pose.grazing?scale*.32:0;
- cube(m,0,shoulder*.65-headDrop*.45,neckZ+headForward*.5,scale*.37,shoulder*.60,scale*.38,coat);
- cube(m,0,shoulder*1.09-headDrop,neckZ+scale*.17+headForward,scale*.47,shoulder*.27,scale*.55,coat);
- cube(m,0,shoulder*1.00-headDrop,neckZ+scale*.45+headForward,scale*.34,shoulder*.13,scale*.28,wolf?dark:pale);
- for(const x of [-scale*.19,scale*.19]){
-  spike(m,x,shoulder*1.23-headDrop,neckZ+scale*.11+headForward,small?.18:.26,scale*.11,coat);
-  cube(m,x*.7,shoulder*1.17-headDrop,neckZ+scale*.39+headForward,scale*.055,.055,.047,dark);
+ const drop=pose.grazing?h*.61:0,z0=d*.48,head=[0,h*1.08-drop,z0+scale*.18+(pose.grazing?scale*.21:0)];
+ limb(m,[0,h*.72,z0-.10],head,w*.56,w*.63,coat,14);
+ oval(head,[w*.55,h*.15,scale*.28],coat,{detail:14});
+ const muzzle=[0,head[1]-.065*scale,head[2]+scale*(wolf||horse?.25:.17)];
+ oval(muzzle,[w*.40,h*.10,scale*.19],wolf||small?dark:pale,{detail:12});
+ for(const side of [-1,1]){
+  const x=side*w*.43;
+  oval([x,head[1]+h*.05,head[2]+scale*.09],[scale*.047,scale*.047,scale*.044],dark,{detail:10});
+  oval([x*1.02,head[1]+h*.065,head[2]+scale*.11],[scale*.014,scale*.014,scale*.014],[.96,.92,.82],{detail:8});
+  oval([side*w*.55,head[1]+h*.16,head[2]-scale*.09],[scale*.09,h*.12,scale*.055],coat,{tilt:-.25,detail:10});
+  if(cow||goat||sheep){
+   const root=[side*w*.52,head[1]+h*.13,head[2]-.09],tip=[side*w*1.02,head[1]+h*.39,head[2]-scale*.12];
+   limb(m,root,tip,scale*.06,scale*.07,pale);
+   oval(tip,[scale*.028,scale*.056,scale*.028],pale,{detail:8});
+  }
  }
- cube(m,0,shoulder*.70,-bodyD*.57,scale*.12,small?.35:.58,scale*.12,dark);
- if(kind==="horse"){
-  // Mane along the crest and dark lower legs/hooves.
-  for(let z=0;z<4;z++)spike(m,0,shoulder*(.96+z*.055),.17+z*.16,.17,scale*.12,dark);
-  if(gear.bit)cube(m,0,shoulder*1.02-headDrop,neckZ+scale*.57+headForward,scale*.41,.055,.05,[.77,.78,.76]);
-  if(gear.reins){cube(m,scale*.19,shoulder*.66,neckZ+scale*.43,.03,.68,.035,dark);
-   cube(m,-scale*.19,shoulder*.66,neckZ+scale*.43,.03,.68,.035,dark);}
-  if(gear.saddle){cube(m,0,shoulder*.96,-.20,scale*.63,.11,.61,[.24,.17,.13]);
-   cube(m,0,shoulder*.94,-.18,scale*.67,.04,.75,pale);}
-  if(gear.horseshoes)for(const x of [-scale*.23,scale*.23])for(const z of [-bodyD*.37,bodyD*.37])
-   cube(m,x,.015,z,scale*.22,.035,scale*.23,[.70,.74,.78]);
+ const tailRoot=[0,h*.78,-d*.55],tailEnd=[0,h*.29,-d*.77];
+ limb(m,tailRoot,tailEnd,scale*.065,scale*.065,horse?dark:coat);
+ if(horse){for(let j=0;j<7;j++)oval([0,h*(.93+j*.023)-drop*j/8,z0-.22+j*.065],[scale*.095,h*.13,scale*.14],dark,{detail:10});
+  if(gear.bit)cube(m,0,muzzle[1],muzzle[2]+scale*.12,w*.87,.045,.045,[.77,.78,.76]);
+  if(gear.reins)for(const side of [-1,1])limb(m,[side*w*.42,h*.96,0],[side*w*.40,muzzle[1],muzzle[2]],.019,.019,dark);
+  if(gear.saddle){oval([0,h*1.03,-.17],[w*.88,.09,.38],[.24,.17,.13]);oval([0,h*.97,-.17],[w*.99,.035,.43],pale);}
+  if(gear.horseshoes)for(const x of [-w*.72,w*.72])for(const z of [-d*.38,d*.36])oval([x,.018,z],[w*.24,.02,w*.29],[.70,.74,.78],{detail:8});
  }
- if(kind==="cattle")for(const x of [-scale*.31,scale*.31])
-  spike(m,x,shoulder*1.23,neckZ+.06,.38,scale*.09,pale);
- if(kind==="sheep")for(const x of [-scale*.19,scale*.19])for(const z of [-.36,0,.36])
-  cube(m,x,shoulder*.66,z,scale*.36,.43,scale*.41,pale);
- if(kind==="goat"){for(const x of [-scale*.21,scale*.21])spike(m,x,shoulder*1.21,neckZ+.04,.50,.08,dark);
-  spike(m,0,shoulder*.95,neckZ+scale*.45,-.22,.10,dark);}
+ if(sheep)for(const x of [-w*.5,0,w*.5])for(let i=0;i<6;i++)oval([x,h*.82+Math.sin(i*3)*.03,-d*.45+i*d*.17],[w*.61,h*.22,d*.16],pale,{detail:10});
+ if(goat)oval([0,muzzle[1]-.09,muzzle[2]-.03],[w*.14,h*.15,w*.16],dark,{detail:10});
  return m;
 }

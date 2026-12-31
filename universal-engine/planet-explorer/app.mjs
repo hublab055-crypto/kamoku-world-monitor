@@ -1,5 +1,6 @@
+import {buildEmergencyClearance,applyEmergencyClearance} from "./emergency-clearance.mjs?v=continuous-fall-2";
 import {recordSkid,inspectionStep} from "./landing-inspection.mjs?v=sortie-1";
-import {flightNoise,glideStep,glideLine,advanceOpening,aperture,blackout,dialogue,newOpening,openingSystems,orders,placeBedside} from "./monitor-opening.mjs?v=left-glide-1";
+import {flightNoise,glideStep,glideLine,advanceOpening,aperture,blackout,dialogue,newOpening,openingSystems,orders,placeBedside} from "./monitor-opening.mjs?v=continuous-fall-2";
 import {scheduledStarwayContacts} from "./starway-traffic.mjs?v=20261231-orbital-nav";
 import {facilityDistance,facilitySiteClear,groundFacilities} from "./starway-facility-scene.mjs?v=20261231-physical";
 import {industryActive} from "./starway-industries.mjs?v=20261231-physical";
@@ -82,7 +83,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=sortie-1";
+import {ExplorerRenderer} from "./render.mjs?v=continuous-fall-2";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {RESCUE_STAGES,COMMS,RELIEF_SECONDS,rescueState,advanceRelief,recordRetreat,acceptStarway,RESCUE_M01,isRescueM01} from "./monitor-episode.mjs?v=20261231-m01-utility";
@@ -120,7 +121,7 @@ import {installLifestyleUI} from "./lifestyle-ui.mjs";
 import {createAppearance,restoreAppearance,withOutfit,withAppearanceSlot,OUTFITS} from "./wardrobe.mjs";
 import {ExpressionController,EXPRESSIONS} from "./expression.mjs";
 import {CameraController,CAMERA_MODES} from "./camera-controller.mjs";
-import {SquadEngine,RULE_METRICS,RULE_OPERATORS,RULE_ACTIONS} from "./squad.mjs?v=20261230-monitor-guide";
+import {SquadEngine,RULE_METRICS,RULE_OPERATORS,RULE_ACTIONS} from "./squad.mjs?v=continuous-fall-2";
 import {installGroupUI} from "./groups-ui.mjs";
 import {installFrontierInteractions} from "./frontier-interaction-ui.mjs?v=20261220-surface-mining";
 import {bindViewportGestures} from "./viewport-gestures.mjs?v=0.8j-map-gesture-r2";
@@ -139,7 +140,7 @@ import {gameDaysForRealSeconds,normalizeTimeScale,DEFAULT_TIME_SCALE} from "./ga
 import {descentVisuals,ORBIT_GROUND_CUTOFF_M} from "./descent-visuals.mjs";
 import {ArrowProjectiles,ARROW_RECOVERY_SECONDS} from "./arrow-projectiles.mjs?v=0.8k-arrow-ttl";
 import {chooseWorkPoint} from "./terrain-collision.mjs";
-import {FaunaWorld} from "./fauna.mjs?v=0.9l-custody-horse-release";
+import {FaunaWorld} from "./fauna.mjs?v=wildlife-2";
 import {installFaunaUI} from "./fauna-ui.mjs?v=0.8g-feed";
 import {AgricultureWorld} from "./agriculture.mjs?v=0.8g-farming";
 import {installAgricultureUI} from "./agriculture-ui.mjs?v=0.8g-panel";
@@ -822,7 +823,7 @@ function faunaGroundPassable(fx,fz,tx,tz){
  const sample=(x,z)=>{const p=controller.locationAt(x,z);return terrainSurface(terrain,p.lat,p.lon);};
  const before=sample(fx,fz),after=sample(tx,tz),step=Math.hypot(tx-fx,tz-fz);
  return !after.water&&!after.river&&after.elevationM<2800&&
-  Math.abs(after.elevationM-before.elevationM)<=Math.max(.12,step*.74);
+  Math.abs(after.elevationM-before.elevationM)<=Math.max(.12,step*.74)&&!blockedByStoneWall({x:fx,z:fz},{x:tx,z:tz},constructions?.structures??[],.25);
 }
 /** Allow patrols over small mesh steps while still rejecting steep terrain and water. */
 function guardGroundPassable(fx,fz,tx,tz){
@@ -906,6 +907,7 @@ function init(saved=null){
   townUI?.close(true);lawUI?.close();$("town-interior-exit").hidden=true;
    activeSettlementId=saved?.v0_8r?.destinationId||"pioneer";
    if(!destinationById(activeSettlementId)&&activeSettlementId!=="wilderness")activeSettlementId="pioneer";
+   if(monitorEdition&&monitorLesson?.stage!=="done")activeSettlementId="wilderness";
     territoryEconomy=new TerritoryEconomy(saved?.v0_9f?.territory||(!saved?loadTerritoryJournal():null),planet.timeDays);
     territoryEconomy.syncOwnerBuildings(ownerWorld);
     territoryUI?.close();
@@ -970,7 +972,7 @@ function init(saved=null){
   renderer.surfaceStarship=surfaceShip;
   renderer.shipVoyage=voyage;
   renderer.avatarV10=avatarV10;
-  renderer.avatarV10Assets.prefetch(avatarV10.player.model);
+  for(const fit of Object.values(avatarV10))renderer.avatarV10Assets.prefetch(fit.model);
   custodyClimb=newCustodyBarClimb();
   // Resume inside a locked cell if an older save was made during detention.
   if(law?.custody||railwaySecurity?.jailed){
@@ -1469,6 +1471,8 @@ function doFrame(t,source="window",xrFrameInput=null){
    const powerFailedBefore=voyage.powerPlant?.failed,powerAvailableBefore=voyage.powerPlant?.available;
    renderer.wingInput=voyageUI?.translationInput()||{};
    const before=voyage.status,dockBefore=voyage.carrierDocking?.stage,portBefore=dockPortId(voyage.carrierDocking),advanced=voyage.tick(shipWorldDt,{...renderer.wingInput,airlockDt:dt});
+   if(voyage.monitorBelly&&shipArrivalPreview)
+    applyEmergencyClearance(voyage,monitorLesson,shipArrivalPreview.terrain,shipArrivalPreview.site,shipArrivalPreview.emergencyClearance);
    if(!powerFailedBefore&&voyage.powerPlant?.failed)log("⚠ 機関士：発電機が過負荷で停止！ 予備電力60秒。推進・火器の負荷を下げてください。");
    if(powerAvailableBefore&&voyage.powerPlant?.available===false)log("⚠ 機関士：予備電力が切れました。修理まで推進とエネルギー兵装を停止します。");
    if(voyage.canOpenHatch?.()&&!voyage.isCarrierDocked?.()&&surfaceShip?.present(solarSystem.currentId)&&surfaceShip.hatchOpen!==voyage.hatchOpen){surfaceShip.hatchOpen=voyage.hatchOpen;renderer.patchKey=null;}
@@ -1609,7 +1613,7 @@ function doFrame(t,source="window",xrFrameInput=null){
   // Crew use the local vessel walk map, never inland auto-harvest while afloat.
   if(!onShip&&!onTrain&&!onFerry&&!inConcourse&&!detained){
    if(worldActive&&conquestGround())advanceGroundCrew(squad,battle,{enabled:groundCrewFollow,conquest:!!carrierGuild.conquest.active});
-   squad?.advance(worldDt,{manualLead});
+   squad?.advance(worldDt,{manualLead,eligible:a=>!monitorEdition||!monitorLesson||monitorLesson.stage==="done"||a.id==="player"||a.id==="scout"});
   }
   if(worldActive&&conquestGround())advanceCrewMining(worldDt);
   crewPanel?.update();
@@ -1710,11 +1714,11 @@ function doFrame(t,source="window",xrFrameInput=null){
   for(const event of railwaySecurity?.advance(worldDt,{
    stationId:activeSettlementId,x:controller.x,z:controller.z,
    stamina:squad.frontier.person("player").stamina,
-   eligible:controller.altitudeM<=12&&!onTrain&&!onFerry&&!inConcourse&&!detained&&!townLife.inside&&!marine?.cabinId&&
+   eligible:activeSettlementId!=="wilderness"&&controller.altitudeM<=12&&!onTrain&&!onFerry&&!inConcourse&&!detained&&!townLife.inside&&!marine?.cabinId&&
     !marine?.boarded&&controller.travelMode==="walk"
   })||[])handleRailwaySecurityEvent(event);
   renderer.railwaySecurity=railwaySecurity;
-  if(worldActive&&law&&!law.custody&&!law.pendingDeath&&!law.gameOver){
+  if(worldActive&&law&&activeSettlementId!=="wilderness"&&!law.custody&&!law.pendingDeath&&!law.gameOver){
     const vitals=squad.frontier.person("player");
     const events=law.advance(worldDt,{day:planet.timeDays,settlementId:activeSettlementId,
       x:controller.x,z:controller.z,stamina:vitals.stamina,hp:battle.playerHp,
@@ -1781,7 +1785,8 @@ function doFrame(t,source="window",xrFrameInput=null){
    }
   }
   if(worldActive){
-   fauna?.advance(worldDt,controller,faunaGroundPassable);
+   const vehicle=hangarBuggy?.surfaceDriving?hangarBuggy.surfaceRenderPose():null;
+   fauna?.advance(worldDt,controller,faunaGroundPassable,vehicle&&!(vehicle.lift>2)?vehicle:null);
    processHarvestOrders();processArrowPickups();
   }
   const transition=access.guard(previous,controller);
@@ -2554,6 +2559,7 @@ function shipEgress(){
   if(voyage.interior.z<EXIT_RAMP.end-.10)return {ok:false,message:"スロープを歩いて最後まで降りてください"};
   if(!Number.isFinite(shipGroundHeight(terrain,surfaceShip,cabinX,EXIT_RAMP.end+.15)))return {ok:false,message:"ランプ先の地面が安全ではありません"};
   controller.setLanding(surfaceShip.lat,surfaceShip.lon);
+  updateLandingJurisdiction(surfaceShip);
   const ground=pedestrianRampExit({x:0,z:0,yaw:surfaceShip.yaw||0},{x:cabinX},voyage.interior.yaw);
   controller.x=ground.x;controller.z=ground.z;
   controller.yaw=ground.yaw;
@@ -2575,6 +2581,14 @@ function shipEgress(){
   return {ok:true,message:"🌍 ランプから地表へ降り立ちました。宇宙船はハッチを開いたまま着陸地点に残ります"};
  }catch(error){return {ok:false,message:"下船エラー："+error.message};}
 }
+function updateLandingJurisdiction(site){
+ const district=(settlementLocations||=settlementDestinations(terrain)).find(d=>d.id===activeSettlementId);
+ const delta=district&&geoLocal(district.lat,district.lon,site.lat,site.lon,planet.radiusM);
+ if((monitorEdition&&monitorLesson?.stage!=="done")||!delta||Math.hypot(delta.eastM,delta.northM)>250){
+  activeSettlementId="wilderness";renderer.settlementId=activeSettlementId;
+  lawUI?.closeEncounter();
+ }
+}
 function completeShipLanding(){
  if(voyage?.kind!=="surface-to-surface"||voyage.status!=="landed")
   return {ok:false,message:"着陸条件が成立していません"};
@@ -2582,6 +2596,7 @@ function completeShipLanding(){
   const site=voyage.landingSite;
   if(!site)return {ok:false,message:"着陸地点を確認できません"};
   surfaceShip.landedOn(site.bodyId,site.lat,site.lon,site.yaw,site.padElevationM);
+  updateLandingJurisdiction(site);
   surfaceShip.hatchOpen=false;renderer.surfaceStarship=surfaceShip;
   return {ok:true,message:"🛬 着陸しました。操縦席から立ち、ハッチを開けて下船できます"};
  }
@@ -2648,6 +2663,7 @@ function prepareShipArrival(){
  });
  if(!voyage.setLandingSite(preview.site))throw Error("着陸地点を航行記録に設定できません");
  shipArrivalPreview=preview;
+ if(monitorEdition&&monitorLesson?.opening)preview.emergencyClearance=buildEmergencyClearance(preview.terrain,preview.site);
  if(renderer)renderer.shipArrivalPreview=preview;
  return preview;
 }
@@ -4262,7 +4278,7 @@ function buggyExitToPlanet(p,look){
  if(voyage.interior.security.outside(voyage.interior)||voyage.interior.security.activeId){voyage.interior.security.request("recall");return false;}
  for(const id of SECURITY_IDS)surfaceShip.securityArmory.putBack(id);
  surfaceShip.fuel=voyage.fuel;surfaceShip.shipSystems=voyage.shipSystems;surfaceShip.hatchOpen=true;
- placeBuggyPlayer(p,p,look);squad.repositionAfterLanding();
+ placeBuggyPlayer(p,p,look);squad.repositionAfterLanding();updateLandingJurisdiction(surfaceShip);
  voyage=null;renderer.shipVoyage=null;renderer.patchKey=null;
  running=true;simWorld.clock.paused=false;voyageUI?.close();surfaceShipUI?.update(true);
  log("🌍 車両で地表へ。陸地をそのまま探索できます");return true;
@@ -6502,6 +6518,7 @@ function installMonitorLesson(notify,save){
    if(L().stage==="return"&&!L().returning)L().returnRequested=false;
    if(controlMode!=="stick")setControlMode("stick");
   }
+  if(L().stage!=="done"){activeSettlementId="wilderness";renderer.settlementId=activeSettlementId;lawUI?.closeEncounter();}
   renderer.monitorStory=L();renderer.monitorResources=L().stage==="collect"?L().stones:[];
   renderer.patchKey=null;
  }
@@ -6919,8 +6936,14 @@ function installMonitorLesson(notify,save){
   else if(!l.generatorReady&&!["opening","reentry"].includes(s)){setGenerator(false);}
   if(s==="reentry"&&vv?.active){
    if(vv.status==="entry"){vv.throttle=0;vv.gearMode="up";}
+   if(vv.monitorBelly&&shipArrivalPreview){
+    shipArrivalPreview.emergencyClearance??=buildEmergencyClearance(shipArrivalPreview.terrain,shipArrivalPreview.site);
+    applyEmergencyClearance(vv,l,shipArrivalPreview.terrain,shipArrivalPreview.site,shipArrivalPreview.emergencyClearance);
+   }
    if(vv.status==="atmosphere"&&l.opening){
-    glideStep(vv,l,dt);recordSkid(l,vv.landingSite);
+    glideStep(vv,l,dt);
+    if(shipArrivalPreview)applyEmergencyClearance(vv,l,shipArrivalPreview.terrain,shipArrivalPreview.site,shipArrivalPreview.emergencyClearance);
+    recordSkid(l,vv.landingSite);
     const [,,line,id]=glideLine(l.glideTime);
     if(l.skidTime==null&&spoken!==line){
      spoken=line;draw();

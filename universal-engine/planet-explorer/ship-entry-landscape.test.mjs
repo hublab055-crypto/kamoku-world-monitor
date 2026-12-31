@@ -1,19 +1,21 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {guidedEntryPitchDeg,landscapePhase,airborneTerrainGeometry,flightCloudLayers,cloudCrossingHaze} from "./ship-entry-landscape.mjs";
+import {guidedEntryPitchDeg,landscapePhase,openingLandscapePhase,airborneTerrainGeometry,flightCloudLayers,cloudCrossingHaze} from "./ship-entry-landscape.mjs";
 
-test("planet ball is never rendered during entry or atmospheric flight; descent joins the same 700m surface",()=>{
+test("orbit planet fades during initial entry; descent joins the same 700m surface",()=>{
  assert.equal(landscapePhase({status:"orbit"}).showGlobe,true);
  let prev=Infinity;
  for(let i=0;i<=100;i++){
   const phase=landscapePhase({status:"entry",stageProgress:i/100});
-  assert.equal(phase.showGlobe,false);
+  assert.equal(phase.showGlobe,i<20);
   assert.equal(phase.showGround,true);
   assert.ok(phase.lift<=prev);
   prev=phase.lift;
  }
  assert.equal(prev,700);
+ assert.equal(landscapePhase({status:"entry",stageProgress:0}).groundBlend,0);
+ assert.equal(landscapePhase({status:"entry",stageProgress:.2}).groundBlend,1);
  for(const status of ["atmosphere","vtol"])for(const airAltitude of [2,700,5000,11999]){
   const phase=landscapePhase({status,airAltitude});
   assert.equal(phase.showGlobe,false);assert.equal(phase.showGround,true);assert.equal(phase.lift,airAltitude);
