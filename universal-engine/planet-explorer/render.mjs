@@ -1,5 +1,6 @@
 import {solarAtlas,shadowFragment} from "./solar-shadows.mjs?v=1";
-import {scarUniform,inspectorPose} from "./landing-inspection.mjs?v=20270101-bridge-five";
+import {sortiePose} from "./landing-m01.mjs";
+import {scarUniform,inspectorPose} from "./landing-inspection.mjs?v=sortie-1";
 import {detailedSphere,planetProgram} from "./planet-detail.mjs?v=hd27";
 import {createOrbitSky,flybyRocks} from "./terra-orbit.mjs?v=hd27";
 import {planetDistance,bedCamera,approachCenter,cabinLight,skidMotion} from "./monitor-opening.mjs?v=left-glide-1";
@@ -1926,6 +1927,7 @@ export class ExplorerRenderer{
    const model=multiply4(translate(pivot*(1-seal),y,0),scale3(seal,1,1));
    this.drawMesh(this.roofShieldMeshes[i],multiply4(vp,model),light,1,.76,[1+hot,1-.48*hot,1-.77*hot]);
   }
+  if(this.monitorStory?.inspection?.launch>0&&!this.monitorStory.inspection.done&&this.monitorStory.scar?.bodyId===this.planet.id)return;
   if(seal<.999)for(const pad of SECURITY_HANGAR_PADS.slice(ops?.storyM01Deployed??0))this.drawHostileMech(vp,translate(pad.x,y+.09,pad.z),{yaw:0,security:true,utility:true});
  }
  drawRoofSensors(vp,ops,external=true,elapsed=0,status="landed"){
@@ -2035,8 +2037,8 @@ export class ExplorerRenderer{
  }
  // Stylised original game-unit meshes; reuse pooled primitive geometry.
  drawHostileMech(vp,base,unit){
-  const root=multiply4(base,rotateY(-unit.yaw)),tint=unit.security?[.48,.82,1]:unit.flash>0?[1,.55,.35]:[.68,.37,.30];
-  const parts=mechVisual({id:"hostile",gear:unit.utility?{hand:"drill",left:"grapple",shoulder:"none"}:{hand:"autocannon",shoulder:"cannon"}},{x:0,y:0,z:0,yaw:0,mechStance:unit.utility?.8:unit.security?0:1,gaitPhase:unit.gaitPhase??0,gaitBlend:unit.gaitBlend??0,gaitForward:1,actionTime:unit.actionTime??0,actionSlot:"hand"});
+  const root=multiply4(base,rotateY(-unit.yaw)),tint=unit.checking?[1,.74,.34]:unit.security?[.48,.82,1]:unit.flash>0?[1,.55,.35]:[.68,.37,.30];
+  const parts=mechVisual({id:"hostile",gear:unit.utility?{hand:"drill",left:"grapple",shoulder:"none"}:{hand:"autocannon",shoulder:"cannon"}},{x:0,y:0,z:0,yaw:0,mechStance:unit.stance??(unit.utility?.8:unit.security?0:1),thrust:unit.thrust,gaitPhase:unit.gaitPhase??0,gaitBlend:unit.gaitBlend??0,gaitForward:1,actionTime:unit.actionTime??0,actionSlot:"hand"});
   for(const p of parts)for(const q of p.details??[]){const mesh=this.ownerPrimitiveMeshes[q.shape];if(!mesh)continue;
    const rotation=multiply4(rotateY(q.ry??0),q.axis==="x"?rotZ(-Math.PI/2):rotX(q.rx??0)),scale=scale3(q.w,q.h,q.d),local=q.center?multiply4(translate(0,-q.h/2,0),scale):scale;
    const m=multiply4(root,multiply4(translate(q.x,q.y,q.z),multiply4(rotation,local)));
@@ -2072,6 +2074,18 @@ export class ExplorerRenderer{
   const light=[.48,.87,.32];
   const ground=(x,z)=>shipGroundHeight(this.terrain,site,x,z);
   const toe=rampEndHeight(ground);
+  if(team.launch>0)for(const index of [0,1]){
+   const unit=sortiePose(team,index,ground);
+   this.drawHostileMech(deckVP,translate(unit.x,unit.y+2,unit.z),unit);
+   if(unit.checking){
+    // Sweep the inspection light inward along the starboard plating.
+    for(let j=0;j<14;j++){
+     const x=unit.x-2-j*.83,y=unit.y+5.25+(.14+.10*unit.scan)*j;
+     const beam=multiply4(translate(x,y,unit.z),scale3(.55,.055,.12+.045*j));
+     this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(deckVP,beam),light,1,.98,[.25,.97,1]);
+    }
+   }
+  }
   for(const side of [-1,1]){
    const p=inspectorPose(team.time,side,team.returning);
    const onRamp=Math.abs(p.x)<=EXIT_RAMP.halfWidth&&p.z<=EXIT_RAMP.end;
@@ -3321,10 +3335,12 @@ export class ExplorerRenderer{
    if(v.seated&&!chase&&!remote&&!xr)camera.fovDeg=bridgePortraitFov(camera.fovDeg,asp);
    if(survey){
     const t=this.monitorStory.inspection.time;
-    const pan=Math.min(1,Math.max(0,(t-4)/5));
-    camera.eye=[4+pan*7,4.4-3*pan,47-11*pan];
-    camera.target=[4*pan,0,26+Math.sin(t*.41)*3];
-    camera.fovDeg=asp<1?72:53;
+    // Frame both launches before settling on the stern inspection.
+    const u=Math.min(1,Math.max(0,(t-7)/4)),pan=u*u*(3-2*u);
+    const distance=Math.max(52,42/Math.max(.35,asp));
+    camera.eye=[-5+pan*16,22-20.6*pan,17+distance+(19-distance)*pan];
+    camera.target=[-5+9*pan,8*(1-pan),17+(9+Math.sin(t*.41)*3)*pan];
+    camera.fovDeg=(asp<1?86:64)-pan*(asp<1?14:11);
    }
    const skid=v.monitorBelly&&v.status==="atmosphere"?v.skidTime:null;
    if(skid!=null&&!xr){
