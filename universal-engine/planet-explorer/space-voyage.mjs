@@ -1,5 +1,5 @@
 import {bodyById} from "./solar-system.mjs";
-import {ShipInterior} from "./ship-interior.mjs?v=20261229-mech-return";
+import {ShipInterior} from "./ship-interior.mjs?v=20261231-deck-training";
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const valid=n=>Number.isFinite(n);
 /** Ground -> airlock -> ascent -> origin orbit -> transfer -> destination orbit -> descent -> surface. */

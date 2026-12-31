@@ -26,9 +26,9 @@ import {shipyardGeometry,shipyardCraneGeometry,shipyardShipGeometry} from "./shi
 import {STATION_ID,STATION_CONTACTS,isStationPort,stationHasShipyard,stationOccupied,isDockPort,dockPortId} from "./space-station.mjs?v=20261231-orbital-nav";
 import {ARMORY_SHELVES,ARMORY_SLOTS} from "./ship-armory-layout.mjs?v=20261224-access";
 import {armoryDisplayHits} from "./armory-display.mjs?v=20261225-rack-select";
-import {encounterAltitude} from "./surface-security.mjs?v=20261228-mech-combat-fix";
+import {encounterAltitude} from "./surface-security.mjs?v=20261231-personal-combat";
 import {portableAvatarView} from "./portable-view-aim.mjs?v=20261226-aim";
-import {appearanceColors} from "./gear-appearance.mjs?v=20261225-custom";
+import {appearanceColors} from "./gear-appearance.mjs?v=20261231-personal-combat";
 import {deckFlightVisuals,turretMuzzle} from "./turret-flight.mjs?v=20261224-deck-sight";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 import {radarGridGeometry,RADAR_RADIUS,normalizeRadarRange,SENSOR_COLORS} from "./ship-radar.mjs?v=20261223-defense-watch";
@@ -57,10 +57,10 @@ import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
-import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261231-power-room";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261231-polish";
+import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20261231-deck-training";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20261231-deck-training";
 import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=20261231-power-room";
-import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261231-orbital-nav";
+import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20261231-deck-training";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs";
 import {geoNormal,geoOffset,geoLocal,eastNorthUp,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
 import {buildRiverWaterPatch} from "./landscape-relief.mjs";
@@ -100,7 +100,7 @@ import {rotZ} from "./rig.mjs?v=0.8p-fishing-motion";
 import {CameraController} from "./camera-controller.mjs";
 import {fogForGround,normalizeFogMode,sceneryRadiusForQuality,AdaptiveTerrainLOD} from "./atmosphere-lod.mjs";
 import {environmentOptics,opticalFog,colonyHaze,softShadowGeometry,SKY_VERT,SKY_FRAG} from "./environment-optics.mjs?v=20261229-optics";
-import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20261231-polish";
+import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20261231-deck-training";
 import {CATALOG} from "./lifestyle.mjs";
 import {enemyMotion,HUMANOID_MONSTERS} from "./enemy-motion.mjs";
 import {furnitureGeometry,campGeometry,flameGeometry,dishGeometry} from "./lifestyle-geometry.mjs";
@@ -124,7 +124,7 @@ import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT
 import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20261229-mech-return";
 import {windshieldTelemetry,windshieldBodyId,compassLabel,pitchLadderOffset} from "./ship-windshield-hud.mjs?v=20261116-pitch-ladder";
 import {starshipDescentHeight} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
-import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261231-orbital-nav";
+import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261231-deck-training";
 import {airborneTerrainGeometry,flightCloudLayers,cloudCrossingHaze} from "./ship-entry-landscape.mjs?v=20261231-entry-pitch";
 import {shipCameraPose} from "./ship-view-controls.mjs?v=20261229-mech-return";
 import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261231-orbital-nav";
@@ -1903,6 +1903,7 @@ export class ExplorerRenderer{
   const flying=encounterAltitude(unit.kind)>0;
   if(this.playerPortableAimActive){const screen=projectScreen(root,[0,flying?0:unit.kind==="mech"?2.7:1.15,0]);if(screen)(this.playerPortableScreenContacts??=[]).push({...screen,id:"patrol:"+unit.id});}
   part("cube",0,flying?1.4:unit.kind==="mech"?4.95:2.10,0,Math.max(.03,unit.hp/unit.maxHp)*1.2,.075,.075,[.95,.61,.27]);
+  if(unit.shield){part("cube",0,2.24,0,Math.max(.03,unit.shield.charge/100)*1.2,.065,.06,[.24,.8,1]);if(unit.shield.flash>0)part("cube",0,1.14,.20,.56,.66,.03,[.30,.85,1]);if(unit.attackClock<=.65)part("sphere",0,1.96,0,.12,.12,.12,[1,.78,.24]);}
   if(this.playerPortableTargetId==="patrol:"+unit.id)part("sphere",0,flying?1.8:unit.kind==="mech"?5.2:2.55,0,.27,.27,.27,[.35,1,.87]);
  }
  drawImpactScars(vp,site){
@@ -1963,10 +1964,21 @@ export class ExplorerRenderer{
   });
  }
  drawSecurityGear(vp,transform,actor,light){
-  const armory=this.surfaceStarship?.securityArmory,m=actor.id==="security-engine"?{equipped:"smg",flash:0}:actor.id==="player"?armory?.player:armory?.members[actor.id];if(!m?.equipped)return;
-  const key=m.equipped,flash=m.flash>0,raised=flash||actor.id==="player"&&m.ready,root=multiply4(vp,transform),part=(shape,x,y,z,w,h,d,color)=>this.drawMesh(this.ownerPrimitiveMeshes[shape],multiply4(root,multiply4(translate(x,y,z),scale3(w,h,d))),light,1,.9,color);
+  const armory=this.surfaceStarship?.securityArmory,primary=actor.id==="security-engine"?{equipped:"smg",flash:0}:actor.id==="player"?armory?.player:armory?.members[actor.id];
+  const drill=actor.training;
+  if(drill?.shield){const root=multiply4(vp,transform),col=[.22,.77,1];
+   for(const [x,y,w,h] of [[-.45,1.15,.045,1.02],[.45,1.15,.045,1.02],[0,1.66,.90,.045],[0,.64,.90,.045]])this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(root,multiply4(translate(x,y,.48),scale3(w,h,.035))),light,1,.92,col);
+  }
+  const gear=drill?(drill.equipment?{equipped:drill.equipment,flash:(drill.flash||drill.kind==="blade"&&drill.active)?.11:0,ready:true}:null):primary;
+  for(const [m,side] of actor.id==="player"?[[primary,1],[armory?.left,-1]]:[[gear,1]]){if(!m?.equipped)continue;
+  const key=m.equipped,flash=m.flash>0,raised=flash||m.ready,root=multiply4(vp,transform),part=(shape,x,y,z,w,h,d,color)=>this.drawMesh(this.ownerPrimitiveMeshes[shape],multiply4(root,multiply4(translate(x*side,y,z),scale3(w,h,d))),light,1,.9,color);
   const style=appearanceColors(key,armory?.appearance?.(actor.id,key)),color=style.body,accent=style.accent;
-  if(key==="drone"){
+  if(key==="blade"){
+   const guard=drill?!drill.active:actor.id==="player"&&armory.shield.guard,y=raised?1.35:1.08,z=raised?.35:-.15;
+   part("cube",.33,y,z,.10,.20,.10,color);
+   const swing=flash?Math.sin(m.flash/.22*Math.PI):0;
+   part("cube",.33+(guard?.15:swing*.24),y+.49,z+(guard?.10:swing*.22),guard?.58:.07,guard?.08:.86,.08,accent);
+  }else if(key==="drone"){
    part("sphere",.46,raised?1.75:1.30,-.34,.34,.16,.32,color);part("cube",.46,raised?1.75:1.30,-.34,.65,.07,.24,color);
    part("sphere",.46,raised?1.82:1.37,-.34,.09,.07,.09,accent);
   }else{
@@ -1976,7 +1988,8 @@ export class ExplorerRenderer{
    part("cube",.30,y,z,width,height,length,color);
    part("cube",.30,y+height*.5,z,width*.65,.025,length*.58,accent);
   }
-  if(flash)part("sphere",.33,1.32,.60,.19,.19,.19,[1,.72,.29]);
+  if(flash&&key!=="blade")part("sphere",.33,1.32,.60,.19,.19,.19,[1,.72,.29]);
+  }
  }
  drawShipAvatars(vp,person,dt,showPlayer){
   const light=[-.30,.9,.52];
@@ -3439,7 +3452,7 @@ export class ExplorerRenderer{
    this.drawSecurityArmory(vp,person,!xr&&!crewCamera&&!chase&&!remote&&!v.seated);
    this.drawShipAvatars(vp,person,dt,!person.buggyMounted&&(xrBody?Boolean(xr.showAvatar||playerV10Ready):Boolean(crewCamera)));
    // Desktop roof view: show the same stylised carried game prop in first person.
-   if(!xr&&!crewCamera&&!person.buggyMounted&&person.deck==="roof"&&this.surfaceStarship?.securityArmory?.player.ready){
+   if(!xr&&!crewCamera&&!person.buggyMounted&&person.deck==="roof"&&(this.surfaceStarship?.securityArmory?.player.ready||this.surfaceStarship?.securityArmory?.left.ready)){
     const dx=camera.target[0]-camera.eye[0],dz=camera.target[2]-camera.eye[2],yaw=Math.atan2(dx,dz);
     this.drawSecurityGear(vp,multiply4(translate(camera.eye[0]+Math.sin(yaw)*.51,camera.eye[1]-1.52,camera.eye[2]+Math.cos(yaw)*.51),rotateY(yaw)),{id:"player"},[.72,.9,1]);
    }

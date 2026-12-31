@@ -5,7 +5,7 @@
 import {MediaLibrary} from "./media-library.mjs";
 import {createMediaBlobKey,storeMediaFile,readMediaFile} from "./media-storage.mjs?v=20261230-monitor";
 import {geoLocal,terrainSurface} from "./geo.mjs";
-import {projectScreen} from "./render.mjs?v=20261231-orbital-nav";
+import {projectScreen} from "./render.mjs?v=20261231-deck-training";
 const SAVE_KEY="universal-engine:explorer:media:v1";
 const $=(root,selector)=>root.querySelector(selector);
 const b=(label,action)=>{const x=document.createElement("button");x.type="button";x.textContent=label;x.addEventListener("click",action);return x;};

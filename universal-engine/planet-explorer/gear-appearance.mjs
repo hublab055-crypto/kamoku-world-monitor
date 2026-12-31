@@ -1,6 +1,8 @@
 // Display-only catalog for Universal Engine's fictional portable game equipment.
 // These profiles change the game asset appearance only; gameplay data stays in SecurityArmory.
 export const GEAR_DESIGNS=Object.freeze({
+ pistol:Object.freeze([{id:'ward',name:'UE-P07 ION'}]),
+ blade:Object.freeze([{id:'flux',name:'UE-B08 FLUX'}]),
  smg:Object.freeze([{id:'sentinel',name:'UE-C02 SENTINEL'},{id:'ward',name:'UE-P01 WARD'},{id:'bastion',name:'UE-H03 BASTION'}]),
  aa:Object.freeze([{id:'aegis',name:'UE-A05 AEGIS / AIR'}]),
  at:Object.freeze([{id:'aegis',name:'UE-A05 AEGIS / GROUND'}]),

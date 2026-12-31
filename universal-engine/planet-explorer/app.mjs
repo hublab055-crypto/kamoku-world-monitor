@@ -16,13 +16,13 @@ import {dockPortId,dockPortName} from "./space-station.mjs?v=20261231-orbital-na
 import {installOfficerCommandDialog,canOpenOfficerCommand,assignOfficerCompanion,officerCargoGateAvailable} from "./officer-command-ui.mjs?v=20261224-officer-rts";
 import {segmentContact} from "./deck-targeting.mjs?v=20261224-deck-sight";
 import {flightPoint,groundFlightEnd} from "./turret-flight.mjs?v=20261224-deck-sight";
-import {playerPortableZone,playerPortableTargets} from "./player-portable.mjs?v=20261226-aim";
+import {playerPortableZone,playerPortableTargets} from "./player-portable.mjs?v=20261231-personal-combat";
 import {portableViewContact} from "./portable-view-aim.mjs?v=20261226-aim";
-import {installPlayerPortableUI} from "./player-portable-ui.mjs?v=20261226-aim";
+import {installPlayerPortableUI} from "./player-portable-ui.mjs?v=20261231-personal-combat";
 import {pickArmoryDisplay} from "./armory-display.mjs?v=20261225-rack-select";
-import {PORTABLE_GEAR,encounterAltitude,SecurityArmory} from "./surface-security.mjs?v=20261228-mech-combat-fix";
-import {appearanceLabel} from "./gear-appearance.mjs?v=20261225-custom";
-import {SECURITY_IDS,securityMount} from "./ship-security.mjs?v=20261229-mech-return";
+import {PORTABLE_GEAR,encounterAltitude,SecurityArmory} from "./surface-security.mjs?v=20261231-personal-combat";
+import {appearanceLabel} from "./gear-appearance.mjs?v=20261231-personal-combat";
+import {SECURITY_IDS,securityMount} from "./ship-security.mjs?v=20261231-deck-training";
 import {CrewSortie} from "./crew-sortie.mjs?v=20261229-mech-return";
 import {collides,workshopObstacles,vehicleVisual} from "./vehicle-fleet.mjs?v=20261230-mech-navigation";
 import {PLANTS,plantSpec,planetHasFlora} from "./plant-catalog.mjs?v=20261228-flora";
@@ -54,7 +54,7 @@ import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
 import {installHenshinUI} from "./henshin-ui.mjs?v=20261121-native";
 import {AVATAR_V10_STORAGE,normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261231-power-room";
 import {AVATAR_DAILY_ACTIONS} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
-import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=20261231-orbital-nav";
+import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=20261231-deck-training";
 import {shipEncounterPosition,shipContactDistance,shipContactPosition} from "./space-combat.mjs?v=20261231-orbital-nav";
 import {installShipPilotPanel} from "./ship-pilot-panel.mjs?v=20261231-orbital-nav";
 import {installMobileStarshipHUD} from "./mobile-starship-hud.mjs?v=20261219-carrier-port";
@@ -65,14 +65,14 @@ import {SolarSystem,BODIES,STAR_SYSTEMS,systemIdFor,bodyById,createCelestialPlan
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261231-physical";
-import {ShipJourney} from "./ship-journey.mjs?v=20261231-entry-pitch";
-import {SHIP_CREW,SHIP_STATIONS} from "./ship-interior.mjs?v=20261231-power-room";
-import {SurfaceStarship} from "./surface-starship.mjs?v=20261229-mech-return";
+import {ShipJourney} from "./ship-journey.mjs?v=20261231-deck-training";
+import {SHIP_CREW,SHIP_STATIONS} from "./ship-interior.mjs?v=20261231-deck-training";
+import {SurfaceStarship} from "./surface-starship.mjs?v=20261231-personal-combat";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261222-walk-clearance";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
 import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261231-orbital-nav";
-import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261231-orbital-nav";
+import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261231-deck-training";
 import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261231-orbital-nav";
 import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20261229-mech-return";
 import {installCelestialSkyViewport} from "./celestial-sky-viewport.mjs?v=20261112-warp";
@@ -80,7 +80,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261231-entry-pitch";
+import {ExplorerRenderer} from "./render.mjs?v=20261231-deck-training";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {RESCUE_STAGES,COMMS,RELIEF_SECONDS,rescueState,advanceRelief,recordRetreat,acceptStarway} from "./monitor-episode.mjs";
@@ -436,7 +436,7 @@ function portablePlayerState(){
  const armory=surfaceShip?.securityArmory,zone=portablePlayerZone(),v=voyage;
  const canAct=zone==="combat"&&!xrUI?.active&&(wristTime?.worldDelta(1)??1)>0&&(v?.active||running)&&!(v?.active&&shipCombatUI?.getCombat(v)?.player.hp<=0);
  let targets=[];
- if(zone==="combat"&&armory?.player.ready){
+ if(zone==="combat"&&(armory?.player.ready||armory?.left.ready)){
   const candidates=[];
   let position;
   if(v?.active){
@@ -455,29 +455,33 @@ function portablePlayerState(){
     if(e.hp>0&&e.conquestAssault===a.id&&a.units.some(u=>u.id===e.conquestUnit&&u.hp>0))candidates.push({id:"conquest:"+e.id,enemy:e,name:e.name,hp:e.hp,kind:"infantry",faction:"hostile",x:e.x,z:e.z});
    }
   }
-  targets=playerPortableTargets(candidates,position,armory.player.equipped);
+  const right=playerPortableTargets(candidates,position,armory.player.equipped),left=playerPortableTargets(candidates,position,armory.left.equipped);
+  if(v?.active){for(const t of right)if(armory.player.equipped==='blade')t.compatible=false;for(const t of left)if(armory.left.equipped==='blade')t.compatible=false;}
+  targets=[...new Map([...right,...left].map(t=>[String(t.id),t])).values()].map(t=>({...t,rightCompatible:!!right.find(r=>r.id===t.id&&r.compatible),leftCompatible:!!left.find(r=>r.id===t.id&&r.compatible),compatible:!!right.find(r=>r.id===t.id&&r.compatible)||!!left.find(r=>r.id===t.id&&r.compatible)}));
  }
- const viewTargetId=zone==="combat"&&armory?.player.ready&&renderer?.playerPortableAimActive?portableViewContact(renderer.playerPortableScreenContacts,targets,renderer.canvas.clientWidth,renderer.canvas.clientHeight):null;
- return {zone,canAct:Boolean(canAct),player:armory?.player,stock:armory?.stock,members:armory?.members,appearances:armory?.appearances,targets,viewTargetId};
+ const viewTargetId=zone==="combat"&&(armory?.player.ready||armory?.left.ready)&&renderer?.playerPortableAimActive?portableViewContact(renderer.playerPortableScreenContacts,targets,renderer.canvas.clientWidth,renderer.canvas.clientHeight):null;
+ return {zone,canAct:Boolean(canAct),player:armory?.player,left:armory?.left,shield:armory?.shield,incoming:targets.some(t=>t.patrol?.shield&&t.patrol.attackClock<=.65&&t.distance<=18),stock:armory?.stock,members:armory?.members,appearances:armory?.appearances,targets,viewTargetId};
 }
 function playerPortableChange(action,key){
  const armory=surfaceShip?.securityArmory;if(!armory)return {ok:false,message:"武器庫を確認してください"};
  const state=portablePlayerState(),atRack=state.zone==="rack"&&!xrUI?.active,combat=state.canAct;
  let result;
  switch(action){
-  case "equip":result=armory.playerEquip(key,{atRack});break;
+  case "equip":result=armory.playerEquip(key.gear??key,{atRack,side:key.side});break;
   case "customize":result=armory.customize(key.owner,key.gear,key.style,{atRack});break;
-  case "return":result=armory.playerReturn({atRack});break;
+  case "return":result=armory.playerReturn({atRack,side:key});break;
+  case "recover":if(atRack){armory.shield.recover();result={ok:true,message:"シールドと戦闘状態を回復しました"};}break;
+  case "guard":armory.shield.setGuard(!!key&&combat&&!armory.shield.down&&[armory.player,armory.left].some(p=>p.ready&&p.equipped==="blade"));return;
   case "ready":{
    const ok=armory.playerReady(!!key,{combat});
    if(ok&&renderer){renderer.playerPortableAimActive=!!key;renderer.playerPortablePitch=0;renderer.playerPortableScreenContacts=[];}
    return ok;
   }
-  case "reload":result=armory.playerReload({combat});break;
+  case "reload":result=armory.playerReload({combat,side:key});break;
   case "fire":{
    const id=key?.mode==="view"?state.viewTargetId:key?.id;
-   const target=state.targets.find(t=>String(t.id)===id&&t.compatible);
-   result=id?armory.playerFire(target,{combat,damage:shipDefenseShot}):armory.playerFireEmpty({combat});break;
+   const side=key?.side??"right",target=state.targets.find(t=>String(t.id)===id&&(side==="left"?t.leftCompatible:t.rightCompatible));
+   result=id?armory.playerFire(target,{combat,side,damage:shipDefenseShot}):armory.playerFireEmpty({combat,side});break;
   }
  }
  if(result?.ok){
@@ -504,7 +508,14 @@ function advanceSurfaceSecurity(v,combat,dt){
  if(crewTestState||!surfaceShip?.present(solarSystem.currentId)||v?.carrierDocking||!(dt>0))return;
  const encounter=surfaceShip.surfaceEncounter,armory=surfaceShip.securityArmory;
  const p=activeMechPose(),frame=p&&crewShipFrame(controller,surfaceShip),target=p&&frame?{...shipWorldToLocal(frame.x,frame.z,frame.yaw,p.x,p.z),lift:p.lift??0,hp:p.hull??200}:null;
- const event=encounter.advance(dt,{mechTarget:target,onMechAttack:u=>{if(!p||!frame)return;const q=shipLocalToWorld(frame.x,frame.z,frame.yaw,u.x,u.z),h=shipGroundHeight(terrain,surfaceShip,u.x,u.z),pad=surfaceShip.padElevationM??terrainSurface(terrain,surfaceShip.lat,surfaceShip.lon).elevationM;mechEnemyAttack(p,u,[q.x,(Number.isFinite(h)?h:-2)+pad+5.7,q.z],6);},autoAllowed:!!v?.active,passable:(x,z,u)=>encounterAltitude(u.kind)>0||Number.isFinite(shipGroundHeight(terrain,surfaceShip,x,z))});
+ const personalZone=portablePlayerZone(),personalPose=personalZone==="combat"&&!p&&!armory.shield.down?(v?.active?v.interior:(()=>{const f=crewShipFrame(controller,surfaceShip);return f?shipWorldToLocal(f.x,f.z,f.yaw,controller.x,controller.z):null;})()):null;
+ const event=encounter.advance(dt,{personalTarget:personalPose,onPersonalAttack:u=>{
+  const response=armory.shield.hit(12,{energy:true,canGuard:[armory.player,armory.left].some(h=>h.ready&&h.equipped==="blade")});
+  if(response==="reflect"){encounter.damage(u,12);log("エネルギー弾を反射");}
+  else if(response==="block")log("エネルギー剣で防御");
+  else if(response==="down"){armory.playerReady(false);log("戦闘不能：武器庫で回復してください");}
+  conquestDirty=true;
+ },mechTarget:target,onMechAttack:u=>{if(!p||!frame)return;const q=shipLocalToWorld(frame.x,frame.z,frame.yaw,u.x,u.z),h=shipGroundHeight(terrain,surfaceShip,u.x,u.z),pad=surfaceShip.padElevationM??terrainSurface(terrain,surfaceShip.lat,surfaceShip.lon).elevationM;mechEnemyAttack(p,u,[q.x,(Number.isFinite(h)?h:-2)+pad+5.7,q.z],6);},autoAllowed:!!v?.active,passable:(x,z,u)=>encounterAltitude(u.kind)>0||Number.isFinite(shipGroundHeight(terrain,surfaceShip,x,z))});
  if(event)log(event.message);
  if(event||encounter.waveRunning||encounter.living.length||!encounter.started&&encounter.auto&&v?.active)conquestDirty=true;
  if(!v?.active||!v.isGrounded())return;
@@ -1331,7 +1342,7 @@ function doFrame(t,source="window",xrFrameInput=null){
  updateAvatarDaily(dt);
  const portableZone=portablePlayerZone();
  surfaceShip?.securityArmory?.playerTick(voyage?.active?shipWorldDt:worldDt,{combat:portableZone==="combat"});
- if(renderer)renderer.playerPortableAimActive=portableZone==="combat"&&!!surfaceShip?.securityArmory?.player.ready&&!xrUI?.active;
+ if(renderer)renderer.playerPortableAimActive=portableZone==="combat"&&!!(surfaceShip?.securityArmory?.player.ready||surfaceShip?.securityArmory?.left.ready)&&!xrUI?.active;
  playerPortableUI?.update();
  if(!voyage?.active)crewVoice?.observe(null);
  if(voyage?.active){
@@ -1424,7 +1435,8 @@ function doFrame(t,source="window",xrFrameInput=null){
   if(!$("avatar-v10-dialog").open)voyage.interior?.greetings.advance(voyage.interior,shipWorldDt,crewAvatarReady,{status:voyage.status,autopilot:voyage.autopilot,voyage,combat,conquest:!!carrierGuild.conquest.active||!!combat?.groundRadar.active||!!enemyWaveState().encounter?.waveRunning,notify:log,firstOfficer:carrierGuild.firstOfficer,officerContext:officerContext()});
   if(voyage.isGrounded?.()&&!crewTestState){
    advanceSurfaceSecurity(voyage,combat,shipWorldDt);
-   voyage.interior.security.advance(dt,voyage,combat,SHIP_CREW,{alert:!!combat?.groundRadar.active||!!enemyWaveState().encounter?.waveRunning});
+   voyage.interior.security.advance(shipWorldDt,voyage,combat,SHIP_CREW,{alert:!!combat?.groundRadar.active||!!enemyWaveState().encounter?.waveRunning||!!carrierGuild.conquest.active,
+    training:(!monitorEdition||!monitorLesson||monitorLesson.stage==="done")&&!!voyage.powerOn&&!voyage.autopilot});
    if(surfaceShip?.securityArmory.portable)for(const m of voyage.interior.crew){const g=surfaceShip.securityArmory.members[m.id];if(g?.flash>0)m.securityStatus=PORTABLE_GEAR[g.equipped].name+" 使用中";}
    advanceCrewSortie(shipWorldDt);
   }
@@ -4264,14 +4276,14 @@ hangarBuggy=installHangarBuggy({getSurfaceContext:buggySurfaceContext,onSurfaceE
 }});hangarBuggy.update();
 crewPanel=installCrewDutyPanel();
 playerPortableUI=installPlayerPortableUI({host:document.querySelector(".canvas-wrap"),getState:portablePlayerState,notify:log,
- onEquip:key=>playerPortableChange("equip",key),onReturn:()=>playerPortableChange("return"),onReady:ready=>playerPortableChange("ready",ready),
- onCustomize:(owner,gear,style)=>playerPortableChange("customize",{owner,gear,style}),onReload:()=>playerPortableChange("reload"),onFire:id=>playerPortableChange("fire",id),onTarget:id=>{if(renderer)renderer.playerPortableTargetId=id;}});
+ onEquip:(gear,side)=>playerPortableChange("equip",{gear,side}),onReturn:side=>playerPortableChange("return",side),onGuard:value=>playerPortableChange("guard",value),onRecover:()=>playerPortableChange("recover"),onReady:ready=>playerPortableChange("ready",ready),
+ onCustomize:(owner,gear,style)=>playerPortableChange("customize",{owner,gear,style}),onReload:side=>playerPortableChange("reload",side),onFire:id=>playerPortableChange("fire",id),onTarget:id=>{if(renderer)renderer.playerPortableTargetId=id;}});
 function installCrewDutyPanel(){
  const host=document.querySelector(".canvas-wrap"),root=document.createElement("details");
  root.id="crew-duty-panel";
  root.style.cssText="position:absolute;right:8px;bottom:88px;z-index:3590;width:min(245px,70vw);max-height:46vh;overflow:auto;background:#102635ed;color:#e8f7ff;border:1px solid #568798;border-radius:9px;padding:7px;font:12px/1.4 system-ui";
  root.innerHTML=`<summary data-title style="cursor:pointer;padding:6px">クルー指揮</summary>
- <div data-wave hidden><output data-wave-status aria-live="polite"></output><button data-wave-start>仮WAVE開始</button><button data-wave-stop hidden>中止</button><small>弾薬・艦の損傷は通常通り。報酬なし。</small></div>
+ <div data-wave hidden><output data-wave-status aria-live="polite"></output><button data-wave-start>仮WAVE開始</button><button data-personal-wave>個人戦演習</button><button data-wave-stop hidden>中止</button><small>弾薬・艦の損傷は通常通り。報酬なし。</small></div>
  <div data-ship><output data-status></output><div data-role-grid>
  <fieldset><legend>同行者・火器管制</legend><output data-companion-status></output>
  <label><input type="checkbox" data-fire> 火器管制</label>
@@ -4388,6 +4400,7 @@ function installCrewDutyPanel(){
  q("patrol-auto").onchange=()=>{if(surfaceShip){surfaceShip.surfaceEncounter.auto=q("patrol-auto").checked;conquestDirty=true;}};
  q("patrol-start").onclick=()=>{if(voyage?.isGrounded()&&surfaceShip?.present(solarSystem.currentId)&&surfaceShip.surfaceEncounter.start()){conquestDirty=true;notice("対地警戒イベント開始：未識別接触が接近中");}};
  q("wave-start").onclick=()=>{const w=enemyWaveState();if(w.canStart&&w.encounter.startWaves()){conquestDirty=true;notice("仮WAVE 1/3 開始");}};
+ q("personal-wave").onclick=()=>{const w=enemyWaveState();if(w.canStart&&w.encounter.startWaves("personal")){conquestDirty=true;notice("個人戦演習開始");}};
  q("wave-stop").onclick=()=>{const w=enemyWaveState();if(w.canStop&&w.encounter.stopWaves()){conquestDirty=true;notice("仮WAVE 中止");}};
  for(const [key,mode,label] of [["sec-deploy","deploy","警戒配置"],["sec-recall","recall","帰艦"],["sec-auto","auto","自動警戒"]]){
   q(key).onclick=()=>{if(!voyage?.isGrounded?.()||voyage.carrierDocking)return;voyage.interior.security.request(mode);dirty();orderNotice("副官：保安班に"+label+"を指示しました");update();};
@@ -4464,7 +4477,7 @@ function installCrewDutyPanel(){
   const summary="クルー指揮"+(enc?.wave?"｜"+enc.status:"");
   if(q("title").textContent!==summary)q("title").textContent=summary;
   if(enc){
-   q("wave-start").hidden=w.canStop;q("wave-start").disabled=!w.canStart;
+   q("personal-wave").hidden=w.canStop;q("personal-wave").disabled=!w.canStart;q("wave-start").hidden=w.canStop;q("wave-start").disabled=!w.canStart;
    q("wave-start").textContent=enc.wave?"再演習":"仮WAVE開始";q("wave-stop").hidden=!w.canStop;
    const status=enc.wave?enc.status:w.conflict?"コンクエスト中は演習不可":enc.living.length?"接近イベント終了後に開始":"仮WAVE：全3段階";
    if(q("wave-status").textContent!==status)q("wave-status").textContent=status;
