@@ -1,7 +1,7 @@
 /** Original monitor campaign: deterministic guide controls and explicit, saveable steps. */
 export const STORY_BAR_ID="monitor-story-iron-bar-v2";
 export const STORY_STAGES=Object.freeze(["opening","reentry","crash","inspect","board","outbound","scan","travel","collect","return","workshop","smelt","smelting","bar","machine","cut","cutting","part","engineer","repair","repairing","helm","launch","flight","distress","federal","civilian","help","warning","battle","pirateRescue","relief","retreat","owenRadio","invitation","dock","disembark","officer","cityRide","owen","delivery","done"]);
-export const STORY_SMELTER=Object.freeze({x:5.65,z:4.35,width:.8,depth:.85});
+export const STORY_SMELTER=Object.freeze({x:5.45,z:-5.05,width:.8,depth:.85});
 export const STORY_COMPANY=Object.freeze({x:34,z:-581});
 export const STORY_PORT="orbital-station";
 export const STORY_ORE_COUNT=1;

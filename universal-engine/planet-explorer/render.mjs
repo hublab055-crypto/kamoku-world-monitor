@@ -8,7 +8,8 @@ import {groundFacilities,facilityParts} from "./starway-facility-scene.mjs?v=202
 import {largeShuttlePose} from "./large-ship.mjs?v=20261231-rescue-ring";
 import {spokeGeometry,spokeLiftPose,spokeDistrictMatrix} from "./station-spokes.mjs";
 import {ENGINE_ROOM,GENERATOR,RESERVE_BANK,ENGINE_PANEL} from "./ship-engine-room.mjs";
-import {mechVisual} from "./crew-mech.mjs?v=m01-metal-1";
+import {mechParkYaw} from "./mech-mission.mjs?v=20261231-m01-utility";
+import {mechVisual,boardingPose} from "./crew-mech.mjs?v=detail27";
 import {cityGreeneryGeometry,ringGreenerySector,greenerySectorCenter,GREENERY_SECTOR_LENGTH} from "./station-greenery-geometry.mjs?v=20261228-water-core";
 import {CREW_CABINS} from "./ship-cabin-life.mjs?v=20261228-life";
 import {personalCabinGeometry} from "./ship-personal-cabin-geometry.mjs?v=20261228-life";
@@ -42,7 +43,7 @@ import {SECURITY_HANGAR_PADS,RADAR_MOUNT,OPTICAL_MOUNT,ROOF_DECK_Y,ROOF_RAMP,ROO
 import {buggyChaseCamera,cameraInRenderPatch} from "./buggy-camera.mjs?v=20261229-mech-return";
 import {PORT_BERTHS,PORT_OCCUPIED,PORT_FLOOR,officerFor,portStaff} from "./carrier-port.mjs?v=20261231-orbital-nav";
 import {guideGaze} from "./monitor-guide.mjs?v=20261231-polish";
-import {STORY_SMELTER} from "./monitor-story.mjs?v=20261231-rescue-ring";
+import {STORY_SMELTER} from "./monitor-story.mjs?v=detail27";
 import {MONITOR_BUGGY_LAYOUT} from "./buggy-spec.mjs?v=20261230-follow";
 import {CAROUSEL,CAROUSEL_SLOTS} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
 import {fastenerGeometry,FASTENER_SHAPES} from "./buggy-fastener-geometry.mjs";
@@ -66,7 +67,7 @@ import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
 import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20270101-forward";
 import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20270101-bridge-five";
 import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=20270101-bridge-five";
-import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=20270101-forward";
+import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=detail27";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
 import {geoNormal,geoOffset,geoLocal,eastNorthUp,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
 import {buildRiverWaterPatch} from "./landscape-relief.mjs";
@@ -130,7 +131,7 @@ import {XR_HOLO_PANELS,XR_HOLO_BUTTONS,XR_HOLO_SLIDERS,XR_HOLO_Z,XR_HOLO_READOUT
 import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20270101-bridge-five";
 import {windshieldTelemetry,windshieldBodyId,compassLabel,pitchLadderOffset} from "./ship-windshield-hud.mjs?v=roof-motion-1";
 import {starshipDescentHeight} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
-import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20270101-bridge-five";
+import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=detail27";
 import {airborneTerrainGeometry,flightCloudLayers,cloudCrossingHaze} from "./ship-entry-landscape.mjs?v=20261231-entry-pitch";
 import {shipCameraPose} from "./ship-view-controls.mjs?v=20270101-bridge-five";
 import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20270101-bridge-five";
@@ -272,7 +273,31 @@ vec3 hullFinish(vec3 base){
 " if(uSoftShadow>0.5){fragColor=vec4(0.015,0.020,0.028,uAlpha*pow(clamp(vC.r,0.,1.),1.5));return;}",
  " float b=max(dot(normalize(vN),normalize(uLight)),0.0);",
 " vec3 lit=vC*uTint*(uAmbient+(1.0-uAmbient)*b);",
-" if(uHull>1.5)lit=mechFinish(lit);else if(uHull>.5)lit=hullFinish(lit);",
+` if(uHull>4.5){
+  vec3 n=normalize(vN),eye=normalize(vEye);
+  float facing=abs(dot(n,eye));
+  vec3 reflected=reflect(-eye,n);
+  float strip=pow(max(0.,1.-abs(reflected.y-.53)),22.);
+  if(uHull>5.5){
+   fragColor=vec4(vec3(.38,.75,.94)+.4*strip,.035+.19*pow(1.-facing,3.)+.09*strip);
+   return;
+  }
+  bool floorPanel=distance(vC,vec3(.17,.25,.29))<.008;
+  bool wallPanel=distance(vC,vec3(.15,.25,.33))<.008;
+  if(floorPanel||wallPanel){
+   vec2 uv=floorPanel?vLocal.xz:vec2(abs(n.x)>.5?vLocal.z:vLocal.x,vLocal.y);
+   uv/=floorPanel?vec2(1.2,1.8):vec2(2.2,1.1);
+   vec2 edge=abs(fract(uv+.5)-.5);
+   float d=min(edge.x,edge.y),aa=max(.001,fwidth(d));
+   float seam=1.-smoothstep(.003,.003+aa,d);
+   float grain=sin(uv.x*340.)*sin(uv.y*245.)*(1.-smoothstep(1.,5.,vDepth));
+   lit*=1.-.38*seam+.035*grain;
+   lit+=vec3(.18,.25,.32)*strip*(floorPanel?.32:.09);
+  }else{
+   float shine=smoothstep(.20,.50,vC.r);
+   lit+=vec3(.54,.72,.85)*shine*(strip*.52+.19*pow(1.-facing,3.));
+  }
+ }else if(uHull>1.5)lit=mechFinish(lit);else if(uHull>.5)lit=hullFinish(lit);`,
 ` if(uTerrain.x>.5 && vC.b<vC.r*1.65){
  vec2 p=vLocal.xz+uTerrain.yz;
  float fine=1.-smoothstep(12.,85.,vDepth);
@@ -3307,6 +3332,18 @@ export class ExplorerRenderer{
     camera.eye[1]+=dy;camera.target[1]+=dy+a*.38*Math.sin(96*skid);
     camera.target[0]+=a*.24*Math.sin(58*skid);
    }
+   const fleetBoard=!xr&&!chase&&!remote&&person.deck==="lower"?this.hangarBuggy?.()?.fleet:null;
+   const entering=fleetBoard?.vehicles?.find(m=>m.boarding&&Number.isFinite(m.boardTime));
+   let pilotEntry=null;
+   if(entering){
+    const at=entering.hangarPose||fleetBoard.bayPose(entering.bay),yaw=mechParkYaw(at);
+    const sin=Math.sin(yaw),cos=Math.cos(yaw),pose=boardingPose(entering.boardTime);
+    const local=(x,y,z)=>[at.x+x*cos-z*sin,(at.y||0)+y,at.z+x*sin+z*cos];
+    camera.eye=local(2.05,1.85,-3.05);camera.target=local(0,1.38,-.53);camera.fovDeg=61;
+    const f=Math.min(1,entering.boardTime/.22),pos=local(0,pose.y+pose.step,pose.z);
+    pos[0]+=(person.x-pos[0])*(1-f);pos[2]+=(person.z-pos[2])*(1-f);
+    pilotEntry={pose,pos,yaw:-yaw+pose.turn};
+   }
    const view=lookAt(camera.eye,camera.target),baseVP=multiply4(perspective(camera.fovDeg*DEG,asp,.12,42000),view);
    const zoom=!portableReady&&!person.buggyMounted&&!chase&&!remote&&!v.seated&&!crewCamera&&xr?.mode!=="vr"?(this.shipModelingControl?.()?.assemblyZoom??1):1;
    const fov=2*Math.atan(Math.tan(camera.fovDeg*DEG/2)/zoom);
@@ -3773,7 +3810,16 @@ export class ExplorerRenderer{
     const lightLevel=cabinLight(opening);
     // The sky and globe are already drawn. Tint only the cabin and its occupants.
     if(lightLevel<1)gl.uniform4f(this.uSceneTint,.10,.22,.36,1-lightLevel);
+    gl.uniform1f(this.uHull,5);
     this.drawMesh(v.hatchOpen&&v.isGrounded?.()&&site?this.groundedRampMesh(site):this.shipUnifiedMeshes[v.interior.orbitalExterior?2:v.hatchOpen?1:0],vp,[.57,.89,.49],1,.83);
+    gl.uniform1f(this.uHull,6);
+    const hadBlend=gl.isEnabled(gl.BLEND);
+    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+    for(const [x,y,z,w,h,d] of [[0,.12,-13.03,6.26,2.78,.012],[-10.48,.1,-10,.012,2.65,5.78],[10.48,.1,-10,.012,2.65,5.78]]){
+     const pane=multiply4(translate(x,UPPER_Y+y,z),scale3(w,h,d));
+     this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(vp,pane),[0,1,0]);
+    }
+    gl.depthMask(true);if(!hadBlend)gl.disable(gl.BLEND);gl.uniform1f(this.uHull,0);
     const cabinKey=JSON.stringify(v.interior.personalCabin);
     if(this.personalCabinKey!==cabinKey||!this.personalCabinMesh){
      this.personalCabinMesh?.destroy();this.personalCabinMesh=new Mesh(this.gl,personalCabinGeometry(v.interior.personalCabin,UPPER_Y));this.personalCabinKey=cabinKey;
@@ -3795,7 +3841,14 @@ export class ExplorerRenderer{
     if(buggyDriver&&buggyDriver.kind!=="mech")this.drawBuggyDriver(vp,buggyDriver,[.72,.9,1],dt);
     const xrBody=xr?.mode==="vr",playerV10Ready=this.avatarV10Assets.get(this.avatarV10.player.model);
    this.drawSecurityArmory(vp,person,!xr&&!crewCamera&&!chase&&!remote&&!v.seated);
-   this.drawShipAvatars(vp,person,dt,!person.buggyMounted&&(xrBody?Boolean(xr.showAvatar||playerV10Ready):Boolean(crewCamera)));
+   if(pilotEntry){
+    const {pose,pos,yaw}=pilotEntry;
+    const base=multiply4(translate(...pos),multiply4(rotateY(yaw),rotX(.22*pose.climb*(1-pose.enter))));
+    if(!this.drawAvatarV10("player",vp,base,[.72,.9,1],dt,{motion:pose.enter>.25?"Seated":"walk",moving:pose.enter<=.25,spaceSuit:person.suitOn,shipSeatTop:pose.enter>.25?.31:undefined})){
+     this.drawArticulated(vp,translate(...pos),{yaw,moving:pose.enter<=.25,totalDistanceM:pose.climb*2,walkSpeed:1.6},[.72,.9,1],dt,this.animator,this.expression,{action:pose.enter>.25?"sit":"idle",progress:pose.enter});
+    }
+   }
+   this.drawShipAvatars(vp,person,dt,!pilotEntry&&!person.buggyMounted&&(xrBody?Boolean(xr.showAvatar||playerV10Ready):Boolean(crewCamera)));
    // Desktop roof view: show the same stylised carried game prop in first person.
    if(!xr&&!crewCamera&&!person.buggyMounted&&person.deck==="roof"&&(this.surfaceStarship?.securityArmory?.player.ready||this.surfaceStarship?.securityArmory?.left.ready)){
     const dx=camera.target[0]-camera.eye[0],dz=camera.target[2]-camera.eye[2],yaw=Math.atan2(dx,dz);

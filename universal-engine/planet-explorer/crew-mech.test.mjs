@@ -102,6 +102,8 @@ test("actual approach UI opens hatch before setting mounted and uses normal stic
  popup.click({stopPropagation(){},target:{closest:()=>popup.querySelector("[data-mount]")}});
  assert.equal(item.boarding,true);assert.equal(f.drive,null);
  for(let n=0;n<40;n++)ui.update(.05);
+ assert.ok(item.boardTime>.5&&item.boardingProgress===1&&!f.drive);
+ for(let n=0;n<33;n++)ui.update(.05);
  assert.equal(item.boarding,false);assert.equal(f.drive?.engine,false);assert.ok(i.buggyMounted);
  movement={forward:1};const parked=f.drive.z;for(let n=0;n<60;n++)ui.update(.05);
  assert.equal(f.drive.z,parked);assert.equal(f.drive.engine,false);
@@ -177,7 +179,7 @@ test("live orbit UI boards at pad, runs real airlock, releases EVA and returns",
  const ui=installVehicleFleet(panel,m,{save(){}},()=>v,()=>0,()=>{},null,{container,halt(){},getMechMove:()=>movement,getSteer:()=>0,readPedals:()=>({}),cameraMode,getSurfaceContext:()=>({canDrive:true,mechContacts:()=>contacts,mechDestinations:()=>destinations,mechAction(gear,pose,yaw,pitch,lock){actionCount++;firedCount=gear.count;lastLock=lock;return {ok:true};}})});
  ui.update(.01);const popup=container.children.find(e=>e.id==="fleet-approach");
  popup.click({stopPropagation(){},target:{closest:()=>popup.querySelector("[data-mount]")}});
- for(let n=0;n<145;n++)ui.update(.05);
+ for(let n=0;n<178;n++)ui.update(.05);
  assert.equal(f.drive.engine,true);
  const mechPanel=container.children.find(e=>e.id==="mech-control");
  const click=(key,value="mech")=>mechPanel.click({stopPropagation(){},target:{closest:q=>q==="[data-"+value+"]"?{dataset:{[value]:key}}:null}});

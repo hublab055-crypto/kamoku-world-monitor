@@ -1,3 +1,4 @@
+import {BOARD_SECONDS,boardingPose} from "./crew-mech.mjs?v=detail27";
 import {mechNavigationCandidates,mechNavigationInput,mechNavManual} from "./mech-navigation.mjs?v=20270101-bridge-five";
 import {mechLockCandidates,installMechTargetButtons,mechActionLabel} from "./mech-lock-ui.mjs?v=20261231-m01-utility";
 import {planMechReturn,advanceMechReturn,mechTelemetry} from "./mech-return.mjs?v=20270101-bridge-five";
@@ -6,14 +7,14 @@ import {launchMechCase,clearMechEffects} from "./mech-projectiles.mjs?v=20261229
 import {mechCargoAction,MECH_CARGO_LIMIT} from "./mech-cargo.mjs?v=20261229-mech-return";
 import {mechCanMount,mechReady,canMechEVALaunch,beginMechEVALaunch,mechCapacity,mechEquipmentCommand,restoreMechSystems,resupplyMech,MECH_EVA_RADIUS,coolMechSystems,MECH_FUEL_MAX,mechLockedContact,advanceMechWeaponCycle,mechWeaponState,repairMechHull} from "./mech-mission.mjs?v=20261231-m01-utility";
 import {installMechSticks} from "./mech-stick-ui.mjs?v=20261229-mech-lock-hud";
-import {MECH_GEAR,mechCanUse,mechCanRefit,MECH_WORK_LOADOUT,MECH_DEFENSE_LOADOUT} from "./crew-mech.mjs?v=20261231-m01-utility";
+import {MECH_GEAR,mechCanUse,mechCanRefit,MECH_WORK_LOADOUT,MECH_DEFENSE_LOADOUT} from "./crew-mech.mjs?v=detail27";
 import {advanceArmProgram,rememberArmPoint,restoreArmPrograms,WORK_COMMANDS} from "./excavator-teach.mjs";
 import {stepExcavatorArm,cargoMass,BUCKET_LIMIT_KG,BED_LIMIT_KG} from "./excavator-work.mjs";
 import {usesDriveHUD,equipmentExtended} from "./vehicle-drive-controls.mjs?v=20261227-mech";
 import {installFleetActions} from "./fleet-service.mjs?v=20261229-mech-return";
 import {shipFrame,shipToSurfacePose,surfaceToShipPose,canExitRamp,approachingRamp,surfaceHeight,surfaceHullBlocked} from "./buggy-surface-drive.mjs?v=20270101-bridge-five";
 import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20270101-forward";
-import {transactFleet,VEHICLE_BAYS,workshopObstacles} from "./vehicle-fleet.mjs?v=20270101-bridge-five";
+import {transactFleet,VEHICLE_BAYS,workshopObstacles} from "./vehicle-fleet.mjs?v=detail27";
 export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,onHatch,{container,readPedals,getSteer,halt,getSurfaceContext=()=>null,onSurfaceExit=()=>false,onSurfaceReturn=()=>false,cameraMode=null,syncCameraButton=()=>{},getMechMove=()=>({})}={}){
  const section=document.createElement("details");section.innerHTML=`<summary>購入・新造車両の運転</summary><small>探査バイク・採掘車・大型搭乗ロボは各1台を無料初期配備。</small>
  <details data-v-build><summary>新規製造</summary><label>車名 <input data-v-name value="自作探査車" maxlength="40"></label>
@@ -346,7 +347,7 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
   refresh();startControls(item,v.interior);
  }
  function requestMount(item){if(item?.kind==="mech"){
-  if(pendingBoard||!mechCanMount(getVoyage()))return;item.boarding=true;item.boardingProgress=0;pendingBoard={item,remaining:1.9};log("M-01 胸部ハッチ開放・搭乗中");return;
+  if(pendingBoard||!mechCanMount(getVoyage()))return;item.boarding=true;item.boardingProgress=0;pendingBoard={item,remaining:BOARD_SECONDS};log("M-01 胸部ハッチ開放・搭乗中");return;
  }mountInHangar(item);}
  const actions=installFleetActions({container,model,getVoyage,log,save,mount:requestMount});
  function stopSurface(place=true){const fleet=model.fleet,ctx=getSurfaceContext(),p=fleet.drive;if(!fleet.surfaceActive||!p||!ctx)return false;
@@ -431,9 +432,9 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
  parkSurface(){return stopSurface(false);},
  update(dt){
  if(pendingBoard){
-  const v=getVoyage(),i=v?.interior,m=pendingBoard.item,at=model.fleet.bayPose(m.bay);
-  if(!mechCanMount(v)||!i||i.deck!=="lower"||Math.hypot(i.x-at.x,i.z-at.z)>2.5||model.carousel.moving||model.drive||model.fleet.drive||document.hidden||m.service?.removed){m.boarding=false;delete m.boardingProgress;pendingBoard=null;returnJob=null;}
-  else{pendingBoard.remaining-=Math.max(0,dt||0);const r=pendingBoard.remaining;m.boardingProgress=Math.max(0,Math.min(1,(1.9-r)/.65,r/.65));if(r<=0){m.boarding=false;delete m.boardingProgress;pendingBoard=null;returnJob=null;mountInHangar(m);}}
+  const v=getVoyage(),i=v?.interior,m=pendingBoard.item,at=m.hangarPose||model.fleet.bayPose(m.bay);
+  if(!mechCanMount(v)||!i||i.deck!=="lower"||Math.hypot(i.x-at.x,i.z-at.z)>2.5||model.carousel.moving||model.drive||model.fleet.drive||document.hidden||m.service?.removed){m.boarding=false;delete m.boardTime;delete m.boardingProgress;pendingBoard=null;returnJob=null;}
+  else{pendingBoard.remaining-=Math.max(0,dt||0);const r=pendingBoard.remaining;m.boardTime=1-r/BOARD_SECONDS;m.boardingProgress=boardingPose(m.boardTime).hatch;if(r<=0){m.boarding=false;delete m.boardTime;delete m.boardingProgress;pendingBoard=null;returnJob=null;mountInHangar(m);}}
  }
  actions.update();
  const v=getVoyage(),i=v?.interior,fleet=model.fleet;if(!v?.active&&!fleet.drive&&!model.drive){const resume=getSurfaceContext();if(fleet.resumeMechFlight?.(resume)){const p=fleet.drive;lookYaw=0;lookPitch=p.aimPitch??0;resume.placePlayer(p,p,0);log("M-01：保存した飛行状態から再開");}}if(fleet.npcId){mechPanel.hidden=visor.hidden=true;mechSticks.setVisible(false);section.hidden=true;section.open=false;surfacePanel.hidden=true;arm.hidden=true;cancelProgram();return;}const outside=!v?.active,nearby=outside?nearbySurface():[],showOutside=outside&&!model.surfaceActive&&(fleet.surfaceActive||nearby.length>0);
