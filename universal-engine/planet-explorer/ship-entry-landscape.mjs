@@ -2,6 +2,14 @@
  * is used after entry. Rendering only: flight physics/save formats are unchanged. */
 import {groundCloudGeometry,cloudWind} from "./ground-clouds.mjs?v=0.8d-weather-drift";
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
+/** Guided demo descent: steep nose-down entry, then smooth flare to level
+ * flight. This is cinematic flight guidance, not a real orbital aerodynamics model. */
+export function guidedEntryPitchDeg(progress=0){
+ const p=clamp(Number.isFinite(progress)?progress:0);
+ const t=clamp((p-.24)/.76);
+ const ease=t*t*(3-2*t);
+ return t===1?0:-78*(1-ease);
+}
 export function landscapePhase(voyage,escapeAltitude=12000){
  const status=voyage?.status||"docked",p=clamp(Number(voyage?.stageProgress)||0);
  const local=["entry","atmosphere","vtol"].includes(status);
