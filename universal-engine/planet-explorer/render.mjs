@@ -125,7 +125,7 @@ import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20261229-mech-re
 import {windshieldTelemetry,windshieldBodyId,compassLabel,pitchLadderOffset} from "./ship-windshield-hud.mjs?v=20261116-pitch-ladder";
 import {starshipDescentHeight} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
 import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=20261231-orbital-nav";
-import {airborneTerrainGeometry,flightCloudLayers,cloudCrossingHaze} from "./ship-entry-landscape.mjs?v=20261231-entry-landscape";
+import {airborneTerrainGeometry,flightCloudLayers,cloudCrossingHaze} from "./ship-entry-landscape.mjs?v=20261231-entry-pitch";
 import {shipCameraPose} from "./ship-view-controls.mjs?v=20261229-mech-return";
 import {starfieldGeometry,exhaustGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20261231-orbital-nav";
 import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=20261231-orbital-nav";
@@ -2968,9 +2968,7 @@ export class ExplorerRenderer{
    const portableReady=this.playerPortableAimActive&&person.deck==="roof";
    const remote=!portableReady&&this.shipRemotePilot&&!v.seated&&!person.buggyMounted;
    const chase=!person.buggyMounted&&this.xrView?.mode!=="vr"&&this.shipCameraMode==="chase"&&Boolean(v.seated||remote||person.mode==="cockpit");
-   const landingAttitude=v.status==="entry"&&v.seated?
-    -.30*Math.sin(Math.PI*Math.min(1,Math.max(0,v.stageProgress||0))*.92):
-    v.status==="touchdown"&&v.seated?-.08*(1-(v.touchdownElapsed||0)/1.7):0;
+   const landingAttitude=v.status==="touchdown"&&v.seated?-.08*(1-(v.touchdownElapsed||0)/1.7):0;
    const camera=shipCameraPose({mode:chase?"chase":"cockpit",
     wide:this.shipWideView,fovDeg:this.shipCockpitFov,distance:this.shipChaseDistance,
     orbitYaw:this.shipOrbitYaw,orbitPitch:this.shipOrbitPitch,
@@ -3100,7 +3098,7 @@ export class ExplorerRenderer{
     }
     const pad=Number.isFinite(site.padElevationM)?site.padElevationM:
      terrainSurface(groundTerrain,site.lat,site.lon).elevationM;
-    const groundMatrix=multiply4(multiply4(rotX(v.status==="atmosphere"?-nose:0),rotateY(["atmosphere","vtol"].includes(v.status)?yaw:-(site.yaw||0))),
+    const groundMatrix=multiply4(multiply4(rotX(["entry","atmosphere"].includes(v.status)?-nose:0),rotateY(["entry","atmosphere","vtol"].includes(v.status)?yaw:-(site.yaw||0))),
      translate(-residualEast,-pad-2.0-phase.lift,residualNorth));
     const approachWeather=arrival?.weather?.sample?.(site.lat,site.lon,pad)||(!arrival?this.sceneWeather?.sample(site.lat,site.lon,pad):{});
     const localPressure=bodyById(groundTerrain.planet.id)?.pressure??1;
