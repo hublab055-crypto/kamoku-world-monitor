@@ -71,9 +71,9 @@ void main(){
  float h=pow(clamp(ray.y,0.,1.),.45);
  vec3 sky=mix(uHorizon,uZenith,h);
  float d=max(dot(ray,normalize(uSun)),0.);
- float disk=smoothstep(.99991,.99997,d)*smoothstep(-.025,.0,uSun.y);
+ float disk=smoothstep(.99983,.99990,d)*smoothstep(-.025,.0,uSun.y);
  float halo=pow(d,24.)*uAirHalo.x*uAirHalo.y*smoothstep(-.15,.15,uSun.y);
  // Broad forward-scattering halo + compact solar disk, tone-limited for SDR.
- sky=sky+uSunColor*(halo*.44+disk*1.2);
+ sky=sky+uSunColor*(halo*.38+disk*1.4+.39*pow(d,620.)*smoothstep(-.03,.04,uSun.y));
  fragColor=vec4(clamp(sky,0.,1.),1.);
 }`;

@@ -1,5 +1,5 @@
-import {detailedSphere,planetProgram} from "./planet-detail.mjs?v=1";
-import {createOrbitSky,flybyRocks} from "./terra-orbit.mjs?v=1";
+import {detailedSphere,planetProgram} from "./planet-detail.mjs?v=hd27";
+import {createOrbitSky,flybyRocks} from "./terra-orbit.mjs?v=hd27";
 import {planetDistance,bedCamera,approachCenter,cabinLight,glideNorth} from "./monitor-opening.mjs?v=limb-glide-1";
 import {bridgePortraitFov} from "./bridge-layout.mjs";
 import {groundFacilities,facilityParts} from "./starway-facility-scene.mjs?v=20261231-physical";
@@ -70,7 +70,7 @@ import {geoNormal,geoOffset,geoLocal,eastNorthUp,DEG,clamp,wrapLon,samplePatch,t
 import {buildRiverWaterPatch} from "./landscape-relief.mjs";
 import {regionalLakeMesh} from "./regional-landforms.mjs";
 import {buildDistantLandscape} from "./distant-landscape.mjs";
-import {groundCloudGeometry,cloudWind} from "./ground-clouds.mjs?v=0.8d-weather-drift";
+import {groundCloudGeometry,cloudWind} from "./ground-clouds.mjs?v=hd27.8d-weather-drift";
 import {BUILD_KINDS} from "./construction-system.mjs?v=0.8h-church";
 import {OWNER_BUILDING_KINDS} from "./owner-world.mjs?v=0.9c-asset-v2";
 import {ownerRoadGeometry} from "./owner-road-geometry.mjs";
@@ -103,7 +103,7 @@ import {ExpressionController,makeFaceParts,expressionPoseValues} from "./express
 import {rotZ} from "./rig.mjs?v=0.8p-fishing-motion";
 import {CameraController} from "./camera-controller.mjs";
 import {fogForGround,normalizeFogMode,sceneryRadiusForQuality,AdaptiveTerrainLOD} from "./atmosphere-lod.mjs";
-import {environmentOptics,opticalFog,colonyHaze,softShadowGeometry,SKY_VERT,SKY_FRAG} from "./environment-optics.mjs?v=20261229-optics";
+import {environmentOptics,opticalFog,colonyHaze,softShadowGeometry,SKY_VERT,SKY_FRAG} from "./environment-optics.mjs?v=hd27";
 import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20261231-deck-training";
 import {CATALOG} from "./lifestyle.mjs";
 import {enemyMotion,HUMANOID_MONSTERS} from "./enemy-motion.mjs";
@@ -111,7 +111,7 @@ import {furnitureGeometry,campGeometry,flameGeometry,dishGeometry} from "./lifes
 import {plantSpec,planetHasFlora} from "./plant-catalog.mjs?v=20261228-flora";
 import {patchContactHeight} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {planWorldScenery,patchSceneryHeight} from "./world-scenery.mjs?v=20261228-flora";
-import {buildSceneryMeshes,buildSceneryInstances,sceneryPrototype} from "./scenery-geometry.mjs?v=20261228-flora";
+import {buildSceneryMeshes,buildSceneryInstances,sceneryPrototype} from "./scenery-geometry.mjs?v=hd27";
 import {observationTowerGeometry,settlementResidentsGeometry,townInteriorGeometry} from "./settlement-geometry.mjs?v=0.8s-rooms";
 import {serenoteHarborGeometry,passengerSteamerGeometry,passengerSteamerInteriorGeometry} from "./harbor-geometry.mjs?v=0.8y-harbor";
 import {ferryLocation} from "./passenger-ferry.mjs?v=0.8y-ferry";
@@ -165,7 +165,7 @@ export function multiply4(a,b){
 }
 const VERT=["#version 300 es","precision highp float;","layout(location=0) in vec3 aPos;","layout(location=1) in vec3 aNorm;","layout(location=2) in vec3 aColor;","layout(location=3) in vec4 aInstance;","layout(location=4) in vec2 aFacing;","uniform mat4 uMvp;uniform float uInstanced;uniform float uPlantWind;uniform float uPlantClock;","uniform float uHull;out vec3 vLocal,vEye;out vec3 vN;out vec3 vC;out float vDepth;","void main(){"," vec3 p=aPos,n=aNorm;"," if(uInstanced>0.5){","  float c=aFacing.x,s=aFacing.y;","  p=vec3((aPos.x*c+aPos.z*s)*aInstance.w,aPos.y*aInstance.w,(-aPos.x*s+aPos.z*c)*aInstance.w)+aInstance.xyz;","  n=vec3(aNorm.x*c+aNorm.z*s,aNorm.y,-aNorm.x*s+aNorm.z*c);","  float sway=min(2.0,max(0.0,aPos.y)*0.22);","  float phase=uPlantClock*1.65+aInstance.x*0.13+aInstance.z*0.09;","  p.x+=sin(phase)*uPlantWind*sway; p.z+=cos(phase*0.78)*uPlantWind*sway;"," }"," vLocal=p;vEye=vec3(0.);"," if(uHull>.5){vec4 eye=inverse(uMvp)*vec4(0.,0.,-1.,0.);vEye=eye.xyz-p*eye.w;}"," vN=n;vC=aColor;gl_Position=uMvp*vec4(p,1.0);vDepth=gl_Position.w;","}"].join("\n");
 const FRAG=["#version 300 es","precision highp float;",
-"uniform float uHull;in vec3 vLocal,vEye;","in vec3 vN;in vec3 vC;in float vDepth;",
+"uniform float uHull;uniform vec3 uTerrain;in vec3 vLocal,vEye;","in vec3 vN;in vec3 vC;in float vDepth;",
 "uniform vec3 uLight;uniform float uAlpha;uniform vec3 uTint;",
 "uniform float uAmbient;",
 "uniform vec3 uFogParams;uniform vec3 uFogColor;uniform vec4 uSceneTint;uniform float uSoftShadow;",
@@ -173,6 +173,13 @@ const FRAG=["#version 300 es","precision highp float;",
 "uniform sampler2D uXROcclusionDepth;",
 "out vec4 fragColor;",
 `
+float soilNoise(vec2 p){
+ vec2 cell=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ vec4 q=cell.x+vec4(0.,1.,0.,1.)+317.*(cell.y+vec4(0.,0.,1.,1.));
+ vec4 h=fract(q*.1031);
+ h*=h+33.33;h=fract(h*(h+h));
+ return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);
+}
 // Match the exterior mesh palette. Keep lights, caution paint and crew uncoated.
 vec3 hullFinish(vec3 base){
  vec3 n=normalize(vN), eye=normalize(vEye);
@@ -224,6 +231,15 @@ vec3 hullFinish(vec3 base){
  " float b=max(dot(normalize(vN),normalize(uLight)),0.0);",
 " vec3 lit=vC*uTint*(uAmbient+(1.0-uAmbient)*b);",
 " if(uHull>.5)lit=hullFinish(lit);",
+` if(uTerrain.x>.5 && vC.b<vC.r*1.65){
+ vec2 p=vLocal.xz+uTerrain.yz;
+ float fine=1.-smoothstep(12.,85.,vDepth);
+ float grit=soilNoise(p*.85)-.5;
+ float bands=soilNoise(p*.14+grit)-.5;
+ float sparkle=(soilNoise(p*9.)-.5)*fine;
+ lit*=1.+.26*bands+.19*grit+.23*sparkle;
+ lit+=vec3(.044,.022,.009)*bands;
+ }`,
  " lit*=mix(vec3(1.),uSceneTint.rgb,uSceneTint.a*(1.-smoothstep(.90,.99,uAmbient)));",
 " float f=clamp((vDepth-uFogParams.x)/max(1.0,uFogParams.y-uFogParams.x),0.0,1.0);",
 " float haze=(1.0-exp(-2.6*f))/(1.0-exp(-2.6))*uFogParams.z;",
@@ -934,7 +950,7 @@ export class ExplorerRenderer{
   if(!gl.getProgramParameter(pg,gl.LINK_STATUS))throw Error("Shader link: "+gl.getProgramInfoLog(pg));
   this.program=pg;this.uMvp=gl.getUniformLocation(pg,"uMvp");this.uLight=gl.getUniformLocation(pg,"uLight");
   this.uAlpha=gl.getUniformLocation(pg,"uAlpha");this.uAmbient=gl.getUniformLocation(pg,"uAmbient");this.uTint=gl.getUniformLocation(pg,"uTint");this.uInstanced=gl.getUniformLocation(pg,"uInstanced");this.uPlantWind=gl.getUniformLocation(pg,"uPlantWind");this.uPlantClock=gl.getUniformLocation(pg,"uPlantClock");
-  this.uHull=gl.getUniformLocation(pg,"uHull");
+  this.uTerrain=gl.getUniformLocation(pg,"uTerrain");this.uHull=gl.getUniformLocation(pg,"uHull");
   this.uFogParams=gl.getUniformLocation(pg,"uFogParams");this.uFogColor=gl.getUniformLocation(pg,"uFogColor");
    this.uSceneTint=gl.getUniformLocation(pg,"uSceneTint");this.uSoftShadow=gl.getUniformLocation(pg,"uSoftShadow");
    this.softShadowMesh=new Mesh(gl,softShadowGeometry());this.skyProgram=null;
@@ -2651,7 +2667,10 @@ export class ExplorerRenderer{
   const gl=this.gl;gl.uniformMatrix4fv(this.uMvp,false,new Float32Array(mvp));
   gl.uniform3fv(this.uLight,new Float32Array(light));gl.uniform3fv(this.uTint,new Float32Array(tint));
   gl.uniform1f(this.uAlpha,alpha);gl.uniform1f(this.uAmbient,ambient);gl.uniform1f(this.uInstanced,0);if(mesh.hull)gl.uniform1f(this.uHull,1);
+  const terrain=mesh===this.patch||mesh===this.shipTerrainPatch||mesh===this.shipNearTerrainPatch;
+  if(terrain)gl.uniform3fv(this.uTerrain,mesh===this.patch?[1,this.cx||0,this.cz||0]:[1,0,0]);
   mesh.draw();
+  if(terrain)gl.uniform3fv(this.uTerrain,[0,0,0]);
   if(mesh.hull)gl.uniform1f(this.uHull,0);
  }
 
@@ -3128,6 +3147,7 @@ export class ExplorerRenderer{
    const nose=(Number.isFinite(v.pitchDeg)?v.pitchDeg:0)*DEG;
    const bank=(v.status==="atmosphere"?(v.rollDeg||0):0)*DEG;
    const inertialModel=multiply4(rotZ(-bank),multiply4(rotX(-nose),rotateY(yaw)));
+   const sunlight=[0,1,2].map(i=>.86*inertialModel[i]+.65*inertialModel[i+4]+.52*inertialModel[i+8]);
    if(sky<.91){
     // Keep the star shell behind the distant globe and drift outward on approach.
     const stars=opening&&phase.showGlobe
@@ -3172,11 +3192,11 @@ export class ExplorerRenderer{
      this.shipNearTerrainPatch?.destroy();this.shipNearTerrainPatch=null;
      const patch=phase.airborneLandscape?
       airborneTerrainGeometry((r,n)=>samplePatch(groundTerrain,site.lat,site.lon,r,n),groundTerrain.planet.radiusM):
-      samplePatch(groundTerrain,site.lat,site.lon,radius,radius>650?40:52);
+      samplePatch(groundTerrain,site.lat,site.lon,radius,radius>650?60:104);
      if(v.isGrounded?.()&&radius===650){
-      // 25 m far grid, 2 m near grid. The central square is replaced, not overdrawn.
+      // 12.5 m far grid, 1.5625 m near grid. The central square is replaced, not overdrawn.
       const kept=[];for(let i=0;i<patch.indices.length;i+=3){const tri=Array.from(patch.indices.subarray(i,i+3));if(!tri.every(k=>Math.abs(patch.vertices[k*3])<=100&&Math.abs(patch.vertices[k*3+2])<=100))kept.push(...tri);}
-      patch.indices=new Uint16Array(kept);this.shipNearTerrainPatch=new Mesh(gl,samplePatch(groundTerrain,site.lat,site.lon,100,100));
+      patch.indices=new Uint16Array(kept);this.shipNearTerrainPatch=new Mesh(gl,samplePatch(groundTerrain,site.lat,site.lon,100,128));
      }
      this.shipTerrainPatch=new Mesh(gl,patch);
      this.shipTerrainKey=key;
@@ -3211,8 +3231,8 @@ export class ExplorerRenderer{
     }
     this.setOpticalFog(fog);
     this.drawMesh(this.shipTerrainPatch,multiply4(vp,groundMatrix),
-     [.64,.89,.42],1,.68);
-    if(this.shipNearTerrainPatch)this.drawMesh(this.shipNearTerrainPatch,multiply4(vp,groundMatrix),[.64,.89,.42],1,.68);
+     approachOptics.sun,1,.68);
+    if(this.shipNearTerrainPatch)this.drawMesh(this.shipNearTerrainPatch,multiply4(vp,groundMatrix),approachOptics.sun,1,.68);
     // Existing nearby settlements belong only to the origin planetary terrain;
     // never show an old planet's village in the destination landing window.
     if(!arrival&&phase.lift<390&&this.shipGroundState?.origin&&Number.isFinite(this.cx)){
@@ -3245,7 +3265,7 @@ export class ExplorerRenderer{
    if(phase.showGlobe&&opening){
     const r=600/this.R;
     const planetVP=multiply4(vp,multiply4(translate(...approachCenter(opening)),scale3(r,r,r)));
-    const sun=[.86,.65,.52];
+    const sun=sunlight;
     if(this.planetDetail)this.planetDetail.draw(this.globe,planetVP,sun,0,bodyById(this.planet.id),this.program);
     else this.drawMesh(this.globe,planetVP,sun,1,.14);
     this.drawMesh(this.globeIslands,planetVP,sun,1,.56);
@@ -3274,7 +3294,7 @@ export class ExplorerRenderer{
      const body=(v.status==="ascent"||v.status==="origin-orbit"?origin:target)||origin;
      const local=body?.id===this.planet.id;
      const matrix=multiply4(vp,multiply4(translate(...celestial),scale3(radius/this.R,radius/this.R,radius/this.R)));
-     const sun=[.86,.65,.52];
+     const sun=sunlight;
      this.planetDetail.draw(this.globe,matrix,sun,local?0:2,body,this.program,rgb);
      if(local)this.drawMesh(this.globeIslands,matrix,sun,1,.56);
      if((body?.pressure??1)>0){
@@ -3282,7 +3302,7 @@ export class ExplorerRenderer{
       this.planetDetail.draw(this.globe,matrix,sun,1,body,this.program);
       gl.depthMask(true);gl.disable(gl.BLEND);
      }
-    }else this.drawMesh(this.shipPlanetSphere,multiply4(vp,globe),[.86,.91,.55],1,.88,rgb);
+    }else this.drawMesh(this.shipPlanetSphere,multiply4(vp,globe),[.86,.65,.52],1,.88,rgb);
    }
    for(const star of contacts.filter(contact=>contact.type==="star"&&(!phase.airborneLandscape||pressure<.05))){
     const projection=projectScreen(vp,star.position);
@@ -3968,6 +3988,7 @@ export class ExplorerRenderer{
   const spin=-this.planet.rotationAngle,tilt=-this.planet.axialTiltDeg*DEG,sun=this.planet.solarDirection;
   const cs=Math.cos(spin),ss=Math.sin(spin),x=cs*sun.x+ss*sun.z,z=-ss*sun.x+cs*sun.z;
   const ct=Math.cos(tilt),st=Math.sin(tilt),light=[x,ct*sun.y-st*z,st*sun.y+ct*z];
+  if(this.orbitSky&&!this.xrView?.mode?.startsWith("mr-"))this.orbitSky.draw(multiply4(vp,translate(...camera)),1,this.program,light);
   if(this.planetDetail)this.planetDetail.draw(this.globe,vp,light,0,bodyById(this.planet.id),this.program);
     else this.drawMesh(this.globe,vp,light,1,.14);
   this.drawMesh(this.globeIslands,vp,light,1,.56);
@@ -4758,7 +4779,7 @@ export class ExplorerRenderer{
   const snap=radius<2200?110:radius<6500?600:3000;
   const focusX=cameraMode==="free"?cfg.freeX:s.x,focusZ=cameraMode==="free"?cfg.freeZ:s.z;
   const cx=Math.round(focusX/snap)*snap,cz=Math.round(focusZ/snap)*snap;
-  const baseResolution=radius<=500?112:radius<=1000?96:radius<=2100?72:radius>8000?64:56;
+  const baseResolution=radius<=500?128:radius<=1000?116:radius<=2100?96:radius>8000?76:72;
   const detail=this.adaptiveTerrainLOD.level;
   const resolution=Math.max(28,Math.round(baseResolution*(detail===2?.6:detail===1?.8:1)));
   const key=[cx,cz,Math.round(radius/90),resolution,detail,this.settlementId,planetHasFlora(this.planet.id)&&radius<=1800?Math.floor(this.planet.timeDays):0].join("/");
