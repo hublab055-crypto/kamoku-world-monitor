@@ -1,6 +1,6 @@
 /** Original monitor campaign: deterministic guide controls and explicit, saveable steps. */
 export const STORY_BAR_ID="monitor-story-iron-bar-v2";
-export const STORY_STAGES=Object.freeze(["opening","reentry","crash","scan","travel","collect","return","workshop","smelt","smelting","bar","machine","cut","cutting","part","engineer","repair","repairing","helm","launch","flight","distress","federal","civilian","help","warning","battle","pirateRescue","relief","retreat","owenRadio","invitation","dock","disembark","officer","cityRide","owen","delivery","done"]);
+export const STORY_STAGES=Object.freeze(["opening","reentry","crash","inspect","board","outbound","scan","travel","collect","return","workshop","smelt","smelting","bar","machine","cut","cutting","part","engineer","repair","repairing","helm","launch","flight","distress","federal","civilian","help","warning","battle","pirateRescue","relief","retreat","owenRadio","invitation","dock","disembark","officer","cityRide","owen","delivery","done"]);
 export const STORY_SMELTER=Object.freeze({x:5.65,z:4.35,width:.8,depth:.85});
 export const STORY_COMPANY=Object.freeze({x:34,z:-581});
 export const STORY_PORT="orbital-station";
@@ -77,4 +77,31 @@ export function loadStoryOre(s,resources){
  if(Math.max(Number(s.ore)||0,s.oreIds?.length||0)<STORY_ORE_COUNT)return false;
  if(resources)resources.meteorite=Math.max(0,(Number(resources.meteorite)||0)-STORY_ORE_COUNT);
  s.oreLoaded=true;return true;
+}
+
+const reports={
+ crash:[[0,"副官","全員、所属と負傷の有無を報告してください。"],[3,"操縦士","操縦室、全員無事です。"],[5,"機関士","機関室、全員無事。発生器の軸が破断しています。"],[8,"整備班","船底の装甲に擦過傷を確認。船体の点検を続けます。"],[11,"副官","点呼完了。全員無事です。機関室を見に行きましょう。"]],
+ inspect:[[0,"機関士","取り出したのがこの軸です。ここで折れています。"],[4,"加工担当","鉄の丸棒があれば作れますが、今は材料がありません。"],[8,"機関士","こちらは他の修理にも手が必要です。"],[11,"副官","船長、私と二人で材料を探しに行きましょう。"]],
+ board:[[0,"副官","格納庫のバギーまでご案内します。運転は私にお任せください。"]],
+ outbound:[[0,"副官","ハッチを開放して発進します。"]],
+ scan:[[0,"副官","周辺をスキャンします。"],[10,"副官","近くに隕鉄があるようです。見に行きましょう。"]],
+ repairing:[[0,"機関士","加工した軸をエネルギー発生器に取り付けます。"],[4,"機関士","固定完了。発生器を再起動します。"]]
+};
+export function incidentReport(l){
+ if(l.stage==="inspect"&&!l.partShown)return ["副官","下の階の機関室へ。機関士が待っています。"];
+ return reports[l.stage]?.findLast(c=>c[0]<=l.workElapsed)?.slice(1);
+}
+export const inspectionGoal=p=>p.deck==="lower"&&Math.hypot(p.x+.35,p.z+10.1)<1.05;
+export const boardingGoal=(p,buggy)=>p.deck==="lower"&&Math.hypot(p.x-buggy.x,p.z-buggy.z)<2.65;
+
+export function departurePedals(v,p){
+  p.engine=true;
+  if(v.hatchLocked)v.setHatchLocked(false);
+  if(p.z<17&&!v.airlock.inner&&!v.hatchOpen)v.airlockAction("inner");
+  if(p.z>=21&&!v.hatchOpen){
+   if(v.airlock.inner)v.airlockAction("inner");
+   else v.toggleHatch();
+  }
+  const wait=p.z>=21&&!v.hatchOpen;
+  return {steer:0,throttle:!wait&&p.speed<2.8 ? .48:0,brake:wait?1:0,reverse:false};
 }
