@@ -65,7 +65,7 @@ import {SolarSystem,BODIES,STAR_SYSTEMS,systemIdFor,bodyById,createCelestialPlan
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261231-physical";
-import {ShipJourney} from "./ship-journey.mjs?v=20261231-orbital-nav";
+import {ShipJourney} from "./ship-journey.mjs?v=20261231-entry-pitch";
 import {SHIP_CREW,SHIP_STATIONS} from "./ship-interior.mjs?v=20261231-power-room";
 import {SurfaceStarship} from "./surface-starship.mjs?v=20261229-mech-return";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
@@ -80,7 +80,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261231-orbital-nav";
+import {ExplorerRenderer} from "./render.mjs?v=20261231-entry-pitch";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {RESCUE_STAGES,COMMS,RELIEF_SECONDS,rescueState,advanceRelief,recordRetreat,acceptStarway} from "./monitor-episode.mjs";

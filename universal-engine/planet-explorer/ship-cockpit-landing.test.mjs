@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {ShipJourney} from "./ship-journey.mjs?v=20261223-defense-watch";
-import {groundScenePhase} from "./ship-shared-scene.mjs?v=20261224-deck-sight";
+import {ShipJourney} from "./ship-journey.mjs?v=20261231-entry-pitch";
+import {groundScenePhase} from "./ship-shared-scene.mjs?v=20261231-entry-landscape";
 
 const landingSite=Object.freeze({
  bodyId:"cinder",lat:22.4,lon:18.5,yaw:.5,padElevationM:317.24
@@ -16,19 +16,25 @@ test("cockpit sees target terrain and touchdown before entering the destination 
  assert.equal(voyage.enterAtmosphere().ok,true);
  assert.equal(voyage.status,"entry");
  const first=groundScenePhase(voyage);
- assert.equal(first.showGlobe,true);
- assert.equal(first.showGround,false);
- let frames=0,firstGround=null;
+ assert.equal(first.showGlobe,false);
+ assert.equal(first.showGround,true);
+ assert.equal(voyage.pitchDeg,-78);
+ assert.equal(voyage.pitch(20),-78);
+ let frames=0,previousPitch=voyage.pitchDeg;
  while(voyage.status==="entry"&&frames++<180){
   voyage.tick(.12);
   const phase=groundScenePhase(voyage);
-  if(phase.showGround&&firstGround===null)firstGround=frames;
+  assert.equal(phase.showGround,true);
+  assert.equal(phase.showGlobe,false);
+  assert.ok(voyage.pitchDeg>=previousPitch);previousPitch=voyage.pitchDeg;
  }
  assert.equal(voyage.status,"atmosphere");
+ assert.equal(voyage.pitchDeg,0);
+ assert.equal(voyage.pitch(7),7);
+ voyage.pitch(-7);
  assert.equal(voyage.beginVTOL().ok,true);
  for(let i=0;i<600&&voyage.status!=="touchdown";i++)voyage.tick(.12);
  assert.equal(voyage.status,"touchdown");
- assert.ok(firstGround>0,"actual terrain appears before contact");
  assert.equal(groundScenePhase(voyage).lift,0);
  assert.equal(groundScenePhase(voyage).showGround,true);
  assert.equal(groundScenePhase(voyage).showGlobe,false);
@@ -61,4 +67,11 @@ test("atmospheric ground rises continuously in ship-local camera frame",()=>{
  }
  assert.equal(previous,700);
  assert.equal(groundScenePhase({status:"touchdown"}).sky,1);
+});
+
+test("old entry save restores guided pitch from stage progress, not stale pitch",()=>{
+ const v=new ShipJourney({originId:"terra",destinationId:"cinder",status:"entry",stageProgress:.45,pitchDeg:25,seated:true});
+ assert.ok(v.pitchDeg<-45);
+ const restored=ShipJourney.fromSnapshot(v.snapshot());
+ assert.equal(restored.pitchDeg,v.pitchDeg);
 });
