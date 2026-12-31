@@ -7,7 +7,7 @@ import {normalizeAppearance} from "./avatar-review-parameters.mjs?v=20261114-ori
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const gaussian=(x,y)=>Math.exp(-x*x-y*y);
 const smooth=v=>{const t=clamp(v,0,1);return t*t*(3-2*t);};
-function point(x,y,z,shape,female,earMesh){
+function point(x,y,z,shape,female,earMesh,detail){
  const size=name=>(shape[name+"Size"]-100)/100;
  const delta=name=>(shape[name]-50)/50;
  const side=Math.sign(x),ax=Math.abs(x);
@@ -41,6 +41,16 @@ function point(x,y,z,shape,female,earMesh){
  dz+=front*(bridge*(.020*delta("noseHeight")+.004*size("nose"))+
   tip*(.011*size("nose")+.007*delta("noseShape")+.006*delta("noseHeight"))+
   lips*.0028*delta("mouthShape"));
+ if(detail){
+  // Metres in the head-local frame. Apply the same field to eyes, lips
+  // and their morph targets so that expressions follow the new contour.
+  const cheekbone=gaussian((ax-.059)/.032,(y-.016)/.023);
+  const chin=gaussian(ax/.036,(y+.082)/.022);
+  const hollow=gaussian((ax-.066)/.029,(y+.032)/.028);
+  dz+=front*(.0035*cheekbone+.003*chin-.0018*hollow-.002*eyeMask+
+    .0022*browMask+.002*bridge+.0016*tip+.001*lips);
+  dx+=front*side*(.0016*cheekbone-.0012*hollow);
+ }
  const fw=(shape.faceWidth-100)/100,fl=(shape.faceLength-100)/100,fs=(shape.faceShape-50)/50;
  const faceMask=front*(1-smooth((y-.095)/.09));
  const jaw=gaussian((ax-.069)/.066,(y+.071)/.059);
@@ -64,7 +74,7 @@ function normalRebuild(position,indices,normals){
   normals[i]/=l;normals[i+1]/=l;normals[i+2]/=l;
  }
 }
-export function deformAvatarReviewFace(source,settings,landmarks,female=false){
+export function deformAvatarReviewFace(source,settings,landmarks,female=false,detail=false){
  if(!["Face and skull","Eyes, brows and lips","Neck and ears"].includes(source?.name))return null;
  if(!landmarks?.length)return null;
  const shape=normalizeAppearance(settings);
@@ -75,7 +85,7 @@ export function deformAvatarReviewFace(source,settings,landmarks,female=false){
   // coordinates have a 1.60m body-height offset.
   const hx=x/scale,hy=y/scale-lift-1.60,hz=z/scale;
   const ear=source.name==="Neck and ears"&&index>=240;
-  const p=point(hx,hy,hz,shape,female,ear);
+  const p=point(hx,hy,hz,shape,female,ear,detail);
   return [p[0]*scale,(p[1]+1.60+lift)*scale,p[2]*scale];
  };
  const positions=new Float32Array(a.positions.length),normals=new Float32Array(a.normals.length);

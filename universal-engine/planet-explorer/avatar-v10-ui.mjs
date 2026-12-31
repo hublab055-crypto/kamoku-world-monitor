@@ -1,7 +1,7 @@
 import {avatarModelProfile,avatarModelScale,avatarModelAllowed,avatarOutfitAllowed,juvenileAvatar,JUVENILE_LOCKED_KEYS} from "./avatar-model-profiles.mjs";
 import {AVATAR_V10_DEFAULTS,AVATAR_V10_FACE,AVATAR_V10_MODELS,AVATAR_V10_OUTFITS,normalizeAvatarV10} from "./avatar-v10.mjs?v=20270101-bridge-five";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20270101-human-detail-2";
-import {lookAt,multiply4,perspective} from "./render.mjs?v=20270101-human-detail-2";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=human3";
+import {lookAt,multiply4,perspective} from "./render.mjs?v=human3";
 import {requiresAvatarWardrobeUnlock,avatarWardrobeUnlocked,unlockAvatarWardrobe} from "./avatar-v10-wardrobe.mjs?v=1";
 import {partControls,hairStyles,normalizeAppearance,rangeText,fromReviewStorage,reviewModelKey} from "./avatar-review-parameters.mjs?v=20261227-avatar-types";
 import {AVATAR_V10_BODY,AVATAR_V10_SWIM_STYLES,AVATAR_V10_SWIM_COLORS} from "./avatar-v10-body.mjs?v=20261114-body";
@@ -27,6 +27,8 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
  motionLabel.textContent="モーション試験 ";
  const motionChoice=document.createElement("select");motionChoice.setAttribute("aria-label","アバターのモーション");
  motionChoice.add(new Option("直立・待機","idle"));
+ motionChoice.add(new Option("歩く","walk"));
+ motionChoice.add(new Option("会話","talk"));
  for(const [id,spec] of Object.entries(AVATAR_DAILY_ACTIONS))
   motionChoice.add(new Option(spec.label,id));
  motionLabel.append(motionChoice);
@@ -350,7 +352,7 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
    const duration=AVATAR_DAILY_ACTIONS[previewAction]?.seconds||0;
    const step=previewLast?Math.min(.05,Math.max(0,(now-previewLast)/1000)):0;
    previewLast=now;
-   if(previewAction!=="idle")previewTime+=step;
+   previewTime+=step;
    if(!dialog.open||!preview)return;
    const {gl}=preview;
    const dpr=Math.min(1.5,window.devicePixelRatio||1);
@@ -370,11 +372,11 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
     ((ap.torsoLength-100)/100)*clamp(rawY-.80,0,.68)+((ap.headLength-100)/100)*clamp(rawY-1.48,0,.26))*scale;
    const eye=[distance*Math.sin(rotation),y+.03,distance*Math.cos(rotation)];
    const vp=multiply4(perspective(.66,w/h,.035,20),lookAt(eye,[0,y,0]));
-   asset.draw(vp,identity,[-.38,.9,.72],"editor",step,{time:previewTime,fit,motion:previewAction,
+   asset.draw(vp,identity,[-.38,.9,.72],"editor",step,{time:previewTime,fit,motion:previewAction,talking:previewAction==="talk",moving:previewAction==="walk",
     motionProgress:duration?Math.min(1,previewTime/duration):0,hand:previewHand});
    if(fit.outfit==="base"&&fit.anatomy?.source!=="legacy"&&asset.proceduralAttempted&&!asset.proceduralBody)
     status.value="このモデルの骨格が不足し、人体専用の素体を生成できません。旧方式で表示しています。";
-   if(previewAction!=="idle"&&(!duration||AVATAR_DAILY_ACTIONS[previewAction]?.loop||previewTime<duration))invalidate();
+   if(!duration||AVATAR_DAILY_ACTIONS[previewAction]?.loop||previewTime<duration)invalidate();
   });
  }
  function loadPreview(){
