@@ -1,4 +1,6 @@
-import {ENTERPRISE_PERIOD_SECONDS} from "./station-enterprises.mjs?v=20261231-rescue-ring";
+import {installStarwayUI} from "./starway-ui.mjs";
+import {COMPANY_TICK_SECONDS,starwayOrbitalContacts} from "./starway-company.mjs";
+import {ENTERPRISE_PERIOD_SECONDS} from "./station-enterprises.mjs?v=20261231-starway-business";
 import {launchIncomingMechMissile,stepMechDefense} from "./mech-defense.mjs?v=20261228-mech-arsenal";
 import {mechLockedContact,mechSalvoTargets,mechRadarTargets} from "./mech-mission.mjs?v=20261230-mech-navigation";
 import {collectMechGroundContacts,mechConquestRetain,MECH_ENGAGEMENT_HEIGHT} from "./mech-ground-combat.mjs?v=20261228-mech-combat-fix";
@@ -32,8 +34,8 @@ import {aimTurret} from "./ship-turrets.mjs?v=20261229-mech-return";
 import {CAPTURE_RADIUS,TAX_RADIUS} from "./conquest-system.mjs?v=20261228-mech-flight";
 import {installConquestUI} from "./conquest-ui.mjs?v=20261219-conquest";
 import {CarrierGuild} from "./carrier-guild.mjs?v=20261228-mech-flight";
-import {enterCarrierDeck,leaveCarrierDeck,portNearby,issueVisitPass,officerFor,walkCarrier} from "./carrier-port.mjs?v=20261231-rescue-ring";
-import {installCarrierPortUI} from "./carrier-port-ui.mjs?v=20261231-rescue-ring";
+import {enterCarrierDeck,leaveCarrierDeck,portNearby,issueVisitPass,officerFor,walkCarrier} from "./carrier-port.mjs?v=20261231-starway-business";
+import {installCarrierPortUI} from "./carrier-port-ui.mjs?v=20261231-starway-business";
 import {pedestrianRampEntry,pedestrianRampExit,walkingShipYaw} from "./pedestrian-ship-ramp.mjs?v=20261229-mech-return";
 import {blockedByStoneWall} from "./construction-system.mjs";
 import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261229-mech-return";
@@ -73,7 +75,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261231-rescue-ring";
+import {ExplorerRenderer} from "./render.mjs?v=20261231-starway-business";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {RESCUE_STAGES,COMMS,RELIEF_SECONDS,rescueState,advanceRelief,recordRetreat,acceptStarway} from "./monitor-episode.mjs";
@@ -96,7 +98,7 @@ import {FactionStrategy} from "./faction-strategy.mjs?v=0.9g-strategy";
 import {installStrategyUI} from "./faction-strategy-ui.mjs?v=0.9g-strategy";
 import {installTerritoryUI} from "./territory-ui.mjs?v=0.9o-public-bonds";
 import {installOwnerEditor} from "./owner-editor-ui.mjs?v=0.9c-asset-v2";
-import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261230-story";
+import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261231-starway-business";
 import {installDesignStudio} from "./design-studio-ui.mjs?v=20261127-carry";
 import {installAssetStudio} from "./asset-studio-ui.mjs?v=0.9c-asset-v2";
 import {BattleTest} from "./battle-test.mjs?v=20261228-mech-aerospace";
@@ -193,7 +195,7 @@ let planet,terrain,weather,controller,renderer,universe,simWorld,actions,squad,a
 let mobileUI=null,pilotPanel=null,mobileStarshipHUD=null;
 const crewMining=new CrewMining(),crewSortie=new CrewSortie();let sortieNodes=null,sortiePreferred=null;let groundCrewFollow=false,crewPanel=null,playerPortableUI=null;
 let excavation=new ExcavationLedger(),excavationApplied={};
-let carrierGuild=new CarrierGuild(),carrierPortUI=null,conquestUI=null,conquestDirty=false,lastConquestSave=0,lastYardRetry=0;
+let carrierGuild=new CarrierGuild(),carrierPortUI=null,starwayUI=null,conquestUI=null,conquestDirty=false,lastConquestSave=0,lastYardRetry=0;
 let deckOperationsUI=null,parkedCombat=null,parkedCombatShip=null;
 let solarSystem=null,solarUI=null,voyage=null,voyageUI=null,celestialSky=null,surfaceShip=null,surfaceShipUI=null,shipInteractionUI=null,shipArrivalPreview=null,shipCombatUI=null;
 let xrUI=null,mediaUI=null,footVoyage=null,wristTime=null,wristUI=null,crewVoice=null;
@@ -1218,7 +1220,7 @@ function updateAvatarDaily(dt){
   hand:avatarDailyState.hand
  }:null;
 }
-let enterpriseTime=0;
+let enterpriseTime=0,starwayTime=0;
 function doFrame(t,source="window",xrFrameInput=null){
  let xrMoveResult=null;
  // XR frames are the simulation clock while immersive VR is active.
@@ -1236,6 +1238,22 @@ function doFrame(t,source="window",xrFrameInput=null){
  // from the orbital city. Never simulate offline or in crew-test previews.
  const economyDt=voyage?.active?shipWorldDt:worldDt;
  if(!crewTestState&&Number.isFinite(economyDt)&&economyDt>0&&shipModeling?.buggyLedger){
+  const ledger=shipModeling.buggyLedger,contract=carrierGuild?.data?.starwayContract;
+  if(contract?.active){
+   starwayTime+=Math.min(economyDt,1);
+   if(starwayTime>=COMPANY_TICK_SECONDS){
+    starwayTime-=COMPANY_TICK_SECONDS;
+    if(!ledger.market.stationCity?.starway){
+     // Migrate contracts signed in the previous version. Existing completed
+     // generic guild deliveries remain claimable; only the old placeholder is removed.
+     const legacy=Object.values(carrierGuild.data.missions).find(m=>m.client==="starway");
+     const r=ledger.stationCity("starway-sign",{name:contract.company,body:contract.body||legacy?.body||solarSystem.currentId});
+     if(r?.ok){for(const [id,m] of Object.entries(carrierGuild.data.missions))if(m.client==="starway"&&!m.done)delete carrierGuild.data.missions[id];saveCelestialVoyage();log(r.message);}
+    }else if(ledger.market.stationCity.starway.fleet.some(f=>f.phase!=="idle"||f.auto)){
+     const r=ledger.stationCity("starway-tick",{seconds:COMPANY_TICK_SECONDS});if(!r?.ok&&r?.message)log("運輸部門："+r.message);
+    }
+   }
+  }
   enterpriseTime+=Math.min(economyDt,1);
   if(enterpriseTime>=ENTERPRISE_PERIOD_SECONDS){
    enterpriseTime-=ENTERPRISE_PERIOD_SECONDS;
@@ -1243,6 +1261,7 @@ function doFrame(t,source="window",xrFrameInput=null){
    if(result&&!result.ok)log(result.message);
   }
  }
+ starwayUI?.update();
  if(renderer&&worldActive)renderer.mechanismElapsed=(renderer.mechanismElapsed||0)+dt;
  wristUI?.refresh();
  if(familyLife&&planet&&planet.timeDays>familyLife.day){
@@ -1289,6 +1308,11 @@ function doFrame(t,source="window",xrFrameInput=null){
    advanceShipGroundRadar(voyage,combat,dt);
    const body=voyage.status==="origin-orbit"?voyage.originId:voyage.flightBodyId;
    const localOrbit=["origin-orbit","orbit"].includes(voyage.status);
+   combat.nonHostiles=combat.nonHostiles.filter(c=>!c.id.startsWith("starway-fleet-"));
+   if(localOrbit&&!voyage.monitorIntro&&carrierGuild.data.starwayContract?.active){
+    const station=combat.nonHostiles.find(c=>c.id==="orbital-station");
+    if(station)combat.nonHostiles.push(...starwayOrbitalContacts(yardLedger?.market?.stationCity?.starway,body,station.position));
+   }
    combat.onDefeat=(target,id)=>{carrierGuild.defeat(body,id);conquestDirty=true;};
    combat.onEscortTick=(step,ship,contacts)=>{if(localOrbit)carrierGuild.escortTick(body,step,ship,contacts);};
   }
@@ -3806,7 +3830,24 @@ designStudio=installDesignStudio({getWorld:()=>ownerWorld,canPlace:designCanPlac
  getDefaultGround:parts=>{if(!designCanPlace())return null;const d=Math.max(5,...parts.map(p=>Math.hypot(p.x,p.z)+Math.max(p.width,p.depth)/2+3));const g=controller.locationAt(controller.x+Math.sin(controller.yaw)*d,controller.z+Math.cos(controller.yaw)*d);return {...g,surface:terrainSurface(terrain,g.lat,g.lon)};},
  onCommit:()=>{ownerUI?.reset();if(renderer)renderer.patchKey=null;saveOwnerJournal();},log});
 shipModeling=installShipModelingBench({getVoyage:()=>voyage,getWorld:()=>ownerWorld,onCommit:saveOwnerJournal,log,taxQuote:gross=>quoteConquestTrade(gross,"UC"),taxCommit:commitConquestTrade});
-carrierPortUI=installCarrierPortUI({getRenderer:()=>renderer,getVoyage:()=>voyage,getCombat:()=>shipCombatUI?.getCombat(voyage),getGuild:()=>carrierGuild,getLedger:()=>shipModeling.buggyLedger,
+const starwayContext=job=>{
+ const d=voyage?.carrierDocking,p=d?.visitor;
+ const sourceBody=shipModeling?.buggyLedger?.market?.stationCity?.starway?.signedBody;
+ const loadAtPort=!!(p&&(!sourceBody||voyage.flightBodyId===sourceBody)&&dockPortId(d)==="orbital-station"&&!p.largeShipBoarded&&portNearby(d,EXIT_RAMP.end).some(n=>n.id==="guild"&&n.available));
+ if(!job||voyage||!controller?.nearGround||solarSystem?.currentId!==job.body||townLife?.inside)return {loadAtPort};
+ const place=(settlementLocations||=settlementDestinations(terrain)).find(d=>d.id===job.destination);
+ return place?{loadAtPort,body:job.body,destination:job.destination,distance:seaDistance({lat:controller.lat,lon:controller.lon},place,planet.radiusM)}:{loadAtPort};
+};
+starwayUI=installStarwayUI({getLedger:()=>shipModeling?.buggyLedger,getContext:starwayContext,bodyName:id=>BODIES.find(b=>b.id===id)?.name||id,destinationName:id=>destinationById(id)?.name||id,
+ available:()=>!!carrierGuild?.data?.starwayContract?.active&&(!monitorEdition||monitorLesson?.stage==="done")&&!xrUI?.active,notify:log});
+carrierPortUI=installCarrierPortUI({openStarway:()=>starwayUI?.open(),signStarway:name=>{
+ // In the free-play edition players may sign directly with Beckett. The
+ // monitor edition must first finish its rescue story.
+ if(monitorEdition&&monitorLesson?.stage!=="done")return {ok:false,message:"導入任務を完了してください"};
+ const ledger=shipModeling.buggyLedger,r=ledger.stationCity("starway-sign",{name,body:solarSystem.currentId});
+ if(r.ok){carrierGuild.data.starwayContract={company:ledger.market.stationCity.starway.name,active:true,signedDay:planet.timeDays,body:solarSystem.currentId};saveCelestialVoyage();}
+ return r;
+ },getRenderer:()=>renderer,getVoyage:()=>voyage,getCombat:()=>shipCombatUI?.getCombat(voyage),getGuild:()=>carrierGuild,getLedger:()=>shipModeling.buggyLedger,
  getDay:()=>planet.timeDays,getBody:()=>voyage?.status==="origin-orbit"?voyage.originId:voyage?.flightBodyId||solarSystem.currentId,
  getBodies:()=>BODIES.filter(b=>b.landable),getDestinations:()=>DESTINATIONS,getName:()=>squad?.get("player")?.name||"自分",
  deliveryContext:()=>{const m=carrierGuild.activeDelivery;if(!m||voyage||!controller?.nearGround||solarSystem?.currentId!==m.body||townLife?.inside)return null;const place=(settlementLocations||=settlementDestinations(terrain)).find(d=>d.id===m.destination);return place?{body:m.body,destination:m.destination,distance:seaDistance({lat:controller.lat,lon:controller.lon},place,planet.radiusM)}:null;},
@@ -6584,14 +6625,14 @@ function installMonitorLesson(notify,save){
    const p=v().carrierDocking.visitor,b=l.portBuggy;carrierPortUI?.close();carrierPortUI?.cancelMove();Object.assign(p,{x:b.x,z:b.z,yaw:b.yaw,pitch:0,monitorRide:true,monitorGuide:null});l.portRideStarted=true;portWaypoint=0;save();
   }else if(s==="delivery"){
    if(!company.value.trim()){say("会社名を入力してください。");return;}
-   const r=carrierGuild.activeDelivery?{ok:true}:carrierGuild.accept("delivery",solarSystem.currentId,"pioneer");
-   if(r.ok&&acceptStarway(l,company.value)){carrierGuild.data.starwayContract={company:rescueState(l).company,active:true,signedDay:planet.timeDays};if(carrierGuild.activeDelivery)carrierGuild.activeDelivery.client="starway";l.deliveryAccepted=true;next("done");notify("スターウェイ社の輸送委託先に採用されました。");}else say(r.message);
+   const r=shipModeling.buggyLedger.stationCity("starway-sign",{name:company.value,body:solarSystem.currentId});
+   if(r.ok&&acceptStarway(l,company.value)){carrierGuild.data.starwayContract={company:rescueState(l).company,active:true,signedDay:planet.timeDays,body:solarSystem.currentId};l.deliveryAccepted=true;next("done");notify("スターウェイ社の輸送委託先に採用されました。会社メニューから最初の輸送依頼を確認してください。");}else say(r.message);
   }else if(s==="done"){hiddenDone=true;}
  }
  button.onclick=act;
  q("[data-secondary]").onclick=()=>{if(L().stage==="pirateRescue"){rescueState(L()).decision="federal";next("relief");}};
  const company=q("[data-company]");company.addEventListener("input",()=>{draw();});
- const word={reentry:COMMS.reentry[1],crash:COMMS.crash[1],scan:COMMS.scan[1],travel:"副官：採掘地点に向かっています。",collect:"副官：隕鉄を1個集めましょう。私についてきてください。",return:"副官：集まりましたね。バギーまで歩いて戻りましょう。",workshop:"副官：工作スペースへ案内します。私についてきてください。",smelt:"副官：精錬機に隕鉄を1個投入してください。",smelting:"精錬機：隕鉄を溶解・成形中",bar:"副官：鉄の丸棒ができました。",machine:"副官：加工担当のエンジニアに丸棒を渡しましょう。",cut:"加工担当：丸棒を受け取りました。加工します。",cutting:"加工機：エネルギージェネレータの修理軸を切削中",part:"副官：加工品を取り出してください。",engineer:"副官：機関士のところへ行きましょう。",repair:"機関士：その修理軸があれば発電機を直せます。",repairing:"機関士：部品を交換して、発電機を起動します。",helm:"副官：修理完了。操縦席へ案内します。",launch:"副官：離陸準備完了。宇宙ステーションへ向かいましょう。",flight:"副官：大気圏を離脱し、宇宙ステーションへ航行します。",dock:"港湾管制：入港許可。自動誘導中です。",disembark:"副官：入港しました。船を降りましょう。",officer:"管理官：オーウェン氏が会いたいといっています。",cityRide:"副官：港の二人乗りバギーまでついてきてください。",owen:"副官：オーウェン氏の会社まで歩きましょう。",delivery:"オーウェン氏：ようこそ。開拓地への配送任務をお願いできますか。",done:"初任務受領！ 配送へ出発できるようになりました。"};
+ const word={reentry:COMMS.reentry[1],crash:COMMS.crash[1],scan:COMMS.scan[1],travel:"副官：採掘地点に向かっています。",collect:"副官：隕鉄を1個集めましょう。私についてきてください。",return:"副官：集まりましたね。バギーまで歩いて戻りましょう。",workshop:"副官：工作スペースへ案内します。私についてきてください。",smelt:"副官：精錬機に隕鉄を1個投入してください。",smelting:"精錬機：隕鉄を溶解・成形中",bar:"副官：鉄の丸棒ができました。",machine:"副官：加工担当のエンジニアに丸棒を渡しましょう。",cut:"加工担当：丸棒を受け取りました。加工します。",cutting:"加工機：エネルギージェネレータの修理軸を切削中",part:"副官：加工品を取り出してください。",engineer:"副官：機関士のところへ行きましょう。",repair:"機関士：その修理軸があれば発電機を直せます。",repairing:"機関士：部品を交換して、発電機を起動します。",helm:"副官：修理完了。操縦席へ案内します。",launch:"副官：離陸準備完了。宇宙ステーションへ向かいましょう。",flight:"副官：大気圏を離脱し、宇宙ステーションへ航行します。",dock:"港湾管制：入港許可。自動誘導中です。",disembark:"副官：入港しました。船を降りましょう。",officer:"管理官：オーウェン氏が会いたいといっています。",cityRide:"副官：港の二人乗りバギーまでついてきてください。",owen:"副官：オーウェン氏の会社まで歩きましょう。",delivery:"オーウェン氏：ようこそ。開拓地への配送任務をお願いできますか。",done:"輸送委託契約締結！ 会社メニューから最初の依頼を確認してください。"};
  function draw(){
   const l=L(),s=l.stage,active=s!=="done",vv=v(),f=!vv?.active&&frame(),d=vv?.carrierDocking,p=d?.visitor;
   root.hidden=Boolean(xrUI?.active)||(!active&&hiddenDone);

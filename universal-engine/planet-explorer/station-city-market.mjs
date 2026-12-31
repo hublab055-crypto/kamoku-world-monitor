@@ -1,5 +1,6 @@
-import {restoreEnterpriseEconomy,advanceEnterpriseEconomy,recordEnterpriseSale,INVESTOR_ID,investorDialogue} from "./station-enterprises.mjs?v=20261229-enterprise";
-import {CITY_NPCS,CITY_TOPICS,cityReply} from "./station-city.mjs?v=20261229-enterprise";
+import {restoreStarwayCompany,starwayAction,advanceStarwayPeriod} from "./starway-company.mjs";
+import {restoreEnterpriseEconomy,advanceEnterpriseEconomy,recordEnterpriseSale,INVESTOR_ID,investorDialogue} from "./station-enterprises.mjs?v=20261231-starway-business";
+import {CITY_NPCS,CITY_TOPICS,cityReply} from "./station-city.mjs?v=20261231-starway-business";
 export const CITY_GOODS=Object.freeze({
  water:{name:"飲料水",shop:"market",price:35,stock:50,consumable:true},
  fruit:{name:"水耕栽培フルーツ",shop:"market",price:85,stock:30,consumable:true},
@@ -21,7 +22,7 @@ export const CITY_GOODS=Object.freeze({
 });
 const integer=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b;
 export function restoreCityMarket(raw){
- const city={stock:{},owned:{},social:{},enterprise:restoreEnterpriseEconomy(raw?.enterprise)};
+ const city={stock:{},owned:{},social:{},enterprise:restoreEnterpriseEconomy(raw?.enterprise),starway:restoreStarwayCompany(raw?.starway)};
  for(const [id,v] of Object.entries(CITY_GOODS)){
   city.stock[id]=integer(raw?.stock?.[id],0,10000)?raw.stock[id]:v.stock;
   city.owned[id]=integer(raw?.owned?.[id],0,10000)?raw.owned[id]:0;
@@ -35,8 +36,13 @@ export function stationCityAction(market,action,args={},persist=()=>{}){
  const previous=market.stationCity,balance=market.balance,next=restoreCityMarket(previous);
  let price=0,message="";
  try{
-  if(action==="enterprise-period"){
+  if(action.startsWith("starway-")){
+   const result=starwayAction(next,market,action.slice(8),args);
+   if(!result.changed)return {ok:true,changed:false,message:result.message};
+   message=result.message;
+  }else if(action==="enterprise-period"){
    if(!advanceEnterpriseEconomy(next.enterprise,next.stock,CITY_GOODS))throw Error("経済周期の上限");
+   advanceStarwayPeriod(next.starway,next.enterprise);
    message="企業決算・経営判断を更新しました";
   }else if(action==="chat"){
    if(!CITY_NPCS.some(n=>n.id===args.npc)||!(Object.hasOwn(CITY_TOPICS,args.topic)||(args.npc===INVESTOR_ID&&["investment","management"].includes(args.topic))))throw Error("会話相手・話題を確認してください");
@@ -60,3 +66,4 @@ export function stationCityAction(market,action,args={},persist=()=>{}){
   market.stationCity=next;persist();return {ok:true,changed:true,message,price};
  }catch(e){market.stationCity=previous;market.balance=balance;return no(e.message);}
 }
+

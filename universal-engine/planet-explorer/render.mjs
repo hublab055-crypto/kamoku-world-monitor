@@ -9,7 +9,7 @@ import {stationExteriorGeometry} from "./station-exterior-geometry.mjs?v=2026122
 import {avatarModelScale} from "./avatar-model-profiles.mjs";
 import {portAvatarProfile,portAvatarPose} from "./port-avatar-profiles.mjs?v=20261229-enterprise";
 import {stationCityGeometry} from "./station-city-geometry.mjs?v=20261228-station-greenery";
-import {RING_IDS,RING_STOPS,ringId,ringElevation,ringFrame,ringSpinMatrix,ringTrams,ringStop,ringDeltaZ,ringRideHeight,transferPose,inOriginalDistrict} from "./station-rings.mjs?v=20261229-enterprise";
+import {RING_IDS,RING_STOPS,ringId,ringElevation,ringFrame,ringSpinMatrix,ringTrams,ringStop,ringDeltaZ,ringRideHeight,transferPose,inOriginalDistrict} from "./station-rings.mjs?v=20261231-starway-business";
 import {ringStreetGeometry,ringNeighborhoodGeometry,ringShellGeometry,polarCapGeometry,ringTramGeometry,ringEVGeometry,ringTransferGeometry} from "./station-ring-geometry.mjs?v=20261228-water-core";
 import {cityElevation} from "./station-terraces.mjs?v=20261228-terraces";
 import {stationTerraceGeometry,elevateCityScenery} from "./station-terrace-geometry.mjs?v=20261228-rings";
@@ -17,7 +17,7 @@ import {rotatingHabitat,mapHabitatPoint,habitatFrame,spinHabitatMatrix,inverseHa
 import {rotatingShellGeometry,fixedHabitatShaftGeometry,rotatingHabitatLandscape,habitatDistrictScenery} from "./rotating-habitat-geometry.mjs?v=20261228-water-core";
 import {waterCoreGeometry,waterCoreCageGeometry,innerTransferGuideGeometry,coreFishGeometry} from "./station-water-core-geometry.mjs?v=20261228-water-core";
 import {FISH_PENS,coreFishPose} from "./station-water-core.mjs?v=20261228-water-core";
-import {isCity,cityResidents,CITY_BUILDINGS,cityLineOfSight} from "./station-city.mjs?v=20261231-rescue-ring";
+import {isCity,cityResidents,CITY_BUILDINGS,cityLineOfSight} from "./station-city.mjs?v=20261231-starway-business";
 import {largeInteriorGeometry} from "./large-ship-geometry.mjs?v=20261226-city";
 import {largeLayout} from "./large-ship.mjs?v=20261231-rescue-ring";
 import {YARD_CENTER,activeYardShip,jobProgress,shipRatings} from "./shipyard.mjs?v=20261231-rescue-ring";
@@ -33,7 +33,7 @@ import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-cleara
 import {radarGridGeometry,RADAR_RADIUS,normalizeRadarRange,SENSOR_COLORS} from "./ship-radar.mjs?v=20261223-defense-watch";
 import {SECURITY_HANGAR_PADS,RADAR_MOUNT,OPTICAL_MOUNT,ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,BARRIER_MOUNT,INNER_HATCH_Z,turretShotVisual,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261229-mech-return";
 import {buggyChaseCamera,cameraInRenderPatch} from "./buggy-camera.mjs?v=20261229-mech-return";
-import {PORT_BERTHS,PORT_OCCUPIED,PORT_FLOOR,officerFor,portStaff} from "./carrier-port.mjs?v=20261231-rescue-ring";
+import {PORT_BERTHS,PORT_OCCUPIED,PORT_FLOOR,officerFor,portStaff} from "./carrier-port.mjs?v=20261231-starway-business";
 import {guideGaze} from "./monitor-guide.mjs?v=20261231-polish";
 import {STORY_SMELTER} from "./monitor-story.mjs?v=20261231-rescue-ring";
 import {MONITOR_BUGGY_LAYOUT} from "./buggy-spec.mjs?v=20261230-follow";

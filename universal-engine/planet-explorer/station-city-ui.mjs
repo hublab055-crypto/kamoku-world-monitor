@@ -1,9 +1,9 @@
-import {INVESTOR_ID,enterprisePortfolio,ENTERPRISE_PERIOD_SECONDS,STATION_ENTERPRISES} from "./station-enterprises.mjs?v=20261231-rescue-ring";
-import {CITY_NPCS,CITY_TOPICS,beginCityChat,isCity,cityNearby} from "./station-city.mjs?v=20261231-rescue-ring";
-import {CITY_GOODS} from "./station-city-market.mjs?v=20261229-enterprise";
+import {INVESTOR_ID,enterprisePortfolio,ENTERPRISE_PERIOD_SECONDS,STATION_ENTERPRISES} from "./station-enterprises.mjs?v=20261231-starway-business";
+import {CITY_NPCS,CITY_TOPICS,beginCityChat,isCity,cityNearby} from "./station-city.mjs?v=20261231-starway-business";
+import {CITY_GOODS} from "./station-city-market.mjs?v=20261231-starway-business";
 import {marketPrice} from "./workshop-market.mjs?v=20261229-enterprise";
 const fmt=n=>(n||0).toLocaleString("ja-JP");
-export function showCityPanel(host,{id,person,ledger,getPerson,notify,close,refresh}){
+export function showCityPanel(host,{id,person,ledger,getPerson,notify,close,openStarway,signStarway,refresh}){
  const p=person,city=ledger?.market?.stationCity;
  const el=(tag,value,parent=host)=>{const e=document.createElement(tag);if(value!==undefined)e.textContent=value;parent.append(e);return e;};
  const row=()=>{const r=el("div");r.className="port-row";return r;};
@@ -25,6 +25,11 @@ export function showCityPanel(host,{id,person,ledger,getPerson,notify,close,refr
   const npc=id.slice(9),n=beginCityChat(p,npc);
   if(!n)return close();
   el("h3",n.name+" ｜ "+n.role);
+  if(npc==="eva"||npc===INVESTOR_ID){
+   if(city.starway){el("p",npc==="eva"?"「新しい輸送依頼と艦隊運航を管理しています。会社台帳をご確認ください。」":"「信用を積み重ね、利益を再投資して輸送会社を育てましょう。」");button(host,"輸送依頼・会社管理",()=>{if(npc===INVESTOR_ID&&signStarway)signStarway(city.starway.name);else openStarway?.();});}
+   else if(npc==="eva")el("p","「輸送委託契約の締結後に依頼をご案内します。」");
+   else if(signStarway){el("p","「まずは開拓地向けの輸送から始めてみませんか。」");const r=row(),name=el("input",undefined,r);name.placeholder="会社名";name.maxLength=48;name.setAttribute("aria-label","会社名");button(r,"輸送委託契約を申請",()=>{if(valid())signStarway(name.value);});}
+  }
   const familiarity=el("p","交流 "+(city.social[npc]||0)+"回");
   const reply=el("p","「こんにちは！」");reply.style.cssText="border-left:3px solid #74c4cd;padding:8px 10px;background:#163141;border-radius:4px;line-height:1.6";
   const topics=npc===INVESTOR_ID?{...CITY_TOPICS,investment:"投資先について",management:"経営方針について"}:CITY_TOPICS;

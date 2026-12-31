@@ -5,9 +5,10 @@ import {CITY_NPCS,cityResidents,cityNearby,beginCityChat} from "../station-city.
 import {portAvatarProfile} from "../port-avatar-profiles.mjs";
 import {CITY_GOODS,restoreCityMarket,stationCityAction} from "../station-city-market.mjs";
 const fixture=()=>({balance:10000,stationCity:restoreCityMarket()});
-test("the investor has a separate UC wallet and funded shares in eleven actual station businesses",()=>{
+test("the investor has a separate UC wallet and funded shares in seventeen actual station businesses",()=>{
  const e=restoreEnterpriseEconomy(),portfolio=enterprisePortfolio(e);
- assert.equal(portfolio.length,11);
+ assert.equal(portfolio.length,17);
+ for(const k of ['energy','insurance','manufacturing','shipbuilding','investment','bank'])assert.ok(portfolio.some(p=>p.id===k));
  assert.equal(e.cash+portfolio.reduce((sum,c)=>sum+c.invested,0),INVESTOR_START_UC);
  for(const c of portfolio){assert.ok(c.stake>0&&c.stake<.5);assert.ok(c.cash>=STATION_ENTERPRISES[c.id].cash);}
 });
@@ -19,7 +20,7 @@ test("elder investor NPC is reachable in the office, has persistent dialogue and
  assert.ok(beginCityChat(person,INVESTOR_ID));
  assert.equal(portAvatarProfile(INVESTOR_ID).model,"type16");
  const market=fixture();
- assert.match(stationCityAction(market,"chat",{npc:INVESTOR_ID,topic:"investment"}).message,/11社/);
+ assert.match(stationCityAction(market,"chat",{npc:INVESTOR_ID,topic:"investment"}).message,/17社/);
  assert.match(stationCityAction(market,"chat",{npc:INVESTOR_ID,topic:"management"}).message,/取締役/);
  assert.equal(market.stationCity.social[INVESTOR_ID],2);
  assert.equal(stationCityAction(market,"chat",{npc:"mio",topic:"investment"}).ok,false);
@@ -61,3 +62,4 @@ test("loss of capital triggers actual rescue investment, bounded share issue and
  const out=restoreCityMarket().stock;out.coffee=0;advanceEnterpriseEconomy(unfunded,out,CITY_GOODS);
  assert.equal(unfunded.companies.cafe.shares,960);assert.ok(unfunded.companies.cafe.cash>=0);
 });
+

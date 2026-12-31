@@ -1,4 +1,4 @@
-import {INVESTOR_ID,INVESTOR_NAME} from "./station-enterprises.mjs?v=20261231-rescue-ring";
+import {INVESTOR_ID,INVESTOR_NAME} from "./station-enterprises.mjs?v=20261231-starway-business";
 import {cityGreeneryLayout} from "./station-greenery-layout.mjs?v=20261228-station-greenery";
 import {TERRACE_BANDS} from "./station-terraces.mjs?v=20261228-terraces";
 // ASTRA-01 pressurised habitat. Coordinates share the dock's walk/world frame.
@@ -86,7 +86,7 @@ const expandedResidents=[
  ["nina","ニナ","教師","habitat-east","school"],["rui","ルイ","学生","housing-north","school"],
  ["dario","ダリオ","造船技師","housing-south","engineering"],["mara","マーラ","設計士","housing-garden","engineering"],
  ["hugo","ヒューゴ","ホテル従業員","housing-south","hotel"],["emi","エミ","旅行者","hotel","diner"],
- ["tariq","タリク","物流担当","housing-garden","logistics"],["eva","エヴァ","物流管理員","housing-south","logistics"],
+ ["tariq","タリク","物流担当","housing-garden","logistics"],["eva","エヴァ・ローレン","スターウェイ社 運輸部門担当","housing-south","logistics"],
  ["jun","ジュン","文化交流員","housing-north","cultural"],["maya","マヤ","芸術家","housing-garden","cultural"],
  ["liam","リアム","植物管理員","housing-south","garden-shop"],["aoi","アオイ","買い物客","housing-north","market"],
  ["sara","サラ","医療スタッフ","housing-garden","clinic"],["ken","ケン","貨物船乗員","hotel","logistics"],
