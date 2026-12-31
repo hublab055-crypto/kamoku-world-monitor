@@ -1,3 +1,4 @@
+import {AdaptiveAudio,assessThreat} from "./adaptive-audio.mjs?v=20261231";
 import {installStarwayUI} from "./starway-ui.mjs";
 import {COMPANY_TICK_SECONDS,starwayOrbitalContacts} from "./starway-company.mjs";
 import {ENTERPRISE_PERIOD_SECONDS} from "./station-enterprises.mjs?v=20261231-starway-business";
@@ -524,16 +525,44 @@ function advanceSurfaceSecurity(v,combat,dt){
 }
 // Brief local game-warning tone. Browsers may require an initial user gesture.
 let shipAlarmAudio=null;
+const adaptiveAudio=new AdaptiveAudio();
+adaptiveAudio.installControls();
+let audioThreat=0,audioThreatTimer=0,lastAdaptiveAlarm=-Infinity;
+function updateAdaptiveMusic(dt,active){
+ const v=voyage,c=renderer?.shipCombat||parkedCombat;
+ const enabled=active&&!crewTestState&&!law?.custody&&!law?.pendingDeath&&!law?.gameOver&&battle?.playerHp>0;
+ audioThreatTimer-=dt;
+ if(!enabled){audioThreat=0;audioThreatTimer=0;}
+ else if(audioThreatTimer<=0){
+  audioThreatTimer=.2;
+  const space=!!(v?.active&&!v.inWarp&&!v.carrierDocking&&!v.isGrounded?.()&&["origin-orbit","parking-orbit","launch","cruise","approach","flyby","orbit"].includes(v.status)&&!c?.playerSurrendered&&(c?.elapsed??0)>=(c?.ceasefireUntil??0));
+  const ground=!v?.active||v.isGrounded?.();
+  const pose=ground?(activeMechPose()||controller):null;
+  const nearby=pose?(battle?.enemies||[]).filter(e=>e.hp>0&&!e.surrendered&&!["friendly","neutral","unknown"].includes(e.faction)&&Math.hypot(e.x-pose.x,e.z-pose.z)<45):[];
+  const district=!v?.active&&activeSettlementId?law?.district(activeSettlementId):null;
+  const guards=district?.engaged&&district?.hostile?district.deployed.filter(g=>g.hp>0&&Math.hypot(g.x-controller.x,g.z-controller.z)<35):[];
+  const radar=ground&&v?.active?(c?.groundRadar?.contacts||[]).filter(e=>e.hp>0&&e.faction==="hostile"):[];
+  const encounter=ground?enemyWaveState().encounter:null;
+  const enemies=space?(c?.combatTargets||[]).filter(e=>shipContactDistance(e,v)<650||c.locked.includes(e.id)):[];
+  const shots=space&&Boolean(c?.projectiles?.some(p=>p.seconds>0&&(p.enemy||enemies.some(e=>e.id===p.id))))||nearby.some(e=>["attack","hit"].includes(e.anim));
+  const previous=audioThreat;
+  audioThreat=assessThreat({groundEnemies:nearby,guards,radar,wave:!!encounter?.waveRunning,spaceEnemies:enemies,shots,damaged:!!(space&&c?.player?.shieldFlash>0)});
+  if(v?.active&&previous<.45&&audioThreat>=.55&&shipAlarmAudio?.currentTime-lastAdaptiveAlarm>12)playShipAlarm();
+ }
+ adaptiveAudio.tick(dt,{threat:audioThreat,speaking:!!crewVoice?.activeSpeaker,active:enabled});
+}
 function prepareShipAlarmAudio(){
  try{const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;if(!Audio)return;
-  shipAlarmAudio??=new Audio();if(shipAlarmAudio.state==="suspended")shipAlarmAudio.resume().catch(()=>{});
+  shipAlarmAudio??=new Audio();if(shipAlarmAudio.state==="suspended")shipAlarmAudio.resume().catch(()=>{});adaptiveAudio.unlock(shipAlarmAudio);
  }catch(_){/* Visual warning remains available. */}
 }
 document.addEventListener("pointerdown",prepareShipAlarmAudio,{passive:true});
+document.addEventListener("keydown",prepareShipAlarmAudio,{passive:true});
 function playShipAlarm(){
  const ctx=shipAlarmAudio;if(ctx?.state!=="running")return;
- try{const start=ctx.currentTime;
-  for(let k=0;k<3;k++){const osc=ctx.createOscillator(),g=ctx.createGain(),t=start+.28*k;osc.type="triangle";osc.frequency.value=k===1?580:720;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.09,t+.025);g.gain.exponentialRampToValueAtTime(.001,t+.20);osc.connect(g);g.connect(ctx.destination);osc.start(t);osc.stop(t+.22);}
+ try{const start=ctx.currentTime;lastAdaptiveAlarm=start;adaptiveAudio.duck(1.3);
+  if(adaptiveAudio.alarmVolume<=0)return;
+  for(let k=0;k<3;k++){const osc=ctx.createOscillator(),g=ctx.createGain(),t=start+.28*k;osc.type="triangle";osc.frequency.value=k===1?580:720;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(Math.max(.001,.09*adaptiveAudio.alarmVolume),t+.025);g.gain.exponentialRampToValueAtTime(.001,t+.20);osc.connect(g);g.connect(ctx.destination);osc.start(t);osc.stop(t+.22);}
  }catch(_){/* Voice and visual warning remain available. */}
 }
 function advanceShipGroundRadar(v,combat,dt){
@@ -1233,6 +1262,7 @@ function doFrame(t,source="window",xrFrameInput=null){
  const shipWorldDt=wristTime?.worldDelta(dt)??dt;
  const worldDt=running?shipWorldDt:0;
  const worldActive=worldDt>0;
+ updateAdaptiveMusic(dt,worldActive||!!(voyage?.active&&shipWorldDt>0));
  monitorRuntime?.tick(dt);
  // Single simulation clock (window or XR), including while the player is away
  // from the orbital city. Never simulate offline or in crew-test previews.
