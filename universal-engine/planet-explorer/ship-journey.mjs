@@ -1,8 +1,8 @@
 import {ShipPowerPlant} from "./ship-power-plant.mjs";
-import {isStationPort,isDockPort} from "./space-station.mjs?v=20261227-city-expansion";
+import {isStationPort,isDockPort,canonicalStationId} from "./space-station.mjs?v=20261231-orbital-nav";
 import {normalizeRadarRange} from "./ship-radar.mjs?v=20261223-defense-watch";
 import {ShipAirlock,INNER_HATCH_Z,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,roofAirlockNear} from "./ship-deck-operations.mjs?v=20261229-mech-return";
-import {restoreCarrierDocking,carrierDockingLabel,tickCarrierDocking} from "./carrier-docking.mjs?v=20261231-rescue-ring";
+import {restoreCarrierDocking,carrierDockingLabel,tickCarrierDocking} from "./carrier-docking.mjs?v=20261231-orbital-nav";
 import {atHub} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
 import {SHIP_STERN,EXIT_RAMP,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
 import {bodyById,systemIdFor} from "./solar-system.mjs?v=20261112-warp";
@@ -41,7 +41,11 @@ export class ShipJourney{
   this.shipSystems=data.shipSystems||null;
   this.powerPlant=new ShipPowerPlant(data.shipSystems?.powerPlant);
   this.carrierDocking=this.canTranslate?restoreCarrierDocking(data.carrierDocking):null;
-  this.navigationTarget=data.navigationTarget?.position?.length===3?data.navigationTarget:null;
+  this.navigationTarget=data.navigationTarget?.position?.length===3&&data.navigationTarget.position.every(finite)?
+   {...data.navigationTarget,id:canonicalStationId(data.navigationTarget.id),position:[...data.navigationTarget.position]}:null;
+  const pending=data.pendingDestination;
+  this.pendingDestination=bodyById(pending?.id)?.landable&&finite(pending.flightDays)&&pending.flightDays>0?
+   {id:pending.id,flightDays:pending.flightDays}:null;
   this.routeVertical=finite(data.routeVertical)?data.routeVertical:0;
   this.verticalVelocity=finite(data.verticalVelocity)?data.verticalVelocity:0;
   this.progress=clamp(data.progress??0,0,1);
@@ -149,6 +153,7 @@ export class ShipJourney{
   this.elapsedSeconds+=step;
   return {days:distance*this.flightDays,advanced:0,status:this.status};
  }
+ get canPreselectNavigation(){return !this.carrierDocking&&!this.inWarp&&["docked","landed","ascent","atmosphere","entry","vtol"].includes(this.status);}
  get canTranslate(){return ["origin-orbit","cruise","approach","flyby","orbit"].includes(this.status);}
  get planetOffset(){return [this.crossTrack,this.routeVertical,this.routeAlong-1];}
  get approachingPlanet(){
@@ -491,17 +496,31 @@ export class ShipJourney{
  }
  chooseDestination(id,flightDays,{fromStar=false}={}){
   if(this.carrierDocking)return {ok:false,message:"着艦手続き終了後に航路を設定してください"};
-  if(this.inWarp||this.status!=="origin-orbit"&&!(fromStar&&this.canTranslate))return {ok:false,message:"目的地は出発惑星の軌道上で設定してください"};
   if(!this.seated)return {ok:false,message:"航法設定には操縦席に着席してください"};
+  if(this.canPreselectNavigation){
+   const origin=this.flightBodyId;
+   if(!bodyById(id)?.landable||id===origin||!finite(flightDays)||flightDays<=0)return {ok:false,message:"航行先を指定できません"};
+   this.pendingDestination={id,flightDays};this.navigationTarget=null;
+   return {ok:true,message:"🧭 目的地を予約しました："+bodyById(id).name+"／宇宙空間に到達後に航路を設定します"};
+  }
+  if(this.inWarp||this.status!=="origin-orbit"&&!(fromStar&&this.canTranslate))return {ok:false,message:"目的地は出発惑星の軌道上で設定してください"};
   const originId=fromStar&&this.warpArrived?this.destinationId:this.originId;
   if(!bodyById(id)?.landable||id===originId||!finite(flightDays)||flightDays<=0)
    return {ok:false,message:"航行先を指定できません"};
   if(this.destinationId!==id){this.warpArrived=false;this.warpProgress=0;}
   this.originId=originId;this.destinationId=id;this.flightDays=flightDays;this.progress=0;
-  this.status="origin-orbit";this.navigationTarget=null;
+  this.status="origin-orbit";this.navigationTarget=null;this.pendingDestination=null;
   this.routeAlong=0;this.crossTrack=0;this.routeVertical=0;
   this.routeVelocity={along:0,cross:0};this.verticalVelocity=0;
   return {ok:true,message:"🧭 航路設定完了："+bodyById(id).name+"／推定"+flightDays.toFixed(1)+"ゲーム日"};
+ }
+ applyPendingDestination(){
+  const pending=this.pendingDestination;if(!pending||!this.seated)return;
+  this.pendingDestination=null;
+  // A climb from the destination returns to that body's orbit, never to the
+  // previous departure body. Only now may the actual flight route change.
+  this.originId=this.flightBodyId;this.destinationId=null;this.warpArrived=false;
+  this.status="origin-orbit";this.chooseDestination(pending.id,pending.flightDays);
  }
  startTransfer(){
   if(this.carrierDocking)return {ok:false,message:"着艦手続き終了後に航行してください"};
@@ -536,7 +555,9 @@ export class ShipJourney{
  selectNavigationTarget(target){
   if(this.carrierDocking)return false;
   if(!target||!Array.isArray(target.position)||target.position.length!==3||!target.position.every(finite))return false;
-  this.navigationTarget={id:target.id,name:target.name,position:[...target.position],kind:target.kind||"contact"};
+  if(this.canPreselectNavigation&&!isDockPort(target.id))return false;
+  this.pendingDestination=null;
+  this.navigationTarget={id:target.id,name:target.name,position:[...target.position],kind:isDockPort(target.id)?"charted-port":target.kind||"contact"};
   return true;
  }
  guideToTarget(step){
@@ -544,6 +565,10 @@ export class ShipJourney{
   const delta=[target.position[0]/12000-this.crossTrack,target.position[1]/12000-this.routeVertical,target.position[2]/12000-this.routeAlong];
   const distance=Math.hypot(...delta),stop=target.id==="planet"?0:(isStationPort(target.id)?650:isDockPort(target.id)?350:80)/12000;
   const speed=Math.min(.035,Math.max(0,distance-stop)*.35);
+  if(target.id!=="planet"&&distance<=stop+10/12000&&Math.hypot(this.routeVelocity.cross,this.verticalVelocity,this.routeVelocity.along)<4/12000){
+   this.routeVelocity={along:0,cross:0};this.verticalVelocity=0;this.throttle=0;this.autopilot=false;
+   return {days:0,advanced:0,status:this.status};
+  }
   const desired=delta.map(n=>n/(distance||1)*speed);
   const velocity=[this.routeVelocity.cross,this.verticalVelocity,this.routeVelocity.along];
   const change=desired.map((n,i)=>n-velocity[i]),magnitude=Math.hypot(...change);
@@ -561,8 +586,8 @@ export class ShipJourney{
   this.crossTrack+=velocity[0]*step;this.routeVertical+=velocity[1]*step;this.routeAlong+=velocity[2]*step;
   this.routeVelocity={cross:velocity[0],along:velocity[2]};this.verticalVelocity=velocity[1];
   this.progress=clamp(this.routeAlong,0,1);this.elapsedSeconds+=step;
-  this.status=target.id==="planet"&&this.routeAlong>.82?"approach":"cruise";
-  return {days:Math.abs(this.routeAlong-before)*this.flightDays,advanced:this.routeAlong-before,status:this.status};
+  if(target.id==="planet")this.status=this.routeAlong>.82?"approach":"cruise";
+  return {days:target.id==="planet"?Math.abs(this.routeAlong-before)*this.flightDays:0,advanced:this.routeAlong-before,status:this.status};
  }
  setAutopilot(on){if(!this.carrierDocking)this.autopilot=Boolean(on)&&this.engineRunning&&this.powerPlant.available;}
  setThrottle(n){
@@ -601,6 +626,7 @@ export class ShipJourney{
   this.rollDeg*=Math.exp(-step*(this.horizon||this.autopilot?4.2:1.55));
   if(Math.abs(this.rollDeg)<.025)this.rollDeg=0;
   if(this.inWarp&&this.canTranslate)return this.tickWarp(step);
+  if(this.canTranslate&&this.pendingDestination)this.applyPendingDestination();
   if(this.status==="atmosphere"){
    const volPower=Math.abs(this.volThrottle);
    if(this.horizon)this.pitchDeg*=Math.exp(-step*4);
@@ -622,8 +648,9 @@ export class ShipJourney{
     this.airAltitude=ESCAPE_ALTITUDE_M;this.airVerticalVelocity=0;this.volThrottle=0;
     this.status=this.destinationId?"orbit":"origin-orbit";
     if(this.destinationId){this.routeAlong=.96;this.crossTrack=0;this.routeVertical=0;this.progress=.96;}
-    this.autopilot=false;this.navigationTarget=null;
+    this.autopilot=false;
     this.routeVelocity={along:0,cross:0};this.verticalVelocity=0;
+    this.applyPendingDestination();
    }
    this.fuel=Math.max(0,this.fuel-(step*(.03+Math.max(0,this.throttle)*.12+volPower*.08)+braking/500));
    this.elapsedSeconds+=step;
@@ -640,8 +667,7 @@ export class ShipJourney{
    if(this.touchdownElapsed>=1.7)this.status="landed";
    return {days:0,advanced:0,status:this.status};
   }
-  if(this.autopilot&&(["cruise","approach","flyby"].includes(this.status)&&this.destinationId||
-     ["origin-orbit","orbit"].includes(this.status)&&this.navigationTarget))return this.guideToTarget(step);
+  if(this.autopilot&&this.canTranslate&&(this.navigationTarget||["cruise","approach","flyby"].includes(this.status)&&this.destinationId))return this.guideToTarget(step);
   if(!this.autopilot&&this.canTranslate){
    const before=this.routeAlong;
    const holdingOrbit=this.status==="origin-orbit"||this.status==="orbit";
@@ -672,7 +698,7 @@ export class ShipJourney{
    this.fuel=Math.max(0,this.fuel-step*Math.abs(thr)*.28);
    // Atmospheric launch still uses the earlier simplified ascent sequence.
    this.stageProgress=clamp(this.stageProgress+step*(.07+Math.max(0,thr)*.10),0,1);
-   if(this.stageProgress>=1){this.status="origin-orbit";this.stageProgress=0;}
+   if(this.stageProgress>=1){this.status="origin-orbit";this.stageProgress=0;this.applyPendingDestination();}
   }else if(this.status==="entry"){
    this.fuel=Math.max(0,this.fuel-step*Math.abs(thr)*.28);
    this.stageProgress=clamp(this.stageProgress+step*(.055+Math.max(0,thr)*.12),0,1);
@@ -712,7 +738,7 @@ export class ShipJourney{
    fuel:this.fuel,throttle:this.throttle,autopilot:this.autopilot,hatchOpen:this.hatchOpen,airlock:this.airlock.snapshot(),roofAirlock:this.roofAirlock.snapshot(),roofHatchOpen:this.roofHatchOpen,
    powerOn:this.powerOn,engineRunning:this.engineRunning,hatchLocked:this.hatchLocked,autoLockOn:this.autoLockOn,radioEnabled:this.radioEnabled,radioFrequencyKHz:this.radioFrequencyKHz,
    carrierDocking:this.carrierDocking?{...this.carrierDocking,carrier:[...this.carrierDocking.carrier]}:null,
-   navigationTarget:this.navigationTarget,shipSystems:{...this.shipSystems,powerPlant:this.powerPlant.snapshot()},airAltitude:this.airAltitude,airEast:this.airEast,airNorth:this.airNorth,airSpeed:this.airSpeed,airVerticalVelocity:this.airVerticalVelocity,
+   navigationTarget:this.navigationTarget,pendingDestination:this.pendingDestination,shipSystems:{...this.shipSystems,powerPlant:this.powerPlant.snapshot()},airAltitude:this.airAltitude,airEast:this.airEast,airNorth:this.airNorth,airSpeed:this.airSpeed,airVerticalVelocity:this.airVerticalVelocity,
    turrets:normalizeTurrets(this.turrets),autoFire:this.autoFire,radarHologram:this.radarHologram,radarRange:this.radarRange,routeVertical:this.routeVertical,verticalVelocity:this.verticalVelocity,
    routeAlong:this.routeAlong,crossTrack:this.crossTrack,routeVelocity:{...this.routeVelocity},
    seated:this.seated,interior:this.interior.snapshot()};

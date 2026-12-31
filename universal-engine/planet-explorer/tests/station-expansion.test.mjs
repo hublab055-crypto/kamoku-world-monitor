@@ -31,11 +31,11 @@ test("raw right and left touch axes move screen-right and screen-left at arbitra
  assert.equal(joystickMovement({x:1,y:0}).strafe,-1);
  assert.equal(portJoystickMovement({x:1,y:0}).strafe,1);
 });
-test("all three orbital port contacts are independent selectable stationary destinations with unique shapes and names",()=>{
+test("only ASTRA-01 is an active selectable distant orbital station",()=>{
  const v=fresh(),m=new SpaceCombat();m.advance(.1,v);
- assert.equal(STATION_CONTACTS.length,3);assert.equal(new Set(STATION_CONTACTS.map(s=>s.shape)).size,3);
+ assert.equal(STATION_CONTACTS.length,1);assert.equal(STATION_CONTACTS[0].id,STATION_ID);assert.equal(STATION_CONTACTS[0].distance,24000);
  const positions=STATION_CONTACTS.map(s=>m.nonHostiles.find(n=>n.id===s.id).position.slice());
- assert.equal(new Set(positions.map(JSON.stringify)).size,3);
+ assert.equal(m.nonHostiles.filter(n=>n.type==="station").length,1);
  for(const s of STATION_CONTACTS){
   const c=m.nonHostiles.find(n=>n.id===s.id);
   assert.ok(isStationPort(s.id)&&s.name===dockPortName(s.id));
@@ -44,10 +44,11 @@ test("all three orbital port contacts are independent selectable stationary dest
  }
  m.advance(.1,v);assert.deepEqual(STATION_CONTACTS.map(s=>m.nonHostiles.find(n=>n.id===s.id).position),positions);
 });
-test("each station docks independently, restores its exact identity, disembarks, admits visitor and safely departs",()=>{
+test("ASTRA-01 requires approach, restores its exact identity, disembarks, admits visitor and safely departs",()=>{
  for(const s of STATION_CONTACTS){
   let v=fresh(),m=new SpaceCombat();m.advance(.1,v);
   const c=m.nonHostiles.find(n=>n.id===s.id),pos=[...c.position];
+  assert.equal(requestCarrierDocking(v,c).ok,false);v.selectNavigationTarget(c);v.setAutopilot(true);until(v,m,()=>shipContactDistance(c,v)<3000&&Math.hypot(v.routeVelocity.along,v.routeVelocity.cross,v.verticalVelocity)*12000<=150);
   assert.ok(requestCarrierDocking(v,c).ok);until(v,m,()=>v.carrierDocking?.stage==="docked");
   const d=v.carrierDocking;assert.equal(d.portId,s.id);assert.ok(!d.occupied.includes(d.berthId));
   assert.ok(shipContactDistance(c,v)<150);
@@ -65,7 +66,7 @@ test("each station docks independently, restores its exact identity, disembarks,
  }
 });
 test("exterior meshes are distinct finite solid silhouettes, separated from docking and shipyard approach corridors",()=>{
- const shapes=STATION_CONTACTS.map(s=>stationExteriorGeometry(s.shape));
+ const shapes=["sphere","pyramid","polyhedron"].map(shape=>stationExteriorGeometry(shape));
  assert.equal(new Set(shapes.map(g=>JSON.stringify(g.positions))).size,3);
  for(const [i,g] of shapes.entries()){
   assert.ok(g.positions.length>1000);
@@ -76,7 +77,7 @@ test("exterior meshes are distinct finite solid silhouettes, separated from dock
    const [x,y,z]=g.positions.slice(j,j+3);assert.ok(y>=41.999&&z<=-215&&Math.abs(x)<=185.001);
   }
   assert.ok(Math.max(...g.positions.filter((_,k)=>k%3===1))>300);
-  const dock=stationGeometry(STATION_CONTACTS[i].id);
+  const dock=stationGeometry(STATION_ID);
   assert.ok(!Array.from({length:dock.positions.length/3},(_,k)=>dock.positions.slice(k*3,k*3+3)).some(([x,y,z])=>Math.abs(x)<24&&y>18&&y<36&&z>170));
  }
 });

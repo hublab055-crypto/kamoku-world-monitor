@@ -11,6 +11,10 @@ const ship=()=>new ShipJourney({originId:"terra",status:"origin-orbit",seated:tr
 const station=m=>m.nonHostiles.find(c=>c.id===STATION_ID),carrier=m=>m.nonHostiles.find(c=>c.id===CARRIER_ID);
 const near=(a,b)=>assert.ok(Math.hypot(...a.map((n,i)=>n-b[i]))<1e-5);
 const tickUntil=(v,m,predicate)=>{for(let i=0;i<5000;i++){if(predicate())return;v.tick(.1);m.advance(.1,v);}assert.fail("Dock timeout "+JSON.stringify(v.carrierDocking));};
+function approach(v,m){
+ const target=station(m);assert.ok(v.selectNavigationTarget(target));v.setAutopilot(true);
+ tickUntil(v,m,()=>shipContactDistance(target,v)<3000&&Math.hypot(v.routeVelocity.along,v.routeVelocity.cross,v.verticalVelocity)*12000<=150);
+}
 test("independent stationary friendly station visible to HUD and selectable for navigation",()=>{
  const v=ship(),m=new SpaceCombat();m.advance(.1,v);
  const a=[...station(m).position],b=[...carrier(m).position];
@@ -32,7 +36,7 @@ test("station own berth occupancy, full port rejection and old save compatibilit
 test("real voyage: station docking, restore other contact location and depart via gate",()=>{
  let v=ship(),m=new SpaceCombat();m.advance(.1,v);
  const a=[...station(m).position],b=[...carrier(m).position];
- assert.equal(requestCarrierDocking(v,station(m)).ok,true);assert.equal(combatEligible(v),false);
+ assert.equal(requestCarrierDocking(v,station(m)).ok,false);approach(v,m);assert.equal(requestCarrierDocking(v,station(m)).ok,true);assert.equal(combatEligible(v),false);
  tickUntil(v,m,()=>v.carrierDocking?.stage==="docked");
  assert.equal(v.status,"origin-orbit");assert.equal(v.isGrounded(),false);
  near(dockingPosition(v),dockingPoint(v.carrierDocking,carrierBerth(v.carrierDocking)));
@@ -44,7 +48,7 @@ test("real voyage: station docking, restore other contact location and depart vi
  assert.equal(combatEligible(v),true);near(dockingPosition(v),a.map((n,i)=>n+CARRIER_GATE[i]));near(station(m).position,a);near(carrier(m).position,b);
 });
 test("station visitor can request port pass, service ship, save and reboard",()=>{
- const v=ship(),m=new SpaceCombat();m.advance(.1,v);requestCarrierDocking(v,station(m));tickUntil(v,m,()=>v.carrierDocking?.stage==="docked");
+ const v=ship(),m=new SpaceCombat();m.advance(.1,v);approach(v,m);assert.ok(requestCarrierDocking(v,station(m)).ok);tickUntil(v,m,()=>v.carrierDocking?.stage==="docked");
  assert.equal(stationService(v,m).ok,false);
  const end=32;v.seated=false;v.hatchOpen=true;v.interior.z=end;
  assert.equal(enterCarrierDeck(v,end).ok,true);

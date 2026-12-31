@@ -1,7 +1,7 @@
 import {ringDockPose,portClass} from "./station-spokes.mjs";
 import {restoreCityPauses} from "./station-city.mjs?v=20261231-rescue-ring";
-import {isStationPort,stationOccupied,isDockPort,dockPortId,dockPortName} from "./space-station.mjs?v=20261227-city-expansion";
-import {PORT_BERTHS,PORT_OCCUPIED,PORT_AISLE_Y,berthById,restoreVisitor} from "./carrier-port.mjs?v=20261231-rescue-ring";
+import {isStationPort,stationOccupied,isDockPort,dockPortId,dockPortName} from "./space-station.mjs?v=20261231-orbital-nav";
+import {PORT_BERTHS,PORT_OCCUPIED,PORT_AISLE_Y,berthById,restoreVisitor} from "./carrier-port.mjs?v=20261231-orbital-nav";
 /** Local encounter docking coordinates in metres. The carrier is stationary
  * in this encounter frame; ship +Z in the encounter points forward while
  * mesh-local +Z points aft. No planetary landing or scene replacement. */

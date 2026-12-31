@@ -1,16 +1,16 @@
 import {beginSpokeLift,finishSpokeLift,spokeLiftPose} from "./station-spokes.mjs";
-import {PortWalkControls,lookPort,portFloorPoint} from "./port-walk-controls.mjs?v=20261231-polish";
+import {PortWalkControls,lookPort,portFloorPoint} from "./port-walk-controls.mjs?v=20261231-orbital-nav";
 import {RING_NAMES,RING_LENGTH,TRANSFER_SECONDS,ringId,ringOffset,ringSign,ringElevation,ringSurface,ringDistrict,ringDistance,ringDeltaZ,ringAction,transferPose,EV_SPEED,TRAM_SPEED} from "./station-rings.mjs?v=20261231-starway-business";
 import {rotatingHabitat,habitatGravity} from "./rotating-habitat.mjs?v=20261228-terraces";
-import {showCityPanel} from "./station-city-ui.mjs?v=20261231-starway-business";
+import {showCityPanel} from "./station-city-ui.mjs?v=20261231-orbital-nav";
 import {isCity,cityDistrict,CITY_NPCS,endCityChat} from "./station-city.mjs?v=20261231-starway-business";
 import {installLargeShipUI} from "./large-ship-ui.mjs?v=20261231-rescue-ring";
 import {renderShipyardPanel,yardJobText} from "./shipyard-ui.mjs?v=20261227-city-expansion";
 import {jobProgress} from "./shipyard.mjs?v=20261231-rescue-ring";
-import {isStationPort,stationHasShipyard,dockPortId,dockPortName} from "./space-station.mjs?v=20261227-city-expansion";
-import {portNearby,issueVisitPass,leaveCarrierDeck,validPass,PORT_BERTHS,stationService,beginPortStaffChat,endPortStaffChat} from "./carrier-port.mjs?v=20261231-starway-business";
+import {isStationPort,stationHasShipyard,dockPortId,dockPortName} from "./space-station.mjs?v=20261231-orbital-nav";
+import {portNearby,issueVisitPass,leaveCarrierDeck,validPass,PORT_BERTHS,stationService,beginPortStaffChat,endPortStaffChat} from "./carrier-port.mjs?v=20261231-orbital-nav";
 import {QUESTS,PORT_FACTIONS} from "./carrier-guild.mjs?v=20261219-conquest";
-import {marketPrice} from "./workshop-market.mjs?v=20261229-enterprise";
+import {marketPrice} from "./workshop-market.mjs?v=20261231-orbital-nav";
 export function installCarrierPortUI({openStarway,signStarway,getRenderer,getVoyage,getCombat,getGuild,getLedger,getDay,getBody,getBodies,getDestinations,getName,deliveryContext,save,notify,rampEnd}){
  const panel=document.createElement("section");panel.id="carrier-port";panel.hidden=true;
  const style=document.createElement("style");style.textContent=`

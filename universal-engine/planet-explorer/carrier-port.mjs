@@ -1,6 +1,6 @@
 import {CITY_MIN_Z,CITY_ENTRY_Z,CITY_DOOR_HALF,cityCanWalk,isCity,cityNearby,restoreCityPauses} from "./station-city.mjs?v=20261231-starway-business";
 import {RING_END,RING_HALF,ringId,ringCanWalk,walkRing,ringNearby} from "./station-rings.mjs?v=20261231-starway-business";
-import {isStationPort,stationHasShipyard,dockPortId,dockPortName} from "./space-station.mjs?v=20261227-city-expansion";
+import {isStationPort,stationHasShipyard,dockPortId,dockPortName} from "./space-station.mjs?v=20261231-orbital-nav";
 // Hangar coordinates use the carrier mesh frame (+Z aft).
 export const PORT_BERTHS=Object.freeze([-90,0,90].flatMap((z,row)=>[-1,1].map((side,col)=>Object.freeze({id:"D-"+String(row*2+col+1).padStart(2,"0"),x:side*40,z}))));
 export const PORT_OCCUPIED=Object.freeze(["D-04","D-06"]);

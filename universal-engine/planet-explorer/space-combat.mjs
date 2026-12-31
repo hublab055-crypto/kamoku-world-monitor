@@ -1,4 +1,4 @@
-import {STATION_CONTACTS,isDockPort,dockPortId} from "./space-station.mjs?v=20261227-city-expansion";
+import {STATION_CONTACTS,isDockPort,dockPortId} from "./space-station.mjs?v=20261231-orbital-nav";
 import {deckLookAngles,deckTargetAngles} from "./deck-targeting.mjs?v=20261224-deck-sight";
 import {GroundDefenseRadar,RADAR_SWEEP_RATE} from "./ground-defense-radar.mjs?v=20261223-defense-watch";
 import {TurretFlights,turretMuzzle,aimedContact,flightPoint,groundFlightEnd,validFlight} from "./turret-flight.mjs?v=20261224-deck-sight";
@@ -131,7 +131,10 @@ export class SpaceCombat{
  }
  anchorEncounter(voyage){
   if(this.encounterAnchored)return;
-  const origin=shipEncounterPosition(voyage);
+  const selected=voyage?.navigationTarget;
+  const charted=selected?.kind==="charted-port"&&this.nonHostiles.find(c=>c.id===selected.id&&isDockPort(c.id));
+  const origin=charted?selected.position.map((n,i)=>n-charted.position[i]):
+   voyage?.canPreselectNavigation&&voyage.status==="landed"?[0,0,0]:shipEncounterPosition(voyage);
   for(const c of [...this.targets,...this.nonHostiles])c.position=c.position.map((n,i)=>n+origin[i]);
   this.encounterOrigin=origin;this.encounterAnchored=true;
  }

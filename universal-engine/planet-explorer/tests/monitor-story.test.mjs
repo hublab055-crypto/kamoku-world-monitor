@@ -38,7 +38,11 @@ test("ship workshop, engineer and helm are reachable over the real collision mod
  for(const goal of goals){const path=cabinPath(i,goal,deckTransition);assert.ok(path?.length);for(const p of path){for(let n=0;n<24&&Math.hypot(i.x-p.x,i.z-p.z)>.035;n++){let dx=p.x-i.x,dz=p.z-i.z,d=Math.hypot(dx,dz);i.yaw=Math.atan2(dx,-dz);i.walk(1,0,Math.min(.08,d/2.6));}assert.ok(Math.hypot(i.x-p.x,i.z-p.z)<.04);}assert.ok(goal(i));}
  assert.ok(v.sit().ok);assert.ok(v.setPower(true).ok);assert.ok(v.setEngineRunning(true).ok);assert.ok(v.launch().ok);
  v.horizon=false;v.pitchDeg=75;v.throttle=1;v.volThrottle=.8;for(let n=0;n<2000&&v.status==="atmosphere";n++)v.tick(.12);assert.equal(v.status,"origin-orbit");v.throttle=v.volThrottle=v.pitchDeg=0;v.radioEnabled=true;
- const c=STATION_CONTACTS.find(x=>x.id===STORY_PORT),yaw=c.bearing*Math.PI/180,pitch=c.pitch*Math.PI/180;assert.ok(requestCarrierDocking(v,{...c,position:[Math.sin(yaw)*Math.cos(pitch)*c.distance,Math.sin(pitch)*c.distance,Math.cos(yaw)*Math.cos(pitch)*c.distance]}).ok);
+ const c=STATION_CONTACTS.find(x=>x.id===STORY_PORT),yaw=c.bearing*Math.PI/180,pitch=c.pitch*Math.PI/180;
+ const contact={...c,position:[Math.sin(yaw)*Math.cos(pitch)*c.distance,Math.sin(pitch)*c.distance,Math.cos(yaw)*Math.cos(pitch)*c.distance]};
+ assert.equal(requestCarrierDocking(v,contact).ok,false);v.selectNavigationTarget(contact);v.setAutopilot(true);
+ for(let n=0;n<3000&&!(Math.hypot(...contact.position.map((x,k)=>x-[v.crossTrack,v.routeVertical,v.routeAlong][k]*12000))<3000&&Math.hypot(v.routeVelocity.along,v.routeVelocity.cross,v.verticalVelocity)*12000<=150);n++)v.tick(.12);
+ assert.ok(requestCarrierDocking(v,contact).ok);
  for(let n=0;n<4000&&!v.isCarrierDocked();n++)v.tick(.12);assert.ok(v.isCarrierDocked());
  v.stand();i.deck="lower";i.x=0;i.z=21.65;assert.ok(v.airlockAction("inner").ok);assert.ok(v.toggleHatch().ok);i.z=EXIT_RAMP.end-.1;assert.ok(enterCarrierDeck(v,EXIT_RAMP.end).ok);
  const d=v.carrierDocking,p=d.visitor;d.monitorOfficer={...officerFor(d),x:p.x-2,z:p.z,berthId:d.berthId};assert.ok(issueVisitPass(d).ok);

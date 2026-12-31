@@ -1,9 +1,10 @@
+import {scheduledStarwayContacts} from "./starway-traffic.mjs?v=20261231-orbital-nav";
 import {facilityDistance,facilitySiteClear,groundFacilities} from "./starway-facility-scene.mjs?v=20261231-physical";
 import {industryActive} from "./starway-industries.mjs?v=20261231-physical";
 import {AdaptiveAudio,assessThreat} from "./adaptive-audio.mjs?v=20261231-lucas";
 import {SpaceEffects,defaultSpaceMode,vesselThrust} from "./space-effects.mjs?v=20261231-lucas";
-import {installStarwayUI} from "./starway-ui.mjs?v=20261231-physical";
-import {COMPANY_TICK_SECONDS,starwayOrbitalContacts} from "./starway-company.mjs?v=20261231-physical";
+import {installStarwayUI} from "./starway-ui.mjs?v=20261231-orbital-nav";
+import {COMPANY_TICK_SECONDS,starwayOrbitalContacts} from "./starway-company.mjs?v=20261231-orbital-nav";
 import {ENTERPRISE_PERIOD_SECONDS} from "./station-enterprises.mjs?v=20261231-starway-business";
 import {launchIncomingMechMissile,stepMechDefense} from "./mech-defense.mjs?v=20261228-mech-arsenal";
 import {mechLockedContact,mechSalvoTargets,mechRadarTargets} from "./mech-mission.mjs?v=20261230-mech-navigation";
@@ -11,7 +12,7 @@ import {collectMechGroundContacts,mechConquestRetain,MECH_ENGAGEMENT_HEIGHT} fro
 import {launchMechShot,advanceMechShots} from "./mech-projectiles.mjs?v=20261229-mech-return";
 import {CABIN_OUTFITS,CABIN_GEAR,applyCabinLife} from "./ship-cabin-life.mjs?v=20261228-life";
 import {mechTarget,mechCanUse} from "./crew-mech.mjs?v=20261230-mech-navigation";
-import {dockPortId,dockPortName} from "./space-station.mjs?v=20261227-city-expansion";
+import {dockPortId,dockPortName} from "./space-station.mjs?v=20261231-orbital-nav";
 import {installOfficerCommandDialog,canOpenOfficerCommand,assignOfficerCompanion,officerCargoGateAvailable} from "./officer-command-ui.mjs?v=20261224-officer-rts";
 import {segmentContact} from "./deck-targeting.mjs?v=20261224-deck-sight";
 import {flightPoint,groundFlightEnd} from "./turret-flight.mjs?v=20261224-deck-sight";
@@ -33,13 +34,13 @@ import {installDeckOperationsUI} from "./ship-deck-operations-ui.mjs?v=20261229-
 import {INNER_HATCH_Z,stationNear,roofAirlockNear} from "./ship-deck-operations.mjs?v=20261229-mech-return";
 import {CrewMining,advanceGroundCrew,crewGroundFireReady,atDutyStation} from "./crew-duty.mjs?v=20261231-power-room";
 import {stepSurfaceDrive as crewSurfaceStep,shipFrame as crewShipFrame,surfaceHullBlocked as crewHullBlocked,surfaceHeight as crewSurfaceHeight,surfacePoseSnapshot as crewSurfaceSnapshot} from "./buggy-surface-drive.mjs?v=20261229-mech-return";
-import {SpaceCombat} from "./space-combat.mjs?v=20261231-lucas";
+import {SpaceCombat} from "./space-combat.mjs?v=20261231-orbital-nav";
 import {aimTurret} from "./ship-turrets.mjs?v=20261229-mech-return";
 import {CAPTURE_RADIUS,TAX_RADIUS} from "./conquest-system.mjs?v=20261228-mech-flight";
 import {installConquestUI} from "./conquest-ui.mjs?v=20261219-conquest";
 import {CarrierGuild} from "./carrier-guild.mjs?v=20261228-mech-flight";
-import {enterCarrierDeck,leaveCarrierDeck,portNearby,issueVisitPass,officerFor,walkCarrier} from "./carrier-port.mjs?v=20261231-starway-business";
-import {installCarrierPortUI} from "./carrier-port-ui.mjs?v=20261231-starway-business";
+import {enterCarrierDeck,leaveCarrierDeck,portNearby,issueVisitPass,officerFor,walkCarrier} from "./carrier-port.mjs?v=20261231-orbital-nav";
+import {installCarrierPortUI} from "./carrier-port-ui.mjs?v=20261231-orbital-nav";
 import {pedestrianRampEntry,pedestrianRampExit,walkingShipYaw} from "./pedestrian-ship-ramp.mjs?v=20261229-mech-return";
 import {blockedByStoneWall} from "./construction-system.mjs";
 import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20261229-mech-return";
@@ -53,9 +54,9 @@ import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
 import {installHenshinUI} from "./henshin-ui.mjs?v=20261121-native";
 import {AVATAR_V10_STORAGE,normalizeAvatarRoster} from "./avatar-v10.mjs?v=20261231-power-room";
 import {AVATAR_DAILY_ACTIONS} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
-import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=20261231-polish";
-import {shipEncounterPosition,shipContactDistance,shipContactPosition} from "./space-combat.mjs?v=20261231-lucas";
-import {installShipPilotPanel} from "./ship-pilot-panel.mjs?v=20261229-mech-return";
+import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=20261231-orbital-nav";
+import {shipEncounterPosition,shipContactDistance,shipContactPosition} from "./space-combat.mjs?v=20261231-orbital-nav";
+import {installShipPilotPanel} from "./ship-pilot-panel.mjs?v=20261231-orbital-nav";
 import {installMobileStarshipHUD} from "./mobile-starship-hud.mjs?v=20261219-carrier-port";
 import {installMobilePlayUI} from "./mobile-play-ui.mjs?v=20261205-fasteners";
 import {Multiverse} from "../core.mjs";
@@ -64,28 +65,28 @@ import {SolarSystem,BODIES,STAR_SYSTEMS,systemIdFor,bodyById,createCelestialPlan
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261231-physical";
-import {ShipJourney} from "./ship-journey.mjs?v=20261231-rescue-ring";
+import {ShipJourney} from "./ship-journey.mjs?v=20261231-orbital-nav";
 import {SHIP_CREW,SHIP_STATIONS} from "./ship-interior.mjs?v=20261231-power-room";
 import {SurfaceStarship} from "./surface-starship.mjs?v=20261229-mech-return";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261222-walk-clearance";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
-import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261229-mech-return";
-import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261231-power-room";
-import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261231-lucas";
+import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20261231-orbital-nav";
+import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20261231-orbital-nav";
+import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20261231-orbital-nav";
 import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20261229-mech-return";
 import {installCelestialSkyViewport} from "./celestial-sky-viewport.mjs?v=20261112-warp";
 import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20261231-entry-landscape";
+import {ExplorerRenderer} from "./render.mjs?v=20261231-orbital-nav";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {RESCUE_STAGES,COMMS,RELIEF_SECONDS,rescueState,advanceRelief,recordRetreat,acceptStarway} from "./monitor-episode.mjs";
 import {beginSpokeLift,spokeLiftPose,finishSpokeLift} from "./station-spokes.mjs";
 import {STORY_STAGES,STORY_ORE_ID,STORY_ORE_COUNT,STORY_BAR_ID,STORY_PORT,STORY_COMPANY,monitorPortRoute,newStory,isStoryStage,storyAdvance,countOre,loadStoryOre,timedStage,prepareStoryTurning,storyTurningStep} from "./monitor-story.mjs?v=20261231-rescue-ring";
-import {requestCarrierDocking} from "./carrier-docking.mjs?v=20261231-rescue-ring";
+import {requestCarrierDocking} from "./carrier-docking.mjs?v=20261231-orbital-nav";
 import {deckTransition} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
@@ -102,7 +103,7 @@ import {FactionStrategy} from "./faction-strategy.mjs?v=0.9g-strategy";
 import {installStrategyUI} from "./faction-strategy-ui.mjs?v=0.9g-strategy";
 import {installTerritoryUI} from "./territory-ui.mjs?v=0.9o-public-bonds";
 import {installOwnerEditor} from "./owner-editor-ui.mjs?v=0.9c-asset-v2";
-import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261231-physical";
+import {installShipModelingBench} from "./ship-modeling-bench-ui.mjs?v=20261231-orbital-nav";
 import {installDesignStudio} from "./design-studio-ui.mjs?v=20261127-carry";
 import {installAssetStudio} from "./asset-studio-ui.mjs?v=0.9c-asset-v2";
 import {BattleTest} from "./battle-test.mjs?v=20261228-mech-aerospace";
@@ -160,7 +161,7 @@ import {installXRUI} from "./xr-ui.mjs?v=20261219-carrier-port";
 import {applyShipVRWalk} from "./ship-vr-walk.mjs?v=20261229-mech-return";
 import {FW_WEIGHTS} from "./frontier-bridge.mjs";
 import {vrLoadSpeedFactor,vrCanCarry} from "./xr-backpack.mjs?v=0.9t-bag";
-import {installMediaUI} from "./media-ui.mjs?v=20261230-monitor";
+import {installMediaUI} from "./media-ui.mjs?v=20261231-orbital-nav";
 import {installWorldTablet} from "./world-tablet.mjs?v=20261119-wall-player";
 import {WristWatchTime} from "./wrist-watch-time.mjs?v=20261122";
 import {installWristWatchUI} from "./wrist-watch-ui.mjs?v=20261122-wrist-menu-v2";
@@ -1355,15 +1356,26 @@ function doFrame(t,source="window",xrFrameInput=null){
    advanceShipGroundRadar(voyage,combat,dt);
    const body=voyage.status==="origin-orbit"?voyage.originId:voyage.flightBodyId;
    const localOrbit=["origin-orbit","orbit"].includes(voyage.status);
-   combat.nonHostiles=combat.nonHostiles.filter(c=>!c.id.startsWith("starway-fleet-")&&!c.id.startsWith("starway-solar-")&&!c.id.startsWith("starway-pirate-wing-"));
+   combat.nonHostiles=combat.nonHostiles.filter(c=>!c.id.startsWith("starway-liner-")&&!c.id.startsWith("starway-fleet-")&&!c.id.startsWith("starway-solar-")&&!c.id.startsWith("starway-pirate-wing-"));
+   if(localOrbit&&!crewTestState&&!voyage.monitorIntro){
+    combat.anchorEncounter(voyage);
+    combat.nonHostiles.push(...scheduledStarwayContacts(body,combat.encounterOrigin||[0,0,0],voyage.launchDay*86400+voyage.elapsedSeconds,voyage.launchDay));
+   }
    if(localOrbit&&!crewTestState&&!voyage.monitorIntro&&carrierGuild.data.starwayContract?.active){
     if(!voyage.carrierDocking)combat.anchorEncounter(voyage);
     const station=combat.nonHostiles.find(c=>c.id==="orbital-station");
     if(station){
-     combat.nonHostiles.push(...starwayOrbitalContacts(yardLedger?.market?.stationCity?.starway,body,station.position));
+     combat.nonHostiles.push(...starwayOrbitalContacts(yardLedger?.market?.stationCity?.starway,body,station.position,planet.timeDays));
      const f=yardLedger?.market?.stationCity?.starway?.industries?.facilities.find(f=>f.id===starwayInspection&&f.type==="solar"&&f.site===systemIdFor(body));
      if(f&&!voyage.carrierDocking)combat.nonHostiles.push({id:"starway-solar-"+f.id,name:"発電所・整備接近 "+f.au+" AU",type:"ship",hull:"solar-facility",faction:"friendly",monitorFixed:true,position:station.position.map((n,k)=>n+[400,90,480][k]),hp:100,maxHp:100,shield:100,velocity:[0,0,0]});
     }
+   }
+   // A selected moving freight contact uses its current route pose, not its
+   // stale coordinates at the time of the HUD tap.
+   if(voyage.navigationTarget?.id?.startsWith("starway-")){
+    const tracked=combat.nonHostiles.find(c=>c.id===voyage.navigationTarget.id);
+    if(tracked)voyage.navigationTarget.position=[...tracked.position];
+    else if(localOrbit){voyage.navigationTarget=null;voyage.autopilot=false;voyage.throttle=0;}
    }
    const raid=yardLedger?.market?.stationCity?.starway?.industries?.raidMission;
    const activeRaid=localOrbit&&!crewTestState&&!voyage.monitorIntro&&!voyage.carrierDocking&&raid?.phase==="active"&&body===raid.body;
@@ -2505,7 +2517,7 @@ function shipRoutes(){
 }
 function setShipDestination(id,options){
  if(voyage?.kind!=="surface-to-surface")return {ok:false,message:"宇宙船に乗ってください"};
- const origin=options?.fromStar&&voyage.warpArrived?voyage.destinationId:voyage.originId;
+ const origin=voyage.canPreselectNavigation?voyage.flightBodyId:options?.fromStar&&voyage.warpArrived?voyage.destinationId:voyage.originId;
  const plan=solarSystem.travelPlan(id,origin);if(!plan.ok)return plan;
  return voyage.chooseDestination(id,plan.flightDays,options);
 }
@@ -5736,11 +5748,12 @@ shipCombatUI=installSpaceCombatUI({getVoyage:()=>voyage,getRenderer:()=>renderer
  isVR:()=>xrUI?.mode==="vr",notify:log,onHatch:shipCockpitHatch,
  onLaunch:launchCelestialVoyage,onTransfer:startShipTransfer,onLand:finishCelestialVoyage,
  onCamera:()=>voyageUI?.toggleCamera(),onWide:()=>voyageUI?.toggleWide(),
+ onBody:id=>{const result=setShipDestination(id);log(result.message);},
  onStar:id=>{
   const star=STAR_SYSTEMS.find(system=>system.id===id);
   if(!star)return;
   const result=setShipDestination(star.bodyId,{fromStar:true});
-  log(result.ok?star.name+"恒星系を設定しました。レバーをワープへ入れてください":result.message);
+  log(result.ok&&!voyage.canPreselectNavigation?star.name+"恒星系を設定しました。レバーをワープへ入れてください":result.message);
  },
  tradeWares:TOWN_WARES.workshop,onTrade:shipRadioTrade,
  getViewSettings:()=>voyageUI?.getViewSettings?.()||{},
@@ -6691,7 +6704,10 @@ function installMonitorLesson(notify,save){
   else if(s==="invitation"){
    const vv=v(),c=combat(),target=c?.nonHostiles.find(t=>t.id===STORY_PORT);if(!vv||!target)return;
    vv.throttle=0;vv.volThrottle=0;vv.radioEnabled=true;
-   const r=requestCarrierDocking(vv,target);if(r.ok){next("dock");notify(r.message);}else say(r.message);
+   if(shipContactDistance(target,vv)>3000){
+    vv.selectNavigationTarget(target);vv.setAutopilot(true);l.stationApproach=true;save();
+    say("副官：ASTRA-01への接近航路を設定しました。");
+   }else{const r=requestCarrierDocking(vv,target);if(r.ok){l.stationApproach=false;next("dock");notify(r.message);}else say(r.message);}
   }else if(s==="collect"){
    if(actions.active)return;
    const node=oreNodes().find(n=>miningDistance(controller,n)<=MINING_REACH_M);
@@ -6756,7 +6772,7 @@ function installMonitorLesson(notify,save){
   q("[data-progress]").textContent=active?"導入任務 "+(STORY_STAGES.indexOf(s)+1)+"/"+(STORY_STAGES.length-1):"導入任務 完了";
   const ready=s==="machine"&&vv?.interior&&latheGoal(vv.interior),oreReady=s==="collect"&&oreNodes().some(n=>miningDistance(controller,n)<=MINING_REACH_M),buggyReady=s==="return"&&!vv?.active&&!driving&&nearBuggy(),helmReady=s==="helm"&&vv?.isNearSeat(),portReady=s==="cityRide"&&!l.portRideStarted&&portBuggyReady();
   const officerReady=p&&d.monitorOfficer&&Math.hypot(p.x-d.monitorOfficer.x,p.z-d.monitorOfficer.z)<2.2;
-  const action={crash:vv?.seated?"席を立つ":null,scan:"地表スキャン",help:"助ける",pirateRescue:"負傷者を救助する",invitation:"宇宙ステーションへ",collect:actions.active?"採掘中…":oreReady?"隕鉄を採掘":"隕鉄へ歩いて近づく",return:manualDrive?(hangarBuggy.monitorReturnReady()?"自動入庫":"船尾ランプへ運転"):(driving||vv?.active?"帰艦・自動入庫中…":buggyReady?"バギーに乗って運転":"バギーまで歩いてください"),smelt:"隕鉄を1個投入",bar:"鉄の丸棒を入手",machine:ready?"丸棒を加工担当に渡す":"副官について歩いてください",part:"加工品を受け取る",repair:"加工物を機関士に渡す",helm:helmReady?"操縦席に座る":"副官について操縦席へ歩く",launch:"🚀 離陸",disembark:vv?.seated?"席を立つ":null,officer:officerReady?"入港証を受け取る":"管理官が近づいています…",cityRide:l.portRideStarted?null:portReady?"二人乗りバギーに同乗":"副官についてバギーまで歩く",delivery:"輸送委託契約を締結する",done:"探索を続ける"}[s];
+  const action={crash:vv?.seated?"席を立つ":null,scan:"地表スキャン",help:"助ける",pirateRescue:"負傷者を救助する",invitation:l.stationApproach?"ASTRA-01へ航行中…":"宇宙ステーションへ",collect:actions.active?"採掘中…":oreReady?"隕鉄を採掘":"隕鉄へ歩いて近づく",return:manualDrive?(hangarBuggy.monitorReturnReady()?"自動入庫":"船尾ランプへ運転"):(driving||vv?.active?"帰艦・自動入庫中…":buggyReady?"バギーに乗って運転":"バギーまで歩いてください"),smelt:"隕鉄を1個投入",bar:"鉄の丸棒を入手",machine:ready?"丸棒を加工担当に渡す":"副官について歩いてください",part:"加工品を受け取る",repair:"加工物を機関士に渡す",helm:helmReady?"操縦席に座る":"副官について操縦席へ歩く",launch:"🚀 離陸",disembark:vv?.seated?"席を立つ":null,officer:officerReady?"入港証を受け取る":"管理官が近づいています…",cityRide:l.portRideStarted?null:portReady?"二人乗りバギーに同乗":"副官についてバギーまで歩く",delivery:"輸送委託契約を締結する",done:"探索を続ける"}[s];
   const wording=manualDrive?"副官：船の前まで運転してください。MOVEでステアリング、アクセル・ブレーキで走行します。":s==="cityRide"&&l.portRideStarted?"副官：会社まで運転します。":s==="disembark"&&!vv?.seated?"副官：先導します。ハッチまでスティックで歩いてください。":word[s];
   const comm=COMMS[s],speaker=q("[data-speaker]"),battle=q("[data-battle]"),secondary=q("[data-secondary]");
   speaker.hidden=!comm;speaker.textContent=comm?.[0]||"";root.dataset.communication=String(!!comm);
@@ -6767,7 +6783,7 @@ function installMonitorLesson(notify,save){
   const lift=p&&spokeLiftPose(p);const line=s==="dock"&&vv?.carrierDocking?vv.phase:lift?"スターウェイ本社・高速展望エレベーター　"+Math.round(lift.progress*100)+"%":s==="retreat"&&!rescueState(l).threat?"連邦軍：救援に到着しました。敵艦の生存者を捜索します。":comm?.[1]||wording;
   message.textContent=feedback||line+(s==="collect"?" （"+Math.min(l.ore,STORY_ORE_COUNT)+"/"+STORY_ORE_COUNT+"）":s==="smelting"?" "+Math.round(l.workElapsed/6*100)+"%":s==="cutting"?" "+Math.round(l.cutStep/10*100)+"%":s==="repairing"?" "+Math.round(l.workElapsed/6*100)+"%":"");
   button.hidden=!action;button.textContent=action||"";
-  button.disabled=s==="delivery"&&!company.value.trim()||s==="collect"&&(!oreReady||!!actions.active)||s==="machine"&&!ready||s==="officer"&&!officerReady||s==="return"&&!(buggyReady||manualDrive&&hangarBuggy.monitorReturnReady())||s==="helm"&&!helmReady||s==="cityRide"&&!portReady;
+  button.disabled=s==="invitation"&&!!l.stationApproach||s==="delivery"&&!company.value.trim()||s==="collect"&&(!oreReady||!!actions.active)||s==="machine"&&!ready||s==="officer"&&!officerReady||s==="return"&&!(buggyReady||manualDrive&&hangarBuggy.monitorReturnReady())||s==="helm"&&!helmReady||s==="cityRide"&&!portReady;
  }
  return {reset(){bound=null;path=null;key="";initialCut=false;combatHidden.clear();},tick(dt){
   if(!renderer||!controller||!planet||!actions||!squad||!hangarBuggy||xrUI?.active)return;
@@ -6805,6 +6821,17 @@ function installMonitorLesson(notify,save){
   else if(s==="relief"&&timedStage(l,dt,4)){next("retreat");}
   else if(s==="retreat"&&timedStage(l,dt,5)){
    const c=combat();if(c){c.targets=[];c.locked=[];c.projectiles=[];}next("owenRadio");
+  }else if(s==="invitation"&&l.stationApproach&&vv?.seated){
+   const target=combat()?.nonHostiles.find(t=>t.id===STORY_PORT);
+   if(target){
+    const distance=shipContactDistance(target,vv);
+    const speed=Math.hypot(vv.routeVelocity.along,vv.routeVelocity.cross,vv.verticalVelocity)*12000;
+    if(distance<=3000&&speed<=150){
+     const result=requestCarrierDocking(vv,target);
+     if(result.ok){l.stationApproach=false;next("dock");notify(result.message);}
+    }else if(!vv.autopilot&&distance>3000){vv.selectNavigationTarget(target);vv.setAutopilot(true);}
+    if(l.stationApproach)feedback="副官：ASTRA-01へ航行中。残り "+(distance/1000).toFixed(1)+" km";
+   }
   }else if(s==="travel"&&!vv?.active){
    if(enterRide()&&hangarBuggy.monitorRide?.arrived&&hangarBuggy.monitorEndRide()){
     renderer.monitorResources=l.stones;renderer.patchKey=null;const a=squad.get("scout");if(a){const c=a.control;c.x=controller.x-1.8;c.z=controller.z+1.8;c.travelMode="walk";c.jumpY=0;c.jumpV=0;c.clearMoveTarget();c.altitudeM=2.5;c.targetAltitude(2.5);const g=c.locationAt(c.x,c.z);c.lat=g.lat;c.lon=g.lon;}next("collect");

@@ -1,15 +1,15 @@
-import {isStationPort,dockPortId} from "./space-station.mjs?v=20261227-city-expansion";
+import {isStationPort,dockPortId} from "./space-station.mjs?v=20261231-orbital-nav";
 import {CREW_GESTURES,crewGestureVisible} from "./ship-crew-greetings.mjs?v=20261231-power-room";
-import {shipEncounterPosition} from "./space-combat.mjs?v=20261231-power-room";
-import {departCarrier,cancelCarrierDocking} from "./carrier-docking.mjs?v=20261231-rescue-ring";
+import {shipEncounterPosition} from "./space-combat.mjs?v=20261231-orbital-nav";
+import {departCarrier,cancelCarrierDocking} from "./carrier-docking.mjs?v=20261231-orbital-nav";
 import {pickShipContact,installShipViewGestures} from "./ship-view-gestures.mjs?v=20261219-screw-rack";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
-import {installShipInterior3D} from "./ship-interior-3d.mjs?v=20261231-power-room";
-import {groundScenePhase} from "./ship-shared-scene.mjs?v=20261229-mech-return";
+import {installShipInterior3D} from "./ship-interior-3d.mjs?v=20261231-orbital-nav";
+import {groundScenePhase} from "./ship-shared-scene.mjs?v=20261231-orbital-nav";
 import {shipTouchAxes,shipTouchPilot} from "./ship-view-controls.mjs?v=20261229-mech-return";
 import {normalizeShipViewSettings,shipCameraStickDelta} from "./ship-dashboard-layout.mjs?v=20261116-crew-recall-v1";
-import {installShipSensorHUD} from "./ship-sensor-hud.mjs?v=20261229-mech-return";
-import {installShipCockpitHologram} from "./ship-cockpit-hologram.mjs?v=20261229-mech-return";
+import {installShipSensorHUD} from "./ship-sensor-hud.mjs?v=20261231-orbital-nav";
+import {installShipCockpitHologram} from "./ship-cockpit-hologram.mjs?v=20261231-orbital-nav";
 import {windshieldTelemetry,windshieldBodyId,paintWindshieldHUD} from "./ship-windshield-hud.mjs?v=20261116-pitch-ladder";
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function disk(ctx,x,y,r,color){
@@ -654,8 +654,8 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
   renderThrottle(v,v.inWarp?(v.warpEngaged?"WARP ":"減速 ")+Math.round(v.warpSpeed/.24*100)+"%":
    warpFeedback||Math.round(v.throttle*100)+"%");
   const warpTarget=$("flight-warp-target");
-  warpTarget.hidden=!v.destinationId;
-  warpTarget.textContent=v.destinationId?(v.inWarp?Math.round(v.warpProgress*100)+"% ": "")+target.name:"";
+  warpTarget.hidden=!v.destinationId&&!v.pendingDestination;
+  warpTarget.textContent=v.pendingDestination?"予約："+bodyById(v.pendingDestination.id)?.name:v.destinationId?(v.inWarp?Math.round(v.warpProgress*100)+"% ": "")+target.name:"";
   renderVOL(v,Math.round((v.volThrottle||0)*100)+"%");
 
   const groundReady=["preflight","docked","landed"].includes(v.status);
