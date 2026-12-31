@@ -8,7 +8,7 @@ const add=(a,b,s=1)=>a.map((x,i)=>x+b[i]*s);
 export function appendPlant(tri,b,type,{lod="near",stage="ripe",x=0,y=0,z=0,scale=1,rotation=0}={}){
  const spec=plantSpec(type);if(!spec)return false;
  const {height:h,width:w,leaf,bark,form}=spec;
- const near=lod==="near",mid=lod==="mid",detail=near||mid,sides=near?6:mid?5:4;
+ const near=lod==="near",mid=lod==="mid",detail=near||mid,sides=near?8:mid?5:4;
  const c=Math.cos(rotation),s=Math.sin(rotation);
  const point=p=>[x+(p[0]*c+p[2]*s)*scale,y+p[1]*scale,z+(-p[0]*s+p[2]*c)*scale];
  const emit=(a,d,e,col)=>tri(b,point(a),point(d),point(e),col);
@@ -52,14 +52,20 @@ export function appendPlant(tri,b,type,{lod="near",stage="ripe",x=0,y=0,z=0,scal
   if(detail){stem(base,[0,h*.43,0],trunkRadius,trunkRadius*.68,bark);stem([0,h*.43,0],upper,trunkRadius*.68,trunkRadius*.20,shade(bark,1.12));}
   else stem(base,upper,trunkRadius,trunkRadius*.48,bark,4);
   if(!detail){crown([0,h*.73,0],w,h*.26,w,leaf,5,false);return true;}
-  const branches=near?5:3;
+  const branches=near?6:3;
   for(let i=0;i<branches;i++){
    const a=(i+.27)*tau/branches,reach=w*(i%2?.76:.57),tip=[Math.cos(a)*reach,h*(.67+.065*(i%3)),Math.sin(a)*reach];
    stem([0,h*(.35+.055*i),0],tip,trunkRadius*.48,trunkRadius*.13,bark,near?5:3);
    crown(tip,w*(near?.54:.72),h*(form==="willow"?.16:.20),w*.55,shade(leaf,.90+.11*(i%3)),sides,near);
    if(near){
-    for(let j=0;j<2;j++){
-     const angle=a+(j?-.58:.58),start=add(tip,[Math.cos(angle)*w*.24,.08,Math.sin(angle)*w*.24]);
+    for(let j=0;j<3;j++){
+     const angle=a+(j-1)*.84,start=add(tip,[Math.cos(angle)*w*.24,.08,Math.sin(angle)*w*.24]);
+     const end=add(start,[Math.cos(angle)*w*.34,h*(j===1?.115:.035),Math.sin(angle)*w*.34]);
+     stem(tip,end,trunkRadius*.14,trunkRadius*.035,shade(bark,.83),3);
+     for(let k=0;k<4;k++){
+      const theta=angle+k*2.4;
+      blade(end,add(end,[Math.cos(theta)*w*.23,h*(k%2?.054:-.045),Math.sin(theta)*w*.23]),w*.085,shade(leaf,.79+.115*k));
+     }
      blade(start,[start[0]+Math.cos(angle)*w*.46,start[1]+(form==="willow"?-h*.20:h*.07),start[2]+Math.sin(angle)*w*.46],w*.22,leaf);
     }
    }
@@ -70,10 +76,10 @@ export function appendPlant(tri,b,type,{lod="near",stage="ripe",x=0,y=0,z=0,scal
  }
  if(form==="conifer"){
   stem([0,0,0],[0,h*.90,0],w*.16,w*.02,bark);
-  const layers=near?5:mid?3:2;
+  const layers=near?7:mid?3:2;
   for(let i=0;i<layers;i++){
    const t=i/(layers-1),r=w*(1-.68*t);
-   crown([0,h*(.34+t*.48),0],r,h*(near?.13:.22),r,shade(leaf,.86+.18*t),near?7:5,false);
+   crown([0,h*(.34+t*.48),0],r,h*(near?.13:.22),r,shade(leaf,.86+.18*t),near?10:5,false);
   }return true;
  }
  if(form==="fan"||form==="fern"||form==="reed"){

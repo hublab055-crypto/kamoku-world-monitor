@@ -13,6 +13,7 @@ const fragment=`#version 300 es
 precision highp float;
 in vec3 direction;
 uniform float opacity;
+uniform vec3 solar;
 out vec4 color;
 float hash(vec3 p){
  p=fract(p*vec3(.1031,.11369,.13787));p+=dot(p,p.yzx+19.19);return fract((p.x+p.y)*p.z);
@@ -41,7 +42,9 @@ vec3 sky(vec3 d){
  col+=vec3(1,.8,.58)*exp(-35.*abs(b+.08*(dust-.5)))*smoothstep(.46,.75,dust)*.55;
  col+=stars(d,54.)+stars(d,155.)*.75+stars(d,330.)*(.24+band);
 
- return col;
+ float r=length(d-normalize(solar));
+ float disk=1.-smoothstep(.015,.018,r);
+ return col+vec3(1.,.88,.67)*(disk*1.6+.52*exp(-28.*r)+.105*exp(-6.*r));
 }
 void main(){color=vec4(sky(normalize(direction)),opacity);}
 `;
@@ -54,19 +57,20 @@ export function createOrbitSky(gl,shader,Mesh){
   fs=shader(gl,gl.FRAGMENT_SHADER,fragment);
   gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+  const solar=gl.getUniformLocation(program,"solar");
   const clip=gl.getUniformLocation(program,"clip"),opacity=gl.getUniformLocation(program,"opacity");
   const positions=[];
   for(let i=0;i<8;i++)for(const bit of [1,2,4])positions.push(i&bit?1800:-1800);
   box=new Mesh(gl,{positions,normals:positions,colors:positions,
    indices:[0,1,3,0,3,2,4,5,7,4,7,6,0,1,5,0,5,4,2,3,7,2,7,6,0,2,6,0,6,4,1,3,7,1,7,5]});
   return {
-   draw(matrix,alpha,previous){
+   draw(matrix,alpha,previous,sun=[.86,.65,.52]){
     const depth=gl.isEnabled(gl.DEPTH_TEST),cull=gl.isEnabled(gl.CULL_FACE),blend=gl.isEnabled(gl.BLEND);
     try{
      gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
      if(alpha<1){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);}
      else gl.disable(gl.BLEND);
-     gl.useProgram(program);gl.uniformMatrix4fv(clip,false,matrix);gl.uniform1f(opacity,alpha);box.draw();
+     gl.useProgram(program);gl.uniform3fv(solar,sun);gl.uniformMatrix4fv(clip,false,matrix);gl.uniform1f(opacity,alpha);box.draw();
     }finally{
      gl.useProgram(previous);if(depth)gl.enable(gl.DEPTH_TEST);if(cull)gl.enable(gl.CULL_FACE);
      if(blend)gl.enable(gl.BLEND);else gl.disable(gl.BLEND);
