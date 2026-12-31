@@ -3074,8 +3074,13 @@ export class ExplorerRenderer{
    const nose=(Number.isFinite(v.pitchDeg)?v.pitchDeg:0)*DEG;
    const bank=(v.status==="atmosphere"?(v.rollDeg||0):0)*DEG;
    const inertialModel=multiply4(rotZ(-bank),multiply4(rotX(-nose),rotateY(yaw)));
-   if(sky<.91)
-    this.drawMesh(this.shipStars,multiply4(vp,inertialModel),[1,1,1],1,1);
+   if(sky<.91){
+    // Keep the star shell behind the distant globe and drift outward on approach.
+    const stars=opening&&phase.showGlobe
+     ?multiply4(inertialModel,multiply4(translate(0,0,(16000-planetDistance(opening))*.14),scale3(14,14,14)))
+     :inertialModel;
+    this.drawMesh(this.shipStars,multiply4(vp,stars),[1,1,1],1,1);
+   }
    const contacts=shipSensorContacts(v,this.shipCombat);
    // Entry needs the *destination's* terrain before the player reaches it.
    // Exactly the same geodetic pad is later used to place the visible hull.
