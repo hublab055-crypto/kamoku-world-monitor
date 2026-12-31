@@ -5,8 +5,8 @@ import {advanceRelief,rescueState,recordRetreat,acceptStarway,RELIEF_SECONDS,COM
 import {ringDockPose,portClass,beginSpokeLift,spokeLiftPose,finishSpokeLift,spokeGeometry,spokeDistrictMatrix,LIFT_SECONDS,LIFTS_PER_SPOKE,SPOKE_COUNT} from "./station-spokes.mjs";
 import {restoreVisitor} from "./carrier-port.mjs";
 import {createLargeSession,restoreLargeSession,largeAction,largeShuttlePose,stepLargeShip,canLeaveLargeShip,LARGE_DOCK,SHUTTLE_SECONDS} from "./large-ship.mjs";
-test("trial narrative starts on entry, branches for rescue and ends in a logistics contract",()=>{
- const s=newStory("terra");assert.equal(s.stage,"reentry");
+test("trial narrative starts in the cabin, branches for rescue and ends in a logistics contract",()=>{
+ const s=newStory("terra");assert.equal(s.stage,"opening");
  for(const stage of STORY_STAGES.slice(1,STORY_STAGES.indexOf("battle")+1))storyAdvance(s,stage);
  assert.throws(()=>storyAdvance(s,"delivery"));
  storyAdvance(s,"relief");for(const stage of STORY_STAGES.slice(STORY_STAGES.indexOf("relief")+1))storyAdvance(s,stage);
