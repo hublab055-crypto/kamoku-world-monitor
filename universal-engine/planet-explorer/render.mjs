@@ -1,3 +1,4 @@
+import {scarUniform,inspectorPose} from "./landing-inspection.mjs";
 import {detailedSphere,planetProgram} from "./planet-detail.mjs?v=hd27";
 import {createOrbitSky,flybyRocks} from "./terra-orbit.mjs?v=hd27";
 import {planetDistance,bedCamera,approachCenter,cabinLight,glideNorth,skidMotion} from "./monitor-opening.mjs?v=skid-1";
@@ -165,7 +166,7 @@ export function multiply4(a,b){
 }
 const VERT=["#version 300 es","precision highp float;","layout(location=0) in vec3 aPos;","layout(location=1) in vec3 aNorm;","layout(location=2) in vec3 aColor;","layout(location=3) in vec4 aInstance;","layout(location=4) in vec2 aFacing;","uniform mat4 uMvp;uniform float uInstanced;uniform float uPlantWind;uniform float uPlantClock;","uniform float uHull;out vec3 vLocal,vEye;out vec3 vN;out vec3 vC;out float vDepth;","void main(){"," vec3 p=aPos,n=aNorm;"," if(uInstanced>0.5){","  float c=aFacing.x,s=aFacing.y;","  p=vec3((aPos.x*c+aPos.z*s)*aInstance.w,aPos.y*aInstance.w,(-aPos.x*s+aPos.z*c)*aInstance.w)+aInstance.xyz;","  n=vec3(aNorm.x*c+aNorm.z*s,aNorm.y,-aNorm.x*s+aNorm.z*c);","  float sway=min(2.0,max(0.0,aPos.y)*0.22);","  float phase=uPlantClock*1.65+aInstance.x*0.13+aInstance.z*0.09;","  p.x+=sin(phase)*uPlantWind*sway; p.z+=cos(phase*0.78)*uPlantWind*sway;"," }"," vLocal=p;vEye=vec3(0.);"," if(uHull>.5){vec4 eye=inverse(uMvp)*vec4(0.,0.,-1.,0.);vEye=eye.xyz-p*eye.w;}"," vN=n;vC=aColor;gl_Position=uMvp*vec4(p,1.0);vDepth=gl_Position.w;","}"].join("\n");
 const FRAG=["#version 300 es","precision highp float;",
-"uniform float uHull;uniform vec3 uPartSize;uniform vec3 uTerrain;in vec3 vLocal,vEye;","in vec3 vN;in vec3 vC;in float vDepth;",
+"uniform float uHull;uniform vec3 uPartSize;uniform vec3 uTerrain;uniform vec4 uSkid;in vec3 vLocal,vEye;","in vec3 vN;in vec3 vC;in float vDepth;",
 "uniform vec3 uLight;uniform float uAlpha;uniform vec3 uTint;",
 "uniform float uAmbient;",
 "uniform vec3 uFogParams;uniform vec3 uFogColor;uniform vec4 uSceneTint;uniform float uSoftShadow;",
@@ -278,6 +279,19 @@ vec3 hullFinish(vec3 base){
  float sparkle=(soilNoise(p*9.)-.5)*fine;
  lit*=1.+.26*bands+.19*grit+.23*sparkle;
  lit+=vec3(.044,.022,.009)*bands;
+ // Coordinates are in metres relative to the original stopping point.
+ if(uSkid.w>0. && abs(vLocal.x-uSkid.x)<7.){
+  vec2 q=vLocal.xz-uSkid.xy;
+  float along=smoothstep(uSkid.z-1.,uSkid.z+1.,q.y)*(1.-smoothstep(uSkid.w-4.,uSkid.w,q.y));
+  float rough=soilNoise(q*vec2(1.9,.48))-.5;
+  float edge=abs(q.x+.14*sin(q.y*.17))-(3.5+.46*rough+.24*bands);
+  float groove=soilNoise(q*vec2(6.,.19));
+  float rut=1.-smoothstep(.06,.24,abs(abs(q.x)-2.24+.06*rough));
+  vec3 soil=vec3(.29,.17,.09)*(.73+groove*.44+grit*.22)*(1.-.62*rut);
+  lit=mix(lit,soil,along*(1.-smoothstep(-.32,.14,edge))*.87);
+  float ridge=1.-smoothstep(.07,.62,abs(edge-.28));
+  lit=mix(lit,vec3(.52,.35,.18)*(.88+rough),along*ridge*.76);
+ }
  }`,
  " lit*=mix(vec3(1.),uSceneTint.rgb,uSceneTint.a*(1.-smoothstep(.90,.99,uAmbient)));",
 " float f=clamp((vDepth-uFogParams.x)/max(1.0,uFogParams.y-uFogParams.x),0.0,1.0);",
@@ -989,7 +1003,7 @@ export class ExplorerRenderer{
   if(!gl.getProgramParameter(pg,gl.LINK_STATUS))throw Error("Shader link: "+gl.getProgramInfoLog(pg));
   this.program=pg;this.uMvp=gl.getUniformLocation(pg,"uMvp");this.uLight=gl.getUniformLocation(pg,"uLight");
   this.uAlpha=gl.getUniformLocation(pg,"uAlpha");this.uAmbient=gl.getUniformLocation(pg,"uAmbient");this.uTint=gl.getUniformLocation(pg,"uTint");this.uInstanced=gl.getUniformLocation(pg,"uInstanced");this.uPlantWind=gl.getUniformLocation(pg,"uPlantWind");this.uPlantClock=gl.getUniformLocation(pg,"uPlantClock");
-  this.uPartSize=gl.getUniformLocation(pg,"uPartSize");  this.uTerrain=gl.getUniformLocation(pg,"uTerrain");this.uHull=gl.getUniformLocation(pg,"uHull");
+  this.uPartSize=gl.getUniformLocation(pg,"uPartSize");  this.uTerrain=gl.getUniformLocation(pg,"uTerrain");this.uSkid=gl.getUniformLocation(pg,"uSkid");this.uHull=gl.getUniformLocation(pg,"uHull");
   this.uFogParams=gl.getUniformLocation(pg,"uFogParams");this.uFogColor=gl.getUniformLocation(pg,"uFogColor");
    this.uSceneTint=gl.getUniformLocation(pg,"uSceneTint");this.uSoftShadow=gl.getUniformLocation(pg,"uSoftShadow");
    this.softShadowMesh=new Mesh(gl,softShadowGeometry());this.skyProgram=null;
@@ -2011,6 +2025,43 @@ export class ExplorerRenderer{
   part("cube",0,flying?1.4:unit.kind==="mech"?4.95:2.10,0,Math.max(.03,unit.hp/unit.maxHp)*1.2,.075,.075,[.95,.61,.27]);
   if(unit.shield){part("cube",0,2.24,0,Math.max(.03,unit.shield.charge/100)*1.2,.065,.06,[.24,.8,1]);if(unit.shield.flash>0)part("cube",0,1.14,.20,.56,.66,.03,[.30,.85,1]);if(unit.attackClock<=.65)part("sphere",0,1.96,0,.12,.12,.12,[1,.78,.24]);}
   if(this.playerPortableTargetId==="patrol:"+unit.id)part("sphere",0,flying?1.8:unit.kind==="mech"?5.2:2.55,0,.27,.27,.27,[.35,1,.87]);
+ }
+ drawInspectors(deckVP,site,dt){
+  const team=this.monitorStory?.inspection;
+  if(!team||team.done||this.monitorStory.scar?.bodyId!==this.planet.id)return;
+  const light=[.48,.87,.32];
+  const ground=(x,z)=>shipGroundHeight(this.terrain,site,x,z);
+  const toe=rampEndHeight(ground);
+  for(const side of [-1,1]){
+   const p=inspectorPose(team.time,side,team.returning);
+   const onRamp=Math.abs(p.x)<=EXIT_RAMP.halfWidth&&p.z<=EXIT_RAMP.end;
+   const y=onRamp?toe*Math.max(0,p.z-SHIP_STERN)/(EXIT_RAMP.end-SHIP_STERN):ground(p.x,p.z)??toe;
+   const body=multiply4(translate(p.x,y+2,p.z),multiply4(rotateY(p.yaw),rotX(p.checking ? .14+.06*p.sweep:0)));
+   const id="hull-tech-"+side;
+   if(!this.drawAvatarV10(id,deckVP,body,light,dt,{fitOverride:this.avatarV10[side<0?"engineer":"companion"],spaceSuit:true,moving:p.moving,motion:p.moving?"walk":"idle"})){
+    if(!this.shipCrewFallbacks.has(id))this.shipCrewFallbacks.set(id,new Mesh(this.gl,triangleSoupToIndexed(createShipCrewStandIn({id:"engineer"},false))));
+    this.drawMesh(this.shipCrewFallbacks.get(id),multiply4(deckVP,body),light,1,.86);
+   }
+   const part=(base,x,y,z,w,h,d,c)=>this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(base,multiply4(translate(x,y,z),scale3(w,h,d))),light,1,.98,c);
+   const local=multiply4(deckVP,body);
+   part(local,0,1.16,-.21,.34,.4,.18,[.87,.39,.06]);
+   part(local,0,1.32,-.315,.32,.05,.02,[1,.87,.37]);
+   const handY=1.02+p.sweep*.17;
+   part(local,.29,handY,.32,.2,.14,.29,[.17,.21,.24]);
+   part(local,.29,handY+.075,.32,.16,.02,.19,[.12,.92,1]);
+   if(p.checking){
+    // Sweep a light across the scraped lower edge of the aft plating.
+    const targetY=2.34+.24*p.sweep,x=p.x-.29;
+    for(let j=0;j<5;j++){
+     part(deckVP,x+.16*Math.sin(j*7),2.1+j*.11,SHIP_STERN+.16,1.1-j*.14,.048,.018,[.21,.14,.095]);
+    }
+    const fromY=y+2+handY,dy=targetY-fromY,dz=SHIP_STERN+.18-(p.z-.32);
+    const beam=multiply4(deckVP,multiply4(translate(x,fromY,p.z-.32),rotX(Math.atan2(-dy,dz))));
+    const reach=Math.hypot(dy,dz);
+    part(beam,0,0,reach/2,.012,.012,reach,[.23,1,.92]);
+    part(deckVP,x,targetY,SHIP_STERN+.19,.51,.027,.025,[.4,1,.94]);
+   }
+  }
  }
  drawImpactScars(vp,site){
   for(const scar of site?.impactScars||[]){
@@ -3097,7 +3148,8 @@ export class ExplorerRenderer{
    // the camera nor the exterior hull is a second spacecraft simulation.
    const portableReady=this.playerPortableAimActive&&person.deck==="roof";
    const remote=!portableReady&&this.shipRemotePilot&&!v.seated&&!person.buggyMounted;
-   const chase=!opening&&!person.buggyMounted&&this.xrView?.mode!=="vr"&&this.shipCameraMode==="chase"&&Boolean(v.seated||remote||person.mode==="cockpit");
+   const survey=this.monitorStory?.stage==="crash"&&this.monitorStory.inspection&&this.monitorStory.workElapsed<11&&v.seated&&!this.xrView;
+   const chase=!opening&&!person.buggyMounted&&this.xrView?.mode!=="vr"&&(survey||this.shipCameraMode==="chase")&&Boolean(v.seated||remote||person.mode==="cockpit");
    const landingAttitude=v.status==="touchdown"&&v.seated?-.08*(1-(v.touchdownElapsed||0)/1.7):0;
    const camera=shipCameraPose({mode:chase?"chase":"cockpit",
     wide:this.shipWideView,fovDeg:this.shipCockpitFov,distance:this.shipChaseDistance,
@@ -3175,6 +3227,13 @@ export class ExplorerRenderer{
    }
    if(!xr&&opening&&["wake","stand","rise"].includes(opening.phase))Object.assign(camera,bedCamera(opening,deckHeight("upper",person.z)));
    if(v.seated&&!chase&&!remote&&!xr)camera.fovDeg=bridgePortraitFov(camera.fovDeg,asp);
+   if(survey){
+    const t=this.monitorStory.inspection.time;
+    const pan=Math.min(1,Math.max(0,(t-4)/5));
+    camera.eye=[4+pan*7,4.4-3*pan,47-11*pan];
+    camera.target=[4*pan,0,26+Math.sin(t*.41)*3];
+    camera.fovDeg=asp<1?72:53;
+   }
    const skid=v.monitorBelly&&v.status==="atmosphere"?v.skidTime:null;
    if(skid!=null&&!xr){
     const a=skidMotion(skid).shake,dy=a*(Math.cos(74*skid)+.45*Math.sin(143*skid));
@@ -3282,9 +3341,11 @@ export class ExplorerRenderer{
       endM:Math.max(650,fog.endM*(1-haze*.75)),opacity:Math.min(.96,fog.opacity+haze*.20)};
     }
     this.setOpticalFog(fog);
+    gl.uniform4f(this.uSkid,...scarUniform(this.monitorStory,groundTerrain.planet,site));
     this.drawMesh(this.shipTerrainPatch,multiply4(vp,groundMatrix),
      approachOptics.sun,1,.68);
     if(this.shipNearTerrainPatch)this.drawMesh(this.shipNearTerrainPatch,multiply4(vp,groundMatrix),approachOptics.sun,1,.68);
+    gl.uniform4f(this.uSkid,0,0,0,0);
     // Existing nearby settlements belong only to the origin planetary terrain;
     // never show an old planet's village in the destination landing window.
     if(!arrival&&phase.lift<390&&this.shipGroundState?.origin&&Number.isFinite(this.cx)){
@@ -3312,6 +3373,7 @@ export class ExplorerRenderer{
     for(const layer of this.shipFlightClouds)layer.mesh.destroy();
     this.shipFlightClouds=[];this.shipFlightCloudKey="";
    }
+   if(v.isGrounded?.()&&phase.showGround&&!arrival&&site)this.drawInspectors(multiply4(vp,translate(0,-2,0)),site,dt);
    if(v.isGrounded?.()&&phase.showGround&&!arrival){this.drawSurfaceSecurity(vp,{shipLocal:true});this.drawImpactScars(multiply4(vp,translate(0,-2,0)),this.surfaceStarship);}
    if(skid!=null){
     // Dust rolling off the two sides of the belly, carried aft as the ship slows.
@@ -5054,11 +5116,13 @@ export class ExplorerRenderer{
      this.distantCenter.cx-this.cx,0,this.distantCenter.cz-this.cz)),light,1,.83);
    gl.depthMask(true);
   }
+  gl.uniform4f(this.uSkid,...scarUniform(this.monitorStory,this.planet,s.origin,this.cx,this.cz));
   if(s.travelMode==="dive"){
    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
    this.drawMesh(this.patch,vp,light,.5,.66);
    gl.depthMask(true);gl.disable(gl.BLEND);
   }else this.drawMesh(this.patch,vp,light,1,.58);
+  gl.uniform4f(this.uSkid,0,0,0,0);
   if(!mr&&!underwater&&!room&&!onboard&&!drivingBuggy&&!currentSurface.water){
     const opacity=(.22+.34*Math.max(0,optics.sun[1]))*(1-optics.clouds*.45);
     if(this.xrView?.mode!=="vr"||this.xrView.showAvatar)this.drawSoftContact(vp,px,pz,.78,opacity/(1+Math.max(0,s.jumpY||0)*3));
@@ -5114,6 +5178,7 @@ export class ExplorerRenderer{
      }
      this.drawMesh(starship.hatchOpen&&starship.flight==="parked"?this.groundedRampMesh(starship,true):this.surfaceShipMeshes[starship.hatchOpen?1:0],multiply4(vp,matrix),light,1,.88);
      const deckVP=multiply4(vp,matrix);
+    if(starship.flight==="parked")this.drawInspectors(deckVP,starship,dt);
     const liveCombat=this.parkedShipCombatShip===starship?this.parkedShipCombat:null;
     const deckOps=liveCombat?.deckOps||starship.shipSystems?.deckOps;
     for(const mount of liveCombat?.turrets||this.shipVoyage?.turrets||this.defaultGroundTurrets){const t=deckOps?.turrets?.[mount.id],visual=liveCombat?.deckOps?.turrets?.[mount.id];this.drawShipTurret(deckVP,{...mount,...(t?{yaw:t.yaw,pitch:t.pitch}:{}),enabled:mount.enabled&&deckOps?.modules?.[mount.id]?.installed!==false,flash:visual?.flash||0,recoil:visual?.recoil||0,shotAt:visual?.shotAt},light);}
