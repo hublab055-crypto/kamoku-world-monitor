@@ -2,7 +2,7 @@ import {solarAtlas,shadowFragment} from "./solar-shadows.mjs?v=1";
 import {scarUniform,inspectorPose} from "./landing-inspection.mjs";
 import {detailedSphere,planetProgram} from "./planet-detail.mjs?v=hd27";
 import {createOrbitSky,flybyRocks} from "./terra-orbit.mjs?v=hd27";
-import {planetDistance,bedCamera,approachCenter,cabinLight,glideNorth,skidMotion} from "./monitor-opening.mjs?v=skid-1";
+import {planetDistance,bedCamera,approachCenter,cabinLight,skidMotion} from "./monitor-opening.mjs?v=left-glide-1";
 import {bridgePortraitFov} from "./bridge-layout.mjs";
 import {groundFacilities,facilityParts} from "./starway-facility-scene.mjs?v=20261231-physical";
 import {largeShuttlePose} from "./large-ship.mjs?v=20261231-rescue-ring";
@@ -3183,6 +3183,7 @@ export class ExplorerRenderer{
    if(!v?.interior)return "ground";
    if(v.carrierDocking?.visitor)return this.renderCarrierDeck(asp,dt);
    const phase=groundScenePhase(v),person=v.interior;
+   if(v.monitorBelly&&v.status==="entry")phase.lift=v.airAltitude;
    const opening=this.monitorStory?.stage==="opening"?this.monitorStory.opening:null;
    const arriving=["entry","atmosphere","vtol","touchdown"].includes(v.status);
    const viewBody=bodyById(arriving?v.flightBodyId:v.originId);
@@ -3301,7 +3302,7 @@ export class ExplorerRenderer{
    // yaw/pitch. This same frame is used by the contact-marker overlay.
    const yaw=(Number.isFinite(v.attitudeYawDeg)?v.attitudeYawDeg:0)*DEG;
    const nose=(Number.isFinite(v.pitchDeg)?v.pitchDeg:0)*DEG;
-   const bank=(v.status==="atmosphere"?(v.rollDeg||0):0)*DEG;
+   const bank=(v.monitorBelly||v.status==="atmosphere"?(v.rollDeg||0):0)*DEG;
    const inertialModel=multiply4(rotZ(-bank),multiply4(rotX(-nose),rotateY(yaw)));
    const sunlight=[0,1,2].map(i=>.86*inertialModel[i]+.65*inertialModel[i+4]+.52*inertialModel[i+8]);
    if(sky<.91){
@@ -3326,16 +3327,13 @@ export class ExplorerRenderer{
     this.surfaceStarship?.present(this.planet.id)?this.surfaceStarship:
     v.launchSite?.bodyId===this.planet.id?v.launchSite:null);
    let residualEast=v.airEast||0,residualNorth=v.airNorth||0,cloudCenterEast=0,cloudCenterNorth=0;
-   // Line up short of the pad before the glide so there is no snap at touchdown.
-   if(this.monitorStory?.opening&&["opening","reentry"].includes(this.monitorStory.stage)){
-    if(v.status==="entry")residualNorth=glideNorth(0)-7800*(1-v.stageProgress)**2-3910*(1-v.stageProgress);
-    if(v.status==="atmosphere"&&this.monitorStory.glideTime==null)residualNorth=glideNorth(0);
-   }
+   // The scripted course travels along -Z; the terrain patch stores +Z north.
+   const northSign=v.monitorBelly?-1:1;
    if(arrival&&(["atmosphere","vtol"].includes(v.status)||v.monitorBelly&&v.status==="entry")){
     const east=Math.round(residualEast/500)*500,north=Math.round(residualNorth/500)*500;
-    cloudCenterEast=east;cloudCenterNorth=north;
+    cloudCenterEast=east;cloudCenterNorth=northSign*north;
     const r=groundTerrain.planet.radiusM;
-    site={...site,lat:site.lat+north/r*180/Math.PI,
+    site={...site,lat:site.lat+northSign*north/r*180/Math.PI,
      lon:site.lon+east/(r*Math.max(.05,Math.cos(site.lat*Math.PI/180)))*180/Math.PI};
     residualEast-=east;residualNorth-=north;
    }
@@ -3358,11 +3356,11 @@ export class ExplorerRenderer{
      this.shipTerrainKey=key;
     }
     const groundUnderHull=v.monitorBelly&&v.status==="atmosphere"&&phase.lift<160
-     ?terrainSurface(groundTerrain,site.lat+residualNorth/groundTerrain.planet.radiusM*180/Math.PI,site.lon).elevationM:null;
+     ?terrainSurface(groundTerrain,site.lat+northSign*residualNorth/groundTerrain.planet.radiusM*180/Math.PI,site.lon).elevationM:null;
     const pad=groundUnderHull!=null?groundUnderHull+(site.padElevationM-groundUnderHull)*Math.max(phase.lift/160,1-Math.min(1,Math.abs(residualNorth)/12)):
      Number.isFinite(site.padElevationM)?site.padElevationM:
      terrainSurface(groundTerrain,site.lat,site.lon).elevationM;
-    const groundMatrix=multiply4(multiply4(rotX(["entry","atmosphere"].includes(v.status)?-nose:0),rotateY(["entry","atmosphere","vtol"].includes(v.status)?yaw:-(site.yaw||0))),
+    const groundMatrix=multiply4(v.monitorBelly&&["entry","atmosphere"].includes(v.status)&&!chase?inertialModel:multiply4(rotX(["entry","atmosphere"].includes(v.status)?-nose:0),rotateY(["entry","atmosphere","vtol"].includes(v.status)?yaw:-(site.yaw||0))),
      translate(-residualEast,-pad-2.0-phase.lift,residualNorth));
     const approachWeather=arrival?.weather?.sample?.(site.lat,site.lon,pad)||(!arrival?this.sceneWeather?.sample(site.lat,site.lon,pad):{});
     const localPressure=bodyById(groundTerrain.planet.id)?.pressure??1;
@@ -3720,7 +3718,7 @@ export class ExplorerRenderer{
    if(chase){
     // Chase camera is ship-local: swiping orbits the camera; ship heading
     // rotates the inertial sky, not the camera's stored orbit offset.
-    const bank=(v.status==="atmosphere"?(v.rollDeg||0):0)*DEG;
+    const bank=(v.monitorBelly||v.status==="atmosphere"?(v.rollDeg||0):0)*DEG;
     const bankedVP=multiply4(vp,rotZ(bank));
     this.drawMesh(v.interior.orbitalExterior?this.surfaceShipMeshes[2]:v.gearDown===false?this.shipGearUpMesh:v.hatchOpen&&v.isGrounded?.()&&site?this.groundedRampMesh(site,true):this.surfaceShipMeshes[v.hatchOpen?1:0],
      bankedVP,[.57,.89,.49],1,.83);
@@ -3850,7 +3848,10 @@ export class ExplorerRenderer{
     }
     // Pitch ladder and navigation tape live on the transparent forward glass,
     // not on a screen-space DOM overlay (WebXR cannot see those overlays).
-    const glass=v.seated&&(xr?.mode==="vr"||this.shipHUDMode==="glass")?windshieldTelemetry(v,{
+    const telemetry=v.monitorBelly&&["entry","atmosphere"].includes(v.status)
+     ?{status:"atmosphere",attitudeYawDeg:v.attitudeYawDeg,pitchDeg:v.pitchDeg,rollDeg:v.rollDeg,
+       airSpeed:v.airSpeed,airEast:v.airEast,airNorth:-v.airNorth,landingSite:v.landingSite}:v;
+    const glass=v.seated&&(xr?.mode==="vr"||this.shipHUDMode==="glass")?windshieldTelemetry(telemetry,{
      body:bodyById(windshieldBodyId(v)),height:phase.lift}):null;
     if(glass){
      const key=[glass.pitchDeg.toFixed(1),Math.round(glass.rollDeg||0),Math.round(glass.headingDeg),
