@@ -1,3 +1,4 @@
+import {createOrbitSky,flybyRocks} from "./terra-orbit.mjs?v=1";
 import {planetDistance,bedCamera} from "./monitor-opening.mjs";
 import {bridgePortraitFov} from "./bridge-layout.mjs";
 import {groundFacilities,facilityParts} from "./starway-facility-scene.mjs?v=20261231-physical";
@@ -1087,6 +1088,8 @@ export class ExplorerRenderer{
    this.shipCockpitControls=[];this.shipControlLayout=["scan","weapon","fire","hatch"];
    this.shipShieldSphere=new Mesh(gl,celestialBallGeometry([.30,.68,1]));
    this.shipStars=new Mesh(gl,starfieldGeometry());
+   this.orbitSky=createOrbitSky(gl,shader,Mesh);
+   this.flybyDebris=new Mesh(gl,flybyRocks());
    this.shipExhaustMeshes={
     cruise:new Mesh(gl,exhaustGeometry("cruise")),
     boost:new Mesh(gl,exhaustGeometry("boost")),
@@ -2876,7 +2879,8 @@ export class ExplorerRenderer{
    const localVP=xr?.mode==="vr"?multiply4(xr.projection,multiply4(xr.view,multiply4(rotateY(yaw),translate(-p.x,-l.deckY[p.deck],-p.z)))):multiply4(perspective((chase?55:75)*DEG,asp,.08,12000),lookAt(eye,target));
    const worldVP=multiply4(localVP,multiply4(rotateY(s.yaw),translate(...s.position.map(v=>-v))));
    this.pickVP=null;this.orbitVP=null;this.actorMarker=null;this.shipTargets=[];this.shipCockpitControls=[];
-   this.drawMesh(this.shipStars,multiply4(localVP,multiply4(translate(...eye),rotateY(s.yaw))),[1,1,1],1,1);
+   if(this.orbitSky)this.orbitSky.draw(multiply4(localVP,multiply4(translate(...eye),rotateY(s.yaw))),1,this.program);
+   else this.drawMesh(this.shipStars,multiply4(localVP,multiply4(translate(...eye),rotateY(s.yaw))),[1,1,1],1,1);
    this.drawMesh(this.stationMesh,worldVP,[.8,.88,1],1,.94);
    this.drawStationHabitat(worldVP,STATION_ID);
    this.drawShipyard(worldVP,!chase);
@@ -3127,7 +3131,12 @@ export class ExplorerRenderer{
     const stars=opening&&phase.showGlobe
      ?multiply4(inertialModel,multiply4(translate(0,0,(16000-planetDistance(opening))*.14),scale3(14,14,14)))
      :inertialModel;
-    this.drawMesh(this.shipStars,multiply4(vp,stars),[1,1,1],1,1);
+    if(this.orbitSky)this.orbitSky.draw(multiply4(vp,inertialModel),Math.min(1,(.91-sky)*2),this.program);
+    else this.drawMesh(this.shipStars,multiply4(vp,stars),[1,1,1],1,1);
+    if(opening&&phase.showGlobe){
+     const offset=(16000-planetDistance(opening))*.14;
+     this.drawMesh(this.flybyDebris,multiply4(vp,multiply4(inertialModel,translate(0,0,offset))),[1,1,1],1,1);
+    }
    }
    const contacts=shipSensorContacts(v,this.shipCombat);
    // Entry needs the *destination's* terrain before the player reaches it.
@@ -5283,7 +5292,7 @@ export class ExplorerRenderer{
    for(const mesh of this.shipCrewFallbacks.values())mesh.destroy();
    this.shipCrewTalkMarker?.destroy();
    for(const fall of this.fallingTrees.values())fall.mesh.destroy();this.fallingTrees.clear();
-   this.softShadowMesh?.destroy();if(this.skyProgram)this.gl.deleteProgram(this.skyProgram);
+   this.orbitSky?.destroy();this.flybyDebris?.destroy();this.softShadowMesh?.destroy();if(this.skyProgram)this.gl.deleteProgram(this.skyProgram);
    this.gl.deleteProgram(this.program);
  }
 }
