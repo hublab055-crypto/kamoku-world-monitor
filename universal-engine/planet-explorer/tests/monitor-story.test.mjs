@@ -12,9 +12,10 @@ import {requestCarrierDocking} from "../carrier-docking.mjs";
 import {STATION_CONTACTS} from "../space-station.mjs";
 import {enterCarrierDeck,walkCarrier,officerFor,issueVisitPass} from "../carrier-port.mjs";
 test("monitor story advances sequentially and counts only its own one distinct ore node",()=>{
- const s=newStory("terra");assert.throws(()=>storyAdvance(s,"done"));storyAdvance(s,"collect");
+ const s=newStory("terra");assert.equal(s.stage,"reentry");assert.throws(()=>storyAdvance(s,"done"));assert.throws(()=>storyAdvance(s,"collect"));
+ for(const stage of ["crash","scan","travel","collect"])storyAdvance(s,stage);
  assert.equal(countOre(s,"ordinary-stone"),false);assert.equal(countOre(s,"monitor-meteorite-1"),true);assert.equal(countOre(s,"monitor-meteorite-1"),false);assert.equal(countOre(s,"monitor-meteorite-2"),false);assert.equal(s.ore,1);const bag={meteorite:0};assert.equal(loadStoryOre(s,bag),true);assert.equal(loadStoryOre(s,bag),true);assert.equal(bag.meteorite,0);
- for(const stage of STORY_STAGES.slice(2))storyAdvance(s,stage);
+ for(const stage of STORY_STAGES.slice(STORY_STAGES.indexOf("collect")+1))storyAdvance(s,stage);
  assert.equal(s.stage,"done");assert.equal(JSON.parse(JSON.stringify(s)).ore,1);
 });
 test("two-seat guided surface buggy reaches the mine and returns through the actual ramp seam",()=>{
