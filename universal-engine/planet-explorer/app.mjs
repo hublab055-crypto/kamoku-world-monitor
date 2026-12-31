@@ -67,14 +67,14 @@ import {SolarSystem,BODIES,STAR_SYSTEMS,systemIdFor,bodyById,createCelestialPlan
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261231-physical";
-import {ShipJourney} from "./ship-journey.mjs?v=20270101-bridge-five";
+import {ShipJourney} from "./ship-journey.mjs?v=roof-motion-1";
 import {SHIP_CREW,SHIP_STATIONS,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=20270101-forward";
 import {SurfaceStarship} from "./surface-starship.mjs?v=20270101-bridge-five";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261222-walk-clearance";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
 import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=20270101-bridge-five";
-import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20270101-bridge-five";
+import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=roof-motion-1";
 import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20270101-bridge-five";
 import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20270101-bridge-five";
 import {installCelestialSkyViewport} from "./celestial-sky-viewport.mjs?v=20261112-warp";

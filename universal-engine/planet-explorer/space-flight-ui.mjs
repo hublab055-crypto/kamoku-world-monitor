@@ -11,7 +11,7 @@ import {shipTouchAxes,shipTouchPilot} from "./ship-view-controls.mjs?v=20270101-
 import {normalizeShipViewSettings,shipCameraStickDelta} from "./ship-dashboard-layout.mjs?v=20261116-crew-recall-v1";
 import {installShipSensorHUD} from "./ship-sensor-hud.mjs?v=20270101-bridge-five";
 import {installShipCockpitHologram} from "./ship-cockpit-hologram.mjs?v=20270101-bridge-five";
-import {windshieldTelemetry,windshieldBodyId,paintWindshieldHUD} from "./ship-windshield-hud.mjs?v=20261116-pitch-ladder";
+import {windshieldTelemetry,windshieldBodyId,paintWindshieldHUD} from "./ship-windshield-hud.mjs?v=roof-motion-1";
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function disk(ctx,x,y,r,color){
  const gradient=ctx.createRadialGradient(x-r*.27,y-r*.32,1,x,y,r);
