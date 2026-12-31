@@ -1,4 +1,4 @@
-import {INVESTOR_ID,INVESTOR_NAME} from "./station-enterprises.mjs?v=20261229-enterprise";
+import {INVESTOR_ID,INVESTOR_NAME} from "./station-enterprises.mjs?v=20261231-rescue-ring";
 import {cityGreeneryLayout} from "./station-greenery-layout.mjs?v=20261228-station-greenery";
 import {TERRACE_BANDS} from "./station-terraces.mjs?v=20261228-terraces";
 // ASTRA-01 pressurised habitat. Coordinates share the dock's walk/world frame.
@@ -26,7 +26,7 @@ export const CITY_BUILDINGS=Object.freeze([
  building("engineering","技術者ギルド",-1,-537,"public",[.38,.52,.62]),
  building("hotel","オービタルホテル",1,-537,"home",[.66,.57,.49]),
  building("housing-garden","庭園住宅棟",-1,-581,"home",[.42,.62,.53]),
- building("logistics","物流サービスセンター",1,-581,"public",[.63,.57,.43]),
+ building("logistics","スターウェイ社・本社連絡ロビー",1,-581,"public",[.63,.57,.43]),
  building("cultural","文化・交流センター",-1,-625,"public",[.57,.47,.67]),
  building("housing-south","南住宅棟",1,-625,"home",[.53,.59,.72])
 ]);

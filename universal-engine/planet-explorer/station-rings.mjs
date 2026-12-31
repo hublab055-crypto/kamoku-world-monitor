@@ -1,6 +1,6 @@
 // Full independent rotating habitat rings. Coordinates are metres in their own charts.
 import {HABITAT_RADIUS as R,HABITAT_ENTRY as ENTRY,HABITAT_OMEGA,habitatSpin,habitatFrame,habitatFloorRay,spinHabitatMatrix} from "./rotating-habitat.mjs?v=20261228-terraces";
-import {CITY_MIN_Z,cityWalls,cityNearby,cityDistrict,endCityChat} from "./station-city.mjs?v=20261229-enterprise";
+import {CITY_MIN_Z,cityWalls,cityNearby,cityDistrict,endCityChat} from "./station-city.mjs?v=20261231-rescue-ring";
 import {cityElevation,terraceSurface} from "./station-terraces.mjs?v=20261228-terraces";
 import {INNER_TRANSFER_RADIUS,RADIAL_LIFT_SECONDS,SYNC_SECONDS,TRANSFER_SECONDS,CORE_STATUS} from "./station-water-core.mjs?v=20261228-water-core";
 export {TRANSFER_SECONDS};
@@ -88,7 +88,7 @@ export function transferPose(p,seconds=ringClock()){
 export function finishRingTransfer(p,seconds=ringClock()){const t=p.ringTransfer;if(!t||seconds<t.end)return false;p.habitatRing=t.to;p.x=t.x1;p.z=t.z1;delete p.ringTransfer;return true;}
 export const ringRideHeight=p=>p.ringRide?.kind==="tram"?2.3:p.ringRide?.kind==="ev"?1.9:1.62;
 export function ringServices(p,seconds=ringClock()){
- if(p.ringTransfer)return [];
+ if(p.ringTransfer||p.spokeLevel&&p.spokeLevel!=="outer")return [];
  const id=ringId(p),out=[],push=(id,name,x,z,distance,available=true)=>out.push({id,name,x,z,distance,available});
  if(p.ringRide){const tram=p.ringRide.kind==="tram"?tramPose(seconds,p.ringRide.id):null;push("ring-disembark",tram&&!tram.stopped?"トラム停車後に降車":"降りる",p.x,p.z,0,!tram||tram.stopped);return out;}
  if(id===0)push("ring-return","固定港へ戻る",0,ENTRY-1,Math.hypot(p.x,ringDeltaZ(ENTRY-1,p.z)),Math.hypot(p.x,ringDeltaZ(ENTRY-1,p.z))<5);
@@ -115,6 +115,10 @@ export function walkRing(p,dt,input,seconds=ringClock()){
  if(p.ringRide?.kind==="tram"){const t=tramPose(seconds,p.ringRide.id);p.x=t.x;p.z=t.z;return Math.abs(ringDeltaZ(p.z,before.z));}
  if(p.ringRide?.kind==="ev"){p.x=clamp(p.x+strafe*dt*4,2.2,4.1);p.z=ringZ(p.z-forward*EV_SPEED*dt*(Math.cos(p.yaw)>=0?1:-1));return Math.hypot(p.x-before.x,ringDeltaZ(p.z,before.z));}
  const speed=6*dt/Math.max(1,Math.hypot(forward,strafe)),dx=(Math.sin(p.yaw)*forward+Math.cos(p.yaw)*strafe)*speed,dz=(-Math.cos(p.yaw)*forward+Math.sin(p.yaw)*strafe)*speed;
+ if(p.spokeLevel&&p.spokeLevel!=="outer"){
+  const nx=clamp(p.x+dx,-60,60),nz=clamp(p.z+dz,CITY_MIN_Z+1,ENTRY-3);
+  if(ringCanWalk(0,nx,p.z))p.x=nx;if(ringCanWalk(0,p.x,nz))p.z=nz;return Math.hypot(p.x-before.x,p.z-before.z);
+ }
  if(id===0&&p.z>ENTRY-3&&p.z+dz>=ENTRY&&Math.abs(p.x)<4.5){p.z+=dz;delete p.habitatRing;return Math.hypot(p.x-before.x,p.z-before.z);}
  if(ringCanWalk(id,p.x+dx,p.z))p.x+=dx;if(ringCanWalk(id,p.x,p.z+dz))p.z=ringZ(p.z+dz);
  if(Math.abs(p.x)>=RING_HALF-2&&Math.sign(dx)===Math.sign(p.x)&&RING_IDS.includes(id+Math.sign(p.x)))beginRingTransfer(p,id+Math.sign(p.x),seconds);

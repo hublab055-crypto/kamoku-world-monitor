@@ -175,7 +175,7 @@ export class SpaceCombat{
      this.elapsed>=this.ceasefireUntil&&this.combatTargets.length){
    const attacker=this.combatTargets.filter(t=>t.distance<650).sort((a,b)=>a.distance-b.distance)[0];
    if(attacker){
-    this.enemyCooldown=3.5+Math.random()*1.5;
+    this.enemyCooldown=this.monitorRescue?18:3.5+Math.random()*1.5;
     this.launchEnemyMissile(attacker,voyage);
     const seconds=Math.max(.25,attacker.distance/320),ship=shipEncounterPosition(voyage);
     this.projectiles.push({id:attacker.id,weapon:"enemy",seconds,total:seconds,enemy:true,
@@ -245,7 +245,7 @@ export class SpaceCombat{
   }
   // Merchant, allied and mineral contacts occupy that SAME encounter frame.
   for(const c of this.nonHostiles){
-   if(isDockPort(c.id)){c.distance=shipContactDistance(c,voyage);continue;}
+   if(isDockPort(c.id)||c.monitorFixed){c.distance=shipContactDistance(c,voyage);continue;}
    const t=this.elapsed*.12+c.phase;
    c.position=[Math.sin(c.bearing*Math.PI/180)*c.baseDistance+Math.sin(t)*9,
     Math.sin(c.pitch*Math.PI/180)*c.baseDistance+Math.cos(t*.8)*4,

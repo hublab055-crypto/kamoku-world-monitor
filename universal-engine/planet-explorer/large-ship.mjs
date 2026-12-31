@@ -2,6 +2,8 @@ import {HABITAT_CENTER,HABITAT_RADIUS} from "./rotating-habitat.mjs?v=20261227-s
 // Local orbital flight and walkable interior for independently serialized
 // constructed ships. Position is in the ASTRA-01 port frame (local -Z bow).
 export const LARGE_DOCK=Object.freeze([410,0,0]);
+export const SHUTTLE_SECONDS=20;
+export function largeShuttlePose(s){if(!s?.shuttle)return null;const t=clamp(s.shuttle.elapsed/SHUTTLE_SECONDS,0,1),points=[[410,15,0],[410,45,245],[0,45,245],[0,24,-125]],u=t*3,i=Math.min(2,Math.floor(u)),f=u-i;return {progress:t,position:points[i].map((n,k)=>n+(points[i+1][k]-n)*f),target:points[i+1]};}
 export const LARGE_GATE=Object.freeze([410,0,-430]);
 const STAGES=new Set(["docked","departure","manual","return-vertical","return-overhead","return-gate","return-align","return-dock"]);
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -33,6 +35,7 @@ export function restoreLargeSession(raw,spec){
  if(!p||![p.x,p.z,p.yaw,p.pitch].every(Number.isFinite)||(p.deck!==0&&p.deck!==1))return null;
  const session={shipId:spec.id,stage:raw.stage,position:raw.position.slice(),velocity:mul(raw.velocity,Math.min(1,160/(norm(raw.velocity)||1))),yaw:wrap(raw.yaw),fuel:clamp(Number.isFinite(raw.fuel)?raw.fuel:100,0,100),seated:!!raw.seated,view:raw.view==="chase"?"chase":"cockpit",returnSign:raw.returnSign===-1?-1:1,
   person:{deck:p.deck,x:clamp(p.x,-l.half+.6,l.half-.6),z:clamp(p.z,-l.end+.6,l.end-.6),yaw:wrap(p.yaw),pitch:clamp(p.pitch,-1.3,1.3)}};
+ if(raw.shuttle&&session.stage==="docked"&&!session.seated)session.shuttle={elapsed:clamp(Number(raw.shuttle.elapsed)||0,0,SHUTTLE_SECONDS)};
  if(session.seated){session.person={...l.helm,yaw:0,pitch:0};}
  if(session.stage==="docked"){session.position=[...LARGE_DOCK];session.velocity=[0,0,0];session.yaw=0;}
  else if(session.stage!=="manual"){session.seated=true;session.person={...l.helm,yaw:0,pitch:0};}
@@ -41,6 +44,8 @@ export function restoreLargeSession(raw,spec){
 }
 export function largeAction(s,spec,action,args={}){
  const n=largeNearby(s,spec),st=s.stage,l=largeLayout(spec);
+ if(s.shuttle)return no("シャトル移動中です");
+ if(action==="shuttle"){if(st!=="docked"||s.seated||!n.hatch)return no("係留後に乗降ロビーへ移動してください");s.shuttle={elapsed:0};return ok("中型シャトルに乗船。大型艦は外郭宇宙港に係留したままです。");}
  if(action==="sit"){if(s.seated||!n.helm)return no("ブリッジの操縦席へ近づいてください");s.seated=true;s.person={...l.helm,yaw:0,pitch:0};return ok("操縦席に着席");}
  if(action==="stand"){if(!s.seated||!["docked","manual"].includes(st)||flightSpeed(s)>.5)return no("停止・自動航行完了後に立ち上がってください");s.seated=false;s.person={...l.helm,z:l.helm.z+2,yaw:0,pitch:0};s.view="cockpit";return ok("操縦席から立ち上がりました");}
  if(action==="lift"){if(s.seated||!n.lift)return no("中央昇降機に近づいてください");s.person.deck=1-s.person.deck;s.person.x=0;s.person.z=0;return ok(s.person.deck?"上層デッキへ移動":"下層デッキへ移動");}
@@ -50,7 +55,7 @@ export function largeAction(s,spec,action,args={}){
  if(action==="refuel"){if(st!=="docked")return no("乾ドックで補給してください");s.fuel=100;return ok("造船所の試用補給：燃料100%");}
  return no("操作が不明です");
 }
-export const canLeaveLargeShip=(s,spec)=>s.stage==="docked"&&!s.seated&&largeNearby(s,spec).hatch;
+export const canLeaveLargeShip=(s,spec)=>s.stage==="docked"&&!s.seated&&largeNearby(s,spec).hatch&&(!s.shuttle||s.shuttle.elapsed>=SHUTTLE_SECONDS);
 function walk(s,spec,dt,input){
  const p=s.person,l=largeLayout(spec),f=clamp(Number(input.forward)||0,-1,1),a=clamp(Number(input.strafe)||0,-1,1);
  p.yaw=wrap(p.yaw+clamp(Number(input.turn)||0,-1,1)*1.8*dt);
@@ -97,6 +102,7 @@ function auto(s,spec,dt){
 // does not move the ship; releasing controls brakes it safely.
 export function stepLargeShip(s,spec,dt,input={}){
  dt=clamp(Number(dt)||0,0,.12);if(!dt)return 0;
+ if(s.shuttle){s.shuttle.elapsed=Math.min(SHUTTLE_SECONDS,s.shuttle.elapsed+dt);return 0;}
  if(!["manual","docked"].includes(s.stage)){auto(s,spec,dt);return 0;}
  if(!s.seated){
   const moved=walk(s,spec,dt,input);if(s.stage==="manual")s.velocity=[0,0,0];return moved;
@@ -115,4 +121,4 @@ export function stepLargeShip(s,spec,dt,input={}){
  s.fuel=Math.max(0,s.fuel-dt*(.006+.027*Math.min(1,Math.hypot(f,a,lift))));
  return 0;
 }
-export const largeStageLabel=stage=>({docked:"乾ドック係留中",departure:"自動出港中",manual:"手動宇宙航行", "return-vertical":"帰港：安全高度へ","return-overhead":"帰港：誘導点へ","return-gate":"帰港：ゲートへ","return-align":"帰港：船体整列","return-dock":"帰港：乾ドック進入"})[stage]||stage;
+export const largeStageLabel=stage=>({docked:"外郭宇宙港・静止係留中",departure:"自動出港中",manual:"手動宇宙航行", "return-vertical":"帰港：安全高度へ","return-overhead":"帰港：誘導点へ","return-gate":"帰港：ゲートへ","return-align":"帰港：船体整列","return-dock":"帰港：乾ドック進入"})[stage]||stage;

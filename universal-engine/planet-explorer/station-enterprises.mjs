@@ -1,6 +1,6 @@
 // Fictional, local single-player UC economy. No external prices or investments.
 export const INVESTOR_ID="investor-hart";
-export const INVESTOR_NAME="オーウェン・ハート";
+export const INVESTOR_NAME="オーウェン・ベケット";
 export const ENTERPRISE_PERIOD_SECONDS=60;
 export const INVESTOR_START_UC=2000000;
 const MAX=1_000_000_000, FOUNDER_SHARES=1000, MAX_INVESTOR_SHARES=960;

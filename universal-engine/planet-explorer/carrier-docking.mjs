@@ -1,6 +1,7 @@
-import {restoreCityPauses} from "./station-city.mjs?v=20261228-station-greenery";
+import {ringDockPose,portClass} from "./station-spokes.mjs";
+import {restoreCityPauses} from "./station-city.mjs?v=20261231-rescue-ring";
 import {isStationPort,stationOccupied,isDockPort,dockPortId,dockPortName} from "./space-station.mjs?v=20261227-city-expansion";
-import {PORT_BERTHS,PORT_OCCUPIED,PORT_AISLE_Y,berthById,restoreVisitor} from "./carrier-port.mjs?v=20261230-story";
+import {PORT_BERTHS,PORT_OCCUPIED,PORT_AISLE_Y,berthById,restoreVisitor} from "./carrier-port.mjs?v=20261231-rescue-ring";
 /** Local encounter docking coordinates in metres. The carrier is stationary
  * in this encounter frame; ship +Z in the encounter points forward while
  * mesh-local +Z points aft. No planetary landing or scene replacement. */
@@ -13,7 +14,7 @@ export const CARRIER_RANGE=5000;
 export const CARRIER_CAPTURE_RADIUS=24;
 export const CARRIER_CAPTURE_SPEED=18;
 const UNIT=12000, COUNTDOWN=5;
-const stages=new Set(["countdown","approach","align","berth","descend","docked","depart-rise","depart-align","depart-exit"]);
+const stages=new Set(["countdown","ring-approach","ring-capture","ring-transfer","approach","align","berth","descend","docked","depart-rise","depart-align","depart-exit"]);
 const vec=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite);
 const add=(a,b)=>a.map((n,i)=>n+b[i]);
 const sub=(a,b)=>a.map((n,i)=>n-b[i]);
@@ -31,12 +32,13 @@ export function restoreCarrierDocking(data){
  const berthId=PORT_BERTHS.some(b=>b.id===data.berthId)?data.berthId:PORT_BERTHS[0].id;
  const portId=dockPortId(data);
  const occupied=(Array.isArray(data.occupied)?data.occupied:isStationPort(portId)?stationOccupied(portId):PORT_OCCUPIED).filter(id=>id!==berthId&&PORT_BERTHS.some(b=>b.id===id));
- return {portId,stage:!data.berthId&&!["countdown","approach","docked"].includes(data.stage)?"approach":data.stage,carrier:[...data.carrier],countdown:clamp(Number(data.countdown)||0,0,COUNTDOWN),assist:data.assist!==false,berthId,occupied,visitor:data.stage==="docked"?restoreVisitor(data.visitor,portId):null,visitElapsed:Math.max(0,Number(data.visitElapsed)||0),visitPass:data.visitPass||null,visitCityPauses:restoreCityPauses(data.visitCityPauses,data.visitElapsed)};
+ return {portId,ringDock:!!data.ringDock,ringTime:Number.isFinite(data.ringTime)?data.ringTime:Date.now()/1000,ringHold:Math.max(0,Math.min(5,Number(data.ringHold)||0)),stage:!data.berthId&&!["countdown","approach","docked"].includes(data.stage)?"approach":data.stage,carrier:[...data.carrier],countdown:clamp(Number(data.countdown)||0,0,COUNTDOWN),assist:data.assist!==false,berthId,occupied,visitor:data.stage==="docked"?restoreVisitor(data.visitor,portId):null,visitElapsed:Math.max(0,Number(data.visitElapsed)||0),visitPass:data.visitPass||null,visitCityPauses:restoreCityPauses(data.visitCityPauses,data.visitElapsed)};
 }
 export function carrierDockingLabel(v){
  const d=v?.carrierDocking;if(!d)return "";
  const distance=Math.round(len(sub(dockingPoint(d,CARRIER_GATE),dockingPosition(v))));
  return (isStationPort(dockPortId(d))?dockPortName(dockPortId(d))+" ｜ ":"")+({countdown:"着艦許可・進入開始まで "+Math.ceil(d.countdown)+" 秒",
+  "ring-approach":"内径回転リングへ接近・速度同期", "ring-capture":"回転リングと同期航行・着陸", "ring-transfer":"着陸完了・固定デッキへ移送",
   approach:"ドック "+d.berthId+" 進入点まで "+distance+" m / "+Math.round(len(dockingVelocity(v)))+" m/s"+(d.assist?"・誘導中":"・手動進入"),
   align:"自動着艦・艦内中央通路",berth:"自動着艦・割当ドックへ",descend:"自動着艦・垂直降下",
   docked:"着艦完了・ドック "+d.berthId, "depart-rise":"発艦・上昇中","depart-align":"発艦・中央通路へ","depart-exit":"発艦・離脱中"}[d.stage]);
@@ -50,7 +52,7 @@ export function requestCarrierDocking(v,contact){
   return {ok:false,message:"対象の港との通信圏（5km）に入ってください"};
  const occupied=(Array.isArray(contact.occupiedBerths)?contact.occupiedBerths:isStationPort(contact.id)?stationOccupied(contact.id):PORT_OCCUPIED).filter(id=>PORT_BERTHS.some(b=>b.id===id));
  const berth=PORT_BERTHS.find(b=>!occupied.includes(b.id));if(!berth)return {ok:false,message:"全6ドックが使用中です。空きを待ってください"};
- v.carrierDocking={portId:contact.id,stage:"countdown",carrier:[...contact.position],countdown:COUNTDOWN,assist:true,berthId:berth.id,occupied,visitor:null};
+ v.carrierDocking={portId:contact.id,ringDock:contact.id==="orbital-station"&&portClass(v.lengthM||40)==="rotating",ringTime:Date.now()/1000,ringHold:0,stage:"countdown",carrier:[...contact.position],countdown:COUNTDOWN,assist:true,berthId:berth.id,occupied,visitor:null};
  v.navigationTarget=null;v.autopilot=false;v.throttle=0;v.volThrottle=0;
  return {ok:true,message:dockPortName(contact.id)+" 管制：着艦を許可。ドック "+berth.id+"、5秒後に進入開始"};
 }
@@ -63,6 +65,7 @@ export function toggleCarrierAssist(v){
 export function cancelCarrierDocking(v){
  const d=v?.carrierDocking;if(!d)return {ok:false,message:"着艦許可はありません"};
  if(d.stage==="docked")return {ok:false,message:"着艦中です。発艦を選択してください"};
+ if(d.stage==="ring-transfer"||d.stage==="ring-capture"&&d.ringHold>0)return {ok:false,message:"同期着陸・固定港への移送完了までお待ちください"};
  if(["align","berth","descend"].includes(d.stage)){
   if(!v.seated||v.fuel<=0)return {ok:false,message:"着席・燃料を確認してください"};
   d.stage="depart-rise";return {ok:true,message:"着艦中止。艦内通路から離脱します"};
@@ -116,7 +119,27 @@ export function tickCarrierDocking(v,step){
  const gate=dockingPoint(d,CARRIER_GATE),p=dockingPosition(v),local=sub(p,d.carrier);
  if(d.stage==="countdown"){
   d.countdown=Math.max(0,d.countdown-step);brake(v,step);
-  if(d.countdown===0)d.stage="approach";return held(v,step);
+  if(d.countdown===0)d.stage=d.ringDock?"ring-approach":"approach";return held(v,step);
+ }
+ if(d.stage.startsWith("ring-")){
+  d.ringTime+=step;
+  const pose=ringDockPose(d.ringTime),target=dockingPoint(d,pose.position);
+  if(d.stage==="ring-approach"){
+   // Stay outside the hull until beyond the fixed port aperture.
+   const waypoint=[d.carrier[0]+350,d.carrier[1]+110,d.carrier[2]+775];
+   if(move(v,waypoint,step,85)){d.stage="ring-capture";d.ringHold=0;}
+  }else if(d.stage==="ring-capture"){
+   const delta=sub(target,p),velocity=dockingVelocity(v),relative=sub(velocity,pose.velocity);
+   const desired=add(pose.velocity,scale(delta,Math.min(2,65/(len(delta)||1))));
+   const change=sub(desired,velocity),next=add(velocity,scale(change,Math.min(1,55*step/(len(change)||1))));
+   if(d.ringHold>0||len(delta)<4&&len(relative)<3){d.ringHold+=step;setPose(v,target,pose.velocity);v.gearMode="down";}
+   else{d.ringHold=0;setPose(v,add(p,scale(next,step)),next);}
+   if(d.ringHold>=5){d.stage="ring-transfer";d.ringHold=0;}
+  }else{
+   // A ship lift moves the captured vessel to the fixed port's open entry.
+   if(move(v,[d.carrier[0]+350,d.carrier[1]+110,d.carrier[2]-240],step,85)){d.stage="approach";d.assist=true;}
+  }
+  align(v,step);v.fuel=Math.max(0,v.fuel-step*.02);return held(v,step);
  }
  if(d.stage==="approach"){
   if(len(sub(gate,p))<=CARRIER_CAPTURE_RADIUS&&Math.abs(local[0])<=8&&Math.abs(local[1]-PORT_AISLE_Y)<=3&&local[2]<-216&&len(dockingVelocity(v))<=CARRIER_CAPTURE_SPEED){

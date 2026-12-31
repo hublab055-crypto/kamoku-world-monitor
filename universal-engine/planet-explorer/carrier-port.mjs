@@ -16,7 +16,7 @@ export function validPass(v){return !!v?.pass&&v.pass.expires>v.elapsed;}
 export function restoreVisitor(v,portId){
  if(!v||![v.x,v.z,v.yaw,v.pitch].every(Number.isFinite)||Math.abs(v.x)>(portId==="orbital-station"&&isCity(v)?RING_HALF:64)||v.z<(portId==="orbital-station"?RING_END:isStationPort(portId)?CITY_MIN_Z:-166)||v.z>170)return null;
  if(isStationPort(portId)&&isCity(v)&&!(portId==="orbital-station"?ringCanWalk(ringId(v),v.x,v.z):cityCanWalk(v.x,v.z)))return {x:0,z:CITY_ENTRY_Z-3,yaw:0,pitch:0,elapsed:Math.max(0,Number(v.elapsed)||0),pass:Number.isFinite(v.pass?.expires)?{expires:v.pass.expires}:null};
- return {...(portId==="orbital-station"&&isCity(v)?{habitatRing:ringId(v)}:{}),x:v.x,z:v.z,yaw:v.yaw,pitch:Math.max(-1.4,Math.min(1.4,v.pitch)),elapsed:Math.max(0,Number(v.elapsed)||0),cityPauses:restoreCityPauses(v.cityPauses,v.elapsed),largeShipBoarded:!!v.largeShipBoarded&&(portId==null||stationHasShipyard(portId))&&!isCity(v),pass:Number.isFinite(v.pass?.expires)?{expires:v.pass.expires}:null};
+ return {...(["inner","outer","hq"].includes(v.spokeLevel)?{spokeLevel:v.spokeLevel}:{}),...(v.spokeLift&&["inner","outer","hq"].includes(v.spokeLift.to)&&["inner","outer","hq"].includes(v.spokeLift.from)&&Number.isFinite(v.spokeLift.start)?{spokeLift:{...v.spokeLift,spoke:0,cab:Math.max(0,Math.min(3,Number(v.spokeLift.cab)||0))}}:{}),...(portId==="orbital-station"&&isCity(v)?{habitatRing:ringId(v)}:{}),x:v.x,z:v.z,yaw:v.yaw,pitch:Math.max(-1.4,Math.min(1.4,v.pitch)),elapsed:Math.max(0,Number(v.elapsed)||0),cityPauses:restoreCityPauses(v.cityPauses,v.elapsed),largeShipBoarded:!!v.largeShipBoarded&&(portId==null||stationHasShipyard(portId))&&!isCity(v),pass:Number.isFinite(v.pass?.expires)?{expires:v.pass.expires}:null};
 }
 export function enterCarrierDeck(v,rampEnd){
  const d=v?.carrierDocking;
@@ -69,6 +69,7 @@ export function issueVisitPass(d){
 }
 export function walkCarrier(d,dt,{forward=0,strafe=0,turn=0,pitch=0}={}){
  const p=d?.visitor;if(!p)return 0;
+ if(p.spokeLift){p.yaw+=turn*dt*1.9;p.pitch=Math.max(-1.4,Math.min(1.4,p.pitch+pitch));return 0;}
  dt=Math.max(0,Math.min(.12,dt));p.elapsed+=dt;p.yaw+=turn*dt*1.9;p.pitch=Math.max(-1.4,Math.min(1.4,p.pitch+pitch));
  if(dockPortId(d)==="orbital-station"&&isCity(p))return walkRing(p,dt,{forward,strafe});
  const length=Math.max(1,Math.hypot(forward,strafe)),speed=6*dt/length,dx=(Math.sin(p.yaw)*forward+Math.cos(p.yaw)*strafe)*speed,dz=(-Math.cos(p.yaw)*forward+Math.sin(p.yaw)*strafe)*speed;
