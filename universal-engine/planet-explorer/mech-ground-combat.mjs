@@ -1,7 +1,7 @@
 // Shared game-world contact adapter. Patrol points use exactly the same local
 // transform and height as the terrain renderer, including the longitude seam.
 import {shipLocalToWorld} from "./shipboard.mjs?v=0.8n-crew-walking";
-import {encounterAltitude} from "./surface-security.mjs?v=20261228-mech-combat-fix";
+import {encounterAltitude} from "./surface-security.mjs?v=20261231-personal-combat";
 export const MECH_ENGAGEMENT_RADIUS=200,MECH_ENGAGEMENT_HEIGHT=150;
 export function mechConquestRetain(p,distance,active){
  return !!(active&&p&&Number.isFinite(distance)&&distance<=MECH_ENGAGEMENT_RADIUS&&(p.lift??0)<=MECH_ENGAGEMENT_HEIGHT);

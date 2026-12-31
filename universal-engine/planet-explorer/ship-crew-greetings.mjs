@@ -152,10 +152,11 @@ export class ShipCrewGreetings {
     face(member,this.crew.find(c=>c.id!==member.id&&interior.routine.pair.includes(c.id))):
     member.duty?member.yaw:interior.distance(member)<3.4?face(member,interior):member.yaw,
    seated:member.seated&&pair?.member!==member,
-   motion:this.formal?.member===member?"salute":member.moving?"walk":member.duty?"crew_"+member.duty:member.seated?"Seated":"idle",
+   training:member.training,
+   motion:this.formal?.member===member?"salute":member.moving?"walk":member.training?.motion|| (member.duty?"crew_"+member.duty:member.seated?"Seated":"idle"),
    talking:interior.routine?.phase==="talk"&&interior.routine.pair.includes(member.id),
    speaking:interior.routine?.speech?.speakerId===member.id,
-   time:this.formal?.member===member?this.formal.time:member.duty&&!member.moving?member.dutyTime:null
+   time:this.formal?.member===member?this.formal.time:member.training?.time??(member.duty&&!member.moving?member.dutyTime:null)
   }));
   if(this.formal){
    const formal=this.formal,actor=crew.find(a=>a.id===formal.member.id);

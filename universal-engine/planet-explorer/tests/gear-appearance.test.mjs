@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {SecurityArmory,PORTABLE_GEAR} from '../surface-security.mjs';
 import {GEAR_DESIGNS,GEAR_FINISHES,GEAR_ACCENTS,GEAR_OWNERS,gearAppearance,appearanceColors,appearanceLabel} from '../gear-appearance.mjs';
 const rack={atRack:true};
-test('six fictional model families, compatible alternatives and distinct cosmetic profiles',()=>{
- assert.equal(new Set(Object.values(GEAR_DESIGNS).flat().map(m=>m.id)).size,6);
+test('seven fictional model families, compatible alternatives and distinct cosmetic profiles',()=>{
+ assert.equal(new Set(Object.values(GEAR_DESIGNS).flat().map(m=>m.id)).size,7);
  assert.equal(GEAR_DESIGNS.smg.length,3);
  assert.ok(Object.keys(PORTABLE_GEAR).every(k=>appearanceLabel(k).startsWith('UE-')));
  for(const key of Object.keys(PORTABLE_GEAR))assert.ok(appearanceColors(key).body.every(v=>v>=0&&v<=1));

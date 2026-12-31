@@ -1,4 +1,4 @@
-import {crewPhase} from "./ship-crew-greetings.mjs?v=20261223-defense-watch";
+import {crewPhase} from "./ship-crew-greetings.mjs?v=20261231-deck-training";
 
 const sub=(a,b)=>a.map((x,i)=>x-b[i]);
 const add=(a,b)=>a.map((x,i)=>x+b[i]);
@@ -128,6 +128,13 @@ export function poseAvatarV10Gesture(rig,pose,{motion,time,grip,yaw=0,x=0,z=0}) 
   }
   pose[chest].rotation=combine(angle([1,0,0],lean+deg(adjust.back)),pose[chest].rotation);
   if(twist)pose[hips].rotation=combine(angle(yAxis,twist),pose[hips].rotation);
+  return;
+ }
+ if(motion==="crew_training_guard"||motion==="crew_training_forms"){
+  const t=(time||0)*Math.PI*2,wave=Math.sin(t),forms=motion==="crew_training_forms";
+  arm("R",native([-.24,1.28+.04*wave,.35+(forms?.10*wave:0)]),[0,-.3,1],[0,1,.3],.95,.24,[-.65,-1,.1]);
+  arm("L",native([.24,1.28-.04*wave,.35-(forms?.10*wave:0)]),[0,-.3,1],[0,1,.2],.9,.22,[.65,-1,.1]);
+  pose[chest].rotation=combine(angle(yAxis,forms?.18*wave:0),pose[chest].rotation);
   return;
  }
  if(motion==="crew_sword"){

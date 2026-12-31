@@ -1,5 +1,5 @@
 import {normalizeCabin} from "./ship-personal-cabin.mjs?v=20261228-life";
-import {SecurityArmory,SurfaceEncounter} from "./surface-security.mjs?v=20261228-mech-combat-fix";
+import {SecurityArmory,SurfaceEncounter} from "./surface-security.mjs?v=20261231-personal-combat";
 import {geoLocal} from "./geo.mjs?v=0.8y-harbor";
 import {shipLocalToWorld} from "./shipboard.mjs?v=0.8n-crew-walking";
 import {EXIT_RAMP,SHIP_STERN} from "./ship-hangar-layout.mjs?v=20261229-mech-return";
