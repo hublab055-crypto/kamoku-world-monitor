@@ -19,6 +19,35 @@ export function installCabinLifeUI({get,perform,getGear,notify,getWatchHand}){
  const options=panel.querySelector("[data-options]"),choices=panel.querySelector("[data-choices]"),guests=panel.querySelector("[data-guests]"),status=panel.querySelector("[data-status]");
  const add=(parent,label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",fn);parent.append(b);return b;};
  let opened=false,selection=null,lastKey="";
+ // Load the synth only on first use. Keep the frame alive between visits
+ // so unsaved takes stay in memory until the game page is closed.
+ let pc=null,screen=null;
+ function closePC(){
+  if(!pc?.open)return;
+  screen.contentWindow?.suspendStudio?.();
+  pc.close();
+ }
+ function showPC(){
+  if(!pc){
+   pc=document.createElement("dialog");pc.id="cabin-studio";
+   pc.setAttribute("aria-label","自室PC・ORBIT BGM Studio");
+   pc.style.cssText="width:min(1240px,100vw);height:100%;height:100dvh;max-width:100vw;max-height:100dvh;padding:0;margin:auto;border:0;color:white;background:#10151f;overflow:hidden";
+   const bar=document.createElement("div");
+   bar.style.cssText="display:flex;align-items:center;justify-content:space-between;padding:env(safe-area-inset-top) 14px 0;height:48px;background:#18202d;font:600 14px system-ui";
+   bar.textContent="自室PC　/　ORBIT";
+   const back=add(bar,"自室に戻る ×",closePC);
+   back.style.cssText="min-height:38px;color:white;background:#293849;border:1px solid #62839c;border-radius:7px;padding:4px 14px";
+   screen=document.createElement("iframe");screen.title="ORBIT BGM Studio";
+   screen.allow="microphone 'self'; clipboard-write 'self'";
+   screen.style.cssText="display:block;width:100%;height:calc(100% - 48px - env(safe-area-inset-top));border:0;background:#0d1017";
+   screen.src=new URL("./orbit-studio/index.html",import.meta.url).href;
+   pc.append(bar,screen);host.append(pc);
+   pc.addEventListener("cancel",e=>{e.preventDefault();closePC()});
+   for(const ev of ["keydown","keyup","pointerdown","pointerup","wheel","touchstart","touchend"])pc.addEventListener(ev,e=>e.stopPropagation());
+  }
+  document.exitPointerLock?.();
+  pc.showModal();screen.focus();
+ }
  const interior=()=>{const v=get();return v?.active&&v.kind==="surface-to-surface"&&!v.carrierDocking?.visitor?v.interior:null;};
  function run(id,a,key){
   const r=perform?.(id,a,key);status.textContent=r?.message||"";if(r?.message)notify?.(r.message);
@@ -28,7 +57,7 @@ export function installCabinLifeUI({get,perform,getGear,notify,getWatchHand}){
  function update(force=false){
   const i=interior(),inCabin=i?.deck==="upper"&&cabinContains(i.x,i.z);
   const room=i?.deck==="upper"&&crewCabinAt(i.x,i.z);sign.hidden=!room;if(room)sign.textContent="🚪 "+room.name;
-  open.hidden=!inCabin;if(!inCabin){opened=false;selection=null;panel.hidden=true;return;}
+  open.hidden=!inCabin;if(!inCabin){closePC();opened=false;selection=null;panel.hidden=true;return;}
   // Keep the editor and life menu mutually exclusive.
   if(!document.getElementById("personal-cabin-panel")?.hidden){opened=false;selection=null;}
   panel.hidden=!opened;if(!opened)return;
@@ -37,6 +66,12 @@ export function installCabinLifeUI({get,perform,getGear,notify,getWatchHand}){
   if(!force&&lastKey===key)return;lastKey=key;
   panel.querySelector("[data-life]").textContent="食事 "+l.food+"　飲み物 "+l.drink+"　休息 "+Math.round(l.energy)+"%　空腹 "+Math.round(l.hunger)+"%　渇き "+Math.round(l.thirst)+"%";
   options.replaceChildren();choices.replaceChildren();guests.replaceChildren();
+  if(i.personalCabin.items.some(f=>f.kind==="desk")){
+   const usable=nearby.some(f=>f.kind==="desk");
+   const launch=add(options,usable?"💻 自室PC ｜ BGMスタジオ":"💻 デスクに近づくとPCが使えます",showPC);
+   launch.disabled=!usable;
+   if(!usable)launch.style.opacity=".7";
+  }
   if(activity){add(options,activity.action==="sit"||activity.action==="sleep"?"🚶 立つ":"終了",()=>run(activity.id,"stand"));return;}
   if(!nearby.length){const message=document.createElement("span");message.textContent="ベッド・椅子・クローゼットなどに近づいてください。展示棚と整備台は自室編集から配置できます。";options.append(message);}
   for(const f of nearby){
