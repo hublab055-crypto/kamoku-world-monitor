@@ -1,6 +1,7 @@
+import {refineAvatarFace,useAvatarFaceDetail} from "./avatar-detail.mjs?v=20270101-person-detail-merge";
 import {actorPhase,humanBuild} from "./avatar-human-motion.mjs?v=human3";
 import {avatarBaseModel,avatarModelScale,avatarMeshPalette,avatarModelProfile,juvenileAvatar,avatarSafeOutfit,avatarSafeAppearance} from "./avatar-model-profiles.mjs";
-import {avatarSurfaceParams,avatarViewOrigin,AVATAR_SURFACE_GLSL} from "./avatar-surface.mjs?v=20270101-human-detail-2";
+import {avatarSurfaceParams,avatarViewOrigin,AVATAR_SURFACE_GLSL} from "./avatar-surface.mjs?v=20270101-person-detail-merge";
 import {shipSeatOffset} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
 import {deformAvatarV10Face} from "./avatar-v10-face.mjs?v=1";
 import {deformAvatarReviewFace} from "./avatar-review-face.mjs?v=human3";
@@ -268,6 +269,7 @@ const asFloat=m=>new Float32Array(m);
 export class SkinnedFrontierAsset{
  constructor(gl,raw,{model=null}={}){
   this.gl=gl;this.rig=parseFrontierRig(raw);this.disposed=false;this.instances=new Map();
+  this.detailTriangleDelta=0;
   // The legacy clothed-silhouette fallback stays selectable, but is no
   // longer the default body in the study/swim base-body modes.
   this.rig.studyModelBust=["lyra","mina","sera"].includes(model);
@@ -282,6 +284,14 @@ export class SkinnedFrontierAsset{
    this.program=createProgram(gl);
    this.rig.images.forEach((img,i)=>{if(img)this.textures.set(i,loadTexture(gl,img,this));});
    this.meshes=this.rig.primitives.map(pr=>({...mesh(gl,pr),texture:this.textures.get(pr.textureImage)||null}));
+   // Keep source primitive indices for the latest facial and motion tracks.
+   // Only the near-detail variant uses the denser VAO, sharing the rig/texture.
+   if(this.rig.isV10)for(const part of this.meshes){
+    const dense=refineAvatarFace(part.source);
+    if(dense===part.source)continue;
+    part.detail={...mesh(gl,dense),texture:part.texture};
+    this.detailTriangleDelta+=(dense.indices.length-part.source.indices.length)/3;
+   }
    this.boneTexture=gl.createTexture();
    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.boneTexture);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
@@ -291,7 +301,7 @@ export class SkinnedFrontierAsset{
    this.u=Object.fromEntries(["uVP","uAvatar","uNode","uBones","uSkin","uMorph","uScale","uCenter","uLight","uColorTexture","uTextured","uLinearColor","uGloves","uGloveColor","uLinearShape","uBodyTop","uBodyMid","uBodyLow","uReviewA","uReviewB","uReviewC","uReviewD","uReviewVol","uReviewShape","uReviewFirm","uReviewHair","uReviewMotion","uReviewHairMesh","uStudySculpt","uStudyLimbs","uStudyMotion","uStudyLandmarks","uOpacity","uProfileTint","uProfileHair","uSurfaceParams","uViewOrigin","uSwimBody","uSwimFabric","uSwimStyle","uSwimColor","uAnatomy"].map(k=>[k,gl.getUniformLocation(this.program,k)]));
   }catch(error){this.destroy();throw error;}
  }
- get triangles(){return this.rig.triangles;}
+ get triangles(){return this.rig.triangles+this.detailTriangleDelta;}
  ensureAnatomicalBody(){
   if(this.proceduralAttempted||this.disposed||!this.rig.isV10)return this.proceduralBody;
   this.proceduralAttempted=true;
@@ -392,9 +402,13 @@ export class SkinnedFrontierAsset{
    avatar=matMultiply(avatar,t);
   }
   if(scale!==1){const sm=matIdentity();sm[0]=sm[5]=sm[10]=scale;avatar=matMultiply(avatar,sm);}
-  this.instances.get(id).avatarScale=scale;
+  const instance=this.instances.get(id);
+  instance.avatarScale=scale;
+  const viewOrigin=avatarViewOrigin(vp,avatar);
+  const faceDetail=rig.isV10&&useAvatarFaceDetail(viewOrigin,instance.faceDetail);
+  instance.faceDetail=faceDetail;
   gl.uniformMatrix4fv(this.u.uAvatar,false,asFloat(avatar));
-  gl.uniform4fv(this.u.uViewOrigin,asFloat(avatarViewOrigin(vp,avatar)));
+  gl.uniform4fv(this.u.uViewOrigin,asFloat(viewOrigin));
   gl.uniform1f(this.u.uScale,rig.scale);
   gl.uniform3fv(this.u.uCenter,asFloat(rig.center));
   gl.uniform3fv(this.u.uLight,asFloat(light));
@@ -471,7 +485,7 @@ export class SkinnedFrontierAsset{
    gl.getParameter(gl.BLEND_SRC_ALPHA),gl.getParameter(gl.BLEND_DST_ALPHA)];
   for(const pass of (inspection?["inside","outside"]:["outside"])){
   for(let i=0;i<this.meshes.length;i++){
-   const m=this.meshes[i],source=m.source;
+   const part=this.meshes[i],m=faceDetail&&part.detail?part.detail:part,source=m.source;
    if(source.inspectLayer){
     if(pass!=="inside"||!inspectVisible(source.inspectLayer))continue;
    }else if(pass==="inside")continue;
@@ -536,7 +550,7 @@ export class SkinnedFrontierAsset{
  }
  destroy(){
   this.disposed=true;const gl=this.gl;
-  for(const m of this.meshes||[]){
+  for(const part of this.meshes||[])for(const m of [part,part.detail].filter(Boolean)){
    for(const b of m.buffers)gl.deleteBuffer(b);
    gl.deleteBuffer(m.indices);gl.deleteVertexArray(m.vao);
   }
