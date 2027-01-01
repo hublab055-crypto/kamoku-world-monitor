@@ -4,7 +4,7 @@ import {flightNoise,glideStep,glideLine,advanceOpening,aperture,blackout,dialogu
 import {scheduledStarwayContacts} from "./starway-traffic.mjs?v=20261231-orbital-nav";
 import {facilityDistance,facilitySiteClear,groundFacilities} from "./starway-facility-scene.mjs?v=20261231-physical";
 import {industryActive} from "./starway-industries.mjs?v=20261231-physical";
-import {AdaptiveAudio,assessThreat} from "./adaptive-audio.mjs?v=20261231-lucas";
+import {AdaptiveAudio,assessThreat,isAccidentStage,audioProfile,alarmCue} from "./adaptive-audio.mjs?v=20270101-family";
 import {SpaceEffects,defaultSpaceMode,vesselThrust} from "./space-effects.mjs?v=20261231-lucas";
 import {installStarwayUI} from "./starway-ui.mjs?v=20261231-orbital-nav";
 import {COMPANY_TICK_SECONDS,starwayOrbitalContacts} from "./starway-company.mjs?v=20261231-orbital-nav";
@@ -544,7 +544,7 @@ function advanceSurfaceSecurity(v,combat,dt){
 // Brief local game-warning tone. Browsers may require an initial user gesture.
 let shipAlarmAudio=null;
 const updateFlightNoise=flightNoise();
-const adaptiveAudio=new AdaptiveAudio({defaultMode:defaultSpaceMode(monitorEdition)});
+const adaptiveAudio=new AdaptiveAudio({defaultMode:defaultSpaceMode(monitorEdition),defaultFamily:monitorEdition});
 const spaceEffects=new SpaceEffects();
 adaptiveAudio.installControls();
 let audioThreat=0,audioThreatTimer=0,lastAdaptiveAlarm=-Infinity;
@@ -569,7 +569,9 @@ function updateAdaptiveMusic(dt,active){
   audioThreat=assessThreat({groundEnemies:nearby,guards,radar,wave:!!encounter?.waveRunning,spaceEnemies:enemies,shots,damaged:!!(space&&c?.player?.shieldFlash>0)});
   if(v?.active&&previous<.45&&audioThreat>=.55&&shipAlarmAudio?.currentTime-lastAdaptiveAlarm>12)playShipAlarm();
  }
- adaptiveAudio.tick(dt,{threat:audioThreat,speaking:!!crewVoice?.activeSpeaker,active:enabled});
+ const accident=monitorEdition&&(!monitorLesson||isAccidentStage(monitorLesson.stage));
+ const profile=audioProfile(adaptiveAudio.family);
+ adaptiveAudio.tick(dt,{threat:audioThreat,speaking:!!crewVoice?.activeSpeaker,active:enabled,silent:accident});
  const shipActive=!!v?.active,deck=v?.interior?.deck,grounded=!shipActive||v.isGrounded?.();
  const onboard=shipActive&&!v.carrierDocking?.visitor&&!v.interior?.mechEVA&&!["roof","roof-ramp","ramp","outside"].includes(deck)&&!(v.inChamber?.()&&v.airlock?.pressure<.05)&&!(v.roofChamber?.()&&v.roofAirlock?.pressure<.05);
  const body=bodyById((shipActive&&v.flightBodyId)||solarSystem?.currentId);
@@ -582,8 +584,8 @@ function updateAdaptiveMusic(dt,active){
  if(!shipActive&&controller&&surfaceShip?.present(solarSystem?.currentId)){const pos=surfaceShip.offsetFromCoords(controller.origin,controller.x,controller.z,planet.radiusM);distance=pos?Math.hypot(pos.x-controller.x,pos.z-controller.z):Infinity;}
  const shots=(c?.takeSoundEvents?.()||[]).map(s=>({...s,distance:s.own?distance:s.distance}));
  const descent=monitorEdition&&monitorLesson?.opening&&["opening","reentry"].includes(monitorLesson.stage);
- updateFlightNoise(shipAlarmAudio,descent&&enabled&&!document.hidden?v:null,adaptiveAudio.effectsVolume*(crewVoice?.activeSpeaker ? .55:1));
- spaceEffects.tick({mode:adaptiveAudio.spaceMode,volume:adaptiveAudio.effectsVolume,pressure,onboard,own:true,distance,thrust:vesselThrust(v),shots,active:enabled&&!document.hidden});
+ updateFlightNoise(shipAlarmAudio,descent&&enabled&&!document.hidden?v:null,adaptiveAudio.effectsVolume*profile.effects*(crewVoice?.activeSpeaker ? .55:1));
+ spaceEffects.tick({mode:adaptiveAudio.spaceMode,volume:adaptiveAudio.effectsVolume*profile.effects,pressure,onboard,own:true,distance,thrust:vesselThrust(v),shots,active:enabled&&!document.hidden});
 }
 function prepareShipAlarmAudio(){
  try{const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;if(!Audio)return;
@@ -596,7 +598,8 @@ function playShipAlarm(){
  const ctx=shipAlarmAudio;if(ctx?.state!=="running")return;
  try{const start=ctx.currentTime;lastAdaptiveAlarm=start;adaptiveAudio.duck(1.3);
   if(adaptiveAudio.alarmVolume<=0)return;
-  for(let k=0;k<3;k++){const osc=ctx.createOscillator(),g=ctx.createGain(),t=start+.28*k;osc.type="triangle";osc.frequency.value=k===1?580:720;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(Math.max(.001,.09*adaptiveAudio.alarmVolume),t+.025);g.gain.exponentialRampToValueAtTime(.001,t+.20);osc.connect(g);g.connect(ctx.destination);osc.start(t);osc.stop(t+.22);}
+  const cue=alarmCue(adaptiveAudio.family),profile=audioProfile(adaptiveAudio.family);
+  for(let k=0;k<cue.frequencies.length;k++){const osc=ctx.createOscillator(),g=ctx.createGain(),t=start+cue.interval*k;osc.type=cue.type;osc.frequency.value=cue.frequencies[k];g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(Math.max(.001,.09*adaptiveAudio.alarmVolume*profile.alarm),t+cue.attack);g.gain.exponentialRampToValueAtTime(.001,t+cue.release);osc.connect(g);g.connect(ctx.destination);osc.start(t);osc.stop(t+cue.release+.02);}
  }catch(_){/* Voice and visual warning remain available. */}
 }
 function advanceShipGroundRadar(v,combat,dt){
@@ -4147,7 +4150,7 @@ function playMechBoom(strength=1){
  const ac=shipAlarmAudio;if(ac?.state!=="running")return;
  try{const t=ac.currentTime,seconds=.48,buf=ac.createBuffer(1,Math.ceil(ac.sampleRate*seconds),ac.sampleRate),samples=buf.getChannelData(0);
   let last=0;for(let i=0;i<samples.length;i++){last=.86*last+.14*(Math.random()*2-1);samples[i]=last*Math.exp(-8*i/samples.length);}
-  const source=ac.createBufferSource(),filter=ac.createBiquadFilter(),gain=ac.createGain();source.buffer=buf;filter.type="lowpass";filter.frequency.value=145;gain.gain.value=Math.min(.50,.28*strength);source.connect(filter);filter.connect(gain);gain.connect(ac.destination);source.start(t);}
+  const source=ac.createBufferSource(),filter=ac.createBiquadFilter(),gain=ac.createGain();source.buffer=buf;filter.type="lowpass";filter.frequency.value=145;gain.gain.value=Math.min(.50,.28*strength)*adaptiveAudio.effectsVolume*audioProfile(adaptiveAudio.family).effects;source.connect(filter);filter.connect(gain);gain.connect(ac.destination);source.start(t);}
  catch(_){/* Sound is optional; the visual effect remains. */}
 }
 function mechSonic(p){log("M-01：音速突破 M"+(p.mach??1).toFixed(2));playMechBoom(1);}
