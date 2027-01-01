@@ -1,7 +1,7 @@
 import {meleeParts} from "./m01-weapons.mjs";
 import {jetPlume} from "./m01-exhaust.mjs";
-import {updateTrail} from "./m01-flight.mjs";
-import {flightVelocity,landingEffect,sonicState} from "./mech-aerospace.mjs?v=m01-20270102";
+import {updateTrail} from "./m01-flight.mjs?v=level-jet1";
+import {flightVelocity,landingEffect,sonicState} from "./mech-aerospace.mjs?v=level-jet1";
 import {advanceMechGait,mechGaitLegs,mechFlightRoot,mechFlightPoint} from "./mech-motion.mjs?v=20261230-mech-navigation";
 import {advanceMechBoot,mechReady,mechAimTarget,stepMechEVA,MECH_FUEL_MAX} from "./mech-mission.mjs?v=m01-20270102";
 // UE original M-01 walker, all dimensions in game metres. This is a game
@@ -49,7 +49,7 @@ export function stepMech(p,input,dt,{surface=false,space=false,ground,blocked=()
  let vx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)/norm*walkLimit,vz=(-Math.cos(yaw)*forward+Math.sin(yaw)*side)/norm*walkLimit,boost=false,boostTime=0;
  const oldGround=ground?.(p.x,p.z),oldY=Number.isFinite(p.y)?p.y:(oldGround??0)+oldLift;
  if(surface&&(thrust||oldLift>.001||up)){
-  const d=flightVelocity({...p,y:oldY,vx:p.vx??vx,vz:p.vz??vz},{forward:forward*(input.carrying?.65:1),side:side*(input.carrying?.65:1),yaw,up,down,verticalAxis:input.vertical,dash:!!input.dash,thrust,dt,environment,fuel,oldLift});
+  const d=flightVelocity({...p,y:oldY,vx:p.vx??vx,vz:p.vz??vz},{forward:forward*(input.carrying?.65:1),side:side*(input.carrying?.65:1),yaw,up,down,levelFlight:input.levelFlight,verticalAxis:input.vertical,dash:!!input.dash,thrust,dt,environment,fuel,oldLift});
   ({vx,vz,vy,fuel,boost,boostTime}=d);
   if(!thrust&&oldLift<.05&&up){vx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)/norm*walkLimit;vz=(-Math.cos(yaw)*forward+Math.sin(yaw)*side)/norm*walkLimit;}
  }
@@ -65,7 +65,7 @@ export function stepMech(p,input,dt,{surface=false,space=false,ground,blocked=()
  const stance=surface?(landingRemaining>landingDuration*.46?.17:1):p.standRequested===true?1:0,progress=clamp((p.mechStance??stance)+(stance-(p.mechStance??stance))*Math.min(1,dt*6),0,1);
  const speed=Math.hypot(vx,vz)*(forward<0?-1:1);
  const hull=Math.max(0,(p.hull??200)-(effect?.impactDamage??0));
- const horizontal=Math.hypot(vx,vz),leanTarget=lift>.5&&thrust&&horizontal>45?Math.min(1.45,Math.atan2(horizontal,Math.max(1,Math.abs(vy)))):0;
+ const horizontal=Math.hypot(vx,vz),leanTarget=lift>.5&&thrust&&(horizontal>45||input.cruise&&horizontal>5)?Math.min(1.45,Math.atan2(horizontal,Math.max(1,Math.abs(vy)))):0;
  const flightLean=impact||lift<=.05?0:(p.flightLean??0)+(leanTarget-(p.flightLean??0))*Math.min(1,dt*4.5);
  const travelYaw=leanTarget>0?Math.atan2(vx,-vz):yaw,oldVisual=p.flightVisualYaw??yaw;
  const flightVisualYaw=flightLean>.02?oldVisual+Math.atan2(Math.sin(travelYaw-oldVisual),Math.cos(travelYaw-oldVisual))*Math.min(1,dt*6):yaw;

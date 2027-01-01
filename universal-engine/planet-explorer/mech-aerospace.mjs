@@ -10,7 +10,7 @@ export function flightAir(height,environment={}){
  const temperature=Math.max(185,finite(environment.temperatureC,16)+273.15-Math.min(10000,h)*.0065);
  return {density,soundSpeed:density>1e-5?Math.sqrt(1.4*287*temperature):0,space:h>=SPACE_BOUNDARY_M};
 }
-export function flightVelocity(p,{forward,side,yaw,up,down,verticalAxis,dash,thrust,dt,environment={},fuel,oldLift}){
+export function flightVelocity(p,{forward,side,yaw,up,down,levelFlight,verticalAxis,dash,thrust,dt,environment={},fuel,oldLift}){
  const h=Math.max(0,finite(p.y,oldLift)),air=flightAir(h,environment),r=Math.max(10000,finite(environment.radiusM,6371000));
  const g=Math.max(.02,finite(environment.gravity,9.81)*(r/(r+h))**2);
  const boostTime=thrust&&dash&&(up||down||Math.hypot(forward,side)>.05)?(p.boostTime??0)+dt:0;
@@ -23,7 +23,10 @@ export function flightVelocity(p,{forward,side,yaw,up,down,verticalAxis,dash,thr
  if(thrust){
   // Smooth acceleration and active braking instead of teleporting velocities.
   const accel=boost?185:Math.hypot(vx,vy,vz)>30?95:35;
-  vx=move(vx,targetX,accel*dt);vz=move(vz,targetZ,accel*dt);vy=move(vy,(axis)*vertical/n,accel*dt);
+  vx=move(vx,targetX,accel*dt);vz=move(vz,targetZ,accel*dt);
+  // With the stick centred, arrest even a boosted climb without kilometres of drift.
+  const arrest=levelFlight&&!axis?Math.max(accel,Math.abs(vy)*8):accel;
+  vy=move(vy,axis*vertical/n,arrest*dt);
   fuel=Math.max(0,fuel-dt*(.30+.12*Math.min(1,Math.hypot(forward,side,axis))+(boost?.34:0)));
  }else{
   // Thin air preserves momentum; aerodynamic drag reduces terminal fall speed

@@ -204,6 +204,14 @@ test("live orbit UI boards at pad, runs real airlock, releases EVA and returns",
  for(let n=0;n<14;n++)ui.update(.05);assert.ok(f.drive.z>EXIT_RAMP.end+2);assert.equal(f.drive.flightEngaged,false);
  up.pointerdown(event);for(let n=0;n<8;n++)ui.update(.05);up.pointerup(event);ui.update(.05);
  assert.equal(f.drive.flightEngaged,true);assert.equal(v.interior.mechEVA,true);
+ click("level");ui.update(.05);
+ assert.equal(f.drive.cruiseThrottle,1);
+ const slider=mechPanel.querySelector("[data-cruise]");
+ slider.value="50";slider.input();ui.update(.05);
+ assert.equal(f.drive.cruiseThrottle,.5);
+ assert.ok(Math.abs(f.drive.speed-12)<1e-6);
+ click("level");ui.update(.05);
+ assert.equal(f.drive.cruiseThrottle,0);assert.equal(f.drive.speed,0);
  const p=f.drive;
  contacts=[{id:"near",name:"近距離機",x:p.x+5,y:p.y+4.42,z:p.z-10,hp:50,faction:"hostile"},{id:"far",name:"遠距離機",x:p.x+10,y:p.y+4.42,z:p.z-80,hp:50,faction:"hostile"}];
  item.gear.hand="autocannon";item.gear.shoulder="missile";ui.update(.05);
