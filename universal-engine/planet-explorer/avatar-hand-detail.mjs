@@ -74,8 +74,27 @@ export function refineAvatarHands(rig){
    Object.assign(p,refined,{handRefined:true});
   }
   const base=(x,y,z,a,b)=>[x,y,z,a,b,hand,flex,clamp((y-14)/41)];
-  replace(palm,[
-   base(0,-14,0,1,1),base(0,-6,0,20,26),base(0,5,0,22,30),
+  // Grow the wrist directly from the palm. Follow the actual elbow axis
+  // beneath the cuff, with the proximal rings fully owned by the forearm.
+  const lower=bone("LowerArm"),arm=skin.inverseBind[lower];
+  const dy=arm?-arm[13]-origin[1]:0;
+  const wrist=[];
+  if(dy>80*unit&&dy<450*unit){
+   const sx=sign*(-arm[12]-origin[0])/dy,sz=(-arm[14]-origin[2])/dy;
+   // y, thickness, width, hand weight, tone, thumb-side bias
+   for(const [y,a,b,w,tone,bias] of [
+    [-48,1,1,0,1,0],[-42,24,31,0,1,0],[-31,23,30,0,1,0],
+    [-22,22,29,.04,1,-.4],[-15,21.5,29.5,.13,1,-1.1],
+    [-10,21,30,.24,1,-1.5],[-6,20.6,29.4,.35,1,-.5],
+    [-2,20,29,.46,1,.4],[0,19.7,28.8,.53,.98,.7],
+    [2,20.3,29,.61,1,.9],[6,21,30,.76,1,.8],
+    [11,21.7,32,.91,1,.8],[16,22,34,1,1,1]
+   ]){
+    const rise=Math.max(0,-y);
+    wrist.push([rise*sx+Math.max(0,y)*.12,y,rise*sz+bias,a,b,lower,hand,w,tone]);
+   }
+  }else wrist.push(base(0,-14,0,1,1),base(0,-6,0,20,26),base(0,5,0,22,30));
+  replace(palm,[...wrist,
    base(3,22,1,22,36),base(6,37,2,22,42),base(10,52,1,21,45),
    base(13,64,0,19,44),base(15,73,0,15,41),base(16,79,1,9,36),base(16,82,3,.1,.1)
   ],skinTone,24);
