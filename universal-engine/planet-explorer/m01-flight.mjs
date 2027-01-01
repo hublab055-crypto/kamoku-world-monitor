@@ -5,17 +5,6 @@ export function flightControls(input,stick,held){
   up:vertical>0,down:vertical<0,vertical,levelFlight:true};
 }
 
-export function jetPlume(x,y,z,p,k){
- const t=(p.jetTime??0)*17+k*2;
- const length=(p.boost?3.6:1.25+Math.min(1,Math.abs(p.vy||0)*.06))*(1+.065*Math.sin(t));
- return Array.from({length:9},(_,i)=>{
-  const u=i/8,r=.29*(1-.67*u),a=t-i*1.5;
-  return {shape:"sphere",center:true,x:x+.09*u*Math.sin(a),y:y-length*(.09+.11*i),
-   z:z+.07*u*Math.cos(a),w:r,h:length*.28,d:r,
-   color:[.88-.76*u,1-.35*u,1],alpha:1-.94*u};
- });
-}
-
 // Sample the actual path, so banking or a change of heading leaves curved wakes.
 export function updateTrail(p,dt){
  const tail=(p.trail??[]).map(q=>({...q,age:q.age+dt})).filter(q=>q.age<2);
