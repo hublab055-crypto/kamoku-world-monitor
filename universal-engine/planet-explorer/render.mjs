@@ -1,3 +1,4 @@
+import {repairPose,finishPass,toolPath} from "./generator-core.mjs";
 import {cockpitWeapons} from "./m01-weapons.mjs";
 import {watchGeometry} from "./watch-case.mjs?v=orbitHD";
 import {solarAtlas,shadowFragment} from "./solar-shadows.mjs?v=1";
@@ -62,14 +63,14 @@ import {HOTPLATE,hotplateButton,HOTPLATE_TARGET} from "./wax-hotplate.mjs?v=2026
 import {GAUGES,rackPoint} from "./machining-metrology.mjs?v=20261222-walk-clearance";
 import {zoomWorkpiecePose} from "./workshop-local-controls.mjs?v=20261222-walk-clearance";
 import {machinePoseFor,stockPoint,spindleState,chipParticles} from "./manual-machining-visual.mjs?v=20261222-walk-clearance";
-import {MACHINES,handwheelPoints,nearMachine,isTurning,isLive,spindleHandwheelPoints,machineDialAngle,FIVE_AXIS_HOLDERS} from "./manual-machining.mjs?v=20261222-walk-clearance";
+import {ManualMachine,MACHINES,handwheelPoints,nearMachine,isTurning,isLive,spindleHandwheelPoints,machineDialAngle,FIVE_AXIS_HOLDERS} from "./manual-machining.mjs?v=20261222-walk-clearance";
 import {ownerMechanismPoseOverrides} from "./cad-world-motion.mjs?v=20261124";
 import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
 import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20270101-departure-rescue";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=portrait3";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=anatomy4";
 import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=20270101-bridge-five";
 import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=detail27";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
@@ -111,7 +112,7 @@ import {rotZ} from "./rig.mjs?v=0.8p-fishing-motion";
 import {CameraController} from "./camera-controller.mjs";
 import {fogForGround,normalizeFogMode,sceneryRadiusForQuality,AdaptiveTerrainLOD} from "./atmosphere-lod.mjs";
 import {environmentOptics,opticalFog,colonyHaze,softShadowGeometry,SKY_VERT,SKY_FRAG} from "./environment-optics.mjs?v=continuous-fall-2";
-import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=portrait3";
+import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=anatomy4";
 import {CATALOG} from "./lifestyle.mjs";
 import {enemyMotion,HUMANOID_MONSTERS} from "./enemy-motion.mjs";
 import {furnitureGeometry,campGeometry,flameGeometry,dishGeometry} from "./lifestyle-geometry.mjs";
@@ -2822,6 +2823,17 @@ export class ExplorerRenderer{
      let point=stockPoint(kind,pose,base,phase.stock),rotation=kind==="lathe"?mul(rotX((pose.bAngle??0)*Math.PI/180),mul(rz(phase.stock),rotateY(-Math.PI/2))):I;
      if(machine.waxHotplate){point=[HOTPLATE.x,HOTPLATE.top+.015,HOTPLATE.z];rotation=I;}else if(machine.waxBond&&kind==="mill"){draw("cube",point[0],point[1]-.003,point[2],q.width,.003,q.depth,[.92,.65,.21]);}
      if(grip){rotation=grip.rotation??rotateY(grip.yaw??0);point=[grip.x-rotation[4]*q.height/2,grip.y-rotation[5]*q.height/2,grip.z-rotation[6]*q.height/2];}
+     const lesson=this.monitorStory;
+     if(kind==="lathe"&&lesson?.stage==="cutting"&&lesson.cutStep>=10){
+      const step=lesson.cutStep-10,path=toolPath(step,Math.min(1,lesson.workElapsed/.45));
+      if(step===0)path[1]=39;
+      const tip=stockPoint(kind,pose,path,phase.stock);
+      const side=step===0||step>=2&&step<10;
+      const angle=side?Math.atan2(tip[1]-pose.stock[1],tip[0]-pose.stock[0]):0;
+      const axis=side?[Math.cos(angle),Math.sin(angle),0]:[0,0,1];
+      const size=step===1?.026:side?.016:.008;
+      solid("cylinder",tip.map((v,i)=>v+axis[i]*.08),[size,.16,size],[.9,.67,.29],side?rz(angle-Math.PI/2):rotX(Math.PI/2),true);
+     }
      machineParts.push({q,point,rotation});
      if(machine.zoomWorkpiece&&!grip&&!machine.waxHotplate){const view=machine.zoomView??{yaw:0,pitch:0},turn=mul(rotateY(view.yaw),rotX(view.pitch)),zoomRotation=mul(turn,rotation),zoom=zoomWorkpiecePose(station,q,zoomRotation);if(zoom){machineParts.push({q,point:zoom.point,rotation:zoomRotation,factor:zoom.factor});const center=zoom.point.map((v,i)=>v+zoomRotation[4+i]*q.height*zoom.factor/2),origin=stockPoint(kind,pose,base.map((v,i)=>i===2?v+q.height*500:v),phase.stock),tip=pose.tip;if(tip&&Math.hypot(...tip.map((v,i)=>v-origin[i]))<machine.stockSize*.0011){const d=tip.map((v,i)=>(v-origin[i])*zoom.factor),shift=[0,1,2].map(i=>turn[i]*d[0]+turn[4+i]*d[1]+turn[8+i]*d[2]),t=center.map((v,i)=>v+shift[i]),width=Math.max(.003,Math.min(.04,machine.diameter*.001*zoom.factor));const latheTool=kind==="lathe"&&!String(machine.tool).startsWith("live-");const axis=latheTool?[-1,0,0]:[0,1,0],dir=[0,1,2].map(i=>turn[i]*axis[0]+turn[4+i]*axis[1]+turn[8+i]*axis[2]),len=.028*zoom.factor;solid("cube",t.map((v,i)=>v+dir[i]*len/2),latheTool?[len,.008*zoom.factor,.008*zoom.factor]:[width,len,width],[.9,.65,.3],turn,true);}const key="ZOOM X"+zoom.factor.toFixed(1);if(!labelCache.has(key)){const b=builder();holoLetters(b,key,0,.025,0,{size:.007,color:[.68,.95,1]});if(labelCache.size>256){for(const [k,v] of labelCache)if(k.startsWith("ZOOM X")){v.destroy();labelCache.delete(k);}}labelCache.set(key,new Mesh(this.gl,b));}this.drawMesh(labelCache.get(key),mul(vp,mul(translate(station.x-.40,1.57,station.z+.25),rotateY(-Math.PI/2))),[1,1,1],1,1);}}
 
@@ -3921,7 +3933,52 @@ export class ExplorerRenderer{
     {const er=ENGINE_ROOM,plant=v.powerPlant,draw=(x,y,z,w,h,d,color)=>this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(vp,multiply4(translate(x,y,z),scale3(w,h,d))),[.75,.9,1],1,.86,color);
      if(!v.interior.engineRoomDoorOpen)draw(0,er.doorHeight/2,er.wallZ,er.doorHalf*2,er.doorHeight,.22,[.24,.34,.40]);
      const color=plant?.failed?[.95,.18,.10]:plant?.load>100?[1,.6,.12]:[.15,.8,.85];
-     for(const dx of [-.72,0,.72])draw(GENERATOR.x+dx,1.65,GENERATOR.z+GENERATOR.depth/2+.02,.25,1.2,.06,color);
+     // The service port faces the engine-room aisle (+Z).
+     const lesson=this.monitorStory,repair=lesson?.stage==="repairing";
+     const p=repairPose(repair?lesson.workElapsed:16);
+     const cx=GENERATOR.x,cy=1.46,cz=GENERATOR.z+1.31;
+     const steel=[.62,.71,.79],dark=[.09,.13,.17],gold=[.94,.59,.2];
+     const place=(shape,x,y,z,w,h,d,tint,rot=rotZ(0))=>{
+      const model=multiply4(translate(x,y,z),multiply4(rot,multiply4(scale3(w,h,d),translate(0,-.5,0))));
+      this.drawMesh(this.ownerPrimitiveMeshes[shape],multiply4(vp,model),[.65,.82,.65],1,.86,tint);
+     };
+     const disk=(x,y,z,d,h,c)=>place("cylinder",x,y,z,d,h,d,c,rotX(Math.PI/2));
+     disk(cx,cy,cz,1.82,.18,dark);
+     for(let i=0;i<16;i++){
+      const a=i*Math.PI/8,x=cx+.69*Math.cos(a),y=cy+.69*Math.sin(a);
+      place("cube",x,y,cz+.13,.39,.23,.28,i%2?steel:[.29,.38,.45],rotZ(a));
+      place("cube",x,y,cz+.28,.27,.04,.025,repair?(p.power*16>i?[.1,.9,1]:dark):color,rotZ(a));
+     }
+     disk(cx,cy,cz+.105,1.04,.04,[.025,.042,.06]);
+     if(repair||!plant?.failed||lesson?.generatorReady){
+      const u=p.seat,h=this.hangarBuggy?.()?.handling,lift=repair&&this.coreLift&&h&&p.travel<1;
+      const x=lift?h.x:cx*u,y=lift?h.y-.42:1.83+(cy-1.83)*u,z=lift?h.z:-8.15+(cz+.16+8.15)*u;
+      if(lift)place("cube",x,h.y-.1,z,.055,.2,.055,gold);
+      const meshes=this.ownerPrimitiveMeshes;
+      if(!meshes.generatorCore||this.coreSource!==this.coreShape){
+       let data=this.coreShape;
+       if(!data){
+        const blank=new ManualMachine("lathe",.5);blank.clampStock();
+        for(let i=0;i<18;i++)finishPass(blank,i);
+        data=blank.previewPart().cadMesh;
+       }
+       meshes.generatorCore?.destroy();meshes.generatorCore=new Mesh(this.gl,cadMeshGeometry(data));this.coreSource=this.coreShape;
+      }
+      place("generatorCore",x,y,z,.72,.72,.72,steel,rotateY(-Math.PI/2));
+      if(u===1)disk(cx,cy,cz+.43+.56*(1-p.shaft),.15,.28,gold);
+      for(const b of p.bolts){
+       if(!b.active&&!b.depth)continue;
+       const a=b.id*Math.PI/4,bx=cx+.282*Math.cos(a),by=cy+.282*Math.sin(a),bz=cz+.54+.13*(1-b.depth);
+       disk(bx,by,bz-.06,.042,.15,dark);
+       disk(bx,by,bz,.079,.04,gold);
+       place("cube",bx,by,bz+.022,.045,.012,.006,dark,rotZ(b.depth*19));
+       if(b.active){
+        disk(bx,by,bz+.12,.063,.21,steel);
+        place("cube",bx+.09,by,bz+.26,.27,.095,.14,gold);
+        place("cube",bx+.18,by-.08,bz+.26,.07,.2,.1,dark);
+       }
+      }
+     }
      draw(ENGINE_PANEL.x,1.4,ENGINE_PANEL.z,.9,.08,.48,color);
      draw(RESERVE_BANK.x,1.6,RESERVE_BANK.z+RESERVE_BANK.depth/2+.02,RESERVE_BANK.width*Math.max(.03,(plant?.reserveSeconds??60)/60),.10,.06,[.2,.75,.95]);
     }
@@ -3945,13 +4002,7 @@ export class ExplorerRenderer{
     this.drawSecurityGear(vp,multiply4(translate(camera.eye[0]+Math.sin(yaw)*.51,camera.eye[1]-1.52,camera.eye[2]+Math.cos(yaw)*.51),rotateY(yaw)),{id:"player"},[.72,.9,1]);
    }
     const cockpitVP=multiply4(vp,translate(0,UPPER_Y,0));
-    if(this.monitorStory?.stage==="repairing"){
-     const t=Math.min(1,this.monitorStory.workElapsed/4);
-     const mount=multiply4(translate(-1.6-1.58*t,1.32,-9.86-.44*t),rotZ(Math.PI/2));
-     for(const [y,r,h] of [[0,.102,.64],[.22,.15,.08],[-.22,.15,.08]]){
-      this.drawMesh(this.ownerPrimitiveMeshes.cylinder,multiply4(vp,multiply4(mount,multiply4(translate(0,y,0),scale3(r,h,r)))),[.5,.9,.3],1,.76,[.81,.86,.9]);
-     }
-    }
+
     if(this.monitorStory?.stage==="inspect"&&this.monitorStory.partShown){
      const t=Math.min(1,this.monitorStory.workElapsed/1.1);
      const shaft=multiply4(translate(-3.15+1.82*t,1.06+.27*t,-10.3+.53*t),rotZ(1.42));

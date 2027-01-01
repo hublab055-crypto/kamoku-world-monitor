@@ -1,3 +1,4 @@
+import {buildCavities} from "./avatar-cavities.mjs";
 // In the compact V10 rig the face and its expression deltas share one rest frame.
 // All dimensions below are millimetres in that frame.
 const bell=x=>Math.exp(-x*x);
@@ -111,6 +112,7 @@ export function portraitMeshes(rig){
   const detail={...p,arrays:a};
   result.set(p,features?withLashes(detail,mm):detail);
  }
+ buildCavities(result,mm);
  return result;
 }
 function rebuild(p,idx,n){
