@@ -1,6 +1,8 @@
-import {flightVelocity,landingEffect,sonicState} from "./mech-aerospace.mjs?v=20261228-mech-combat-fix";
-import {advanceMechGait,mechGaitLegs,mechFlightRoot} from "./mech-motion.mjs?v=20261230-mech-navigation";
-import {advanceMechBoot,mechReady,mechAimTarget,stepMechEVA,MECH_FUEL_MAX} from "./mech-mission.mjs?v=20261231-m01-utility";
+import {meleeParts} from "./m01-weapons.mjs";
+import {jetPlume,updateTrail} from "./m01-flight.mjs";
+import {flightVelocity,landingEffect,sonicState} from "./mech-aerospace.mjs?v=m01-20270102";
+import {advanceMechGait,mechGaitLegs,mechFlightRoot,mechFlightPoint} from "./mech-motion.mjs?v=20261230-mech-navigation";
+import {advanceMechBoot,mechReady,mechAimTarget,stepMechEVA,MECH_FUEL_MAX} from "./mech-mission.mjs?v=m01-20270102";
 // UE original M-01 walker, all dimensions in game metres. This is a game
 // movement and equipment model, not a real machine or weapon specification.
 export const MECH_SPEC=Object.freeze({name:"M-01 汎用作業ロボ",mech:true,displacement:0,ratio:1,mass:8000,wheelRadius:.45,wheelbase:1.5,halfWidth:1.43,halfLength:1.6,maxSpeed:29.1,idleRPM:0,maxRPM:100,maxSteer:1.6,suspensionTravel:.35,eyeHeight:2.18});
@@ -32,7 +34,7 @@ export function stepMech(p,input,dt,{surface=false,space=false,ground,blocked=()
  if(!Number.isFinite(dt)||dt<=0)return p;
  dt=Math.min(dt,.05);
  if(p.bootRemaining>0)return advanceMechBoot(p,dt);
- if(space)return stepMechEVA(p,input,dt,{blocked});
+ if(space)return stepMechEVA({...p,trail:[],jetTime:(p.jetTime??0)+dt},input,dt,{blocked});
  const recovery=Math.max(0,(p.landingRemaining??0)-dt);
  const enabled=mechReady(p)&&!input.disabled&&!recovery,forward=enabled?unit(input.forward):0,side=enabled?unit(input.side):0;
  const yaw=p.yaw+(enabled?unit(input.turn):0)*1.6*dt;
@@ -46,7 +48,7 @@ export function stepMech(p,input,dt,{surface=false,space=false,ground,blocked=()
  let vx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)/norm*walkLimit,vz=(-Math.cos(yaw)*forward+Math.sin(yaw)*side)/norm*walkLimit,boost=false,boostTime=0;
  const oldGround=ground?.(p.x,p.z),oldY=Number.isFinite(p.y)?p.y:(oldGround??0)+oldLift;
  if(surface&&(thrust||oldLift>.001||up)){
-  const d=flightVelocity({...p,y:oldY,vx:p.vx??vx,vz:p.vz??vz},{forward:forward*(input.carrying?.65:1),side:side*(input.carrying?.65:1),yaw,up,down,dash:!!input.dash,thrust,dt,environment,fuel,oldLift});
+  const d=flightVelocity({...p,y:oldY,vx:p.vx??vx,vz:p.vz??vz},{forward:forward*(input.carrying?.65:1),side:side*(input.carrying?.65:1),yaw,up,down,verticalAxis:input.vertical,dash:!!input.dash,thrust,dt,environment,fuel,oldLift});
   ({vx,vz,vy,fuel,boost,boostTime}=d);
   if(!thrust&&oldLift<.05&&up){vx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)/norm*walkLimit;vz=(-Math.cos(yaw)*forward+Math.sin(yaw)*side)/norm*walkLimit;}
  }
@@ -73,6 +75,8 @@ export function stepMech(p,input,dt,{surface=false,space=false,ground,blocked=()
  if(!Number.isFinite(h)||(!surface||lift<.05&&!impact)&&Math.abs(h-(p.y-oldLift))>.45||blocked(p,q)){
   q={...q,x:p.x,z:p.z,y:Number.isFinite(oldGround)?oldGround+lift:p.y,speed:0,vx:0,vz:0,gaitPhase:p.gaitPhase??0,gaitBlend:Math.max(0,(p.gaitBlend??0)-dt*5),wheelAngle:p.wheelAngle??0,yaw:p.yaw};
  }
+ q.jetTime=(p.jetTime??0)+dt;
+ q.trail=updateTrail(q,dt);
  return q;
 }
 export function mechCanUse(p,surface){return !!(mechReady(p)&&(p.hull??200)>0&&!(p.landingRemaining>0)&&(surface||p?.space));}
@@ -80,10 +84,10 @@ export function mechTarget(p,targets,range,heading=p.yaw,pitch=p.aimPitch??0,opt
 export const BOARD_SECONDS=3.6;
 export function boardingPose(t){
  const smooth=(a,b)=>{const x=clamp((t-a)/(b-a),0,1);return x*x*(3-2*x);};
- const climb=smooth(.15,.66),enter=smooth(.62,.87);
- return {hatch:smooth(0,.2)*(1-smooth(.82,1)),climb,enter,
-  z:-1.65+.65*smooth(0,.32)+.94*enter,y:.86*climb+.33*enter,
-  turn:Math.PI*enter,step:Math.sin(6*Math.PI*climb)*.045*(1-enter)};
+ const climb=smooth(.22,.55),turn=smooth(.54,.68),enter=smooth(.68,.88);
+ return {hatch:smooth(0,.21)*(1-smooth(.89,1)),climb,enter,
+  z:-3.38+2.01*smooth(.21,.47)+1.43*enter,y:.60*climb+.28*smooth(.67,.73),
+  turn:Math.PI*turn,step:Math.sin(6*Math.PI*climb)*.045*(1-turn)};
 }
 export function mechVisual(v,p){
  const steel=[.38,.48,.49],armor=[.64,.67,.57],dark=[.09,.14,.17],blue=[.15,.60,.72],silver=[.69,.73,.74],orange=[.90,.57,.15];
@@ -109,45 +113,52 @@ export function mechVisual(v,p){
    else if(q.color===steel||q.color===dark)q.metal="satin";
   }
   parts.push({id:v.id+"-mech-"+role,shape:"cube",...root,details});};
- const hipY=gait.hipY,bob=hipY-lerp(1.22,2.71),chestY=lerp(1.95,3.75)+bob,shoulderY=lerp(2.14,4.28)+bob;
+ const hipY=gait.hipY,bob=hipY-lerp(1.22,2.71),chestY=lerp(1.81,3.75)+bob,shoulderY=lerp(2.14,4.28)+bob;
  // Outer bearing stacks track joint centres through kneeling and flight.
  const bearing=([x,y,z],k,offset,r)=>[
   cyl(x+k*offset,y,z,r,.13,r,dark),
   cyl(x+k*(offset+.075),y,z,r*.74,.055,r*.74,steel),
   cyl(x+k*(offset+.11),y,z,r*.34,.04,r*.34,orange)
  ];
+ // Clear bay: x ±0.53, local floor -0.93, roof +0.86.
+ // Carry the hip loads behind the seat, leaving the toe box open.
  emit("frame",[
+  box(0,chestY-.99,-.21,1.55,.12,1.48,steel),
+  box(0,chestY,.49,1.62,1.86,.22,dark),
+  box(0,chestY+.935,-.20,1.65,.15,1.52,armor),
+  box(0,chestY-.69,.16,.50,.48,.44,steel),
+  box(0,chestY-.45,.03,.59,.10,.53,dark),
+  box(0,chestY-.03,.31,.56,.78,.11,dark,-.08),
+  box(0,chestY+.45,.31,.35,.22,.12,steel),
   ...[-1,1].flatMap(k=>[
-   box(k*.48,chestY+.43,-.524,.18,.10,.06,silver),
-   box(k*.61,chestY-.1,-.49,.085,.33,.055,orange),
-   link([k*.16,hipY+.15,-.34],[k*.54,chestY-.43,-.33],.12,steel)
-  ]),
-  box(0,hipY,-.42,.52,.23,.08,armor),
-  box(0,hipY,-.47,.32,.08,.04,dark),
-  box(0,hipY,0,1.32,.54,.8,dark),box(0,chestY,.38,1.42,lerp(1.06,1.36),.30,armor),
-  ...[-1,1].flatMap(k=>[box(k*.64,chestY,-.02,.27,lerp(.88,1.18),.8,armor),box(k*.53,chestY-.18,.05,.16,.44,.38,dark)]),
-  box(0,chestY-.42,-.04,.99,.19,.83,steel),
-  box(0,chestY+.44,-.03,1.18,.20,.82,armor),
-  box(0,chestY-.25,.19,.51,.15,.46,dark),box(0,chestY+.04,.24,.48,.61,.13,dark,-.14),
-  box(0,chestY+.31,.19,.28,.19,.17,steel),
-
-  ...[-1,1].flatMap(k=>[box(k*.36,chestY-.18,-.20,.13,.22,.21,steel),box(k*.36,chestY-.04,-.22,.08,.16,.08,orange),
-   ...Array.from({length:4},(_,i)=>box(k*.70,chestY-.28+i*.14,.36,.10,.065,.24,dark))]),
-  box(0,chestY+.40,-.46,1.18,.13,.09,blue),box(0,chestY-.37,-.44,1.05,.18,.14,steel),
-  box(0,chestY+.47,.10,.88,.23,.72,steel),box(-.31,chestY+.52,-.29,.28,.10,.18,blue),box(.31,chestY+.52,-.29,.28,.10,.18,blue),
-  ...[-1,1].flatMap(k=>[box(k*.65,chestY,.48,.25,.72,.38,orange),box(k*.65,chestY-.12,-.43,.13,.57,.10,dark)])]);
+   box(k*.68,chestY,-.17,.30,1.83,1.42,steel),
+   box(k*.68,chestY,-.91,.31,1.83,.09,dark),
+   box(k*.69,chestY+.12,-.972,.23,1.22,.07,armor),
+   box(k*.69,chestY-.62,-.99,.19,.11,.05,orange),
+   box(k*.69,chestY+.55,-1.02,.17,.075,.04,blue),
+   ...[-.41,.66].flatMap(y=>[-1,1].map(a=>({...cyl(k*.69+a*.066,chestY+y,-1.02,.038,.03,.038,silver,"z"),rx:Math.PI/2}))),
+   ...[0,1,2,3].map(i=>box(k*.69,chestY+.30-i*.13,-1.02,.18,.064,.06,dark,-.36)),
+   box(k*.44,chestY-.24,-.12,.14,.31,.39,dark),
+   box(k*.44,chestY-.035,-.22,.075,.15,.075,orange),
+   box(k*.61,hipY,.20,.32,.47,.55,dark),
+   link([k*.7,hipY,.22],[k*.7,chestY+.38,.31],.14,silver)
+  ])]);
  // The chest hatch opens visibly during boarding, then closes over the seat.
- const hatchOpen=clamp(v.boardingProgress??(v.boarding?1:0),0,1),ha=hatchOpen*2.55;
+ const hatchOpen=clamp(v.boardingProgress??(v.boarding?1:0),0,1),ha=hatchOpen*Math.PI/2;
  // Keep the visor frame and inspection lamps rigidly attached to the hinge.
- const trim=(x,y,z,w,h,d,c)=>box(x,chestY+.29+y*Math.cos(ha)-z*Math.sin(ha),-.52+y*Math.sin(ha)+z*Math.cos(ha),w,h,d,c,ha);
+ const trim=(x,y,z,w,h,d,c)=>box(x,chestY+.86+y*Math.cos(ha)-z*Math.sin(ha),-1.06+y*Math.sin(ha)+z*Math.cos(ha),w,h,d,c,ha);
  if(hatchOpen>0)emit("access",[-1,1].flatMap(k=>[
-  link([k*.32,1.47,-.48],[k*.32,1.47-1.23*hatchOpen,-.48-.54*hatchOpen],.049,steel),
-  ...[.28,.56,.84].map(f=>box(k*.16,1.47-1.23*f*hatchOpen,-.48-.54*f*hatchOpen,.32,.044,.12,silver))]));
+  link([k*.32,.88,-.95],[k*.32,.88-.79*hatchOpen,-.95-.56*hatchOpen],.049,steel),
+  ...[.28,.56,.84].map(f=>box(k*.16,.88-.79*f*hatchOpen,-.95-.56*f*hatchOpen,.32,.044,.12,silver))]));
  emit("hatch",[
+  trim(0,-.89,0,1.09,1.79,.14,steel),
+  trim(0,-1.24,-.11,1.02,.98,.12,armor),
+  trim(0,-1.55,-.18,.92,.095,.03,dark),
+  ...[-1,1].flatMap(k=>[trim(k*.43,-.93,-.185,.10,.24,.05,orange),trim(k*.43,-1.36,-.185,.10,.22,.05,steel)]),
   trim(0,-.45,-.085,.98,.16,.05,steel),
   ...[-1,1].flatMap(k=>[trim(k*.485,-.27,-.087,.065,.49,.05,armor),
-   trim(k*.37,-.45,-.12,.14,.06,.03,orange)]),trim(0,-.31,0,1.08,.62,.15,hatchOpen>.03?armor:dark),
-  trim(0,-.19,-.084,.86,.24,.016,blue),
+   trim(k*.37,-.45,-.12,.14,.06,.03,orange)]),trim(0,-.31,-.016,1.08,.62,.15,hatchOpen>.03?armor:dark),
+  trim(0,-.19,-.105,.86,.24,.016,blue),
   // Recessed controls on the inside of the upward-opening hatch.
   trim(0,-.30,.086,.84,.31,.032,dark),
   trim(0,-.26,.106,.52,.13,.012,blue),
@@ -176,6 +187,9 @@ export function mechVisual(v,p){
   }
   if(k>0)rightHand=hand;else leftHand=hand;
   emit(k<0?"leftArm":"rightArm",[
+   ...(k<0?[cyl(elbow[0]-.27,elbow[1],elbow[2],.38,.17,.38,dark),
+    cyl(elbow[0]-.37,elbow[1],elbow[2],.29,.045,.29,orange),
+    box(hand[0]-.23,hand[1],hand[2]-.12,.16,.19,.37,steel)]:[]),
    ...bearing(elbow,k,.225,.32),
    box(k*1.05,shoulderY+.37,.015,.76,.17,.84,armor,-.12),
    box(k*1.38,shoulderY+.15,.015,.10,.39,.75,steel),
@@ -193,9 +207,8 @@ export function mechVisual(v,p){
    cyl(k*.52,chestY-.49,.70,.43,.09,.43,orange,"y"),
    cyl(k*.52,chestY-.72,.70,.41,.075,.41,dark,"y"),
    cyl(k*.52,chestY-.59,.70,.35,.24,.35,silver,"y"),
-   ...(p.thrust?[cyl(k*.52,chestY-.94,.70,.27,.55,.27,blue,"y"),
-    ...(Math.abs(p.thrustSide??0)>.05?[{...cyl(k*.83,chestY-.12,.67,.21,.52,.21,blue,"x"),ry:0}]:[]),
-    ...(Math.abs(p.thrustForward??0)>.05?[{...cyl(k*.52,chestY-.14,.99,.24,.52,.24,blue,"y"),rx:Math.PI/2}]:[])]:[])]);
+   ...(p.thrust?jetPlume(k*.52,chestY-.76,.70,p,k):[]),
+   ...(p.thrust&&k*(p.thrustSide??0)<-.05?[cyl(k*.99,chestY-.12,.67,.15,.58,.15,blue,"x")]:[])]);
  }
  const gear=restoreMechGear(v.gear);
  const handY=rightHand?.[1]??lerp(.24,2.54),handZ=(rightHand?.[2]??lerp(-.88,-.18))-.15;
@@ -203,13 +216,13 @@ export function mechVisual(v,p){
  const sign=slot==="hand"?1:-1,g=gear[slot],hand=sign>0?rightHand:leftHand,handY=hand?.[1]??lerp(.24,2.54),handZ=(hand?.[2]??lerp(-.88,-.18))-.15,carrying=v.mechCargo&&(v.mechCargo.hand??"hand")===slot;
  if(carrying){const c=v.mechCargo.part;emit("cargo",[c.shape==="cylinder"?cyl(sign*1.14,handY,handZ-.33,c.w,c.h,c.d,c.color??[.66,.71,.73],"y"):box(sign*1.14,handY,handZ-.33,c.w,c.h,c.d,c.color??[.66,.71,.73])]);}
  if(s>.45&&!carrying){
-  const swing=p.actionSlot===slot?Math.sin(Math.PI*clamp((p.actionTime??0)/.45,0,1))*.9:0;
+  const swing=p.actionSlot===slot?Math.sin(Math.PI*clamp((p.actionTime??0)/.45,0,1)):0;
   const ranged=["autocannon","shotgun"].includes(g),kick=p.actionSlot===slot?Math.min(.13,(p.actionTime??0)*.6):0;
   if(ranged){const gunParts=[
-   box(sign*1.14,handY+.03,handZ-.32+kick,.40,.40,1.12,dark,-(p.aimPitch??0)*.6),
+   box(sign*1.14,handY+.03,handZ-.32+kick,.40,.40,1.12,dark),
    box(sign*1.14,handY+.09,handZ-.65+kick,.33,.29,.54,steel),box(sign*1.14,handY+.29,handZ-.29,.16,.10,.29,blue),
    box(sign*1.14,handY-.24,handZ-.15,.28,.32,.30,armor),box(sign*1.14,handY+.01,handZ-.94+kick,.26,.24,.29,dark)];
-   const angle=(p.flightLean??0),c=Math.cos(angle),sn=Math.sin(angle),pivot=hand??[sign*1.14,handY,handZ];
+   const angle=(p.flightLean??0)+(p.aimPitch??0),c=Math.cos(angle),sn=Math.sin(angle),pivot=hand??[sign*1.14,handY,handZ];
    emit(slot==="hand"?"handGear":"leftGear",gunParts.map(g=>{const dy=g.y-pivot[1],dz=g.z-pivot[2];return {...g,y:pivot[1]+dy*c-dz*sn,z:pivot[2]+dy*sn+dz*c,rx:(g.rx??0)+angle};}));
   }else if(g==="drill"||g==="grapple"){
    const x=sign*1.14,remaining=p.actionSlot===slot?clamp((p.actionTime??0)/MECH_GEAR[g].cooldown,0,1):0;
@@ -232,19 +245,14 @@ export function mechVisual(v,p){
     }
    }
    emit(slot==="hand"?"handGear":"leftGear",tool);
-  }else emit(slot==="hand"?"handGear":"leftGear",[
-   box(sign*1.14,handY-.25*Math.cos(swing),handZ-.25*Math.sin(swing),.18,.68,.18,steel,-swing),
-   ...(g==="sword"?[
-    box(sign*1.14,handY-.36,handZ-.20,.42,.12,.17,orange,-swing),
-    box(sign*1.14,handY-.87*Math.cos(swing),handZ-.87*Math.sin(swing),.16,1.12,.11,silver,-swing)
-   ]:g==="hammer"?[box(sign*1.14,handY-.68*Math.cos(swing),handZ-.68*Math.sin(swing),.64,.32,.42,steel,-swing),box(sign*1.14,handY-.68*Math.cos(swing),handZ-.68*Math.sin(swing)-.12,.58,.18,.13,orange,-swing)]:g==="axe"?[box(sign*1.14,handY-.66*Math.cos(swing),handZ-.66*Math.sin(swing),.64,.30,.16,silver,-swing),box(sign*1.14,handY-.65,handZ-.10,.31,.23,.23,orange)]:[box(sign*1.14,handY-.55,handZ,.46,.22,.32,dark),box(sign*1.31,handY-.72,handZ,.11,.24,.24,steel),box(sign*.97,handY-.72,handZ,.11,.24,.24,steel)])]);
+  }else emit(slot==="hand"?"handGear":"leftGear",meleeParts(g,sign*1.14,handY,handZ,swing));
  }
  }
  if(s>.45&&gear.shoulder!=="none") {emit("shoulderGear",gear.shoulder==="missile"?[
-  box(-.68,shoulderY+.37,.10,1.16,.66,.83,steel),
-  box(-.68,shoulderY+.37,-.34,1.12,.63,.08,dark),
-  ...Array.from({length:8},(_,i)=>box(-.68+(i%4-1.5)*.25,shoulderY+.23+Math.floor(i/4)*.28,-.40,.19,.19,.13,orange))
- ]:[box(-.68,shoulderY+.15,.15,.52,.35,.57,steel),box(-.68,shoulderY+.16,-.18,.35,.22,.25,dark)]);
+  box(-1.03,shoulderY+.37,.10,1.16,.66,.83,steel),
+  box(-1.03,shoulderY+.37,-.34,1.12,.63,.08,dark),
+  ...Array.from({length:8},(_,i)=>box(-1.03+(i%4-1.5)*.25,shoulderY+.23+Math.floor(i/4)*.28,-.40,.19,.19,.13,orange))
+ ]:[box(-1.03,shoulderY+.15,.15,.52,.35,.57,steel),box(-1.03,shoulderY+.16,-.18,.35,.22,.25,dark)]);
  }
  if(p.landingRemaining>0&&(p.landingStrength>0||p.dustStrength>0)){const t=1-p.landingRemaining/(p.landingDuration??1.05),r=.65+t*(p.impactRadius||3*p.dustStrength);
   emit("landingFx",Array.from({length:24},(_,i)=>{const a=i*Math.PI/12,x=Math.cos(a)*r,z=Math.sin(a)*r;return [
@@ -252,9 +260,21 @@ export function mechVisual(v,p){
    {shape:"sphere",x:x*.8,y:.15+t*.40,z:z*.8,w:(.3+t*.55)*(p.dustStrength??1),h:(.13+t*.42)*(p.dustStrength??1),d:(.3+t*.55)*(p.dustStrength??1),color:[.67-t*.20,.60-t*.19,.43-t*.14],center:true}
   ];}).flat());
  }
- if(s>.45&&p.actionTime>0){const shoulder=p.actionSlot==="shoulder",tool=MECH_GEAR[gear[p.actionSlot]];emit("action",[box(shoulder?-.68:p.actionSlot==="left"?-1.14:1.14,shoulder?shoulderY+.15:handY+Math.sin(p.aimPitch??0)*.35,shoulder?-.4:handZ-.65,.23,.23,.25,tool?.tool?blue:orange)]);}
+ if(s>.45&&p.actionTime>0&&MECH_GEAR[gear[p.actionSlot]]?.range>5){const shoulder=p.actionSlot==="shoulder",tool=MECH_GEAR[gear[p.actionSlot]];emit("action",[box(shoulder?-.68:p.actionSlot==="left"?-1.14:1.14,shoulder?shoulderY+.15:handY+Math.sin(p.aimPitch??0)*.35,shoulder?-.4:handZ-.65,.23,.23,.25,tool?.tool?blue:orange)]);}
  if(s>.45&&p.ejectTime>0&&!p.cases?.length){const t=1-p.ejectTime/.5;emit("ejected",[box(1.45+t*.75,handY+.3+t*(1-t),handZ,.08,.16,.08,orange,t*6)]);}
  const worldFx=(id,position,details,yaw=0,pitch=0)=>parts.push({id:v.id+"-mech-shotFx-"+id,shape:"cube",x:position[0],y:position[1],z:position[2],yaw,pitch,details});
+ if(p.wire){
+  const start=mechFlightPoint(p,[leftHand[0]-.23,leftHand[1],leftHand[2]-.31]);
+  worldFx("wire",start,[link([0,0,0],p.wire.point.map((v,i)=>v-start[i]),.055,[.98,.72,.24])]);
+ }
+ for(const [i,a] of (p.trail??[]).entries()){
+  const b=p.trail[i+1];if(!b||b.breakBefore)continue;
+  const delta=[b.x-a.x,b.y-a.y,b.z-a.z],r=.18+a.age*.83;
+  worldFx("vapor"+i,[a.x,a.y,a.z],[-1,1].map(k=>{
+   const x=k*a.dx,z=k*a.dz;
+   return {...link([x,0,z],[k*b.dx+delta[0],delta[1],k*b.dz+delta[2]],r,[.86,.93,1]),alpha:.58*(1-a.age/2)};
+  }),0);
+ }
  if(p.sonicTime>0&&p.sonicOrigin){const t=1-p.sonicTime/.8,r=1.5+t*35;worldFx("sonic",p.sonicOrigin,Array.from({length:32},(_,i)=>{const a=i*Math.PI/16;return {...box(Math.cos(a)*r,Math.sin(a)*r,0,.12,Math.max(.15,r*.18),.12,[.77,.91,1]),rx:0,ry:0};}),-p.yaw);}
  const trailFx=(id,a,b,c,w=.075)=>{const d=b.map((x,i)=>x-a[i]),l=Math.max(.25,Math.hypot(...d));worldFx(id,a.map((x,i)=>(x+b[i])/2),[box(0,0,0,w,w,l,c)],Math.atan2(d[0],d[2]),Math.atan2(-d[1],Math.hypot(d[0],d[2])));};
  for(const shot of p.shots??[]){

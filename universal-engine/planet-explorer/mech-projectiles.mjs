@@ -10,7 +10,9 @@ export function launchMechShot(p,gear,yaw,pitch,target,launchIndex=0,launchCount
  const id=gear.id,aim=direction(yaw,pitch),side=gear.slot==="shoulder"?-.68:gear.slot==="left"?-1.14:1.14;
  const lateral=id==="missile"&&launchCount>1?((launchIndex%4)-1.5)*.25:0,vertical=id==="missile"&&launchCount>1?Math.floor(launchIndex/4)*.28:0;
  const from=(p.flightLean??0)>.02?mechFlightPoint(p,[side+lateral,(gear.slot==="shoulder"?4.60:3.78)+vertical,-.55]):add([p.x+Math.cos(yaw)*(side+lateral),p.y+(gear.slot==="shoulder"?4.35:3.55)+vertical,p.z+Math.sin(yaw)*(side+lateral)],aim,1.2);
- const dir=target?norm(center(target).map((x,i)=>x-from[i])):aim;
+ const sightPoint=p.sight&&gear.slot!=="shoulder"?add([p.x,p.y+(p.spec?.eyeHeight??4.42),p.z],aim,gear.range):null;
+ const point=target?center(target):sightPoint;
+ const dir=point?norm(point.map((x,i)=>x-from[i])):aim;
  p.shotSerial=(p.shotSerial??0)+1;
  const shot={id:p.shotSerial,kind:id,position:from,previous:from,dir,speed:SPEED[id]??50,remaining:gear.range,damage:gear.damage,target:id==="missile"?target?.id:null,trail:[from]};
  p.shots=[...(p.shots??[]),shot].slice(-48);

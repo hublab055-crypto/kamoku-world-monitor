@@ -1,20 +1,21 @@
-import {BOARD_SECONDS,boardingPose} from "./crew-mech.mjs?v=m01-hatch-boot";
+import {flightControls,reelWire,WIRE_RANGE} from "./m01-flight.mjs";
+import {BOARD_SECONDS,boardingPose} from "./crew-mech.mjs?v=m01-20270102";
 import {mechNavigationCandidates,mechNavigationInput,mechNavManual} from "./mech-navigation.mjs?v=20270101-bridge-five";
 import {mechLockCandidates,installMechTargetButtons,mechActionLabel} from "./mech-lock-ui.mjs?v=20261231-m01-utility";
-import {planMechReturn,advanceMechReturn,mechTelemetry} from "./mech-return.mjs?v=20270101-bridge-five";
+import {planMechReturn,advanceMechReturn,mechTelemetry} from "./mech-return.mjs?v=m01-20270102";
 import {mechDefenseCommand} from "./mech-defense.mjs?v=20261228-mech-arsenal";
-import {launchMechCase,clearMechEffects} from "./mech-projectiles.mjs?v=20261229-mech-return";
+import {launchMechCase,clearMechEffects} from "./mech-projectiles.mjs?v=m01-20270102";
 import {mechCargoAction,MECH_CARGO_LIMIT} from "./mech-cargo.mjs?v=20261229-mech-return";
-import {MECH_BOOT_SECONDS,mechCanMount,mechReady,canMechEVALaunch,beginMechEVALaunch,mechCapacity,mechEquipmentCommand,restoreMechSystems,resupplyMech,MECH_EVA_RADIUS,coolMechSystems,MECH_FUEL_MAX,mechLockedContact,advanceMechWeaponCycle,mechWeaponState,repairMechHull} from "./mech-mission.mjs?v=20261231-m01-utility";
-import {installMechSticks} from "./mech-stick-ui.mjs?v=20261229-mech-lock-hud";
-import {MECH_GEAR,mechCanUse,mechCanRefit,MECH_WORK_LOADOUT,MECH_DEFENSE_LOADOUT} from "./crew-mech.mjs?v=m01-hatch-boot";
+import {MECH_BOOT_SECONDS,mechCanMount,mechReady,canMechEVALaunch,beginMechEVALaunch,mechCapacity,mechEquipmentCommand,restoreMechSystems,resupplyMech,MECH_EVA_RADIUS,coolMechSystems,MECH_FUEL_MAX,mechLockedContact,advanceMechWeaponCycle,mechWeaponState,repairMechHull} from "./mech-mission.mjs?v=m01-20270102";
+import {installMechSticks} from "./mech-stick-ui.mjs?v=m01-20270102";
+import {MECH_GEAR,mechCanUse,mechCanRefit,MECH_WORK_LOADOUT,MECH_DEFENSE_LOADOUT} from "./crew-mech.mjs?v=m01-20270102";
 import {advanceArmProgram,rememberArmPoint,restoreArmPrograms,WORK_COMMANDS} from "./excavator-teach.mjs";
 import {stepExcavatorArm,cargoMass,BUCKET_LIMIT_KG,BED_LIMIT_KG} from "./excavator-work.mjs";
 import {usesDriveHUD,equipmentExtended} from "./vehicle-drive-controls.mjs?v=20261227-mech";
-import {installFleetActions} from "./fleet-service.mjs?v=20261229-mech-return";
+import {installFleetActions} from "./fleet-service.mjs?v=m01-20270102";
 import {shipFrame,shipToSurfacePose,surfaceToShipPose,canExitRamp,approachingRamp,surfaceHeight,surfaceHullBlocked} from "./buggy-surface-drive.mjs?v=20270101-bridge-five";
 import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20270101-forward";
-import {transactFleet,VEHICLE_BAYS,workshopObstacles} from "./vehicle-fleet.mjs?v=m01-hatch-boot";
+import {transactFleet,VEHICLE_BAYS,workshopObstacles} from "./vehicle-fleet.mjs?v=m01-20270102";
 export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,onHatch,{container,readPedals,getSteer,halt,getSurfaceContext=()=>null,onSurfaceExit=()=>false,onSurfaceReturn=()=>false,cameraMode=null,syncCameraButton=()=>{},getMechMove=()=>({})}={}){
  const section=document.createElement("details");section.innerHTML=`<summary>購入・新造車両の運転</summary><small>探査バイク・採掘車・大型搭乗ロボは各1台を無料初期配備。</small>
  <details data-v-build><summary>新規製造</summary><label>車名 <input data-v-name value="自作探査車" maxlength="40"></label>
@@ -118,7 +119,7 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
  <button data-mech="autorepair">自動修理 OFF</button><button data-mech="hullrepair">機体修理</button><button data-mech="horizon">ホライズン ON</button><button data-mech="wave">大型ロボ WAVE</button>
  <button data-mech="inner">内ハッチ</button><button data-mech="pressure">減圧</button><button data-mech="outer">外ハッチ</button><button data-mech="eva">船外へ</button>
  </div></details>
- <div class="mech-context"><button data-mech="navCancel" hidden>誘導中止</button><button data-mech="autopark">自動入庫</button><button data-mech="hatch">ハッチ</button><button data-mech="stand">立つ</button></div>
+ <div class="mech-context"><button data-mech="sight">照準</button><button data-mech="wire">ワイヤー</button><button data-mech="navCancel" hidden>誘導中止</button><button data-mech="autopark">自動入庫</button><button data-mech="hatch">ハッチ</button><button data-mech="stand">立つ</button></div>
  <div class="mech-move"><button data-hold="up" aria-label="ジャンプ・長押しで飛行">ジャンプ</button><button data-hold="dash">走る</button><button data-hold="down">↓ 降下</button><button data-mech="flight">飛行終了</button></div>
  <div class="mech-actions"><button data-use="shoulder"></button><button data-use="left"></button><button data-use="hand"></button></div>`;
  container?.append(mechPanel);
@@ -146,7 +147,7 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
  el.addEventListener("change",()=>{const f=model.fleet,item=f.get(f.activeId),p=f.drive;if(!mechCanRefit(f,item,p)||!MECH_GEAR[el.value]||MECH_GEAR[el.value].slot!==(slot==="left"?"hand":slot))return;
  if(slot!=="shoulder"&&item.gear[slot==="left"?"hand":"left"]===el.value){log("反対の手に装備済みです");el.value=item.gear[slot];return;}if(item.mechCargo?.hand===slot)return;const old=item.gear;if(slot==="left")p.mineModeLeft=false;else p.mineMode=false;item.gear={...old,[slot]:el.value};try{save();}catch{item.gear=old;log("装備の保存に失敗");}});}
 
- function releaseMech(){navJob=null;jumpQueued=false;holdResetters.forEach(reset=>reset());mechHeld.clear();firePointer=null;leftPointer=null;mechSticks.reset();for(const b of mechPanel.querySelectorAll("[data-hold]"))b.setAttribute("aria-pressed","false");}
+ function releaseMech(){if(model.fleet.drive)model.fleet.drive.wire=null;navJob=null;jumpQueued=false;holdResetters.forEach(reset=>reset());mechHeld.clear();firePointer=null;leftPointer=null;mechSticks.reset();for(const b of mechPanel.querySelectorAll("[data-hold]"))b.setAttribute("aria-pressed","false");}
  for(const b of mechPanel.querySelectorAll("[data-hold]")){const key=b.dataset.hold;let pointer=null;holdResetters.push(()=>{pointer=null;});
   b.addEventListener("pointerdown",e=>{if(b.disabled||pointer!==null)return;e.preventDefault();e.stopPropagation();pointer=e.pointerId;b.setPointerCapture?.(pointer);mechHeld.add(key);if(key==="up")jumpQueued=true;b.setAttribute("aria-pressed","true");});
   for(const event of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(event,e=>{if(pointer===e.pointerId){pointer=null;if(event==="pointercancel"&&key==="up")jumpQueued=false;mechHeld.delete(key);b.setAttribute("aria-pressed","false");}});
@@ -159,7 +160,7 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
   const gear=activeGear(item,p,slot);if(!gear||gear.tool)return null;
   return mechLockedContact(aim(p,gear),ctx?.mechContacts?.(p,gear)??[],gear.range,lockId);
  }
- function rangedTargets(p,item,ctx){return mechLockCandidates(p,ctx?.mechContacts?.(p,{})??[],Object.fromEntries(["hand","left","shoulder"].map(s=>[s,activeGear(item,p,s)])));}
+ function rangedTargets(p,item,ctx){return mechLockCandidates(p,ctx?.mechContacts?.(p,{})??[],{...Object.fromEntries(["hand","left","shoulder"].map(s=>[s,activeGear(item,p,s)])),wire:p.space?{range:WIRE_RANGE}:null});}
  function selectLock(id){
   const f=model.fleet,p=f.drive,item=f.get(f.activeId),ctx=getSurfaceContext();
   if(item?.kind!=="mech"||!mechCanUse(p,f.surfaceActive)||!ctx?.canDrive||ctx.mechPaused||document.hidden)return;
@@ -220,12 +221,20 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
   const f=model.fleet,p=f.drive,item=f.get(f.activeId),ctx=getSurfaceContext(),v=getVoyage(),i=v?.interior;
   if(item?.kind!=="mech"||!p||document.hidden||p.bootRemaining>0)return;
   if(e.detail===0&&e.target.closest("[data-hold]")?.dataset.hold==="up"){jumpQueued=true;return;}
+  if(cmd==="sight"){p.sight=!p.sight;return;}
+  if(cmd==="wire"){
+   if(p.wire){p.wire=null;return;}
+   if(!p.space||!ctx?.canDrive||ctx.mechPaused||!mechCanUse(p,false)||p.evaLaunchRemaining>0)return;
+   const t=mechLockedContact(p,ctx.mechContacts(p,{}),WIRE_RANGE,p.lockId);
+   if(!t||!p.fuel){log("燃料を確認し、240 m以内の敵艦をロックしてください");return;}
+   cancelNavigation("ワイヤー巻取");p.wire={id:t.id,point:[t.x,t.y,t.z]};return;
+  }
   if(cmd==="navCancel"){cancelNavigation("自動誘導を中止");return;}
   if(cmd==="horizon"){p.horizonOn=p.horizonOn===false;return;}
   if(cmd==="autorepair"){item.mechSystems.autoRepair=!item.mechSystems.autoRepair;try{save();}catch{item.mechSystems.autoRepair=!item.mechSystems.autoRepair;}return;}
   if(cmd==="hatch"){if(f.surfaceActive){const result=ctx?.surfaceHatch?.(p,!ctx?.site?.hatchOpen);if(result?.ok)returnJob=null;log(result?.message??"母艦がありません");}else log((onHatch?.()??v?.toggleHatch?.())?.message??"ハッチ操作不可");return;}
   if(cmd==="autopark"){if(returnJob){returnJob=null;log("自動入庫を中止");return;}if(!f.surfaceActive||!mechReady(p)||p.lift>.05||ctx?.mechPaused){log("着地してから自動入庫してください");return;}const frame=ctx&&shipFrame(ctx.controller,ctx.site),job=planMechReturn(p,frame);if(!job){log("母艦から180m以内の地上で使用してください");return;}const opened=ctx.surfaceHatch?.(p,true);if(!opened?.ok){log(opened?.message??"ハッチ開放不可");return;}releaseMech();returnJob={...job,id:item.id};log("自動入庫：船尾ランプへ誘導");return;}
-  if(cmd==="flight"){cancelNavigation("飛行終了・手動操作");p.flightEngaged=false;p.boostMode=false;p.upHeld=0;mechHeld.delete("up");return;}
+  if(cmd==="flight"){cancelNavigation("飛行終了・手動操作");p.wire=null;p.flightEngaged=false;p.boostMode=false;p.upHeld=0;mechHeld.delete("up");return;}
   if(cmd==="boost"){if(p.flightEngaged)p.boostMode=!p.boostMode;return;}
   if(cmd==="salvo"){const choices=[1,2,4,8],n=choices.indexOf(p.missileSalvo??1);p.missileSalvo=choices[(n+1)%choices.length];return;}
   if(cmd==="flare"||cmd==="jam"){
@@ -476,6 +485,14 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
   const m=fleet.surfaceActive?ctx?.mechMove??{}:getMechMove(),stick=mechSticks.input();
   const move=stick.active?stick:m;
   input={...input,forward:move.forward??0,side:move.side??0,turn:stick.turn||m.turn||0,look:stick.look||0,up:mechHeld.has("up")||jumpQueued,down:mechHeld.has("down"),dash:mechHeld.has("dash")||!!(p.flightEngaged&&p.boostMode),carrying:!!item.mechCargo,disabled:document.hidden||ctx?.mechPaused};
+  if(p.flightEngaged){
+   input=flightControls(input,stick,mechHeld);
+   if(navJob&&!mechNavManual(input))delete input.vertical;
+  }
+  if(p.wire&&!input.disabled){
+   if(navJob||p.lockId!==p.wire.id||stick.forward||stick.side||input.forward||input.down||input.up)p.wire=null;
+   else input=reelWire(p,ctx.mechContacts(p,{}),input);
+  }
   jumpQueued=false;
   const canJumpOff=orbit&&ctx?.canDrive!==false&&canMechEVALaunch(p,v,EXIT_RAMP.end);
   if(canJumpOff&&input.up&&!input.disabled&&!document.hidden&&dt>0){
@@ -515,7 +532,16 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
   visor.querySelector("[data-cockpit]").hidden=third;visor.querySelector("[data-camera-mode]").textContent=third?"M-01 / TPV":"M-01 / FPV";
   const mode=(p.hull??200)<=0?"機体停止":ctx?.mechPaused?"停止中":p.bootRemaining>0?"起動 "+Math.floor((5-p.bootRemaining)*20)+"%":!p.standRequested?"起動完了":p.space?(p.evaLaunchRemaining>0?"船外ジャンプ":p.flightEngaged?"船外飛行":"船外"):p.landingRemaining>0?"着地":p.lift>.1?(p.freeSpace?"宇宙":p.boost?"ブースト":p.thrust?"飛行":"跳躍・落下"):p.flightMode==="run"?"走行":"歩行";
   mechPanel.querySelector("[data-state]").textContent=mode+" ｜ FUEL "+Math.round(p.fuel??MECH_FUEL_MAX)+"/"+MECH_FUEL_MAX+" ｜ HP "+Math.round(p.hull??200);
-  mechPanel.querySelector('[data-hold="up"]').textContent=p.flightEngaged?"↑ 上昇":p.space?"上昇\n長押飛行":canJumpOff?"船外ジャンプ":"ジャンプ";
+  mechPanel.querySelector('[data-hold="up"]').textContent=p.flightEngaged?"前進":p.space?"上昇\n長押飛行":canJumpOff?"船外ジャンプ":"ジャンプ";
+  mechSticks.flight(!!p.flightEngaged);
+  mechPanel.querySelector('[data-hold="up"]').setAttribute?.("aria-label",p.flightEngaged?"前進":"ジャンプ・長押しで飛行");
+  mechPanel.querySelector('[data-hold="down"]').textContent=p.flightEngaged?"後退":"↓ 降下";
+  mechButton("wire").hidden=!p.space;
+  mechButton("wire").textContent=p.wire?"切離 "+Math.round(p.wire.distance??0)+"m":"ワイヤー";
+  mechButton("sight").hidden=third||!["hand","left"].some(k=>["autocannon","shotgun"].includes(item.gear[k])&&item.mechCargo?.hand!==k);
+  if(mechButton("sight").hidden)p.sight=false;
+  mechButton("sight").textContent=p.sight?"照準解除":"照準";
+  p.sightBlend=(p.sightBlend??0)+(Number(!!p.sight)-(p.sightBlend??0))*Math.min(1,dt*15);
   mechPanel.querySelector('[data-hold="down"]').hidden=!p.space&&!p.flightEngaged&&!(p.lift>.1);
   mechPanel.querySelector('[data-hold="dash"]').textContent=p.space||p.flightEngaged?"加速":"走る";
   mechButton("flight").hidden=!(fleet.surfaceActive||p.space)||!p.flightEngaged;mechButton("boost").hidden=!(fleet.surfaceActive||p.space)||!p.flightEngaged;mechButton("boost").textContent="高速飛行 "+(p.boostMode?"ON":"OFF");mechButton("boost").setAttribute?.("aria-pressed",String(!!p.boostMode));mechButton("wave").hidden=!fleet.surfaceActive;mechButton("wave").disabled=!ctx?.mechWaveAvailable||!mechReady(p);mechButton("wave").textContent=ctx?.mechWaveLabel||"大型ロボ WAVE";
@@ -556,7 +582,7 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
   visor.querySelector("[data-horizon-line]").style.top=(50+Math.max(-42,Math.min(42,pitchDeg*.9)))+"%";
   visor.querySelector("[data-pitch]").textContent="PITCH "+pitchDeg.toFixed(1)+"°";
   const fmt=d=>d>=1000?(d/1000).toFixed(2)+" km":Math.round(d)+" m";
-  visor.querySelector("[data-telemetry]").textContent="SPD "+Math.round(telemetry.speedKmh)+" km/h"+(p.airDensity>0.0001?" M"+(p.mach??0).toFixed(2):"")+"\nALT "+fmt(telemetry.altitude)+" / V/S "+telemetry.vertical.toFixed(1)+"m/s";
+  visor.querySelector("[data-telemetry]").textContent="SPD "+Math.round(telemetry.speedKmh)+" km/h"+(p.airDensity>0.0001?" M"+(p.mach??0).toFixed(2):"")+"\nALT "+fmt(telemetry.altitude)+" / V/S "+telemetry.vertical.toFixed(1)+"m/s"+" ｜ FUEL "+Math.round(100*(p.fuel??MECH_FUEL_MAX)/MECH_FUEL_MAX)+"%";
   nav.textContent="HDG "+Math.round(telemetry.heading)+"° / CLIMB "+telemetry.climb.toFixed(1)+"°\n"+(telemetry.home?"◆ 母艦 "+Math.round(telemetry.home.bearing)+"° "+fmt(telemetry.home.distance):"");
   for(const slot of ["hand","left","shoulder"]){
    if(!document.hidden&&!ctx?.mechPaused){

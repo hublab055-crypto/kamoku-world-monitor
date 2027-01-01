@@ -32,7 +32,7 @@ export function advanceMechReturn(p,job,dt,{ground,blocked=()=>false}){
  return {pose:q};
 }
 export function mechTelemetry(p,contacts,home,yaw=p.yaw){
- const horizontal=Math.hypot(p.vx??0,p.vz??0)||Math.abs(p.speed??0),vertical=p.vy??0;
+ const horizontal=Number.isFinite(p.vx)&&Number.isFinite(p.vz)?Math.hypot(p.vx,p.vz):Math.abs(p.speed??0),vertical=p.vy??0;
  const point=t=>{const dx=t.x-p.x,dz=t.z-p.z,dy=(t.y??p.y)-p.y,bearing=Math.atan2(dx,-dz),relative=angle(yaw,bearing);return {distance:Math.hypot(dx,dz,dy),bearing:(bearing*180/Math.PI+360)%360,relative,vertical:dy};};
  return {speedKmh:Math.hypot(horizontal,vertical)*3.6,altitude:p.space?p.y:p.y??0,agl:p.lift??0,climb:Math.atan2(vertical,horizontal)*180/Math.PI,vertical,heading:(yaw*180/Math.PI+360)%360,home:home?point(home):null,contacts:contacts.slice(0,12).map(t=>({...point(t),id:t.id}))};
 }
