@@ -1,3 +1,4 @@
+import {fitSpheres} from "../avatar-cavities.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -79,5 +80,22 @@ test("closed globe rims, speech weights and dental arches",()=>{
  assert.ok(skull.jaw&&skull.arrays.uv.some(v=>v<-.006));
  for(let i=3660;i<a.positions.length/3;i++){
   assert.ok(Math.abs(a.weights.subarray(4*i,4*i+4).reduce((s,x)=>s+x,0)-1)<1e-5);
+ }
+});
+
+test("both eyeballs remain spherical while blinking and after face customization",()=>{
+ const face=portraitMeshes(rig).get(rig.primitives.find(hasPortraitGrid));
+ const fitted=structuredClone(face.arrays);
+ for(let j=0;j<fitted.positions.length;j+=3)fitted.positions[j]*=1.07;
+ fitSpheres(face,fitted);
+ for(const {start,first,pole,center,radius} of face.cavities.globes){
+  for(const a of [face.arrays,fitted]){
+   const c=center.slice();if(a===fitted)c[0]+=.07*face.arrays.positions[3*(start+227)];
+   for(const [lo,hi] of [[start,start+455],[first,pole+1]])for(let i=lo;i<hi;i++){
+    const r=Math.hypot(...c.map((x,k)=>a.positions[3*i+k]-x));
+    assert.ok(Math.abs(r-radius)<1e-6);
+    assert.ok([0,1,2].every(k=>a.morph0[3*i+k]===0&&a.morph1[3*i+k]===0));
+   }
+  }
  }
 });

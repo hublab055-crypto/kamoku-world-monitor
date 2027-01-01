@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {speechTrack} from "../social-voice/lip-sync.mjs";
+import {AvatarVoiceDirector} from "../social-voice/avatar-voice.mjs";
+test("Japanese vowels, bilabial stops, pauses and timing",()=>{
+ const sample=s=>speechTrack(s).sample(0);
+ assert.equal(new Set([..."あいうえお"].map(c=>sample(c).join())).size,5);
+ assert.deepEqual(sample("ショ"),sample("お"));
+ assert.deepEqual(sample("マ"),[0,0,0,0]);
+ assert.deepEqual(speechTrack("ま").sample(.06),sample("あ"));
+ assert.deepEqual(speechTrack("あい",2).sample(.065),sample("い"));
+ const timeline=speechTrack("空、う");
+ timeline.boundary(1,.25);assert.equal(timeline.sample(.25)[0],0);
+ timeline.boundary(2,.65);assert.deepEqual(timeline.sample(.65),sample("う"));
+ assert.equal(timeline.sample(3)[0],0);
+});
+test("speech events control mouth and stale frames cannot restart cancelled lines",async()=>{
+ let u,frame;
+ const voice=new AvatarVoiceDirector({synthesis:{speak:x=>{u=x;},cancel(){}},Utterance:class{},requestFrame:f=>{frame=f;return 1;},cancelFrame(){}});
+ let last=null;
+ voice.registerAvatar("navigator",{onViseme:v=>last=v});
+ const job=voice.say("navigator","あいう");
+ assert.equal(last,null);u.onstart();assert.ok(last[0]>.7);
+ u.onboundary({charIndex:1});assert.ok(last[3]>.7);
+ u.onpause();frame();assert.equal(last[0],0);
+ u.onresume();u.onboundary({charIndex:2});assert.ok(last[2]>.7);
+ voice.stop();frame();u.onend();assert.deepEqual(last,[0,0,0,0]);
+ assert.equal((await job).status,"cancelled");
+});
+test("crew speech passes the current speaker's viseme through to the renderer",async()=>{
+ const {ShipSocialVoice}=await import("../ship-social-voice.mjs");
+ const renderer={},ship=new ShipSocialVoice({getRenderer:()=>renderer,storage:null,doc:null});
+ let u;
+ Object.assign(ship.voice,{synthesis:{speak(x){u=x;},cancel(){}},Utterance:class{},requestFrame:null});
+ const job=ship.voice.say("navigator","船長、もうすぐです");
+ u.onstart();
+ assert.equal(renderer.shipVoiceSpeakerId,"navigator");
+ assert.deepEqual(renderer.shipViseme,speechTrack("せ").sample(0));
+ u.onboundary({charIndex:2});
+ assert.equal(renderer.shipViseme[0],0);
+ u.onend();await job;
+ assert.equal(renderer.shipVoiceSpeakerId,null);
+ assert.equal(renderer.shipViseme,null);
+});

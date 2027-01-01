@@ -34,7 +34,7 @@ export function buildCavities(layers,mm){
    head.positions[3*k+j]=src.positions[3*lip+j]+(j===2?-.95*mm:j===1?(top?-1:1)*d*mm:0);
    head.morph1[3*k+j]=src.morph1[3*lip+j];
   }
-  head.positions[3*k+1]-=3.3*mm*(1-d);
+  head.positions[3*k+1]-=4.4*mm*(1-d);
   head.uv[k*2]=mm*(top?1.6:-13)*d;
  }
  const a=Object.fromEntries(Object.entries(src).map(([k,v])=>[k,Array.from(v)]));
@@ -44,7 +44,7 @@ export function buildCavities(layers,mm){
  for(let c=0;c<35;c++){
   const lo=2380+c,hi=2730+c;
   const gap=src.positions[3*hi+1]-src.positions[3*lo+1];
-  const corner=mm*3.3*((c-17)/17)**2;
+  const corner=mm*4.4*((c-17)/17)**2;
   for(let row=0;row<27;row++){
    const i=2100+35*row+c;
    const seal=row<9?row/8:row>=18?(row-26)/8:0;
@@ -75,18 +75,8 @@ export function buildCavities(layers,mm){
  };
  const quad=(a,b,c,d)=>ids.push(a,b,c,a,c,d);
  const tau=Math.PI*2;
- // Give the cornea a smooth central bulge without moving its lid margin.
- for(const start of [0,1050])for(let r=1;r<12;r++)for(let c=1;c<34;c++){
-  const i=start+r*35+c;
-  const u=(c-17)/8,v=(r-6)/6;
-  const dome=mm*1.18*Math.exp(-u*u-v*v)*Math.sin(r*Math.PI/12);
-  a.positions[3*i+2]+=dome;
-  a.morph0[3*i+2]-=dome;
-  const normal=unit([a.normals[3*i]+.24*u*dome/mm,a.normals[3*i+1]+.42*v*dome/mm,a.normals[3*i+2]]);
-  for(let k=0;k<3;k++)a.normals[3*i+k]=normal[k];
- }
- // The original anterior eye grid supplies cornea, moving iris and sclera.
- // Continue its perimeter into the orbit, closing each globe at its rear pole.
+ // Fixed spherical eyes. Keep the eye palette grid on the anterior cap;
+ // close each latitude around the posterior pole, with no blink deformation.
  const globes=[];
  for(const start of [0,1050]){
   const rim=[];
@@ -94,24 +84,59 @@ export function buildCavities(layers,mm){
   for(let r=1;r<=12;r++)rim.push(start+35*r+34);
   for(let c=33;c>=0;c--)rim.push(start+420+c);
   for(let r=11;r>0;r--)rim.push(start+35*r);
-  const center=pos(start+227);center[2]-=17*mm;
+  const apex=pos(start+227),radius=mm*30;
+  const center=[apex[0]*.87,apex[1],apex[2]+mm*2.3-radius];
+  for(let i=start;i<start+455;i++){
+   const dx=a.positions[3*i]-center[0],dy=a.positions[3*i+1]-center[1];
+   const v=unit([dx,dy,Math.sqrt(Math.max(0,radius*radius-dx*dx-dy*dy))]);
+   for(let k=0;k<3;k++){
+    a.positions[i*3+k]=center[k]+radius*v[k];
+    a.normals[i*3+k]=v[k];a.morph0[i*3+k]=a.morph1[i*3+k]=0;
+   }
+  }
   const first=a.positions.length/3;
   for(let r=1;r<=9;r++){
-   const t=r/10;
    for(const ref of rim){
     const q=pos(ref),dx=q[0]-center[0],dy=q[1]-center[1];
-    const v=[dx*Math.cos(t*1.57),dy*(1+1.15*Math.sin(t*Math.PI))*Math.cos(t*1.57),
-     (q[2]-center[2])*(1-t)**2-21*mm*t];
-    add(v.map((x,j)=>center[j]+x),v,[.46,.36,.32],0,0,ref,(1-t)**3);
+    const phi=Math.atan2(dy,dx),theta=Math.atan2(Math.hypot(dx,dy),q[2]-center[2]);
+    const angle=theta+(Math.PI-theta)*r/10;
+    const v=[Math.sin(angle)*Math.cos(phi),Math.sin(angle)*Math.sin(phi),Math.cos(angle)];
+    add(v.map((x,j)=>center[j]+radius*x),v,[.48,.42,.38],0,0,ref);
    }
    for(let j=0;j<rim.length;j++){
     const k=(j+1)%rim.length,b=first+(r-1)*rim.length;
     quad(r===1?rim[k]:b+k-rim.length,r===1?rim[j]:b+j-rim.length,b+j,b+k);
    }
   }
-  const pole=add([center[0],center[1],center[2]-21*mm],[0,0,-1],[.32,.23,.19],0,0,start);
+  const pole=add([center[0],center[1],center[2]-radius],[0,0,-1],[.32,.23,.19],0,0,start);
   for(let j=0;j<rim.length;j++)ids.push(pole-rim.length+(j+1)%rim.length,pole-rim.length+j,pole);
-  globes.push({first,pole});
+  globes.push({start,first,pole,center,radius});
+  // Keep the lid edges and lash roots just outside the corneal surface.
+  for(let j=0;j<500;j++){
+   const i=j<350?start+455+j:3360+(start?150:0)+j-350;
+   const offset=3*i;
+   const outside=(x,y)=>center[2]+Math.sqrt(Math.max(0,radius**2-(x-center[0])**2-(y-center[1])**2))+.38*mm;
+   const x=a.positions[offset],y=a.positions[offset+1],z=a.positions[offset+2];
+   const open=Math.max(z,outside(x,y));
+   if(j<350){
+    const col=j%35,row=Math.floor(j/35),upper=row>=5;
+    const seam=pos(start+col)[1]*.77+pos(start+420+col)[1]*.23;
+    const amount=upper?(9-row)/4:(row/4);
+    a.morph0[offset]=0;
+    a.morph0[offset+1]=(seam-y+(upper?-.24:.24)*mm)*amount;
+    // Distribute the lid tissue between the crease and the closing line.
+    if(amount>0&&amount<1){
+     const edge=pos(start+(upper?770:455)+col)[1];
+     a.morph0[offset+1]=edge+(seam-edge)*amount-y;
+    }
+   }else{
+    const root=start+630+2+Math.floor((j-350)/5);
+    a.morph0[offset]=0;
+    a.morph0[offset+1]=a.morph0[3*root+1]-(j%5===4?3.5:j%5>=2?1.5:0)*mm;
+   }
+   const closed=Math.max(z+a.morph0[offset+2],outside(x+a.morph0[offset],y+a.morph0[offset+1])+.75*mm);
+   a.positions[offset+2]=open;a.morph0[offset+2]=closed-open;
+  }
  }
  const mouthStart=a.positions.length/3;
  // A continuous mucosal lining from both lips to the back of the mouth.
@@ -170,4 +195,24 @@ export function buildCavities(layers,mm){
  face.arrays=Object.fromEntries(Object.entries(a).map(([k,v])=>[k,new Float32Array(v)]));
  face.indices=new Uint32Array(ids);
  face.cavities={globes,mouthStart,teeth,tongue};skull.jaw=true;
+}
+
+/** Keep fitted eye sockets customizable without stretching the globe itself. */
+export function fitSpheres(source,data){
+ if(!source.cavities||!data||data.positions===source.arrays.positions)return data;
+ for(const {start,first,pole,center,radius} of source.cavities.globes){
+  const at=(start+227)*3;
+  const anchor=center.map((x,k)=>x+data.positions[at+k]-source.arrays.positions[at+k]);
+  for(const [lo,hi] of [[start,start+455],[first,pole+1]])for(let i=lo;i<hi;i++){
+   const j=3*i;
+   const offset=anchor.map((v,k)=>data.positions[j+k]-v);
+   const len=Math.hypot(...offset)||1;
+   for(let k=0;k<3;k++){
+    data.normals[j+k]=offset[k]/len;
+    data.positions[j+k]=anchor[k]+radius*data.normals[j+k];
+    data.morph0[j+k]=data.morph1[j+k]=0;
+   }
+  }
+ }
+ return data;
 }

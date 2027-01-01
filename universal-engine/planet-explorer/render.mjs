@@ -1,3 +1,4 @@
+import {exhaustFragment} from "./m01-exhaust.mjs";
 import {repairPose,finishPass,toolPath} from "./generator-core.mjs";
 import {cockpitWeapons} from "./m01-weapons.mjs";
 import {watchGeometry} from "./watch-case.mjs?v=orbitHD";
@@ -13,7 +14,7 @@ import {largeShuttlePose} from "./large-ship.mjs?v=20261231-rescue-ring";
 import {spokeGeometry,spokeLiftPose,spokeDistrictMatrix} from "./station-spokes.mjs";
 import {ENGINE_ROOM,GENERATOR,RESERVE_BANK,ENGINE_PANEL} from "./ship-engine-room.mjs";
 import {mechParkYaw} from "./mech-mission.mjs?v=m01-20270102";
-import {mechVisual,boardingPose} from "./crew-mech.mjs?v=m01-20270102";
+import {mechVisual,boardingPose} from "./crew-mech.mjs?v=m01-shock1";
 import {cityGreeneryGeometry,ringGreenerySector,greenerySectorCenter,GREENERY_SECTOR_LENGTH} from "./station-greenery-geometry.mjs?v=20261228-water-core";
 import {CREW_CABINS} from "./ship-cabin-life.mjs?v=orbit367";
 import {personalCabinGeometry} from "./ship-personal-cabin-geometry.mjs?v=orbitHD";
@@ -70,7 +71,7 @@ import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
 import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20270101-departure-rescue";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=anatomy4";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=viseme5";
 import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=20270101-bridge-five";
 import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=detail27";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
@@ -112,7 +113,7 @@ import {rotZ} from "./rig.mjs?v=0.8p-fishing-motion";
 import {CameraController} from "./camera-controller.mjs";
 import {fogForGround,normalizeFogMode,sceneryRadiusForQuality,AdaptiveTerrainLOD} from "./atmosphere-lod.mjs";
 import {environmentOptics,opticalFog,colonyHaze,softShadowGeometry,SKY_VERT,SKY_FRAG} from "./environment-optics.mjs?v=continuous-fall-2";
-import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=anatomy4";
+import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=viseme5";
 import {CATALOG} from "./lifestyle.mjs";
 import {enemyMotion,HUMANOID_MONSTERS} from "./enemy-motion.mjs";
 import {furnitureGeometry,campGeometry,flameGeometry,dishGeometry} from "./lifestyle-geometry.mjs";
@@ -179,7 +180,7 @@ const FRAG=["#version 300 es","precision highp float;",
 "uniform vec3 uFogParams;uniform vec3 uFogColor;uniform vec4 uSceneTint;uniform float uSoftShadow;",
 "uniform float uXROcclusionEnabled;uniform vec4 uXROcclusionViewport;",
 "uniform sampler2D uXROcclusionDepth;",
-"out vec4 fragColor;",shadowFragment,
+"out vec4 fragColor;",shadowFragment,exhaustFragment,
 `
 float soilNoise(vec2 p){
  vec2 cell=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -276,6 +277,7 @@ vec3 hullFinish(vec3 base){
 "  if(realMeters>0.02&&vDepth>realMeters+0.08)discard;",
 " }",
 " if(uSoftShadow>0.5){fragColor=vec4(0.015,0.020,0.028,uAlpha*pow(clamp(vC.r,0.,1.),1.5));return;}",
+ " if(uHull>6.5){if(gl_FrontFacing)discard;fragColor=exhaust(vLocal,vEye,uPartSize);return;}",
  " float b=max(dot(normalize(vN),normalize(uLight)),0.0);",
 " vec3 lit=vC*uTint*(uAmbient+(1.0-uAmbient)*b);",
 ` if(uHull>4.5){
@@ -1871,6 +1873,7 @@ export class ExplorerRenderer{
   if(!asset){this.avatarV10Assets.prefetch(fit.model);return null;}
   try{
    asset.draw(vp,transform,light,id,dt,{...options,fit,
+    viseme:this.shipVoiceSpeakerId===id?this.shipViseme:null,
     watchHand:id==="player"?this.watchRuntime?.hand:"left",watchDisplay:this.watchRuntime?.currentDisplay,
     hideWatch:id==="player"&&(!!this.xrView||this.watchRuntime?.equipped===false)});
    return asset;
@@ -2046,11 +2049,32 @@ export class ExplorerRenderer{
  // Stylised original game-unit meshes; reuse pooled primitive geometry.
  drawHostileMech(vp,base,unit){
   const root=multiply4(base,rotateY(-unit.yaw)),tint=unit.checking?[1,.74,.34]:unit.security?[.48,.82,1]:unit.flash>0?[1,.55,.35]:[.68,.37,.30];
-  const parts=mechVisual({id:"hostile",gear:unit.utility?{hand:"drill",left:"grapple",shoulder:"none"}:{hand:"autocannon",shoulder:"cannon"}},{x:0,y:0,z:0,yaw:0,mechStance:unit.stance??(unit.utility?.8:unit.security?0:1),thrust:unit.thrust,gaitPhase:unit.gaitPhase??0,gaitBlend:unit.gaitBlend??0,gaitForward:1,actionTime:unit.actionTime??0,actionSlot:"hand"});
+  const jets=[];
+  const parts=mechVisual({id:"hostile",gear:unit.utility?{hand:"drill",left:"grapple",shoulder:"none"}:{hand:"autocannon",shoulder:"cannon"}},{x:0,y:0,z:0,yaw:0,mechStance:unit.stance??(unit.utility?.8:unit.security?0:1),thrust:unit.thrust,boost:unit.boost,jetTime:performance.now()*.001,gaitPhase:unit.gaitPhase??0,gaitBlend:unit.gaitBlend??0,gaitForward:1,actionTime:unit.actionTime??0,actionSlot:"hand"});
   for(const p of parts)for(const q of p.details??[]){const mesh=this.ownerPrimitiveMeshes[q.shape];if(!mesh)continue;
    const rotation=multiply4(rotateY(q.ry??0),q.axis==="x"?rotZ(-Math.PI/2):rotX(q.rx??0)),scale=scale3(q.w,q.h,q.d),local=q.center?multiply4(translate(0,-q.h/2,0),scale):scale;
    const m=multiply4(root,multiply4(translate(q.x,q.y,q.z),multiply4(rotation,local)));
+   if(q.jet){jets.push({mesh,m,q});continue;}
    this.drawMesh(mesh,multiply4(vp,m),[.64,.89,.42],1,.88,q.color.map((c,i)=>c*tint[i]),q);
+  }
+  this.drawMechJets(vp,jets);
+ }
+ drawMechJets(vp,jets){
+  if(!jets.length)return;
+  const gl=this.gl,blend=gl.isEnabled(gl.BLEND),cull=gl.isEnabled(gl.CULL_FACE),mask=gl.getParameter(gl.DEPTH_WRITEMASK);
+  const factors=[gl.BLEND_SRC_RGB,gl.BLEND_DST_RGB,gl.BLEND_SRC_ALPHA,gl.BLEND_DST_ALPHA].map(id=>gl.getParameter(id));
+  // Owner cubes wind inward. Keep the near wall only, and add light without writing depth.
+  gl.disable(gl.CULL_FACE);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false);
+  gl.uniform1f(this.uHull,7);
+  try{
+   for(const {mesh,m,q} of jets){
+    gl.uniform3fv(this.uPartSize,q.jet);
+    this.drawMesh(mesh,multiply4(vp,m),[0,1,0]);
+   }
+  }finally{
+   gl.uniform1f(this.uHull,0);gl.depthMask(mask);gl.blendFuncSeparate(...factors);
+   if(!blend)gl.disable(gl.BLEND);
+   if(cull)gl.enable(gl.CULL_FACE);
   }
  }
  drawSurfaceSecurityUnit(vp,base,unit){
@@ -2603,7 +2627,7 @@ export class ExplorerRenderer{
    const highlight=[1,.79,.23];
    const mech=this.hangarBuggyControl?.()?.activeMech;
    if(mech?.firstPerson&&!this.xrView&&mech.pose.engine&&!(mech.pose.bootRemaining>0)&&parts.some(q=>q.id===mech.id+"-mech-frame"))this.drawMechWeapons(mech);
-   const transparent=[];
+   const transparent=[],jets=[];
    for(const p of parts){
     if(mech?.firstPerson&&p.id?.startsWith(mech.id+"-mech-")&&!p.id.endsWith("-landingFx")&&!p.id.includes("-shotFx-"))continue;
     const selectedPart=p.id===selectedBolt||p.id===selected||(selected==="engine"&&buggy.floor.engine?.location==="mounted"&&buggy.floor.engine.parts.some(part=>part.id===p.id));
@@ -2624,6 +2648,7 @@ export class ExplorerRenderer{
       const rotation=multiply4(rotateY(q.ry??0),q.axis==="x"?rotZ(-Math.PI/2):rotX(q.rx??0));
       const scale=scale3(q.w,q.h,q.d),local=q.center?multiply4(translate(0,-q.h/2,0),scale):scale;
       const m=multiply4(root,multiply4(translate(q.x,q.y,q.z),multiply4(rotation,local)));
+      if(q.jet){jets.push({mesh,m,q});continue;}
       if(q.alpha<1){transparent.push({mesh,m,q});continue;}
       this.drawMesh(mesh,multiply4(vp,m),[.72,.9,1],1,.86,selectedPart?highlight:q.color,selectedPart?null:q);
      }
@@ -2648,6 +2673,7 @@ export class ExplorerRenderer{
     try{for(const {mesh,m,q} of transparent)this.drawMesh(mesh,multiply4(vp,m),[.72,.9,1],q.alpha,1,q.color);}
     finally{gl.depthMask(mask);if(!blend)gl.disable(gl.BLEND);}
    }
+   this.drawMechJets(vp,jets);
   }
   drawShipModelingBench(vp,vrControls=[]){
    const b=MODELING_BENCH,light=[.72,.9,1],draw=(shape,x,y,z,w,h,d,color,rotation=0)=>{const mesh=this.ownerPrimitiveMeshes[shape];if(mesh)this.drawMesh(mesh,multiply4(vp,multiply4(translate(x,y,z),multiply4(rotateY(rotation),scale3(w,h,d)))),light,1,.86,color);};
@@ -2937,7 +2963,7 @@ export class ExplorerRenderer{
    if(!p.id?.includes("-mech-")||!p.details||/Fx|shot|flame/.test(p.id))continue;
    const root=multiply4(translate(p.x,p.y,p.z),multiply4(rotateY(p.yaw??0),multiply4(rotX(p.pitch??0),multiply4(rotZ(-(p.bank??0)),multiply4(rotateY(p.steer??0),rotX(p.wheelAngle??0))))));
    for(const q of p.details){
-    if(Math.max(q.w,q.h,q.d)<.16)continue;
+    if(q.jet||Math.max(q.w,q.h,q.d)<.16)continue;
     const mesh=this.ownerPrimitiveMeshes[q.shape];if(!mesh)continue;
     const rotation=multiply4(rotateY(q.ry??0),q.axis==="x"?rotZ(-Math.PI/2):rotX(q.rx??0));
     const scale=scale3(q.w,q.h,q.d),local=q.center?multiply4(translate(0,-q.h/2,0),scale):scale;

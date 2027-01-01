@@ -1,4 +1,4 @@
-import {buildCavities} from "./avatar-cavities.mjs";
+import {buildCavities} from "./avatar-cavities.mjs?v=viseme5";
 // In the compact V10 rig the face and its expression deltas share one rest frame.
 // All dimensions below are millimetres in that frame.
 const bell=x=>Math.exp(-x*x);
@@ -58,26 +58,26 @@ export function portraitMeshes(rig){
     const philtrum=bell((mouth-13)/8)*(bell((x-4)/2.6)-.8*bell(x/2.7));
     const fold=bell((x-17+.48*(nose+10))/4)*bell((mouth-12)/18);
     const lid=bell((eye+13+.003*ex*ex)/3.3)*bell(ex/22);
-    dz=front*(3.65*ala-2.55*nostril+.84*philtrum-.66*fold+.62*lid
+    dz=front*(1.65*ala-1.05*nostril+.45*philtrum-.27*fold+.35*lid
       -.97*bell((mouth+15)/5)*bell(x/21)+1.1*bell((mouth+31)/12)*bell(x/24));
     // Compress the same orbital field on the skull, eyelids, globe and morphs.
     const orbit=bell((ex/37)**2)*bell((eye/21)**2)*front;
-    dx-=orbit*(.225*ex+3.2);
+    dx-=orbit*(.225*ex+3.2)*clamp(x/14);
     dy-=orbit*(.236*eye+.45);
     const arch=bell((eye-25)/9)*bell(ex/29);
     dy+=front*arch*(1.5*bell((ex-8)/18)-.6*bell((ex-23)/14));
-    const cheek=bell((x-52)/26)*bell((eye+28)/18);
+    const cheek=bell((x-52)/34)*bell((eye+28)/27);
     const socket=bell(ex/27)*bell(eye/16);
     const hollow=bell((x-64)/21)*bell((mouth-5)/26);
-    const bridge=bell(x/10)*bell((nose-19)/23);
-    dz+=front*(3.4*cheek-3.6*socket+2.4*arch-2.1*hollow+2.7*bridge+1.7*ala);
-    dx+=front*(1.8*cheek-1.4*hollow);
-    tone-=front*(.16*bell((eye-63)/18)+.17*bell((x-82)/12)*bell((eye-7)/50)+.16*socket+.09*hollow+.10*bell(ex/21)*bell((eye+10)/6)
+    const bridge=bell(x/14)*bell((nose-19)/26);
+    dz+=front*(1.25*cheek-1.55*socket+1.15*arch-.72*hollow+1.35*bridge);
+    dx+=front*(.48*cheek-.38*hollow);
+    tone-=front*(.16*bell((eye-63)/18)+.17*bell((x-82)/12)*bell((eye-7)/50)+.11*socket+.03*hollow+.10*bell(ex/21)*bell((eye+10)/6)
      +.16*bell(x/17)*bell((nose+13)/5)+.1*bell(x/18)*bell((mouth+11)/5));
     const lip=bell((x/27)**2)*bell(mouth/9);
     dy+=front*mouth*lip*.74;
     dz+=front*(1.65*lip+.9*bell((mouth+4)/3)*bell(x/17));
-    tone-=front*(.59*nostril+.08*fold+.085*lid+.05*lip);
+    tone-=front*(.34*nostril+.035*fold+.085*lid+.05*lip);
     if(features&&i>=2100&&a.colors[i*3+1]<a.colors[i*3]*.65)tone*=.91;
     if(features&&i<2100){
      const q=i%1050;

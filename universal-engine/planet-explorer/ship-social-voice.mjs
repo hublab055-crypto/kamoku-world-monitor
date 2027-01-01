@@ -3,7 +3,7 @@ import {avatarBaseModel} from "./avatar-model-profiles.mjs";
  * Works with the engine's procedural/WebGL avatar renderer (no Three.js globals).
  * Browser speech synthesis is 2D; preserve the existing ship-local motions and crew social save model.
  */
-import {AvatarVoiceDirector} from './social-voice/avatar-voice.mjs';
+import {AvatarVoiceDirector} from './social-voice/avatar-voice.mjs?v=viseme5';
 import {planSocialLine} from './social-voice/social-dialogue.mjs';
 import {japaneseVoices,modelVoiceStyle,voiceSelectionStatus} from './social-voice/voice-selection.mjs';
 
@@ -47,10 +47,11 @@ export class ShipSocialVoice {
   this.voice=voice||new AvatarVoiceDirector({
    onSubtitle:event=>this._subtitle(event),onState:event=>this._speechState(event)
   });
-  for(const [id,base] of Object.entries(CREW))this.voice.registerAvatar?.(id,{lang:'ja-JP',rate:base.rate,pitch:base.pitch,volume:1,voiceStyle:this.voiceStyle(id)});
+  for(const [id,base] of Object.entries(CREW))this.voice.registerAvatar?.(id,{lang:'ja-JP',rate:base.rate,pitch:base.pitch,volume:1,voiceStyle:this.voiceStyle(id),
+    onViseme:pose=>{const r=this.getRenderer?.();if(r&&this.activeSpeaker===id)r.shipViseme=pose;}});
  }
  _save(){try{this.storage?.setItem(STORAGE_KEY,JSON.stringify({enabled:this.enabled,subtitles:this.subtitles,voiceNames:this.voiceNames,tuning:this.tuning}));}catch(_){}}
- _speaker(id){const renderer=this.getRenderer?.();if(renderer){renderer.shipVoiceSpeakerId=id||null;}}
+ _speaker(id){const renderer=this.getRenderer?.();if(renderer){if(renderer.shipVoiceSpeakerId!==id)renderer.shipViseme=null;renderer.shipVoiceSpeakerId=id||null;}}
  _speechState(event){
   if(event?.speaking)this.activeSpeaker=event.avatarId;
   else if(this.activeSpeaker===event?.avatarId)this.activeSpeaker=null;
