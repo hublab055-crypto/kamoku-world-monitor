@@ -146,7 +146,7 @@ export function parseFrontierRig(buffer){
    totalTris+=Math.floor(indices.length/3);
    primitives.push({node:nodeId,skin:node.skin??null,arrays,indices:new Uint32Array(indices),
     textureImage,names,material:mat.name||"",doubleSided:!!mat.doubleSided,
-    name:node.name,wardrobe:isV10?detail?.wardrobe:null,gloveColor:isV10?detail?.gloveColor:null});
+    name:node.name,wardrobe:isV10?detail?.wardrobe:null,gloveColor:isV10?detail?.gloveColor:null,gaze:isV10?detail?.gaze:null});
   }
  }
  if(!primitives.length)throw Error("GLB contains no drawable mesh");
