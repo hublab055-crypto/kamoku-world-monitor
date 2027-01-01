@@ -198,7 +198,7 @@ test("near hair strands keep valid indices, skin weights and the distant mesh",(
  const original=base.arrays.positions.slice(),hair=fineHair(base);
  assert.deepEqual(base.arrays.positions,original);
  const n=hair.arrays.positions.length/3;
- assert.equal(n-original.length/3,84*24*2);
+ assert.equal(n-original.length/3,252*24*2);
  assert.ok(hair.indices.every(i=>i<n));
  for(const buf of Object.values(hair.arrays))assert.ok(buf.every(Number.isFinite));
  for(let i=original.length/3;i<n;i++){
@@ -261,6 +261,14 @@ test("24–33 persist and keep the nasal openings and fitted eyes on all six rig
    const xyz=data.positions;
    assert.ok(xyz.every(Number.isFinite),model);
    if(part.nares){
+    // The two lower transition rows must progress from lip to opening
+    // without folding back after the downward shift.
+    for(const end of part.nares)for(const c of [1,2]){
+     const col=xyz[end*3]<0?80-c:c;
+     const sequence=[19*80+col,20*80+col,end-84+c,end-70+c];
+     for(let k=1;k<sequence.length;k++)
+      assert.ok(xyz[sequence[k]*3+1]>xyz[sequence[k-1]*3+1],model+" lower rim");
+    }
     const [l,h]=part.nares;
     assert.ok(xyz[l*3]*xyz[h*3]<0,model);
     for(const i of part.nares)assert.ok(xyz[i*3+2]<xyz[(i-42)*3+2],model);
@@ -290,7 +298,7 @@ test("near hairline adds tapered, skinned strips without mutating the scalp",()=
  const original=base.arrays.positions.slice(),hair=hairlineWisps(base);
  const n=hair.arrays.positions.length/3,first=original.length/3;
  assert.deepEqual(base.arrays.positions,original);
- assert.equal(n-first,320*20);
+ assert.equal(n-first,960*20);
  assert.ok(hair.indices.every(i=>i<n));
  for(const buf of Object.values(hair.arrays))assert.ok(buf.every(Number.isFinite));
  const width=i=>Math.hypot(...[0,1,2].map(k=>hair.arrays.positions[i*3+k]-hair.arrays.positions[i*3+k+3]));

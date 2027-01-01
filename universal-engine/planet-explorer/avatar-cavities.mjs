@@ -299,8 +299,11 @@ function sculptNares(skull,mm){
  for(const side of [-1,1]){
   let prev=border.map(([r,c])=>at(r,c*side));
   const ref=at(22,side),skin=at(24,side*2);
-  const y0=src.positions[ref*3+1]-2.10*mm;
-  const z0=src.positions[ref*3+2]+.68*mm;
+  // Track the underside of the ala toward the upper lip. Translate the
+  // whole inner cavity so its depth stays fixed; the two outer rings
+  // feather the offset back to the original facial grid below.
+  const y0=src.positions[ref*3+1]-3.90*mm;
+  const z0=src.positions[ref*3+2]-.12*mm;
   function add(u,v,depth,shade){
    const i=next++;
    for(const key of ["joints","weights","morph0","morph1"]){
@@ -327,6 +330,19 @@ function sculptNares(skull,mm){
     tri(prev[k],prev[j],row[j]);tri(prev[k],row[j],row[k]);
    }
    prev=row;
+  }
+  // Preserve room for the skin between the lowered opening and lip.
+  // On flatter noses the first row could otherwise fold onto the border.
+  const start=next-steps*rings.length;
+  for(const c of [1,2]){
+   const bottom=at(20,side*c),lip=at(19,side*c),outer=start+c,inner=outer+steps;
+   const y=k=>a.positions[3*k+1];
+   const span=y(inner)-y(lip);
+   a.positions[3*bottom+1]=y(lip)+.46*span;
+   a.positions[3*outer+1]=y(lip)+.74*span;
+   const z=k=>a.positions[3*k+2];
+   a.positions[3*bottom+2]=.48*z(bottom)+.52*(.78*z(lip)+.22*z(inner));
+   a.positions[3*outer+2]=.30*z(outer)+.70*(.54*z(bottom)+.46*z(inner));
   }
   const base=add(0,0,-6.7,.018);centers.push(base);
   for(let k=0;k<steps;k++)tri(prev[k],prev[(k+1)%steps],base);

@@ -97,7 +97,8 @@ function sculptProfile(p,x,y,z,d,eyeX,eyeY,mouthY){
   dz+=2.2*d.columnDepth*post+2.6*d.alaThickness*wing;
   dx+=ax*(.18*d.alaWidth*wing+.12*d.alaFlare*gaussian((ax-18)/7,(h+24)/5));
   dz-=1.65*d.alaFlare*wing;
-  const u=ax-9.25,v=h+24+.17*u;
+  // Keep the editor's width, tilt and spacing field on the lowered rim.
+  const u=ax-9.25,v=h+25.8+.17*u;
   const hole=gaussian((u/6.8)**2,(v/4.6)**2)*smooth(ax/5);
   dx+=hole*(1.35*d.nostrilSpacing+.22*u*d.nostrilWidth);
   dy+=hole*(.28*v*d.nostrilHeight+.19*u*d.nostrilTilt);

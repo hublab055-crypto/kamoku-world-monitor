@@ -1,4 +1,4 @@
-import {buildCavities} from "./avatar-cavities.mjs?v=soft13";
+import {buildCavities} from "./avatar-cavities.mjs?v=dew14";
 // In the compact V10 rig the face and its expression deltas share one rest frame.
 // All dimensions below are millimetres in that frame.
 const bell=x=>Math.exp(-x*x);
@@ -308,7 +308,7 @@ export function centerPartHair(source){
 // influences so the tips stay attached through head turns and animation.
 export function fineHair(source){
  if(source.name!=="Layered hair"||source.arrays.positions.length!==7719*3)return source;
- const base=source.arrays,count=7719,rows=24,perLock=14,total=6*perLock;
+ const base=source.arrays,count=7719,rows=24,perLock=42,total=6*perLock;
  const arrays={};
  for(const [key,values] of Object.entries(base)){
   const out=new Float32Array((count+2*total*rows)*(values.length/count));
@@ -316,6 +316,9 @@ export function fineHair(source){
  }
  const indices=new Uint32Array(source.indices.length+total*(rows-1)*6);
  indices.set(source.indices);
+ const channels=Object.keys(base).filter(key=>key!=="uv").map(key=>({
+  src:base[key],dst:arrays[key],stride:base[key].length/count,skin:key==="joints"||key==="weights"
+ }));
  let cursor=source.indices.length;
  for(let s=0;s<total;s++){
   const lock=Math.floor(s/perLock),phase=s*2.39996;
@@ -326,15 +329,15 @@ export function fineHair(source){
    const root=5445+lock*288+row*12,i=root+lo,j=root+(lo+1)%12;
    const v=count+2*(s*rows+row);
    const lift=arc*(.0009+.0017*(.5+.5*Math.cos(phase*3))+.001*Math.sin(7*t+phase));
-   const width=.00067*(.05+Math.sqrt(arc))*(1+.22*Math.sin(phase));
-   for(let side=0;side<2;side++){
-    for(const [key,out] of Object.entries(arrays)){
-     const stride=base[key].length/count;
-     for(let k=0;k<stride;k++){
-      const a=base[key][stride*i+k],b=base[key][stride*j+k];
-      out[stride*(v+side)+k]=key==="joints"||key==="weights"?a:a+(b-a)*mix;
-     }
+   const width=.00036*(.05+Math.sqrt(arc))*(1+.32*Math.sin(phase));
+   // Both edges use the same strand frame. Interpolate each attribute once.
+   for(const {src,dst,stride,skin} of channels){
+    for(let k=0;k<stride;k++){
+     const a=src[stride*i+k],b=src[stride*j+k],o=stride*v+k;
+     dst[o]=dst[o+stride]=skin?a:a+(b-a)*mix;
     }
+   }
+   for(let side=0;side<2;side++){
     const h=3*(v+side),w=width*(side?1:-1);
     for(let k=0;k<3;k++)arrays.positions[h+k]+=lift*arrays.normals[h+k];
     arrays.positions[h]+=w*(Math.cos(angle)<0?-1:1)*(.65+.35*Math.abs(Math.cos(angle)));
@@ -369,7 +372,7 @@ export function restingExpression(t){
 export function hairlineWisps(source){
  const base=source.arrays,count=base.positions.length/3;
  if(source.name!=="Layered hair"||source.indices[2]!==89||count<3521)return source;
- const rows=10,strands=320,total=count+2*rows*strands;
+ const rows=10,strands=960,total=count+2*rows*strands;
  const arrays={},idx=new Uint32Array(source.indices.length+6*strands*(rows-1));
  idx.set(source.indices);
  for(const [key,buf] of Object.entries(base)){
@@ -383,30 +386,33 @@ export function hairlineWisps(source){
   p[j]=.54*base.positions[j]+.23*(base.positions[3*((i+87)%88)+1]+base.positions[3*((i+1)%88)+1]);
  }
  const noise=k=>.5+.5*Math.sin(371.73*k+12*Math.sin(k*8.1));
+ const channels=Object.keys(base).filter(key=>key!=="uv").map(key=>({
+  buf:arrays[key],stride:base[key].length/count,skin:key==="joints"||key==="weights"
+ }));
  let cursor=source.indices.length;
  for(let s=0;s<strands;s++){
-  const col=(s+.7*noise(s))*36/strands-18,sign=Math.sign(col);
+  const seed=noise(s),col=(s+.7*seed)*36/strands-18,sign=Math.sign(col);
   const sweep=sign*(.18+.98*noise(s+31)),length=.001+.005*noise(s+84)**2;
+  const root=3+noise(s+11)*4,lift=.0008+.002*noise(s+17),radius=.00016+.00022*noise(s+3);
   for(let row=0;row<rows;row++){
    const t=row/(rows-1),arc=Math.sin(Math.PI*t);
    const u=88+col+sweep*t*t+.09*arc*Math.sin(s+t*4);
-   const v=(1-t)*(3+noise(s+11)*4),r=Math.floor(v),c=Math.floor(u)%88;
+   const v=(1-t)*root,r=Math.floor(v),c=Math.floor(u)%88;
    const i=r*88+c,j=r*88+(c+1)%88,x=u%1,y=v-r;
    const id=count+2*(s*rows+row);
-   for(let side=0;side<2;side++){
-    for(const [key,buf] of Object.entries(arrays)){
-     const stride=base[key].length/count;
-     for(let k=0;k<stride;k++){
-      const a=stride*i+k,b=stride*j+k,w=stride*88;
-      buf[stride*(id+side)+k]=key==="joints"||key==="weights"?buf[a]:
-        (1-y)*((1-x)*buf[a]+x*buf[b])+y*((1-x)*buf[a+w]+x*buf[b+w]);
-     }
+   for(const {buf,stride,skin} of channels){
+    for(let k=0;k<stride;k++){
+     const a=stride*i+k,b=stride*j+k,w=stride*88,o=stride*id+k;
+     buf[o]=buf[o+stride]=skin?buf[a]:
+       (1-y)*((1-x)*buf[a]+x*buf[b])+y*((1-x)*buf[a+w]+x*buf[b+w]);
     }
-    const h=3*(id+side),width=(side?1:-1)*(.00033+.00044*noise(s+3))*(1-.72*t*t);
-    for(let k=0;k<3;k++)p[h+k]+=arrays.normals[h+k]*(arc*(.0008+.002*noise(s+17))+.00028);
+   }
+   for(let side=0;side<2;side++){
+    const h=3*(id+side),width=(side?1:-1)*radius*(1-.72*t*t);
+    for(let k=0;k<3;k++)p[h+k]+=arrays.normals[h+k]*(arc*lift+.00028);
     // Reserved UV band identifies the tapered fringe for soft tip lighting.
     arrays.uv[2*(id+side)]=3+t;
-    arrays.uv[2*(id+side)+1]=noise(s);
+    arrays.uv[2*(id+side)+1]=seed;
     p[h]+=width;p[h+1]-=length*t*t;p[h+2]-=sign*width*.6;
    }
    if(row){idx.set([id-2,id,id+1,id-2,id+1,id-1],cursor);cursor+=6;}

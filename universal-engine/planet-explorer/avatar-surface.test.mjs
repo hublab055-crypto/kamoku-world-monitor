@@ -49,3 +49,16 @@ test("surface shader filters microstructure and keeps the highlight bounded",()=
  assert.equal(avatarSurfaceMaterial({name:"Boot_LaceEye_L_0",material:"Matte cloth and skin"}),AVATAR_SURFACES.metal);
  assert.equal(avatarSurfaceParams({name:"Palm_L",material:"Matte cloth and skin"},{isV10:true,outfit:"space",glove:true})[0],4);
 });
+
+import {avatarHeadFrame} from "./avatar-surface.mjs";
+test("skin zones follow the eye line across rig scales and lifts",()=>{
+ for(const [factor,lift,eyeY,scale] of [[.939,.061,1.635,.992],[1,.053,1.636,.938]]){
+  const center=[.001,.00092,-.018],faceLandmarks=[factor,lift,.045,eyeY];
+  const frame=avatarHeadFrame({center,scale,faceLandmarks});
+  const local=[.045,-.032,.091];
+  const source=local.map((v,i)=>(v+(i===1?eyeY+lift:0))*factor);
+  const projected=source.map((v,i)=>(v-center[i])*scale*frame[0]+frame[i+1]);
+  projected.forEach((v,i)=>assert.ok(Math.abs(v-local[i])<1e-6));
+ }
+ assert.deepEqual(avatarHeadFrame({}),new Float32Array(4));
+});
