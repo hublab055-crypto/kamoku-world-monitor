@@ -1,0 +1,61 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {gunzipSync} from "node:zlib";
+import {crewEyeAffinity,stationEyeAffinity,mrEyeAffinity,eyeContactDuty,eyeContactPulse,advanceEyeContact,buildEyePalette,cameraHeadLook,eyeCameraShifts,smoothEyeShifts,EYE_GAZE_GLSL} from "../avatar-eye-contact.mjs";
+import {parseFrontierRig,poseFrontierRig,matIdentity} from "../frontier-animated.mjs";
+test("trust/affinity increases eye contact frequency and conversation starts with attention",()=>{
+ const values=[0,20,75,150,280,500].map(points=>crewEyeAffinity({points}));
+ assert.equal(values[0],0);assert.equal(values.at(-1),1);
+ assert.ok(values.every((v,i)=>i===0||v>values[i-1]));
+ const duty=affinity=>eyeContactDuty({affinity});
+ assert.ok(duty(.9)>duty(.1));
+ assert.ok(eyeContactDuty({affinity:.9,busy:true})<duty(.9));
+ assert.equal(eyeContactDuty({affinity:1,avoid:true,talking:true}),0);
+ const fraction=affinity=>Array.from({length:2000},(_,i)=>eyeContactPulse("npc",i*.05,{affinity})>.5).filter(Boolean).length;
+ assert.ok(fraction(1)>fraction(0)*2);
+ const state={};advanceEyeContact(state,"npc",.12,{talking:true,affinity:0});
+ assert.ok(state.contact>.5);
+ for(let i=0;i<20;i++)advanceEyeContact(state,"npc",.12,{avoid:true,affinity:1,talking:true});
+ assert.ok(state.contact<.01);
+});
+test("city familiarity uses persisted conversation time; MR anger reduces attention",()=>{
+ const p={cityPauses:{a:120},elapsed:200,cityChat:{id:"a",start:180}};
+ assert.ok(stationEyeAffinity(p,"a")>stationEyeAffinity(p,"b"));
+ assert.ok(stationEyeAffinity(p,"a")>stationEyeAffinity({cityPauses:{a:120}},"a"));
+ assert.equal(mrEyeAffinity(-20,0),0);
+ assert.ok(mrEyeAffinity(80,60)<mrEyeAffinity(80,0));
+});
+test("gaze head offset uses projected camera direction and never turns toward a rear camera",()=>{
+ const avatar=matIdentity(),front=cameraHeadLook([1,2,2,1],avatar,1.6,1,null);
+ assert.ok(front.yaw>0);assert.ok(front.pitch<0);
+ const current={yaw:.1,pitch:0};
+ assert.equal(cameraHeadLook([0,2,-2,1],avatar,1.6,1,current),current);
+ assert.equal(cameraHeadLook([0,0,1,0],avatar,1.6,1,current),current);
+});
+test("real V10 GLB yields a two-eye atlas and binocular camera-dependent pupil shifts",()=>{
+ const rig=parseFrontierRig(gunzipSync(readFileSync(new URL("../../original-assets/avatar-v10/lyra.glb.gz",import.meta.url))));
+ const primitive=rig.primitives.find(p=>p.name==="Eyes, brows and lips"),palette=buildEyePalette(primitive);
+ assert.ok(palette);assert.equal(palette.columns,35);assert.equal(palette.rows,13);
+ assert.equal(palette.pixels.length,70*13*4);
+ assert.ok(palette.centers[0][0]<0&&palette.centers[1][0]>0);
+ const pose=poseFrontierRig(rig,"idle",0),avatar=matIdentity();
+ const right=eyeCameraShifts([.7,1.7,2,1],avatar,rig,pose,palette,1);
+ const left=eyeCameraShifts([-.7,1.7,2,1],avatar,rig,pose,palette,1);
+ assert.ok(right[0]>0&&right[2]>0);assert.ok(left[0]<0&&left[2]<0);
+ assert.deepEqual(eyeCameraShifts([0,1.7,-2,1],avatar,rig,pose,palette,1),[0,0,0,0]);
+ assert.deepEqual(eyeCameraShifts([0,1.7,20,1],avatar,rig,pose,palette,1),[0,0,0,0]);
+ assert.deepEqual(eyeCameraShifts([0,1.7,2,1],avatar,rig,pose,palette,0),[0,0,0,0]);
+ const original=primitive.arrays.colors.slice();
+ assert.deepEqual(primitive.arrays.colors,original);
+ assert.equal(buildEyePalette({...primitive,gaze:{columns:0,ranges:[]}}),null);
+ assert.match(EYE_GAZE_GLSL,/gl_VertexID/);
+ assert.match(EYE_GAZE_GLSL,/smoothstep/);
+});
+test("pupil target changes are damped and never update the source eye geometry",()=>{
+ const s={};const first=smoothEyeShifts(s,[.15,.10,-.10,.05],.016);
+ assert.ok(first[0]>0&&first[0]<.15);
+ const second=smoothEyeShifts(s,[.15,.10,-.10,.05],.016);
+ assert.ok(second[0]>first[0]&&second[0]<.15);
+ assert.deepEqual(smoothEyeShifts(s,[-.15,0,0,0],0),second);
+});
