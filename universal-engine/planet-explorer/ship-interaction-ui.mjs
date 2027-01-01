@@ -1,4 +1,4 @@
-import {installCabinLifeUI} from "./ship-cabin-life-ui.mjs?v=orbit367";
+import {installCabinLifeUI} from "./ship-cabin-life-ui.mjs?v=cabinStudio1";
 import {installPersonalCabinUI} from "./ship-personal-cabin-ui.mjs?v=20261228-life";
 import {isStationPort,dockPortId} from "./space-station.mjs?v=20261231-orbital-nav";
 import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20270101-forward";

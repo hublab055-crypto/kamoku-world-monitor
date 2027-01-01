@@ -74,7 +74,7 @@ import {SurfaceStarship} from "./surface-starship.mjs?v=20270101-bridge-five";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261222-walk-clearance";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
-import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=orbit367";
+import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=cabinStudio1";
 import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20270101-departure-rescue";
 import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20270101-bridge-five";
 import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20270101-bridge-five";
@@ -1294,7 +1294,7 @@ function doFrame(t,source="window",xrFrameInput=null){
   return;
  }
  const dt=lastTime?clamp((t-lastTime)/1000,0,.08):0;lastTime=t;
- const shipWorldDt=wristTime?.worldDelta(dt)??dt;
+ const shipWorldDt=document.getElementById("cabin-studio")?.open?0:(wristTime?.worldDelta(dt)??dt);
  const worldDt=running?shipWorldDt:0;
  const worldActive=worldDt>0;
  updateAdaptiveMusic(dt,worldActive||!!(voyage?.active&&shipWorldDt>0));
