@@ -97,13 +97,16 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
    float ring=exp(-pow(abs(r-.9)*10.,2.));
    float pupil=1.-smoothstep(.43-aa,.43+aa,r);
    vec3 iris=mix(base*(1.+.23*fiber-.60*ring),vec3(.009,.006,.005),pupil);
-   vec3 white=vec3(.58,.52,.48)*(1.-.46*smoothstep(1.3,2.6,abs(q.x)));
+   vec3 white=vec3(.48,.425,.393)*(1.-.46*smoothstep(1.3,2.6,abs(q.x)));
    base=mix(white,iris,1.-smoothstep(.91-aa,1.+aa,r));
-   base*=1.-.27*smoothstep(.12,.86,q.y);
+   // Upper lid shadow remains anchored to the opening as the eye turns.
+   base*=1.-.39*smoothstep(.51,.94,vUv.y);
+   base*=1.-.17*smoothstep(.23,.92,q.y);
    // Light glints along the lower tear line, fixed to the opening.
    float tear=1.-smoothstep(.0,.047,abs(vUv.y-.035));
    base+=vec3(.12,.105,.095)*tear*sin(3.14159*clamp(vUv.x,0.,1.));
-   base+=vec3(.66,.77,.85)*(1.-smoothstep(.07,.07+aa,length(q-vec2(-.28,.32))));
+   base+=vec3(.46,.53,.60)*(1.-smoothstep(.068,.082+aa,length(q-vec2(-.26,.26))));
+   base+=vec3(.20,.18,.15)*(1.-smoothstep(.024,.053+aa,length(q-vec2(.31,-.25))));
   }else if(kind==7.){
    float grooves=avatarBand(rest,vec3(2080.,60.,-110.));
    relief=grooves*.000023;

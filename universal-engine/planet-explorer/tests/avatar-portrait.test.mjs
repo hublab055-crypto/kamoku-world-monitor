@@ -202,3 +202,18 @@ test("near hair strands keep valid indices, skin weights and the distant mesh",(
   assert.ok(Math.abs(hair.arrays.weights.subarray(i*4,i*4+4).reduce((x,y)=>x+y,0)-1)<1e-4);
  }
 });
+
+import {restingExpression} from "../avatar-portrait.mjs";
+test("resting gaze stays small with complete, unevenly spaced blinks",()=>{
+ let previous=0;
+ const starts=[];
+ for(let i=0;i<2400;i++){
+  const {blink,smile,x,y}=restingExpression(1+i/120);
+  assert.ok(blink>=0&&blink<=1&&smile>.16&&smile<.26);
+  assert.ok(Math.abs(x)<=.0121&&Math.abs(y)<=.0141);
+  if(blink===1&&previous<1)starts.push(i);
+  previous=blink;
+ }
+ assert.ok(starts.length>=4);
+ assert.notEqual(starts[1]-starts[0],starts[2]-starts[1]);
+});

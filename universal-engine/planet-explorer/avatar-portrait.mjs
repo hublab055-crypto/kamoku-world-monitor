@@ -72,6 +72,8 @@ export function portraitMeshes(rig){
     const bridge=bell(x/14)*bell((nose-19)/26);
     dz+=front*(1.25*cheek-1.55*socket+1.15*arch-.72*hollow+1.35*bridge);
     dx+=front*(.48*cheek-.38*hollow);
+    dy+=front*1.12*cheek;
+    dz+=front*.85*cheek;
     tone-=front*(.16*bell((eye-63)/18)+.17*bell((x-82)/12)*bell((eye-7)/50)+.11*socket+.03*hollow+.10*bell(ex/21)*bell((eye+10)/6)
      +.16*bell(x/17)*bell((nose+13)/5)+.1*bell(x/18)*bell((mouth+11)/5));
     // Recess only the facial shell behind the upper corneal arc.
@@ -89,10 +91,13 @@ export function portraitMeshes(rig){
     if(features&&i<2100){
      const q=i%1050;
      if(q<455)dz+=1.25*Math.sin(Math.PI*(q%35)/34)*Math.sin(Math.PI*Math.floor(q/35)/12);
-     if(q>=630&&q<665)tone*=.32;
-     if(q>=665&&q<700)tone*=.62;
+     if(q>=455&&q<805)dy-=1.15*bell((ex-21)/11);
+     if(q>=630&&q<665)tone*=.46;
+     if(q>=665&&q<700)tone*=.76;
      if(q>=805){
-      tone*=.86;
+      // Ease the brow arch into the temples and soften the inner edges.
+      tone*=1.06+.18*bell((ex+17)/8);
+      dy+=1.8*bell((ex+13)/10)-1.25*bell((ex-16)/11);
       dy-=.22*(eye-25);
      }
      if(q<455)tone*=.92-.25*Math.pow(Math.floor(q/35)/12,3);
@@ -317,4 +322,20 @@ export function fineHair(source){
   }
  }
  return {...source,arrays,indices};
+}
+
+
+// Seconds in the actor's own face clock. A short closing stroke is
+// followed by a longer release; the cycle varies without frame-time RNG.
+export function restingExpression(t){
+ const ease=x=>{x=clamp(x);return x*x*(3-2*x);};
+ const clock=t+.33*Math.sin(t*.91)+.16*Math.sin(t*.47);
+ const b=((clock%3.85)+3.85)%3.85;
+ const blink=ease(b/.097)*(1-ease((b-.13)/.168));
+ const breath=Math.sin(t*1.43);
+ // Brief shifts between fixation points, shared by the two eyes.
+ const fixation=t*.86,i=Math.floor(fixation),a=ease((fixation-i)*8);
+ const drift=k=>(1-a)*Math.sin(i*k)+a*Math.sin((i+1)*k);
+ return {blink,smile:.21+.024*breath+.012*Math.sin(t*.51),
+  x:.012*drift(2.39),y:.014*drift(1.32)};
 }

@@ -1,5 +1,5 @@
 import {fitSpheres} from "./avatar-cavities.mjs?v=iris9";
-import {portraitMeshes,hasPortraitGrid,centerPartHair,fineHair} from "./avatar-portrait.mjs?v=iris9";
+import {portraitMeshes,hasPortraitGrid,centerPartHair,fineHair,restingExpression} from "./avatar-portrait.mjs?v=soft10";
 import {ORBIT_FINISH} from "./orbit-finish.mjs";
 import {installWatch} from "./watch-case.mjs?v=orbitHD";
 import {dialTexture} from "./watch-dial.mjs?v=orbitHD";
@@ -9,7 +9,7 @@ import {buildEyePalette,advanceEyeContact,cameraHeadLook,eyeCameraShifts,smoothE
 import {refineAvatarFace,useAvatarFaceDetail} from "./avatar-detail.mjs?v=20270101-person-detail-merge";
 import {actorPhase,humanBuild} from "./avatar-human-motion.mjs?v=wrist4";
 import {avatarBaseModel,avatarModelScale,avatarMeshPalette,avatarModelProfile,juvenileAvatar,avatarSafeOutfit,avatarSafeAppearance} from "./avatar-model-profiles.mjs?v=part8";
-import {avatarSurfaceParams,avatarViewOrigin,AVATAR_SURFACE_GLSL} from "./avatar-surface.mjs?v=iris9";
+import {avatarSurfaceParams,avatarViewOrigin,AVATAR_SURFACE_GLSL} from "./avatar-surface.mjs?v=soft10";
 import {shipSeatOffset} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
 import {deformAvatarV10Face} from "./avatar-v10-face.mjs?v=1";
 import {deformAvatarReviewFace} from "./avatar-review-face.mjs?v=part8";
@@ -38,13 +38,37 @@ uniform vec2 uLipShape;
 uniform highp ivec3 uOral;
 out float vOrbitMask;
 out vec3 vPortrait;\nout vec3 vSurfacePosition;\nout vec2 vUv;\nout vec3 vBodyCoord;
-out vec3 vRestBodyCoord;\n${EYE_GAZE_GLSL}\nmat4 bone(int j){\n return mat4(texelFetch(uBones,ivec2(0,j),0),texelFetch(uBones,ivec2(1,j),0),texelFetch(uBones,ivec2(2,j),0),texelFetch(uBones,ivec2(3,j),0));\n}\nvoid main(){\n vec4 p=vec4(aPos+aMorph0*uMorph.x+aMorph1*uMorph.y,1.0);\n p.y+=dot(aUv,uSpeech);
+out vec3 vRestBodyCoord;\n${EYE_GAZE_GLSL}\nmat4 bone(int j){\n return mat4(texelFetch(uBones,ivec2(0,j),0),texelFetch(uBones,ivec2(1,j),0),texelFetch(uBones,ivec2(2,j),0),texelFetch(uBones,ivec2(3,j),0));\n}\nvoid main(){\n float closure=uMorph.x;
+ if(uPortrait&&uOral.x>0){
+  int id=gl_VertexID,cell=id%1050;
+  if(id>=2100&&id<3045)closure=0.;
+  bool lash=id>=3360&&id<3660;
+  if(lash||(id<2100&&cell>=455&&cell<805)){
+   bool left=lash?id<3510:id<1050;
+   float pitch=left?uEyeShift.y:uEyeShift.w;
+   float rest=lash||cell>=630?clamp(.137-.55*pitch,.025,.29):.07;
+   closure=mix(rest,1.,closure);
+  }
+ }
+ vec4 p=vec4(aPos+aMorph0*closure+aMorph1*uMorph.y,1.0);\n p.y+=dot(aUv,uSpeech);
+ if(uPortrait&&uOral.x>0&&gl_VertexID<2100){
+  int row=(gl_VertexID%1050)/35;
+  if(row>=20&&row<=22)p.z-=.0031*smoothstep(19.,22.,float(row))*(1.-closure);
+ }
  bool lip=gl_VertexID>=2100&&gl_VertexID<3045;
  bool lining=uOral.x>0&&gl_VertexID>=uOral.x&&gl_VertexID<uOral.y-1;
  if(uPortrait&&(lip||lining)){
   int column=lip?(gl_VertexID-2100)%35:(gl_VertexID-uOral.x)%35;
   float edge=abs(float(column)-17.)/17.;
   float weight=(1.-smoothstep(.32,1.,edge))*(lip?1.:1.-float((gl_VertexID-uOral.x)/70)*.25);
+  // The authored smile separates both lips, even at low weights.
+  // Retain a soft seal at rest, releasing for speech or a broad smile.
+  if(lip&&uOral.x>0){
+   float row=float((gl_VertexID-2100)/35);
+   float seam=clamp(min(row,26.-row)/8.,0.,1.);
+   float seal=uMorph.y*(1.-smoothstep(.26,.51,uMorph.y))*(1.-smoothstep(.0,.12,uSpeech.x));
+   p.y+=(row<9.?1.:-1.)*.00163*seal*seam*(1.-edge*edge);
+  }
   p.x*=1.+weight*(.10*uLipShape.y-.21*uLipShape.x);
   p.z+=weight*(.0034*uLipShape.x-.0006*uLipShape.y);
  }
@@ -170,11 +194,11 @@ out vec3 vRestBodyCoord;\n${EYE_GAZE_GLSL}\nmat4 bone(int j){\n return mat4(texe
    if(uOral.x>0){
     // Rotate the optical frame on the fitted sphere. The eyelids clip
     // the iris naturally at the edge of the aperture.
-    float yaw=(id<1050?-.18:.18)+shift.x*1.44;
-    float pitch=shift.y*.56;
+    float yaw=(id<1050?-.155:.155)+shift.x*1.44;
+    float pitch=.015+shift.y*.56;
     vec3 right=vec3(cos(yaw),0.,-sin(yaw));
     vec3 up=vec3(-sin(yaw)*sin(pitch),cos(pitch),-cos(yaw)*sin(pitch));
-    vPortrait=vec3(dot(aNormal,right)/.293,dot(aNormal,up)/.293,6.);
+    vPortrait=vec3(dot(aNormal,right)/.308,dot(aNormal,up)/.308,6.);
     vColor=aColor*(uBrunettePalette?vec3(.34,.27,.32):vec3(1.));
    }else{
     vec2 q=vec2(float(cell%35)/34.,float(cell/35)/12.);
@@ -529,9 +553,18 @@ export class SkinnedFrontierAsset{
   instance.faceDetail=faceDetail;
   gl.uniformMatrix4fv(this.u.uAvatar,false,asFloat(avatar));
   gl.uniform4fv(this.u.uViewOrigin,asFloat(viewOrigin));
+  const rest=restingExpression(instance.face+actorPhase(id));
+  const relaxed=faceDetail&&!opts.talking&&!opts.viseme&&!opts.giving&&!opts.gesture&&
+   (!opts.motion||["idle","sit","Seated"].includes(opts.motion))&&!opts.moving;
+  const warmth=relaxed?rest.smile:0;
+  instance.warmth=instance.warmth==null?warmth:
+   instance.warmth+(warmth-instance.warmth)*(1-Math.exp(-Math.min(.12,Math.max(0,dt))*12));
   const shifts=id==="editor"&&opts.previewGaze&&this.eyePalette?
    this.eyePalette.signs.flatMap(([sx,sy])=>[sx*opts.previewGaze[0]*.15,sy*opts.previewGaze[1]*.20]):
    gazeState?smoothEyeShifts(gazeState,eyeCameraShifts(gazeView(avatar),avatar,rig,pose,this.eyePalette,contact),dt):[0,0,0,0];
+  if(relaxed&&!(id==="editor"&&opts.previewGaze?.some(Boolean))){
+   for(const j of [0,2]){shifts[j]+=rest.x;shifts[j+1]+=rest.y;}
+  }
   gl.uniform4fv(this.u.uEyeShift,asFloat(shifts));
   gl.uniform1i(this.u.uEyePalette,2);
   gl.uniform1f(this.u.uScale,rig.scale);
@@ -672,7 +705,10 @@ export class SkinnedFrontierAsset{
    else gl.uniform2f(this.u.uSpeech,0,0);
    const indexes=source.names.map(n=>n.toLowerCase());
    const ey=indexes.findIndex(n=>n.includes("eye")||n==="blink"),mouth=indexes.findIndex(n=>n.includes("mouth")||n==="smile");
-   gl.uniform2fv(this.u.uMorph,asFloat(indexes.map((_,j)=>j===ey?face[0]:j===mouth?(oral||source.jaw?pose.relaxedSmile:face[1]):0).concat([0,0]).slice(0,2)));
+   const portrait=oral||source.jaw;
+   const blink=portrait&&pose.faceName==="procedural"?rest.blink:face[0];
+   const expression=portrait?Math.max(pose.relaxedSmile,instance.warmth):face[1];
+   gl.uniform2fv(this.u.uMorph,asFloat(indexes.map((_,j)=>j===ey?blink:j===mouth?expression:0).concat([0,0]).slice(0,2)));
    const skin=Number.isInteger(source.skin)?rig.skins[source.skin]:null;
    if(skin?.joints?.length){
     if(boundSkin!==source.skin){
