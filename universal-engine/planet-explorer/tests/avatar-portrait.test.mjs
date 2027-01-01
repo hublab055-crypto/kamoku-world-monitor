@@ -283,3 +283,32 @@ test("new sliders default to neutral and individually deform the portrait",()=>{
   assert.ok(high.some((v,j)=>v.some((x,i)=>x!==neutral[j][i])),key);
  }
 });
+
+import {hairlineWisps} from "../avatar-portrait.mjs";
+test("near hairline adds tapered, skinned strips without mutating the scalp",()=>{
+ const base=portraitMeshes(rig).get(rig.primitives.find(p=>p.name==="Layered hair"));
+ const original=base.arrays.positions.slice(),hair=hairlineWisps(base);
+ const n=hair.arrays.positions.length/3,first=original.length/3;
+ assert.deepEqual(base.arrays.positions,original);
+ assert.equal(n-first,320*20);
+ assert.ok(hair.indices.every(i=>i<n));
+ for(const buf of Object.values(hair.arrays))assert.ok(buf.every(Number.isFinite));
+ const width=i=>Math.hypot(...[0,1,2].map(k=>hair.arrays.positions[i*3+k]-hair.arrays.positions[i*3+k+3]));
+ for(let i=first;i<n;i+=20){
+  assert.ok(width(i+18)<width(i));
+  assert.equal(hair.arrays.uv[i*2],3);
+  assert.equal(hair.arrays.uv[(i+18)*2],4);
+  for(let j=i;j<i+20;j++)assert.ok(Math.abs(hair.arrays.weights.subarray(j*4,j*4+4).reduce((a,b)=>a+b,0)-1)<1e-4);
+ }
+});
+test("nostril rims recede toward the outside and cavities extend inward and up",()=>{
+ const head=portraitMeshes(rig).get(rig.primitives.find(p=>p.name==="Face and skull"));
+ const a=head.arrays.positions;
+ for(const end of head.nares){
+  const row=Array.from({length:14},(_,j)=>3*(end-42+j)).sort((i,j)=>Math.abs(a[i])-Math.abs(a[j]));
+  const inner=row[0],outer=row.at(-1);
+  assert.ok(a[outer+2]<a[inner+2]);
+  assert.ok(a[end*3+1]>a[inner+1]);
+  assert.ok(a[end*3+2]<a[outer+2]);
+ }
+});

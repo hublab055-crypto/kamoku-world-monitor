@@ -1,4 +1,4 @@
-import {buildCavities} from "./avatar-cavities.mjs?v=faces12";
+import {buildCavities} from "./avatar-cavities.mjs?v=soft13";
 // In the compact V10 rig the face and its expression deltas share one rest frame.
 // All dimensions below are millimetres in that frame.
 const bell=x=>Math.exp(-x*x);
@@ -98,13 +98,13 @@ export function portraitMeshes(rig){
      }
      if(q<455)dz+=1.25*Math.sin(Math.PI*(q%35)/34)*Math.sin(Math.PI*Math.floor(q/35)/12);
      if(q>=455&&q<805)dy-=1.15*bell((ex-21)/11);
-     if(q>=630&&q<665)tone*=.46;
+     if(q>=630&&q<665)tone*=.56;
      if(q>=665&&q<700)tone*=.76;
      if(q>=805){
       // Ease the brow arch into the temples and soften the inner edges.
       tone*=1.06+.18*bell((ex+17)/8);
       dy+=1.8*bell((ex+13)/10)-1.25*bell((ex-16)/11);
-      dy-=.22*(eye-25);
+      dy-=.32*(eye-25);
      }
      if(q<455)tone*=.92-.25*Math.pow(Math.floor(q/35)/12,3);
     }
@@ -126,6 +126,18 @@ export function portraitMeshes(rig){
     const tint=bell((cx-54)/24)*bell((cy-eyeY*1000+28)/18);
     a.colors[j]*=1+.035*tint;
     a.colors[j+1]*=1-.078*flush-.044*tint;a.colors[j+2]*=1-.049*flush;
+   }
+  }
+  // Fair only the lower jaw rings. Keep oral boundaries and expression
+  // deltas out of the filter so lip sync remains anchored to the teeth.
+  if(!neck&&!features&&pos.length===5600*3){
+   for(let pass=0;pass<4;pass++){
+    const prev=pos.slice(0,80*17*3);
+    for(let r=1;r<16;r++)for(let c=0;c<80;c++){
+     const i=3*(80*r+c),side=clamp((Math.abs(prev[i]/mm)-24)/28);
+     const w=.66*clamp((16-r)/4)*(r<10?1:side);
+     for(let k=i;k<i+3;k++)pos[k]+=w*((prev[k-240]+prev[k+240])*.5-prev[k]);
+    }
    }
   }
   rebuild(pos,p.indices,a.normals);
@@ -350,4 +362,55 @@ export function restingExpression(t){
  const drift=k=>(1-a)*Math.sin(i*k)+a*Math.sin((i+1)*k);
  return {blink,smile:.21+.024*breath+.012*Math.sin(t*.51),
   x:.012*drift(2.39),y:.014*drift(1.32)};
+}
+
+// Fine tapered wisps follow the first rows of the 88-column V10 scalp.
+// Keep the original skinning channels and leave the distance mesh untouched.
+export function hairlineWisps(source){
+ const base=source.arrays,count=base.positions.length/3;
+ if(source.name!=="Layered hair"||source.indices[2]!==89||count<3521)return source;
+ const rows=10,strands=320,total=count+2*rows*strands;
+ const arrays={},idx=new Uint32Array(source.indices.length+6*strands*(rows-1));
+ idx.set(source.indices);
+ for(const [key,buf] of Object.entries(base)){
+  arrays[key]=new buf.constructor(total*buf.length/count);
+  arrays[key].set(buf);
+ }
+ const p=arrays.positions;
+ // Soften polygon steps across the forehead while retaining the part.
+ for(let i=0;i<88;i++){
+  const j=i*3+1;
+  p[j]=.54*base.positions[j]+.23*(base.positions[3*((i+87)%88)+1]+base.positions[3*((i+1)%88)+1]);
+ }
+ const noise=k=>.5+.5*Math.sin(371.73*k+12*Math.sin(k*8.1));
+ let cursor=source.indices.length;
+ for(let s=0;s<strands;s++){
+  const col=(s+.7*noise(s))*36/strands-18,sign=Math.sign(col);
+  const sweep=sign*(.18+.98*noise(s+31)),length=.001+.005*noise(s+84)**2;
+  for(let row=0;row<rows;row++){
+   const t=row/(rows-1),arc=Math.sin(Math.PI*t);
+   const u=88+col+sweep*t*t+.09*arc*Math.sin(s+t*4);
+   const v=(1-t)*(3+noise(s+11)*4),r=Math.floor(v),c=Math.floor(u)%88;
+   const i=r*88+c,j=r*88+(c+1)%88,x=u%1,y=v-r;
+   const id=count+2*(s*rows+row);
+   for(let side=0;side<2;side++){
+    for(const [key,buf] of Object.entries(arrays)){
+     const stride=base[key].length/count;
+     for(let k=0;k<stride;k++){
+      const a=stride*i+k,b=stride*j+k,w=stride*88;
+      buf[stride*(id+side)+k]=key==="joints"||key==="weights"?buf[a]:
+        (1-y)*((1-x)*buf[a]+x*buf[b])+y*((1-x)*buf[a+w]+x*buf[b+w]);
+     }
+    }
+    const h=3*(id+side),width=(side?1:-1)*(.00033+.00044*noise(s+3))*(1-.72*t*t);
+    for(let k=0;k<3;k++)p[h+k]+=arrays.normals[h+k]*(arc*(.0008+.002*noise(s+17))+.00028);
+    // Reserved UV band identifies the tapered fringe for soft tip lighting.
+    arrays.uv[2*(id+side)]=3+t;
+    arrays.uv[2*(id+side)+1]=noise(s);
+    p[h]+=width;p[h+1]-=length*t*t;p[h+2]-=sign*width*.6;
+   }
+   if(row){idx.set([id-2,id,id+1,id-2,id+1,id-1],cursor);cursor+=6;}
+  }
+ }
+ return {...source,arrays,indices:idx};
 }

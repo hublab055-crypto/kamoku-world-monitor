@@ -97,7 +97,7 @@ function sculptProfile(p,x,y,z,d,eyeX,eyeY,mouthY){
   dz+=2.2*d.columnDepth*post+2.6*d.alaThickness*wing;
   dx+=ax*(.18*d.alaWidth*wing+.12*d.alaFlare*gaussian((ax-18)/7,(h+24)/5));
   dz-=1.65*d.alaFlare*wing;
-  const u=ax-9.25,v=h+24+.24*u;
+  const u=ax-9.25,v=h+24+.17*u;
   const hole=gaussian((u/6.8)**2,(v/4.6)**2)*smooth(ax/5);
   dx+=hole*(1.35*d.nostrilSpacing+.22*u*d.nostrilWidth);
   dy+=hole*(.28*v*d.nostrilHeight+.19*u*d.nostrilTilt);
@@ -127,15 +127,19 @@ export function deformAvatarReviewFace(source,settings,landmarks,female=false,de
   if(source.jaw){
    const side=smooth((Math.abs(hx)-.027)/.034)*smooth((hz+.038)/.06);
    const taper=gaussian((hy+.048)/.062,0);
-   p[1]+=.007*smooth(Math.abs(hx)/.044)*gaussian((hy+.105)/.027,0)*smooth((hz+.03)/.06);
-   p[0]+=hx*side*taper*(-.025+.14*(shape.faceShape-50)/50+.6*(shape.faceWidth-100)/100);
+   // Reduce the sharp mental point while tapering the mandibular angles.
+   const chin=gaussian(hx/.030,(hy+.11)/.022);
+   const angle=smooth((Math.abs(hx)-.038)/.04)*gaussian((hy+.074)/.038,0);
+   p[1]+=.0028*chin+.006*angle+.005*smooth(Math.abs(hx)/.060)*gaussian((hy+.106)/.032,0);
+   p[0]-=hx*angle*(female?.025:.08);
+   p[0]+=hx*side*taper*(-.025+.085*(shape.faceShape-50)/50+.6*(shape.faceWidth-100)/100);
   }
   // Change the aperture, not globe radius. Use the same field on the
   // moving lids and attached lashes so closed margins remain continuous.
   if(source.cavities&&((index<2100&&index%1050<805)||(index>=3360&&index<3660))){
    const aperture=(shape.eyeSize-100)/100;
    // Compensate for face length stretching the same grid vertically.
-   const correction=.17*deltas.eyeOpening+.66*aperture+.68*(aperture-.02)-.63*(shape.faceLength-101)/100;
+   const correction=-.082+.17*deltas.eyeOpening+.66*aperture+.68*(aperture-.02)-.63*(shape.faceLength-101)/100;
    p[1]+=Math.max(-.27,Math.min(.33,correction))*(hy-(landmarks[3]-1.60));
   }
   return [p[0]*scale,(p[1]+1.60+lift)*scale,p[2]*scale];

@@ -272,8 +272,8 @@ function sculptNares(skull,mm){
  const count=src.positions.length/3,steps=border.length;
  const rings=[
   // Lateral radius, vertical radius, depth shift, brightness.
-  [8.68,6.45,-.48,1],[7.12,4.10,.20,1],[5.34,2.12,.36,.93],
-  [4.16,1.78,.06,.51],[3.62,1.28,-2.15,.14],[2.85,.86,-5.6,.044]
+  [8.3,5.5,-.55,1],[6.85,3.65,-.05,1],[5.02,2.32,.12,.94],
+  [3.94,1.99,-.21,.58],[3.32,1.53,-2.15,.18],[2.85,.86,-5.6,.044]
  ];
  const total=count+2*(steps*rings.length+1);
  const a=Object.fromEntries(Object.entries(src).map(([key,buf])=>{
@@ -284,20 +284,30 @@ function sculptNares(skull,mm){
   const tri=skull.indices.subarray(i,i+3);
   if(!tri.every(v=>v>=1600&&v<2000&&(v%80<=3||v%80>=77)))idx.push(...tri);
  }
+ // Feather the hard transition from the alar rim into the upper lip.
+ for(const side of [-1,1])for(let r=20;r<=24;r++)for(let c=1;c<=3;c++){
+  if(r!==20&&r!==24&&c!==3)continue;
+  const i=at(r,c*side),weight=c===3?.43:.24;
+  for(let k=0;k<3;k++){
+   const mean=(src.positions[3*(i-1)+k]+src.positions[3*(i+1)+k]+
+    src.positions[3*(i-80)+k]+src.positions[3*(i+80)+k])*.25;
+   a.positions[3*i+k]+=weight*(mean-src.positions[3*i+k]);
+  }
+ }
  const centers=[];
  let next=count;
  for(const side of [-1,1]){
   let prev=border.map(([r,c])=>at(r,c*side));
   const ref=at(22,side),skin=at(24,side*2);
   const y0=src.positions[ref*3+1]-2.10*mm;
-  const z0=src.positions[ref*3+2]+2.20*mm;
+  const z0=src.positions[ref*3+2]+.68*mm;
   function add(u,v,depth,shade){
    const i=next++;
    for(const key of ["joints","weights","morph0","morph1"]){
     const w=key.startsWith("morph")?3:4;
     a[key].set(src[key].subarray(ref*w,ref*w+w),i*w);
    }
-   a.positions.set([side*(9.25+u)*mm,y0+(v-.24*u-.55*depth)*mm,z0+((v>0?1.16:.68)*v-.43*u+depth)*mm],3*i);
+   a.positions.set([side*(9.25+u)*mm,y0+(v-.17*u-.76*depth)*mm,z0+((1.28+.15*Math.tanh(v))*v-.52*u+depth)*mm],3*i);
    for(let k=0;k<3;k++)a.colors[3*i+k]=src.colors[3*skin+k]*shade;
    return i;
   }
@@ -306,7 +316,11 @@ function sculptNares(skull,mm){
    const row=border.map(([r,c])=>{
     const phi=Math.atan2((r-22)/2,(c-1.5)/1.5);
     const u=Math.cos(phi),v=Math.sin(phi);
-    return add(rx*u,ry*v*(1+.12*u),d,s);
+    // Blend the alar transition into the surrounding cheek and columella.
+    const i=add(rx*u,ry*v*(1+.24*u),d,s),edge=at(r,side*c);
+    const blend=rx>8?.51:rx>6?.13:0;
+    for(let k=0;k<3;k++)a.positions[3*i+k]+=blend*(src.positions[3*edge+k]-a.positions[3*i+k]);
+    return i;
    });
    for(let k=0;k<steps;k++){
     const j=(k+1)%steps;
