@@ -1,5 +1,5 @@
 import {buildEmergencyClearance,applyEmergencyClearance} from "./emergency-clearance.mjs?v=continuous-fall-2";
-import {recordSkid,inspectionStep} from "./landing-inspection.mjs?v=sortie-1";
+import {recordSkid,inspectionStep} from "./landing-inspection.mjs?v=m01-walk-1";
 import {flightNoise,glideStep,glideLine,advanceOpening,aperture,blackout,dialogue,newOpening,openingSystems,orders,placeBedside} from "./monitor-opening.mjs?v=continuous-fall-2";
 import {scheduledStarwayContacts} from "./starway-traffic.mjs?v=20261231-orbital-nav";
 import {facilityDistance,facilitySiteClear,groundFacilities} from "./starway-facility-scene.mjs?v=20261231-physical";
@@ -83,7 +83,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=20270101-person-detail-merge";
+import {ExplorerRenderer} from "./render.mjs?v=m01-walk-1";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {RESCUE_STAGES,COMMS,RESCUE_WAVES,prepareRescueWave,waveTargets,rescueState,advanceRescueWave,recordRetreat,acceptStarway,RESCUE_M01,isRescueM01} from "./monitor-episode.mjs?v=20270101-departure-rescue";

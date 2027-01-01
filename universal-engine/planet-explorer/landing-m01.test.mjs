@@ -1,3 +1,5 @@
+import {mechGaitLegs} from "./mech-motion.mjs";
+import {mechVisual,MECH_WORK_LOADOUT} from "./crew-mech.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {advanceSortie,sortiePose} from "./landing-m01.mjs";
@@ -53,4 +55,54 @@ test("a ship between guard and contact blocks the shot even with both ends clear
  const team={launch:7},ship={surfaceEncounter:{living:[{x:28,z:5,hp:20,faction:"hostile"}],damage(){assert.fail("cross-hull shot")}}};
  advanceSortie(team,null,ship,.01);
  assert.equal(team.contact,null);
+});
+
+test("both units walk in the direction of travel on both legs of their route",()=>{
+ for(const index of [0,1]){
+  const pose=t=>sortiePose({launch:7,watch:t},index);
+  let previous=pose(0),out=0,back=0;
+  const lifted=new Set();
+  for(let frame=1;frame<=7200;frame++){
+   const time=frame/60,p=pose(time);
+   assert.ok(p.gaitPhase>=previous.gaitPhase);
+   const legs=mechGaitLegs(p).legs;
+   assert.ok(legs[1].foot[0]-legs[0].foot[0]>=.74);
+   for(const leg of legs)if(leg.foot[1]>.4)lifted.add(leg.k);
+   if(p.gaitBlend>.99){
+    const {yaw,gaitForward:f,gaitSide:s}=p;
+    const east=Math.sin(yaw)*f+Math.cos(yaw)*s,north=Math.cos(yaw)*f-Math.sin(yaw)*s;
+    const dx=p.x-previous.x,dn=previous.z-p.z;
+    assert.ok(dx*east+dn*north>.999*Math.hypot(dx,dn)*Math.hypot(east,north));
+    if(index){assert.ok(p.checking&&Math.sin(yaw)<-.9);assert.ok(Math.abs(s)>.25);}
+    else assert.ok(f>.99);
+    if((index?dn:dx)>0)out++;else back++;
+   }
+   previous=p;
+  }
+  assert.ok(out>100&&back>100&&lifted.size===2);
+ }
+});
+test("guard plants both feet on contact while technician walks, then resumes",()=>{
+ const team={launch:7,watch:5},enemy={x:-43,z:0,hp:20,faction:"hostile"};
+ const ship={surfaceEncounter:{living:[enemy],damage(){}}};
+ advanceSortie(team,null,ship,.05);
+ const guard=sortiePose(team,0),tech=sortiePose(team,1);
+ assert.equal(guard.gaitBlend,0);
+ advanceSortie(team,null,ship,.05);
+ assert.equal(sortiePose(team,0).x,guard.x);
+ assert.ok(sortiePose(team,1).z<tech.z);
+ ship.surfaceEncounter.living=[];
+ advanceSortie(team,null,ship,.05);
+ advanceSortie(team,null,ship,.05);
+ assert.ok(sortiePose(team,0).x>guard.x);
+});
+test("inspection tool reaches forward while the technician steps along the plating",()=>{
+ const pose=sortiePose({launch:7,watch:12},1);
+ const geometry=actionTime=>mechVisual({id:"tech",gear:MECH_WORK_LOADOUT},
+  {...pose,mechStance:pose.stance,actionTime,actionSlot:"hand"});
+ const part=(mesh,role)=>mesh.find(p=>p.id==="tech-mech-"+role).details;
+ const idle=geometry(0),reach=geometry(.225);
+ assert.ok(pose.checking&&pose.gaitBlend>.95);
+ assert.deepEqual(part(idle,"leftLeg"),part(reach,"leftLeg"));
+ assert.ok(part(reach,"handGear")[0].z<part(idle,"handGear")[0].z-.5);
 });
