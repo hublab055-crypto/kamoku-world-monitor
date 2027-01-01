@@ -13,8 +13,8 @@ import {ENGINE_ROOM,GENERATOR,RESERVE_BANK,ENGINE_PANEL} from "./ship-engine-roo
 import {mechParkYaw} from "./mech-mission.mjs?v=20261231-m01-utility";
 import {mechVisual,boardingPose} from "./crew-mech.mjs?v=detail27";
 import {cityGreeneryGeometry,ringGreenerySector,greenerySectorCenter,GREENERY_SECTOR_LENGTH} from "./station-greenery-geometry.mjs?v=20261228-water-core";
-import {CREW_CABINS} from "./ship-cabin-life.mjs?v=20261228-life";
-import {personalCabinGeometry} from "./ship-personal-cabin-geometry.mjs?v=20261228-life";
+import {CREW_CABINS} from "./ship-cabin-life.mjs?v=orbit367";
+import {personalCabinGeometry} from "./ship-personal-cabin-geometry.mjs?v=orbit367";
 import {stationExteriorGeometry} from "./station-exterior-geometry.mjs?v=20261227-city-expansion";
 import {avatarModelScale} from "./avatar-model-profiles.mjs";
 import {portAvatarProfile,portAvatarPose} from "./port-avatar-profiles.mjs?v=20261229-enterprise";
@@ -1870,7 +1870,7 @@ export class ExplorerRenderer{
   try{
    asset.draw(vp,transform,light,id,dt,{...options,fit,
     watchHand:id==="player"?this.watchRuntime?.hand:"left",watchDisplay:this.watchRuntime?.currentDisplay,
-    hideWatch:id==="player"&&!!this.xrView});
+    hideWatch:id==="player"&&(!!this.xrView||this.watchRuntime?.equipped===false)});
    return asset;
   }catch(error){
    // A model/shader failure must not make the navigator or other crew vanish.
@@ -2273,7 +2273,7 @@ export class ExplorerRenderer{
    if(player&&!person.suitOn){
     const gs=person.personalCabin?.life?.gadgets||{},root=multiply4(vp,transform);
     const prop=(x,y,z,w,h,d,color)=>this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(root,multiply4(translate(x,y,z),scale3(w,h,d))),light,1,.92,color);
-    if(gs.watch?.equipped)prop(-.35,1.03,.01,.10,.06,.11,[.76,.63,.32]);
+    if(!asset&&gs.watch?.equipped)prop(this.watchRuntime?.hand==="right"?.35:-.35,1.03,.01,.10,.06,.11,[.76,.63,.32]);
     if(gs.glasses?.equipped){for(const dx of [-.07,.07])prop(dx,1.64,.145,.115,.07,.035,[.22,.47,.56]);}
     if(gs.scanner?.equipped)prop(.25,1.05,-.12,.12,.20,.06,[.12,.62,.68]);
     if(gs.tablet?.equipped)prop(-.23,1.10,-.15,.24,.34,.035,[.17,.38,.48]);
@@ -4460,7 +4460,7 @@ export class ExplorerRenderer{
    }
   };
 
-  if(watch.wristFrame){
+  if(watch.wristFrame&&this.watchRuntime?.equipped!==false){
    if(!this.watchCase){
     const {body,dial}=watchGeometry(39);
     const m=body.positions.length/3;

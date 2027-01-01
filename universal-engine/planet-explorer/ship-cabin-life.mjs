@@ -1,13 +1,14 @@
 // Shipboard life: finite save-backed supplies, optional furnishings and temporary poses.
 // No real-world equipment instructions. All service values are abstract game state.
-export const CABIN_GADGETS=Object.freeze({watch:"腕時計",scanner:"携帯スキャナー",tablet:"携帯端末",lamp:"携帯ライト",glasses:"眼鏡",pen:"ペン"});
+export const CABIN_GADGETS=Object.freeze({watch:"腕時計 UE / ORBIT",scanner:"携帯スキャナー",tablet:"携帯端末",lamp:"携帯ライト",glasses:"眼鏡",pen:"ペン"});
 export const CABIN_OUTFITS=Object.freeze({work:"作業服",casual:"普段着",space:"宇宙服",swim:"水着"});
 export const CABIN_GEAR=Object.freeze({smg:"小型機関銃",aa:"対空装備",at:"対地装備",sniper:"長距離装備",drone:"ドローン"});
 const own=(o,k)=>Object.hasOwn(o,k),bound=(n,lo,hi,f)=>Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):f;
 export function normalizeCabinLife(raw){
+ const orbit=raw?.gadgets?.watch?.model==="orbit";
  return {food:Math.floor(bound(raw?.food,0,24,12)),drink:Math.floor(bound(raw?.drink,0,24,12)),
   energy:bound(raw?.energy,0,100,65),hunger:bound(raw?.hunger,0,100,40),thirst:bound(raw?.thirst,0,100,40),
-  gadgets:Object.fromEntries(Object.keys(CABIN_GADGETS).map(k=>[k,{equipped:raw?.gadgets?.[k]?.equipped===true,condition:bound(raw?.gadgets?.[k]?.condition,0,100,100)}])),
+  gadgets:Object.fromEntries(Object.keys(CABIN_GADGETS).map(k=>[k,{...(k==="watch"?{model:"orbit"}:{}),equipped:(k==="watch"&&!orbit)||raw?.gadgets?.[k]?.equipped===true,condition:bound(raw?.gadgets?.[k]?.condition,0,100,100)}])),
   gear:Object.fromEntries(Object.keys(CABIN_GEAR).map(k=>[k,bound(raw?.gear?.[k],0,100,100)]))};
 }
 export const CABIN_USES=Object.freeze({
@@ -15,7 +16,7 @@ export const CABIN_USES=Object.freeze({
  table:["eat","drink"],dining:["eat","drink"],kitchen:["eat","drink"],desk:["drink"],wardrobe:["outfit"],shoes:["outfit"],
  accessories:["gadget"],display:["gadget"],gearRack:["weapon"],service:["service"]
 });
-const labels={sit:"座る",sleep:"横になる",eat:"食べる",drink:"飲む",outfit:"着替える",gadget:"小物・ガジェット",weapon:"装備",service:"整備"};
+const labels={sit:"座る",sleep:"横になる",eat:"食べる",drink:"飲む",outfit:"着替える",gadget:"小物コレクション",weapon:"装備",service:"整備"};
 export const cabinUseLabel=k=>labels[k]||k;
 export function cabinUseAvailable(i,f,action,footprint){
  if(!i||!f||i.deck!=="upper"||i.seated||i.buggyMounted||i.greetings?.pair||!CABIN_USES[f.kind]?.includes(action))return false;

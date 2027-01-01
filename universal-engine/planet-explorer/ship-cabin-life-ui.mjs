@@ -1,6 +1,6 @@
-import {CABIN_GADGETS,CABIN_OUTFITS,CABIN_GEAR,cabinUseLabel,crewCabinAt} from "./ship-cabin-life.mjs?v=20261228-life";
+import {CABIN_GADGETS,CABIN_OUTFITS,CABIN_GEAR,cabinUseLabel,crewCabinAt} from "./ship-cabin-life.mjs?v=orbit367";
 import {CABIN_CATALOG,cabinContains} from "./ship-personal-cabin.mjs?v=20261228-life";
-export function installCabinLifeUI({get,perform,getGear,notify}){
+export function installCabinLifeUI({get,perform,getGear,notify,getWatchHand}){
  const host=document.querySelector(".canvas-wrap");if(!host)return {update(){}};
  const style=document.createElement("style");style.textContent=`
  #cabin-life-open,#cabin-life-panel,#crew-cabin-sign{position:absolute;z-index:3600;color:#edfaff;background:#153546f2;border:1px solid #79b5c3;border-radius:9px;font:13px/1.4 system-ui;padding:9px;box-shadow:0 3px 12px #0005}
@@ -46,7 +46,7 @@ export function installCabinLifeUI({get,perform,getGear,notify}){
   if(selection&&nearby.some(f=>f.id===selection.id&&f.action===selection.a)){
    const {id,a}=selection;
    if(a==="outfit")for(const [k,name] of Object.entries(CABIN_OUTFITS))add(choices,name,()=>run(id,a,k));
-   if(a==="gadget")for(const [k,name] of Object.entries(CABIN_GADGETS))add(choices,name+(l.gadgets[k].equipped?"（収納）":"（装備）"),()=>run(id,a,k));
+   if(a==="gadget")for(const [k,name] of Object.entries(CABIN_GADGETS))add(choices,name+(k==="watch"?(getWatchHand?.()==="right"?"・右手首":"・左手首"):"")+(l.gadgets[k].equipped?"（装備中・収納する）":"（装備する）"),()=>run(id,a,k));
    if(a==="weapon"){
     for(const [k,name] of Object.entries(CABIN_GEAR))add(choices,name+"｜"+(gear?.player?.equipped===k?"携行中":"予備 "+(gear?.stock?.[k]??0)),()=>run(id,a,k));
     if(gear?.player?.equipped)add(choices,"装備を返却",()=>run(id,a,"return"));

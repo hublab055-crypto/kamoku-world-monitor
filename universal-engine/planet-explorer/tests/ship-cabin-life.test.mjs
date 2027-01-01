@@ -18,7 +18,10 @@ test("old cabins gain bounded life state; reset furniture does not replenish sup
  const c=defaultCabin();delete c.life;
  const n=normalizeCabin(c);assert.equal(n.life.food,12);
  const r=applyCabinLife(n.life,"eat");assert.equal(r.life.food,11);assert.equal(r.life.hunger,10);
- const g=applyCabinLife(r.life,"gadget","watch");assert.equal(g.life.gadgets.watch.equipped,true);
+ assert.equal(r.life.gadgets.watch.equipped,true);
+ const stored=applyCabinLife(r.life,"gadget","watch");
+ assert.equal(normalizeCabin({...n,life:stored.life}).life.gadgets.watch.equipped,false);
+ const g=applyCabinLife(stored.life,"gadget","watch");assert.equal(g.life.gadgets.watch.equipped,true);
  assert.equal(applyCabinLife(g.life,"gadget","watch").life.gadgets.watch.equipped,false);
  assert.equal(applyCabinLife({...g.life,food:0},"eat").ok,false);
  const reset=editCabin({...n,life:g.life},{type:"reset"});assert.equal(reset.cabin.life.food,11);assert.equal(reset.cabin.life.gadgets.watch.equipped,true);

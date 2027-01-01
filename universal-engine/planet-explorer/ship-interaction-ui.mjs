@@ -1,10 +1,10 @@
-import {installCabinLifeUI} from "./ship-cabin-life-ui.mjs?v=20261228-life";
+import {installCabinLifeUI} from "./ship-cabin-life-ui.mjs?v=orbit367";
 import {installPersonalCabinUI} from "./ship-personal-cabin-ui.mjs?v=20261228-life";
 import {isStationPort,dockPortId} from "./space-station.mjs?v=20261231-orbital-nav";
 import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20270101-forward";
 /** Adds ship-specific navigation and proximity controls to the existing voyage HUD. */
-export function installShipInteractionUI({get,getRoutes,onSit,onStand,onHatch,onExit,onTransfer,onChooseRoute,notify,onCabinSave,onCabinLife,getCabinGear}){
- const lifeUI=installCabinLifeUI({get,perform:onCabinLife,getGear:getCabinGear,notify});
+export function installShipInteractionUI({get,getRoutes,onSit,onStand,onHatch,onExit,onTransfer,onChooseRoute,notify,onCabinSave,onCabinLife,getCabinGear,getWatchHand}){
+ const lifeUI=installCabinLifeUI({get,getWatchHand,perform:onCabinLife,getGear:getCabinGear,notify});
  const cabinUI=installPersonalCabinUI({get,save:onCabinSave,notify});
  const parent=document.getElementById("space-flight");
  if(!parent)return {update:()=>{}};

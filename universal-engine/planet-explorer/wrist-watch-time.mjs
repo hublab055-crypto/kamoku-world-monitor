@@ -40,12 +40,12 @@ export class WristWatchTime{
   let prefs={};
   try{prefs=JSON.parse(storage?.getItem("ue:watch:prefs:v1")||"{}");}catch(_){}
   this.style=WATCH_STYLES.includes(prefs.style)?prefs.style:"smart";
-  this.hand=WATCH_HANDS.includes(prefs.hand)?prefs.hand:"left";
+  this.hand=WATCH_HANDS.includes(prefs.orbitHand)?prefs.orbitHand:"left";
   if(prefs.creative===true)this.mode="creative";
  }
  persist(){
   try{this.storage?.setItem("ue:watch:prefs:v1",JSON.stringify({
-   style:this.style,hand:this.hand,creative:this.mode==="creative"
+   style:this.style,hand:this.hand,orbitHand:this.hand,creative:this.mode==="creative"
   }));}catch(_){}
  }
  setStyle(style){if(!WATCH_STYLES.includes(style))return false;this.style=style;this.persist();return true;}

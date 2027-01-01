@@ -1,5 +1,6 @@
+import {watchGeometry} from "./watch-case.mjs?v=chrono5";
 // Original low-poly furniture; no external assets or branded product models.
-import {CREW_CABINS,crewCabinWalls,CABIN_GADGETS} from "./ship-cabin-life.mjs?v=20261228-life";
+import {CREW_CABINS,crewCabinWalls,CABIN_GADGETS} from "./ship-cabin-life.mjs?v=orbit367";
 import {CABIN_CATALOG,CABIN_BOUNDS,CABIN_WALLS,CABIN_DOOR,CABIN_THEMES,normalizeCabin} from "./ship-personal-cabin.mjs?v=20261228-life";
 const dark=[.09,.10,.11],metal=[.49,.51,.54],white=[.94,.94,.92],green=[.20,.45,.24],gold=[.80,.63,.32];
 const faces=[
@@ -42,6 +43,26 @@ export function personalCabinGeometry(data,upperY=3.2){
  box(cx,3.30,cz,4.9,.11,6.9,t.wood);
  for(const x of [cx-2.18,cx+2.18])box(x,3.225,cz,.07,.035,6.5,t.accent);
  box(cx,3.22,cz,1.4,.05,.30,t.linen);
+ // One scale exhibit, regardless of how many cabinets the player adds.
+ const stand=cabin.items.find(f=>f.kind==="accessories")||cabin.items.find(f=>f.kind==="display");
+ function orbitExhibit(x,y){
+  box(x,y-.13,0,.22,.028,.22,dark);
+  box(x,y-.065,0,.045,.125,.04,metal);
+  const {body,dial}=watchGeometry(40);
+  for(const part of [body,dial]){
+   const start=g.positions.length/3;
+   for(let j=0;j<part.positions.length;j+=3){
+    const p=part.positions,n=part.normals,xx=x+p[j]*.0025,zz=p[j+2]*.0025;
+    g.positions.push(ox+xx*cs+zz*sn,upperY+y+p[j+1]*.0025,oz-xx*sn+zz*cs);
+    g.normals.push(n[j]*cs+n[j+2]*sn,n[j+1],-n[j]*sn+n[j+2]*cs);
+    g.colors.push(...(part===dial?dark:part.colors.slice(j,j+3)));
+   }
+   for(const i of part.indices)g.indices.push(start+i);
+  }
+  box(x,y+.018,.118,.005,.040,.002,white);
+  box(x+.013,y,.119,.030,.006,.002,gold);
+  box(x,y-.13,.112,.10,.009,.005,cabin.life.gadgets.watch.equipped?green:gold);
+ }
  for(const f of cabin.items){
   ox=f.x;oz=f.z;cs=Math.cos(f.turn*Math.PI/2);sn=Math.sin(f.turn*Math.PI/2);
   const {width:w,depth:d}=CABIN_CATALOG[f.kind];
@@ -70,6 +91,7 @@ export function personalCabinGeometry(data,upperY=3.2){
    case "display":{
     casework(1.55,[.07,.52,1.02,1.51]);
     Object.keys(CABIN_GADGETS).forEach((key,n)=>{
+     if(key==="watch"){if(f===stand)orbitExhibit(-w*.3,.696);return;}
      if(cabin.life.gadgets[key].equipped)return;
      const x=-w*.3+(n%3)*w*.3,y=.64+Math.floor(n/3)*.50;
      box(x,y,0,.20,.19,.12,dark);box(x,y,.068,.16,.13,.015,[.18,.64,.72]);
@@ -111,8 +133,9 @@ export function personalCabinGeometry(data,upperY=3.2){
     box(0,1.68,-d/2+.07,w-.14,.035,.035,t.accent);
     for(const x of [-.47,-.15,.17,.49]){
      // Wristwatch: band, case and dial; glasses above; pen below.
-     box(x,1.03,.04,.075,.31,.026,t.wood);box(x,1.03,.075,.13,.13,.047,gold);
-     box(x,1.03,.103,.094,.094,.014,white);box(x,1.052,.112,.012,.053,.012,dark);
+     if(f===stand&&x===-.15)orbitExhibit(x,1.006);
+     else {box(x,1.03,.04,.075,.31,.026,t.wood);box(x,1.03,.075,.13,.13,.047,gold);
+     box(x,1.03,.103,.094,.094,.014,white);box(x,1.052,.112,.012,.053,.012,dark);}
      box(x,.65,.01,.038,.25,.038,metal);box(x,.72,.048,.054,.095,.019,dark);
      for(const s of [-1,1]){box(x+s*.055,1.45,.06,.095,.07,.023,dark);box(x+s*.055,1.45,.078,.06,.041,.009,t.accent);}
      box(x,1.45,.06,.026,.024,.025,dark);
