@@ -41,10 +41,26 @@ export function ringNeighborhoodGeometry(id){
  flush();return chunks;
 }
 const outerR=R+20,axialLimit=outerR*Math.cos(.145);
-function shellPoint(a,x){const r=Math.sqrt(Math.max(0,outerR*outerR-x*x));return [C[0]+r*Math.sin(a),C[1]-r*Math.cos(a),C[2]+x];}
-function shellBand(x0,x1,col){const g=mesh(),m=Math.max(1,Math.ceil((x1-x0)/16)),n=96;for(let j=0;j<m;j++)for(let i=0;i<n;i++){const a=TAU*i/n,b=TAU*(i+1)/n,x=x0+(x1-x0)*j/m,y=x0+(x1-x0)*(j+1)/m,shade=(i+j)%9===0?.75:1;quad(g,shellPoint(a,x),shellPoint(b,x),shellPoint(b,y),shellPoint(a,y),col.map(v=>v*shade));}return g;}
-export const ringShellGeometry=id=>shellBand(ringOffset(id)-RING_HALF,ringOffset(id)+RING_HALF,id===0?[.59,.68,.76]:[.44,.57,.67]);
-export const polarCapGeometry=()=>{const lo=ringOffset(RING_IDS[0])-RING_HALF,hi=ringOffset(RING_IDS.at(-1))+RING_HALF;return [shellBand(-axialLimit,lo,[.40,.48,.54]),shellBand(hi,axialLimit,[.40,.48,.54]),...RING_IDS.slice(0,-1).map(id=>shellBand(ringOffset(id)+RING_HALF,ringOffset(id+1)-RING_HALF,[.23,.32,.42]))];};
+function shellPoint(a,x,radius=outerR){const r=Math.sqrt(Math.max(0,radius*radius-x*x));return [C[0]+r*Math.sin(a),C[1]-r*Math.cos(a),C[2]+x];}
+function shellBand(x0,x1,col,moving=false){const g=mesh(),m=Math.max(1,Math.ceil((x1-x0)/16)),n=96;for(let j=0;j<m;j++)for(let i=0;i<n;i++){const a=TAU*i/n,b=TAU*(i+1)/n,x=x0+(x1-x0)*j/m,y=x0+(x1-x0)*(j+1)/m,shade=(i+j)%9===0?.75:1;quad(g,shellPoint(a,x),shellPoint(b,x),shellPoint(b,y),shellPoint(a,y),moving && (j===3||j===9) ? (i%12===0?[.12,.77,1]:i%4?[1,.78,.38]:[.09,.19,.24]) : col.map(v=>v*shade));}return g;}
+export const ringShellGeometry=id=>shellBand(ringOffset(id)-RING_HALF,ringOffset(id)+RING_HALF,id===0?[.59,.68,.76]:[.44,.57,.67],true);
+// Fixed shell panels follow the polar caps' non-spinning transform.
+// Leave viewing bays above each rotating residential belt.
+function starwayFrame(id){
+ const g=mesh(),x=ringOffset(id),n=144;
+ const point=(i,z)=>shellPoint(TAU*i/n,x+z,R+36);
+ for(let i=0;i<n;i++){
+  const rib=i%18===0;
+  for(let j=-5;j<5;j++){
+   if(!rib && Math.abs(j+.5)<3)continue;
+   const a=j*20.8,b=(j+1)*20.8;
+   const color=rib?[.32,.43,.51]:i%18===1&&j===3?[.15,.8,1]:Math.abs(j+.5)>4?[.23,.31,.38]:[.79,.83,.86];
+   quad(g,point(i,a),point(i+1,a),point(i+1,b),point(i,b),color);
+  }
+ }
+ return g;
+}
+export const polarCapGeometry=()=>{const lo=ringOffset(RING_IDS[0])-RING_HALF,hi=ringOffset(RING_IDS.at(-1))+RING_HALF;return [...RING_IDS.map(starwayFrame),shellBand(-axialLimit,lo,[.40,.48,.54]),shellBand(hi,axialLimit,[.40,.48,.54]),...RING_IDS.slice(0,-1).map(id=>shellBand(ringOffset(id)+RING_HALF,ringOffset(id+1)-RING_HALF,[.23,.32,.42]))];};
 export function ringTramGeometry(){const g=mesh();box(g,0,.05,0,1.32,.48,6,dark);for(const side of [-1,1]){box(g,side*1.2,.53,0,.10,.7,5.8,[.32,.66,.74]);for(const z of [-4,-1,2,4])box(g,side*.77,.53,z,.44,.48,.58,[.52,.61,.66]);}box(g,0,.53,5.7,1.25,.85,.2,[.63,.75,.78]);box(g,0,.53,-5.7,1.25,.6,.2,[.63,.75,.78]);box(g,0,.6,-5.95,1,.22,.06,amber);return g;}
 export function ringEVGeometry(){const g=mesh();box(g,0,.15,0,.88,.45,1.8,[.29,.63,.58]);for(const side of [-1,1])for(const z of [-1.05,1.05])box(g,side*.91,.05,z,.21,.53,.38,dark);box(g,0,.60,.35,.6,.38,.65,dark);box(g,0,.60,-1.28,.8,.36,.3,[.43,.68,.72]);return g;}
 export function ringTransferGeometry(){const g=mesh(),steel=[.40,.56,.64];box(g,0,-.24,0,2.3,.25,3.5,steel);for(const side of [-1,1]){box(g,side*2.25,.0,0,.08,.95,3.5,[.37,.64,.73]);for(const z of [-3.3,0,3.3])box(g,side*2.26,.02,z,.13,1.5,.13,steel);box(g,side*2.25,1.4,0,.12,.12,3.5,amber);}return g;}
