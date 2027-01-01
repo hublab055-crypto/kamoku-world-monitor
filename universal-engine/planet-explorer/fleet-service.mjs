@@ -1,8 +1,8 @@
-import {mechCanMount} from "./mech-mission.mjs?v=20261229-mech-return";
-import {MECH_GEAR,restoreMechGear} from "./crew-mech.mjs?v=20261229-mech-return";
+import {mechCanMount} from "./mech-mission.mjs?v=m01-20270102";
+import {MECH_GEAR,restoreMechGear} from "./crew-mech.mjs?v=m01-20270102";
 // One assembly at a time stays assigned to its vehicle, including across saves.
 export const serviceParts={
- mech:{leftArm:"左アーム",rightArm:"右アーム",leftLeg:"左脚",rightLeg:"右脚"},
+ mech:{hatch:"前面ハッチ","thruster-1":"左スラスター",thruster1:"右スラスター",leftArm:"左アーム",rightArm:"右アーム",leftLeg:"左脚",rightLeg:"右脚"},
  motorcycle:{frontWheel:"前輪",rearWheel:"後輪",fork:"フロントフォーク"},
  excavator:{wheels:"本体車輪",bucket:"バケット",trailerWheels:"トレーラー車輪",bed:"ダンプ荷台"}
 };
