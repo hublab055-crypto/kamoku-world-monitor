@@ -4,12 +4,20 @@ const style=(kind,roughness,metallic=0)=>Object.freeze({kind,roughness,metallic}
 export const AVATAR_SURFACES=Object.freeze({
  legacy:style(0,1), skin:style(1,.54), hair:style(2,.39), cloth:style(3,.82),
  leather:style(4,.58), metal:style(5,.33,.76), eye:style(6,.19),
- lip:style(7,.48), tooth:style(8,.32), polymer:style(9,.54),
+ lip:style(7,.48), tooth:style(8,.32), polymer:style(9,.54), features:style(6,.38),
 });
 export function avatarSurfaceMaterial(primitive){
  const label=v=>String(v||"").replace(/([a-z])([A-Z])/g,"$1 $2").replace(/[_-]+/g," ").toLowerCase();
  const name=label(primitive?.name),mat=label(primitive?.material);
  const s=name+" "+mat;
+ // Authored V10 meshes share broad material labels such as "Matte cloth and skin".
+ // Exact mesh identities take precedence so exposed hands cannot become fabric,
+ // and the combined face-feature mesh does not receive the hair shader.
+ if(name==="eyes, brows and lips")return AVATAR_SURFACES.features;
+ if(/^(?:face and skull|neck and ears)$/.test(name))return AVATAR_SURFACES.skin;
+ if(/^(?:palm |thumb |finger |knuckle |bare hand |bare foot )/.test(name))return AVATAR_SURFACES.skin;
+ if(/^nail /.test(name))return AVATAR_SURFACES.lip;
+ if(/^boot lace eye /.test(name))return AVATAR_SURFACES.metal;
  // Test small facial parts before generic face/head labels. Protective gear
  // takes precedence over anatomical names (e.g. helmet, glove, armored hand).
  if(/(?:eyelash|lash|eyebrow|\bbrow)/.test(s))return AVATAR_SURFACES.hair;

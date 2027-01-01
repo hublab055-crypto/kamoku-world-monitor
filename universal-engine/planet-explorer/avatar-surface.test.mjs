@@ -41,3 +41,11 @@ test("surface shader filters microstructure and keeps the highlight bounded",()=
  assert.match(AVATAR_SURFACE_GLSL,/avatarPerturbNormal/);
  assert.match(AVATAR_SURFACE_GLSL,/return clamp\(diffuse\+spec\+bounce/);
 });
+ test("actual authored V10 mesh names beat shared material labels",()=>{
+ for(const name of ["Palm_L","Thumb_mesh_L","Finger_Index_Tip_L","Knuckle_R"])
+  assert.equal(avatarSurfaceMaterial({name,material:"Matte cloth and skin"}),AVATAR_SURFACES.skin);
+ assert.equal(avatarSurfaceMaterial({name:"Face and skull",material:"Skin and facial features"}),AVATAR_SURFACES.skin);
+ assert.equal(avatarSurfaceMaterial({name:"Eyes, brows and lips",material:"Skin and facial features"}),AVATAR_SURFACES.features);
+ assert.equal(avatarSurfaceMaterial({name:"Boot_LaceEye_L_0",material:"Matte cloth and skin"}),AVATAR_SURFACES.metal);
+ assert.equal(avatarSurfaceParams({name:"Palm_L",material:"Matte cloth and skin"},{isV10:true,outfit:"space",glove:true})[0],4);
+});
