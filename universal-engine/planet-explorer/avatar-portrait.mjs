@@ -1,4 +1,4 @@
-import {buildCavities} from "./avatar-cavities.mjs?v=iris9";
+import {buildCavities} from "./avatar-cavities.mjs?v=faces12";
 // In the compact V10 rig the face and its expression deltas share one rest frame.
 // All dimensions below are millimetres in that frame.
 const bell=x=>Math.exp(-x*x);

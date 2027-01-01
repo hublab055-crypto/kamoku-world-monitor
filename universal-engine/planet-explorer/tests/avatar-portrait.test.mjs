@@ -244,3 +244,42 @@ test("almond preset has balanced spacing and a narrower opening than round eyes"
  assert.ok(measure(facialTypes.eye["丸目"]).ratio>almond.ratio);
  assert.ok(measure(facialTypes.eye["切れ長"]).ratio<almond.ratio);
 });
+
+import {partControls} from "../avatar-review-parameters.mjs";
+test("24–33 persist and keep the nasal openings and fitted eyes on all six rigs",()=>{
+ const rigs=new Map();
+ for(let id=24;id<=33;id++){
+  const model="type"+id,base=avatarBaseModel(model);
+  const fit=normalizeAvatarV10("player",{model});
+  assert.equal(fit.model,model);
+  assert.deepEqual(normalizeAvatarV10("player",JSON.parse(JSON.stringify(fit))).appearance,fit.appearance);
+  if(!rigs.has(base))rigs.set(base,parseFrontierRig(gunzipSync(readFileSync(new URL("../../original-assets/avatar-v10/"+base+".glb.gz",import.meta.url)))));
+  const r=rigs.get(base),parts=portraitMeshes(r);
+  for(const name of ["Face and skull","Eyes, brows and lips"]){
+   const part=parts.get(r.primitives.find(p=>p.name===name));
+   const data=fitSpheres(part,deformAvatarReviewFace(part,fit.appearance,r.faceLandmarks,["lyra","mina","sera"].includes(base),false));
+   const xyz=data.positions;
+   assert.ok(xyz.every(Number.isFinite),model);
+   if(part.nares){
+    const [l,h]=part.nares;
+    assert.ok(xyz[l*3]*xyz[h*3]<0,model);
+    for(const i of part.nares)assert.ok(xyz[i*3+2]<xyz[(i-42)*3+2],model);
+   }
+  }
+ }
+ assert.equal(rigs.size,6);
+});
+test("new sliders default to neutral and individually deform the portrait",()=>{
+ const keys=[...partControls.nose.controls.slice(4).map(c=>c.key),"eyeOpening","globeSize","eyeDepth","browRidge","cheekDepth","lipDepth"];
+ const preset=normalizeAvatarV10("player",{model:"lyra"}).appearance;
+ const layers=portraitMeshes(rig);
+ const parts=[...layers.values()].filter(p=>p.nares||p.cavities);
+ const sample=shape=>parts.map(p=>fitSpheres(p,deformAvatarReviewFace(p,shape,rig.faceLandmarks,true,false)).positions);
+ const neutral=sample(preset);
+ for(const key of keys){
+  assert.equal(preset[key],50,key);
+  const high=sample({...preset,[key]:100});
+  assert.ok(high.every(v=>v.every(Number.isFinite)),key);
+  assert.ok(high.some((v,j)=>v.some((x,i)=>x!==neutral[j][i])),key);
+ }
+});

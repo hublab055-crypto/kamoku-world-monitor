@@ -6,6 +6,11 @@ const profile=(label,base,age,scale,skin,hair,appearance)=>Object.freeze({
 });
 // Starting points for the existing independent appearance sliders.
 // A user can combine groups or fine tune a single parameter after choosing.
+const noseDefaults=Object.freeze({
+ noseSize:100,noseShape:50,noseHeight:50,
+ noseRoot:50,rootWidth:50,bridgeWidth:50,bridgeCurve:50,tipDepth:50,tipTilt:50,alaWidth:50,alaThickness:50,alaFlare:50,nostrilWidth:50,nostrilHeight:50,nostrilSpacing:50,nostrilTilt:50,columnLength:50,columnDepth:50,philtrumLength:50,philtrumAngle:50
+});
+const nose=values=>Object.freeze({...noseDefaults,...values});
 export const facialTypes={
  eye:{
   "アーモンド":{eyeSize:102,eyeSpacing:57,eyeShape:52},
@@ -14,9 +19,18 @@ export const facialTypes={
   "たれ目":{eyeSize:105,eyeSpacing:56,eyeShape:29}
  },
  nose:{
-  "自然な丸み":{noseSize:98,noseShape:54,noseHeight:56},
-  "細めの直線":{noseSize:93,noseShape:41,noseHeight:64},
-  "丸い鼻先":{noseSize:106,noseShape:69,noseHeight:50}
+  "自然な丸み":nose({noseSize:98,noseShape:54,noseHeight:56}),
+  "細めの直線":nose({noseSize:93,noseShape:41,noseHeight:64,bridgeWidth:34,alaWidth:38}),
+  "丸い鼻先":nose({noseSize:106,noseShape:69,noseHeight:50,alaThickness:67,tipDepth:58}),
+  "直線的な鼻筋":nose({noseHeight:59,noseRoot:59,tipDepth:62,bridgeCurve:46}),
+  "ハンプ":nose({noseRoot:48,bridgeCurve:87,noseHeight:63,tipDepth:60,tipTilt:41}),
+  "弓状の鼻筋":nose({noseRoot:60,bridgeCurve:72,noseHeight:67,tipDepth:72,tipTilt:27,columnLength:62}),
+  "上向きの鼻先":nose({tipTilt:83,tipDepth:58,bridgeCurve:28,nostrilHeight:62,columnLength:42}),
+  "下向きの鼻先":nose({tipTilt:21,tipDepth:68,noseShape:56,columnLength:66,nostrilHeight:43}),
+  "小ぶりな丸鼻":nose({noseSize:88,noseHeight:44,noseShape:62,tipTilt:66,alaWidth:40,nostrilWidth:39}),
+  "横幅のある小鼻":nose({noseSize:104,alaWidth:82,alaFlare:76,alaThickness:63,nostrilSpacing:69,nostrilWidth:72,bridgeWidth:65}),
+  "細い小鼻":nose({noseSize:92,noseShape:44,alaWidth:31,alaFlare:34,nostrilSpacing:36,nostrilWidth:42,bridgeWidth:40}),
+  "低めの鼻根":nose({noseRoot:20,rootWidth:65,noseHeight:36,bridgeCurve:41,alaWidth:61,noseShape:59})
  },
  face:{
   "卵型":{faceWidth:98,faceLength:101,faceShape:39},
@@ -26,6 +40,11 @@ export const facialTypes={
   "逆三角形":{faceWidth:101,faceLength:101,faceShape:19}
  }
 };
+function portrait(label,base,scale,skin,hair,contour,eye,style,custom){
+ return profile(label,base,"adult",scale,skin,hair,{
+  ...facialTypes.face[contour],...facialTypes.eye[eye],...facialTypes.nose[style],...custom
+ });
+}
 export const AVATAR_MODEL_PROFILES=Object.freeze({
  type08:profile("Type 08 — 成人・ロングヘア","lyra","adult",.96,[1.03,.97,.93],[.10,.055,.035],{hairStyle:"long",hairLength:130,faceWidth:94,eyeSize:105,torsoWidth:96}),
  type09:profile("Type 09 — 中年・ウェーブヘア","sera","middle",.97,[.61,.49,.41],[.050,.027,.016],{hairStyle:"waves",hairVolume:134,faceWidth:108,noseShape:70,torsoWidth:105}),
@@ -47,7 +66,27 @@ export const AVATAR_MODEL_PROFILES=Object.freeze({
  type22:profile("Type 22 — 白髪交じり・角型","noah","middle",1,[.98,.95,.91],[.26,.244,.225],
   {hairStyle:"swept",hairLength:79,faceWidth:105,faceShape:72,browSize:113,browShape:43,eyeSize:93,eyeSpacing:47,eyeShape:43,noseSize:110,noseShape:60,noseHeight:58,mouthShape:40}),
  type23:profile("Type 23 — 黒髪・丸顔","mina","adult",.95,[1.03,.98,.97],[.036,.021,.023],
-  {hairStyle:"original",hairLength:115,faceWidth:103,faceLength:94,faceShape:43,browShape:46,eyeSize:113,eyeSpacing:54,eyeShape:52,noseSize:94,noseShape:58,noseHeight:44,mouthSize:94,mouthShape:62})
+  {hairStyle:"original",hairLength:115,faceWidth:103,faceLength:94,faceShape:43,browShape:46,eyeSize:113,eyeSpacing:54,eyeShape:52,noseSize:94,noseShape:58,noseHeight:44,mouthSize:94,mouthShape:62}),
+ type24:portrait("Type 24 — 広い小鼻・高い頬骨","sera",.98,[.49,.32,.25],[.018,.012,.010],"卵型","アーモンド","横幅のある小鼻",
+  {cheekDepth:74,eyeOpening:58,noseRoot:40,lipDepth:71,mouthShape:74,mouthSize:111,nostrilTilt:65,hairStyle:"waves"}),
+ type25:portrait("Type 25 — 直線鼻・面長","noah",1.03,[1.07,1.01,.96],[.31,.20,.11],"面長","切れ長","直線的な鼻筋",
+  {eyeDepth:66,browRidge:68,eyeOpening:56,globeSize:50,noseRoot:72,philtrumLength:60,mouthShape:42,hairStyle:"swept"}),
+ type26:portrait("Type 26 — 弓状の鼻筋・卵型","lyra",.98,[.85,.68,.54],[.045,.024,.016],"卵型","アーモンド","弓状の鼻筋",
+  {eyeDepth:60,browRidge:63,browSize:112,eyeOpening:57,mouthShape:59,philtrumAngle:62,hairStyle:"long"}),
+ type27:portrait("Type 27 — ハンプ・角型","elio",1.04,[.78,.60,.46],[.042,.021,.015],"角型","たれ目","ハンプ",
+  {faceShape:57,faceWidth:101,browRidge:74,eyeDepth:69,cheekDepth:61,rootWidth:62,lipDepth:59,mouthSize:108,hairStyle:"quiff"}),
+ type28:portrait("Type 28 — 上向きの鼻先・丸型","mina",.96,[.97,.85,.76],[.29,.12,.055],"丸型","丸目","上向きの鼻先",
+  {eyeOpening:44,globeSize:55,browShape:63,philtrumLength:41,mouthShape:61,hairStyle:"bob"}),
+ type29:portrait("Type 29 — 丸い鼻先・幅広の顎","ren",1.01,[.57,.41,.32],[.023,.014,.009],"角型","アーモンド","丸い鼻先",
+  {faceWidth:104,faceShape:61,browRidge:67,alaWidth:71,nostrilWidth:66,columnDepth:62,lipDepth:73,mouthShape:64,mouthSize:113}),
+ type30:portrait("Type 30 — 細い小鼻・面長","sera",1,[.60,.39,.30],[.024,.016,.012],"面長","切れ長","細い小鼻",
+  {cheekDepth:81,eyeSpacing:60,eyeDepth:57,noseHeight:61,mouthShape:73,lipDepth:66,hairStyle:"waves"}),
+ type31:portrait("Type 31 — 低めの鼻根・広い頬","ren",1.02,[.89,.74,.59],[.029,.018,.012],"丸型","切れ長","低めの鼻根",
+  {faceLength:101,cheekDepth:72,browRidge:56,eyeOpening:43,nostrilTilt:35,alaFlare:64,philtrumAngle:40}),
+ type32:portrait("Type 32 — 小ぶりな丸鼻・逆三角形","lyra",.95,[1.05,.91,.85],[.18,.075,.033],"逆三角形","たれ目","小ぶりな丸鼻",
+  {eyeOpening:60,globeSize:54,browShape:59,lipDepth:53,mouthSize:96,hairStyle:"long"}),
+ type33:portrait("Type 33 — 下向きの鼻先・面長","noah",1.05,[.81,.65,.51],[.09,.057,.032],"面長","アーモンド","下向きの鼻先",
+  {browRidge:72,browSize:112,eyeDepth:63,eyeOpening:44,noseHeight:64,philtrumLength:61,mouthShape:47,hairStyle:"swept"})
 });
 export function avatarModelProfile(model){
  return Object.hasOwn(AVATAR_MODEL_PROFILES,model)?AVATAR_MODEL_PROFILES[model]:null;

@@ -242,9 +242,12 @@ export function buildCavities(layers,mm){
 /** Keep fitted eye sockets customizable without stretching the globe itself. */
 export function fitSpheres(source,data){
  if(!source.cavities||!data||data.positions===source.arrays.positions)return data;
- for(const {start,first,pole,center,radius} of source.cavities.globes){
+ for(const {start,first,pole,center,radius:originalRadius} of source.cavities.globes){
+  const radius=originalRadius*(data.radiusScale??1);
   const at=(start+227)*3;
   const anchor=center.map((x,k)=>x+data.positions[at+k]-source.arrays.positions[at+k]);
+  // Keep the corneal apex seated against the lid as the radius changes.
+  anchor[2]+=originalRadius-radius;
   for(const [lo,hi] of [[start,start+455],[first,pole+1]])for(let i=lo;i<hi;i++){
    const j=3*i;
    const offset=anchor.map((v,k)=>data.positions[j+k]-v);
