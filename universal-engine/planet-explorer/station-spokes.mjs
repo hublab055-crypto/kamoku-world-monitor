@@ -43,9 +43,25 @@ export function spokeGeometry(){
  const metal=[.35,.49,.59],glow=[.17,.70,.92],glass=[.18,.38,.53];
  for(let i=0;i<96;i++){const a=i*Math.PI/48,b=(i+1)*Math.PI/48;
   for(const [rad,z] of [[INNER_RADIUS,DOCK_CENTER[2]],[INNER_RADIUS,SPOKE_CENTER[2]]]){
+   if(z===DOCK_CENTER[2] && Math.abs(Math.sin(3*((a+b)/2-spokeAngle(0))))<.68)continue;
    quad(radialPoint(rad-8,a,z-20),radialPoint(rad+8,a,z-20),radialPoint(rad+8,b,z-20),radialPoint(rad-8,b,z-20),i%4?metal:glow);
    quad(radialPoint(rad+8,a,z-20),radialPoint(rad+8,b,z-20),radialPoint(rad+8,b,z+20),radialPoint(rad+8,a,z+20),metal);
   }
+ }
+ // Six tangent pads rotate with ringDockPose. +Z is the approach side.
+ for(let i=0;i<SPOKE_COUNT;i++){
+  const a=spokeAngle(i),point=(x,z,h)=>radialPoint(INNER_RADIUS-h,a,DOCK_CENTER[2]+z)
+    .map((v,k)=>v+[x*Math.cos(a),x*Math.sin(a),0][k]);
+  function strip(x,y,z,w,h,color){
+   quad(point(x,z,h),point(x,w,h),point(y,w,h),point(y,z,h),color);
+  }
+  strip(-54,54,-60,60,0,[.22,.29,.34]);
+  for(const side of [-1,1]){
+   const x=side*46;
+   strip(x-1,x+1,-57,57,.13,[1,.65,.18]);
+   for(let z=-56;z<60;z+=12)strip(x-2,x+2,z,z+5,.25,glow);
+  }
+  for(let z=-48;z<52;z+=16)strip(-.8,.8,z,z+8,.12,[.92,.95,1]);
  }
  for(let i=0;i<SPOKE_COUNT;i++){const a=spokeAngle(i);for(let j=0;j<LIFTS_PER_SPOKE;j++){
   const z=SPOKE_CENTER[2]+j*8-12;
