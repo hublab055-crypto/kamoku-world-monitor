@@ -1,8 +1,9 @@
+import {atmosphereMesh,atmosphereShader} from "./m01-atmosphere.mjs";
 import {shipPlumes} from "./ship-thrust.mjs?v=manta1";
 import {paired,underside,riser} from "./hull-clearance.mjs";
 import {exhaustFragment} from "./m01-exhaust.mjs";
 import {repairPose,finishPass,toolPath} from "./generator-core.mjs";
-import {cockpitWeapons} from "./m01-weapons.mjs";
+import {cockpitWeapons} from "./m01-weapons.mjs?v=m01-entry2";
 import {watchGeometry} from "./watch-case.mjs?v=orbitHD";
 import {solarAtlas,shadowFragment} from "./solar-shadows.mjs?v=1";
 import {sortiePose} from "./landing-m01.mjs?v=manta1";
@@ -16,7 +17,7 @@ import {largeShuttlePose} from "./large-ship.mjs?v=20261231-rescue-ring";
 import {spokeGeometry,spokeLiftPose,spokeDistrictMatrix} from "./station-spokes.mjs";
 import {ENGINE_ROOM,GENERATOR,RESERVE_BANK,ENGINE_PANEL} from "./ship-engine-room.mjs";
 import {mechParkYaw} from "./mech-mission.mjs?v=m01-20270102";
-import {mechVisual,boardingPose} from "./crew-mech.mjs?v=level-jet1";
+import {mechVisual,boardingPose} from "./crew-mech.mjs?v=m01-entry2";
 import {cityGreeneryGeometry,ringGreenerySector,greenerySectorCenter,GREENERY_SECTOR_LENGTH} from "./station-greenery-geometry.mjs?v=20261228-water-core";
 import {CREW_CABINS} from "./ship-cabin-life.mjs?v=orbit367";
 import {personalCabinGeometry} from "./ship-personal-cabin-geometry.mjs?v=orbitHD";
@@ -47,7 +48,7 @@ import {deckFlightVisuals,turretMuzzle} from "./turret-flight.mjs?v=manta1";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 import {radarGridGeometry,RADAR_RADIUS,normalizeRadarRange,SENSOR_COLORS} from "./ship-radar.mjs?v=20261223-defense-watch";
 import {SECURITY_HANGAR_PADS,RADAR_MOUNT,OPTICAL_MOUNT,ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,BARRIER_MOUNT,INNER_HATCH_Z,turretShotVisual,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261231-m01-utility";
-import {buggyChaseCamera,cameraInRenderPatch} from "./buggy-camera.mjs?v=20261229-mech-return";
+import {buggyChaseCamera,cameraInRenderPatch} from "./buggy-camera.mjs?v=m01-entry2";
 import {PORT_BERTHS,PORT_OCCUPIED,PORT_FLOOR,officerFor,portStaff} from "./carrier-port.mjs?v=20261231-orbital-nav";
 import {crewEyeAffinity,stationEyeAffinity,mrEyeAffinity} from "./avatar-eye-contact.mjs?v=20270101-eye-contact";
 import {guideGaze} from "./monitor-guide.mjs?v=20261231-polish";
@@ -115,7 +116,7 @@ import {rotZ} from "./rig.mjs?v=0.8p-fishing-motion";
 import {CameraController} from "./camera-controller.mjs";
 import {fogForGround,normalizeFogMode,sceneryRadiusForQuality,AdaptiveTerrainLOD} from "./atmosphere-lod.mjs";
 import {environmentOptics,opticalFog,colonyHaze,softShadowGeometry,SKY_VERT,SKY_FRAG} from "./environment-optics.mjs?v=continuous-fall-2";
-import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=orbitHD";
+import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=m01-entry2";
 import {CATALOG} from "./lifestyle.mjs";
 import {enemyMotion,HUMANOID_MONSTERS} from "./enemy-motion.mjs";
 import {furnitureGeometry,campGeometry,flameGeometry,dishGeometry} from "./lifestyle-geometry.mjs";
@@ -152,6 +153,19 @@ const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const norm=a=>{const l=Math.hypot(...a)||1;return a.map(v=>v/l)};
 const CONTACT_HULL_SCALE={fighter:[.55,.6,.6],carrier:[3.4,1.5,3.6],battleship:[2.0,1.5,2.8],cargo:[1.65,1.7,2.5]};
+// Blend the first metres from the viewmodel muzzle to the physical trajectory.
+// Shift only clip x/y at each end of the unit cube, keeping depth and hit tests intact.
+export function alignCockpitTracer(m,tip,travel,length){
+ const w=m[15]-.5*m[11];
+ if(w<=.01)return;
+ for(const [i,ndc] of [[0,2*tip.u-1],[1,1-2*tip.v]]){
+  const delta=ndc-(m[12+i]-.5*m[8+i])/w;
+  const near=delta*w*Math.max(0,1-travel/12);
+  const far=delta*(w+m[11])*Math.max(0,1-(travel+length)/12);
+  m[12+i]+=(near+far)*.5;
+  m[8+i]+=far-near;
+ }
+}
 export function projectScreen(vp,p){
  const x=vp[0]*p[0]+vp[4]*p[1]+vp[8]*p[2]+vp[12];
  const y=vp[1]*p[0]+vp[5]*p[1]+vp[9]*p[2]+vp[13];
@@ -182,7 +196,7 @@ const FRAG=["#version 300 es","precision highp float;",
 "uniform vec3 uFogParams;uniform vec3 uFogColor;uniform vec4 uSceneTint;uniform float uSoftShadow;",
 "uniform float uXROcclusionEnabled;uniform vec4 uXROcclusionViewport;",
 "uniform sampler2D uXROcclusionDepth;",
-"out vec4 fragColor;",shadowFragment,exhaustFragment,
+"out vec4 fragColor;",shadowFragment,exhaustFragment,atmosphereShader,
 `
 float soilNoise(vec2 p){
  vec2 cell=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -279,7 +293,7 @@ vec3 hullFinish(vec3 base){
 "  if(realMeters>0.02&&vDepth>realMeters+0.08)discard;",
 " }",
 " if(uSoftShadow>0.5){fragColor=vec4(0.015,0.020,0.028,uAlpha*pow(clamp(vC.r,0.,1.),1.5));return;}",
- " if(uHull>6.5){if(gl_FrontFacing)discard;fragColor=exhaust(vLocal,vEye,uPartSize);return;}",
+ " if(uHull>6.5){if(uPartSize.z>1.5){fragColor=atmosphereFx(vLocal,uPartSize);return;}if(gl_FrontFacing)discard;fragColor=exhaust(vLocal,vEye,uPartSize);return;}",
  " float b=max(dot(normalize(vN),normalize(uLight)),0.0);",
 " vec3 lit=vC*uTint*(uAmbient+(1.0-uAmbient)*b);",
 ` if(uHull>4.5){
@@ -1238,6 +1252,7 @@ export class ExplorerRenderer{
   this.placedMeshes=Object.fromEntries([...new Set([...BUILD_KINDS,...OWNER_BUILDING_KINDS])].map(kind=>[kind,new Mesh(gl,placedBuildingGeometry(kind))]));
    this.ownerCadMeshes=new Map();this.ownerWorld=null;this.ownerRoadMesh=null;this.ownerSelectedId=null;this.mechanismElapsed=0;
    this.ownerPrimitiveMeshes=Object.fromEntries(["cube","cylinder","sphere","cone"].map(kind=>[kind,new Mesh(gl,ownerPrimitiveGeometry(kind))]));
+   for(const kind of ["plasma","cone","wave"])this.ownerPrimitiveMeshes["air-"+kind]=new Mesh(gl,atmosphereMesh(kind));
   this.constructionSystem=null;
   this.sceneActions=null;this.sceneFrontier=null;this.glbMeshes={};this.animatedGlb={};this.glbStatuses={};this.socialAnimations=new Map();this.handEquipment={};this.actionHand={};this.glbFor={player:'male',scout:'female',artisan:'male'};this.rtsHeadingUp=false;this.rtsHeadingYaw=0;
    this.fwResourceMeshes={};
@@ -2628,7 +2643,7 @@ export class ExplorerRenderer{
    const gl=this.gl,aspect=gl.drawingBufferWidth/gl.drawingBufferHeight;
    const p=mech.pose,gear={...mech.gear};
    if(mech.cargo)delete gear[mech.cargo.hand??"hand"];
-   const parts=cockpitWeapons({...p,...gear},aspect);
+   const tips={},parts=cockpitWeapons({...p,...gear},aspect,tips);
    if(!parts.length)return;
    const projection=perspective(74*DEG,aspect,.04,6);
    // Give the cockpit foreground a small depth interval, preserving self-occlusion.
@@ -2642,6 +2657,7 @@ export class ExplorerRenderer{
      this.drawMesh(mesh,multiply4(projection,model),[.72,.9,1],1,.78,q.color,q);
     }
    }finally{gl.depthRange(0,1);}
+   return Object.fromEntries(Object.entries(tips).map(([slot,tip])=>[slot,projectScreen(projection,tip)]));
   }
   drawBuggyParts(vp,parts,buggy){
    const cache=this.buggyCadMeshes??=new Map(),active=new Set(parts.filter(p=>p.cadMesh).map(p=>p.cadMesh));
@@ -2650,10 +2666,11 @@ export class ExplorerRenderer{
    const selectedBolt=this.hangarBuggyControl?.()?.maintenanceBolt;
    const highlight=[1,.79,.23];
    const mech=this.hangarBuggyControl?.()?.activeMech;
-   if(mech?.firstPerson&&!this.xrView&&mech.pose.engine&&!(mech.pose.bootRemaining>0)&&parts.some(q=>q.id===mech.id+"-mech-frame"))this.drawMechWeapons(mech);
+   let tips;
+   if(mech?.firstPerson&&!this.xrView&&mech.pose.engine&&!(mech.pose.bootRemaining>0)&&parts.some(q=>q.id===mech.id+"-mech-frame"))tips=this.drawMechWeapons(mech);
    const transparent=[],jets=[];
    for(const p of parts){
-    if(mech?.firstPerson&&p.id?.startsWith(mech.id+"-mech-")&&!p.id.endsWith("-landingFx")&&!p.id.includes("-shotFx-"))continue;
+    if(mech?.firstPerson&&p.id?.startsWith(mech.id+"-mech-")&&!p.id.endsWith("-landingFx")&&(!p.id.includes("-shotFx-")||p.id.includes("-shotFx-flash-")))continue;
     const selectedPart=p.id===selectedBolt||p.id===selected||(selected==="engine"&&buggy.floor.engine?.location==="mounted"&&buggy.floor.engine.parts.some(part=>part.id===p.id));
     if(p.fastenerType){
      this.buggyFastenerMeshes??=Object.fromEntries(FASTENER_SHAPES.map(type=>[type,new Mesh(this.gl,fastenerGeometry(type))]));
@@ -2668,13 +2685,15 @@ export class ExplorerRenderer{
      // Root is the wheel centre (not its inner face), so front wheels steer in place.
      const root=multiply4(translate(p.x,p.y,p.z),multiply4(rotateY(p.yaw??0),multiply4(rotX(p.pitch??0),multiply4(rotZ(-(p.bank??0)),multiply4(rotateY(p.steer??0),rotX(p.wheelAngle??0))))));
      for(const q of p.details){
-      const mesh=this.ownerPrimitiveMeshes[q.shape];if(!mesh)continue;
+      const mesh=this.ownerPrimitiveMeshes[q.jet?.[2]>1?"air-"+q.shape:q.shape];if(!mesh)continue;
       const rotation=multiply4(rotateY(q.ry??0),q.axis==="x"?rotZ(-Math.PI/2):rotX(q.rx??0));
       const scale=scale3(q.w,q.h,q.d),local=q.center?multiply4(translate(0,-q.h/2,0),scale):scale;
       const m=multiply4(root,multiply4(translate(q.x,q.y,q.z),multiply4(rotation,local)));
       if(q.jet){jets.push({mesh,m,q});continue;}
       if(q.alpha<1){transparent.push({mesh,m,q});continue;}
-      this.drawMesh(mesh,multiply4(vp,m),[.72,.9,1],1,.86,selectedPart?highlight:q.color,selectedPart?null:q);
+      const clip=multiply4(vp,m);
+      if(p.tracer&&tips?.[p.tracer.slot])alignCockpitTracer(clip,tips[p.tracer.slot],p.tracer.travel,q.d);
+      this.drawMesh(mesh,clip,[.72,.9,1],1,.86,selectedPart?highlight:q.color,selectedPart?null:q);
      }
      continue;
     }
@@ -4013,9 +4032,9 @@ export class ExplorerRenderer{
    this.drawSecurityArmory(vp,person,!xr&&!crewCamera&&!chase&&!remote&&!v.seated);
    if(pilotEntry){
     const {pose,pos,yaw}=pilotEntry;
-    const base=multiply4(translate(...pos),multiply4(rotateY(yaw),rotX(.22*pose.climb*(1-pose.enter))));
-    if(!this.drawAvatarV10("player",vp,base,[.72,.9,1],dt,{motion:pose.turn>2.9?"Seated":"walk",moving:pose.turn<=2.9,spaceSuit:person.suitOn,shipSeatTop:pose.turn>2.9?.53:undefined})){
-     this.drawArticulated(vp,translate(...pos),{yaw,moving:pose.turn<=2.9,totalDistanceM:pose.climb*2,walkSpeed:1.6},[.72,.9,1],dt,this.animator,this.expression,{action:pose.turn>2.9?"sit":"idle",progress:pose.enter});
+    const base=multiply4(translate(...pos),multiply4(rotateY(yaw),rotX(.14*Math.sin(Math.PI*pose.climb))));
+    if(!this.drawAvatarV10("player",vp,base,[.72,.9,1],dt,{motion:pose.sit>0?"Seated":"walk",moving:pose.sit===0,spaceSuit:person.suitOn,seatBlend:pose.sit,shipSeatTop:pose.sit>0?.53:undefined})){
+     this.drawArticulated(vp,translate(...pos),{yaw,moving:pose.sit===0,totalDistanceM:pose.climb*2,walkSpeed:1.6},[.72,.9,1],dt,this.animator,this.expression,{action:pose.sit>0?"sit":"idle",progress:pose.enter});
     }
    }
    this.drawShipAvatars(vp,person,dt,!pilotEntry&&!person.buggyMounted&&(xrBody?Boolean(xr.showAvatar||playerV10Ready):Boolean(crewCamera)));

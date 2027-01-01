@@ -441,7 +441,8 @@ export class SkinnedFrontierAsset{
   gl.uniformMatrix4fv(this.u.uVP,false,asFloat(vp));
   if(Number.isFinite(opts.shipSeatTop)){
    const offset=shipSeatOffset({...rig,scale:rig.scale*scale},pose,opts.shipSeatTop),t=matIdentity();
-   t[12]=offset[0];t[13]=offset[1]-.12*(1-scale);t[14]=offset[2];
+   const blend=opts.seatBlend??1;
+   t[12]=offset[0]*blend;t[13]=(offset[1]-.12*(1-scale))*blend;t[14]=offset[2]*blend;
    avatar=matMultiply(avatar,t);
   }
   if(scale!==1){const sm=matIdentity();sm[0]=sm[5]=sm[10]=scale;avatar=matMultiply(avatar,sm);}

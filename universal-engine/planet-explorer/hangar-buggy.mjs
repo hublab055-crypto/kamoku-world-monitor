@@ -13,8 +13,8 @@ import {restoreSurfacePose,parkedSurfacePose,surfacePoseSnapshot,surfaceHeight,s
 import {restoredFasteners,restoredFastenerTypes,FASTENER_TYPES,rackPose,partsRackVisuals,removalPose,boltRemovalPose,fastenerMeshes,pickMaintenanceTarget,craneDragPoint,snapCraneTarget} from "./buggy-maintenance-gestures.mjs?v=20270101-bridge-five";
 import {installFactoryUI} from "./factory-ui.mjs?v=20270101-bridge-five";
 import {HangarHandling,installHandling,craneHeadPosition} from "./hangar-handling.mjs?v=20270101-bridge-five";
-import {VehicleFleet,collides,vehicleVisual,ensureMiningVehicle,ensureMotorcycle,ensureMech,ensureSecondMech} from "./vehicle-fleet.mjs?v=level-jet1";
-import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=level-jet1";
+import {VehicleFleet,collides,vehicleVisual,ensureMiningVehicle,ensureMotorcycle,ensureMech,ensureSecondMech} from "./vehicle-fleet.mjs?v=m01-entry2";
+import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=m01-entry2";
 import {FloorFabrication,engineVisual,frameVisual} from "./floor-fabrication.mjs?v=20261222-walk-clearance";
 import {installFloorFabrication} from "./floor-fabrication-ui.mjs?v=20261222-walk-clearance";
 import {platePreview,exchangeBuggyPlate,DRIVE_PART_SLOTS,drivePartPreview,exchangeBuggyDrivePart} from "./buggy-workpiece.mjs?v=20261222-walk-clearance";
