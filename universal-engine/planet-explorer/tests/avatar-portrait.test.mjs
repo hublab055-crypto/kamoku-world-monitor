@@ -134,3 +134,17 @@ test("outer eyelid margins meet through blink and smile",()=>{
   assert.ok(distance<.0003,"lid separation "+distance);
  }
 });
+
+import {normalizeAvatarV10,AVATAR_V10_MODELS} from "../avatar-v10.mjs";
+import {avatarBaseModel} from "../avatar-model-profiles.mjs";
+test("portrait presets keep facial controls and base rigs after save",()=>{
+ for(const [id,base,eyeSize] of [["type19","lyra",111],["type20","sera",100],["type21","lyra",95],["type22","noah",93],["type23","mina",113]]){
+  const fit=normalizeAvatarV10("player",{model:id});
+  assert.ok(AVATAR_V10_MODELS[id]);
+  assert.equal(fit.model,id);
+  assert.equal(avatarBaseModel(id),base);
+  assert.equal(fit.appearance.eyeSize,eyeSize);
+  fit.appearance.nosePosition=46;
+  assert.equal(normalizeAvatarV10("player",JSON.parse(JSON.stringify(fit))).appearance.nosePosition,46);
+ }
+});

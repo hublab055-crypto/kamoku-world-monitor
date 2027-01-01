@@ -266,8 +266,8 @@ function sculptNares(skull,mm){
  const count=src.positions.length/3,steps=border.length;
  const rings=[
   // Lateral radius, vertical radius, depth shift, brightness.
-  [8.25,6.45,-.48,1],[6.95,4.10,.20,1],[5.34,2.12,.36,.93],
-  [4.24,1.47,.06,.51],[3.76,1.05,-2.15,.14],[2.85,.86,-5.6,.044]
+  [8.68,6.45,-.48,1],[7.12,4.10,.20,1],[5.34,2.12,.36,.93],
+  [4.16,1.78,.06,.51],[3.62,1.28,-2.15,.14],[2.85,.86,-5.6,.044]
  ];
  const total=count+2*(steps*rings.length+1);
  const a=Object.fromEntries(Object.entries(src).map(([key,buf])=>{
@@ -283,7 +283,7 @@ function sculptNares(skull,mm){
  for(const side of [-1,1]){
   let prev=border.map(([r,c])=>at(r,c*side));
   const ref=at(22,side),skin=at(24,side*2);
-  const y0=src.positions[ref*3+1]-1.48*mm;
+  const y0=src.positions[ref*3+1]-2.10*mm;
   const z0=src.positions[ref*3+2]+2.20*mm;
   function add(u,v,depth,shade){
    const i=next++;
@@ -291,7 +291,7 @@ function sculptNares(skull,mm){
     const w=key.startsWith("morph")?3:4;
     a[key].set(src[key].subarray(ref*w,ref*w+w),i*w);
    }
-   a.positions.set([side*(10.1+u)*mm,y0+(v-.17*u-.55*depth)*mm,z0+((v>0?1.16:.68)*v-.43*u+depth)*mm],3*i);
+   a.positions.set([side*(9.25+u)*mm,y0+(v-.24*u-.55*depth)*mm,z0+((v>0?1.16:.68)*v-.43*u+depth)*mm],3*i);
    for(let k=0;k<3;k++)a.colors[3*i+k]=src.colors[3*skin+k]*shade;
    return i;
   }

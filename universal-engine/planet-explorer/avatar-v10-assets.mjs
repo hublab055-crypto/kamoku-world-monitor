@@ -1,6 +1,6 @@
-import {fetchAvatarV10} from "./avatar-v10.mjs?v=20270101-bridge-five";
-import {avatarBaseModel} from "./avatar-model-profiles.mjs";
-import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=canthus6";
+import {fetchAvatarV10} from "./avatar-v10.mjs?v=faces7";
+import {avatarBaseModel} from "./avatar-model-profiles.mjs?v=faces7";
+import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=faces7";
 
 export class AvatarV10Assets {
  constructor(gl) {
