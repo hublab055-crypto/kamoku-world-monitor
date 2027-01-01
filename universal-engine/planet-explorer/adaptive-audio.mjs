@@ -48,16 +48,25 @@ export class AdaptiveAudio{
  unlock(ctx){
   if(!ctx||this.loading||this.ctx===ctx)return;
   this.ctx=ctx;this.loading=true;
-  Promise.allSettled([["calm","ue-explore-music.b64"],["combat","ue-combat-music.b64"]].map(async([key,file])=>{
-   const response=await fetch(new URL(file+"?v=20261231",import.meta.url));
+  const play=(key,buffer,loop)=>{
+   const gain=ctx.createGain(),source=ctx.createBufferSource();
+   gain.gain.value=0;source.buffer=buffer;source.loop=loop;source.connect(gain);gain.connect(ctx.destination);source.start();
+   this.tracks[key]={source,gain};
+  };
+  const loadCalm=async()=>{
+   const response=await fetch(new URL("ue-explore-music.b64?v=20261231",import.meta.url));
    if(!response.ok)throw Error("Music asset unavailable");
    const raw=atob((await response.text()).trim());
    const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
    const buffer=loopBuffer(ctx,await ctx.decodeAudioData(bytes.buffer));
-   const gain=ctx.createGain(),source=ctx.createBufferSource();
-   gain.gain.value=0;source.buffer=buffer;source.loop=true;source.connect(gain);gain.connect(ctx.destination);source.start();
-   this.tracks[key]={source,gain};
-  })).finally(()=>{this.loading=false;});
+   play("calm",buffer,true);
+  };
+  // The score already wraps its tails. loopBuffer would shorten the bar.
+  const loadCombat=async()=>{
+   const {combatBuffer,song}=await import("./combat-bgm.mjs");
+   play("combat",combatBuffer(ctx),song.loop);
+  };
+  return Promise.allSettled([loadCalm(),loadCombat()]).finally(()=>{this.loading=false;});
  }
  duck(seconds=1.4){this.duckUntil=Math.max(this.duckUntil,(this.ctx?.currentTime||0)+seconds);}
  tick(dt,{threat=0,speaking=false,active=true}={}){
