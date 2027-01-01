@@ -57,7 +57,7 @@ import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
 import {installHenshinUI} from "./henshin-ui.mjs?v=20261121-native";
 import {AVATAR_V10_STORAGE,normalizeAvatarRoster} from "./avatar-v10.mjs?v=20270101-bridge-five";
 import {AVATAR_DAILY_ACTIONS} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
-import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=wrist4";
+import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=chrono5";
 import {shipEncounterPosition,shipContactDistance,shipContactPosition,shipPointToEncounter} from "./space-combat.mjs?v=20270101-departure-rescue";
 import {installShipPilotPanel} from "./ship-pilot-panel.mjs?v=20270101-bridge-five";
 import {installMobileStarshipHUD} from "./mobile-starship-hud.mjs?v=20261219-carrier-port";
@@ -83,7 +83,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=wrist4";
+import {ExplorerRenderer} from "./render.mjs?v=chrono5";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {RESCUE_STAGES,COMMS,RESCUE_WAVES,prepareRescueWave,waveTargets,rescueState,advanceRescueWave,recordRetreat,acceptStarway,RESCUE_M01,isRescueM01} from "./monitor-episode.mjs?v=20270101-departure-rescue";
@@ -167,7 +167,7 @@ import {vrLoadSpeedFactor,vrCanCarry} from "./xr-backpack.mjs?v=0.9t-bag";
 import {installMediaUI} from "./media-ui.mjs?v=20270101-bridge-five";
 import {installWorldTablet} from "./world-tablet.mjs?v=20261119-wall-player";
 import {WristWatchTime} from "./wrist-watch-time.mjs?v=20261122";
-import {installWristWatchUI} from "./wrist-watch-ui.mjs?v=20261122-wrist-menu-v2";
+import {installWristWatchUI} from "./wrist-watch-ui.mjs?v=chrono5";
 import {sweptWeaponContacts,contactDamage} from "./melee-contact.mjs?v=0.9e-guard";
 
 const $=id=>document.getElementById(id);
@@ -1330,6 +1330,7 @@ function doFrame(t,source="window",xrFrameInput=null){
  starwayUI?.update();
  if(renderer&&worldActive)renderer.mechanismElapsed=(renderer.mechanismElapsed||0)+dt;
  wristUI?.refresh();
+ if(renderer)renderer.watchRuntime=wristTime;
  if(familyLife&&planet&&planet.timeDays>familyLife.day){
   const events=familyLife.advanceTo(planet.timeDays);
   for(const item of events)if(item?.message)log("👪 "+item.message);

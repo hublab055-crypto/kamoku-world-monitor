@@ -1,3 +1,6 @@
+import {installWatch} from "./watch-case.mjs?v=chrono5";
+import {dialTexture} from "./watch-dial.mjs?v=chrono5";
+import {watchClockDisplay} from "./wrist-watch-time.mjs?v=20261122";
 import {refineAvatarHands} from "./avatar-hand-detail.mjs?v=wrist4";
 import {buildEyePalette,advanceEyeContact,cameraHeadLook,eyeCameraShifts,smoothEyeShifts,EYE_GAZE_GLSL} from "./avatar-eye-contact.mjs?v=20270101-eye-contact";
 import {refineAvatarFace,useAvatarFaceDetail} from "./avatar-detail.mjs?v=20270101-person-detail-merge";
@@ -135,7 +138,7 @@ const FS=`#version 300 es\nprecision highp float;\nin vec3 vColor,vNormal;\nin v
 in vec3 vRestBodyCoord;\nuniform vec3 uLight;\nuniform sampler2D uColorTexture;\nuniform bool uTextured,uLinearColor,uGloves;\nuniform vec3 uGloveColor;\nuniform bool uSwimBody,uSwimFabric;\nuniform int uSwimStyle;\nuniform vec3 uSwimColor;
 uniform bool uAnatomy;\nuniform vec3 uStudyLimbs;\nuniform vec4 uStudyLandmarks;\nuniform float uOpacity;
 uniform vec3 uProfileTint;
-uniform vec4 uProfileHair;\nout vec4 fragColor;\n${AVATAR_SURFACE_GLSL}\nvoid main(){\n vec4 texel=uTextured?texture(uColorTexture,vUv):vec4(1.0);\n if(texel.a<.1)discard;\n float sun=max(dot(normalize(vNormal),normalize(uLight)),0.0);\n vec3 sampleColor=uSurfaceParams.x>.5&&uTextured?avatarSrgbToLinear(texel.rgb):texel.rgb;\n vec3 color=(uGloves?uGloveColor:vColor)*sampleColor*(.6+.4*sun);
+uniform vec4 uProfileHair; uniform bool uDial;\nout vec4 fragColor;\n${AVATAR_SURFACE_GLSL}\nvoid main(){\n vec4 texel=uTextured?texture(uColorTexture,vUv):vec4(1.0);\n if(texel.a<.1)discard; if(uDial){fragColor=vec4(texel.rgb,uOpacity);return;}\n float sun=max(dot(normalize(vNormal),normalize(uLight)),0.0);\n vec3 sampleColor=uSurfaceParams.x>.5&&uTextured?avatarSrgbToLinear(texel.rgb):texel.rgb;\n vec3 color=(uGloves?uGloveColor:vColor)*sampleColor*(.6+.4*sun);
  color*=uProfileTint;
  color=mix(color,uProfileHair.rgb*(.60+.40*sun)*(.65+.35*dot(texel.rgb,vec3(.299,.587,.114))),uProfileHair.a);
  // Procedural skin-fitting swimwear: works for every V10 body without
@@ -285,6 +288,7 @@ export class SkinnedFrontierAsset{
  constructor(gl,raw,{model=null}={}){
   this.gl=gl;this.rig=parseFrontierRig(raw);this.disposed=false;this.instances=new Map();
   refineAvatarHands(this.rig);
+  installWatch(this.rig);
   this.detailTriangleDelta=0;this.eyeGazeStates=new Map();this.eyePalette=null;
   // The legacy clothed-silhouette fallback stays selectable, but is no
   // longer the default body in the study/swim base-body modes.
@@ -316,7 +320,7 @@ export class SkinnedFrontierAsset{
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-   this.u=Object.fromEntries(["uVP","uAvatar","uNode","uBones","uSkin","uMorph","uScale","uCenter","uLight","uColorTexture","uTextured","uLinearColor","uGloves","uGloveColor","uLinearShape","uBodyTop","uBodyMid","uBodyLow","uReviewA","uReviewB","uReviewC","uReviewD","uReviewVol","uReviewShape","uReviewFirm","uReviewHair","uReviewMotion","uReviewHairMesh","uStudySculpt","uStudyLimbs","uStudyMotion","uStudyLandmarks","uOpacity","uProfileTint","uProfileHair","uSurfaceParams","uViewOrigin","uEyePalette","uEyeGrid","uEyeShift","uSwimBody","uSwimFabric","uSwimStyle","uSwimColor","uAnatomy"].map(k=>[k,gl.getUniformLocation(this.program,k)]));
+   this.u=Object.fromEntries(["uVP","uAvatar","uNode","uBones","uSkin","uMorph","uScale","uCenter","uLight","uColorTexture","uTextured","uLinearColor","uGloves","uGloveColor","uLinearShape","uBodyTop","uBodyMid","uBodyLow","uReviewA","uReviewB","uReviewC","uReviewD","uReviewVol","uReviewShape","uReviewFirm","uReviewHair","uReviewMotion","uReviewHairMesh","uStudySculpt","uStudyLimbs","uStudyMotion","uStudyLandmarks","uOpacity","uProfileTint","uProfileHair","uDial","uSurfaceParams","uViewOrigin","uEyePalette","uEyeGrid","uEyeShift","uSwimBody","uSwimFabric","uSwimStyle","uSwimColor","uAnatomy"].map(k=>[k,gl.getUniformLocation(this.program,k)]));
   }catch(error){this.destroy();throw error;}
  }
  get triangles(){return this.rig.triangles+this.detailTriangleDelta;}
@@ -524,6 +528,10 @@ export class SkinnedFrontierAsset{
   for(const pass of (inspection?["inside","outside"]:["outside"])){
   for(let i=0;i<this.meshes.length;i++){
    const part=this.meshes[i],m=faceDetail&&part.detail?part.detail:part,source=m.source;
+   if(source.watchSide){
+    if(opts.hideWatch||source.watchSide!==(opts.watchHand==="right"?"R":"L"))continue;
+    if(viewOrigin[3]&&Math.hypot(...viewOrigin.slice(0,3))>9)continue;
+   }
    if(source.inspectLayer){
     if(pass!=="inside"||!inspectVisible(source.inspectLayer))continue;
    }else if(pass==="inside")continue;
@@ -574,8 +582,14 @@ export class SkinnedFrontierAsset{
     }
     gl.uniform1i(this.u.uSkin,1);
    }else gl.uniform1i(this.u.uSkin,0);
-   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,m.texture?.tex||null);
-   gl.uniform1i(this.u.uTextured,m.texture?.ready?1:0);
+   let texture=m.texture;
+   if(source.watchType==="dial"){
+    if(!opts.watchDisplay&&!this.previewClock)this.previewClock=watchClockDisplay();
+    texture=dialTexture(gl,this,opts.watchDisplay||this.previewClock);
+   }
+   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,texture?.tex||null);
+   gl.uniform1i(this.u.uTextured,texture?.ready?1:0);
+   gl.uniform1i(this.u.uDial,source.watchType==="dial"&&texture?.ready?1:0);
    const eyePalette=m.eyePalette;
    if(eyePalette){
     gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,eyePalette.tex);
@@ -600,6 +614,7 @@ export class SkinnedFrontierAsset{
    if(m.eyePalette?.tex)gl.deleteTexture(m.eyePalette.tex);
   }
   for(const t of this.textures?.values()||[])gl.deleteTexture(t.tex);
+  if(this.dial?.tex)gl.deleteTexture(this.dial.tex);
   if(this.boneTexture)gl.deleteTexture(this.boneTexture);
   if(this.program)gl.deleteProgram(this.program);
   this.meshes=[];this.instances?.clear();this.eyeGazeStates?.clear();this.eyePalette=null;

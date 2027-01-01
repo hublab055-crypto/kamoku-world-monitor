@@ -1,3 +1,4 @@
+import {watchGeometry} from "./watch-case.mjs?v=chrono5";
 import {solarAtlas,shadowFragment} from "./solar-shadows.mjs?v=1";
 import {sortiePose} from "./landing-m01.mjs";
 import {scarUniform,inspectorPose} from "./landing-inspection.mjs?v=sortie-1";
@@ -67,7 +68,7 @@ import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
 import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20270101-departure-rescue";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=wrist4";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=chrono5";
 import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=20270101-bridge-five";
 import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=detail27";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
@@ -109,7 +110,7 @@ import {rotZ} from "./rig.mjs?v=0.8p-fishing-motion";
 import {CameraController} from "./camera-controller.mjs";
 import {fogForGround,normalizeFogMode,sceneryRadiusForQuality,AdaptiveTerrainLOD} from "./atmosphere-lod.mjs";
 import {environmentOptics,opticalFog,colonyHaze,softShadowGeometry,SKY_VERT,SKY_FRAG} from "./environment-optics.mjs?v=continuous-fall-2";
-import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=wrist4";
+import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=chrono5";
 import {CATALOG} from "./lifestyle.mjs";
 import {enemyMotion,HUMANOID_MONSTERS} from "./enemy-motion.mjs";
 import {furnitureGeometry,campGeometry,flameGeometry,dishGeometry} from "./lifestyle-geometry.mjs";
@@ -1867,7 +1868,9 @@ export class ExplorerRenderer{
   const asset=this.avatarV10Assets.get(fit.model);
   if(!asset){this.avatarV10Assets.prefetch(fit.model);return null;}
   try{
-   asset.draw(vp,transform,light,id,dt,{...options,fit});
+   asset.draw(vp,transform,light,id,dt,{...options,fit,
+    watchHand:id==="player"?this.watchRuntime?.hand:"left",watchDisplay:this.watchRuntime?.currentDisplay,
+    hideWatch:id==="player"&&!!this.xrView});
    return asset;
   }catch(error){
    // A model/shader failure must not make the navigator or other crew vanish.
@@ -4457,31 +4460,26 @@ export class ExplorerRenderer{
    }
   };
 
-  // Physical wrist band (metres), wrapped around the forearm in grip-local XR axes.
   if(watch.wristFrame){
-   const wrist=watch.wristFrame,navy=[.13,.20,.28],steel=[.74,.81,.89];
-   const strand=(a,b,width=.008,tint=navy)=>{
-    const v=b.map((n,i)=>n-a[i]),n=Math.hypot(...v);if(n<1e-5)return;
-    const y=v.map(x=>x/n),up=Math.abs(y[1])>.87?[0,0,1]:[0,1,0];
-    const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-    const c=cross(up,y),d=Math.hypot(...c)||1,x=c.map(u=>u/d),z=cross(x,y);
-    const m=[...x.map(u=>u*width),0,...v,0,...z.map(u=>u*.01),0,...a,1];
-    this.drawMesh(this.vrBodySegment,multiply4(vp,multiply4(wrist,m)),light,1,.92,tint);
-   };
-   const n=16,r=.039;
-   for(const h of [-.023,.023])for(let i=0;i<n;i++){
-    const a=i*2*Math.PI/n,b=(i+1)*2*Math.PI/n;
-    strand([r*Math.sin(a),h,r*Math.cos(a)],
-     [r*Math.sin(b),h,r*Math.cos(b)],.009,i%4===0?steel:navy);
+   if(!this.watchCase){
+    const {body,dial}=watchGeometry(39);
+    const m=body.positions.length/3;
+    body.positions.push(...dial.positions);body.normals.push(...dial.normals);
+    body.colors.push(...dial.colors.map((_,i)=>[.025,.065,.085][i%3]));
+    body.indices.push(...dial.indices.map(x=>x+m));
+    body.positions=body.positions.map(x=>x*.001);
+    this.watchCase=new Mesh(gl,body);
    }
-   for(let i=0;i<n;i+=2){
-    const a=i*2*Math.PI/n,x=r*Math.sin(a),z=r*Math.cos(a);
-    strand([x,-.023,z],[x,.023,z],.010,navy);
-   }
-   // Metal bezel and side crown mounted over the strap.
-   const q=[[-.035,-.034,.045],[.035,-.034,.045],[.035,.034,.045],[-.035,.034,.045]];
-   for(let i=0;i<4;i++)strand(q[i],q[(i+1)%4],.006,steel);
-   strand([.042,0,.045],[.052,0,.045],.013,steel);
+   const wrist=watch.wristFrame;
+   this.drawMesh(this.watchCase,multiply4(vp,wrist),light,1,.92);
+   // Physical readout below the existing enlarged interactive XR panel.
+   const face=multiply4(wrist,multiply4(translate(0,0,.045),scale3(.078,.078,.078)));
+   if(watch.display?.style==="mechanical"){
+    for(const [k,len,w,color] of [["hour",.126,.022,silver],["minute",.193,.013,green],["second",.222,.006,amber]]){
+     const a=(watch.display.gameHands?.[k]||0)*Math.PI/180;
+     line(face,0,0,len*Math.sin(a),len*Math.cos(a),color,w);
+    }
+   }else digits(face,(watch.display?.local||"00:00").slice(0,5),0,green);
   }
 
   rect(watch.model,0,0,.42,.47,watch.display?.style==="mechanical"?silver:green);
@@ -5701,6 +5699,7 @@ export class ExplorerRenderer{
     for(const entry of this.ownerCadMeshes.values())entry.mesh?.destroy();this.ownerCadMeshes.clear();
     for(const mesh of this.benchCadMeshes?.values()||[])mesh?.destroy();this.benchCadMeshes?.clear();
     for(const asset of Object.values(this.animatedGlb))asset?.destroy();
+   this.watchCase?.destroy();
    for(const mesh of this.vrWatchLabelMeshes?.values()||[])mesh.destroy();
    this.vrWatchLabelMeshes?.clear();
    this.henshinMeshes?.destroy();
