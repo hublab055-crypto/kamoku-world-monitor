@@ -72,4 +72,4 @@ function particles(){
  el.animate(path,{duration:1100,delay:i*9,fill:'both'}).onfinish=()=>el.remove()
  }
 }
-$('#qr').onclick=()=>popup('別のスマホで遊ぶ','<img alt="ARCANAを開くQRコード" src="arcana-qr.png" style="display:block;width:min(100%,300px);margin:15px auto;image-rendering:pixelated">スマホのカメラで読み取り、同じChatGPTアカウントでログインしてください。')
+$('#qr').onclick=()=>popup('別のスマホで遊ぶ','<img alt="ARCANAを開くQRコード" src="arcana-qr.png" style="display:block;width:min(100%,300px);margin:15px auto;image-rendering:pixelated">スマホのカメラで読み取り、ログインなしでそのまま遊べます。')

@@ -12,6 +12,6 @@ dist の中身を HTTPS で配信し、Quest のブラウザから開きます�
 
 ## 確認
 
-`node test.mjs` でジェスチャーの判定をテストできます。QRコードは現在の本人限定サイトを指します。配信先を変更する際は dist/arcana-qr.png と dist/game.js の案内を更新してください。
+`node test.mjs` でジェスチャーの判定をテストできます。QRコードから[GitHub Pages の公開版](https://hublab055-crypto.github.io/kamoku-world-monitor/arcana-rider/dist/)をログインなしで開けます。配信先を変更する際は dist/arcana-qr.png と dist/game.js の案内を更新してください。
 
 Three.js のライセンスは dist/three-LICENSE.txt にあります。
