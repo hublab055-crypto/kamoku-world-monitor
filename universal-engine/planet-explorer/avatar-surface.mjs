@@ -85,6 +85,29 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
  vec3 L=normalize(light);
  vec3 V=normalize(uViewOrigin.xyz-vSurfacePosition*uViewOrigin.w+vec3(0.000001));
  float micro=0.0,detail=0.0,relief=0.0;
+#ifdef UE_PORTRAIT
+ if(vPortrait.z>.5){
+  kind=floor(vPortrait.z+.5);
+  rough=kind==6.?.19:kind==7.?.39:kind==8.?.32:kind==2.?.55:.56;
+  if(kind==6.){
+   vec2 q=vPortrait.xy;
+   float r=length(q),aa=max(.012,fwidth(r));
+   float closeUp=1.-smoothstep(.08,.32,aa);
+   float a=atan(q.y,q.x+.000001);
+   float fiber=(sin(51.*a+sin(17.*r))+.45*sin(83.*a+6.*r))*exp(-100.*aa*aa);
+   float ring=exp(-pow(abs(r-.94)*13.,2.));
+   float pupil=1.-smoothstep(.37-aa,.37+aa,r);
+   float catchlight=1.-smoothstep(.071,.071+aa,length(q-vec2(-.28,.32)));
+   vec3 iris=mix(base*(1.+.16*fiber-.53*ring),vec3(.012,.009,.008),pupil*.87);
+   base=mix(base,iris,closeUp*(1.-smoothstep(1.,1.14,r)));
+   base+=vec3(.72,.81,.86)*catchlight*closeUp;
+  }else if(kind==7.){
+   float grooves=avatarBand(rest,vec3(2080.,60.,-110.));
+   relief=grooves*.000023;
+   base*=1.+grooves*.034;
+  }
+ }
+#endif
  if(kind==1.0){
   // Subtle pigment mottling and fine, image-stable pores.
   detail=(avatarBand(rest,vec3(28.,57.,39.))+avatarBand(rest,vec3(77.,-39.,103.)))*.5;
@@ -97,7 +120,8 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
   micro=(avatarBand(rest,vec3(1420.,43.,1720.))+avatarBand(rest,vec3(2170.,-67.,-1350.)))*.5;
   detail=avatarBand(rest,vec3(160.,14.,-143.));
   relief=micro*.000019;
-  base*=1.0+.075*detail+.075*micro;
+  float strandGroup=avatarBand(rest+vec3(.002*detail,0.,0.),vec3(890.,-28.,509.));
+  base*=1.0+.08*detail+.11*micro+.048*strandGroup;
   rough+=micro*.055;
  }else if(kind==3.0){
   // Interlaced threads with mild dye variation and fabric sheen.
