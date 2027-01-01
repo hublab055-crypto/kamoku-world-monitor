@@ -60,19 +60,28 @@ function fairing(g,side,hull){
   });
  loft(g,rings,hull);
 }
-const TIP_X=SHIP_HALF_WIDTH+12.4,TIP_Y=6.9,TIP_Z=4;
+export const TIP_X=61,TIP_Z=16;
+const TIP_Y=6.9;
 const ports=[
  {axis:0,offset:1.58,r:.46},{axis:1,offset:1.92,r:.64},{axis:2,offset:3.06,r:.82}
 ];
-function portCenter(side,axis,sign){
- const p=[side*TIP_X,TIP_Y,TIP_Z];
+function portCenter(side,axis,sign,legacy=false){
+ const p=[side*(legacy?SHIP_HALF_WIDTH+12.4:TIP_X),TIP_Y,legacy?4:TIP_Z];
  p[axis]+=sign*ports[axis].offset;
  return p;
 }
-function wing(g,side,hull,frame,light){
+function wing(g,side,hull,frame,light,legacy){
+ const tip=legacy?SHIP_HALF_WIDTH+12.4:TIP_X;
+ const aft=legacy?4:TIP_Z;
  // Elliptical sections swept back to the lower half of the pod.
- const rings=[[12,1,8.1,4.9,1.05],[15,1.8,6.8,4.92,.91],
-  [19,3,4.7,5,.74],[TIP_X,4,2.42,5.66,.52]].map(([x,z,w,y,h])=>
+ const rings=(legacy?[[12,1,8.1,4.9,1.05],[15,1.8,6.8,4.92,.91],
+  [19,3,4.7,5,.74],[tip,4,2.42,5.66,.52]]:[
+  [9.9,5.7,18.3,6.75,5.04],[12,5.9,17.5,6.75,4.97],
+  [15,6.2,16.6,6.6,4.56],[19,6.5,15,6.4,3.65],
+  [24,7,13,6.1,2.75],[32,8,10.1,5.85,1.9],
+  [42,10.4,7.8,5.75,1.35],[51,13,5.7,5.88,1],
+  [57,14.85,3.95,6.17,.76],[tip,aft,2.42,6.55,.55]
+ ]).map(([x,z,w,y,h])=>
    Array.from({length:24},(_,i)=>{
     const t=i*Math.PI/12;
     return [side*x,y+h*Math.cos(t),z+side*w*Math.sin(t)];
@@ -81,10 +90,10 @@ function wing(g,side,hull,frame,light){
  const pod=[[-2.9,.59],[-2.54,.8],[-1.8,.96],[0,1],[1.8,.96],[2.54,.8],[2.9,.59]];
  loft(g,pod.map(([z,s])=>Array.from({length:24},(_,i)=>{
   const t=i*Math.PI/12;
-  return [side*TIP_X+1.45*s*Math.cos(t),TIP_Y+1.78*s*Math.sin(t),TIP_Z+z];
+  return [side*tip+1.45*s*Math.cos(t),TIP_Y+1.78*s*Math.sin(t),aft+z];
  })),hull);
  for(const {axis,r} of ports)for(const sign of [-1,1]){
-  const origin=portCenter(side,axis,sign),start=g.positions.length;
+  const origin=portCenter(side,axis,sign,legacy),start=g.positions.length;
   nozzle(g,0,0,0,r,.64,frame,light);
   for(const data of [g.positions,g.normals])for(let i=start;i<data.length;i+=3){
    const [x,y,z]=data.slice(i,i+3);
@@ -143,21 +152,48 @@ export function roofShieldGeometry(leaf){
  cover(ROOF_RAMP.x,ROOF_RAMP.start-.72,ROOF_RAMP.end+.52,ROOF_RAMP.halfWidth+.35,1.16,.68);
  return g;
 }
-export function spacecraftGroundGeometry(open=false,gearDown=true,rampEndY=-2){
+function bowSkin(g,hull){
+  // Curved lower nose meets the bridge sill at the same height as the interior.
+  loft(g,[[-15.15,3.2,4.5],[-14.6,6.5,3.3],[-13.1,10.5,2.3],[-11.5,10.6,2]].map(([z,w,b])=>
+   [[-w*.72,b,z],[w*.72,b,z],[w,b+1.25,z],[w,6.85,z],[-w,6.85,z],[-w,b+1.25,z]]),hull);
+  // Sill follows the curved glass instead of projecting through the front seats.
+  for(let i=-12;i<12;i++){
+   const a=canopyPoint(i/12,0),b=canopyPoint((i+1)/12,0);
+   quad(g,[a[0],6.84,a[2]],[b[0],6.84,b[2]],b,a,hull);
+   quad(g,[a[0],6.84,a[2]],[b[0],6.84,b[2]],[b[0],6.84,-12.9],[a[0],6.84,-12.9],hull);
+  }
+}
+export function bridgeSurround(){
+ const g=builder(),hull=[.44,.56,.63];
+ bowSkin(g,hull);
+ for(const side of [-1,1])wing(g,side,hull,[.20,.32,.42],[.21,.86,.90],false);
+ return g;
+}
+export function spacecraftGroundGeometry(open=false,gearDown=true,rampEndY=-2,legacy=false){
  const g=builder(),hull=[.44,.56,.63],dark=[.075,.12,.17],frame=[.20,.32,.42],
   light=[.21,.86,.90],yellow=[.98,.72,.23],glass=[.07,.29,.46],ramp=[.27,.35,.42];
+ if(!legacy){
+  // Flattened hexagonal heat shield with longitudinal wear strips.
+  const sections=[[-15.1,3,4.3],[-14,7,3.1],[-11.7,11.7,1.55],[20,11.7,1.55],[24.45,10.5,1.8]];
+  loft(g,sections.map(([z,w,b])=>[[-w*.8,b,z],[w*.8,b,z],[w,b+.42,z],[w*.8,b+.84,z],[-w*.8,b+.84,z],[-w,b+.42,z]]),dark);
+  for(const x of [-7,7])box(g,x,1.47,4,.21,.1,15.6,frame);
+  bowSkin(g,hull);
+  for(const x of [-1.8,0,1.8])nozzle(g,x,5.9,-15.28,.35,-.50,frame,light);
+  box(g,0,7.2,(SHIP_STERN-6.8)/2,SHIP_HALF_WIDTH+.12,3.7,(SHIP_STERN+6.8)/2,hull);
+ }else{
+  box(g,0,2+HATCH_HEIGHT,(SHIP_STERN-11.7)/2,SHIP_HALF_WIDTH+.12,ROOF_HULL_Y-HATCH_HEIGHT,(SHIP_STERN+11.7)/2,hull);
+ }
  // Flight deck, tapered nose and broad engine block
  box(g,0,2.0,(SHIP_STERN-11.7)/2,SHIP_HALF_WIDTH+.12,.18,(SHIP_STERN+11.7)/2,hull);
- box(g,0,2+HATCH_HEIGHT,(SHIP_STERN-11.7)/2,SHIP_HALF_WIDTH+.12,ROOF_HULL_Y-HATCH_HEIGHT,(SHIP_STERN+11.7)/2,hull);
  for(const side of [-1,1])box(g,side*(SHIP_HALF_WIDTH+.05),2.18,(SHIP_STERN-11.7)/2,.07,HATCH_HEIGHT-.18,(SHIP_STERN+11.7)/2,hull);
  box(g,0,2.18,-11.7,SHIP_HALF_WIDTH+.12,HATCH_HEIGHT-.18,.14,hull);
- box(g,0,5.5+UPPER_Y-3.2,-9.9,2.85,2.6,3.6,hull);
+ if(legacy)box(g,0,5.5+UPPER_Y-3.2,-9.9,2.85,2.6,3.6,hull);
  for(let side of [-1,1]){
-  box(g,side*2.7,7.4+UPPER_Y-3.2,-9.6,.31,1.10,2.9,glass);
+  if(legacy)box(g,side*2.7,7.4+UPPER_Y-3.2,-9.6,.31,1.10,2.9,glass);
   box(g,side*2.2,2.6,-13.4,.32,1.2,.22,frame);
   box(g,side*(SHIP_HALF_WIDTH+.12),3.6,4,.14,1.2,13.5,frame);
-  fairing(g,side,hull);
-  wing(g,side,hull,frame,light);
+  if(legacy)fairing(g,side,hull);
+  wing(g,side,hull,frame,light,legacy);
   if(gearDown)for(const z of [-9.0,16.0]){
    const x=side*(SHIP_HALF_WIDTH-2.25);
    box(g,x,0,z,1.62,.29,1.55,dark);
@@ -170,17 +206,18 @@ export function spacecraftGroundGeometry(open=false,gearDown=true,rampEndY=-2){
   }
   box(g,side*2.4,3.9,-11.1,.20,.20,1.55,light);
  }
- box(g,0,7.2+UPPER_Y-3.2,-13.5,4.3,1.7,.6,hull);
- box(g,0,8.37+UPPER_Y-3.2,-10.9,4.0,.24,3.0,glass);
+ if(legacy)box(g,0,7.2+UPPER_Y-3.2,-13.5,4.3,1.7,.6,hull);
+ if(legacy)box(g,0,8.37+UPPER_Y-3.2,-10.9,4.0,.24,3.0,glass);
  // Raised defense platform, a separate tier with open access-ramp slot.
  const platformBottom=ROOF_HULL_Y+2,platformHeight=SHIP_ROOF_Y-platformBottom;
  box(g,0,platformBottom,(ROOF_RAMP.start-6.8)/2,SHIP_HALF_WIDTH,platformHeight,(ROOF_RAMP.start+6.8)/2,frame);
  for(const side of [-1,1])box(g,side*(SHIP_HALF_WIDTH+ROOF_RAMP.halfWidth)/2,platformBottom,(ROOF_RAMP.start+ROOF_RAMP.end)/2,(SHIP_HALF_WIDTH-ROOF_RAMP.halfWidth)/2,platformHeight,(ROOF_RAMP.end-ROOF_RAMP.start)/2,frame);
  box(g,0,platformBottom,(ROOF_RAMP.end+SHIP_STERN)/2,SHIP_HALF_WIDTH,platformHeight,(SHIP_STERN-ROOF_RAMP.end)/2,frame);
- box(g,0,SHIP_ROOF_Y-.05,4,1.2,.26,12.5,frame);
- for(const pad of SECURITY_HANGAR_PADS){box(g,pad.x,SHIP_ROOF_Y,pad.z,1.7,.09,2.1,dark);for(const side of [-1,1])box(g,pad.x+side*1.65,SHIP_ROOF_Y,pad.z+1.9,.075,3.4,.075,frame);box(g,pad.x,SHIP_ROOF_Y+3.32,pad.z+1.1,1.7,.20,1.03,frame);}
+ box(g,0,SHIP_ROOF_Y-.05,legacy?4:4.9,1.2,.26,legacy?12.5:11.6,frame);
+ for(const pad of SECURITY_HANGAR_PADS){box(g,pad.x,SHIP_ROOF_Y,pad.z,1.7,.09,2.1,dark);for(const side of [-1,1])box(g,pad.x+side*1.65,SHIP_ROOF_Y,pad.z+1.9,.075,3.4,.075,frame);if(legacy)box(g,pad.x,SHIP_ROOF_Y+3.32,pad.z+1.1,1.7,.20,1.03,frame);}
  // Low tapered bow under the existing flight-deck glazing. Keep the
  // forward sightline, interior shell, side passages and stern ramp intact.
+ if(legacy){
  const bow=[[-17.6,.96,2.95,.61],[-17.35,1.67,3.03,.88],[-16.8,2.23,3.25,1.17],
   [-15.9,2.62,3.7,1.66],[-15.1,3.42,4,2.02],[-14.1,5.5,4.22,2.34],
   [-13.25,8.45,4.23,2.37],[-11.5,10.6,4.23,2.37]];
@@ -195,6 +232,7 @@ export function spacecraftGroundGeometry(open=false,gearDown=true,rampEndY=-2){
    return [w*Math.cos(t),7.85+h*2*Math.sin(t),z];
   })),hull);
  for(const x of [-1.8,0,1.8])nozzle(g,x,2.95,x===0?-17.8:-17.08,.35,-.50,frame,light);
+ }
  // Twin swept side nacelles and panel seams, inspired by the supplied
  // sketch's elongated outline and paired fore/aft propulsion ports.
  for(const sign of [-1,1]){
@@ -237,29 +275,27 @@ export function spacecraftGroundGeometry(open=false,gearDown=true,rampEndY=-2){
  return g;
 }
 
-/** A front flight-deck glazing insert, with two visible seated crew silhouettes.
- * Exterior hull uses opaque vertex colors, so the crew's upper bodies live
- * immediately behind the highlighted glazing surface, not behind the opaque
- * nose bulkhead. They remain visible from outside in all flight modes.
- */
-export function spacecraftCockpitCrewWindowGeometry({standIns=true}={}){
- const g=builder(),glass=[.045,.21,.31],frame=[.32,.62,.67],
-  uniform1=[.20,.46,.61],uniform2=[.35,.43,.54],skin=[.79,.57,.40],dark=[.10,.16,.21],
-  light=[.38,.83,.86];
- // Actual facade on the existing forward canopy; frame outlines the window.
- box(g,0,4.37,-14.17,3.7,.99,.06,glass);
- for(const x of [-1.86,0,1.86])box(g,x,4.37,-14.24,.055,1.03,.035,frame);
- for(const y of [4.37,5.36])box(g,0,y,-14.24,3.83,.045,.035,frame);
- if(standIns)for(const [x,uniform] of [[-1.0,uniform1],[1.0,uniform2]]){
-  // Distinct seated figures with neck, face and uniform above the consoles.
-  box(g,x,4.39,-14.30,.77,.37,.035,uniform);
-  box(g,x,4.63,-14.33,.17,.15,.043,skin);
-  box(g,x,4.79,-14.36,.30,.30,.048,skin);
-  box(g,x,4.99,-14.39,.31,.105,.04,dark);
-  box(g,x-.085,4.81,-14.415,.025,.02,.02,dark);
-  box(g,x+.085,4.81,-14.415,.025,.02,.02,dark);
-  box(g,x,4.37,-14.37,.24,.035,.035,light);
+function canopyPoint(u,t){
+  const angle=t*Math.PI/2;
+  return [10.5*u,7.66+4.24*Math.sin(angle),-6.8-(8.34-2.04*u*u)*Math.cos(angle)];
  }
- for(let i=1;i<g.positions.length;i+=3)g.positions[i]+=UPPER_Y-3.2;
+// Both views use exterior coordinates. The cabin origin is two metres higher.
+export function spacecraftCockpitCrewWindowGeometry({frame=false}={}){
+ const g=builder(),rail=[.17,.22,.27],glass=[.29,.58,.72];
+ const point=canopyPoint;
+ for(let j=0;j<18;j++){
+  const a=j/18,b=(j+1)/18;
+  if(!frame||j===0)for(let i=-12;i<12;i++){
+   const u=i/12,v=(i+1)/12;
+   if(!frame)quad(g,point(u,a),point(v,a),point(v,b),point(u,b),glass);
+   else for(const t of [0,.985])quad(g,point(u,t),point(v,t),point(v,t+.015),point(u,t+.015),rail);
+  }
+  for(const u of [-1,-.4,.4,1])if(frame)
+   quad(g,point(u-.009,a),point(u+.009,a),point(u+.009,b),point(u-.009,b),rail);
+  for(const u of [-1,1]){
+   const p=point(u,a),q=point(u,b);
+   if(!frame)quad(g,p,q,[q[0],7.66,q[2]],[p[0],7.66,p[2]],glass);
+  }
+ }
  return g;
 }

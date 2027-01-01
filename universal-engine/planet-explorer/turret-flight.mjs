@@ -1,3 +1,4 @@
+import {pivot} from "./hull-clearance.mjs";
 // Local game simulation for the manually operated and conquest deck guns.
 // Coordinates are ship-local (ground) or encounter-space (space); runtime only.
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -6,7 +7,7 @@ const distance=(a,b)=>Math.hypot(...a.map((n,k)=>n-b[k]));
 export function turretMuzzle(mount,yaw=0,pitch=0,side=0){
  const d=[-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)];
  const length=mount.weapon==="missile"?1.88:mount.weapon==="machinegun"?1.95:2.65;
- return {direction:d,origin:[mount.x+Math.cos(yaw)*side+d[0]*length,mount.y+.63+d[1]*length,mount.z-Math.sin(yaw)*side+d[2]*length]};
+ return {direction:d,origin:[mount.x+Math.cos(yaw)*side+d[0]*length,pivot(mount)[1]+d[1]*length,mount.z-Math.sin(yaw)*side+d[2]*length]};
 }
 export function aimedContact(origin,direction,contacts,range){
  return contacts.map(t=>{const p=t.local.map((n,k)=>n-origin[k]),r=Math.hypot(...p);return {t,r,dot:p.reduce((a,n,k)=>a+n*direction[k],0)/Math.max(1,r)};})

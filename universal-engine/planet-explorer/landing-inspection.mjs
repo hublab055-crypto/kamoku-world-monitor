@@ -1,4 +1,4 @@
-import {advanceSortie} from "./landing-m01.mjs";
+import {advanceSortie} from "./landing-m01.mjs?v=manta1";
 import {skidMotion,skidDuration} from "./monitor-opening.mjs?v=skid-1";
 import {geoLocal} from "./geo.mjs?v=0.8y-harbor";
 import {EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20270101-forward";

@@ -1,7 +1,9 @@
+import {deckFlight,recoverFlight,securitySeal} from "./landing-m01.mjs?v=manta1";
+import {clearSegment,pivot,riser} from "./hull-clearance.mjs";
 import {finishPass,repairSeconds,finishSteps,repairPose} from "./generator-core.mjs";
 import {MACHINES as coreStations} from "./manual-machining.mjs?v=20261222-walk-clearance";
 import {buildEmergencyClearance,applyEmergencyClearance} from "./emergency-clearance.mjs?v=continuous-fall-2";
-import {recordSkid,inspectionStep} from "./landing-inspection.mjs?v=sortie-1";
+import {recordSkid,inspectionStep} from "./landing-inspection.mjs?v=manta1";
 import {flightNoise,glideStep,glideLine,advanceOpening,aperture,blackout,dialogue,newOpening,openingSystems,orders,orderWindow,placeBedside} from "./monitor-opening.mjs?v=nav5";
 import {scheduledStarwayContacts} from "./starway-traffic.mjs?v=20261231-orbital-nav";
 import {facilityDistance,facilitySiteClear,groundFacilities} from "./starway-facility-scene.mjs?v=20261231-physical";
@@ -20,7 +22,7 @@ import {mechTarget,mechCanUse} from "./crew-mech.mjs?v=level-jet1";
 import {dockPortId,dockPortName} from "./space-station.mjs?v=20261231-orbital-nav";
 import {installOfficerCommandDialog,canOpenOfficerCommand,assignOfficerCompanion,officerCargoGateAvailable} from "./officer-command-ui.mjs?v=20261224-officer-rts";
 import {segmentContact} from "./deck-targeting.mjs?v=20261224-deck-sight";
-import {flightPoint,groundFlightEnd} from "./turret-flight.mjs?v=20261224-deck-sight";
+import {flightPoint,groundFlightEnd} from "./turret-flight.mjs?v=manta1";
 import {playerPortableZone,playerPortableTargets} from "./player-portable.mjs?v=20261231-personal-combat";
 import {portableViewContact} from "./portable-view-aim.mjs?v=20261226-aim";
 import {installPlayerPortableUI} from "./player-portable-ui.mjs?v=20261231-personal-combat";
@@ -39,7 +41,7 @@ import {installDeckOperationsUI} from "./ship-deck-operations-ui.mjs?v=20261231-
 import {INNER_HATCH_Z,stationNear,roofAirlockNear} from "./ship-deck-operations.mjs?v=20261231-m01-utility";
 import {CrewMining,advanceGroundCrew,crewGroundFireReady,atDutyStation} from "./crew-duty.mjs?v=20270101-bridge-five";
 import {stepSurfaceDrive as crewSurfaceStep,shipFrame as crewShipFrame,surfaceHullBlocked as crewHullBlocked,surfaceHeight as crewSurfaceHeight,surfacePoseSnapshot as crewSurfaceSnapshot} from "./buggy-surface-drive.mjs?v=20270101-bridge-five";
-import {SpaceCombat} from "./space-combat.mjs?v=20270101-departure-rescue";
+import {SpaceCombat} from "./space-combat.mjs?v=manta1";
 import {aimTurret} from "./ship-turrets.mjs?v=20270101-bridge-five";
 import {CAPTURE_RADIUS,TAX_RADIUS} from "./conquest-system.mjs?v=20261228-mech-flight";
 import {installConquestUI} from "./conquest-ui.mjs?v=20261219-conquest";
@@ -60,7 +62,7 @@ import {installHenshinUI} from "./henshin-ui.mjs?v=20261121-native";
 import {AVATAR_V10_STORAGE,normalizeAvatarRoster} from "./avatar-v10.mjs?v=20270101-bridge-five";
 import {AVATAR_DAILY_ACTIONS} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
 import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=orbitHD";
-import {shipEncounterPosition,shipContactDistance,shipContactPosition,shipPointToEncounter} from "./space-combat.mjs?v=20270101-departure-rescue";
+import {shipEncounterPosition,shipContactDistance,shipContactPosition,shipPointToEncounter} from "./space-combat.mjs?v=manta1";
 import {installShipPilotPanel} from "./ship-pilot-panel.mjs?v=20270101-bridge-five";
 import {installMobileStarshipHUD} from "./mobile-starship-hud.mjs?v=20261219-carrier-port";
 import {installMobilePlayUI} from "./mobile-play-ui.mjs?v=20261205-fasteners";
@@ -85,7 +87,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=level-jet1";
+import {ExplorerRenderer} from "./render.mjs?v=manta1";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {RESCUE_STAGES,COMMS,RESCUE_WAVES,prepareRescueWave,waveTargets,rescueState,advanceRescueWave,recordRetreat,acceptStarway,RESCUE_M01,isRescueM01} from "./monitor-episode.mjs?v=20270101-departure-rescue";
@@ -635,7 +637,7 @@ function advanceGroundDeckShots(combat,dt,allowDamage=true){
   const target=candidates().find(t=>t.id===shot.targetId);
   if(!target){shot.guided=false;return;}
   // Continue from the current visual position, not the old launch point.
-  const from=flightPoint(shot);shot.origin=from;shot.duration=Math.max(.001,shot.remaining);shot.end=[...target.local];shot.ground=false;
+  const from=flightPoint(shot);if(!clearSegment(from,target.local)){shot.guided=false;shot.targetId=null;return;}shot.origin=from;shot.duration=Math.max(.001,shot.remaining);shot.end=[...target.local];shot.ground=false;
  },(shot,a,b)=>{
   const contact=segmentContact(a,b,candidates()),land=groundFlightEnd(a,b,height);
   if(land.ground&&(!contact||Math.hypot(...land.end.map((n,k)=>n-a[k]))<=Math.hypot(...contact.point.map((n,k)=>n-a[k]))))return {point:land.end,ground:true};
@@ -656,7 +658,11 @@ function landedDefense(dt,combat){
  if(combat.lockSensorsReady(voyage)&&(!staffed||crewGroundFireReady(voyage))){
   const assigned=voyage?.active?voyage.interior.security.occupied(voyage,combat.turrets):null;
   if(assigned&&surfaceShip.securityArmory.portable)for(const id of SECURITY_IDS)if(surfaceShip.securityArmory.members[id].ammo>0)assigned.delete(securityMount(id));
-  const aimGround=(m,p,dt)=>aimTurret(m,[p[0],p[1]-.63,p[2]],dt);
+  const aimGround=(m,p,dt)=>{
+   m.lower=null;
+   aimTurret(m,[p[0],p[1]-.63-riser(m),p[2]],dt);
+   if(m.aligned&&(!clearSegment(pivot(m),p)||!combat.groundShotSpec(m,{chosen:{local:p}})))m.aligned=false;
+  };
   const guns=voyage?.active&&voyage.interior.security.mode==="recall"?[]:ops.autoMachineGunShots(combat.turrets,targets,aimGround,assigned);
   for(const shot of [ops.autoShot(combat.turrets,targets,aimGround),...guns]){
    if(shot)launchGroundDeckShot(combat,shot.mount,false,shot.target,shot.damage);
@@ -6650,30 +6656,45 @@ function installMonitorLesson(notify,save){
   const r=advanceRescueWave(L(),dt,originals);
   c.targets=r.wavePause>0?[]:rescueContacts(c,vv);
   if(r.waveCleared!==prior&&r.wavePause>0){c.locked=[];c.projectiles=[];notify("WAVE "+r.waveCleared+" 撃退。次の増援に備えてください。");save();}
-  const origin=[vv.crossTrack,vv.routeVertical,vv.routeAlong].map(n=>n*12000);
+  const origin=shipEncounterPosition(vv);
   c.nonHostiles=c.nonHostiles.filter(t=>t.id!=="story-m01");
-  c.deckOps.storyM01Deployed=RESCUE_M01.filter(m=>r.elapsed>=m.readyAt).length;
+  if(r.federalArrived){
+   r.recovery=Math.min(7.5,(r.recovery||0)+Math.min(dt,.12));
+   c.autoFire=false;c.locked=[];c.targets=[];
+  }
+  if(r.recovery>=6)c.nonHostiles=c.nonHostiles.filter(t=>!isRescueM01(t.id));
+  c.deckOps.storyM01Deployed=0;
+  c.deckOps.padSeals=RESCUE_M01.map(m=>securitySeal(m.readyAt,r.elapsed,r.recovery));
   r.mechCooldowns??={};
   for(const [index,unit] of RESCUE_M01.entries()){
-   if(r.elapsed<unit.readyAt)continue;
+   if(r.elapsed<unit.readyAt||vv.roofProtection?.travel>0||r.recovery>=6)continue;
+   c.deckOps.storyM01Deployed++;
    const side=index===0?-1:1;
    let mech=c.nonHostiles.find(t=>t.id===unit.id);
-   if(!mech){mech={id:unit.id,name:unit.name+"・防衛仕様",pilot:unit.pilot,type:"ship",hull:"mech",faction:"friendly",monitorFixed:true,position:origin.map((n,i)=>n+[side*8,-4,-18][i]),hp:100,maxHp:100,shield:0,distance:20};c.nonHostiles.push(mech);notify(unit.name+"：防衛ユニット換装完了、発進しました。");}
+   if(!mech){mech={id:unit.id,name:unit.name+"・防衛仕様",pilot:unit.pilot,type:"ship",hull:"mech",faction:"friendly",monitorFixed:true,position:shipPointToEncounter(deckFlight(index,0),vv),hp:100,maxHp:100,shield:0,distance:20};c.nonHostiles.push(mech);notify(unit.name+"：防衛ユニット換装完了、発進しました。");}
+   if(r.federalArrived){
+    mech.returnFrom??=shipContactPosition(mech,vv);
+    mech.position=shipPointToEncounter(recoverFlight(index,mech.returnFrom,r.recovery),vv);
+    continue;
+   }
+   const age=r.elapsed-unit.readyAt;
+   if(age<3.5){mech.position=shipPointToEncounter(deckFlight(index,age),vv);continue;}
    const enemy=c.targets.filter(t=>t.hp>0&&!t.surrendered).sort((a,b)=>a.hp-b.hp)[0];
    const goal=enemy?enemy.position.map((n,i)=>n+[side*30,10,-65][i]):origin.map((n,i)=>n+[side*35,0,-35][i]);
-   const delta=goal.map((n,i)=>n-mech.position[i]),distance=Math.hypot(...delta);mech.position=mech.position.map((n,i)=>n+delta[i]*Math.min(1,dt*35/(distance||1)));
+   const delta=goal.map((n,i)=>n-mech.position[i]),distance=Math.hypot(...delta);const nextPos=mech.position.map((n,i)=>n+delta[i]*Math.min(1,dt*35/(distance||1)));
+   if(clearSegment(shipContactPosition(mech,vv),shipContactPosition({position:nextPos},vv)))mech.position=nextPos;
    r.mechCooldowns[unit.id]=Math.max(0,(r.mechCooldowns[unit.id]??index*3)-dt);
-   if(enemy&&distance<250&&r.mechCooldowns[unit.id]===0){r.mechCooldowns[unit.id]=15;c.projectiles.push({id:enemy.id,weapon:"pulse",damage:6,origin:[...mech.position],impact:[...enemy.position],seconds:.25,total:.25});}
+   if(enemy&&distance<250&&clearSegment(shipContactPosition(mech,vv),shipContactPosition(enemy,vv))&&r.mechCooldowns[unit.id]===0){r.mechCooldowns[unit.id]=15;c.projectiles.push({id:enemy.id,weapon:"pulse",damage:6,origin:[...mech.position],impact:[...enemy.position],seconds:.25,total:.25});}
   }
   const civilian=c.nonHostiles.find(t=>t.id==="trade-caravan");if(civilian)civilian.hp=r.civilianHull;
-  if(!r.federalArrived)return;
+  if(!r.federalArrived||r.recovery<7.5)return;
   const ship=[vv.crossTrack,vv.routeVertical,vv.routeAlong].map(n=>n*12000);
   const fed=c.nonHostiles.find(t=>t.id==="fleet-carrier");
   if(fed){fed.name="連邦軍・救援艦隊";fed.position=ship.map((n,i)=>n+[-260,80,780][i]);}
   c.locked=[];c.projectiles=c.projectiles.filter(p=>!p.enemy);c.autoFire=false;c.ceasefireUntil=c.elapsed+60;
   recordRetreat(L(),surfaceShip?.id||("UE-"+(squad?.get("player")?.name||"CAPTAIN")),r.survivingPirates||originals.some(t=>t.hp>0&&!t.surrendered));
   carrierGuild.data.pirateNotice={shipId:r.wantedShipId||null,hostile:r.threat,casualties:r.casualties.length};
-  c.nonHostiles=c.nonHostiles.filter(t=>!isRescueM01(t.id));c.deckOps.storyM01Deployed=0;
+  c.nonHostiles=c.nonHostiles.filter(t=>!isRescueM01(t.id));c.deckOps.storyM01Deployed=0;delete c.deckOps.padSeals;
   next(r.casualties.length?"pirateRescue":"relief");
  }
  function exitShip(dt,ground=false){
