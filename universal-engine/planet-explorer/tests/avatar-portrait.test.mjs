@@ -298,11 +298,20 @@ test("near hairline adds tapered, skinned strips without mutating the scalp",()=
  const original=base.arrays.positions.slice(),hair=hairlineWisps(base);
  const n=hair.arrays.positions.length/3,first=original.length/3;
  assert.deepEqual(base.arrays.positions,original);
- assert.equal(n-first,960*20);
+ const looseStart=first+960*20;
+ assert.equal(n-looseStart,6*32*48);
+ assert.equal(hair.indices.length,base.indices.length+960*9*6+6*32*23*6);
  assert.ok(hair.indices.every(i=>i<n));
  for(const buf of Object.values(hair.arrays))assert.ok(buf.every(Number.isFinite));
  const width=i=>Math.hypot(...[0,1,2].map(k=>hair.arrays.positions[i*3+k]-hair.arrays.positions[i*3+k+3]));
- for(let i=first;i<n;i+=20){
+ for(let i=looseStart;i<n;i+=48){
+  assert.ok(width(i)<width(i+24)&&width(i+46)<width(i+24));
+  for(let j=i;j<i+48;j++){
+   assert.ok(hair.arrays.uv[2*j]<3);
+   assert.ok(Math.abs(hair.arrays.weights.subarray(j*4,j*4+4).reduce((x,y)=>x+y,0)-1)<1e-4);
+  }
+ }
+ for(let i=first;i<looseStart;i+=20){
   assert.ok(width(i+18)<width(i));
   assert.equal(hair.arrays.uv[i*2],3);
   assert.equal(hair.arrays.uv[(i+18)*2],4);
@@ -319,4 +328,30 @@ test("nostril rims recede toward the outside and cavities extend inward and up",
   assert.ok(a[end*3+1]>a[inner+1]);
   assert.ok(a[end*3+2]<a[outer+2]);
  }
+});
+
+import {buildBrowMask} from "../avatar-brows.mjs";
+test("brow fibers are stable, distinct per side and softly tapered at both ends",()=>{
+ const {width,height,pixels}=buildBrowMask();
+ const rows=height/2;
+ assert.equal(pixels.length,width*height);
+ assert.deepEqual(pixels,buildBrowMask().pixels);
+ assert.notDeepEqual(pixels.subarray(0,width*rows),pixels.subarray(width*rows));
+ for(let side=0;side<2;side++){
+  const mean=(start,end)=>{
+   let sum=0;
+   for(let y=side*rows;y<(side+1)*rows;y++)for(let x=start;x<end;x++)sum+=pixels[y*width+x];
+   return sum/((end-start)*rows);
+  };
+  const middle=mean(width*.375,width*.625);
+  assert.ok(middle>65&&middle<190);
+  assert.ok(mean(0,32)<middle*.2&&mean(width-32,width)<middle*.2);
+ }
+});
+test("the centre part retains its 252 fine hairs plus separate flyaways",()=>{
+ const center=centerPartHair(rig.primitives.find(p=>p.name==="Layered hair"));
+ const dense=hairlineWisps(fineHair(center));
+ const count=dense.arrays.positions.length/3;
+ assert.equal(count,7719+252*48+960*20+108*48+2*39*45);
+ assert.ok(dense.indices.every(i=>i<count));
 });

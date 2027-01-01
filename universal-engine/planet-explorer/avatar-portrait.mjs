@@ -105,6 +105,10 @@ export function portraitMeshes(rig){
       tone*=1.06+.18*bell((ex+17)/8);
       dy+=1.8*bell((ex+13)/10)-1.25*bell((ex-16)/11);
       dy-=.32*(eye-25);
+      // Spread the coverage grid around the arch without moving the centre.
+      const across=(Math.floor(q/35)-26)/3;
+      dy+=1.6*across*Math.sin(Math.PI*(q%35)/34)**.45;
+      dz+=.24*(1-across*across);
      }
      if(q<455)tone*=.92-.25*Math.pow(Math.floor(q/35)/12,3);
     }
@@ -348,7 +352,7 @@ export function fineHair(source){
    if(row){indices.set([v-2,v,v+1,v-2,v+1,v-1],cursor);cursor+=6;}
   }
  }
- return {...source,arrays,indices};
+ return {...source,arrays,indices,combed:true};
 }
 
 
@@ -372,8 +376,20 @@ export function restingExpression(t){
 export function hairlineWisps(source){
  const base=source.arrays,count=base.positions.length/3;
  if(source.name!=="Layered hair"||source.indices[2]!==89||count<3521)return source;
- const rows=10,strands=960,total=count+2*rows*strands;
- const arrays={},idx=new Uint32Array(source.indices.length+6*strands*(rows-1));
+ // The original tubular locks are 24 rings of 12 vertices. Locate them
+ // in the index buffer so appended centre-part fibres aren't treated as locks.
+ const locks=[],rings=24,cols=12;
+ const start=count>=6597?5445:3521;
+ let offset=source.indices.indexOf(start);
+ for(let i=start;offset>=0&&i+rings*cols<=count;i+=rings*cols){
+  if(source.indices[offset]!==i||source.indices[offset+2]!==i+cols+1||
+     source.indices[offset+67]!==i||source.indices[offset+6*(rings-1)*cols-1]!==i+rings*cols-1)break;
+  locks.push(i);
+  offset+=6*(rings-1)*cols;
+ }
+ const perLock=count>7719?18:32,loose=locks.length*perLock;
+ const rows=10,strands=960,first=count+2*rows*strands,total=first+2*rings*loose;
+ const arrays={},idx=new Uint32Array(source.indices.length+6*(strands*(rows-1)+loose*(rings-1)));
  idx.set(source.indices);
  for(const [key,buf] of Object.entries(base)){
   arrays[key]=new buf.constructor(total*buf.length/count);
@@ -384,6 +400,47 @@ export function hairlineWisps(source){
  for(let i=0;i<88;i++){
   const j=i*3+1;
   p[j]=.54*base.positions[j]+.23*(base.positions[3*((i+87)%88)+1]+base.positions[3*((i+1)%88)+1]);
+ }
+ // Set the pointed ends of the tubes into the cap. The short swept
+ // styles rejoin the cap at both ends, long hanging locks only at the root.
+ if(!source.combed)for(const lock of locks){
+  const short=start===3521;
+  for(let row=0;row<rings;row++){
+   const edge=short?Math.min(row,rings-1-row):row;
+   const w=clamp(1-edge/(short?7:8)),blend=w*w*(3-2*w);
+   for(let c=0;c<cols;c++){
+    const j=3*(lock+row*cols+c);
+    p[j]*=1-(short?.16:.21)*blend;
+    p[j+2]-=(short?.027:.029)*blend;
+    p[j+1]+=(short?-.008:.008)*blend;
+    if(short){
+     // Sink the thick arcs into the cap; keep the lifted strands visible.
+     p[j+2]-=.013*(1-blend);
+     p[j+1]-=.006*(1-blend);
+    }
+   }
+  }
+ }
+ if(start===3521){
+  // Blend the short cap into the sweep instead of a straight comb line.
+  const sign=Math.sign(base.positions[3*start]);
+  for(let i=0;i<3344;i++){
+   const x=p[3*i],z=p[3*i+2],y=p[3*i+1]-p[1];
+   const front=clamp((z-.006)/.069);
+   const shift=front*(sign*clamp((y+.015)/.078)*.61+.14*Math.sin(35*x+18*y));
+   const a=Math.atan2(base.uv[i*2+1],base.uv[i*2])+shift;
+   arrays.uv[i*2]=.88*Math.cos(a);arrays.uv[i*2+1]=.88*Math.sin(a);
+  }
+ }
+ // The back curtain is a 52 x 37 open strip. Eliminate the pointed
+ // sawtooth hem, then separate the final centimetre in the fragment shader.
+ if(start===5445&&source.indices[source.indices.indexOf(3521)+2]===3574){
+  for(let r=0;r<10;r++)for(let c=0;c<52;c++){
+   const j=(3521+r*52+c)*3,t=(1-r/10)**2;
+   let sum=0;
+   for(let k=-2;k<=2;k++)sum+=base.positions[j+1+3*(Math.max(0,Math.min(51,c+k))-c)]*(3-Math.abs(k));
+   p[j+1]+=t*.94*(sum/9-p[j+1]-.006);
+  }
  }
  const noise=k=>.5+.5*Math.sin(371.73*k+12*Math.sin(k*8.1));
  const channels=Object.keys(base).filter(key=>key!=="uv").map(key=>({
@@ -418,5 +475,108 @@ export function hairlineWisps(source){
    if(row){idx.set([id-2,id,id+1,id-2,id+1,id-1],cursor);cursor+=6;}
   }
  }
+ // Fan out the ends independently instead of meeting at a single cone.
+ // Sample attributes directly along each lock to follow its animated pose.
+ for(let s=0;s<loose;s++){
+  const lock=locks[Math.floor(s/perLock)],phase=s*2.39996323;
+  const bend=.095+.24*noise(s+9),spread=.0016+.006*noise(s+81)**3;
+  const reach=1.9*noise(s+47)-.84,radius=.00018+.00025*noise(s+23);
+  const root=first+2*rings*s;
+  for(let row=0;row<rings;row++){
+   const t=row/(rings-1),arc=Math.sin(Math.PI*t);
+   const angle=phase+bend*Math.sin(6*t+phase)+.07*Math.sin(11*t+phase*2);
+   const u=(angle*cols/(2*Math.PI)+cols)%cols,c=Math.floor(u),f=u-c;
+   const i=lock+row*cols+c,j=lock+row*cols+(c+1)%cols,id=root+2*row;
+   for(const {buf,stride,skin} of channels){
+    for(let k=0;k<stride;k++){
+     const a=buf[i*stride+k],b=buf[j*stride+k];
+     buf[id*stride+k]=buf[(id+1)*stride+k]=skin?a:a+(b-a)*f;
+    }
+   }
+   const lift=spread*(arc*(.73+.21*Math.sin(9*t+phase))+.89*t**4);
+   const h=id*3;
+   for(let k=0;k<3;k++){
+    p[h+k]+=arrays.normals[h+k]*lift;
+    if(row>15)p[h+k]+=(base.positions[i*3+k]-base.positions[(i-cols)*3+k])*reach*t**6;
+   }
+   for(let k=0;k<2;k++){
+    const a=base.uv[2*i+k],b=base.uv[2*j+k];
+    arrays.uv[id*2+k]=arrays.uv[id*2+2+k]=a+(b-a)*f;
+   }
+  }
+  // Offset both edges perpendicular to the projected tangent, including
+  // horizontal sweeps above the forehead. Endpoints taper to a fine tip.
+  for(let row=rings-1;row>=0;row--){
+   const id=root+2*row,h=id*3,t=row/(rings-1);
+   const next=row===rings-1?h:h+6,prev=row===0?h:h-6;
+   const dx=(row===rings-1?p[h]:(p[next]+p[next+3])*.5)-p[prev];
+   const dy=(row===rings-1?p[h+1]:(p[next+1]+p[next+4])*.5)-p[prev+1];
+   const w=radius*(.045+.955*Math.sqrt(Math.sin(Math.PI*t)))/Math.max(.0001,Math.hypot(dx,dy));
+   p[h+3]=p[h]-w*dy;p[h+4]=p[h+1]+w*dx;p[h+5]=p[h+2];
+   p[h]+=w*dy;p[h+1]-=w*dx;
+   if(row){idx.set([id-2,id,id+1,id-2,id+1,id-1],cursor);cursor+=6;}
+  }
+ }
+ const detailed={...source,arrays,indices:idx};
+ return source.combed?combCrown(detailed):detailed;
+}
+// Comb two continuous sheets over the junctions of the long parting.
+// Paths use the same head-local millimetres as centerPartHair.
+function combCrown(source){
+ const base=source.arrays,count=base.positions.length/3,rows=39,cols=45;
+ const arrays={},n=count+2*rows*cols;
+ for(const [key,buf] of Object.entries(base)){
+  const out=new buf.constructor(n*buf.length/count);
+  out.set(buf);arrays[key]=out;
+ }
+ const idx=new Uint32Array(source.indices.length+12*(rows-1)*(cols-1));
+ idx.set(source.indices);
+ let cursor=source.indices.length;
+ const guides=[
+  [[1,1671,104],[18,1672,109],[38,1667,112],[62,1650,109],[77,1617,107],[81,1568,105],[85,1520,102],[90,1470,96]],
+  [[1,1700,107],[20,1703,109],[46,1695,109],[72,1675,110],[90,1638,106],[97,1589,101],[102,1538,90],[110,1480,72]],
+  [[1,1727,79],[23,1730,86],[54,1720,93],[80,1697,98],[100,1658,91],[109,1619,77],[113,1560,53],[114,1500,23]],
+  [[1,1755,51],[25,1753,59],[55,1741,66],[87,1714,73],[105,1677,65],[114,1630,53],[114,1578,32],[108,1520,4]],
+  [[1,1772,12],[25,1769,23],[53,1753,32],[86,1728,38],[105,1695,21],[108,1648,9],[106,1591,-3],[99,1540,-10]]
+ ];
+ const spline=(points,t)=>{
+  const h=t*(points.length-1),i=Math.min(points.length-2,Math.floor(h)),a=h-i;
+  const prev=points[Math.max(0,i-1)],b=points[i],c=points[i+1],next=points[Math.min(i+2,points.length-1)];
+  return b.map((v,k)=>v+.5*a*(c[k]-prev[k]+a*(2*prev[k]-5*v+4*c[k]-next[k]+a*(3*(v-c[k])+next[k]-prev[k]))));
+ };
+ for(let side=0;side<2;side++){
+  const sign=side?1:-1;
+  for(let row=0;row<rows;row++){
+   const t=row/(rows-1),paths=guides.map(g=>spline(g,t));
+   for(let col=0;col<cols;col++){
+    const u=col/(cols-1),i=count+(side*rows+row)*cols+col;
+    const [x,y,z]=spline(paths,u),sweep=Math.sin(Math.PI*t);
+    const ripple=.85*Math.sin(41*u+sign+t*3)+.55*Math.cos(85*u+t*6);
+    const loose=t**4*(.6+.4*Math.sin(36*u+sign));
+    const gap=-.65+.34*Math.cos(15*u);
+    arrays.positions.set([(sign*(x+gap+t*ripple-14*loose)-5*u*u+1.6*Math.sin(7*u))*.001,
+     (y+(ripple*.52+sign*1.1)*sweep+2*Math.sin(3*u+sign)*t-8*loose)*.001,
+     (z+ripple*.28-28*loose-13*t**4)*.001],i*3);
+    const phase=u*5.85+.026*Math.sin(21*u+4*t+side)+.010*Math.sin(39*u+7*t);
+    const radius=1.22+t;
+    arrays.uv.set([radius*Math.cos(phase),radius*Math.sin(phase)],2*i);
+    const anchor=5445+288*(3*side+Math.min(2,Math.floor(u*3)))+12*Math.round(15*t);
+    for(const key of ["colors","joints","weights","morph0","morph1"]){
+     if(!base[key])continue;
+     const stride=base[key].length/count;
+     arrays[key].set(base[key].subarray(anchor*stride,(anchor+1)*stride),i*stride);
+    }
+    arrays.normals.set([sign*t,u*(1-t),1-u],i*3);
+    if(col&&row){
+     const a=i-cols-1,b=i-cols,c=i-1;
+     idx.set(side?[a,c,i,a,i,b]:[a,i,c,a,b,i],cursor);cursor+=6;
+    }
+   }
+  }
+ }
+ const newNormals=arrays.normals.subarray(count*3);
+ const local=idx.slice(source.indices.length);
+ for(let i=0;i<local.length;i++)local[i]-=count;
+ rebuild(arrays.positions.subarray(count*3),local,newNormals);
  return {...source,arrays,indices:idx};
 }

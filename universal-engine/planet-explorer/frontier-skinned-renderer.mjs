@@ -1,5 +1,6 @@
+import {loadBrowMask} from "./avatar-brows.mjs?v=groom15";
 import {fitSpheres} from "./avatar-cavities.mjs?v=dew14";
-import {portraitMeshes,hasPortraitGrid,centerPartHair,fineHair,hairlineWisps,restingExpression} from "./avatar-portrait.mjs?v=dew14";
+import {portraitMeshes,hasPortraitGrid,centerPartHair,fineHair,hairlineWisps,restingExpression} from "./avatar-portrait.mjs?v=groom15";
 import {ORBIT_FINISH} from "./orbit-finish.mjs";
 import {installWatch} from "./watch-case.mjs?v=orbitHD";
 import {dialTexture} from "./watch-dial.mjs?v=orbitHD";
@@ -9,7 +10,7 @@ import {buildEyePalette,advanceEyeContact,cameraHeadLook,eyeCameraShifts,smoothE
 import {refineAvatarFace,useAvatarFaceDetail} from "./avatar-detail.mjs?v=20270101-person-detail-merge";
 import {actorPhase,humanBuild} from "./avatar-human-motion.mjs?v=wrist4";
 import {avatarBaseModel,avatarModelScale,avatarMeshPalette,avatarModelProfile,juvenileAvatar,avatarSafeOutfit,avatarSafeAppearance} from "./avatar-model-profiles.mjs?v=faces12";
-import {avatarHeadFrame,avatarSurfaceParams,avatarViewOrigin,AVATAR_SURFACE_GLSL} from "./avatar-surface.mjs?v=dew14";
+import {avatarHeadFrame,avatarSurfaceParams,avatarViewOrigin,AVATAR_SURFACE_GLSL} from "./avatar-surface.mjs?v=groom15";
 import {shipSeatOffset} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
 import {deformAvatarV10Face} from "./avatar-v10-face.mjs?v=1";
 import {deformAvatarReviewFace} from "./avatar-review-face.mjs?v=dew14";
@@ -194,12 +195,17 @@ out vec3 vRestBodyCoord;\n${EYE_GAZE_GLSL}\nmat4 bone(int j){\n return mat4(texe
   }
   else if(cell>=455){
    vPortrait.z=cell>=805?2.:1.;
+   if(cell>=805&&uOral.x>0){
+    float col=float(cell%35)/34.;
+    vPortrait=vec3(id<1050?1.-col:col,(float(cell/35-23)/6.+(id<1050?0.:1.))*.5,10.);
+   }
    // Track the actual lower lid, including its closed morph.
    if(cell<630)vPortrait.xy=vec2(float(cell%35)/34.,float(cell/35-13)*.25);
    else if(cell<805&&uOral.x>0){
     // As the crease unfolds, keep the shadow close to the lash roots.
     float unfolding=smoothstep(.18,.95,closure);
     float row=float(cell/35-18);
+    vPortrait.xy=vec2(float(cell%35)/34.,-.001-row*.249);
     vColor*=1.+unfolding*(row<.5?.46:row<1.5?1.06:row<2.5?.28:.035);
     vec3 closedNormal=normalize(vec3(aNormal.x,-.13+.09*row,.94));
     vNormal=normalize(mat3(uAvatar)*mat3(m)*mix(aNormal,closedNormal,unfolding*.82));
@@ -232,11 +238,13 @@ out vec3 vRestBodyCoord;\n${EYE_GAZE_GLSL}\nmat4 bone(int j){\n return mat4(texe
   }
   if(uFaceTone.x>0.){
    if(id<2100&&cell>=455&&cell<805)vColor*=uFaceTone;
-   else if(id<2100&&cell>=805)vColor=mix(vColor,vec3(.088,.049,.032),.58);
+   else if(id<2100&&cell>=805)vColor*=uFaceTone;
    else if(id>=2100&&id<3045&&vPortrait.z==7.)vColor*=mix(vec3(1.),uFaceTone,.7);
    else if(vPortrait.z==6.&&uBrunettePalette)vColor=vec3(.108,.054,.025);
   }
  }\n vUv=uHairline?aPos.xy:aUv;
+ if(uReviewHairMesh>.5&&gl_VertexID>=3521&&gl_VertexID<5445&&abs(length(aUv)-.52)<.002)
+  vPortrait.x=1.-min(1.,float((gl_VertexID-3521)/52)/3.);
  if(uPortrait&&uOral.x>0&&gl_VertexID<2100&&gl_VertexID%1050<455){
   int c=gl_VertexID%1050;
   vUv=vec2(float(c%35)/34.,float(c/35)/12.);
@@ -255,6 +263,26 @@ uniform vec4 uProfileHair; uniform bool uDial,uCase;\nout vec4 fragColor;\n${AVA
   vec3 V=normalize(uViewOrigin.xyz-vSurfacePosition*uViewOrigin.w+vec3(.000001));
   fragColor=vec4(orbitFinish(uDial?texel.rgb:vColor,normalize(vNormal),V,normalize(uLight),uDial,vUv),uOpacity);return;
  }\n float sun=max(dot(normalize(vNormal),normalize(uLight)),0.0);\n vec3 sampleColor=uSurfaceParams.x>.5&&uTextured?avatarSrgbToLinear(texel.rgb):texel.rgb;\n vec3 color=(uGloves?uGloveColor:vColor)*sampleColor*(.6+.4*sun);
+ if(vPortrait.z<.5&&vPortrait.x>0.&&uSurfaceParams.x==2.){
+  float along=atan(vUv.y,vUv.x+.00001)*117.;
+  float taper=.27+.15*sin(along)+.56*skinGrain(vec2(along*2.78,vPortrait.x*.6));
+  if(1.-vPortrait.x<taper)discard;
+ }
+ float coverage=1.;
+ // Feather the outer skin strip into the socket; keep the wet margins opaque.
+ if(vPortrait.z==1.&&uOral.x>0){
+  float contact=vPortrait.y<0.?1.+vPortrait.y:1.-vPortrait.y;
+  coverage=1.-smoothstep(.58,1.,contact);
+ }
+ if(vPortrait.z>9.5){
+  vec2 uv=vPortrait.xy;
+  float t=uv.x,h=fract(uv.y*2.);
+  float bulk=smoothstep(0.,.23,t)*(1.-smoothstep(.71,1.,t))*smoothstep(0.,.34,min(h,1.-h));
+  float hairs=texture(uColorTexture,uv).r;
+  coverage=clamp(.32*bulk+.85*hairs,0.,.965)*smoothstep(0.,.17,min(h,1.-h));
+  if(coverage<.008)discard;
+  color=(vec3(.042,.023,.014)+.33*uProfileHair.rgb)*(.6+.4*sun);
+ }
  color*=uProfileTint;
  color=mix(color,uProfileHair.rgb*(.60+.40*sun)*(.65+.35*dot(texel.rgb,vec3(.299,.587,.114))),uProfileHair.a);
  if(uProfileHair.a>0.&&uSurfaceParams.x==2.&&vUv.x>=3.&&vPortrait.z<.5){
@@ -323,7 +351,7 @@ uniform vec4 uProfileHair; uniform bool uDial,uCase;\nout vec4 fragColor;\n${AVA
   color=mix(color,color*vec3(.61,.52,.49),.63*front*(1.0-smoothstep(.65,.84,navelMark)));
  }
  if(uSurfaceParams.x>.5||(uOral.x>0&&vPortrait.z==6.))color=avatarSurfaceLighting(color/(.6+.4*sun),vNormal,vRestBodyCoord,uLight);\n if(uLinearColor)color=mix(color*12.92,1.055*pow(color,vec3(1.0/2.4))-.055,step(vec3(.0031308),color));
- fragColor=vec4(color,clamp(uOpacity,0.0,1.0));\n}`;
+ fragColor=vec4(color,clamp(uOpacity*coverage,0.0,1.0));\n}`;
 function compile(gl,type,src){
  const shader=gl.createShader(type);gl.shaderSource(shader,src);gl.compileShader(shader);
  if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)){
@@ -729,7 +757,9 @@ export class SkinnedFrontierAsset{
    gl.uniform1f(this.u.uReviewHairMesh,source.name==="Layered hair"?(m===part.center||m===part.fibers?2:1):0);
    const palette=avatarMeshPalette(opts.fit?.model,source.name);
    gl.uniform3fv(this.u.uProfileTint,asFloat(palette.tint));
-   gl.uniform4fv(this.u.uProfileHair,asFloat(palette.hair?[...palette.hair,m===part.center||m===part.fibers ? .97:.90]:[0,0,0,0]));
+   const brows=faceDetail&&source.cavities&&hasPortraitGrid(part.source);
+   const hairColor=brows?avatarModelProfile(opts.fit?.model)?.hair:null;
+   gl.uniform4fv(this.u.uProfileHair,asFloat(hairColor?[...hairColor,0]:palette.hair?[...palette.hair,m===part.center||m===part.fibers ? .97:.90]:[0,0,0,0]));
    this.applyFace(m,opts.fit);
    const glove=outfit==="space"&&source.gloveColor;
    gl.uniform4fv(this.u.uHeadFrame,source.jaw?headFrame:EMPTY_HEAD_FRAME);
@@ -777,8 +807,21 @@ export class SkinnedFrontierAsset{
     gl.uniform4i(this.u.uEyeGrid,eyePalette.columns,eyePalette.rows,...eyePalette.starts);
     gl.activeTexture(gl.TEXTURE1);
    }else gl.uniform4i(this.u.uEyeGrid,0,0,0,0);
+   if(brows){
+    // Slot 1 is idle on the untextured V10 feature mesh. The skull has
+    // already drawn, so soft brow coverage reveals the matching skin.
+    this.browMask??=loadBrowMask(gl);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D,this.browMask);
+    gl.enable(gl.BLEND);
+    gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+   }
    gl.bindVertexArray(m.vao);
    gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_INT,0);
+   if(brows){
+    gl.blendFuncSeparate(...priorBlendFactors);
+    if(!priorBlend)gl.disable(gl.BLEND);
+   }
   }
   }
   gl.depthMask(priorDepth);
@@ -796,6 +839,7 @@ export class SkinnedFrontierAsset{
   }
   for(const t of this.textures?.values()||[])gl.deleteTexture(t.tex);
   if(this.dial?.tex)gl.deleteTexture(this.dial.tex);
+  if(this.browMask)gl.deleteTexture(this.browMask);
   if(this.boneTexture)gl.deleteTexture(this.boneTexture);
   if(this.program)gl.deleteProgram(this.program);
   this.meshes=[];this.instances?.clear();this.eyeGazeStates?.clear();this.eyePalette=null;

@@ -118,6 +118,7 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
  vec3 L=normalize(light);
  vec3 V=normalize(uViewOrigin.xyz-vSurfacePosition*uViewOrigin.w+vec3(0.000001));
  float micro=0.0,detail=0.0,relief=0.0;
+ vec3 hairAxis=vec3(0.);
  float skinZone=0.,tearLine=0.,wetEye=0.,lidLight=1.;
 #ifdef UE_PORTRAIT
  if(vPortrait.z>.5){
@@ -197,28 +198,39 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
    rough=mix(rough,.66,density);
   }
 #endif
+ }else if(kind==10.){
+  // The thin brow fibers scatter light more broadly than polished hair.
+  rough=.74;
  }else if(kind==2.0){
+  if(dot(N,V)<0.)N=-N;
   // Longitudinal fiber contrast; do not turn dark hair into glossy plastic.
-  micro=(avatarBand(rest,vec3(1420.,43.,1720.))+avatarBand(rest,vec3(2170.,-67.,-1350.)))*.5;
-  detail=avatarBand(rest,vec3(160.,14.,-143.));
-  relief=micro*.000019;
-  base*=1.0+.075*detail+.075*micro;
-  rough+=micro*.055;
+  rough=max(.52,rough);
 #ifdef UE_PORTRAIT
-  // Strand phase follows the lock's circular UV, including its seam.
+  // Recover the tangent of each combed lock from circular cross-section UVs.
+  // Differentiating the pair avoids a highlight seam at the angular wrap.
   float width=length(vUv);
   if(width>.01&&vUv.x<3.&&vPortrait.z<.5){
+   vec2 axis=vec2(-vUv.y,vUv.x)/max(.00001,width*width);
+   vec2 grad=vec2(dot(axis,dFdx(vUv)),dot(axis,dFdy(vUv)));
+   vec3 flow=grad.x*dFdy(vSurfacePosition)-grad.y*dFdx(vSurfacePosition);
+   hairAxis=flow*inversesqrt(max(dot(flow,flow),1.e-18));
    float theta=atan(vUv.y,vUv.x+.000001);
-   float f=width<.095?7.:width<.30?12.:width<.70?52.:88.;
-   float phase=theta*f+1.06*sin(6.*theta+rest.y*42.);
-   // Fine flyaway contrast is filtered by the projected strand width.
-   float band=sin(phase+1.3*sin(theta*5.));
-   float detailPhase=phase*3.+band+sin(theta*11.);
-   float fine=sin(detailPhase)*exp(-.16*pow(fwidth(detailPhase),2.));
-   float strand=sin(phase*21.+1.8*fine)*exp(-.11*pow(fwidth(phase)*21.,2.));
-   base*=.94+.08*band+.23*fine+.20*strand;
-   relief+=.000075*fine+.000035*strand;
-   rough=clamp(.55+.071*band+.049*fine,.40,.68);
+   bool parted=width>1.1;
+   float freq=parted?21.:width<.095?6.:width<.30?12.:width<.70?37.:65.;
+   float phase=theta*freq+.58*sin(5.*theta+rest.y*19.)+.41*sin(8.*theta-rest.z*15.);
+   float slope=length(grad)*freq;
+   float clump=skinGrain(vec2(phase*.36,rest.z*4.+rest.y*3.));
+   float tone=skinGrain(vec2(phase*1.05,rest.y*6.));
+   float fine=sin(3.*phase+1.12*sin(phase))*(1.-smoothstep(.48,1.33,slope));
+   float fibers=skinGrain(vec2(phase*2.44,rest.y*6.-rest.z*3.));
+   float tip=sin(phase*9.+.73*fine)*(1.-smoothstep(.16,.42,slope));
+   base*=clamp(.98+.26*clump+.52*tone+.16*fine+.59*fibers+.175*tip,.44,1.66);
+   rough=clamp(.58+.11*clump+.09*tone+.053*fine,.42,.78);
+   if(parted){
+    float root=width-1.22+.004*sin(58.*theta)+.005*fine;
+    base*=.79+.21*smoothstep(.0,.14,root);
+    base+=vec3(.059,.026,.017)*(1.-smoothstep(.002,.018,root));
+   }
   }
 #endif
  }else if(kind==3.0){
@@ -280,10 +292,14 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
  }
  spec+=vec3(.185,.202,.212)*tearLine*(.52+.48*nl);
 #endif
+ if(kind==10.)spec*=.16;
  if(kind==2.0){
-  vec3 strand=normalize(mat3(uAvatar)*vec3(0.,1.,0.));
-  float anisotropy=pow(clamp(1.0-abs(dot(strand,H)),0.0,1.0),7.0);
-  spec+=vec3(.045)*anisotropy*nl;
+  vec3 axis=dot(hairAxis,hairAxis)>.2?hairAxis:normalize(mat3(uAvatar)*vec3(0.,1.,0.));
+  float axial=dot(axis,H);
+  float sheen=exp(-axial*axial*36.);
+  float grazing=pow(1.-nv,2.);
+  vec3 tint=sqrt(max(vec3(.002),base));
+  spec=spec*.55+(.001+.025*tint)*sheen*(.34+.66*nl)+.021*tint*grazing;
  }
  float edge=pow(1.0-nv,3.0);
  vec3 bounce=base*edge*(kind==3.0?.085:.035)+F*edge*.028;
