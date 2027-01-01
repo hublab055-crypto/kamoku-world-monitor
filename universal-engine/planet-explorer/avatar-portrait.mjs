@@ -1,4 +1,4 @@
-import {buildCavities} from "./avatar-cavities.mjs?v=faces7";
+import {buildCavities} from "./avatar-cavities.mjs?v=part8";
 // In the compact V10 rig the face and its expression deltas share one rest frame.
 // All dimensions below are millimetres in that frame.
 const bell=x=>Math.exp(-x*x);
@@ -214,4 +214,55 @@ function withLashes(part,mm){
   indices.set([v,v+1,v+2,v+2,v+1,v+3,v+2,v+3,v+4],part.indices.length+9*l);
  }
  return {...part,arrays,indices};
+}
+
+
+// Lyra's original cap, six tubular locks and three open fringe ribbons.
+// Keep the skinning weights, UVs and vertex order for the long style.
+export function centerPartHair(source){
+ if(source.name!=="Layered hair"||source.arrays.positions.length!==7719*3)return null;
+ const arrays={...source.arrays},p=arrays.positions=arrays.positions.slice();
+ const normals=arrays.normals=arrays.normals.slice();
+ for(let i=0;i<3521;i++){
+  const j=i*3,x=Math.abs(p[j]),y=p[j+1],z=p[j+2];
+  const edge=clamp((z-.044)/.054)*clamp((1.724-y)/.09);
+  const line=1.68-.064*(x/.09)**2-.006*bell(x/.012);
+  const rim=i<88||i>=3345;
+  p[j+1]+=edge*(rim?line-y:.041-.030*(x/.09)**2);
+  // A shallow groove follows the part from the hairline to the crown.
+  const groove=.004*bell(x/.009)*clamp((z+.015)/.045);
+  p[j+1]-=groove;
+  p[j+2]-=groove+edge*(.013+.009*bell((y-1.67)/.031));
+ }
+ // Interpolate the comb paths in millimetres, from the part to the shoulders.
+ const paths=[
+  [[1,1691,99],[36,1687,103],[70,1650,93],[88,1588,88],[91,1500,92],[93,1405,141],[106,1300,154]],
+  [[5,1765,20],[49,1752,38],[87,1704,45],[105,1614,27],[108,1525,12],[116,1435,-25],[129,1340,-86]],
+  [[3,1728,77],[44,1712,85],[81,1678,72],[98,1606,63],[102,1530,57],[106,1454,83],[118,1330,143]]
+ ];
+ function point(path,t){
+  const q=clamp(t)*(path.length-1),i=Math.min(path.length-2,Math.floor(q)),u=q-i;
+  const a=path[Math.max(i-1,0)],b=path[i],c=path[i+1],d=path[Math.min(i+2,path.length-1)];
+  return b.map((v,k)=>v+.5*u*((c[k]-a[k])+u*((2*a[k]-5*v+4*c[k]-d[k])+u*(3*(v-c[k])+d[k]-a[k]))));
+ }
+ for(let lock=0;lock<9;lock++){
+  const ribbon=lock>=6,side=lock<3||lock===6||lock===8?-1:1;
+  const path=paths[ribbon?0:lock%3],rows=ribbon?26:24,cols=ribbon?7:12;
+  const start=ribbon?7173+(lock-6)*182:5445+lock*288;
+  for(let row=0;row<rows;row++){
+   const t=row/(rows-1),u=ribbon?t*(lock===8?.49:.78):t;
+   const [x,y,z]=point(path,u),before=point(path,u-.005),after=point(path,u+.005);
+   const angle=Math.atan2(side*(after[0]-before[0]),before[1]-after[1]);
+   const w=.035+.965*Math.pow(Math.sin(Math.PI*t),.48);
+   for(let col=0;col<cols;col++){
+    const j=3*(start+row*cols+col),phase=2*Math.PI*col/cols;
+    const across=ribbon?side*((col-3)*2.6-(lock===8?15:10))*w:-Math.sin(phase)*[17,18,17][lock%3]*w;
+    const depth=ribbon?(lock===8?9:14)*w-1.5*(col-3)**2*w:Math.cos(phase)*([15,37,26][lock%3])*w*(.45+.55*clamp(t*3));
+    p.set([(side*x+across*Math.cos(angle))*.001,(y+across*Math.sin(angle)+side*2*t)*.001,(z+depth)*.001],j);
+    normals.set(ribbon?[0,0,1]:[-Math.sin(phase)*Math.cos(angle),-Math.sin(phase)*Math.sin(angle),Math.cos(phase)],j);
+   }
+  }
+ }
+ rebuild(p,source.indices,normals);
+ return {...source,arrays};
 }

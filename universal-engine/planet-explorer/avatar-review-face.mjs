@@ -3,7 +3,7 @@
  * GLB face nodes store head position as normalized height, so subtract 1.60
  * from that coordinate when using the original head-relative equations.
  */
-import {normalizeAppearance} from "./avatar-review-parameters.mjs?v=faces7";
+import {normalizeAppearance} from "./avatar-review-parameters.mjs?v=part8";
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const gaussian=(x,y)=>Math.exp(-x*x-y*y);
 const smooth=v=>{const t=clamp(v,0,1);return t*t*(3-2*t);};

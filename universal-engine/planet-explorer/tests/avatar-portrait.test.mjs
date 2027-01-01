@@ -148,3 +148,26 @@ test("portrait presets keep facial controls and base rigs after save",()=>{
   assert.equal(normalizeAvatarV10("player",JSON.parse(JSON.stringify(fit))).appearance.nosePosition,46);
  }
 });
+
+import {centerPartHair} from "../avatar-portrait.mjs";
+test("Type 19 raises the bridge without resetting saved facial values",()=>{
+ const initial=normalizeAvatarV10("player",{model:"type19"});
+ assert.equal(initial.appearance.noseHeight,56);
+ assert.equal(initial.appearance.nosePosition,50);
+ initial.appearance.noseHeight=48;
+ initial.appearance.hairStyle="bob";
+ const saved=normalizeAvatarV10("player",initial);
+ assert.equal(saved.appearance.noseHeight,48);
+ assert.equal(saved.appearance.hairStyle,"bob");
+});
+test("center part keeps the original hair and rig reusable",()=>{
+ const base=rig.primitives.find(p=>p.name==="Layered hair");
+ const before=base.arrays.positions.slice();
+ const hair=centerPartHair(base);
+ assert.deepEqual(base.arrays.positions,before);
+ assert.notDeepEqual(hair.arrays.positions,before);
+ for(const name of ["positions","normals"])assert.ok(hair.arrays[name].every(Number.isFinite));
+ for(const name of ["joints","weights","uv"])assert.equal(hair.arrays[name],base.arrays[name]);
+ assert.equal(hair.indices,base.indices);
+ assert.equal(centerPartHair(rig.primitives.find(hasPortraitGrid)),null);
+});
