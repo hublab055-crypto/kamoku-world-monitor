@@ -1876,11 +1876,17 @@ export function installXRUI({getRenderer,getController,onRTSSelect=()=>{},onRTSM
   try{
    gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);
    gl.enable(gl.SCISSOR_TEST);
+   const socialActors=actors.map(actor=>{
+    if(actor.id==="player")return actor;
+    const relation=mrLivingSocial.get(actor.id);
+    return {...actor,gazeAffinity:relation.affinity,gazeAnger:relation.anger};
+   });
+   const gazeCamera=[head[12],head[13],head[14]];
    for(let i=0;i<viewer.views.length;i++){
     const view=viewer.views[i];
     const viewport=layer.getViewport(view);if(!viewport)continue;
-    const eye={viewport,projection:view.projectionMatrix,view:view.transform.inverse.matrix};
-    renderer.drawMRAvatars(eye,actors,i===0?dt:0);
+    const eye={viewport,projection:view.projectionMatrix,view:view.transform.inverse.matrix,gazeCamera};
+    renderer.drawMRAvatars(eye,socialActors,i===0?dt:0);
     if(mrRoom.ready)renderer.drawXRRoomGuides?.(eye,mrRoom.worldCushions());
     if($("xr-room-settings")?.open&&mrRoom.ready)renderer.drawXRRoomGuides?.(eye,mrRoom.worldObjects());
     if(mrRoom.ready){

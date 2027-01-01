@@ -43,6 +43,7 @@ import {radarGridGeometry,RADAR_RADIUS,normalizeRadarRange,SENSOR_COLORS} from "
 import {SECURITY_HANGAR_PADS,RADAR_MOUNT,OPTICAL_MOUNT,ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,BARRIER_MOUNT,INNER_HATCH_Z,turretShotVisual,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261231-m01-utility";
 import {buggyChaseCamera,cameraInRenderPatch} from "./buggy-camera.mjs?v=20261229-mech-return";
 import {PORT_BERTHS,PORT_OCCUPIED,PORT_FLOOR,officerFor,portStaff} from "./carrier-port.mjs?v=20261231-orbital-nav";
+import {crewEyeAffinity,stationEyeAffinity,mrEyeAffinity} from "./avatar-eye-contact.mjs?v=20270101-eye-contact";
 import {guideGaze} from "./monitor-guide.mjs?v=20261231-polish";
 import {STORY_SMELTER} from "./monitor-story.mjs?v=detail27";
 import {MONITOR_BUGGY_LAYOUT} from "./buggy-spec.mjs?v=20261230-follow";
@@ -66,7 +67,7 @@ import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
 import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20270101-departure-rescue";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20270101-person-detail-merge";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=20270101-eye-contact";
 import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=20270101-bridge-five";
 import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=detail27";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
@@ -108,7 +109,7 @@ import {rotZ} from "./rig.mjs?v=0.8p-fishing-motion";
 import {CameraController} from "./camera-controller.mjs";
 import {fogForGround,normalizeFogMode,sceneryRadiusForQuality,AdaptiveTerrainLOD} from "./atmosphere-lod.mjs";
 import {environmentOptics,opticalFog,colonyHaze,softShadowGeometry,SKY_VERT,SKY_FRAG} from "./environment-optics.mjs?v=continuous-fall-2";
-import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20270101-person-detail-merge";
+import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=20270101-eye-contact";
 import {CATALOG} from "./lifestyle.mjs";
 import {enemyMotion,HUMANOID_MONSTERS} from "./enemy-motion.mjs";
 import {furnitureGeometry,campGeometry,flameGeometry,dishGeometry} from "./lifestyle-geometry.mjs";
@@ -2257,6 +2258,7 @@ export class ExplorerRenderer{
    const voiceSpeaking=!player&&(this.shipVoiceSpeakerId===actor.id||person.bridge?.reports?.has(actor.id));
    const asset=this.drawAvatarV10(actor.id,vp,transform,light,dt,{motion:actor.motion,moving:actor.motion==="walk",
     talking:Boolean(actor.speaking||voiceSpeaking),time:actor.time,gesture,lookAt:gaze,
+    eyeContact:!player&&sameRoom&&!this.shipRemotePilot&&!["sleep","rest"].includes(actor.motion)?{affinity:crewEyeAffinity(person.social?.status(actor.id)),talking:Boolean(actor.speaking||voiceSpeaking||actor.talking),busy:Boolean(operating||member?.moving)}:null,
     shipSeatTop:cabinPose?.seatTop??(seated?cushionTop(player?PILOT_CUSHION:CREW_CUSHION):undefined),
     spaceSuit:player?person.suitOn:actor.suitOn,firstPerson:player&&this.xrView?.mode==="vr"&&!this.xrView.showAvatar});
    if(!player&&(actor.speaking||voiceSpeaking)&&!person.bridge?.reports?.has(actor.id)){
@@ -3129,7 +3131,8 @@ export class ExplorerRenderer{
    this.portAvatarYaws.set(id,pose.yaw);
    const position=translate(n.x,PORT_FLOOR+elevation,n.z),transform=multiply4(position,rotateY(pose.yaw));
    const scale=avatarModelScale(this.portAvatarFits.get(id)?.model),fallbackPosition=multiply4(position,scale3(scale,scale,scale));
-   if(detail&&distance<35&&this.drawAvatarV10(id,vp,transform,light,dt,{fitOverride:this.portAvatarFits.get(id),motion:pose.moving?"walk":"idle",moving:pose.moving,talking:pose.talking,lookAt:pose.lookAt}))return;
+   if(detail&&distance<35&&this.drawAvatarV10(id,vp,transform,light,dt,{fitOverride:this.portAvatarFits.get(id),motion:pose.moving?"walk":"idle",moving:pose.moving,talking:pose.talking,lookAt:pose.lookAt,
+    eyeContact:distance<9&&(!isCity(p)||cityLineOfSight(p,n))?{affinity:stationEyeAffinity(p,n.id),talking:pose.talking,busy:pose.moving}:null}))return;
    // Loading / WebGL fallback is articulated too, retaining the resident's silhouette.
    if(detail&&distance<45){
     if(!this.npcAnimators.has(id))this.npcAnimators.set(id,{animator:new SmoothAnimator(),expression:new ExpressionController()});
@@ -3223,7 +3226,8 @@ export class ExplorerRenderer{
    const monitorVP=loc=>rotatingHabitat(portId)&&isCity(loc)?multiply4(multiply4(multiply4(vp,ringSpinMatrix(ringId(loc),seconds)),districtSpin),ringFrame(ringId(loc),loc.x,loc.z)):vp;
    const monitorAvatar=(key,loc,fit,moving,yaw,gaze=null)=>{
     const lv=monitorVP(loc),py=PORT_FLOOR+monitorFloor(loc)+.035,t=multiply4(translate(loc.x,py,loc.z),rotateY(yaw));
-    if(!this.drawAvatarV10(key,lv,t,[.72,.9,1],dt,{fitOverride:fit,motion:moving?"walk":"idle",moving:!!moving,lookAt:gaze})){
+    if(!this.drawAvatarV10(key,lv,t,[.72,.9,1],dt,{fitOverride:fit,motion:moving?"walk":"idle",moving:!!moving,lookAt:gaze,
+      eyeContact:key==="monitor-port-guide"?{affinity:crewEyeAffinity(this.shipVoyage?.interior?.social?.status("navigator")),busy:!!moving}:null})){
      if(!this.npcAnimators.has(key))this.npcAnimators.set(key,{animator:new SmoothAnimator(),expression:new ExpressionController()});
      const ctx=this.npcAnimators.get(key);this.drawArticulated(lv,translate(loc.x,py,loc.z),{yaw,moving,totalDistanceM:p.elapsed*1.5,walkSpeed:1.5},[.72,.9,1],dt,ctx.animator,ctx.expression,{action:"idle",progress:0},[1,1,1],key);
     }
@@ -4622,7 +4626,8 @@ export class ExplorerRenderer{
    }:null;
    if(this.drawAvatarV10(sourceId,vp,model,light,dt,{
     motion:actor.motion==="Seated"?"sit":actor.motion,time:actor.time,moving:actor.motion==="walk",
-    gesture,talking:this.shipVoiceSpeakerId===sourceId}))continue;
+    gesture,talking:this.shipVoiceSpeakerId===sourceId,
+    eyeContact:actor.id!=="player"&&actor.motion!=="sleep"?{affinity:mrEyeAffinity(actor.gazeAffinity,actor.gazeAnger),avoid:actor.gazeAffinity< -25||actor.gazeAnger>45,talking:this.shipVoiceSpeakerId===sourceId,busy:actor.motion==="walk",camera:xr.gazeCamera}:null}))continue;
    // Draw a clearly temporary procedural stand-in rather than disappearing.
    const face=[1,0,0,0, 0,1,0,0, 0,0,1,0, 0,1.65,0,1];
    this.drawVRBody({...xr,stage:model},{social:true,head:face,left:null,right:null,
@@ -5636,7 +5641,8 @@ export class ExplorerRenderer{
    if(crewModel){
     const posed=multiply4(model,rotateY(unit.yaw||0)),attack=motion.action==="sword";
     const opts=attack?{motion:"crew_sword",gesture:{motion:"crew_sword",time:motion.progress},time:motion.progress}:{motion:unit.moving?"walk":motion.action||"idle",moving:unit.moving,time:motion.progress};
-    const asset=this.drawAvatarV10(monitorGuide?"monitor-ground-guide":crewModel,vp,posed,light,dt,monitorGuide?{fitOverride:this.avatarV10.navigator,motion:unit.moving?"walk":"idle",moving:!!unit.moving,lookAt:guideGaze(unit,s,unit.yaw||0)}:opts);
+    const eyeContact=!attack&&!["mine","axe","sword","bow","sleep"].includes(motion.action)?{affinity:crewEyeAffinity(this.shipVoyage?.interior?.social?.status(crewModel)),busy:!!unit.moving||motion.action!=="idle"}:null;
+    const asset=this.drawAvatarV10(monitorGuide?"monitor-ground-guide":crewModel,vp,posed,light,dt,monitorGuide?{fitOverride:this.avatarV10.navigator,motion:unit.moving?"walk":"idle",moving:!!unit.moving,lookAt:guideGaze(unit,s,unit.yaw||0),eyeContact}:{...opts,eyeContact});
     if(asset){
      if(attack){
       const before=this.handEquipment[crewModel];this.handEquipment[crewModel]={right:"sword"};
