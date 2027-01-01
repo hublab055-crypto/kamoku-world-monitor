@@ -14,10 +14,12 @@ export function dialogue(o){
  const {phase,time,order}=o;
  if(phase==="decision")return cues.approach.at(-1);
  if(phase==="stand"||phase==="rise")return cues.wake.at(-1);
+ if(phase==="recovery"&&order==null&&time<2)return [0,"機関員","予備電源へ自動で切り替えます！"];
  if(phase==="recovery"&&order===1&&time>=1&&time<2)return [1,"機関員","再起動失敗！ 予備電源に自動切替します！"];
  return cues[phase]?.findLast(c=>time>=c[0])||[0,"船長",orders[order]];
 }
-const timed={wake:[9,"stand"],rise:[1.3,"walk"],approach:[37,"decision"],recovery:[10,"complete"]};
+export const orderWindow=5;
+const timed={wake:[9,"stand"],rise:[1.3,"walk"],approach:[37,"decision"],decision:[orderWindow,"recovery"],recovery:[10,"complete"]};
 export function advanceOpening(o,dt,action){
  const target={stand:"rise",walk:"approach",decision:"recovery"}[o.phase];
  if(target&&action===target){

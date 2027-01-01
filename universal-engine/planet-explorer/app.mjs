@@ -1,6 +1,6 @@
 import {buildEmergencyClearance,applyEmergencyClearance} from "./emergency-clearance.mjs?v=continuous-fall-2";
 import {recordSkid,inspectionStep} from "./landing-inspection.mjs?v=sortie-1";
-import {flightNoise,glideStep,glideLine,advanceOpening,aperture,blackout,dialogue,newOpening,openingSystems,orders,placeBedside} from "./monitor-opening.mjs?v=continuous-fall-2";
+import {flightNoise,glideStep,glideLine,advanceOpening,aperture,blackout,dialogue,newOpening,openingSystems,orders,orderWindow,placeBedside} from "./monitor-opening.mjs?v=nav5";
 import {scheduledStarwayContacts} from "./starway-traffic.mjs?v=20261231-orbital-nav";
 import {facilityDistance,facilitySiteClear,groundFacilities} from "./starway-facility-scene.mjs?v=20261231-physical";
 import {industryActive} from "./starway-industries.mjs?v=20261231-physical";
@@ -68,8 +68,8 @@ import {SolarSystem,BODIES,STAR_SYSTEMS,systemIdFor,bodyById,createCelestialPlan
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261231-physical";
-import {ShipJourney} from "./ship-journey.mjs?v=20270101-departure-rescue";
-import {SHIP_CREW,SHIP_STATIONS,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=20270101-departure-rescue";
+import {ShipJourney} from "./ship-journey.mjs?v=nav5";
+import {SHIP_CREW,SHIP_STATIONS,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=nav5";
 import {SurfaceStarship} from "./surface-starship.mjs?v=20270101-bridge-five";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261222-walk-clearance";
@@ -6763,6 +6763,12 @@ function installMonitorLesson(notify,save){
  `;
  root.before(style);
  let spoken="";
+ // The physics frame delta is capped. Use elapsed seconds for the order window.
+ const deadlines=new WeakMap();
+ function remainingOrder(o){
+  if(!deadlines.has(o))deadlines.set(o,performance.now()+1000*(orderWindow-o.time));
+  return Math.max(0,(deadlines.get(o)-performance.now())/1000);
+ }
  function openingStep(vv,o,dt){
   const i=vv.interior,prior=o.phase;
   if(["wake","stand","rise"].includes(prior))placeBedside(i);
@@ -6770,7 +6776,9 @@ function installMonitorLesson(notify,save){
    if(vv.seated){restoreGuide(i);advanceOpening(o,0,"approach");}
    else leadingCabin("opening-helm",helmGoal,dt);
   }
+  if(prior==="decision")dt=Math.max(0,orderWindow-remainingOrder(o)-o.time);
   advanceOpening(o,dt);
+  if(o.phase==="decision"&&prior!=="decision")remainingOrder(o);
   openingSystems(vv,o);
   if(o.phase==="complete"){
    if(vv.status==="orbit")return;
@@ -6792,7 +6800,7 @@ function installMonitorLesson(notify,save){
  }
  function giveOrder(index){
   const o=L().opening;
-  if(o.phase!=="decision")return;
+  if(o.phase!=="decision"||remainingOrder(o)<=0)return;
   o.order=index;
   if(index===1)v().setEngineRunning(true); // Main generator is offline. Automatic fallback follows.
   advanceOpening(o,0,"recovery");draw();save();
