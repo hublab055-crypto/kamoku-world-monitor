@@ -1,3 +1,4 @@
+import {cockpitWeapons} from "./m01-weapons.mjs";
 import {watchGeometry} from "./watch-case.mjs?v=orbitHD";
 import {solarAtlas,shadowFragment} from "./solar-shadows.mjs?v=1";
 import {sortiePose} from "./landing-m01.mjs";
@@ -10,8 +11,8 @@ import {groundFacilities,facilityParts} from "./starway-facility-scene.mjs?v=202
 import {largeShuttlePose} from "./large-ship.mjs?v=20261231-rescue-ring";
 import {spokeGeometry,spokeLiftPose,spokeDistrictMatrix} from "./station-spokes.mjs";
 import {ENGINE_ROOM,GENERATOR,RESERVE_BANK,ENGINE_PANEL} from "./ship-engine-room.mjs";
-import {mechParkYaw} from "./mech-mission.mjs?v=20261231-m01-utility";
-import {mechVisual,boardingPose} from "./crew-mech.mjs?v=detail27";
+import {mechParkYaw} from "./mech-mission.mjs?v=m01-20270102";
+import {mechVisual,boardingPose} from "./crew-mech.mjs?v=m01-20270102";
 import {cityGreeneryGeometry,ringGreenerySector,greenerySectorCenter,GREENERY_SECTOR_LENGTH} from "./station-greenery-geometry.mjs?v=20261228-water-core";
 import {CREW_CABINS} from "./ship-cabin-life.mjs?v=orbit367";
 import {personalCabinGeometry} from "./ship-personal-cabin-geometry.mjs?v=orbitHD";
@@ -2574,6 +2575,25 @@ export class ExplorerRenderer{
    for(const side of [-1,1])draw("cube",exitMark,side*.13,.017,-radius-.36,.055,.010,.25,[.31,.88,.74],side*.8);
    this.drawBuggyParts(vp,buggy.visualParts(),buggy);
   }
+  drawMechWeapons(mech){
+   const gl=this.gl,aspect=gl.drawingBufferWidth/gl.drawingBufferHeight;
+   const p=mech.pose,gear={...mech.gear};
+   if(mech.cargo)delete gear[mech.cargo.hand??"hand"];
+   const parts=cockpitWeapons({...p,...gear},aspect);
+   if(!parts.length)return;
+   const projection=perspective(74*DEG,aspect,.04,6);
+   // Give the cockpit foreground a small depth interval, preserving self-occlusion.
+   gl.depthRange(0,.015);
+   try{
+    for(const q of parts){
+     const mesh=this.ownerPrimitiveMeshes[q.shape];if(!mesh)continue;
+     const rotation=multiply4(rotateY(q.ry??0),rotX(q.rx??0));
+     const local=multiply4(translate(0,-q.h/2,0),scale3(q.w,q.h,q.d));
+     const model=multiply4(translate(q.x,q.y,q.z),multiply4(rotation,local));
+     this.drawMesh(mesh,multiply4(projection,model),[.72,.9,1],1,.78,q.color,q);
+    }
+   }finally{gl.depthRange(0,1);}
+  }
   drawBuggyParts(vp,parts,buggy){
    const cache=this.buggyCadMeshes??=new Map(),active=new Set(parts.filter(p=>p.cadMesh).map(p=>p.cadMesh));
    for(const [key,mesh] of cache){if(!active.has(key)){mesh?.destroy();cache.delete(key);}}
@@ -2581,6 +2601,8 @@ export class ExplorerRenderer{
    const selectedBolt=this.hangarBuggyControl?.()?.maintenanceBolt;
    const highlight=[1,.79,.23];
    const mech=this.hangarBuggyControl?.()?.activeMech;
+   if(mech?.firstPerson&&!this.xrView&&mech.pose.engine&&!(mech.pose.bootRemaining>0)&&parts.some(q=>q.id===mech.id+"-mech-frame"))this.drawMechWeapons(mech);
+   const transparent=[];
    for(const p of parts){
     if(mech?.firstPerson&&p.id?.startsWith(mech.id+"-mech-")&&!p.id.endsWith("-landingFx")&&!p.id.includes("-shotFx-"))continue;
     const selectedPart=p.id===selectedBolt||p.id===selected||(selected==="engine"&&buggy.floor.engine?.location==="mounted"&&buggy.floor.engine.parts.some(part=>part.id===p.id));
@@ -2601,6 +2623,7 @@ export class ExplorerRenderer{
       const rotation=multiply4(rotateY(q.ry??0),q.axis==="x"?rotZ(-Math.PI/2):rotX(q.rx??0));
       const scale=scale3(q.w,q.h,q.d),local=q.center?multiply4(translate(0,-q.h/2,0),scale):scale;
       const m=multiply4(root,multiply4(translate(q.x,q.y,q.z),multiply4(rotation,local)));
+      if(q.alpha<1){transparent.push({mesh,m,q});continue;}
       this.drawMesh(mesh,multiply4(vp,m),[.72,.9,1],1,.86,selectedPart?highlight:q.color,selectedPart?null:q);
      }
      continue;
@@ -2617,6 +2640,12 @@ export class ExplorerRenderer{
     const m=p.orientation?multiply4(translate(p.x,p.y+p.h/2,p.z),multiply4(quaternionMatrix(p.orientation),multiply4(translate(0,-p.h/2,0),shape))):
      multiply4(translate(p.x,p.y,p.z),multiply4(rotation,local));
     this.drawMesh(mesh,multiply4(vp,m),[.72,.9,1],1,.86,selectedPart?highlight:p.color);
+   }
+   if(transparent.length){
+    const gl=this.gl,blend=gl.isEnabled(gl.BLEND),mask=gl.getParameter(gl.DEPTH_WRITEMASK);
+    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+    try{for(const {mesh,m,q} of transparent)this.drawMesh(mesh,multiply4(vp,m),[.72,.9,1],q.alpha,1,q.color);}
+    finally{gl.depthMask(mask);if(!blend)gl.disable(gl.BLEND);}
    }
   }
   drawShipModelingBench(vp,vrControls=[]){
@@ -3385,7 +3414,7 @@ export class ExplorerRenderer{
     const at=entering.hangarPose||fleetBoard.bayPose(entering.bay),yaw=mechParkYaw(at);
     const sin=Math.sin(yaw),cos=Math.cos(yaw),pose=boardingPose(entering.boardTime);
     const local=(x,y,z)=>[at.x+x*cos-z*sin,(at.y||0)+y,at.z+x*sin+z*cos];
-    camera.eye=local(2.05,1.85,-3.05);camera.target=local(0,1.38,-.53);camera.fovDeg=61;
+    camera.eye=local(2.45,1.83,-3.96);camera.target=local(0,1.38,-.53);camera.fovDeg=61;
     const f=Math.min(1,entering.boardTime/.22),pos=local(0,pose.y+pose.step,pose.z);
     pos[0]+=(person.x-pos[0])*(1-f);pos[2]+=(person.z-pos[2])*(1-f);
     pilotEntry={pose,pos,yaw:-yaw+pose.turn};
@@ -3905,8 +3934,8 @@ export class ExplorerRenderer{
    if(pilotEntry){
     const {pose,pos,yaw}=pilotEntry;
     const base=multiply4(translate(...pos),multiply4(rotateY(yaw),rotX(.22*pose.climb*(1-pose.enter))));
-    if(!this.drawAvatarV10("player",vp,base,[.72,.9,1],dt,{motion:pose.enter>.25?"Seated":"walk",moving:pose.enter<=.25,spaceSuit:person.suitOn,shipSeatTop:pose.enter>.25?.31:undefined})){
-     this.drawArticulated(vp,translate(...pos),{yaw,moving:pose.enter<=.25,totalDistanceM:pose.climb*2,walkSpeed:1.6},[.72,.9,1],dt,this.animator,this.expression,{action:pose.enter>.25?"sit":"idle",progress:pose.enter});
+    if(!this.drawAvatarV10("player",vp,base,[.72,.9,1],dt,{motion:pose.turn>2.9?"Seated":"walk",moving:pose.turn<=2.9,spaceSuit:person.suitOn,shipSeatTop:pose.turn>2.9?.53:undefined})){
+     this.drawArticulated(vp,translate(...pos),{yaw,moving:pose.turn<=2.9,totalDistanceM:pose.climb*2,walkSpeed:1.6},[.72,.9,1],dt,this.animator,this.expression,{action:pose.turn>2.9?"sit":"idle",progress:pose.enter});
     }
    }
    this.drawShipAvatars(vp,person,dt,!pilotEntry&&!person.buggyMounted&&(xrBody?Boolean(xr.showAvatar||playerV10Ready):Boolean(crewCamera)));

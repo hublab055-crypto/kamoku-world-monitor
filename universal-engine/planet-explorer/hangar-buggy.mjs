@@ -13,8 +13,8 @@ import {restoreSurfacePose,parkedSurfacePose,surfacePoseSnapshot,surfaceHeight,s
 import {restoredFasteners,restoredFastenerTypes,FASTENER_TYPES,rackPose,partsRackVisuals,removalPose,boltRemovalPose,fastenerMeshes,pickMaintenanceTarget,craneDragPoint,snapCraneTarget} from "./buggy-maintenance-gestures.mjs?v=20270101-bridge-five";
 import {installFactoryUI} from "./factory-ui.mjs?v=20270101-bridge-five";
 import {HangarHandling,installHandling,craneHeadPosition} from "./hangar-handling.mjs?v=20270101-bridge-five";
-import {VehicleFleet,collides,vehicleVisual,ensureMiningVehicle,ensureMotorcycle,ensureMech,ensureSecondMech} from "./vehicle-fleet.mjs?v=m01-hatch-boot";
-import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=m01-hatch-boot";
+import {VehicleFleet,collides,vehicleVisual,ensureMiningVehicle,ensureMotorcycle,ensureMech,ensureSecondMech} from "./vehicle-fleet.mjs?v=m01-20270102";
+import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=m01-20270102";
 import {FloorFabrication,engineVisual,frameVisual} from "./floor-fabrication.mjs?v=20261222-walk-clearance";
 import {installFloorFabrication} from "./floor-fabrication-ui.mjs?v=20261222-walk-clearance";
 import {platePreview,exchangeBuggyPlate,DRIVE_PART_SLOTS,drivePartPreview,exchangeBuggyDrivePart} from "./buggy-workpiece.mjs?v=20261222-walk-clearance";
@@ -474,7 +474,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  else ok=b.dataset.move?model.moveTo(b.dataset.move):b.hasAttribute("data-bolt")?model.bolt(select.value,Number(b.dataset.bolt),selectedBolt):b.hasAttribute("data-detach")?removePart(select.value):model.fit(select.value);if(ok){try{if(ledger)ledger.save(model.snapshot());else storage.setItem("ue-hangar-buggy-v1",JSON.stringify(model.snapshot()));}catch{Object.assign(model,new HangarBuggy(before));ok=false;}}if(!ok)log("整備床・ボルトの状態を確認してください");if(b.hasAttribute("data-configure"))syncSpec();refresh();});
  panel.addEventListener("keydown",e=>e.stopPropagation());select.addEventListener("change",()=>setPart(select.value));container.append(panel);refresh();updateService();
  return {model,
- get activeMech(){const f=model.fleet,item=f.get(f.activeId);return item?.kind==="mech"&&f.drive?{id:item.id,pose:f.drive,firstPerson:!thirdPerson}:null;},
+ get activeMech(){const f=model.fleet,item=f.get(f.activeId);return item?.kind==="mech"&&f.drive?{id:item.id,gear:item.gear,cargo:item.mechCargo,pose:f.drive,firstPerson:!thirdPerson}:null;},
  get surfaceDriving(){return model.surfaceActive||model.fleet.surfaceActive;},
  get monitorRide(){return monitorRide;},
  monitorDepart(target){

@@ -135,10 +135,11 @@ export function stepMechEVA(p,input,dt,{blocked=()=>false}={}){
  const fuel=clamp(finite(p.fuel,MECH_FUEL_MAX),0,MECH_FUEL_MAX),upHeld=ready&&healthy&&input.up?finite(p.upHeld)+dt:0;
  const flightEngaged=healthy&&fuel>0&&!input.endFlight&&!!(p.flightEngaged||upHeld>=.32||input.navFlight&&ready);
  const launch=ready&&!flightEngaged&&finite(p.evaLaunchRemaining)>0,remaining=launch?Math.max(0,p.evaLaunchRemaining-dt):0;
- const f=ax("forward"),s=ax("side"),u=ready?Number(!!input.up)-Number(!!input.down):0;
+ const f=ax("forward"),s=ax("side"),u=Number.isFinite(input.vertical)?ax("vertical"):ready?Number(!!input.up)-Number(!!input.down):0;
+ const travelPitch=input.levelFlight?0:pitch;
  const n=Math.max(1,Math.hypot(f,s,u)),speed=(fuel>0?(flightEngaged?(input.dash?48:24):(input.dash?32:14)):4)*(input.carrying?.65:1)*(healthy?1:.35);
- let vx=(Math.sin(yaw)*f*Math.cos(pitch)+Math.cos(yaw)*s)/n*speed;
- let vy=(Math.sin(pitch)*f+u)/n*speed,vz=(-Math.cos(yaw)*f*Math.cos(pitch)+Math.sin(yaw)*s)/n*speed;
+ let vx=(Math.sin(yaw)*f*Math.cos(travelPitch)+Math.cos(yaw)*s)/n*speed;
+ let vy=(Math.sin(travelPitch)*f+u)/n*speed,vz=(-Math.cos(yaw)*f*Math.cos(travelPitch)+Math.sin(yaw)*s)/n*speed;
  // Navigation uses the same speed, fuel, collision and tether constraints as sticks.
  const nav=input.navigation;
  if(ready&&!launch&&nav&&[nav.x,nav.y,nav.z].every(Number.isFinite)){
