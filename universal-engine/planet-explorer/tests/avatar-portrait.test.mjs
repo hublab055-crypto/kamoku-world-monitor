@@ -29,9 +29,15 @@ test("near portrait preserves rest meshes, expression order and gaze anchors",()
     assert.ok(detail.arrays.positions[tip]+detail.arrays.morph0[tip]<detail.arrays.positions[y]+detail.arrays.morph0[y]);
    }
   }else{
-   if(detail.jaw)assert.equal(detail.indices.length,part.indices.length-60);
-   else assert.equal(detail.indices,part.indices);
-   assert.equal(detail.arrays.weights,part.arrays.weights);
+   if(detail.jaw){
+    // 20 triangles at the mouth, 48 in the nasal patches, then two
+    // 14-segment vestibules with six annuli and one closed base each.
+    assert.equal(detail.indices.length,part.indices.length+3*(2*14*13-20-48));
+    assert.deepEqual(detail.arrays.weights.subarray(0,part.arrays.weights.length),part.arrays.weights);
+   }else{
+    assert.equal(detail.indices,part.indices);
+    assert.equal(detail.arrays.weights,part.arrays.weights);
+   }
   }
   if(part.name==="Layered hair"){
    assert.equal(detail.arrays.positions,part.arrays.positions);
@@ -97,5 +103,34 @@ test("both eyeballs remain spherical while blinking and after face customization
     assert.ok([0,1,2].every(k=>a.morph0[3*i+k]===0&&a.morph1[3*i+k]===0));
    }
   }
+ }
+});
+test("recessed nostrils have a continuous rim, septum and closed inner walls",()=>{
+ const head=portraitMeshes(rig).get(rig.primitives.find(p=>p.name==="Face and skull"));
+ const {positions:p,colors,weights}=head.arrays;
+ assert.equal(head.nares.length,2);
+ const edges=new Map();
+ for(let i=0;i<head.indices.length;i+=3)for(let j=0;j<3;j++){
+  const a=head.indices[i+j],b=head.indices[i+(j+1)%3];
+  if(Math.max(a,b)<5600)continue;
+  const key=Math.min(a,b)+":"+Math.max(a,b);
+  edges.set(key,(edges.get(key)||0)+1);
+ }
+ assert.ok(edges.size>0&&[...edges.values()].every(v=>v===2));
+ for(const base of head.nares){
+  assert.ok(p[base*3+2]<p[(base-42)*3+2]-.003);
+  assert.ok(colors[base*3]<colors[(base-42)*3]*.1);
+  for(let i=base-84;i<=base;i++){
+   assert.ok(p[3*i]*p[3*base]>0);
+   assert.ok(Math.abs(weights.slice(4*i,4*i+4).reduce((s,v)=>s+v,0)-1)<1e-5);
+  }
+ }
+});
+test("outer eyelid margins meet through blink and smile",()=>{
+ const a=portraitMeshes(rig).get(rig.primitives.find(hasPortraitGrid)).arrays;
+ for(const col of [0,1084])for(const blink of [0,.5,1])for(const smile of [0,.55]){
+  const at=(i,j)=>a.positions[i*3+j]+blink*a.morph0[i*3+j]+smile*a.morph1[i*3+j];
+  const distance=Math.hypot(...[0,1,2].map(j=>at(col+595,j)-at(col+630,j)));
+  assert.ok(distance<.0003,"lid separation "+distance);
  }
 });

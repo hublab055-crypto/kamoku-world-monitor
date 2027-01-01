@@ -1,4 +1,4 @@
-import {buildCavities} from "./avatar-cavities.mjs?v=viseme5";
+import {buildCavities} from "./avatar-cavities.mjs?v=canthus6";
 // In the compact V10 rig the face and its expression deltas share one rest frame.
 // All dimensions below are millimetres in that frame.
 const bell=x=>Math.exp(-x*x);
@@ -113,6 +113,10 @@ export function portraitMeshes(rig){
   result.set(p,features?withLashes(detail,mm):detail);
  }
  buildCavities(result,mm);
+ for(const mesh of result.values())if(mesh.nares){
+  const {positions,normals}=mesh.arrays;
+  rebuild(positions,mesh.indices,normals);
+ }
  return result;
 }
 function rebuild(p,idx,n){
@@ -192,7 +196,7 @@ function withLashes(part,mm){
   const right=l>=30,side=right?1:-1,col=2+l%30;
   const root=(right?1050:0)+630+col;
   const t=(right?col:34-col)/34;
-  const len=mm*(1.5+3.7*Math.sin(t*2.5))*(.91+.09*Math.cos(l*11.4));
+  const len=mm*(1.5+3.7*Math.sin(t*2.5))*(1-.5*clamp((t-.72)/.24))*(.91+.09*Math.cos(l*11.4));
   const v=first+5*l,spread=(t-.3)*.75;
   for(let k=0;k<5;k++){
    const j=v+k,d=k===4?1:k>=2?.55:0;

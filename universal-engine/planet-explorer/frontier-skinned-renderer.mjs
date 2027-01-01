@@ -1,5 +1,5 @@
-import {fitSpheres} from "./avatar-cavities.mjs?v=viseme5";
-import {portraitMeshes,hasPortraitGrid} from "./avatar-portrait.mjs?v=viseme5";
+import {fitSpheres} from "./avatar-cavities.mjs?v=canthus6";
+import {portraitMeshes,hasPortraitGrid} from "./avatar-portrait.mjs?v=canthus6";
 import {ORBIT_FINISH} from "./orbit-finish.mjs";
 import {installWatch} from "./watch-case.mjs?v=orbitHD";
 import {dialTexture} from "./watch-dial.mjs?v=orbitHD";

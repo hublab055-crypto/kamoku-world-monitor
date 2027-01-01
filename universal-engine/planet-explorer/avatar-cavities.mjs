@@ -84,6 +84,29 @@ export function buildCavities(layers,mm){
   for(let r=1;r<=12;r++)rim.push(start+35*r+34);
   for(let c=33;c>=0;c--)rim.push(start+420+c);
   for(let r=11;r>0;r--)rim.push(start+35*r);
+  // Ease the temporal ends onto the sphere before fitting the lid rims.
+  // Use the same map for the aperture, lid tissue and attached lashes.
+  const side=start?1:-1;
+  const midline=Array.from({length:35},(_,c)=>pos(start+210+c)[1]);
+  for(let j=0;j<955;j++){
+   const lash=j>=805;
+   const i=lash?3360+(start?150:0)+j-805:start+j;
+   const col=lash?2+Math.floor((j-805)/5):j%35;
+   const edge=start?34-col:col;
+   if(edge>11)continue;
+   const t=1-edge/12,w=t*t;
+   const y=midline[col];
+   if(j<455){
+    // Fade the exposed sclera into the moist lid margin at the canthus.
+    const shade=Math.exp(-.16*edge*edge);
+    for(let k=0;k<3;k++)a.colors[3*i+k]*=1-shade*[.35,.56,.58][k];
+   }
+   a.positions[3*i]-=side*mm*(4.6*w+.6*Math.exp(-edge*edge));
+   const dy=a.positions[3*i+1]-y;
+   const curve=.66*Math.sin(edge*Math.PI/12)**2;
+   a.positions[3*i+1]=y-mm*.48*w+dy*(1-.28*w)+mm*curve*(dy<0?1:.18);
+
+  }
   const apex=pos(start+227),radius=mm*30;
   const center=[apex[0]*.87,apex[1],apex[2]+mm*2.3-radius];
   for(let i=start;i<start+455;i++){
@@ -117,11 +140,18 @@ export function buildCavities(layers,mm){
    const offset=3*i;
    const outside=(x,y)=>center[2]+Math.sqrt(Math.max(0,radius**2-(x-center[0])**2-(y-center[1])**2))+.38*mm;
    const x=a.positions[offset],y=a.positions[offset+1],z=a.positions[offset+2];
-   const open=Math.max(z,outside(x,y));
+   const col=j<350?j%35:2+Math.floor((j-350)/5);
+   const outer=Math.max(0,1-(start?34-col:col)/7);
+   const open=Math.max(z,outside(x,y))+.22*outer*mm;
    if(j<350){
-    const col=j%35,row=Math.floor(j/35),upper=row>=5;
+    const row=Math.floor(j/35),upper=row>=5;
     const seam=pos(start+col)[1]*.77+pos(start+420+col)[1]*.23;
     const amount=upper?(9-row)/4:(row/4);
+    if(outer>0){
+     const weight=outer*outer*amount;
+     const tone=upper?.77:.88;
+     for(let k=0;k<3;k++)a.colors[offset+k]+=(a.colors[3*(start+(upper?770:455)+col)+k]*tone-a.colors[offset+k])*weight;
+    }
     a.morph0[offset]=0;
     a.morph0[offset+1]=(seam-y+(upper?-.24:.24)*mm)*amount;
     // Distribute the lid tissue between the crease and the closing line.
@@ -136,6 +166,14 @@ export function buildCavities(layers,mm){
    }
    const closed=Math.max(z+a.morph0[offset+2],outside(x+a.morph0[offset],y+a.morph0[offset+1])+.75*mm);
    a.positions[offset+2]=open;a.morph0[offset+2]=closed-open;
+   if(j<350&&outer===1){
+    const row=Math.floor(j/35);
+    if(row===4||row===5){
+     a.positions[offset+1]=midline[col]-mm*.48;
+     a.morph0[offset+1]=0;
+     a.morph0[offset+2]=0;
+    }
+   }
   }
  }
  const mouthStart=a.positions.length/3;
@@ -195,6 +233,7 @@ export function buildCavities(layers,mm){
  face.arrays=Object.fromEntries(Object.entries(a).map(([k,v])=>[k,new Float32Array(v)]));
  face.indices=new Uint32Array(ids);
  face.cavities={globes,mouthStart,teeth,tongue};skull.jaw=true;
+ sculptNares(skull,mm);
 }
 
 /** Keep fitted eye sockets customizable without stretching the globe itself. */
@@ -215,4 +254,62 @@ export function fitSpheres(source,data){
   }
  }
  return data;
+}
+
+// Replace two small patches of the 80-column V10 face grid. The original
+// midline is shared by both openings and forms the columella.
+function sculptNares(skull,mm){
+ const src=skull.arrays;
+ const at=(r,c)=>r*80+(c+80)%80;
+ const border=[[20,0],[20,1],[20,2],[20,3],[21,3],[22,3],[23,3],
+  [24,3],[24,2],[24,1],[24,0],[23,0],[22,0],[21,0]];
+ const count=src.positions.length/3,steps=border.length;
+ const rings=[
+  // Lateral radius, vertical radius, depth shift, brightness.
+  [8.25,6.45,-.48,1],[6.95,4.10,.20,1],[5.34,2.12,.36,.93],
+  [4.24,1.47,.06,.51],[3.76,1.05,-2.15,.14],[2.85,.86,-5.6,.044]
+ ];
+ const total=count+2*(steps*rings.length+1);
+ const a=Object.fromEntries(Object.entries(src).map(([key,buf])=>{
+  const next=new Float32Array(total*buf.length/count);next.set(buf);return [key,next];
+ }));
+ const idx=[];
+ for(let i=0;i<skull.indices.length;i+=3){
+  const tri=skull.indices.subarray(i,i+3);
+  if(!tri.every(v=>v>=1600&&v<2000&&(v%80<=3||v%80>=77)))idx.push(...tri);
+ }
+ const centers=[];
+ let next=count;
+ for(const side of [-1,1]){
+  let prev=border.map(([r,c])=>at(r,c*side));
+  const ref=at(22,side),skin=at(24,side*2);
+  const y0=src.positions[ref*3+1]-1.48*mm;
+  const z0=src.positions[ref*3+2]+2.20*mm;
+  function add(u,v,depth,shade){
+   const i=next++;
+   for(const key of ["joints","weights","morph0","morph1"]){
+    const w=key.startsWith("morph")?3:4;
+    a[key].set(src[key].subarray(ref*w,ref*w+w),i*w);
+   }
+   a.positions.set([side*(10.1+u)*mm,y0+(v-.17*u-.55*depth)*mm,z0+((v>0?1.16:.68)*v-.43*u+depth)*mm],3*i);
+   for(let k=0;k<3;k++)a.colors[3*i+k]=src.colors[3*skin+k]*shade;
+   return i;
+  }
+  function tri(i,j,k){if(side>0)idx.push(i,j,k);else idx.push(i,k,j);}
+  for(const [rx,ry,d,s] of rings){
+   const row=border.map(([r,c])=>{
+    const phi=Math.atan2((r-22)/2,(c-1.5)/1.5);
+    const u=Math.cos(phi),v=Math.sin(phi);
+    return add(rx*u,ry*v*(1+.12*u),d,s);
+   });
+   for(let k=0;k<steps;k++){
+    const j=(k+1)%steps;
+    tri(prev[k],prev[j],row[j]);tri(prev[k],row[j],row[k]);
+   }
+   prev=row;
+  }
+  const base=add(0,0,-6.7,.018);centers.push(base);
+  for(let k=0;k<steps;k++)tri(prev[k],prev[(k+1)%steps],base);
+ }
+ skull.arrays=a;skull.indices=new Uint32Array(idx);skull.nares=centers;
 }
