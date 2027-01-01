@@ -231,6 +231,13 @@ test("live orbit UI boards at pad, runs real airlock, releases EVA and returns",
 
  click("flare");click("jam");assert.equal(item.mechSystems.defense.flares,7);assert.equal(item.mechSystems.defense.jamTime,5);
  const visor=container.children.find(e=>e.id==="mech-visor");assert.equal(visor.hidden,false);assert.equal(visor.querySelector("[data-cockpit]").hidden,true);
+ assert.equal(up.hidden,true);
+ assert.match(mechPanel.querySelector('[data-use="hand"]').textContent,/右手/);
+ assert.match(mechPanel.querySelector('[data-use="left"]').textContent,/左手/);
+ click("hud");ui.update(.05);assert.equal(visor.querySelector("[data-nav]").hidden,true);
+ click("hud");ui.update(.05);assert.equal(visor.querySelector("[data-telemetry]").hidden,true);
+ click("hud");click("camera");ui.update(.05);assert.equal(visor.querySelector("[data-cockpit]").hidden,false);
+ click("follow");assert.equal(f.drive.followPath,false);click("follow");click("camera");
  const snap=v.interior.snapshot();assert.equal(snap.x,0);assert.ok(snap.z<EXIT_RAMP.start);
  const initial=f.drive;
  destinations=[{id:"nav:ore",name:"鉱石",x:initial.x+30,y:initial.y+5,z:initial.z+35,radius:3},{id:"nav:home",name:"母艦・船尾",home:true,x:0,y:2,z:EXIT_RAMP.end,approach:{x:0,y:0,z:EXIT_RAMP.end+1.5},radius:.45}];

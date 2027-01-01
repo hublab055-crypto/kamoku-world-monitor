@@ -11,7 +11,7 @@ export function meleeParts(kind,x,y,z,stroke){
  return parts.map(q=>({...q,x:x+q.x,y:y+c*q.y-s*q.z,z:z+s*q.y+c*q.z,rx:angle}));
 }
 
-export function cockpitWeapons(p,aspect){
+export function cockpitWeapons(p,aspect,muzzles={}){
  const out=[],slots=["hand","left"],gun=k=>["shotgun","autocannon"].includes(p[k]);
  const focus=slots.find(gun),blend=p.sightBlend||0;
  for(const slot of slots){
@@ -33,6 +33,7 @@ export function cockpitWeapons(p,aspect){
    ];
    if(action>.17)body.push(box(0,-.21,-1.03,.143,.15,.36,[1,.84,.41]));
    const yaw=k*.205*wide*(1-ads);
+   muzzles[slot]=[x-.92*Math.sin(yaw),y-.21,z-.92*Math.cos(yaw)];
    for(const q of body)out.push({...q,x:x+q.x*Math.cos(yaw)+q.z*Math.sin(yaw),y:y+q.y,z:z+q.z*Math.cos(yaw)-q.x*Math.sin(yaw),ry:yaw});
   }else if(["sword","hammer","axe"].includes(kind)){
    const t=Math.sin(Math.PI*Math.min(1,action/.45));

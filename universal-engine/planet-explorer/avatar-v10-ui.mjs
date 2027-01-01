@@ -1,6 +1,6 @@
 import {avatarModelProfile,avatarModelScale,avatarModelAllowed,avatarOutfitAllowed,juvenileAvatar,JUVENILE_LOCKED_KEYS} from "./avatar-model-profiles.mjs";
 import {AVATAR_V10_DEFAULTS,AVATAR_V10_FACE,AVATAR_V10_MODELS,AVATAR_V10_OUTFITS,normalizeAvatarV10} from "./avatar-v10.mjs?v=20270101-bridge-five";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=orbitHD";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=m01-entry2";
 import {lookAt,multiply4,perspective} from "./render.mjs?v=orbitHD";
 import {requiresAvatarWardrobeUnlock,avatarWardrobeUnlocked,unlockAvatarWardrobe} from "./avatar-v10-wardrobe.mjs?v=1";
 import {partControls,hairStyles,normalizeAppearance,rangeText,fromReviewStorage,reviewModelKey} from "./avatar-review-parameters.mjs?v=20261227-avatar-types";

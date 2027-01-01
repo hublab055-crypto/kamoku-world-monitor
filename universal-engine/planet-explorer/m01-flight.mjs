@@ -1,7 +1,7 @@
 // Mobile flight axes are independent of the camera and of autopilot commands.
 export function flightControls(input,stick,held,throttle=0){
  const vertical=stick.forward;
- const manual=Number(held.has("up"))-Number(held.has("down")) || (vertical?0:input.forward);
+ const manual=Number(held.has("up")||held.has("forward"))-Number(held.has("down")) || (vertical?0:input.forward);
  return {...input,forward:manual||throttle,cruise:throttle>0,
   up:vertical>0,down:vertical<0,vertical,levelFlight:true};
 }

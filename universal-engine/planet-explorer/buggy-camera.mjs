@@ -5,14 +5,15 @@ export function buggyChaseCamera(p,{lookYaw=0,lookPitch=0,inside=false,allowed=(
  const yaw=p.yaw+(Number.isFinite(lookYaw)?lookYaw:0);
  const pitch=clamp(Number.isFinite(lookPitch)?lookPitch:0,-.78,.78);
  const half=Math.max(1,p.spec?.halfLength??1.1);
- const distance=inside?Math.max(3.2,half+2.2):p.spec?.mech?8.2:Math.max(4.6,half+3.2);
+ const pull=!inside&&p.spec?.mech?p.cameraPull||0:0;
+ const distance=inside?Math.max(3.2,half+2.2):p.spec?.mech?8.2+15*pull:Math.max(4.6,half+3.2);
  const target=[p.x,p.y+(p.spec?.mech?(inside?Math.min(2.75,(p.spec.eyeHeight??2.18)*.63):2.75):1),p.z];
  const height=inside?clamp((p.spec?.mech?4.25:2.45)-pitch*1.4,1.6,p.spec?.mech?5.0:2.85):p.spec?.mech?clamp(5.8-pitch*2.4,3.5,8):clamp(3.05-pitch*2.4,1.65,5);
  // Shorten the camera ray in tight hangars; if blocked, try nearby
  // angles before accepting a closer shot. Avoid the upper deck/roof.
  const candidate=(angle,d)=>{
-  const shoulder=p.spec?.mech&&!inside?1.6:0,x=p.x-Math.sin(angle)*d+Math.cos(angle)*shoulder,z=p.z+Math.cos(angle)*d+Math.sin(angle)*shoulder;
-  let y=p.y+height;
+  const shoulder=p.spec?.mech&&!inside?1.6+6*pull:0,back=d*(1-pull+pull*Math.cos(aimPitch)), x=p.x-Math.sin(angle)*back+Math.cos(angle)*shoulder,z=p.z+Math.cos(angle)*back+Math.sin(angle)*shoulder;
+  let y=p.y+height+pull*(3-d*Math.sin(aimPitch));
   if(inside)y=Math.min(y,p.spec?.mech?5.1:2.75);
   if(ground){ // Raise the ray over terrain between target and camera.
    for(let t=.2;t<=1.001;t+=.2){
