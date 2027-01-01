@@ -14,6 +14,11 @@ export function portraitMeshes(rig){
  const [scale,lift,eyeX,eyeY,noseY,mouthY]=l;
  const parts=rig.primitives.filter(p=>["Face and skull","Neck and ears","Eyes, brows and lips"].includes(p.name));
  if(!parts.some(hasPortraitGrid))return result;
+ const hair=rig.primitives.find(p=>p.name==="Layered hair");
+ if(hair&&hair.textureImage==null){
+  const uv=hairFlow(hair);
+  if(uv)result.set(hair,{...hair,arrays:{...hair.arrays,uv}});
+ }
  const mm=scale/1000;
  for(const p of parts){
   const a={...p.arrays},neck=p.name==="Neck and ears",features=hasPortraitGrid(p);
@@ -54,15 +59,35 @@ export function portraitMeshes(rig){
     const lid=bell((eye+13+.003*ex*ex)/3.3)*bell(ex/22);
     dz=front*(3.65*ala-2.55*nostril+.84*philtrum-.66*fold+.62*lid
       -.97*bell((mouth+15)/5)*bell(x/21)+1.1*bell((mouth+31)/12)*bell(x/24));
+    // Compress the same orbital field on the skull, eyelids, globe and morphs.
+    const orbit=bell((ex/37)**2)*bell((eye/21)**2)*front;
+    dx-=orbit*(.225*ex+3.2);
+    dy-=orbit*(.236*eye+.45);
+    const arch=bell((eye-25)/9)*bell(ex/29);
+    dy+=front*arch*(1.5*bell((ex-8)/18)-.6*bell((ex-23)/14));
+    const cheek=bell((x-52)/26)*bell((eye+28)/18);
+    const socket=bell(ex/27)*bell(eye/16);
+    const hollow=bell((x-64)/21)*bell((mouth-5)/26);
+    const bridge=bell(x/10)*bell((nose-19)/23);
+    dz+=front*(3.4*cheek-3.6*socket+2.4*arch-2.1*hollow+2.7*bridge+1.7*ala);
+    dx+=front*(1.8*cheek-1.4*hollow);
+    tone-=front*(.16*bell((eye-63)/18)+.17*bell((x-82)/12)*bell((eye-7)/50)+.16*socket+.09*hollow+.10*bell(ex/21)*bell((eye+10)/6)
+     +.16*bell(x/17)*bell((nose+13)/5)+.1*bell(x/18)*bell((mouth+11)/5));
     const lip=bell((x/27)**2)*bell(mouth/9);
-    dy+=front*mouth*lip*.52;
+    dy+=front*mouth*lip*.74;
     dz+=front*(1.65*lip+.9*bell((mouth+4)/3)*bell(x/17));
     tone-=front*(.59*nostril+.08*fold+.085*lid+.05*lip);
     if(features&&i>=2100&&a.colors[i*3+1]<a.colors[i*3]*.65)tone*=.91;
     if(features&&i<2100){
      const q=i%1050;
      if(q<455)dz+=1.25*Math.sin(Math.PI*(q%35)/34)*Math.sin(Math.PI*Math.floor(q/35)/12);
-     if(q>=630&&q<665)tone*=.63;
+     if(q>=630&&q<665)tone*=.32;
+     if(q>=665&&q<700)tone*=.62;
+     if(q>=805){
+      tone*=.86;
+      dy-=.22*(eye-25);
+     }
+     if(q<455)tone*=.92-.25*Math.pow(Math.floor(q/35)/12,3);
     }
    }
    return [X+side*dx*mm,Y+dy*mm,Z+dz*mm,tone];
@@ -76,9 +101,15 @@ export function portraitMeshes(rig){
     for(let k=0;k<3;k++)d[j+k]=end[k]-v[k];
    }
    for(let k=0;k<3;k++){pos[j+k]=v[k];a.colors[j+k]*=v[3];}
+   if(!neck&&!features&&z>42*mm){
+    const cx=Math.abs(x/mm),cy=y/mm-lift*1000;
+    const flush=bell((cx-47)/27)*bell((cy-eyeY*1000+30)/20)+.56*bell(cx/18)*bell((cy-noseY*1000)/15);
+    a.colors[j+1]*=1-.095*flush;a.colors[j+2]*=1-.06*flush;
+   }
   }
   rebuild(pos,p.indices,a.normals);
-  result.set(p,{...p,arrays:a});
+  const detail={...p,arrays:a};
+  result.set(p,features?withLashes(detail,mm):detail);
  }
  return result;
 }
@@ -98,4 +129,83 @@ function rebuild(p,idx,n){
   const sign=sums[j]*n[j]+sums[j+1]*n[j+1]+sums[j+2]*n[j+2]<0?-1:1;
   for(let k=0;k<3;k++)n[j+k]=sign*sums[j+k]/len;
  }
+}
+
+// Recover flow around each authored strip. Encode circular phase to avoid a
+// discontinuity where the first and last columns meet on a closed lock.
+export function hairFlow(p){
+ const t=p.indices,count=p.arrays.positions.length/3;
+ const uv=new Float32Array(count*2);
+ let mapped=0;
+ for(let j=0;j+5<t.length;){
+  const reversed=t[j]>t[j+1]&&t[j+1]===t[j+2]+1;
+  const start=reversed?t[j+2]:t[j],forward=t[j+1]===start+1;
+  const step=forward?t[j+2]-start-1:t[j+1]-start;
+  if(reversed){
+   const width=t[j]-start-1;
+   if(start+2*width<=count&&width>=5&&width<=160&&j+6*(width-1)<=t.length&&t[j+6*(width-2)+2]===start+width-2){
+    for(let k=0;k<2*width;k++){
+     const phase=Math.PI*(k%width)/width;
+     uv[2*(start+k)]=.01*width*Math.cos(phase);uv[2*(start+k)+1]=.01*width*Math.sin(phase);
+    }
+    mapped+=width*2;j+=6*(width-1);continue;
+   }
+   j+=3;continue;
+  }
+  if(step<5||step>160||t[j+2]!==start+step+1){j+=3;continue;}
+  const closed=forward&&t[j+6*(step-1)+1]===start;
+  const cells=closed?step:step-1;
+  let rows=0;
+  while(j+cells*6<=t.length&&t[j]===start+rows*step&&
+    t[j+2]===t[j]+step+1&&t[j+6*(cells-1)]===t[j]+cells-1){
+   rows++;j+=cells*6;
+  }
+  if(!rows){j+=3;continue;}
+  if(start+(rows+1)*step>count)continue;
+  for(let r=0;r<=rows;r++)for(let c=0;c<step;c++){
+   const i=start+r*step+c;
+   const angle=(c/(closed?step:step*2)+start*.137)*Math.PI*2;
+   const radius=step*.01;
+   uv[2*i]=radius*Math.cos(angle);uv[2*i+1]=radius*Math.sin(angle);
+  }
+  mapped+=(rows+1)*step;
+ }
+ return mapped?uv:null;
+}
+
+// Tapered pairs of triangles follow both authored upper lid margins.
+// Each tip rotates down as the Blink target closes.
+function withLashes(part,mm){
+ const a=part.arrays,first=a.positions.length/3;
+ const lashes=2*30,vertices=5*lashes;
+ const arrays={};
+ for(const [k,v] of Object.entries(a)){
+  const w=v.length/first;
+  arrays[k]=new Float32Array(v.length+w*vertices);
+  arrays[k].set(v);
+ }
+ const indices=new Uint32Array(part.indices.length+9*lashes);
+ indices.set(part.indices);
+ for(let l=0;l<lashes;l++){
+  const right=l>=30,side=right?1:-1,col=2+l%30;
+  const root=(right?1050:0)+630+col;
+  const t=(right?col:34-col)/34;
+  const len=mm*(1.5+3.7*Math.sin(t*2.5))*(.91+.09*Math.cos(l*11.4));
+  const v=first+5*l,spread=(t-.3)*.75;
+  for(let k=0;k<5;k++){
+   const j=v+k,d=k===4?1:k>=2?.55:0;
+   for(const [name,buffer] of Object.entries(a)){
+    const w=buffer.length/first;
+    arrays[name].set(buffer.subarray(root*w,(root+1)*w),j*w);
+   }
+   const offset=k===4?0:(k%2?1:-1)*mm*(k<2?.37:.22);
+   arrays.positions[3*j]+=side*spread*len*d+offset;
+   arrays.positions[3*j+1]+=len*(.12*d+.48*d*d);
+   arrays.positions[3*j+2]+=mm*.18+len*d*.82;
+   arrays.morph0[3*j+1]-=len*(.35*d+.48*d*d);
+   arrays.colors.set([.051,.027,.018],3*j);
+  }
+  indices.set([v,v+1,v+2,v+2,v+1,v+3,v+2,v+3,v+4],part.indices.length+9*l);
+ }
+ return {...part,arrays,indices};
 }

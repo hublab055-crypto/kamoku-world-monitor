@@ -1,4 +1,4 @@
-import {portraitMeshes,hasPortraitGrid} from "./avatar-portrait.mjs";
+import {portraitMeshes,hasPortraitGrid} from "./avatar-portrait.mjs?v=portrait3";
 import {ORBIT_FINISH} from "./orbit-finish.mjs";
 import {installWatch} from "./watch-case.mjs?v=orbitHD";
 import {dialTexture} from "./watch-dial.mjs?v=orbitHD";
@@ -8,7 +8,7 @@ import {buildEyePalette,advanceEyeContact,cameraHeadLook,eyeCameraShifts,smoothE
 import {refineAvatarFace,useAvatarFaceDetail} from "./avatar-detail.mjs?v=20270101-person-detail-merge";
 import {actorPhase,humanBuild} from "./avatar-human-motion.mjs?v=wrist4";
 import {avatarBaseModel,avatarModelScale,avatarMeshPalette,avatarModelProfile,juvenileAvatar,avatarSafeOutfit,avatarSafeAppearance} from "./avatar-model-profiles.mjs";
-import {avatarSurfaceParams,avatarViewOrigin,AVATAR_SURFACE_GLSL} from "./avatar-surface.mjs?v=portrait2";
+import {avatarSurfaceParams,avatarViewOrigin,AVATAR_SURFACE_GLSL} from "./avatar-surface.mjs?v=portrait3";
 import {shipSeatOffset} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
 import {deformAvatarV10Face} from "./avatar-v10-face.mjs?v=1";
 import {deformAvatarReviewFace} from "./avatar-review-face.mjs?v=human3";
@@ -141,13 +141,14 @@ out vec3 vRestBodyCoord;\n${EYE_GAZE_GLSL}\nmat4 bone(int j){\n return mat4(texe
  vPortrait=vec3(0.);
  if(uPortrait){
   int id=gl_VertexID,cell=id%1050;
-  if(id>=2100)vPortrait.z=aColor.g>aColor.r*.76?8.:7.;
+  if(id>=3360)vPortrait.z=2.;
+  else if(id>=2100)vPortrait.z=aColor.g>aColor.r*.76?8.:7.;
   else if(cell>=455)vPortrait.z=cell>=805?2.:1.;
   else{
    vec2 q=vec2(float(cell%35)/34.,float(cell/35)/12.);
    vec2 shift=id<1050?uEyeShift.xy:uEyeShift.zw;
    vec2 fade=smoothstep(vec2(0.),vec2(.18),q)*(1.-smoothstep(vec2(.82),vec2(1.),q));
-   vPortrait=vec3((q-shift*fade-.5)*vec2(4.8,1.57),6.);
+   vPortrait=vec3((q-shift*fade-.5)*vec2(5.3,1.62),6.);
    float shut=smoothstep(.78,.98,uMorph.x);
    vColor=mix(vColor,vec3(.11,.046,.027),shut);
    if(shut>.92)vPortrait.z=2.;
@@ -614,7 +615,7 @@ export class SkinnedFrontierAsset{
    }
    gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,texture?.tex||null);
    gl.uniform1i(this.u.uTextured,texture?.ready?1:0);
-   gl.uniform1i(this.u.uPortrait,faceDetail&&hasPortraitGrid(source)?1:0);
+   gl.uniform1i(this.u.uPortrait,faceDetail&&hasPortraitGrid(part.source)?1:0);
    gl.uniform1i(this.u.uCase,source.watchType==="body"?1:0);
    gl.uniform1i(this.u.uDial,source.watchType==="dial"&&texture?.ready?1:0);
    const eyePalette=part.eyePalette;
