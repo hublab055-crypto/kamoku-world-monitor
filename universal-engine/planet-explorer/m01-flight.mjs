@@ -1,7 +1,8 @@
 // Mobile flight axes are independent of the camera and of autopilot commands.
-export function flightControls(input,stick,held){
+export function flightControls(input,stick,held,throttle=0){
  const vertical=stick.forward;
- return {...input,forward:Number(held.has("up"))-Number(held.has("down")) || (stick.forward?0:input.forward),
+ const manual=Number(held.has("up"))-Number(held.has("down")) || (vertical?0:input.forward);
+ return {...input,forward:manual||throttle,cruise:throttle>0,
   up:vertical>0,down:vertical<0,vertical,levelFlight:true};
 }
 
@@ -27,4 +28,10 @@ export function reelWire(p,contacts,input){
  p.wire={id:target.id,point,distance:d};
  const scale=Math.min(1,(d-4)/14)/d;
  return {...input,dash:false,navFlight:true,navigation:{x:delta[0]*scale,y:delta[1]*scale,z:delta[2]*scale}};
+}
+
+export function flightReadout(p,throttle){
+ const rate=p.vy??0;
+ const vertical=rate>.12?"↑ 上昇":rate<-.12?"↓ 下降":throttle?"水平飛行":Math.hypot(p.vx||0,p.vz||0)>.4?"水平移動":"ホバリング";
+ return vertical+(p.boost?"  BOOST":"");
 }
