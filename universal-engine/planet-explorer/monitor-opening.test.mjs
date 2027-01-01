@@ -29,7 +29,7 @@ for(const order of [0,1])test("approach, saved blackout and landing, order "+ord
   advanceOpening(o,dt);openingSystems(v,o);assert.ok(dialogue(o)[2].startsWith(text));assert.ok(planetDistance(o)<d);d=planetDistance(o);
  }
  assert.equal(v.powerPlant.available,false);assert.equal(aperture(o),1);
- advanceOpening(o,2);o=JSON.parse(JSON.stringify(o));advanceOpening(o,300);assert.equal(o.phase,"decision");
+ advanceOpening(o,2);o=JSON.parse(JSON.stringify(o));advanceOpening(o,4.99);assert.equal(o.phase,"decision");
  o.order=order;advanceOpening(o,0,"recovery");
  for(const text of ["予備エネルギー","軌道","大気圏","総員"]){
   advanceOpening(o,2);openingSystems(v,o);assert.ok(dialogue(o)[2].startsWith(text));assert.ok(v.powerPlant.available);
@@ -129,4 +129,25 @@ test("entry and glide match position, velocity, heading, bank and pitch rate at 
  v.monitorBelly=true;v.monitorIntro=true;v.tick(.05);
  assert.equal(v.status,"atmosphere");
  for(const key of Object.keys(end))assert.equal(v[key],end[key],key);
+});
+
+import {BridgeDecisions} from "./bridge-decisions.mjs";
+test("unanswered blackout expires at five seconds and resumes without a captain order",()=>{
+ const o={phase:"decision",time:0,order:null};
+ for(let i=0;i<299;i++)advanceOpening(o,1/60);
+ assert.equal(o.phase,"decision");
+ advanceOpening(o,1/60);
+ assert.equal(o.phase,"recovery");assert.equal(o.order,null);
+ assert.match(dialogue(o)[2],/自動/);
+ advanceOpening(o,2);assert.match(dialogue(o)[2],/予備エネルギー/);
+ advanceOpening(o,8);assert.equal(o.phase,"complete");
+});
+test("navigation expires without changing course or accepting a late answer",()=>{
+ const b=new BridgeDecisions({pending:{navigation:{remaining:null}},navigationOffered:true});
+ const voyage={status:"orbit",seated:true,interior:{}};
+ b.advance(4.99,{voyage});assert.equal(b.items.length,1);
+ const restored=new BridgeDecisions(b.snapshot());
+ restored.advance(.01,{voyage});restored.advance(1,{voyage});
+ assert.equal(restored.items.length,0);
+ assert.equal(restored.answer("navigation","manual",voyage).ok,false);
 });

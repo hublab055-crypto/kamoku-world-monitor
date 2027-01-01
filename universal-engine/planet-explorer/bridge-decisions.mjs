@@ -1,12 +1,12 @@
 // A decision is data, not a transient speech timer. Time advances only with gameplay.
 const definitions={
- navigation:{speakerId:"navigator",text:"艦長、航法を自動航行に切り替えますか？",options:[["auto","自動航行"],["manual","手動航行"],["delegate","副官に航法を任せる"]]},
+ navigation:{seconds:5,speakerId:"navigator",text:"艦長、航法を自動航行に切り替えますか？",options:[["auto","自動航行"],["manual","手動航行"],["delegate","副官に航法を任せる"]]},
  tactical:{speakerId:"companion",text:"艦長、警戒対象を捕捉。火器管制の指示をお願いします。",seconds:15,options:[["engage","自動迎撃を許可"],["hold","自動射撃停止"],["delegate","火器管制官に委任"]]}
 };
 export class BridgeDecisions{
  constructor(data={}){
   this.pending=Object.entries(data?.pending||{}).filter(([id])=>Object.hasOwn(definitions,id)).reduce((o,[id,p])=>{
-   const d=definitions[id];if(!d.seconds||Number.isFinite(p?.remaining)&&p.remaining>0)o[id]={remaining:d.seconds?Math.min(d.seconds,p.remaining):null};return o;
+   const d=definitions[id];if(id==="navigation"&&p?.remaining===null)p={remaining:d.seconds};if(!d.seconds||Number.isFinite(p?.remaining)&&p.remaining>0)o[id]={remaining:d.seconds?Math.min(d.seconds,p.remaining):null};return o;
   },{});
   this.alert=Boolean(data?.alert);
   this.navigationOffered=Boolean(data?.navigationOffered);
@@ -56,7 +56,7 @@ export class BridgeDecisions{
   this.alert=alert;
   for(const item of this.items){
    if(item.remaining===null)continue;
-   if((this.pending[item.id].remaining-=dt)<=0){
+   if((this.pending[item.id].remaining-=dt)<=1e-8){
     delete this.pending[item.id];
     // No unapproved escalation: keep the existing standing orders.
     this.last={speakerId:item.speakerId,text:"判断猶予終了。既定の指示を継続します。",remaining:5};

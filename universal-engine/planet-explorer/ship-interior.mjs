@@ -1,5 +1,5 @@
 import {BRIDGE_SEAT_Z,BRIDGE_ACCESS_Z,BRIDGE_CREW_Z,BRIDGE_CREW_X,BRIDGE_STAFF} from "./bridge-layout.mjs?v=20270101-forward";
-import {BridgeDecisions} from "./bridge-decisions.mjs?v=20270101-bridge-five";
+import {BridgeDecisions} from "./bridge-decisions.mjs?v=nav5";
 import {ENGINE_ROOM,GENERATOR,RESERVE_BANK,ENGINE_PANEL,ENGINE_CREW,engineWallBlocked} from "./ship-engine-room.mjs";
 import {CABIN_USES,cabinUseAvailable,cabinPose,applyCabinLife,CREW_CABINS,crewCabinAt,crewCabinsBlocked,cabinRoute} from "./ship-cabin-life.mjs?v=20261228-life";
 import {normalizeCabin,cabinBlocked,cabinContains,cabinFootprint} from "./ship-personal-cabin.mjs?v=20261228-life";
