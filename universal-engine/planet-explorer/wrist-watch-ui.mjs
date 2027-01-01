@@ -1,3 +1,4 @@
+import {paintDial} from "./watch-dial.mjs?v=chrono5";
 /** Compact desktop fallback and settings for the Quest wristwatch terminal. */
 export function installWristWatchUI({runtime,onAction=()=>{},notify=()=>{}}){
  const bar=document.querySelector(".viewport-compact-bar")||document.querySelector(".view-panel");
@@ -26,6 +27,7 @@ export function installWristWatchUI({runtime,onAction=()=>{},notify=()=>{}}){
  const panel=document.createElement("section");panel.className="ue-watch-panel";panel.hidden=true;
  panel.setAttribute("aria-label","腕時計端末");
  panel.innerHTML=`<h3>⌚ WRIST TERMINAL <button type="button" data-close style="float:right">×</button></h3>
+ <canvas data-dial width="512" height="512" aria-label="腕時計の文字盤" style="display:block;width:min(220px,30vh,90%);height:auto;margin:12px auto;border-radius:50%;border:4px solid #425461;box-shadow:0 0 0 2px #a9bec9,0 8px 18px #0008"></canvas>
  <div class="ue-watch-times"><div>🌐 LOCAL <strong data-local>--:--:--</strong></div>
  <div>🕒 REAL <strong data-real>--:--:--</strong></div></div>
  <label>外観 <select data-style><option value="smart">スマートウォッチ</option>
@@ -92,6 +94,8 @@ export function installWristWatchUI({runtime,onAction=()=>{},notify=()=>{}}){
   const display=runtime.display();
   const stamp=display.local+"|"+display.real+"|"+runtime.mode+"|"+runtime.speed+"|"+runtime.style+"|"+runtime.hand+"|"+panel.hidden;
   if(cached===stamp)return;cached=stamp;
+  runtime.currentDisplay=display;
+  if(!panel.hidden)paintDial($("dial"),display);
   $("local").textContent=display.local;$("real").textContent=display.real;
   $("style").value=runtime.style;$("hand").value=runtime.hand;
   $("mode").value=runtime.mode==="multiverse"?"universe":runtime.mode;
