@@ -571,7 +571,8 @@ function updateAdaptiveMusic(dt,active){
   audioThreat=assessThreat({groundEnemies:nearby,guards,radar,wave:!!encounter?.waveRunning,spaceEnemies:enemies,shots,damaged:!!(space&&c?.player?.shieldFlash>0)});
   if(v?.active&&previous<.45&&audioThreat>=.55&&shipAlarmAudio?.currentTime-lastAdaptiveAlarm>12)playShipAlarm();
  }
- adaptiveAudio.tick(dt,{threat:audioThreat,speaking:!!crewVoice?.activeSpeaker,active:enabled});
+ const quietIntro=monitorEdition&&["opening","reentry","crash"].includes(monitorLesson?.stage);
+ adaptiveAudio.tick(dt,{threat:quietIntro?0:audioThreat,speaking:!!crewVoice?.activeSpeaker,active:enabled&&!quietIntro});
  const shipActive=!!v?.active,deck=v?.interior?.deck,grounded=!shipActive||v.isGrounded?.();
  const onboard=shipActive&&!v.carrierDocking?.visitor&&!v.interior?.mechEVA&&!["roof","roof-ramp","ramp","outside"].includes(deck)&&!(v.inChamber?.()&&v.airlock?.pressure<.05)&&!(v.roofChamber?.()&&v.roofAirlock?.pressure<.05);
  const body=bodyById((shipActive&&v.flightBodyId)||solarSystem?.currentId);
