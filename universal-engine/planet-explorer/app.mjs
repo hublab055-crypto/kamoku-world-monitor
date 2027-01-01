@@ -1,3 +1,5 @@
+import {finishPass,repairSeconds,finishSteps,repairPose} from "./generator-core.mjs";
+import {MACHINES as coreStations} from "./manual-machining.mjs?v=20261222-walk-clearance";
 import {buildEmergencyClearance,applyEmergencyClearance} from "./emergency-clearance.mjs?v=continuous-fall-2";
 import {recordSkid,inspectionStep} from "./landing-inspection.mjs?v=sortie-1";
 import {flightNoise,glideStep,glideLine,advanceOpening,aperture,blackout,dialogue,newOpening,openingSystems,orders,orderWindow,placeBedside} from "./monitor-opening.mjs?v=nav5";
@@ -83,12 +85,12 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=m01-20270102";
+import {ExplorerRenderer} from "./render.mjs?v=core18";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {RESCUE_STAGES,COMMS,RESCUE_WAVES,prepareRescueWave,waveTargets,rescueState,advanceRescueWave,recordRetreat,acceptStarway,RESCUE_M01,isRescueM01} from "./monitor-episode.mjs?v=20270101-departure-rescue";
 import {beginSpokeLift,spokeLiftPose,finishSpokeLift} from "./station-spokes.mjs";
-import {STORY_SMELTER,incidentReport,inspectionGoal,boardingGoal,STORY_STAGES,STORY_ORE_ID,STORY_ORE_COUNT,STORY_BAR_ID,STORY_PORT,STORY_COMPANY,monitorPortRoute,newStory,isStoryStage,storyAdvance,countOre,loadStoryOre,timedStage,prepareStoryTurning,storyTurningStep} from "./monitor-story.mjs?v=sortie-1";
+import {STORY_SMELTER,incidentReport,inspectionGoal,boardingGoal,STORY_STAGES,STORY_ORE_ID,STORY_ORE_COUNT,STORY_BAR_ID,STORY_PORT,STORY_COMPANY,monitorPortRoute,newStory,isStoryStage,storyAdvance,countOre,loadStoryOre,timedStage,prepareStoryTurning,storyTurningStep} from "./monitor-story.mjs?v=core18";
 import {requestCarrierDocking} from "./carrier-docking.mjs?v=20261231-orbital-nav";
 import {deckTransition} from "./ship-hangar-layout.mjs?v=20270101-forward";
 import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-walk";
@@ -6863,7 +6865,7 @@ function installMonitorLesson(notify,save){
   }else if(s==="cut"){
    const m=w()?.machine;if(!m||!prepareStoryTurning(m)){say("丸棒をチャックに取り付けてください。");return;}l.cutStep=0;initialCut=true;next("cutting");
   }else if(s==="part"){
-   const r=w()?.take(STORY_BAR_ID);if(r?.ok)next("engineer");else say(r?.message||"加工品を取り出せません。");
+   const shop=w();if(shop?.machine?.individualId===STORY_BAR_ID)renderer.coreShape=shop.machine.previewPart().cadMesh;const r=shop?.take(STORY_BAR_ID);if(r?.ok)next("engineer");else say(r?.message||"加工品を取り出せません。");
   }else if(s==="repair"){
    if(!w()?.consume(STORY_BAR_ID)){say("修理用加工品を機関士に渡してください。");return;}next("repairing");
   }else if(s==="helm"){
@@ -6886,7 +6888,7 @@ function installMonitorLesson(notify,save){
  button.onclick=act;
  q("[data-secondary]").onclick=()=>{if(L().stage==="opening")return giveOrder(1);if(L().stage==="pirateRescue"){rescueState(L()).decision="federal";next("relief");}};
  const company=q("[data-company]");company.addEventListener("input",()=>{draw();});
- const word={reentry:COMMS.reentry[1],crash:COMMS.crash[1],scan:COMMS.scan[1],travel:"副官：採掘地点に向かっています。",collect:"副官：隕鉄を1個集めましょう。私についてきてください。",return:"副官：集まりましたね。バギーまで歩いて戻りましょう。",workshop:"副官：工作スペースへ案内します。私についてきてください。",smelt:"副官：精錬機に隕鉄を1個投入してください。",smelting:"精錬機：隕鉄を溶解・成形中",bar:"副官：鉄の丸棒ができました。",machine:"副官：加工担当のエンジニアに丸棒を渡しましょう。",cut:"加工担当：丸棒を受け取りました。加工します。",cutting:"加工機：エネルギージェネレータの修理軸を切削中",part:"副官：加工品を取り出してください。",engineer:"副官：機関士のところへ行きましょう。",repair:"機関士：その修理軸があれば発電機を直せます。",repairing:"機関士：部品を交換して、発電機を起動します。",helm:"副官：修理完了。操縦席へ案内します。",launch:"副官：離陸前に全員の準備・着席を確認しましょう。",flight:"副官：大気圏を離脱し、宇宙ステーションへ航行します。",dock:"港湾管制：入港許可。自動誘導中です。",disembark:"副官：入港しました。船を降りましょう。",officer:"管理官：オーウェン氏が会いたいといっています。",cityRide:"副官：港の二人乗りバギーまでついてきてください。",owen:"副官：オーウェン氏の会社まで歩きましょう。",delivery:"オーウェン氏：ようこそ。開拓地への配送任務をお願いできますか。",done:"輸送委託契約締結！ 会社メニューから最初の依頼を確認してください。"};
+ const word={reentry:COMMS.reentry[1],crash:COMMS.crash[1],scan:COMMS.scan[1],travel:"副官：採掘地点に向かっています。",collect:"副官：隕鉄を1個集めましょう。私についてきてください。",return:"副官：集まりましたね。バギーまで歩いて戻りましょう。",workshop:"副官：工作スペースへ案内します。私についてきてください。",smelt:"副官：精錬機に隕鉄を1個投入してください。",smelting:"精錬機：隕鉄を溶解・成形中",bar:"副官：鉄の丸棒ができました。",machine:"副官：加工担当のエンジニアに丸棒を渡しましょう。",cut:"加工担当：丸棒を受け取りました。加工します。",cutting:"加工機：エネルギージェネレータの交換コアを切削中",part:"副官：加工品を取り出してください。",engineer:"副官：機関士のところへ行きましょう。",repair:"機関士：その交換コアがあれば発電機を直せます。",repairing:"機関士：部品を交換して、発電機を起動します。",helm:"副官：修理完了。操縦席へ案内します。",launch:"副官：離陸前に全員の準備・着席を確認しましょう。",flight:"副官：大気圏を離脱し、宇宙ステーションへ航行します。",dock:"港湾管制：入港許可。自動誘導中です。",disembark:"副官：入港しました。船を降りましょう。",officer:"管理官：オーウェン氏が会いたいといっています。",cityRide:"副官：港の二人乗りバギーまでついてきてください。",owen:"副官：オーウェン氏の会社まで歩きましょう。",delivery:"オーウェン氏：ようこそ。開拓地への配送任務をお願いできますか。",done:"輸送委託契約締結！ 会社メニューから最初の依頼を確認してください。"};
  function draw(){
   const l=L(),s=l.stage,active=s!=="done",vv=v(),f=!vv?.active&&frame(),d=vv?.carrierDocking,p=d?.visitor;
   root.hidden=Boolean(xrUI?.active)||(!active&&hiddenDone);
@@ -6928,7 +6930,7 @@ function installMonitorLesson(notify,save){
   }
   if(s==="battle"){const r=prepareRescueWave(rescueState(l)),n=Math.max(0,Math.ceil(RESCUE_WAVES[r.wave-1]-r.waveElapsed));battle.textContent=(r.wavePause>0?"WAVE "+r.waveCleared+" 撃退・増援まで "+Math.ceil(r.wavePause)+"秒":"WAVE "+r.wave+"/"+RESCUE_WAVES.length+"　防衛 "+n+"秒")+"　民間船 船体 "+Math.round(r.civilianHull)+"%";}
   const lift=p&&spokeLiftPose(p);const line=s==="dock"&&vv?.carrierDocking?vv.phase:lift?"スターウェイ本社・高速展望エレベーター　"+Math.round(lift.progress*100)+"%":s==="retreat"&&!rescueState(l).threat?"連邦軍：救援に到着しました。敵艦の生存者を捜索します。":comm?.[1]||wording;
-  message.textContent=feedback||line+(s==="scan"&&l.workElapsed<10?"　"+Math.floor(l.workElapsed*10)+"%":s==="collect"?" （"+Math.min(l.ore,STORY_ORE_COUNT)+"/"+STORY_ORE_COUNT+"）":s==="smelting"?" "+Math.round(l.workElapsed/6*100)+"%":s==="cutting"?" "+Math.round(l.cutStep/10*100)+"%":s==="repairing"?" "+Math.round(l.workElapsed/6*100)+"%":"");
+  message.textContent=feedback||line+(s==="scan"&&l.workElapsed<10?"　"+Math.floor(l.workElapsed*10)+"%":s==="collect"?" （"+Math.min(l.ore,STORY_ORE_COUNT)+"/"+STORY_ORE_COUNT+"）":s==="smelting"?" "+Math.round(l.workElapsed/6*100)+"%":s==="cutting"?" "+Math.round(l.cutStep/(10+finishSteps)*100)+"%":s==="repairing"?" "+repairPose(l.workElapsed).bolts.filter(b=>b.depth===1).length+"/8 本　"+Math.round(l.workElapsed/repairSeconds*100)+"%":"");
   button.hidden=!action;button.textContent=action||"";
   button.disabled=s==="invitation"&&!!l.stationApproach||s==="delivery"&&!company.value.trim()||s==="collect"&&(!oreReady||!!actions.active)||s==="machine"&&!ready||s==="officer"&&!officerReady||s==="return"&&!(buggyReady||manualDrive&&hangarBuggy.monitorReturnReady())||s==="helm"&&!helmReady||s==="launch"&&vv?.departurePending&&!vv.departureReady||s==="cityRide"&&!portReady;
  }
@@ -7044,10 +7046,19 @@ function installMonitorLesson(notify,save){
   else if(s==="cut"&&timedStage(l,dt,2)){act();}
   else if(s==="cutting"){
    const m=w()?.machine;
-   if(!initialCut){if(m&&prepareStoryTurning(m)){initialCut=true;l.cutStep=0;}else say("加工機を再準備してください。");}
-   if(initialCut&&timedStage(l,dt,.65)){
-    if(storyTurningStep(m,l.cutStep)){l.cutStep++;l.workElapsed=0;if(l.cutStep>=10){w().save();initialCut=false;next("part");}}
-    else {initialCut=false;say("工具位置を再確認しています。");}
+   if(l.cutStep<10){
+    if(!initialCut&&m&&prepareStoryTurning(m)){initialCut=true;l.cutStep=0;}
+    if(initialCut&&timedStage(l,dt,.65)){
+     if(storyTurningStep(m,l.cutStep)){l.cutStep++;l.workElapsed=0;}
+     else {initialCut=false;say("工具位置を再確認しています。");}
+    }
+   }else if(m?.individualId===STORY_BAR_ID&&timedStage(l,dt,.45)){
+    if(!m.clamped&&!m.clampStock()){say("加工物の固定を確認してください。");return;}
+    if(!finishPass(m,l.cutStep-10)){say("加工機を停止して素材を確認してください。");return;}
+    l.cutStep++;l.workElapsed=0;
+    if(l.cutStep===10+finishSteps){
+     m.clampStock();m.workpieceName="発生器交換コア";w().save();initialCut=false;next("part");
+    }
    }
   }else if(s==="engineer"&&vv?.active){
    vv.interior.engineRoomDoorOpen=true;positionEngineer(vv.interior,true);
@@ -7055,7 +7066,15 @@ function installMonitorLesson(notify,save){
   }
   else if(s==="repairing"){
    vv.interior.engineRoomDoorOpen=true;positionEngineer(vv.interior,true);
-   if(timedStage(l,dt,6)){positionEngineer(vv.interior,false);l.generatorReady=true;setGenerator(true);vv.setPower(true);vv.setEngineRunning(true);next("helm");}
+   const t=l.workElapsed,pose=repairPose(t),h=hangarBuggy?.model?.handling;
+   const tech=vv.interior.crew.find(c=>c.id==="engineer");
+   if(tech)Object.assign(tech,{x:-1.85-1.62*pose.seat,z:-10.35+1.33*pose.seat,moving:t>3&&t<5,yaw:1.2});
+   renderer.coreLift=false;
+   if(t<3&&h&&!h.cargo&&!h.hook&&!h.transit&&!h.stopped&&!h.cargoError){
+    const u=pose.travel,station=coreStations.lathe;
+    renderer.coreLift=h.moveHead(station.x*(1-u),station.z+(-8.15-station.z)*u);
+   }
+   if(timedStage(l,dt,repairSeconds)){positionEngineer(vv.interior,false);l.generatorReady=true;setGenerator(true);vv.setPower(true);vv.setEngineRunning(true);next("helm");}
   }
   else if(s==="helm"){
    if(vv?.seated){restoreGuide(vv.interior);next("launch");}
