@@ -36,3 +36,17 @@ test("Lyra retains accessories and binds each watch to the forearm once",()=>{
   }
  }
 });
+
+test("macro watch geometry keeps the dial below the bezel and closes the underside",()=>{
+ const {body,dial}=watchGeometry(40);
+ const samples=b=>b.positions.filter((_,i)=>i%3===2);
+ assert.ok(samples(dial).every(z=>Math.abs(z-46.65)<1e-5));
+ assert.ok(Math.max(...samples(body))>48);
+ assert.ok(Math.min(...samples(body))<-44);
+ assert.ok(body.normals.some((z,i)=>i%3===2&&z<-.99&&body.positions[i]>36&&body.positions[i]<39));
+ for(const b of [body,dial]){
+  assert.equal(b.colors.length,b.positions.length);
+  assert.equal(b.uv.length*3,b.positions.length*2);
+  assert.ok(b.normals.every(Number.isFinite));
+ }
+});

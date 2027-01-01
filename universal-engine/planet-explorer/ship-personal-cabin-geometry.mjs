@@ -1,4 +1,4 @@
-import {watchGeometry} from "./watch-case.mjs?v=chrono5";
+import {watchGeometry} from "./watch-case.mjs?v=orbitHD";
 // Original low-poly furniture; no external assets or branded product models.
 import {CREW_CABINS,crewCabinWalls,CABIN_GADGETS} from "./ship-cabin-life.mjs?v=orbit367";
 import {CABIN_CATALOG,CABIN_BOUNDS,CABIN_WALLS,CABIN_DOOR,CABIN_THEMES,normalizeCabin} from "./ship-personal-cabin.mjs?v=20261228-life";
@@ -59,8 +59,14 @@ export function personalCabinGeometry(data,upperY=3.2){
    }
    for(const i of part.indices)g.indices.push(start+i);
   }
-  box(x,y+.018,.118,.005,.040,.002,white);
-  box(x+.013,y,.119,.030,.006,.002,gold);
+  // Applied metal indices and hands, inside the recessed bezel.
+  for(let k=0;k<12;k++){
+   const a=k*Math.PI/6;
+   box(x+.042*Math.sin(a),y+.042*Math.cos(a),.1172,.003,.003,.0009,k===0?gold:white);
+  }
+  box(x,y+.017,.118,.0025,.036,.001,white);
+  box(x+.012,y,.119,.026,.003,.001,gold);
+  box(x,y,.120,.005,.005,.001,metal);
   box(x,y-.13,.112,.10,.009,.005,cabin.life.gadgets.watch.equipped?green:gold);
  }
  for(const f of cabin.items){

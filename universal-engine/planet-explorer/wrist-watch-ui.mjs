@@ -1,4 +1,5 @@
-import {paintDial} from "./watch-dial.mjs?v=chrono5";
+import {inspectOrbit} from "./orbit-inspect.mjs";
+import {paintDial} from "./watch-dial.mjs?v=orbitHD";
 /** Compact desktop fallback and settings for the Quest wristwatch terminal. */
 export function installWristWatchUI({runtime,onAction=()=>{},notify=()=>{}}){
  const bar=document.querySelector(".viewport-compact-bar")||document.querySelector(".view-panel");
@@ -28,6 +29,13 @@ export function installWristWatchUI({runtime,onAction=()=>{},notify=()=>{}}){
  panel.setAttribute("aria-label","腕時計端末");
  panel.innerHTML=`<h3>⌚ WRIST TERMINAL <button type="button" data-close style="float:right">×</button></h3>
  <canvas data-dial width="512" height="512" aria-label="腕時計の文字盤" style="display:block;width:min(220px,30vh,90%);height:auto;margin:12px auto;border-radius:50%;border:4px solid #425461;box-shadow:0 0 0 2px #a9bec9,0 8px 18px #0008"></canvas>
+ <div data-inspect hidden>
+ <canvas data-case width="768" height="768" aria-label="UE ORBIT 立体表示" style="display:block;width:100%;height:auto;touch-action:none;background:radial-gradient(#2d4557,#09121c);border-radius:12px"></canvas>
+ <small>ドラッグで回転</small>
+ <button type="button" data-front>正面</button> <button type="button" data-side>側面</button>
+ <button type="button" data-back>裏面</button> <button type="button" data-zoom>拡大</button>
+ </div>
+ <button type="button" data-examine style="width:100%">時計を3Dで見る</button>
  <div class="ue-watch-times"><div>🌐 LOCAL <strong data-local>--:--:--</strong></div>
  <div>🕒 REAL <strong data-real>--:--:--</strong></div></div>
  <label>外観 <select data-style><option value="smart">スマートウォッチ</option>
@@ -89,13 +97,24 @@ export function installWristWatchUI({runtime,onAction=()=>{},notify=()=>{}}){
   if(!runtime.setMode(e.target.value))notify("⌚ このモードは変更できません");
   refresh();
  });
+ let viewer=null;
+ $("examine").onclick=()=>{
+  try{viewer??=inspectOrbit($("case"));}catch(err){console.warn(err);}
+  if(!viewer){notify("3D表示を開始できません。文字盤を表示します。");return;}
+  const show=$("inspect").hidden;
+  $("inspect").hidden=!show;$("dial").style.display=show?"none":"block";
+  $("examine").textContent=show?"文字盤に戻る":"時計を3Dで見る";
+  if(show)viewer.draw(runtime.display());else paintDial($("dial"),runtime.display());
+ };
+ for(const [key,a,b,z] of [["front",0,0,1],["side",-1.38,.17,1],["back",Math.PI,0,1],["zoom",0,0,1.55]])
+  $(key).onclick=()=>viewer?.view(a,b,z);
  let cached="";
  function refresh(){
   const display=runtime.display();
-  const stamp=display.local+"|"+display.real+"|"+runtime.mode+"|"+runtime.speed+"|"+runtime.style+"|"+runtime.hand+"|"+panel.hidden;
+  const stamp=display.worldDay+"|"+display.local+"|"+display.real+"|"+runtime.mode+"|"+runtime.speed+"|"+runtime.style+"|"+runtime.hand+"|"+panel.hidden;
   if(cached===stamp)return;cached=stamp;
   runtime.currentDisplay=display;
-  if(!panel.hidden)paintDial($("dial"),display);
+  if(!panel.hidden){if($("inspect").hidden)paintDial($("dial"),display);else viewer?.draw(display);}
   $("local").textContent=display.local;$("real").textContent=display.real;
   $("style").value=runtime.style;$("hand").value=runtime.hand;
   $("mode").value=runtime.mode==="multiverse"?"universe":runtime.mode;
@@ -113,5 +132,5 @@ export function installWristWatchUI({runtime,onAction=()=>{},notify=()=>{}}){
    "ユニバースでは時間停止と再開だけが可能です。停止中も自分は動けます。";
  }
  refresh();
- return {refresh,invoke,open:()=>{panel.hidden=false;refresh();},dispose:()=>{toggle.remove();panel.remove();style.remove();}};
+ return {refresh,invoke,open:()=>{panel.hidden=false;refresh();},dispose:()=>{viewer?.dispose();toggle.remove();panel.remove();style.remove();}};
 }
