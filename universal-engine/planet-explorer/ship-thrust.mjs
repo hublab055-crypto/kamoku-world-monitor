@@ -1,5 +1,5 @@
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
-import {wingJets} from "./spacecraft-ground-geometry.mjs?v=roof-motion-1";
+import {wingJets} from "./spacecraft-ground-geometry.mjs?v=manta1";
 
 // All origins are nozzle lips in ship-local metres, with the bow facing -Z.
 export function shipPlumes(v,input={}){
@@ -17,7 +17,7 @@ export function shipPlumes(v,input={}){
  if(power>.01){
   const size=2+14*power+(v.inWarp?120*(v.warpSpeed||0):0);
   for(const k of [-1,0,1]){
-   if(reverse)add([k*1.8,2.95,k===0?-17.8:-17.08],2,-1,.23,size*.42,power);
+   if(reverse)add([k*1.8,5.9,-15.28],2,-1,.23,size*.42,power);
    else add([k*2.15,6.8,22.05],2,1,.61,size,power);
   }
   for(const k of [-1,1]){
