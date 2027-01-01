@@ -130,7 +130,7 @@ export function mechVisual(v,p){
   box(0,chestY+.44,-.03,1.18,.20,.82,armor),
   box(0,chestY-.25,.19,.51,.15,.46,dark),box(0,chestY+.04,.24,.48,.61,.13,dark,-.14),
   box(0,chestY+.31,.19,.28,.19,.17,steel),
-  box(0,chestY+.10,-.44,.77,.12,.16,dark),box(0,chestY+.17,-.43,.56,.12,.06,blue),
+
   ...[-1,1].flatMap(k=>[box(k*.36,chestY-.18,-.20,.13,.22,.21,steel),box(k*.36,chestY-.04,-.22,.08,.16,.08,orange),
    ...Array.from({length:4},(_,i)=>box(k*.70,chestY-.28+i*.14,.36,.10,.065,.24,dark))]),
   box(0,chestY+.40,-.46,1.18,.13,.09,blue),box(0,chestY-.37,-.44,1.05,.18,.14,steel),
@@ -139,15 +139,20 @@ export function mechVisual(v,p){
  // The chest hatch opens visibly during boarding, then closes over the seat.
  const hatchOpen=clamp(v.boardingProgress??(v.boarding?1:0),0,1),ha=hatchOpen*2.55;
  // Keep the visor frame and inspection lamps rigidly attached to the hinge.
- const trim=(x,y,z,w,h,d,c)=>box(x,chestY+.29+y*Math.cos(ha)+z*Math.sin(ha),-.52-y*Math.sin(ha)+z*Math.cos(ha),w,h,d,c,-ha);
+ const trim=(x,y,z,w,h,d,c)=>box(x,chestY+.29+y*Math.cos(ha)-z*Math.sin(ha),-.52+y*Math.sin(ha)+z*Math.cos(ha),w,h,d,c,ha);
  if(hatchOpen>0)emit("access",[-1,1].flatMap(k=>[
   link([k*.32,1.47,-.48],[k*.32,1.47-1.23*hatchOpen,-.48-.54*hatchOpen],.049,steel),
   ...[.28,.56,.84].map(f=>box(k*.16,1.47-1.23*f*hatchOpen,-.48-.54*f*hatchOpen,.32,.044,.12,silver))]));
  emit("hatch",[
   trim(0,-.45,-.085,.98,.16,.05,steel),
   ...[-1,1].flatMap(k=>[trim(k*.485,-.27,-.087,.065,.49,.05,armor),
-   trim(k*.37,-.45,-.12,.14,.06,.03,orange)]),box(0,chestY+.29-Math.cos(ha)*.31,-.52-Math.sin(ha)*.31,1.08,.62,.15,hatchOpen>.03?armor:dark,-ha),
-  ...(hatchOpen<.03?[box(0,chestY+.10,-.60,.86,.24,.06,blue)]:[box(0,chestY-.22,-.35,.55,.35,.18,silver)])]);
+   trim(k*.37,-.45,-.12,.14,.06,.03,orange)]),trim(0,-.31,0,1.08,.62,.15,hatchOpen>.03?armor:dark),
+  trim(0,-.19,-.084,.86,.24,.016,blue),
+  // Recessed controls on the inside of the upward-opening hatch.
+  trim(0,-.30,.086,.84,.31,.032,dark),
+  trim(0,-.26,.106,.52,.13,.012,blue),
+  ...[-1,1].flatMap(k=>[trim(k*.35,-.29,.11,.085,.2,.018,steel),
+    ...[0,1,2].map(j=>trim(k*(.07+j*.09),-.39,.11,.063,.033,.014,j===2?orange:silver))])]);
  let rightHand=null,leftHand=null;
  for(const {k,knee,hip,foot,armSwing:walk} of gait.legs){
   emit(k<0?"leftLeg":"rightLeg",[

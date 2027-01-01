@@ -34,6 +34,8 @@ test("equipment categories, default restoration and hostile-only contact",()=>{
 test("boarding hatch differs from closed and upright carries equipped modules",()=>{
  const v={id:"m",gear:{hand:"sword",shoulder:"cannon"}};
  const shut=mechVisual(v,pose()),open=mechVisual({...v,boarding:true},pose());
+ const screen=parts=>parts.find(x=>x.id.endsWith("hatch")).details.find(q=>q.w===.52);
+ assert.ok(screen(open).y>screen(shut).y&&screen(open).z<screen(shut).z);
  assert.notDeepEqual(shut.find(x=>x.id.endsWith("hatch")),open.find(x=>x.id.endsWith("hatch")));
  const stand=mechVisual(v,{...pose(),mechStance:1,thrust:true});
  assert.ok(stand.some(x=>x.id.endsWith("handGear")));assert.ok(stand.some(x=>x.id.endsWith("shoulderGear")));
@@ -105,9 +107,13 @@ test("actual approach UI opens hatch before setting mounted and uses normal stic
  assert.ok(item.boardTime>.5&&item.boardingProgress===1&&!f.drive);
  for(let n=0;n<33;n++)ui.update(.05);
  assert.equal(item.boarding,false);assert.equal(f.drive?.engine,false);assert.ok(i.buggyMounted);
+ const bootUI=container.children.find(e=>e.id==="mech-boot");
+ const controls=container.children.filter(e=>["mech-control","mech-visor","mech-sticks"].includes(e.id));
+ assert.equal(controls.length,3);assert.ok(!bootUI.hidden&&controls.every(e=>e.hidden));
  movement={forward:1};const parked=f.drive.z;for(let n=0;n<60;n++)ui.update(.05);
  assert.equal(f.drive.z,parked);assert.equal(f.drive.engine,false);
  for(let n=0;n<45;n++)ui.update(.05);
+ assert.ok(bootUI.hidden&&controls.every(e=>!e.hidden));
  assert.ok(f.drive.engine);assert.equal(f.drive.standRequested,false);assert.equal(f.drive.z,parked);
  const mechPanel=container.children.find(e=>e.id==="mech-control");
  mechPanel.click({stopPropagation(){},target:{closest:q=>q==="[data-mech]"?{dataset:{mech:"stand"}}:null}});
