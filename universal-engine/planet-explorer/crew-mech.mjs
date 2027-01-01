@@ -1,5 +1,6 @@
 import {meleeParts} from "./m01-weapons.mjs";
-import {jetPlume,updateTrail} from "./m01-flight.mjs";
+import {jetPlume} from "./m01-exhaust.mjs";
+import {updateTrail} from "./m01-flight.mjs";
 import {flightVelocity,landingEffect,sonicState} from "./mech-aerospace.mjs?v=m01-20270102";
 import {advanceMechGait,mechGaitLegs,mechFlightRoot,mechFlightPoint} from "./mech-motion.mjs?v=20261230-mech-navigation";
 import {advanceMechBoot,mechReady,mechAimTarget,stepMechEVA,MECH_FUEL_MAX} from "./mech-mission.mjs?v=m01-20270102";
@@ -34,7 +35,7 @@ export function stepMech(p,input,dt,{surface=false,space=false,ground,blocked=()
  if(!Number.isFinite(dt)||dt<=0)return p;
  dt=Math.min(dt,.05);
  if(p.bootRemaining>0)return advanceMechBoot(p,dt);
- if(space)return stepMechEVA({...p,trail:[],jetTime:(p.jetTime??0)+dt},input,dt,{blocked});
+ if(space)return stepMechEVA({...p,boost:!!input.dash,trail:[],jetTime:(p.jetTime??0)+dt},input,dt,{blocked});
  const recovery=Math.max(0,(p.landingRemaining??0)-dt);
  const enabled=mechReady(p)&&!input.disabled&&!recovery,forward=enabled?unit(input.forward):0,side=enabled?unit(input.side):0;
  const yaw=p.yaw+(enabled?unit(input.turn):0)*1.6*dt;
@@ -207,8 +208,8 @@ export function mechVisual(v,p){
    cyl(k*.52,chestY-.49,.70,.43,.09,.43,orange,"y"),
    cyl(k*.52,chestY-.72,.70,.41,.075,.41,dark,"y"),
    cyl(k*.52,chestY-.59,.70,.35,.24,.35,silver,"y"),
-   ...(p.thrust?jetPlume(k*.52,chestY-.76,.70,p,k):[]),
-   ...(p.thrust&&k*(p.thrustSide??0)<-.05?[cyl(k*.99,chestY-.12,.67,.15,.58,.15,blue,"x")]:[])]);
+   ...(p.thrust?[jetPlume(k*.52,chestY-.76,.70,p,k)]:[]),
+   ...(p.thrust&&k*(p.thrustSide??0)<-.05?[jetPlume(k*.76,chestY-.12,.67,p,k,true)]:[])]);
  }
  const gear=restoreMechGear(v.gear);
  const handY=rightHand?.[1]??lerp(.24,2.54),handZ=(rightHand?.[2]??lerp(-.88,-.18))-.15;
