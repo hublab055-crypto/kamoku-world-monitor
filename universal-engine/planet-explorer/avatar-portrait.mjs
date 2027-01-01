@@ -72,6 +72,7 @@ export function portraitMeshes(rig){
     const bridge=bell(x/14)*bell((nose-19)/26);
     dz+=front*(1.25*cheek-1.55*socket+1.15*arch-.72*hollow+1.35*bridge);
     dx+=front*(.48*cheek-.38*hollow);
+    if(!features)dx-=2.1*bell((y-1530)/30)*bell((x-80)/26);
     dy+=front*1.12*cheek;
     dz+=front*.85*cheek;
     tone-=front*(.16*bell((eye-63)/18)+.17*bell((x-82)/12)*bell((eye-7)/50)+.11*socket+.03*hollow+.10*bell(ex/21)*bell((eye+10)/6)
@@ -90,6 +91,11 @@ export function portraitMeshes(rig){
     if(features&&i>=2100&&a.colors[i*3+1]<a.colors[i*3]*.65)tone*=.91;
     if(features&&i<2100){
      const q=i%1050;
+     // Keep lid margins, lash roots and the globe aperture in one frame.
+     if(q<805){
+      dx-=.107*(.775*ex-3.2)+1.18;
+      dy+=.38*bell((ex+6)/13)*bell((eye-8)/6)+1.05*bell((ex+23)/9);
+     }
      if(q<455)dz+=1.25*Math.sin(Math.PI*(q%35)/34)*Math.sin(Math.PI*Math.floor(q/35)/12);
      if(q>=455&&q<805)dy-=1.15*bell((ex-21)/11);
      if(q>=630&&q<665)tone*=.46;
@@ -117,7 +123,9 @@ export function portraitMeshes(rig){
    if(!neck&&!features&&z>42*mm){
     const cx=Math.abs(x/mm),cy=y/mm-lift*1000;
     const flush=bell((cx-47)/27)*bell((cy-eyeY*1000+30)/20)+.56*bell(cx/18)*bell((cy-noseY*1000)/15);
-    a.colors[j+1]*=1-.095*flush;a.colors[j+2]*=1-.06*flush;
+    const tint=bell((cx-54)/24)*bell((cy-eyeY*1000+28)/18);
+    a.colors[j]*=1+.035*tint;
+    a.colors[j+1]*=1-.078*flush-.044*tint;a.colors[j+2]*=1-.049*flush;
    }
   }
   rebuild(pos,p.indices,a.normals);
@@ -235,22 +243,26 @@ export function centerPartHair(source){
  if(source.name!=="Layered hair"||source.arrays.positions.length!==7719*3)return null;
  const arrays={...source.arrays},p=arrays.positions=arrays.positions.slice();
  const normals=arrays.normals=arrays.normals.slice();
+ const flow=arrays.uv=arrays.uv.slice();
  for(let i=0;i<3521;i++){
   const j=i*3,x=Math.abs(p[j]),y=p[j+1],z=p[j+2];
   const edge=clamp((z-.044)/.054)*clamp((1.724-y)/.09);
-  const line=1.68-.064*(x/.09)**2-.006*bell(x/.012);
+  const line=1.677-.062*(x/.09)**2-.002*bell(x/.012)+.00075*Math.sin(p[j]*306);
   const rim=i<88||i>=3345;
   p[j+1]+=edge*(rim?line-y:.041-.030*(x/.09)**2);
   // A shallow groove follows the part from the hairline to the crown.
-  const groove=.004*bell(x/.009)*clamp((z+.015)/.045);
-  p[j+1]-=groove;
-  p[j+2]-=groove+edge*(.013+.009*bell((y-1.67)/.031));
+  const groove=.003*bell(x/.009)*clamp((z+.015)/.045);
+  p[j+1]-=groove+edge*.008*bell((x-.052)/.025);
+  p[j+2]-=groove+edge*(.008+.006*bell((y-1.67)/.031));
+  // Comb the crown away from the part and down toward the temples.
+  const phase=8*(p[j+1]+5.7*x*x-.37*p[j+2]-.22*x+.0015*Math.sin(x*111));
+  flow[2*i]=.88*Math.cos(phase);flow[2*i+1]=.88*Math.sin(phase);
  }
  // Interpolate the comb paths in millimetres, from the part to the shoulders.
  const paths=[
-  [[1,1691,99],[36,1687,103],[70,1650,93],[88,1588,88],[91,1500,92],[93,1405,141],[106,1300,154]],
-  [[5,1765,20],[49,1752,38],[87,1704,45],[105,1614,27],[108,1525,12],[116,1435,-25],[129,1340,-86]],
-  [[3,1728,77],[44,1712,85],[81,1678,72],[98,1606,63],[102,1530,57],[106,1454,83],[118,1330,143]]
+  [[1,1684,98],[36,1682,99],[70,1650,91],[88,1588,88],[91,1500,92],[93,1405,141],[106,1300,154]],
+  [[3,1752,17],[46,1745,30],[86,1704,46],[105,1614,27],[108,1525,12],[116,1435,-25],[129,1340,-86]],
+  [[2,1723,67],[44,1712,76],[81,1678,71],[98,1606,63],[102,1530,57],[106,1454,83],[118,1330,143]]
  ];
  function point(path,t){
   const q=clamp(t)*(path.length-1),i=Math.min(path.length-2,Math.floor(q)),u=q-i;

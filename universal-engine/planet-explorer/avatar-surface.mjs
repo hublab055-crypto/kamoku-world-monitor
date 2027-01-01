@@ -69,6 +69,19 @@ float avatarBand(vec3 p,vec3 k){
  float v=dot(p,k);
  return sin(v)*(1.0-smoothstep(.55,2.6,fwidth(v)));
 }
+// Continuous rest-space pigment variation, filtered when a cell falls
+// below the pixel footprint. Skin features stay anchored during gestures.
+float skinHash(vec2 p){
+ vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
+ q+=dot(q,q.yzx+33.33);
+ return fract((q.x+q.y)*q.z);
+}
+float skinGrain(vec2 p){
+ vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);
+ float v=mix(mix(skinHash(i),skinHash(i+vec2(1.,0.)),u.x),
+  mix(skinHash(i+vec2(0.,1.)),skinHash(i+1.),u.x),u.y);
+ return (v-.5)*(1.-smoothstep(.38,1.6,length(fwidth(p))));
+}
 vec3 avatarPerturbNormal(vec3 n,vec3 p,float height){
  vec3 dx=dFdx(p),dy=dFdy(p);
  vec3 r1=cross(dy,n),r2=cross(n,dx);
@@ -121,6 +134,28 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
   relief=micro*(.000018+.000009*age);
   base*=1.0+detail*(.025+.015*age)+micro*.018;
   rough=clamp(rough+detail*.055+age*.07,.32,.85);
+#ifdef UE_PORTRAIT
+  vec2 skin=rest.xy+rest.z*vec2(.41,-.28);
+  float warmth=skinGrain(skin*94.);
+  float pores=skinGrain(skin*647.);
+  float fine=skinGrain(skin*1190.);
+  base*=1.+vec3(.045,-.024,-.018)*warmth+.048*pores+.043*fine;
+  relief+=.000032*pores+.000021*fine;
+  rough=clamp(rough+.068*pores+.05*warmth,.37,.77);
+  if(uHairline){
+   vec2 mm=vUv*1000.;
+   float x=abs(mm.x);
+   float line=1671.5-.0064*x*x-1.6*exp(-x*x*.012)+.6*sin(mm.x*.29);
+   float d=mm.y-line;
+   float comb=mm.x-sign(mm.x)*(.5*d+.013*d*d);
+   float roots=skinGrain(vec2(comb*.83,d*.057));
+   float fringe=skinGrain(vec2(comb*.33,d*.08));
+   float density=smoothstep(-5.,5.,d+3.35*roots+1.9*fringe);
+   float edge=smoothstep(-11.,-2.,d);
+   base=mix(base,vec3(.024,.013,.011),clamp(.85*density+.08*edge,0.,1.));
+   rough=mix(rough,.66,density);
+  }
+#endif
  }else if(kind==2.0){
   // Longitudinal fiber contrast; do not turn dark hair into glossy plastic.
   micro=(avatarBand(rest,vec3(1420.,43.,1720.))+avatarBand(rest,vec3(2170.,-67.,-1350.)))*.5;

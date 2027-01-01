@@ -1,5 +1,5 @@
 import {fitSpheres} from "./avatar-cavities.mjs?v=iris9";
-import {portraitMeshes,hasPortraitGrid,centerPartHair,fineHair,restingExpression} from "./avatar-portrait.mjs?v=soft10";
+import {portraitMeshes,hasPortraitGrid,centerPartHair,fineHair,restingExpression} from "./avatar-portrait.mjs?v=types11";
 import {ORBIT_FINISH} from "./orbit-finish.mjs";
 import {installWatch} from "./watch-case.mjs?v=orbitHD";
 import {dialTexture} from "./watch-dial.mjs?v=orbitHD";
@@ -8,11 +8,11 @@ import {refineAvatarHands} from "./avatar-hand-detail.mjs?v=wrist4";
 import {buildEyePalette,advanceEyeContact,cameraHeadLook,eyeCameraShifts,smoothEyeShifts,EYE_GAZE_GLSL} from "./avatar-eye-contact.mjs?v=20270101-eye-contact";
 import {refineAvatarFace,useAvatarFaceDetail} from "./avatar-detail.mjs?v=20270101-person-detail-merge";
 import {actorPhase,humanBuild} from "./avatar-human-motion.mjs?v=wrist4";
-import {avatarBaseModel,avatarModelScale,avatarMeshPalette,avatarModelProfile,juvenileAvatar,avatarSafeOutfit,avatarSafeAppearance} from "./avatar-model-profiles.mjs?v=part8";
-import {avatarSurfaceParams,avatarViewOrigin,AVATAR_SURFACE_GLSL} from "./avatar-surface.mjs?v=soft10";
+import {avatarBaseModel,avatarModelScale,avatarMeshPalette,avatarModelProfile,juvenileAvatar,avatarSafeOutfit,avatarSafeAppearance} from "./avatar-model-profiles.mjs?v=types11";
+import {avatarSurfaceParams,avatarViewOrigin,AVATAR_SURFACE_GLSL} from "./avatar-surface.mjs?v=types11";
 import {shipSeatOffset} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
 import {deformAvatarV10Face} from "./avatar-v10-face.mjs?v=1";
-import {deformAvatarReviewFace} from "./avatar-review-face.mjs?v=part8";
+import {deformAvatarReviewFace} from "./avatar-review-face.mjs?v=types11";
 import {reviewShaderParams,reviewHairPreset} from "./avatar-review-adapter.mjs?v=part8";
 import {shaderBodyParams,shaderSwimParams,isBodySurface} from "./avatar-v10-body.mjs?v=20261114-body";
 import {createAvatarV10BodyMesh,createAvatarV10FootMeshes} from "./avatar-v10-body-mesh.mjs?v=20261115-feet";
@@ -32,7 +32,7 @@ uniform vec4 uStudySculpt,uStudyLandmarks;
 uniform vec3 uStudyLimbs,uStudyMotion;
 uniform bool uAnatomy;
 out vec3 vColor,vNormal;
-uniform bool uPortrait,uBrunettePalette;
+uniform bool uPortrait,uBrunettePalette,uHairline;
 uniform vec2 uSpeech;
 uniform vec2 uLipShape;
 uniform highp ivec3 uOral;
@@ -198,7 +198,7 @@ out vec3 vRestBodyCoord;\n${EYE_GAZE_GLSL}\nmat4 bone(int j){\n return mat4(texe
     float pitch=.015+shift.y*.56;
     vec3 right=vec3(cos(yaw),0.,-sin(yaw));
     vec3 up=vec3(-sin(yaw)*sin(pitch),cos(pitch),-cos(yaw)*sin(pitch));
-    vPortrait=vec3(dot(aNormal,right)/.308,dot(aNormal,up)/.308,6.);
+    vPortrait=vec3(dot(aNormal,right)/.276,dot(aNormal,up)/.276,6.);
     vColor=aColor*(uBrunettePalette?vec3(.34,.27,.32):vec3(1.));
    }else{
     vec2 q=vec2(float(cell%35)/34.,float(cell/35)/12.);
@@ -208,7 +208,7 @@ out vec3 vRestBodyCoord;\n${EYE_GAZE_GLSL}\nmat4 bone(int j){\n return mat4(texe
    vColor=mix(vColor,vec3(.11,.046,.027),shut);
    if(shut>.92)vPortrait.z=2.;
   }
- }\n vUv=aUv;
+ }\n vUv=uHairline?aPos.xy:aUv;
  if(uPortrait&&uOral.x>0&&gl_VertexID<2100&&gl_VertexID%1050<455){
   int c=gl_VertexID%1050;
   vUv=vec2(float(c%35)/34.,float(c/35)/12.);
@@ -220,6 +220,7 @@ in vec3 vPortrait;\nin vec2 vUv;\nin vec3 vBodyCoord;
 in vec3 vRestBodyCoord;\nuniform vec3 uLight;\nuniform sampler2D uColorTexture;\nuniform bool uTextured,uLinearColor,uGloves;\nuniform vec3 uGloveColor;\nuniform bool uSwimBody,uSwimFabric;\nuniform int uSwimStyle;\nuniform vec3 uSwimColor;
 uniform bool uAnatomy;\nuniform vec3 uStudyLimbs;\nuniform vec4 uStudyLandmarks;\nuniform float uOpacity;
 uniform highp ivec3 uOral;
+uniform bool uHairline;
 uniform vec3 uProfileTint;
 uniform vec4 uProfileHair; uniform bool uDial,uCase;\nout vec4 fragColor;\n${AVATAR_SURFACE_GLSL}\n${ORBIT_FINISH}\nvoid main(){\n vec4 texel=uTextured?texture(uColorTexture,vUv):vec4(1.0);\n // Skin covers the globe beyond its palpebral aperture.
  if(texel.a<.1||vOrbitMask>.015)discard; if(uCase||uDial){
@@ -408,7 +409,7 @@ export class SkinnedFrontierAsset{
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-   this.u=Object.fromEntries(["uVP","uAvatar","uNode","uBones","uSkin","uMorph","uScale","uCenter","uLight","uColorTexture","uTextured","uLinearColor","uGloves","uGloveColor","uLinearShape","uBodyTop","uBodyMid","uBodyLow","uReviewA","uReviewB","uReviewC","uReviewD","uReviewVol","uReviewShape","uReviewFirm","uReviewHair","uReviewMotion","uReviewHairMesh","uStudySculpt","uStudyLimbs","uStudyMotion","uStudyLandmarks","uOpacity","uProfileTint","uProfileHair","uLipShape","uSpeech","uOral","uPortrait","uBrunettePalette","uDial","uCase","uSurfaceParams","uViewOrigin","uEyePalette","uEyeGrid","uEyeShift","uSwimBody","uSwimFabric","uSwimStyle","uSwimColor","uAnatomy"].map(k=>[k,gl.getUniformLocation(this.program,k)]));
+   this.u=Object.fromEntries(["uVP","uAvatar","uNode","uBones","uSkin","uMorph","uScale","uCenter","uLight","uColorTexture","uTextured","uLinearColor","uGloves","uGloveColor","uLinearShape","uBodyTop","uBodyMid","uBodyLow","uReviewA","uReviewB","uReviewC","uReviewD","uReviewVol","uReviewShape","uReviewFirm","uReviewHair","uReviewMotion","uReviewHairMesh","uStudySculpt","uStudyLimbs","uStudyMotion","uStudyLandmarks","uOpacity","uProfileTint","uProfileHair","uLipShape","uSpeech","uOral","uPortrait","uBrunettePalette","uHairline","uDial","uCase","uSurfaceParams","uViewOrigin","uEyePalette","uEyeGrid","uEyeShift","uSwimBody","uSwimFabric","uSwimStyle","uSwimColor","uAnatomy"].map(k=>[k,gl.getUniformLocation(this.program,k)]));
   }catch(error){this.destroy();throw error;}
  }
  get triangles(){return this.rig.triangles+this.detailTriangleDelta;}
@@ -725,6 +726,7 @@ export class SkinnedFrontierAsset{
    }
    gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,texture?.tex||null);
    gl.uniform1i(this.u.uTextured,texture?.ready?1:0);
+   gl.uniform1i(this.u.uHairline,source.jaw&&opts.fit?.model==="type19"&&review.appearance.hairStyle==="long"?1:0);
    gl.uniform1i(this.u.uBrunettePalette,opts.fit?.model==="type19"||opts.fit?.model==="type23"?1:0);
    gl.uniform1i(this.u.uPortrait,faceDetail&&hasPortraitGrid(part.source)?1:0);
    gl.uniform1i(this.u.uCase,source.watchType==="body"?1:0);

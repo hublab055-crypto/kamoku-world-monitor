@@ -1,7 +1,7 @@
-import {avatarModelProfile,avatarModelScale,avatarModelAllowed,avatarOutfitAllowed,juvenileAvatar,JUVENILE_LOCKED_KEYS} from "./avatar-model-profiles.mjs?v=part8";
-import {AVATAR_V10_DEFAULTS,AVATAR_V10_FACE,AVATAR_V10_MODELS,AVATAR_V10_OUTFITS,normalizeAvatarV10} from "./avatar-v10.mjs?v=part8";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=soft10";
-import {lookAt,multiply4,perspective} from "./render.mjs?v=soft10";
+import {facialTypes,avatarModelProfile,avatarModelScale,avatarModelAllowed,avatarOutfitAllowed,juvenileAvatar,JUVENILE_LOCKED_KEYS} from "./avatar-model-profiles.mjs?v=types11";
+import {AVATAR_V10_DEFAULTS,AVATAR_V10_FACE,AVATAR_V10_MODELS,AVATAR_V10_OUTFITS,normalizeAvatarV10} from "./avatar-v10.mjs?v=types11";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=types11";
+import {lookAt,multiply4,perspective} from "./render.mjs?v=types11";
 import {requiresAvatarWardrobeUnlock,avatarWardrobeUnlocked,unlockAvatarWardrobe} from "./avatar-v10-wardrobe.mjs?v=1";
 import {partControls,hairStyles,normalizeAppearance,rangeText,fromReviewStorage,reviewModelKey} from "./avatar-review-parameters.mjs?v=20261227-avatar-types";
 import {AVATAR_V10_BODY,AVATAR_V10_SWIM_STYLES,AVATAR_V10_SWIM_COLORS} from "./avatar-v10-body.mjs?v=20261114-body";
@@ -96,6 +96,7 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
  });
  handChoice.addEventListener("change",()=>{previewHand=handChoice.value;previewTime=0;invalidate();});
  restart.addEventListener("click",()=>{previewTime=0;previewLast=0;invalidate();});
+ const typePickers=new Map();
  const reviewInputs=new Map(),anatomyInputs=new Map();
  function option(value,label){return new Option(label,value);}
  for(const [id,name] of Object.entries(names))select.add(option(id,name));
@@ -292,6 +293,24 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
   section.className="avatar-review-group";section.open=["face","chest","torso"].includes(part);
   const summary=document.createElement("summary");summary.textContent=group;
   section.append(summary);
+  const choices=facialTypes[part];
+  if(choices){
+   const picker=document.createElement("select");
+   picker.setAttribute("aria-label",group+"のタイプ");
+   picker.add(option("","手動調整"));
+   for(const label of Object.keys(choices))picker.add(option(label,label));
+   picker.addEventListener("change",()=>{
+    const values=choices[picker.value];if(!values)return;
+    fit={...fit,appearance:{...fit.appearance,...values}};
+    for(const [key,n] of Object.entries(values)){
+     const {input,value}=reviewInputs.get(key);
+     input.value=n;value.value=rangeText(key,n);
+     input.setAttribute("aria-valuetext",value.value);
+    }
+    drafts.set(select.value,fit);invalidate();
+   });
+   typePickers.set(part,picker);section.append(picker);
+  }
   for(const {key,label,min,max} of controls){
    const row=document.createElement("label");row.className="avatar-review-control";
    const name=document.createElement("span");name.textContent=label;
@@ -301,6 +320,7 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
    const value=document.createElement("output");
    input.addEventListener("input",()=>{
     const n=input.valueAsNumber;
+    if(choices)typePickers.get(part).value="";
     fit={...fit,appearance:{...fit.appearance,[key]:n}};
     value.value=rangeText(key,n);
     input.setAttribute("aria-valuetext",value.value);
@@ -418,6 +438,11 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
   const disabled=fit.model==="classic"||original;
   load.disabled=original;saveJson.disabled=original;
   outfit.disabled=disabled;swimStyle.disabled=disabled;swimColor.disabled=disabled;
+  for(const [part,picker] of typePickers){
+   picker.disabled=disabled;
+   picker.value=Object.keys(facialTypes[part]).find(name=>
+    Object.entries(facialTypes[part][name]).every(([key,n])=>fit.appearance[key]===n))||"";
+  }
   hairSelect.value=fit.appearance.hairStyle;hairSelect.disabled=disabled;
   anatomySource.value=fit.anatomy?.source||"procedural";
   anatomySource.disabled=disabled;

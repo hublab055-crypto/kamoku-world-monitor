@@ -86,6 +86,21 @@ export function deformAvatarReviewFace(source,settings,landmarks,female=false,de
   const hx=x/scale,hy=y/scale-lift-1.60,hz=z/scale;
   const ear=source.name==="Neck and ears"&&index>=240;
   const p=point(hx,hy,hz,shape,female,ear,detail);
+  // Extend contour editing to the lateral jaw beyond the frontal mask.
+  if(source.jaw){
+   const side=smooth((Math.abs(hx)-.027)/.034)*smooth((hz+.038)/.06);
+   const taper=gaussian((hy+.048)/.062,0);
+   p[1]+=.007*smooth(Math.abs(hx)/.044)*gaussian((hy+.105)/.027,0)*smooth((hz+.03)/.06);
+   p[0]+=hx*side*taper*(-.025+.14*(shape.faceShape-50)/50+.6*(shape.faceWidth-100)/100);
+  }
+  // Change the aperture, not globe radius. Use the same field on the
+  // moving lids and attached lashes so closed margins remain continuous.
+  if(source.cavities&&((index<2100&&index%1050<805)||(index>=3360&&index<3660))){
+   const aperture=(shape.eyeSize-100)/100;
+   // Compensate for face length stretching the same grid vertically.
+   const correction=.66*aperture+.68*(aperture-.02)-.63*(shape.faceLength-101)/100;
+   p[1]+=Math.max(-.27,Math.min(.33,correction))*(hy-(landmarks[3]-1.60));
+  }
   return [p[0]*scale,(p[1]+1.60+lift)*scale,p[2]*scale];
  };
  const positions=new Float32Array(a.positions.length),normals=new Float32Array(a.normals.length);

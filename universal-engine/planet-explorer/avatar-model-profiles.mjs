@@ -4,6 +4,28 @@ const profile=(label,base,age,scale,skin,hair,appearance)=>Object.freeze({
  label,base,age,scale,skin:Object.freeze(skin),hair:hair&&Object.freeze(hair),
  appearance:Object.freeze(appearance)
 });
+// Starting points for the existing independent appearance sliders.
+// A user can combine groups or fine tune a single parameter after choosing.
+export const facialTypes={
+ eye:{
+  "アーモンド":{eyeSize:102,eyeSpacing:57,eyeShape:52},
+  "丸目":{eyeSize:117,eyeSpacing:54,eyeShape:46},
+  "切れ長":{eyeSize:94,eyeSpacing:53,eyeShape:67},
+  "たれ目":{eyeSize:105,eyeSpacing:56,eyeShape:29}
+ },
+ nose:{
+  "自然な丸み":{noseSize:98,noseShape:54,noseHeight:56},
+  "細めの直線":{noseSize:93,noseShape:41,noseHeight:64},
+  "丸い鼻先":{noseSize:106,noseShape:69,noseHeight:50}
+ },
+ face:{
+  "卵型":{faceWidth:98,faceLength:101,faceShape:39},
+  "丸型":{faceWidth:106,faceLength:92,faceShape:51},
+  "面長":{faceWidth:95,faceLength:113,faceShape:48},
+  "角型":{faceWidth:106,faceLength:102,faceShape:75},
+  "逆三角形":{faceWidth:101,faceLength:101,faceShape:19}
+ }
+};
 export const AVATAR_MODEL_PROFILES=Object.freeze({
  type08:profile("Type 08 — 成人・ロングヘア","lyra","adult",.96,[1.03,.97,.93],[.10,.055,.035],{hairStyle:"long",hairLength:130,faceWidth:94,eyeSize:105,torsoWidth:96}),
  type09:profile("Type 09 — 中年・ウェーブヘア","sera","middle",.97,[.61,.49,.41],[.050,.027,.016],{hairStyle:"waves",hairVolume:134,faceWidth:108,noseShape:70,torsoWidth:105}),
@@ -17,7 +39,7 @@ export const AVATAR_MODEL_PROFILES=Object.freeze({
  type17:profile("Type 17 — 中年・ブロンド","lyra","middle",.96,[1.08,1.01,.95],[.61,.39,.18],{hairStyle:"waves",hairLength:106,hairVolume:120,faceWidth:104,eyeSize:94,torsoWidth:108}),
  type18:profile("Type 18 — 中年・ショートヘア","elio","middle",1.02,[.89,.77,.66],[.15,.085,.046],{hairStyle:"quiff",faceShape:72,faceLength:109,browSize:113,torsoWidth:110,armWidth:111}),
  type19:profile("Type 19 — 黒髪・卵型","lyra","adult",.96,[1.03,.97,.95],[.017,.010,.009],
-  {hairStyle:"long",hairLength:120,hairVolume:97,faceWidth:96,faceLength:103,faceShape:32,browSize:108,browShape:39,eyeSize:111,eyeSpacing:61,eyeShape:56,noseSize:96,noseShape:55,noseHeight:56,mouthSize:103,mouthShape:68}),
+  {hairStyle:"long",hairLength:120,hairVolume:97,...facialTypes.face["卵型"],browSize:97,browShape:43,...facialTypes.eye["アーモンド"],...facialTypes.nose["自然な丸み"],mouthSize:103,mouthShape:68}),
  type20:profile("Type 20 — 栗髪・面長","sera","adult",.98,[1.04,1,.96],[.23,.12,.064],
   {hairStyle:"swept",faceWidth:96,faceLength:109,faceShape:45,browShape:61,eyeShape:49,eyeSpacing:53,noseHeight:61,noseShape:43,mouthSize:105,mouthShape:59}),
  type21:profile("Type 21 — 淡い金髪・頬骨の高い顔","lyra","middle",.97,[1.06,1.01,.97],[.54,.36,.20],

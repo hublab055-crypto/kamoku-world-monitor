@@ -138,7 +138,7 @@ test("outer eyelid margins meet through blink and smile",()=>{
 import {normalizeAvatarV10,AVATAR_V10_MODELS} from "../avatar-v10.mjs";
 import {avatarBaseModel} from "../avatar-model-profiles.mjs";
 test("portrait presets keep facial controls and base rigs after save",()=>{
- for(const [id,base,eyeSize] of [["type19","lyra",111],["type20","sera",100],["type21","lyra",95],["type22","noah",93],["type23","mina",113]]){
+ for(const [id,base,eyeSize] of [["type19","lyra",102],["type20","sera",100],["type21","lyra",95],["type22","noah",93],["type23","mina",113]]){
   const fit=normalizeAvatarV10("player",{model:id});
   assert.ok(AVATAR_V10_MODELS[id]);
   assert.equal(fit.model,id);
@@ -162,12 +162,15 @@ test("Type 19 raises the bridge without resetting saved facial values",()=>{
 });
 test("center part keeps the original hair and rig reusable",()=>{
  const base=rig.primitives.find(p=>p.name==="Layered hair");
- const before=base.arrays.positions.slice();
+ const before=base.arrays.positions.slice(),originalUV=base.arrays.uv.slice();
  const hair=centerPartHair(base);
  assert.deepEqual(base.arrays.positions,before);
  assert.notDeepEqual(hair.arrays.positions,before);
  for(const name of ["positions","normals"])assert.ok(hair.arrays[name].every(Number.isFinite));
- for(const name of ["joints","weights","uv"])assert.equal(hair.arrays[name],base.arrays[name]);
+ assert.deepEqual(base.arrays.uv,originalUV);
+ assert.notDeepEqual(hair.arrays.uv,originalUV);
+ assert.deepEqual(hair.arrays.uv.subarray(3521*2),originalUV.subarray(3521*2));
+ for(const name of ["joints","weights"])assert.equal(hair.arrays[name],base.arrays[name]);
  assert.equal(hair.indices,base.indices);
  assert.equal(centerPartHair(rig.primitives.find(hasPortraitGrid)),null);
 });
@@ -216,4 +219,28 @@ test("resting gaze stays small with complete, unevenly spaced blinks",()=>{
  }
  assert.ok(starts.length>=4);
  assert.notEqual(starts[1]-starts[0],starts[2]-starts[1]);
+});
+
+import {facialTypes} from "../avatar-model-profiles.mjs";
+test("independent face choices survive saving without changing the other groups",()=>{
+ const initial=normalizeAvatarV10("player",{model:"type19"});
+ for(const group of Object.values(facialTypes))for(const values of Object.values(group)){
+  const appearance={...initial.appearance,...values};
+  const fit=normalizeAvatarV10("player",JSON.parse(JSON.stringify({...initial,appearance})));
+  assert.deepEqual(fit.appearance,appearance);
+ }
+});
+test("almond preset has balanced spacing and a narrower opening than round eyes",()=>{
+ const part=portraitMeshes(rig).get(rig.primitives.find(hasPortraitGrid));
+ const measure=eye=>{
+  const shape={...normalizeAvatarV10("player",{model:"type19"}).appearance,...eye};
+  const data=fitSpheres(part,deformAvatarReviewFace(part,shape,rig.faceLandmarks,true,false));
+  const x=i=>data.positions[3*i],y=i=>data.positions[3*i+1];
+  const width=x(244)-x(210);
+  return {spacing:(x(1260)-x(244))/width,ratio:(y(647)-y(612))/width};
+ };
+ const almond=measure(facialTypes.eye["アーモンド"]);
+ assert.ok(almond.spacing>.92&&almond.spacing<1.1);
+ assert.ok(measure(facialTypes.eye["丸目"]).ratio>almond.ratio);
+ assert.ok(measure(facialTypes.eye["切れ長"]).ratio<almond.ratio);
 });
