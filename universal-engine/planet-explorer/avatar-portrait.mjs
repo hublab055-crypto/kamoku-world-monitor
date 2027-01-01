@@ -1,4 +1,4 @@
-import {buildCavities} from "./avatar-cavities.mjs?v=part8";
+import {buildCavities} from "./avatar-cavities.mjs?v=iris9";
 // In the compact V10 rig the face and its expression deltas share one rest frame.
 // All dimensions below are millimetres in that frame.
 const bell=x=>Math.exp(-x*x);
@@ -74,6 +74,13 @@ export function portraitMeshes(rig){
     dx+=front*(.48*cheek-.38*hollow);
     tone-=front*(.16*bell((eye-63)/18)+.17*bell((x-82)/12)*bell((eye-7)/50)+.11*socket+.03*hollow+.10*bell(ex/21)*bell((eye+10)/6)
      +.16*bell(x/17)*bell((nose+13)/5)+.1*bell(x/18)*bell((mouth+11)/5));
+    // Recess only the facial shell behind the upper corneal arc.
+    if(!features)dz-=front*(5.7*bell((ex/23)**2)*bell((eye-8)/8.8)
+      +6.1*bell((ex+19)/10)*bell((eye+2)/8));
+    // Support the upper lip with a gradual maxillary arc and ease the
+    // transition into the philtrum. Keep the mouth seam shared.
+    dz+=front*bell(x/23)*(2.65*bell((mouth-16)/10)+
+      1.35*bell((mouth-5)/5)-.86*bell((mouth+5)/5)+.75*bell((mouth+14)/8));
     const lip=bell((x/27)**2)*bell(mouth/9);
     dy+=front*mouth*lip*.74;
     dz+=front*(1.65*lip+.9*bell((mouth+4)/3)*bell(x/17));
@@ -265,4 +272,49 @@ export function centerPartHair(source){
  }
  rebuild(p,source.indices,normals);
  return {...source,arrays};
+}
+
+
+// Near-only tapered ribbons follow the six locks. Reuse each row's bone
+// influences so the tips stay attached through head turns and animation.
+export function fineHair(source){
+ if(source.name!=="Layered hair"||source.arrays.positions.length!==7719*3)return source;
+ const base=source.arrays,count=7719,rows=24,perLock=14,total=6*perLock;
+ const arrays={};
+ for(const [key,values] of Object.entries(base)){
+  const out=new Float32Array((count+2*total*rows)*(values.length/count));
+  out.set(values);arrays[key]=out;
+ }
+ const indices=new Uint32Array(source.indices.length+total*(rows-1)*6);
+ indices.set(source.indices);
+ let cursor=source.indices.length;
+ for(let s=0;s<total;s++){
+  const lock=Math.floor(s/perLock),phase=s*2.39996;
+  for(let row=0;row<rows;row++){
+   const t=row/(rows-1),arc=Math.sin(Math.PI*t);
+   const angle=phase+.32*Math.sin(t*5+phase);
+   const u=(angle*6/Math.PI+12)%12,lo=Math.floor(u),mix=u-lo;
+   const root=5445+lock*288+row*12,i=root+lo,j=root+(lo+1)%12;
+   const v=count+2*(s*rows+row);
+   const lift=arc*(.0009+.0017*(.5+.5*Math.cos(phase*3))+.001*Math.sin(7*t+phase));
+   const width=.00067*(.05+Math.sqrt(arc))*(1+.22*Math.sin(phase));
+   for(let side=0;side<2;side++){
+    for(const [key,out] of Object.entries(arrays)){
+     const stride=base[key].length/count;
+     for(let k=0;k<stride;k++){
+      const a=base[key][stride*i+k],b=base[key][stride*j+k];
+      out[stride*(v+side)+k]=key==="joints"||key==="weights"?a:a+(b-a)*mix;
+     }
+    }
+    const h=3*(v+side),w=width*(side?1:-1);
+    for(let k=0;k<3;k++)arrays.positions[h+k]+=lift*arrays.normals[h+k];
+    arrays.positions[h]+=w*(Math.cos(angle)<0?-1:1)*(.65+.35*Math.abs(Math.cos(angle)));
+    arrays.positions[h+2]+=w*Math.sin(angle);
+    arrays.uv[2*(v+side)]=0;
+    arrays.uv[2*(v+side)+1]=0;
+   }
+   if(row){indices.set([v-2,v,v+1,v-2,v+1,v-1],cursor);cursor+=6;}
+  }
+ }
+ return {...source,arrays,indices};
 }

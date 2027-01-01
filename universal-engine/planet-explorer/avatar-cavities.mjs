@@ -31,7 +31,7 @@ export function buildCavities(layers,mm){
   const k=(top?1280:1200)+(i+80)%80,col=Math.round(17+i*3.4),lip=(top?3010:2100)+col;
   const d=1-Math.abs(i/5)**2;
   for(let j=0;j<3;j++){
-   head.positions[3*k+j]=src.positions[3*lip+j]+(j===2?-.95*mm:j===1?(top?-1:1)*d*mm:0);
+   head.positions[3*k+j]=src.positions[3*lip+j]+(j===2?-.23*mm:j===1?(top?-.52:.52)*d*mm:0);
    head.morph1[3*k+j]=src.morph1[3*lip+j];
   }
   head.positions[3*k+1]-=4.4*mm*(1-d);
@@ -107,6 +107,8 @@ export function buildCavities(layers,mm){
    a.positions[3*i+1]=y-mm*.48*w+dy*(1-.28*w)+mm*curve*(dy<0?1:.18);
 
   }
+  // Retain each actor's iris hue; the shader projects the pupil on the sphere.
+  const pigment=[0,1,2].map(k=>[222,223,231,232].reduce((sum,col)=>sum+src.colors[3*(start+col)+k],0)/4);
   const apex=pos(start+227),radius=mm*30;
   const center=[apex[0]*.87,apex[1],apex[2]+mm*2.3-radius];
   for(let i=start;i<start+455;i++){
@@ -114,6 +116,7 @@ export function buildCavities(layers,mm){
    const v=unit([dx,dy,Math.sqrt(Math.max(0,radius*radius-dx*dx-dy*dy))]);
    for(let k=0;k<3;k++){
     a.positions[i*3+k]=center[k]+radius*v[k];
+    a.colors[3*i+k]=pigment[k];
     a.normals[i*3+k]=v[k];a.morph0[i*3+k]=a.morph1[i*3+k]=0;
    }
   }

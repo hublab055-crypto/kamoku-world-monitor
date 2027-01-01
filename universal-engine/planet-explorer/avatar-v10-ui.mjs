@@ -1,7 +1,7 @@
 import {avatarModelProfile,avatarModelScale,avatarModelAllowed,avatarOutfitAllowed,juvenileAvatar,JUVENILE_LOCKED_KEYS} from "./avatar-model-profiles.mjs?v=part8";
 import {AVATAR_V10_DEFAULTS,AVATAR_V10_FACE,AVATAR_V10_MODELS,AVATAR_V10_OUTFITS,normalizeAvatarV10} from "./avatar-v10.mjs?v=part8";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=part8";
-import {lookAt,multiply4,perspective} from "./render.mjs?v=part8";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=iris9";
+import {lookAt,multiply4,perspective} from "./render.mjs?v=iris9";
 import {requiresAvatarWardrobeUnlock,avatarWardrobeUnlocked,unlockAvatarWardrobe} from "./avatar-v10-wardrobe.mjs?v=1";
 import {partControls,hairStyles,normalizeAppearance,rangeText,fromReviewStorage,reviewModelKey} from "./avatar-review-parameters.mjs?v=20261227-avatar-types";
 import {AVATAR_V10_BODY,AVATAR_V10_SWIM_STYLES,AVATAR_V10_SWIM_COLORS} from "./avatar-v10-body.mjs?v=20261114-body";
@@ -68,6 +68,12 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
  }
  focusButtons.get("body").setAttribute("aria-pressed","true");
  zoomRow.after(focusRow);
+ const gaze=document.createElement("select");
+ gaze.setAttribute("aria-label","視線プレビュー（画面基準）");
+ const gazeTargets=[[0,0],[-1,0],[1,0],[0,1],[0,-1]];
+ ["正面","左","右","上","下"].forEach((name,i)=>gaze.add(option(String(i),"視線 · "+name)));
+ gaze.addEventListener("change",()=>{invalidate();});
+ focusRow.append(gaze);
  zoomInput.addEventListener("input",()=>setZoom(zoomInput.value));
  magnify.addEventListener("click",()=>{
   expanded=!expanded;dialog.classList.toggle("avatar-v10-large",expanded);
@@ -372,7 +378,7 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
     ((ap.torsoLength-100)/100)*clamp(rawY-.80,0,.68)+((ap.headLength-100)/100)*clamp(rawY-1.48,0,.26))*scale;
    const eye=[distance*Math.sin(rotation),y+.03,distance*Math.cos(rotation)];
    const vp=multiply4(perspective(.66,w/h,.035,20),lookAt(eye,[0,y,0]));
-   asset.draw(vp,identity,[-.38,.9,.72],"editor",step,{time:previewTime,fit,motion:previewAction,talking:previewAction==="talk",moving:previewAction==="walk",
+   asset.draw(vp,identity,[-.38,.9,.72],"editor",step,{time:previewTime,fit,previewGaze:gazeTargets[gaze.selectedIndex],motion:previewAction,talking:previewAction==="talk",moving:previewAction==="walk",
     motionProgress:duration?Math.min(1,previewTime/duration):0,hand:previewHand});
    if(fit.outfit==="base"&&fit.anatomy?.source!=="legacy"&&asset.proceduralAttempted&&!asset.proceduralBody)
     status.value="このモデルの骨格が不足し、人体専用の素体を生成できません。旧方式で表示しています。";
@@ -526,7 +532,7 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
  dialog.addEventListener("close",()=>{
   drafts.clear();token++;asset=null;
   pendingOutfit=null;gate.hidden=true;gateCode.value="";
-  preview?.assets.destroy();preview=null;previewAction="idle";previewTime=0;previewLast=0;motionChoice.value="idle";
+  gaze.selectedIndex=0;preview?.assets.destroy();preview=null;previewAction="idle";previewTime=0;previewLast=0;motionChoice.value="idle";
   if(raf)cancelAnimationFrame(raf);
   raf=0;
  });

@@ -85,6 +85,32 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
  vec3 L=normalize(light);
  vec3 V=normalize(uViewOrigin.xyz-vSurfacePosition*uViewOrigin.w+vec3(0.000001));
  float micro=0.0,detail=0.0,relief=0.0;
+#ifdef UE_PORTRAIT
+ if(vPortrait.z>.5){
+  kind=floor(vPortrait.z+.5);
+  rough=kind==6.?.19:kind==7.?.39:kind==8.?.32:.55;
+  if(kind==6.&&uOral.x>0){
+   vec2 q=vPortrait.xy;
+   float r=length(q),aa=clamp(fwidth(r),.012,.35);
+   float a=atan(q.y,q.x+.000001);
+   float fiber=(sin(51.*a+sin(17.*r))+.45*sin(83.*a+6.*r))*exp(-100.*aa*aa);
+   float ring=exp(-pow(abs(r-.9)*10.,2.));
+   float pupil=1.-smoothstep(.43-aa,.43+aa,r);
+   vec3 iris=mix(base*(1.+.23*fiber-.60*ring),vec3(.009,.006,.005),pupil);
+   vec3 white=vec3(.58,.52,.48)*(1.-.46*smoothstep(1.3,2.6,abs(q.x)));
+   base=mix(white,iris,1.-smoothstep(.91-aa,1.+aa,r));
+   base*=1.-.27*smoothstep(.12,.86,q.y);
+   // Light glints along the lower tear line, fixed to the opening.
+   float tear=1.-smoothstep(.0,.047,abs(vUv.y-.035));
+   base+=vec3(.12,.105,.095)*tear*sin(3.14159*clamp(vUv.x,0.,1.));
+   base+=vec3(.66,.77,.85)*(1.-smoothstep(.07,.07+aa,length(q-vec2(-.28,.32))));
+  }else if(kind==7.){
+   float grooves=avatarBand(rest,vec3(2080.,60.,-110.));
+   relief=grooves*.000023;
+   base*=1.+grooves*.034;
+  }
+ }
+#endif
  if(kind==1.0){
   // Subtle pigment mottling and fine, image-stable pores.
   detail=(avatarBand(rest,vec3(28.,57.,39.))+avatarBand(rest,vec3(77.,-39.,103.)))*.5;
@@ -99,6 +125,22 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
   relief=micro*.000019;
   base*=1.0+.075*detail+.075*micro;
   rough+=micro*.055;
+#ifdef UE_PORTRAIT
+  // Strand phase follows the lock's circular UV, including its seam.
+  float width=length(vUv);
+  if(width>.01&&vPortrait.z<.5){
+   float theta=atan(vUv.y,vUv.x+.000001);
+   float f=width<.095?7.:width<.30?12.:width<.70?52.:88.;
+   float phase=theta*f;
+   float band=sin(phase+1.3*sin(theta*5.));
+   float detailPhase=phase*3.+band+sin(theta*11.);
+   float fine=sin(detailPhase)*exp(-.16*pow(fwidth(detailPhase),2.));
+   float strand=sin(phase*7.+1.8*fine)*exp(-.11*pow(fwidth(phase)*7.,2.));
+   base*=.90+.12*band+.28*fine+.24*strand;
+   relief+=.000075*fine+.000035*strand;
+   rough=clamp(.46+.084*band+.055*fine,.31,.59);
+  }
+#endif
  }else if(kind==3.0){
   // Interlaced threads with mild dye variation and fabric sheen.
   float warp=avatarBand(rest,vec3(920.,30.,650.));

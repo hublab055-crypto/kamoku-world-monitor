@@ -1,5 +1,5 @@
-import {fitSpheres} from "./avatar-cavities.mjs?v=part8";
-import {portraitMeshes,hasPortraitGrid,centerPartHair} from "./avatar-portrait.mjs?v=part8";
+import {fitSpheres} from "./avatar-cavities.mjs?v=iris9";
+import {portraitMeshes,hasPortraitGrid,centerPartHair,fineHair} from "./avatar-portrait.mjs?v=iris9";
 import {ORBIT_FINISH} from "./orbit-finish.mjs";
 import {installWatch} from "./watch-case.mjs?v=orbitHD";
 import {dialTexture} from "./watch-dial.mjs?v=orbitHD";
@@ -9,7 +9,7 @@ import {buildEyePalette,advanceEyeContact,cameraHeadLook,eyeCameraShifts,smoothE
 import {refineAvatarFace,useAvatarFaceDetail} from "./avatar-detail.mjs?v=20270101-person-detail-merge";
 import {actorPhase,humanBuild} from "./avatar-human-motion.mjs?v=wrist4";
 import {avatarBaseModel,avatarModelScale,avatarMeshPalette,avatarModelProfile,juvenileAvatar,avatarSafeOutfit,avatarSafeAppearance} from "./avatar-model-profiles.mjs?v=part8";
-import {avatarSurfaceParams,avatarViewOrigin,AVATAR_SURFACE_GLSL} from "./avatar-surface.mjs?v=viseme5";
+import {avatarSurfaceParams,avatarViewOrigin,AVATAR_SURFACE_GLSL} from "./avatar-surface.mjs?v=iris9";
 import {shipSeatOffset} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
 import {deformAvatarV10Face} from "./avatar-v10-face.mjs?v=1";
 import {deformAvatarReviewFace} from "./avatar-review-face.mjs?v=part8";
@@ -35,7 +35,7 @@ out vec3 vColor,vNormal;
 uniform bool uPortrait,uBrunettePalette;
 uniform vec2 uSpeech;
 uniform vec2 uLipShape;
-uniform ivec3 uOral;
+uniform highp ivec3 uOral;
 out float vOrbitMask;
 out vec3 vPortrait;\nout vec3 vSurfacePosition;\nout vec2 vUv;\nout vec3 vBodyCoord;
 out vec3 vRestBodyCoord;\n${EYE_GAZE_GLSL}\nmat4 bone(int j){\n return mat4(texelFetch(uBones,ivec2(0,j),0),texelFetch(uBones,ivec2(1,j),0),texelFetch(uBones,ivec2(2,j),0),texelFetch(uBones,ivec2(3,j),0));\n}\nvoid main(){\n vec4 p=vec4(aPos+aMorph0*uMorph.x+aMorph1*uMorph.y,1.0);\n p.y+=dot(aUv,uSpeech);
@@ -166,22 +166,36 @@ out vec3 vRestBodyCoord;\n${EYE_GAZE_GLSL}\nmat4 bone(int j){\n return mat4(texe
   }
   else if(cell>=455)vPortrait.z=cell>=805?2.:1.;
   else{
-   vec2 q=vec2(float(cell%35)/34.,float(cell/35)/12.);
    vec2 shift=id<1050?uEyeShift.xy:uEyeShift.zw;
-   vec2 fade=smoothstep(vec2(0.),vec2(.18),q)*(1.-smoothstep(vec2(.82),vec2(1.),q));
-   vPortrait=vec3((q-shift*fade-.5)*vec2(5.3,1.62),6.);
+   if(uOral.x>0){
+    // Rotate the optical frame on the fitted sphere. The eyelids clip
+    // the iris naturally at the edge of the aperture.
+    float yaw=(id<1050?-.18:.18)+shift.x*1.44;
+    float pitch=shift.y*.56;
+    vec3 right=vec3(cos(yaw),0.,-sin(yaw));
+    vec3 up=vec3(-sin(yaw)*sin(pitch),cos(pitch),-cos(yaw)*sin(pitch));
+    vPortrait=vec3(dot(aNormal,right)/.293,dot(aNormal,up)/.293,6.);
+    vColor=aColor*(uBrunettePalette?vec3(.34,.27,.32):vec3(1.));
+   }else{
+    vec2 q=vec2(float(cell%35)/34.,float(cell/35)/12.);
+    vPortrait=vec3((q-shift-.5)*vec2(5.3,1.62),6.);
+   }
    float shut=smoothstep(.78,.98,uMorph.x);
-   if(uBrunettePalette)vColor*=mix(vec3(.34,.27,.32),vec3(1.),smoothstep(.83,1.12,length(vPortrait.xy)));
    vColor=mix(vColor,vec3(.11,.046,.027),shut);
    if(shut>.92)vPortrait.z=2.;
   }
- }\n vUv=aUv;\n}`;
+ }\n vUv=aUv;
+ if(uPortrait&&uOral.x>0&&gl_VertexID<2100&&gl_VertexID%1050<455){
+  int c=gl_VertexID%1050;
+  vUv=vec2(float(c%35)/34.,float(c/35)/12.);
+ }\n}`;
 const FS=`#version 300 es\nprecision highp float;\nin vec3 vColor,vNormal;
 #define UE_PORTRAIT
 in float vOrbitMask;
 in vec3 vPortrait;\nin vec2 vUv;\nin vec3 vBodyCoord;
 in vec3 vRestBodyCoord;\nuniform vec3 uLight;\nuniform sampler2D uColorTexture;\nuniform bool uTextured,uLinearColor,uGloves;\nuniform vec3 uGloveColor;\nuniform bool uSwimBody,uSwimFabric;\nuniform int uSwimStyle;\nuniform vec3 uSwimColor;
 uniform bool uAnatomy;\nuniform vec3 uStudyLimbs;\nuniform vec4 uStudyLandmarks;\nuniform float uOpacity;
+uniform highp ivec3 uOral;
 uniform vec3 uProfileTint;
 uniform vec4 uProfileHair; uniform bool uDial,uCase;\nout vec4 fragColor;\n${AVATAR_SURFACE_GLSL}\n${ORBIT_FINISH}\nvoid main(){\n vec4 texel=uTextured?texture(uColorTexture,vUv):vec4(1.0);\n // Skin covers the globe beyond its palpebral aperture.
  if(texel.a<.1||vOrbitMask>.015)discard; if(uCase||uDial){
@@ -251,7 +265,7 @@ uniform vec4 uProfileHair; uniform bool uDial,uCase;\nout vec4 fragColor;\n${AVA
   float navelMark=length(vec2(vRestBodyCoord.x/.014,(vRestBodyCoord.y-uStudyLandmarks.y)/.016));
   color=mix(color,color*vec3(.61,.52,.49),.63*front*(1.0-smoothstep(.65,.84,navelMark)));
  }
- if(uSurfaceParams.x>.5)color=avatarSurfaceLighting(color/(.6+.4*sun),vNormal,vRestBodyCoord,uLight);\n if(uLinearColor)color=mix(color*12.92,1.055*pow(color,vec3(1.0/2.4))-.055,step(vec3(.0031308),color));
+ if(uSurfaceParams.x>.5||(uOral.x>0&&vPortrait.z==6.))color=avatarSurfaceLighting(color/(.6+.4*sun),vNormal,vRestBodyCoord,uLight);\n if(uLinearColor)color=mix(color*12.92,1.055*pow(color,vec3(1.0/2.4))-.055,step(vec3(.0031308),color));
  fragColor=vec4(color,clamp(uOpacity,0.0,1.0));\n}`;
 function compile(gl,type,src){
  const shader=gl.createShader(type);gl.shaderSource(shader,src);gl.compileShader(shader);
@@ -515,7 +529,9 @@ export class SkinnedFrontierAsset{
   instance.faceDetail=faceDetail;
   gl.uniformMatrix4fv(this.u.uAvatar,false,asFloat(avatar));
   gl.uniform4fv(this.u.uViewOrigin,asFloat(viewOrigin));
-  const shifts=gazeState?smoothEyeShifts(gazeState,eyeCameraShifts(gazeView(avatar),avatar,rig,pose,this.eyePalette,contact),dt):[0,0,0,0];
+  const shifts=id==="editor"&&opts.previewGaze&&this.eyePalette?
+   this.eyePalette.signs.flatMap(([sx,sy])=>[sx*opts.previewGaze[0]*.15,sy*opts.previewGaze[1]*.20]):
+   gazeState?smoothEyeShifts(gazeState,eyeCameraShifts(gazeView(avatar),avatar,rig,pose,this.eyePalette,contact),dt):[0,0,0,0];
   gl.uniform4fv(this.u.uEyeShift,asFloat(shifts));
   gl.uniform1i(this.u.uEyePalette,2);
   gl.uniform1f(this.u.uScale,rig.scale);
@@ -601,7 +617,10 @@ export class SkinnedFrontierAsset{
      const hair=centerPartHair((part.detail||part).source);
      if(hair)part.center={...mesh(gl,hair),texture:part.texture};
     }
-    if(part.center)m=part.center;
+    if(part.center){
+     if(faceDetail&&!part.fibers)part.fibers={...mesh(gl,fineHair(part.center.source)),texture:part.texture};
+     m=faceDetail?part.fibers:part.center;
+    }
    }
    const source=m.source;
    if(source.watchSide){
@@ -635,10 +654,10 @@ export class SkinnedFrontierAsset{
    gl.uniform1i(this.u.uSwimBody,Boolean(outfit==="swim"&&!useOriginalSwim&&surface&&(source.proceduralAnatomy||source.name==="V10 generated full body skin"))?1:0);
    gl.uniform1i(this.u.uSwimFabric,Boolean(useOriginalSwim&&source.wardrobe?.includes("swim")&&/(?:suit|swim|trunk)/i.test(source.name||""))?1:0);
    gl.uniform1i(this.u.uAnatomy,Boolean(outfit==="base"&&source.wardrobe?.includes("base")&&surface&&/(?:body|torso|trunk|chest)/i.test(source.name||""))?1:0);
-   gl.uniform1f(this.u.uReviewHairMesh,source.name==="Layered hair"?(m===part.center?2:1):0);
+   gl.uniform1f(this.u.uReviewHairMesh,source.name==="Layered hair"?(m===part.center||m===part.fibers?2:1):0);
    const palette=avatarMeshPalette(opts.fit?.model,source.name);
    gl.uniform3fv(this.u.uProfileTint,asFloat(palette.tint));
-   gl.uniform4fv(this.u.uProfileHair,asFloat(palette.hair?[...palette.hair,m===part.center ? .97:.90]:[0,0,0,0]));
+   gl.uniform4fv(this.u.uProfileHair,asFloat(palette.hair?[...palette.hair,m===part.center||m===part.fibers ? .97:.90]:[0,0,0,0]));
    this.applyFace(m,opts.fit);
    const glove=outfit==="space"&&source.gloveColor;
    gl.uniform4fv(this.u.uSurfaceParams,asFloat(avatarSurfaceParams(source,{isV10:rig.isV10,outfit,age:surfaceAge,glove:!!glove})));
@@ -692,7 +711,7 @@ export class SkinnedFrontierAsset{
  }
  destroy(){
   this.disposed=true;const gl=this.gl;
-  for(const part of this.meshes||[])for(const m of [part,part.detail,part.center].filter(Boolean)){
+  for(const part of this.meshes||[])for(const m of [part,part.detail,part.center,part.fibers].filter(Boolean)){
    for(const b of m.buffers)gl.deleteBuffer(b);
    gl.deleteBuffer(m.indices);gl.deleteVertexArray(m.vao);
    if(m.eyePalette?.tex)gl.deleteTexture(m.eyePalette.tex);

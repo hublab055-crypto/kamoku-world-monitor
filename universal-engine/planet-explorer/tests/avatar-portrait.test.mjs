@@ -171,3 +171,34 @@ test("center part keeps the original hair and rig reusable",()=>{
  assert.equal(hair.indices,base.indices);
  assert.equal(centerPartHair(rig.primitives.find(hasPortraitGrid)),null);
 });
+
+import {fineHair} from "../avatar-portrait.mjs";
+import {deformAvatarReviewFace} from "../avatar-review-face.mjs";
+test("Type 19 upper iris stays in front of the face shell on both sides",()=>{
+ const parts=portraitMeshes(rig),shape=normalizeAvatarV10("player",{model:"type19"}).appearance;
+ function fitted(name){
+  const mesh=refineAvatarFace(parts.get(rig.primitives.find(p=>p.name===name)));
+  return fitSpheres(mesh,deformAvatarReviewFace(mesh,shape,rig.faceLandmarks,true,false)).positions;
+ }
+ const p=fitted("Face and skull"),eye=fitted("Eyes, brows and lips");
+ for(const start of [0,1050])for(const row of [8,10,11]){
+  const j=(start+row*35+17)*3;
+  let depth=-Infinity;
+  for(let i=0;i<p.length;i+=3){
+   if(Math.hypot(p[i]-eye[j],p[i+1]-eye[j+1])<.003)depth=Math.max(depth,p[i+2]);
+  }
+  assert.ok(Number.isFinite(depth)&&depth<eye[j+2]);
+ }
+});
+test("near hair strands keep valid indices, skin weights and the distant mesh",()=>{
+ const base=centerPartHair(rig.primitives.find(p=>p.name==="Layered hair"));
+ const original=base.arrays.positions.slice(),hair=fineHair(base);
+ assert.deepEqual(base.arrays.positions,original);
+ const n=hair.arrays.positions.length/3;
+ assert.equal(n-original.length/3,84*24*2);
+ assert.ok(hair.indices.every(i=>i<n));
+ for(const buf of Object.values(hair.arrays))assert.ok(buf.every(Number.isFinite));
+ for(let i=original.length/3;i<n;i++){
+  assert.ok(Math.abs(hair.arrays.weights.subarray(i*4,i*4+4).reduce((x,y)=>x+y,0)-1)<1e-4);
+ }
+});
