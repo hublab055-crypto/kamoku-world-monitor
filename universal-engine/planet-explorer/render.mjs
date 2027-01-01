@@ -1,6 +1,6 @@
 import {solarAtlas,shadowFragment} from "./solar-shadows.mjs?v=1";
-import {sortiePose} from "./landing-m01.mjs";
-import {scarUniform,inspectorPose} from "./landing-inspection.mjs?v=sortie-1";
+import {sortiePose} from "./landing-m01.mjs?v=m01-walk-1";
+import {scarUniform,inspectorPose} from "./landing-inspection.mjs?v=m01-walk-1";
 import {detailedSphere,planetProgram} from "./planet-detail.mjs?v=hd27";
 import {createOrbitSky,flybyRocks} from "./terra-orbit.mjs?v=hd27";
 import {planetDistance,bedCamera,approachCenter,cabinLight,skidMotion,preEntryPose} from "./monitor-opening.mjs?v=continuous-fall-2";
@@ -2040,7 +2040,7 @@ export class ExplorerRenderer{
  // Stylised original game-unit meshes; reuse pooled primitive geometry.
  drawHostileMech(vp,base,unit){
   const root=multiply4(base,rotateY(-unit.yaw)),tint=unit.checking?[1,.74,.34]:unit.security?[.48,.82,1]:unit.flash>0?[1,.55,.35]:[.68,.37,.30];
-  const parts=mechVisual({id:"hostile",gear:unit.utility?{hand:"drill",left:"grapple",shoulder:"none"}:{hand:"autocannon",shoulder:"cannon"}},{x:0,y:0,z:0,yaw:0,mechStance:unit.stance??(unit.utility?.8:unit.security?0:1),thrust:unit.thrust,gaitPhase:unit.gaitPhase??0,gaitBlend:unit.gaitBlend??0,gaitForward:1,actionTime:unit.actionTime??0,actionSlot:"hand"});
+  const parts=mechVisual({id:"hostile",gear:unit.utility?{hand:"drill",left:"grapple",shoulder:"none"}:{hand:"autocannon",shoulder:"cannon"}},{x:0,y:0,z:0,yaw:0,mechStance:unit.stance??(unit.utility?.8:unit.security?0:1),thrust:unit.thrust,gaitPhase:unit.gaitPhase??0,gaitBlend:unit.gaitBlend??0,gaitForward:unit.gaitForward??1,gaitSide:unit.gaitSide??0,actionTime:unit.actionTime??0,actionSlot:"hand"});
   for(const p of parts)for(const q of p.details??[]){const mesh=this.ownerPrimitiveMeshes[q.shape];if(!mesh)continue;
    const rotation=multiply4(rotateY(q.ry??0),q.axis==="x"?rotZ(-Math.PI/2):rotX(q.rx??0)),scale=scale3(q.w,q.h,q.d),local=q.center?multiply4(translate(0,-q.h/2,0),scale):scale;
    const m=multiply4(root,multiply4(translate(q.x,q.y,q.z),multiply4(rotation,local)));
