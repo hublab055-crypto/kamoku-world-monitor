@@ -1757,6 +1757,8 @@ html[data-monitor-flight]:not([data-opening]) #monitor-lesson {top:auto!importan
   <button id="crew-join">LAN番号で参加</button></div>
  </div>
  <div id="crew-live" hidden>
+  <div id="crew-phase" aria-live="polite"></div>
+  <button type="button" id="crew-travel" hidden>全員で離陸・自動航行</button>
   <div id="crew-share-box">
    <details id="crew-invite" hidden>
     <summary>招待QRコード</summary>
@@ -1785,7 +1787,7 @@ html[data-monitor-flight]:not([data-opening]) #monitor-lesson {top:auto!importan
 <script>
 /* Never start the shared game with unscoped storage on a monitor URL. */
 if(new URLSearchParams(location.search).get("edition")!=="monitor"||window.ueMonitor?.ready){
- document.write('<script type="module" src="./app.mjs?v=0.9x-m02-2-animals9-rin41c-points2-solo10"><\/script>');
+ document.write('<script type="module" src="./app.mjs?v=0.9x-m02-2-animals9-rin41c-points2-solo10-flight11"><\/script>');
  document.write('<script type="module" src="./ui-visibility.mjs?v=20261112-pilot"><\/script>');
 }else{location.replace("../monitor/?error=storage");}
 </script>

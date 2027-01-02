@@ -156,7 +156,7 @@ import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShi
 import {bodyById} from "./solar-system.mjs?v=ecology1";
 import {CAPTURE_DURATION_SECONDS,capturePose,captureStars,captureStarGeometry} from "./custody-effects.mjs?v=0.9i-capture";
 import {GUARD_POSTS} from "./law-system.mjs?v=0.9e-guard";
-import {sub,dot,cross,norm,lookAt,multiply4,perspective} from "./camera-matrix.mjs?v=points1";
+import {sub,dot,cross,norm,lookAt,multiply4,perspective} from "./camera-matrix.mjs?v=points2";
 const CONTACT_HULL_SCALE={fighter:[.55,.6,.6],carrier:[3.4,1.5,3.6],battleship:[2.0,1.5,2.8],cargo:[1.65,1.7,2.5]};
 // The cockpit gun uses a different FOV. Lift its projected tip onto the
 // physical muzzle depth plane once, then keep the offset fixed in world axes.
@@ -1120,7 +1120,7 @@ export function shipJetTransforms(v,input,cube){
 }
 
 import {crewStyle,pocketMeshes} from "./pocket-crew.mjs?v=8";
-import {present} from "./multiplayer.mjs?v=9";
+import {present} from "./multiplayer.mjs?v=11";
 import {playerLook,animalStyle} from "./player-animal.mjs?v=9";
 export class ExplorerRenderer{
  // The emergency landing site deliberately has no pioneer village in
@@ -2227,7 +2227,7 @@ export class ExplorerRenderer{
   const seatZ=driver.kind==="sample"?.35:driver.kind==="motorcycle"?.26:-.19;
   const seatTop=driver.kind==="sample"?1.01+((p.spec?.wheelRadius??.32)-.32):driver.kind==="motorcycle"?.885:.795;
   const root=multiply4(translate(p.x-cx,p.y,p.z-cz),multiply4(rotateY(-p.yaw),multiply4(rotX(pitch),rotZ(-(p.bank??0)))));
-  for(const [id,x] of driver.twoSeats?(this.monitorStory?.stage==="return"?[["player",-MONITOR_BUGGY_LAYOUT.seatOffset],["navigator",MONITOR_BUGGY_LAYOUT.seatOffset]]:[["navigator",-MONITOR_BUGGY_LAYOUT.seatOffset],["player",MONITOR_BUGGY_LAYOUT.seatOffset]]):[["player",0]]){
+  for(const [id,x] of driver.online?[["player",-MONITOR_BUGGY_LAYOUT.seatOffset]]:driver.twoSeats?(this.monitorStory?.stage==="return"?[["player",-MONITOR_BUGGY_LAYOUT.seatOffset],["navigator",MONITOR_BUGGY_LAYOUT.seatOffset]]:[["navigator",-MONITOR_BUGGY_LAYOUT.seatOffset],["player",MONITOR_BUGGY_LAYOUT.seatOffset]]):[["player",0]]){
    const seat=multiply4(root,multiply4(translate(x,0,seatZ),rotateY(Math.PI)));
    if(this.drawAvatarV10("buggy-seat:"+id,vp,seat,light,dt,{fitOverride:this.avatarV10[id],motion:"Seated",shipSeatTop:seatTop}))continue;
    const key="buggy-driver-"+id;if(!this.shipCrewFallbacks.has(key))this.shipCrewFallbacks.set(key,new Mesh(this.gl,triangleSoupToIndexed(createShipCrewStandIn({id},true))));
@@ -3792,7 +3792,7 @@ export class ExplorerRenderer{
    const arrival=arriving&&
     this.shipArrivalPreview?.bodyId===v.flightBodyId?this.shipArrivalPreview:null;
    const groundTerrain=arrival?.terrain||this.terrain;
-   let site=arrival?.site||(arriving&&v.flightBodyId!==this.planet.id?null:
+   let site=(v.sharedReplica&&(arriving?v.landingSite:v.launchSite))||arrival?.site||(arriving&&v.flightBodyId!==this.planet.id?null:
     this.surfaceStarship?.present(this.planet.id)?this.surfaceStarship:
     v.launchSite?.bodyId===this.planet.id?v.launchSite:null);
    let residualEast=preEntry?.airEast??v.airEast??0,residualNorth=preEntry?.airNorth??v.airNorth??0,cloudCenterEast=0,cloudCenterNorth=0;
@@ -4283,7 +4283,7 @@ export class ExplorerRenderer{
     const xrBody=xr?.mode==="vr",playerV10Ready=this.avatarV10Assets.get(this.avatarV10.player.model);
    this.drawSecurityArmory(vp,person,!xr&&!crewCamera&&!chase&&!remote&&!v.seated);
    if(pilotEntry)this.drawMechPilot(pilotEntry,vp,dt,person.suitOn);
-   this.drawGuests(vp,[-.3,.9,.52],dt,pilotEntry||person.buggyMounted?null:{
+   this.drawGuests(vp,[-.3,.9,.52],dt,{
     zone:"ship:"+(person.deck||"upper"),x:person.x,z:person.z,
     y:deckHeight(person.deck||"upper",person.z,person.hatchPassable,person.rampEndY),
     yaw:person.yaw||0,motion:v.seated?"Seated":person.greetings?.playerMoving?"walk":"idle"
@@ -5502,7 +5502,7 @@ export class ExplorerRenderer{
   if(!v?.active)return undefined;
   const p=v.interior;
   const control=this.hangarBuggyControl?.();
-  if(!p||p.buggyMounted||v.carrierDocking?.visitor||control?.mechAccess?.inside)return null;
+  if(!p||v.carrierDocking?.visitor||control?.mechAccess?.inside&&!p.buggyMounted)return null;
   const {model,outfit}=playerLook(this);
   return {zone:"ship:"+(p.deck||"upper"),x:p.x,z:p.z,model,outfit:outfit||"work",
    y:deckHeight(p.deck||"upper",p.z,p.hatchPassable,p.rampEndY),
@@ -5523,7 +5523,7 @@ export class ExplorerRenderer{
     this.guestFits.set(id,{key,fit});
    }
    this.drawAvatarV10(id,vp,transform,light,dt,{fitOverride:this.guestFits.get(id).fit,
-    moving:t.motion==="walk"||t.motion==="run",motion:t.motion});
+    moving:t.motion==="walk"||t.motion==="run",motion:t.motion,shipSeatTop:t.rideSeat?1.01:undefined});
    return projectScreen(vp,[a.x,a.y+2.05,a.z]);
   });
  }
