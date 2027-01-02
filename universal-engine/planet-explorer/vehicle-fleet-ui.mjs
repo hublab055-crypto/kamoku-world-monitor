@@ -4,7 +4,7 @@ import {mechNavigationCandidates,mechNavigationInput,mechNavManual} from "./mech
 import {mechLockCandidates,installMechTargetButtons,mechActionLabel} from "./mech-lock-ui.mjs?v=20261231-m01-utility";
 import {planMechReturn,advanceMechReturn,mechTelemetry} from "./mech-return.mjs?v=m01-20270102";
 import {mechDefenseCommand} from "./mech-defense.mjs?v=20261228-mech-arsenal";
-import {launchMechCase,clearMechEffects} from "./mech-projectiles.mjs?v=m01-line5";
+import {launchMechCase,clearMechEffects} from "./mech-projectiles.mjs?v=m01-center6";
 import {mechCargoAction,MECH_CARGO_LIMIT} from "./mech-cargo.mjs?v=20261229-mech-return";
 import {mechParkYaw,MECH_BOOT_SECONDS,mechCanMount,mechReady,canMechEVALaunch,beginMechEVALaunch,mechCapacity,mechEquipmentCommand,restoreMechSystems,resupplyMech,MECH_EVA_RADIUS,coolMechSystems,MECH_FUEL_MAX,mechLockedContact,advanceMechWeaponCycle,mechWeaponState,repairMechHull} from "./mech-mission.mjs?v=m01-fall3";
 import {installMechSticks} from "./mech-stick-ui.mjs?v=m01-20270102";
@@ -237,6 +237,7 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
   const dx=target.x-p.x,dz=target.z-p.z,dy=target.y-p.y-(p.spec?.eyeHeight??4.42);
   p.trackingPath=false;p.lockId=target.id;p.yaw=Math.atan2(dx,-dz);lookYaw=0;lookPitch=Math.max(-1.25,Math.min(1.25,Math.atan2(dy,Math.hypot(dx,dz))));p.aimPitch=lookPitch;
  }
+ let sightCamera=null;
  function fireSlot(slot,quiet=false){
   const f=model.fleet,p=f.drive,item=f.get(f.activeId),ctx=getSurfaceContext();
   const deny=message=>{if(!quiet)log(message);return false;};
@@ -251,7 +252,7 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
   if(p.lockId&&!gear.tool&&gear.range>5&&!lock)return deny("選択中の目標はこの装備の射程外");
   const before=restoreMechSystems(item.mechSystems),fire=mechEquipmentCommand(item.mechSystems,id,"fire",id==="missile"?(p.missileSalvo??1):1);
   if(!fire.ok)return deny(fire.message);
-  const [yaw,pitch]=view(p);p.gunYaw=yaw;p.gunPitch=pitch;const r=ctx.mechAction?.({...gear,slot,id,count:fire.fired??1},p,yaw,pitch,lock?.id??null);
+  const [yaw,pitch]=view(p);p.gunYaw=yaw;p.gunPitch=pitch;const r=ctx.mechAction?.({...gear,slot,id,sightCamera,count:fire.fired??1},p,yaw,pitch,lock?.id??null);
   if(!r?.ok){item.mechSystems=before;return deny(r?.message??"装備を使用できません");}
   cooldowns[slot]=gear.cooldown;p.actionTime=gear.range<=5?.45:.24;p.actionSlot=slot;
   try{save();}catch{log("射撃済み：装備の保存に失敗。保存を再実行してください");}
@@ -553,7 +554,12 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
  const result=transactFleet(model,ledger,(fleet,floor)=>{if(a==="dismantle")fleet.dismantle(floor,id);else if(a==="build"){const n=+q("count").value,m=n===2?2:n/2,rs={frame:[roleFields.frame.value],wheels:Array.from({length:n},(_,i)=>roleFields["wheel"+i].value),axles:Array.from({length:m},(_,i)=>roleFields["axle"+i].value),...Object.fromEntries(["drive","seat","steering","brake","throttle"].map(k=>[k,roleFields[k].value]))};fleet.build(floor,rs,{name:q("name").value,axleZ:q("axleZ").value.split(",").map(s=>s.trim()===""?NaN:Number(s)/1000),engineZ:num("engineZ")/1000,driveMode:q("mode").value,driveAxle:+q("driven").value,ratio:num("ratio"),mass:num("mass")});}else throw Error("操作不正");});log(result.message);refresh();});
  q("vehicle").addEventListener("change",refresh);panel.append(section);refresh();
  return {
- updateMechTargets(project){const p=model.fleet.drive,visible=!mechPanel.hidden;
+ updateMechTargets(project,camera,offset=[0,0,0]){const p=model.fleet.drive,visible=!mechPanel.hidden;
+  // Keep the actual rendered ray, including terrain clearance and orbital rebasing.
+  sightCamera=project&&camera&&p?.spec?.mech?{
+   eye:camera.eye.map((v,i)=>v+offset[i]),
+   direction:camera.target.map((v,i)=>v-camera.eye[i])
+  }:null;
   const occupied=targetButtons.markers(visible?lockCandidates:[],project,p?.lockId);
   destinationButtons.markers(visible?navCandidates.filter(t=>!t.waypoint||t.id===navJob?.id):[],project,navJob?.id,{limit:5,occupied});
  },
@@ -694,7 +700,7 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
   mechPanel.querySelector('[data-hold="down"]').textContent=p.flightEngaged?"後退":"↓ 降下";
   mechButton("wire").hidden=!p.space;
   mechButton("wire").textContent=p.wire?"切離 "+Math.round(p.wire.distance??0)+"m":"ワイヤー";
-  mechButton("sight").hidden=third||!["hand","left"].some(k=>["autocannon","shotgun"].includes(item.gear[k])&&item.mechCargo?.hand!==k);
+  mechButton("sight").hidden=!["hand","left"].some(k=>["autocannon","shotgun"].includes(item.gear[k])&&item.mechCargo?.hand!==k);
   if(mechButton("sight").hidden)p.sight=false;
   mechButton("sight").textContent=p.sight?"照準解除":"照準";
   p.sightBlend=(p.sightBlend??0)+(Number(!!p.sight)-(p.sightBlend??0))*Math.min(1,dt*15);
