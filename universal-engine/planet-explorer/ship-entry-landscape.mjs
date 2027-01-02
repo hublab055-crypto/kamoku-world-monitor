@@ -1,5 +1,6 @@
 /** Ship approach scenery. All local distances are metres; no planet-sized mesh
  * is used after entry. Rendering only: flight physics/save formats are unchanged. */
+import {patchContactHeight} from "./monitor-tutorial.mjs";
 import {groundCloudGeometry,cloudWind} from "./ground-clouds.mjs?v=ecology1";
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
 /** Guided demo descent: steep nose-down entry, then smooth flare to level
@@ -38,13 +39,17 @@ export function openingLandscapePhase(phase,opening,pose){
 // interpolates the coarse vertices, then the overlapping coarse cells are
 // omitted. It is one continuous surface, not a flat tile on top of a sphere.
 const TERRAIN_TIERS=[[32000,32],[6000,24],[1000,40],[250,32]];
-export function airborneTerrainGeometry(sample,planetRadiusM){
- const patches=TERRAIN_TIERS.map(([r,n])=>sample(r,n));
+export function airborneTerrainGeometry(sample,planetRadiusM,{wide=false}={}){
+ // A wider outer tier prevents empty corners on landscape screens near 23 km.
+ const tiers=wide?[[96000,48],...TERRAIN_TIERS]:TERRAIN_TIERS;
+ const patches=tiers.map(([r,n])=>sample(r,n));
  const out={positions:[],normals:[],colors:[],indices:[]};
+ const grids=[];
  for(let k=0;k<patches.length;k++){
-  const patch=patches[k], [radius,n]=TERRAIN_TIERS[k], next=TERRAIN_TIERS[k+1]?.[0]??0;
+  const patch=patches[k], [radius,n]=tiers[k], next=tiers[k+1]?.[0]??0;
   const pos=patch.vertices??patch.positions,offset=out.positions.length/3;
-  const parent=patches[k-1],parentSpec=TERRAIN_TIERS[k-1];
+  const parent=patches[k-1],parentSpec=tiers[k-1];
+  grids.unshift({radiusM:radius,resolution:n,offset:3*offset});
   const interpolate=(array,component,x,z)=>{
    const [r,res]=parentSpec,d=2*r/res;
    const u=clamp((x+r)/d,0,res),v=clamp((r-z)/d,0,res);
@@ -78,6 +83,14 @@ export function airborneTerrainGeometry(sample,planetRadiusM){
    out.indices.push(a,c,b,b,c,e);
   }
  }
+ // Sample the rendered triangles (including border stitching and curvature),
+ // rather than planting roofs and trees on a different resolution of terrain.
+ const heights=Float32Array.from(out.positions);
+ for(const g of grids)g.vertices=heights.subarray(g.offset,g.offset+3*(g.resolution+1)**2);
+ out.heightAt=(x,z)=>{
+  const r=Math.max(Math.abs(x),Math.abs(z));
+  return patchContactHeight(grids.find(g=>r<=g.radiusM),x,z);
+ };
  return out;
 }
 // A low deck and two broader, elevated cloud banks. They occupy real
@@ -93,7 +106,7 @@ export function flightCloudLayers({pressure=1,weather={},seed=77,centerEast=0,ce
  const wind=cloudWind({...weather,cloudCover:cover},latitude,timeDays);
  return CLOUD_TIERS.map(({height,scale,vertical},i)=>{
   const geometry=groundCloudGeometry({seed:(Number(seed)||77)+i*173,cx:centerEast/scale,
-   cz:-centerNorth/scale,radius:4000,baseElevation:0,cloudCover:cover,precipitation:weather.precipitation});
+   cz:centerNorth/scale,radius:4000,baseElevation:0,cloudCover:cover,precipitation:weather.precipitation});
   // Storm clouds have a lower base. Centre both kinds of cloud around
   // the same flight altitude used by the crossing haze.
   const storm=weather.precipitation&&weather.precipitation!=="none";

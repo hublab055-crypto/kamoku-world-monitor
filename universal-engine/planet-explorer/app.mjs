@@ -1,3 +1,4 @@
+import {descentOpacity} from "./aerial-scene.mjs";
 import {refreshSurvey,skyName} from "./surface-survey.mjs";
 import {habitatAt} from "./surface-ecology.mjs";
 import {deckFlight,recoverFlight,securitySeal} from "./landing-m01.mjs?v=manta1";
@@ -78,7 +79,7 @@ import {ShipJourney} from "./ship-journey.mjs?v=nav5";
 import {SHIP_CREW,SHIP_STATIONS,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=nav5";
 import {SurfaceStarship} from "./surface-starship.mjs?v=20270101-bridge-five";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
-import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261222-walk-clearance";
+import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=approach2";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
 import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=cabinStudio1";
 import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20270101-departure-rescue";
@@ -89,7 +90,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=ecology1";
 import {Weather} from "../planet/weather-engine.mjs?v=ecology1";
 import {ExplorerController} from "./controller.mjs?v=ecology1";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=ecology1";
-import {ExplorerRenderer} from "./render.mjs?v=ecology1";
+import {ExplorerRenderer} from "./render.mjs?v=approach2";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {RESCUE_STAGES,COMMS,RESCUE_WAVES,prepareRescueWave,waveTargets,rescueState,advanceRescueWave,recordRetreat,acceptStarway,RESCUE_M01,isRescueM01} from "./monitor-episode.mjs?v=20270101-departure-rescue";
@@ -3116,10 +3117,12 @@ function updateDescentOverlay(altitudeM){
  // The cockpit and chase view have their own entry effects.
  const mech=!!activeMechPose();
  const layer=$("descent-atmosphere");
- layer.style.setProperty("--descent-fog",(state.fog*(mech?.08:1)).toFixed(3));
- layer.style.setProperty("--descent-clouds",(state.clouds*(mech?.12:1)).toFixed(3));
- layer.style.setProperty("--descent-air",(state.atmosphere*(mech?.22:1)).toFixed(3));
- layer.style.setProperty("--descent-glow",(state.glow*(mech?0:1)).toFixed(3));
+ const cover=altitudeM>100&&altitudeM<250000?weather.sample(controller.lat,controller.lon).cloudCover:0;
+ const a=descentOpacity(state,cover,bodyById(planet.id)?.pressure??1,mech,voyage?.active,renderer.fogMode);
+ layer.style.setProperty("--descent-fog",a.fog.toFixed(3));
+ layer.style.setProperty("--descent-clouds",a.clouds.toFixed(3));
+ layer.style.setProperty("--descent-air",a.atmosphere.toFixed(3));
+ layer.style.setProperty("--descent-glow",a.glow.toFixed(3));
  const stage=$("descent-phase");
  if(stage.textContent!==state.stage)stage.textContent=state.stage;
 }

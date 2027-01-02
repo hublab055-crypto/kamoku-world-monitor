@@ -1,3 +1,5 @@
+import {districtGLSL} from "./district-shader.mjs";
+import {AerialScene,orbitFrame,plantSectors,visibleRanges} from "./aerial-scene.mjs";
 import {precipitationProgram,particleCount} from "./precipitation.mjs";
 import {atmosphereMesh,atmosphereShader} from "./m01-atmosphere.mjs?v=m01-fall3";
 import {shipPlumes} from "./ship-thrust.mjs?v=manta1";
@@ -9,7 +11,7 @@ import {watchGeometry} from "./watch-case.mjs?v=orbitHD";
 import {solarAtlas,shadowFragment} from "./solar-shadows.mjs?v=1";
 import {sortiePose} from "./landing-m01.mjs?v=manta1";
 import {scarUniform,inspectorPose} from "./landing-inspection.mjs?v=manta1";
-import {detailedSphere,planetProgram} from "./planet-detail.mjs?v=ecology1";
+import {detailedSphere,planetProgram} from "./planet-detail.mjs?v=approach2";
 import {createOrbitSky,flybyRocks} from "./terra-orbit.mjs?v=hd27";
 import {planetDistance,bedCamera,approachCenter,cabinLight,skidMotion,preEntryPose} from "./monitor-opening.mjs?v=continuous-fall-2";
 import {bridgePortraitFov,bridgeTouch} from "./bridge-layout.mjs?v=20270101-forward";
@@ -82,7 +84,7 @@ import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-ali
 import {geoNormal,geoOffset,geoLocal,eastNorthUp,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=ecology1";
 import {buildRiverWaterPatch} from "./landscape-relief.mjs";
 import {regionalLakeMesh} from "./regional-landforms.mjs";
-import {buildDistantLandscape} from "./distant-landscape.mjs?v=ecology1";
+import {buildDistantLandscape} from "./distant-landscape.mjs?v=approach2";
 import {groundCloudGeometry,cloudWind} from "./ground-clouds.mjs?v=ecology1";
 import {BUILD_KINDS} from "./construction-system.mjs?v=0.8h-church";
 import {OWNER_BUILDING_KINDS} from "./owner-world.mjs?v=0.9c-asset-v2";
@@ -105,7 +107,7 @@ import {shipCabinGeometry,CABIN_FURNITURE} from "./ship-cabin-geometry.mjs?v=0.8
 import {shipLocalToWorld,shipWorldToLocal,isShipWalkable,SHIP_HELM,SHIP_DOOR} from "./shipboard.mjs?v=0.8n-crew-walking";
 import {isAquaticAction,swimmingPresentation} from "./swim-motion.mjs?v=0.8q-splash";
 import {SEA_SITE_TYPES,seabedPatch} from "./ocean-exploration.mjs?v=0.8o-seabed";
-import {orbitalTerrainTier,buildOrbitalTerrainTile} from "./orbit-terrain-lod.mjs?v=ecology1";
+import {orbitalTerrainTier,buildOrbitalTerrainTile} from "./orbit-terrain-lod.mjs?v=approach2";
 import {globeIslandGeometry} from "./island-visuals.mjs?v=0.8p-island-globe";
 import {buildOriginalModel} from "../original-assets/original-models.mjs";
 import {jointTransformsV2} from "./rig-v2.mjs";
@@ -142,7 +144,7 @@ import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20270101-bridge-
 import {windshieldTelemetry,windshieldBodyId,compassLabel,pitchLadderOffset} from "./ship-windshield-hud.mjs?v=roof-motion-1";
 import {starshipDescentHeight} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
 import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=manta1";
-import {openingLandscapePhase,airborneTerrainGeometry,flightCloudLayers,cloudCrossingHaze} from "./ship-entry-landscape.mjs?v=ecology1";
+import {openingLandscapePhase,airborneTerrainGeometry,flightCloudLayers,cloudCrossingHaze} from "./ship-entry-landscape.mjs?v=approach2";
 import {shipCameraPose} from "./ship-view-controls.mjs?v=20270101-bridge-five";
 import {starfieldGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20270101-departure-rescue";
 import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=manta1";
@@ -216,12 +218,12 @@ export function multiply4(a,b){
 const VERT=["#version 300 es","precision highp float;","layout(location=0) in vec3 aPos;","layout(location=1) in vec3 aNorm;","layout(location=2) in vec3 aColor;","layout(location=3) in vec4 aInstance;","layout(location=4) in vec2 aFacing;","uniform mat4 uMvp;uniform float uInstanced;uniform float uPlantWind;uniform float uPlantClock;","uniform float uHull;out vec3 vLocal,vEye;out vec3 vN;out vec3 vC;out float vDepth;","void main(){"," vec3 p=aPos,n=aNorm;"," if(uInstanced>0.5){","  float c=aFacing.x,s=aFacing.y;","  p=vec3((aPos.x*c+aPos.z*s)*aInstance.w,aPos.y*aInstance.w,(-aPos.x*s+aPos.z*c)*aInstance.w)+aInstance.xyz;","  n=vec3(aNorm.x*c+aNorm.z*s,aNorm.y,-aNorm.x*s+aNorm.z*c);","  float sway=min(2.0,max(0.0,aPos.y)*0.22);","  float phase=uPlantClock*1.65+aInstance.x*0.13+aInstance.z*0.09;","  p.x+=sin(phase)*uPlantWind*sway; p.z+=cos(phase*0.78)*uPlantWind*sway;"," }"," vLocal=p;vEye=vec3(0.);"," if(uHull>.5){vec4 eye=inverse(uMvp)*vec4(0.,0.,-1.,0.);vEye=eye.xyz-p*eye.w;}"," vN=n;vC=aColor;gl_Position=uMvp*vec4(p,1.0);vDepth=gl_Position.w;","}"].join("\n");
 const FRAG=["#version 300 es","precision highp float;",
 "uniform float uHull;uniform vec3 uPartSize;uniform vec3 uTerrain;uniform vec4 uSkid;uniform float uWeather;in vec3 vLocal,vEye;","in vec3 vN;in vec3 vC;in float vDepth;",
-"uniform vec3 uLight;uniform float uAlpha;uniform vec3 uTint;",
+"uniform vec3 uLight;uniform float uAlpha;uniform vec3 uTint;uniform vec3 uDistrict;",
 "uniform float uAmbient;",
 "uniform vec3 uFogParams;uniform vec3 uFogColor;uniform vec4 uSceneTint;uniform float uSoftShadow;",
 "uniform float uXROcclusionEnabled;uniform vec4 uXROcclusionViewport;",
 "uniform sampler2D uXROcclusionDepth;",
-"out vec4 fragColor;",shadowFragment,exhaustFragment,atmosphereShader,
+"out vec4 fragColor;",districtGLSL,shadowFragment,exhaustFragment,atmosphereShader,
 `
 float soilNoise(vec2 p){
  vec2 cell=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -348,12 +350,41 @@ vec3 hullFinish(vec3 base){
  }else if(uHull>1.5)lit=mechFinish(lit);else if(uHull>.5)lit=hullFinish(lit);`,
 ` if(uTerrain.x>.5 && vC.b<vC.r*1.65){
  vec2 p=vLocal.xz+uTerrain.yz;
+ // Only sample grains resolvable by this pixel. At altitude use
+ // larger stands, ridges and shaded gaps between the crowns instead.
+ float pixel=max(length(dFdx(p)),length(dFdy(p)));
  float fine=1.-smoothstep(12.,85.,vDepth);
- float grit=soilNoise(p*.85)-.5;
- float bands=soilNoise(p*.14+grit)-.5;
- float sparkle=(soilNoise(p*9.)-.5)*fine;
- lit*=1.+.26*bands+.19*grit+.23*sparkle;
- lit+=vec3(.044,.022,.009)*bands;
+ float grit=0.,bands=0.;
+ if(pixel<8.){
+  grit=(soilNoise(p*.85)-.5)*(1.-smoothstep(.45,2.,pixel));
+  bands=(soilNoise(p*.14+grit)-.5)*(1.-smoothstep(1.5,8.,pixel));
+  float sparkle=(soilNoise(p*9.)-.5)*fine;
+  lit*=1.+.26*bands+.19*grit+.23*sparkle;
+  lit+=vec3(.044,.022,.009)*bands;
+ }
+ float altitude=smoothstep(48.,650.,vDepth);
+ if(altitude>0.){
+  float wood=smoothstep(.015,.16,vC.g-max(vC.r,vC.b));
+  vec2 q=mat2(.8,.6,-.6,.8)*p;
+  float province=soilNoise(q/3900.);
+  float ridge=soilNoise(p/900.+province*2.);
+  float belt=soilNoise(q/240.+ridge*2.);
+  float trees=(soilNoise(p/79.+belt)-.5)*(1.-smoothstep(30.,165.,pixel));
+  float leaf=(soilNoise(q/18.+trees)-.5)*(1.-smoothstep(6.,38.,pixel));
+  float grove=smoothstep(.38,.68,province*.38+ridge*.28+belt*.34+trees*.33+leaf*.25);
+  float gaps=1.-smoothstep(.24,.50,.52*ridge+.48*belt+trees*.27+leaf*.18);
+  float contrast=.30*(ridge-.5)+.28*(belt-.5)+.37*trees+.42*leaf;
+  vec3 cover=lit*(1.+contrast);
+  cover*=mix(vec3(1.),vec3(.63,.77,.75),grove*wood);
+  cover+=vec3(.19,.115,.023)*gaps*wood*(.3+.7*b);
+  lit=mix(lit,cover,altitude);
+ }
+ if(uDistrict.z>0.&&vC.b<vC.g+.07){
+  vec2 local=vLocal.xz-uDistrict.xy;
+  if(dot(local,local)<9000000.)
+   lit=mix(lit,district(lit,local,uDistrict.z,pixel,smoothstep(-.13,.21,uLight.y)),
+     smoothstep(60.,490.,vDepth)*mix(smoothstep(300.,3200.,vDepth),.80,smoothstep(uDistrict.z*.68,uDistrict.z*1.6,length(local))));
+ }
  // Thin snow settles on upward-facing slopes. Wet soil loses brightness.
  if(uWeather<0.){
   float snow=smoothstep(.48,.93,vN.y+bands*.32+grit*.18);
@@ -397,11 +428,16 @@ class Mesh{
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(b.indices),gl.STATIC_DRAW);
   this.count=b.indices.length;gl.bindVertexArray(null);
  }
- draw(){const gl=this.gl;gl.bindVertexArray(this.vao);gl.drawElements(gl.TRIANGLES,this.count,gl.UNSIGNED_SHORT,0)}
+ draw(ranges){
+  const gl=this.gl;gl.bindVertexArray(this.vao);
+  if(!ranges)gl.drawElements(gl.TRIANGLES,this.count,gl.UNSIGNED_SHORT,0);
+  else for(let i=0;i<ranges.length;i+=2)
+   gl.drawElements(gl.TRIANGLES,ranges[i+1],gl.UNSIGNED_SHORT,ranges[i]*2);
+ }
  destroy(){const gl=this.gl;for(const v of this.buffers)gl.deleteBuffer(v);gl.deleteBuffer(this.indices);gl.deleteVertexArray(this.vao)}
 }
 class InstancedMesh extends Mesh{
- constructor(gl,geometry,transforms){
+ constructor(gl,geometry,transforms,staticPlants=false){
   super(gl,geometry);
   if(transforms.length%6)throw new RangeError("Invalid scenery instance transforms");
   this.instanceCount=transforms.length/6;
@@ -413,7 +449,11 @@ class InstancedMesh extends Mesh{
   gl.bindVertexArray(this.vao);
   const buffer=gl.createBuffer();this.buffers.push(buffer);
   gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-  gl.bufferData(gl.ARRAY_BUFFER,transforms,gl.DYNAMIC_DRAW);
+  if(staticPlants&&this.instanceCount>=256){
+   const bins=plantSectors(transforms,geometry);
+   this.sectors=bins.sectors;this.visible=[];transforms=bins.ordered;
+  }
+  gl.bufferData(gl.ARRAY_BUFFER,transforms,staticPlants?gl.STATIC_DRAW:gl.DYNAMIC_DRAW);
   this.instanceBuffer=buffer;
   gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,4,gl.FLOAT,false,24,0);
   gl.vertexAttribDivisor(3,1);
@@ -421,11 +461,24 @@ class InstancedMesh extends Mesh{
   gl.vertexAttribDivisor(4,1);
   gl.bindVertexArray(null);
  }
- draw(){
+ draw(vp){
   if(!this.instanceCount)return;
   if(!this.supported){super.draw();return;}
   const gl=this.gl;gl.bindVertexArray(this.vao);
-  gl.drawElementsInstanced(gl.TRIANGLES,this.count,gl.UNSIGNED_SHORT,0,this.instanceCount);
+  if(!this.sectors){
+   gl.drawElementsInstanced(gl.TRIANGLES,this.count,gl.UNSIGNED_SHORT,0,this.instanceCount);
+   return;
+  }
+  // The shadow map, both eyes and the main camera have different frusta.
+  // Only rebind attribute offsets, never re-upload vegetation on a turn.
+  const ranges=visibleRanges(this.sectors,vp,this.visible);
+  gl.bindBuffer(gl.ARRAY_BUFFER,this.instanceBuffer);
+  for(let i=0;i<ranges.length;i+=2){
+   const offset=ranges[i]*24;
+   gl.vertexAttribPointer(3,4,gl.FLOAT,false,24,offset);
+   gl.vertexAttribPointer(4,2,gl.FLOAT,false,24,offset+16);
+   gl.drawElementsInstanced(gl.TRIANGLES,this.count,gl.UNSIGNED_SHORT,0,ranges[i+1]);
+  }
  }
  updateTransforms(transforms){
   if(transforms.length!==this.instanceCount*6)throw new RangeError("Instance count mismatch");
@@ -1058,6 +1111,13 @@ export function shipJetTransforms(v,input,cube){
 }
 
 export class ExplorerRenderer{
+ // The emergency landing site deliberately has no pioneer village in
+ // the introductory mission. Keep its approach and on-foot views in sync.
+ approachTowns(locations=this.railwayLocations){
+  const list=locations||[];
+  return this.monitorStory?.stage&&this.monitorStory.stage!=="done"?
+   list.filter(t=>t.id!=="pioneer"):list;
+ }
  constructor(canvas,planet,terrain){
   const gl=canvas.getContext("webgl2",{antialias:true,alpha:true,powerPreference:"high-performance"});
   if(!gl)throw Error("WebGL2が利用できません。対応ブラウザを利用してください。");
@@ -1094,6 +1154,7 @@ export class ExplorerRenderer{
   if(!gl.getProgramParameter(pg,gl.LINK_STATUS))throw Error("Shader link: "+gl.getProgramInfoLog(pg));
   this.program=pg;this.uMvp=gl.getUniformLocation(pg,"uMvp");this.uLight=gl.getUniformLocation(pg,"uLight");
   this.uAlpha=gl.getUniformLocation(pg,"uAlpha");this.uAmbient=gl.getUniformLocation(pg,"uAmbient");this.uTint=gl.getUniformLocation(pg,"uTint");this.uInstanced=gl.getUniformLocation(pg,"uInstanced");this.uPlantWind=gl.getUniformLocation(pg,"uPlantWind");this.uPlantClock=gl.getUniformLocation(pg,"uPlantClock");
+  this.uDistrict=gl.getUniformLocation(pg,"uDistrict");
   this.uPartSize=gl.getUniformLocation(pg,"uPartSize");  this.uTerrain=gl.getUniformLocation(pg,"uTerrain");this.uSkid=gl.getUniformLocation(pg,"uSkid");this.uWeather=gl.getUniformLocation(pg,"uWeather");this.uHull=gl.getUniformLocation(pg,"uHull");
   this.uFogParams=gl.getUniformLocation(pg,"uFogParams");this.uFogColor=gl.getUniformLocation(pg,"uFogColor");
    this.uSceneTint=gl.getUniformLocation(pg,"uSceneTint");this.uSoftShadow=gl.getUniformLocation(pg,"uSoftShadow");
@@ -1102,7 +1163,8 @@ export class ExplorerRenderer{
   this.uXROcclusionEnabled=gl.getUniformLocation(pg,"uXROcclusionEnabled");
   this.uXROcclusionViewport=gl.getUniformLocation(pg,"uXROcclusionViewport");
   this.uXROcclusionDepth=gl.getUniformLocation(pg,"uXROcclusionDepth");
-  this.planetDetail=gl.uniform1i&&gl.deleteShader?planetProgram(gl,shader,planet):null;
+  this.planetDetail=gl.uniform1i&&gl.deleteShader?planetProgram(gl,shader,planet,()=>this.approachTowns()):null;
+  this.aerial=new AerialScene(geometry=>new Mesh(gl,geometry));
   this.precipitation=precipitationProgram(gl,shader);this.precipitationClock=0;
   const earth=this.planetDetail?detailedSphere(terrain,planet,geoNormal,terrainSurface):sphereGeometry(terrain,planet);this.R=earth.R;
   this.globeIslands=new Mesh(gl,globeIslandGeometry(terrain,this.R));
@@ -2984,7 +3046,7 @@ export class ExplorerRenderer{
     this.drawMesh(mesh,multiply4(vp,matrix),light,1,.86,tint);
    }
   }
-  drawMesh(mesh,mvp,light,alpha=1,ambient=.25,tint=[1,1,1],part=null){
+  drawMesh(mesh,mvp,light,alpha=1,ambient=.25,tint=[1,1,1],part=null,ranges=null){
   const gl=this.gl;gl.uniformMatrix4fv(this.uMvp,false,new Float32Array(mvp));
   gl.uniform3fv(this.uLight,new Float32Array(light));gl.uniform3fv(this.uTint,new Float32Array(tint));
   gl.uniform1f(this.uAlpha,alpha);gl.uniform1f(this.uAmbient,ambient);gl.uniform1f(this.uInstanced,0);
@@ -2993,8 +3055,8 @@ export class ExplorerRenderer{
    gl.uniform1f(this.uHull,part.metal==="plate"?2:part.metal==="polished"?4:3);
   }else if(mesh.hull)gl.uniform1f(this.uHull,1);
   const terrain=mesh===this.patch||mesh===this.shipTerrainPatch||mesh===this.shipNearTerrainPatch;
-  if(terrain)gl.uniform3fv(this.uTerrain,mesh===this.patch?[1,this.cx||0,this.cz||0]:[1,0,0]);
-  mesh.draw();
+  if(terrain)gl.uniform3fv(this.uTerrain,mesh===this.patch?[1,this.cx||0,this.cz||0]:[1,this.flightCenterEast||0,this.flightCenterNorth||0]);
+  mesh.draw(ranges);
   if(terrain)gl.uniform3fv(this.uTerrain,[0,0,0]);
   if(mesh.hull||part?.metal)gl.uniform1f(this.uHull,0);
  }
@@ -3096,7 +3158,7 @@ export class ExplorerRenderer{
    gl.uniform3fv(this.uTint,new Float32Array([1,1,1]));
    gl.uniform1f(this.uAlpha,alpha);gl.uniform1f(this.uAmbient,ambient);
    gl.uniform1f(this.uPlantWind,mesh.plantWind?(this.plantWindStrength??.10):0);gl.uniform1f(this.uPlantClock,(globalThis.performance?.now?.()||0)/1000%10000);
-   gl.uniform1f(this.uInstanced,1);mesh.draw();
+   gl.uniform1f(this.uInstanced,1);mesh.draw(vp);
  }
  beginCapture(kind="law"){
   this.captureFX={kind,elapsed:0,duration:CAPTURE_DURATION_SECONDS};
@@ -3140,7 +3202,7 @@ export class ExplorerRenderer{
    this.orbitVP=null;this.orbitCamera=null;this.screenLanding=null;
    this.orbitFocus=null;this.orbitPan=null;this.lastOrbitCenter=null;
    if(this.orbitDetail){this.orbitDetail.destroy();this.orbitDetail=null;}
-   this.orbitDetailCenter=null;this.orbitDetailRadius=0;
+   this.orbitDetailCenter=null;this.orbitDetailRadius=0;this.orbitHeight=null;
   }
   this.playerPortableScreenContacts=[];
   this.screenActors=[];this.screenEnemies=[];this.screenGuards=[];this.screenResources=[];this.screenAnimals=[];this.screenArrows=[];this.screenTargets=[];this.screenDoors=[];this.screenShelves=[];this.screenFurniture=[];this.screenCamps=[];this.screenTownResidents=[];this.screenTownBuildings=[];
@@ -3629,7 +3691,7 @@ export class ExplorerRenderer{
     const radius=phase.airborneLandscape?32000:phase.lift>1800?18000:phase.lift>350?6200:phase.lift>80?1850:650;
     const key=[groundTerrain.planet.id,site.lat.toFixed(5),site.lon.toFixed(5),
      radius,site.yaw?.toFixed(3)||0,phase.airborneLandscape?"approach":v.isGrounded?.()?"ground":"air"].join(":");
-    if(key!==this.shipTerrainKey){
+    if(key!==this.shipTerrainKey||this.flightTerrain!==groundTerrain){
      this.shipTerrainPatch?.destroy();this.shipTerrainPatch=null;
      this.shipNearTerrainPatch?.destroy();this.shipNearTerrainPatch=null;
      const patch=phase.airborneLandscape?
@@ -3641,12 +3703,13 @@ export class ExplorerRenderer{
       patch.indices=new Uint16Array(kept);this.shipNearTerrainPatch=new Mesh(gl,samplePatch(groundTerrain,site.lat,site.lon,100,128));
      }
      this.shipTerrainPatch=new Mesh(gl,patch);
-     this.shipTerrainKey=key;
+     this.flightHeight=patch.heightAt||((x,z)=>patchContactHeight(patch,x,z));
+     this.shipTerrainKey=key;this.flightTerrain=groundTerrain;
     }
     const pad=Number.isFinite(site.padElevationM)?site.padElevationM:
      terrainSurface(groundTerrain,site.lat,site.lon).elevationM;
     const groundMatrix=multiply4((preEntry||v.monitorBelly&&["entry","atmosphere"].includes(v.status))&&!chase?inertialModel:multiply4(rotX(["entry","atmosphere","ascent"].includes(v.status)?-nose:0),rotateY(["entry","atmosphere","vtol","ascent"].includes(v.status)?yaw:-(site.yaw||0))),
-     translate(-residualEast,-pad-2.0-phase.lift,residualNorth));
+     translate(-residualEast,-pad-2.0-phase.lift,-northSign*residualNorth));
     const approachWeather=arrival?.weather?.sample?.(site.lat,site.lon,pad)||(!arrival?this.sceneWeather?.sample(site.lat,site.lon,pad):{});
     const localPressure=bodyById(groundTerrain.planet.id)?.pressure??1;
     const approachOptics=environmentOptics({planet:groundTerrain.planet,lat:site.lat,lon:site.lon,pressure:localPressure,weather:approachWeather,heightM:phase.lift,quality:this.adaptiveTerrainLOD.level});
@@ -3684,9 +3747,9 @@ export class ExplorerRenderer{
     const parkedClouds=grounded&&padOffset&&this.sceneWeather?
      this.advanceClouds(site,geoOffset(this.shipGroundState.origin.lat,this.shipGroundState.origin.lon,this.cx,this.cz,this.planet.radiusM),650,dt):null;
     const cloudLocal=parkedClouds?multiply4(translate(this.cx-padOffset.eastM,0,this.cz-padOffset.northM),parkedClouds.offset):null;
-    flightAtlas?.begin(localSun,residualEast,pad,-residualNorth,Math.min(5500,220+phase.lift*3),map=>{
+    flightAtlas?.begin(localSun,residualEast,pad,northSign*residualNorth,Math.min(5500,220+phase.lift*3),map=>{
      if(phase.lift<390){
-      const hullPose=multiply4(translate(residualEast,pad+phase.lift,-residualNorth),rotateY(site.yaw||0));
+      const hullPose=multiply4(translate(residualEast,pad+phase.lift,northSign*residualNorth),rotateY(site.yaw||0));
       this.drawMesh(this.surfaceShipMeshes[v.hatchOpen?1:0],multiply4(map,hullPose),localSun);
       const local=multiply4(map,multiply4(hullPose,translate(0,2,0)));
       this.drawDeckMechs(local,this.shipCombat?.deckOps,ROOF_DECK_Y,v);
@@ -3703,28 +3766,39 @@ export class ExplorerRenderer{
     });
     gl.uniform4f?.(this.uSkid,...scarUniform(this.monitorStory,groundTerrain.planet,site));
     const terrainAlpha=phase.airborneLandscape?phase.groundBlend:1;
+    // A cockpit needs a close near plane. Give the distant landscape its own
+    // precision above 700 m, then restore the cockpit depth buffer.
+    const distantPass=!xr&&phase.lift>700;
+    const flightVP=distantPass?multiply4(perspective(fov,asp,phase.lift*.01,52000),view):vp;
+    const groundVP=multiply4(flightVP,groundMatrix);
+    const near=phase.lift<390&&padOffset&&this.patch&&this.groundPatchData?.radiusM<=4100&&
+     Math.hypot(this.cx-padOffset.eastM,this.cz-padOffset.northM)<180;
+    const locations=this.approachTowns(arrival?.locations);
+    this.aerial.update(this.shipTerrainPatch,{terrain:groundTerrain,center:site,locations,
+     cx:cloudCenterEast,cz:cloudCenterNorth,radius,height:phase.lift,
+     quality:this.adaptiveTerrainLOD.level,inner:near?this.sceneryReach:0,
+     excludeId:near?this.settlementId:null,heightAt:this.flightHeight});
+    this.flightCenterEast=cloudCenterEast;this.flightCenterNorth=cloudCenterNorth;
+    gl.uniform3fv(this.uDistrict,this.aerial.district);
     if(terrainAlpha<1){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);}
-    this.drawMesh(this.shipTerrainPatch,multiply4(vp,groundMatrix),
+    this.drawMesh(this.shipTerrainPatch,groundVP,
      approachOptics.sun,terrainAlpha,.68);
     if(terrainAlpha<1)gl.disable(gl.BLEND);
-    if(this.shipNearTerrainPatch)this.drawMesh(this.shipNearTerrainPatch,multiply4(vp,groundMatrix),approachOptics.sun,1,.68);
-    flightAtlas?.end();
-    if(cloudLocal)this.renderWeatherClouds(multiply4(vp,groundMatrix),localSun,{...parkedClouds,offset:cloudLocal});
+    if(this.shipNearTerrainPatch)this.drawMesh(this.shipNearTerrainPatch,groundVP,approachOptics.sun,1,.68);
+    flightAtlas?.end();gl.uniform3fv(this.uDistrict,[0,0,0]);
     gl.uniform4f?.(this.uSkid,0,0,0,0);
-    // Existing nearby settlements belong only to the origin planetary terrain;
-    // never show an old planet's village in the destination landing window.
-    if(!arrival&&phase.lift<390&&this.shipGroundState?.origin&&Number.isFinite(this.cx)){
-     const origin=this.shipGroundState.origin;
-     const offset=geoLocal(origin.lat,origin.lon,site.lat,site.lon,this.planet.radiusM);
-     const toShip=multiply4(rotateY(-(site.yaw||0)),translate(
-      this.cx-offset.eastM,-pad-2.0-phase.lift,this.cz-offset.northM));
-     const groundVP=multiply4(vp,toShip);
-     for(const mesh of this.settlement.slice(0,48))this.drawMesh(mesh,groundVP,[.64,.89,.42],1,.64);
-     for(const mesh of this.settlementDecor.slice(0,20))this.drawMesh(mesh,groundVP,[.64,.89,.42],1,.69);
-     for(const mesh of this.trees.slice(0,20))this.drawInstancedMesh(mesh,groundVP,[.65,.88,.46],1,.63);
+    if(terrainAlpha<1){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);}
+    this.aerial.draw(this,groundVP,localSun,terrainAlpha);
+    if(terrainAlpha<1)gl.disable(gl.BLEND);
+    if(near){
+     const local=multiply4(groundVP,translate(this.cx-padOffset.eastM,0,this.cz-padOffset.northM));
+     for(const mesh of this.settlement)this.drawMesh(mesh,local,localSun,1,.64);
+     for(const mesh of this.settlementDecor)this.drawMesh(mesh,local,localSun,1,.69);
+     for(const mesh of this.trees)this.drawInstancedMesh(mesh,local,localSun,1,.63);
     }
+    if(cloudLocal)this.renderWeatherClouds(groundVP,localSun,{...parkedClouds,offset:cloudLocal});
     if(phase.airborneLandscape&&this.shipFlightClouds.length){
-     const cloudVP=multiply4(vp,multiply4(groundMatrix,cloudPose));
+     const cloudVP=multiply4(groundVP,cloudPose);
      // Back-to-front layers with depth testing against the terrain; clouds
      // never write depth over the ship, windows or pilot.
      gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
@@ -3732,6 +3806,7 @@ export class ExplorerRenderer{
       this.drawMesh(layer.mesh,cloudVP,approachOptics.sun,layer.opacity*terrainAlpha,.78);
      gl.depthMask(true);gl.disable(gl.BLEND);
     }
+    if(distantPass)gl.clear(gl.DEPTH_BUFFER_BIT);
     this.setOpticalFog({startM:0,endM:1,opacity:0,color:[0,0,0]});
    }
    if(!phase.airborneLandscape&&this.shipFlightCloudKey){
@@ -4225,8 +4300,8 @@ export class ExplorerRenderer{
     }});
    const scenery=buildSceneryInstances({...plan,trees:plan.trees.slice(0,850),
     grass:plan.grass.slice(0,2000)});
-   this.railJourneyTrees=scenery.woods.map(g=>Object.assign(new InstancedMesh(gl,sceneryPrototype(g.kind),g.transforms),{plantWind:Boolean(plantSpec(g.kind.split("|")[0]))||g.kind.startsWith("grass-")}));
-   this.railJourneyGrass=scenery.meadow.map(g=>Object.assign(new InstancedMesh(gl,sceneryPrototype(g.kind),g.transforms),{plantWind:Boolean(plantSpec(g.kind.split("|")[0]))||g.kind.startsWith("grass-")}));
+   this.railJourneyTrees=scenery.woods.map(g=>Object.assign(new InstancedMesh(gl,sceneryPrototype(g.kind),g.transforms,true),{plantWind:Boolean(plantSpec(g.kind.split("|")[0]))||g.kind.startsWith("grass-")}));
+   this.railJourneyGrass=scenery.meadow.map(g=>Object.assign(new InstancedMesh(gl,sceneryPrototype(g.kind),g.transforms,true),{plantWind:Boolean(plantSpec(g.kind.split("|")[0]))||g.kind.startsWith("grass-")}));
   }
   const pos=geoLocal(this.railJourneyOrigin.lat,this.railJourneyOrigin.lon,pose.lat,pose.lon,R);
   const tx=pos.eastM,tz=pos.northM,ty=pose.elevationM,heading=pose.yaw;
@@ -4465,9 +4540,10 @@ export class ExplorerRenderer{
   const centerLat=freeGeo?.lat??s.lat,centerLon=freeGeo?.lon??s.lon;
   const pitch=c.mode==="free"?c.freePitch:c.pitchRad;
   const yaw=c.mode==="free"?c.freeYaw:c.yawOffset;
-  const orbitalLat=this.orbitPan?.lat??clamp(centerLat+(c.mode==="legacy"?0:pitch*30),-89.5,89.5);
-  const orbitalLon=this.orbitPan?this.orbitPan.lon:
-   centerLon+(c.mode==="legacy"?0:yaw*35);
+  const t=clamp((s.altitudeM-480000)/3000000,0,1);
+  const deflect=c.mode==="legacy"?0:t*t*(3-2*t);
+  const orbitalLat=this.orbitPan?.lat??clamp(centerLat+deflect*pitch*30,-89.999,89.999);
+  const orbitalLon=this.orbitPan?.lon??centerLon+deflect*yaw*35;
   this.lastOrbitCenter={lat:orbitalLat,lon:wrapLon(orbitalLon)};
   const n=geoNormal(orbitalLat,orbitalLon);
   let camera=n.map(v=>v*distance),view=lookAt(camera,[0,0,0],Math.abs(n[1])>.95?[0,0,1]:[0,1,0]),mechLocalVP=null,mechFov=108;
@@ -4485,7 +4561,7 @@ export class ExplorerRenderer{
   const vp=this.xrView?.planetMode?
    multiply4(this.xrView.projection,multiply4(this.xrView.view,this.xrView.stage)):
    multiply4(perspective((mechLocalVP?mechFov:c.mode==="legacy"?53:c.fieldOfViewDeg)*DEG,asp,
-    Math.max(.01,(distance-R-110)*.3),distance+R*5),view);
+    Math.max(.01,(distance-R)*.10),distance+R*5),view);
   this.orbitVP=this.xrView?null:vp;
   this.orbitCamera=camera;this.orbitOffsetDeg=0;
   const landingPoint=this.selectedLanding?
@@ -4499,27 +4575,39 @@ export class ExplorerRenderer{
   if(this.orbitSky&&!this.xrView?.mode?.startsWith("mr-"))this.orbitSky.draw(multiply4(vp,translate(...camera)),1,this.program,light);
   if(this.planetDetail)this.planetDetail.draw(this.globe,vp,light,0,bodyById(this.planet.id),this.program);
     else this.drawMesh(this.globe,vp,light,1,.14);
-  this.drawMesh(this.globeIslands,vp,light,1,.56);
+  // The island overlay is an enlarged orbital silhouette. The approach
+  // tile resolves the real shoreline as we descend.
+  if(s.altitudeM>450000)this.drawMesh(this.globeIslands,vp,light,1,.56);
   // The global globe is coarse (degrees per triangle). Refine only the
   // visible landing neighbourhood as we move toward the cloud deck.
   const tier=orbitalTerrainTier(s.altitudeM);
   if(!tier){
    if(this.orbitDetail){this.orbitDetail.destroy();this.orbitDetail=null;}
-   this.orbitDetailCenter=null;this.orbitDetailRadius=0;
+   this.orbitDetailCenter=null;this.orbitDetailRadius=0;this.orbitHeight=null;this.aerial.clear();
   }else{
    const geo=mechLocalVP?{lat:s.lat,lon:s.lon}:{lat:orbitalLat,lon:wrapLon(orbitalLon)};
    const previous=this.orbitDetailCenter;
    const moved=previous?geoLocal(previous.lat,previous.lon,geo.lat,geo.lon,this.planet.radiusM):null;
-   const farFromCenter=!moved||Math.hypot(moved.eastM,moved.northM)>tier.radiusM*.14;
+   const farFromCenter=!moved||Math.hypot(moved.eastM,moved.northM)>tier.radiusM*.10;
    if(!this.orbitDetail||this.orbitDetailRadius!==tier.radiusM||farFromCenter){
     // Do not discard a valid mesh if a new tile cannot be allocated.
-    const mesh=new Mesh(gl,buildOrbitalTerrainTile(this.terrain,{
-     lat:geo.lat,lon:geo.lon,renderRadius:R,radiusM:tier.radiusM,resolution:tier.resolution
-    }));
+    const tile=buildOrbitalTerrainTile(this.terrain,{
+     lat:geo.lat,lon:geo.lon,renderRadius:R,radiusM:tier.radiusM,resolution:tier.resolution,
+     towns:this.approachTowns()
+    });
+    const mesh=new Mesh(gl,tile);
+    this.orbitHeight=tile.heightAt;
     this.orbitDetail?.destroy();this.orbitDetail=mesh;
     this.orbitDetailCenter=geo;this.orbitDetailRadius=tier.radiusM;
    }
-   this.drawMesh(this.orbitDetail,vp,light,1,.22);
+   if(this.planetDetail)this.planetDetail.draw(this.orbitDetail,vp,light,4,bodyById(this.planet.id),this.program);
+   else this.drawMesh(this.orbitDetail,vp,light,1,.22);
+   const center=this.orbitDetailCenter;
+   const frame=orbitFrame(center,this.planet.radiusM,R,light);
+   this.aerial.update(this.orbitDetail,{terrain:this.terrain,center,locations:this.approachTowns(),
+    orbital:true,radius:tier.radiusM,height:s.altitudeM,quality:this.adaptiveTerrainLOD.level,
+    heightAt:this.orbitHeight});
+   this.aerial.draw(this,multiply4(vp,frame.matrix),frame.light,1,.20);
   }
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
   if(this.planetDetail)this.planetDetail.draw(this.globe,vp,light,1,bodyById(this.planet.id),this.program);
@@ -5280,22 +5368,30 @@ export class ExplorerRenderer{
     cameraMode==="free"?Math.max(2.5,cfg.freeHeightM):cameraMode==="legacy"?alt:
     Math.max(2.5,cfg.distanceM);
   const requestedRadius=Math.max(alt,cameraAltitude)*4+350;
-  const radius=clamp(450*Math.pow(2,Math.ceil(Math.log2(requestedRadius/450))),450,55000);
+  const requestedTier=clamp(450*Math.pow(2,Math.ceil(Math.log2(requestedRadius/450))),450,55000);
+  // The two high-altitude bands share the same 32 km mesh and no ground
+  // props. Keep it resident through that altitude change.
+  const radius=requestedTier===14400?28800:requestedTier;
   const snap=radius<2200?110:radius<6500?600:3000;
   const focusX=cameraMode==="free"?cfg.freeX:s.x,focusZ=cameraMode==="free"?cfg.freeZ:s.z;
   const cx=Math.round(focusX/snap)*snap,cz=Math.round(focusZ/snap)*snap;
   const baseResolution=radius<=500?128:radius<=1000?116:radius<=2100?96:radius>8000?76:72;
   const detail=this.adaptiveTerrainLOD.level;
   const resolution=Math.max(28,Math.round(baseResolution*(detail===2?.6:detail===1?.8:1)));
-  const key=[cx,cz,Math.round(radius/90),resolution,detail,this.settlementId,planetHasFlora(this.planet.id)&&radius<=1800?Math.floor(this.planet.timeDays):0].join("/");
+  const high=radius>4100;
+  const key=[s.origin.lat,s.origin.lon,cx,cz,Math.round(radius/90),resolution,detail,this.settlementId,planetHasFlora(this.planet.id)&&radius<=1800?Math.floor(this.planet.timeDays):0].join("/");
   if(key!==this.patchKey){
    const geo=geoOffset(s.origin.lat,s.origin.lon,cx,cz,this.planet.radiusM);
    this.patch?.destroy();this.riverWater?.destroy();this.lakeWater?.destroy();this.oceanWave?.destroy();this.oceanWave=null;this.lastWaveAt=-1;this.groundClouds?.destroy();for(const mesh of [...this.trees,...this.meadow,...this.settlement,...this.settlementDecor,...this.residentMeshes])mesh.destroy();
-   this.groundPatchData=samplePatch(this.terrain,geo.lat,geo.lon,radius,resolution);
+   const approach=high?airborneTerrainGeometry((r,n)=>samplePatch(this.terrain,geo.lat,geo.lon,r,n),
+    this.planet.radiusM,{wide:radius>32000}):null;
+   // Retain regular-grid metadata for local picking, physics and interaction.
+   this.groundPatchData=samplePatch(this.terrain,geo.lat,geo.lon,radius,high?32:resolution);
+   this.aerialHeight=approach?.heightAt;
    this.ownerRoadMesh?.destroy();
    const ownerRoads=ownerRoadGeometry(this.ownerWorld,this.terrain,s.origin);
    this.ownerRoadMesh=ownerRoads.indices.length?new Mesh(gl,ownerRoads):null;
-   this.patch=new Mesh(gl,this.groundPatchData);
+   this.patch=new Mesh(gl,approach||this.groundPatchData);
    const channel=buildRiverWaterPatch(this.terrain,geo,radius);
    this.riverWater=channel.indices.length?new Mesh(gl,channel):null;
    const lake=regionalLakeMesh(this.terrain,geo,radius);
@@ -5309,8 +5405,13 @@ export class ExplorerRenderer{
     this.cloudCoverBand=Math.floor((climate?.cloudCover??.55)*6)+(climate&&climate.precipitation!=="none"?10:0);
     this.groundClouds=clouds.indices.length?new Mesh(gl,clouds):null;
    const heightAt=(x,z)=>patchSceneryHeight(this.groundPatchData,x,z);
+   // Large maps use the aerial batches even on the lowest quality setting.
+   // Capping the radius first used to instantiate thousands of tiny ground
+   // props from orbit and show less detail on the fastest devices.
+   const reach=high?radius:sceneryRadiusForQuality(radius,detail);
+   this.sceneryReach=high?0:Math.min(reach*.87,430);
    const plan=planWorldScenery({
-    seed:this.planet.seed,cx,cz,radius:sceneryRadiusForQuality(radius,detail),groundAt:heightAt,settlementId:this.settlementId,barren:!planetHasFlora(this.planet.id),planetId:this.planet.id,day:Math.floor(this.planet.timeDays),
+    seed:this.planet.seed,cx,cz,radius:reach,groundAt:heightAt,settlementId:this.settlementId,barren:!planetHasFlora(this.planet.id),planetId:this.planet.id,day:Math.floor(this.planet.timeDays),
     biomeAt:(wx,wz)=>{
      const pos=geoOffset(s.origin.lat,s.origin.lon,wx,wz,this.planet.radiusM);
      return terrainSurface(this.terrain,pos.lat,pos.lon);
@@ -5357,8 +5458,8 @@ export class ExplorerRenderer{
    this.sceneryStats={trees:visible.filter(n=>n.kind==="wood").length,
     rocks:visible.filter(n=>n.kind==="stone").length,
     grass:plan.grass.length,buildings:plan.buildings.length};
-   this.trees=instanced.woods.map(g=>Object.assign(new InstancedMesh(gl,sceneryPrototype(g.kind),g.transforms),{plantWind:Boolean(plantSpec(g.kind.split("|")[0]))||g.kind.startsWith("grass-")}));
-   this.meadow=instanced.meadow.map(g=>Object.assign(new InstancedMesh(gl,sceneryPrototype(g.kind),g.transforms),{plantWind:Boolean(plantSpec(g.kind.split("|")[0]))||g.kind.startsWith("grass-")}));
+   this.trees=instanced.woods.map(g=>Object.assign(new InstancedMesh(gl,sceneryPrototype(g.kind),g.transforms,true),{plantWind:Boolean(plantSpec(g.kind.split("|")[0]))||g.kind.startsWith("grass-")}));
+   this.meadow=instanced.meadow.map(g=>Object.assign(new InstancedMesh(gl,sceneryPrototype(g.kind),g.transforms,true),{plantWind:Boolean(plantSpec(g.kind.split("|")[0]))||g.kind.startsWith("grass-")}));
    this.settlement=scenery.settlement.map(g=>new Mesh(gl,g));
    this.settlementDecor=[];
    this.residentMeshes=[];
@@ -5387,15 +5488,17 @@ export class ExplorerRenderer{
   // patch snaps, minimizing rebuild cost on mobile WebGL2.
   const panoramaAllowed=radius<=6500;
   const farCx=Math.round(focusX/900)*900,farCz=Math.round(focusZ/900)*900;
-  const farKey=[farCx,farCz,this.planet.seed].join("/");
+  const farKey=[s.origin.lat,s.origin.lon,farCx,farCz,this.planet.seed].join("/");
   if(panoramaAllowed&&farKey!==this.distantKey){
    this.distantLandscape?.destroy();
    const farGeo=geoOffset(s.origin.lat,s.origin.lon,farCx,farCz,this.planet.radiusM);
-   this.distantLandscape=new Mesh(gl,buildDistantLandscape(this.terrain,farGeo.lat,farGeo.lon));
+   const panorama=buildDistantLandscape(this.terrain,farGeo.lat,farGeo.lon);
+   this.distantLandscape=new Mesh(gl,panorama);
+   this.panoramaHeight=panorama.heightAt;
    this.distantCenter={cx:farCx,cz:farCz};
    this.distantKey=farKey;
   }else if(!panoramaAllowed&&this.distantLandscape){
-   this.distantLandscape.destroy();this.distantLandscape=null;this.distantCenter=null;this.distantKey=null;
+   this.distantLandscape.destroy();this.distantLandscape=null;this.distantCenter=null;this.distantKey=null;this.panoramaHeight=null;
   }
   const shipboard=this.marine?.shipboard;
   const onboard=Boolean(this.marine?.boarded?.kind==="sailing_ship"&&
@@ -5449,7 +5552,8 @@ export class ExplorerRenderer{
    translate(-px,-feet,-pz)):null;
   const vp=this.xrView?multiply4(this.xrView.projection,
    multiply4(this.xrView.view,xrModel)):
-   multiply4(perspective(camera.fovDeg*DEG,asp,.12,Math.max(radius*8,65000)),
+   multiply4(perspective(camera.fovDeg*DEG,asp,
+    high&&!drivingBuggy?Math.max(.12,(camera.eye[1]-focusGround)*.008):.12,Math.max(radius*8,65000)),
     lookAt(camera.eye,camera.target,this.rtsHeadingUp&&cameraMode==='tactical'?[Math.sin(this.rtsHeadingYaw),0,Math.cos(this.rtsHeadingYaw)]:undefined));
   this.hangarBuggyControl?.()?.updateMechTargets?.(!this.xrView&&drivingBuggy?t=>projectScreen(vp,[t.x-this.cx,t.y,t.z-this.cz]):null);
   this.pickVP=this.xrView?null:vp;
@@ -5465,6 +5569,7 @@ export class ExplorerRenderer{
    const light=optics.sun;
    const fog=opticalFog(fogForGround({mode:mr?"off":this.fogMode,weather:climate,illumination:sunlight,cameraHeightM:heightM,underwater}),optics,{underwater});
    if(buggyPose?.spec?.mech&&buggyPose.lift>1000)fog.opacity=Math.min(fog.opacity,.26);
+   if(!underwater&&heightM>450&&fog.enabled)fog.startM=Math.max(fog.startM,Math.min(fog.endM*.75,heightM*.86));
    this.lastFog=fog;
    if(!mr&&!underwater)this.drawAtmosphereSky(vp,optics);
    this.setOpticalFog(fog);
@@ -5481,7 +5586,7 @@ export class ExplorerRenderer{
   const landing=this.landingPose(s,radius);
   const groundVehicles=(this.hangarBuggyControl?.()?.surfaceParts?.()??[])
    .filter(p=>Math.hypot(p.x-s.x,p.z-s.z)<radius).map(p=>({...p,x:p.x-this.cx,z:p.z-this.cz}));
-  const atlas=!mr&&!underwater&&light[1]>0?this.sunAtlas:null;
+  const atlas=!high&&!mr&&!underwater&&light[1]>0?this.sunAtlas:null;
   atlas?.begin(light,px,focusGround,pz,Math.min(740,Math.max(180,heightM*3)),map=>{
    for(const mesh of this.trees)if(mesh.plantWind)this.drawInstancedMesh(mesh,map,light);
    if(landing){
@@ -5492,6 +5597,18 @@ export class ExplorerRenderer{
    this.drawSurfaceSecurity(map,{state:s});
    this.castMechs(map,groundVehicles);
   },map=>{if(bank)this.drawMesh(this.groundClouds,multiply4(map,bank.offset),light,bank.opacity);});
+  if(!mr&&!underwater&&!room&&!cabinActive){
+   const center=this.groundPatchData.center;
+   const terrainHeight=this.aerialHeight||((x,z)=>{
+    if(Math.max(Math.abs(x),Math.abs(z))<=radius)return patchContactHeight(this.groundPatchData,x,z);
+    const p=this.distantCenter;
+    return p?this.panoramaHeight(x+this.cx-p.cx,z+this.cz-p.cz):0;
+   });
+   this.aerial.update(this.patch,{terrain:this.terrain,center,locations:this.approachTowns(),
+    cx:this.cx,cz:this.cz,radius:high?32000:Math.max(radius,3000),inner:this.sceneryReach,
+    excludeId:this.townSites.length?this.settlementId:null,quality:detail,height:heightM,heightAt:terrainHeight});
+   gl.uniform3fv(this.uDistrict,this.aerial.district);
+  }
   gl.uniform1f(this.uWeather,(climate?.precipitationIntensity||0)*(climate?.precipitation==="snow"?-1:1));
   gl.uniform4f?.(this.uSkid,...scarUniform(this.monitorStory,this.planet,s.origin,this.cx,this.cz));
   if(s.travelMode==="dive"){
@@ -5500,7 +5617,7 @@ export class ExplorerRenderer{
    gl.depthMask(true);gl.disable(gl.BLEND);
   }else this.drawMesh(this.patch,vp,light,1,.58);
   atlas?.end();
-  gl.uniform1f(this.uWeather,0);
+  gl.uniform1f(this.uWeather,0);gl.uniform3fv(this.uDistrict,[0,0,0]);
   gl.uniform4f?.(this.uSkid,0,0,0,0);
   if(!mr&&!underwater&&!room&&!onboard&&!drivingBuggy&&!currentSurface.water){
     const opacity=(.22+.34*Math.max(0,optics.sun[1]))*(1-optics.clouds*.45);
@@ -5521,13 +5638,14 @@ export class ExplorerRenderer{
    const ripple=multiply4(translate(s.x-this.cx,waterY+.07,s.z-this.cz),size);
    this.drawMesh(this.selectionRing,multiply4(vp,ripple),light,1,.94,[.60,.91,1]);
   }
-  this.drawSeabed(vp,light,s);
+  if(!high)this.drawSeabed(vp,light,s);
+  if(!mr&&!underwater&&!room&&!cabinActive)this.aerial.draw(this,vp,light);
   for(const mesh of this.meadow)this.drawInstancedMesh(mesh,vp,light,1,.72);
    for(const mesh of this.trees)this.drawInstancedMesh(mesh,vp,light,1,.58);
    this.drawFallingTrees(vp,light,dt);
    for(const mesh of this.settlement)this.drawMesh(mesh,vp,light,1,.64);
    for(const mesh of this.settlementDecor)this.drawMesh(mesh,vp,light,1,.72);
-   this.drawHarbor(vp,light,s,radius);
+   if(!high)this.drawHarbor(vp,light,s,radius);
    const starship=this.surfaceStarship;
    if(landing){
      const {gx,gz,height,descent,matrix}=landing;
@@ -5674,8 +5792,10 @@ export class ExplorerRenderer{
   }
   this.drawBuildings(vp,light,s,radius,dt);
   this.drawAgriculture(vp,light,s,radius);
-  this.drawFauna(vp,light,s,radius);
-  this.drawMarineWildlife(vp,light,s,radius);
+  if(heightM<1800){
+   this.drawFauna(vp,light,s,radius);
+   this.drawMarineWildlife(vp,light,s,radius);
+  }
   this.drawShipCabin(vp,light,s,waterY);
   this.drawShipboardObjects(vp,light,s,waterY);
   this.drawFishingActivity(vp,light,s,waterY);
@@ -5761,7 +5881,7 @@ export class ExplorerRenderer{
   }
   // Each companion has a separate controller and animator. Screen-space
   // projections are used for tap selection in the overhead RTS view.
-  const actors=this.squad?.agents||[];
+  const actors=heightM>=1800&&!mr?[]:this.squad?.agents||[];
   this.screenActors=[];
   for(const agent of actors){
    if(agent.id==="scout"&&buggyDriver?.twoSeats)continue;
@@ -5869,7 +5989,7 @@ export class ExplorerRenderer{
    for(const mesh of this.shipCrewFallbacks.values())mesh.destroy();
    this.shipCrewTalkMarker?.destroy();
    for(const fall of this.fallingTrees.values())fall.mesh.destroy();this.fallingTrees.clear();
-   this.precipitation?.destroy();this.planetDetail?.destroy();this.orbitSky?.destroy();this.flybyDebris?.destroy();this.sunAtlas?.release();this.softShadowMesh?.destroy();if(this.skyProgram)this.gl.deleteProgram(this.skyProgram);
+   this.aerial.clear();this.precipitation?.destroy();this.planetDetail?.destroy();this.orbitSky?.destroy();this.flybyDebris?.destroy();this.sunAtlas?.release();this.softShadowMesh?.destroy();if(this.skyProgram)this.gl.deleteProgram(this.skyProgram);
    this.gl.deleteProgram(this.program);
  }
 }

@@ -36,5 +36,19 @@ export function buildDistantLandscape(terrain,lat,lon,{radii=HORIZON_RADII_M,sec
    indices.push(a,c,b,b,c,d);
   }
  if(positions.length/3>65535)throw RangeError("Distant terrain index overflow");
- return {positions,normals,colors,indices,outerRadiusM:radii[radii.length-1]};
+ // Intersect a radial ray with the polygonal ring, then interpolate the
+ // actual triangle. This keeps silhouettes on the horizon mesh when walking.
+ function heightAt(x,z){
+  const step=2*Math.PI/sectors,angle=(Math.atan2(x,z)/step+sectors)%sectors;
+  const i=Math.floor(angle),f=angle-i;
+  const radius=Math.hypot(x,z)*Math.cos((f-.5)*step)/Math.cos(step*.5);
+  let row=0;while(row<radii.length-2&&radius>radii[row+1])row++;
+  const a=radii[row],b=radii[row+1],v=clamp((radius-a)/(b-a),0,1);
+  const u=Math.sin(f*step)/(Math.sin(f*step)+Math.sin((1-f)*step));
+  const k=row*sectors+i,l=row*sectors+(i+1)%sectors,h=id=>positions[id*3+1];
+  const t=clamp(u,0,1)*(a+v*(b-a));
+  return t<=a*(1-v)?h(k)*(1-v-t/a)+h(l)*t/a+h(k+sectors)*v:
+   h(l)*(1-v)+h(k+sectors)*(v-(t-a*(1-v))/b)+h(l+sectors)*(t-a*(1-v))/b;
+ }
+ return {positions,normals,colors,indices,heightAt,outerRadiusM:radii[radii.length-1]};
 }
