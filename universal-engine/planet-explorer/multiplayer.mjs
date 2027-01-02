@@ -1,4 +1,4 @@
-import {onlineRoom} from "./internet-crew.mjs?v=1";
+import {onlineRoom,loadPeer} from "./internet-crew.mjs?v=2";
 // The renderer publishes only walking poses. No remote player enters the local squad.
 const messages=["集合！","ついてきて","了解！","助けて！"];
 const peers=new Map();
@@ -87,15 +87,18 @@ function readPose(){
  return data;
 }
 let meetHost;
-function internet(room,owner){
+async function internet(room,owner){
  leave("インターネットに接続中…");
  $("crew-start").hidden=true;
  $("crew-live").hidden=false;
  $("crew-share-box").hidden=true;
  $("crew-signals").hidden=true;
  let joined=false,met=false;
+ const attempt=socket={close(){}};
  try{
-  socket=onlineRoom({room,owner,name:$("crew-name").value,read:readPose,
+  const Peer=await loadPeer();
+  if(socket!==attempt)return;
+  socket=onlineRoom({Peer,room,owner,name:$("crew-name").value,read:readPose,
    status:text=>{$("crew-status").textContent=text;},
    fail:message=>{
     leave(message);
@@ -121,7 +124,7 @@ function internet(room,owner){
     }
    }
   });
- }catch{leave("接続できませんでした。ブラウザの通信設定をご確認ください");}
+ }catch{if(socket!==attempt)return;leave("接続できませんでした。ブラウザの通信設定をご確認ください");}
 }
 export function setupCrew(onShipInvite){
  meetHost=onShipInvite;
