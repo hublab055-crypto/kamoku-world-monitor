@@ -38,7 +38,7 @@ export function mechGaitLegs(p){
 // Original streamlined flight pose. Rotate the rigid assembly about the hip,
 // independently of the flight physics/camera; all attachments stay connected.
 export function mechFlightRoot(p){
- const lean=clamp(p.flightLean??0,0,1.48),pitch=-lean,yaw=p.flightVisualYaw??p.yaw??0,pivot=2.71;
+ const lean=clamp(p.flightLean??0,0,Math.PI/2),pitch=-lean,yaw=p.flightVisualYaw??p.yaw??0,pivot=2.71;
  const localZ=-Math.sin(pitch)*pivot;
  return {x:(p.x??0)-Math.sin(yaw)*localZ,y:(p.y??0)+pivot*(1-Math.cos(pitch)),z:(p.z??0)+Math.cos(yaw)*localZ,yaw:-yaw,pitch};
 }

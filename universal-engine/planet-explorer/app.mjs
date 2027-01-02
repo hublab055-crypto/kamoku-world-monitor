@@ -8,17 +8,17 @@ import {flightNoise,glideStep,glideLine,advanceOpening,aperture,blackout,dialogu
 import {scheduledStarwayContacts} from "./starway-traffic.mjs?v=20261231-orbital-nav";
 import {facilityDistance,facilitySiteClear,groundFacilities} from "./starway-facility-scene.mjs?v=20261231-physical";
 import {industryActive} from "./starway-industries.mjs?v=20261231-physical";
-import {AdaptiveAudio,assessThreat} from "./adaptive-audio.mjs?v=20261231-lucas";
+import {AdaptiveAudio,assessThreat} from "./adaptive-audio.mjs?v=m01-fall3";
 import {SpaceEffects,defaultSpaceMode,vesselThrust} from "./space-effects.mjs?v=20261231-lucas";
 import {installStarwayUI} from "./starway-ui.mjs?v=20261231-orbital-nav";
 import {COMPANY_TICK_SECONDS,starwayOrbitalContacts} from "./starway-company.mjs?v=20261231-orbital-nav";
 import {ENTERPRISE_PERIOD_SECONDS} from "./station-enterprises.mjs?v=20261231-starway-business";
 import {launchIncomingMechMissile,stepMechDefense} from "./mech-defense.mjs?v=20261228-mech-arsenal";
-import {mechLockedContact,mechSalvoTargets,mechRadarTargets} from "./mech-mission.mjs?v=m01-20270102";
+import {mechLockedContact,mechSalvoTargets,mechRadarTargets} from "./mech-mission.mjs?v=m01-fall3";
 import {collectMechGroundContacts,mechConquestRetain,MECH_ENGAGEMENT_HEIGHT} from "./mech-ground-combat.mjs?v=20261228-mech-combat-fix";
-import {launchMechShot,advanceMechShots} from "./mech-projectiles.mjs?v=m01-entry2";
+import {launchMechShot,advanceMechShots} from "./mech-projectiles.mjs?v=m01-fall3";
 import {CABIN_OUTFITS,CABIN_GEAR,applyCabinLife} from "./ship-cabin-life.mjs?v=orbit367";
-import {mechTarget,mechCanUse} from "./crew-mech.mjs?v=m01-entry2";
+import {mechTarget,mechCanUse} from "./crew-mech.mjs?v=m01-fall3";
 import {dockPortId,dockPortName} from "./space-station.mjs?v=20261231-orbital-nav";
 import {installOfficerCommandDialog,canOpenOfficerCommand,assignOfficerCompanion,officerCargoGateAvailable} from "./officer-command-ui.mjs?v=20261224-officer-rts";
 import {segmentContact} from "./deck-targeting.mjs?v=20261224-deck-sight";
@@ -31,7 +31,7 @@ import {PORTABLE_GEAR,encounterAltitude,SecurityArmory} from "./surface-security
 import {appearanceLabel} from "./gear-appearance.mjs?v=20261231-personal-combat";
 import {SECURITY_IDS,securityMount} from "./ship-security.mjs?v=20261231-deck-training";
 import {CrewSortie} from "./crew-sortie.mjs?v=20270101-bridge-five";
-import {collides,workshopObstacles,vehicleVisual} from "./vehicle-fleet.mjs?v=m01-entry2";
+import {collides,workshopObstacles,vehicleVisual} from "./vehicle-fleet.mjs?v=m01-fall3";
 import {PLANTS,plantSpec,planetHasFlora} from "./plant-catalog.mjs?v=20261228-flora";
 import {planWorldScenery} from "./world-scenery.mjs?v=20261228-flora";
 import {shipStatusText} from "./ship-first-officer.mjs?v=20270101-departure-rescue";
@@ -54,7 +54,7 @@ import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20270101-bridge-five";
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20270101-bridge-five";
 import {SHIP_NOSE,SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20270101-forward";
 import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20270101-bridge-five";
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=m01-entry2";
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=m01-fall3";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=viseme5";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
@@ -87,7 +87,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=groom15-m01-entry2";
+import {ExplorerRenderer} from "./render.mjs?v=m01-fall3";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {RESCUE_STAGES,COMMS,RESCUE_WAVES,prepareRescueWave,waveTargets,rescueState,advanceRescueWave,recordRetreat,acceptStarway,RESCUE_M01,isRescueM01} from "./monitor-episode.mjs?v=20270101-departure-rescue";
@@ -592,7 +592,7 @@ function updateAdaptiveMusic(dt,active){
 }
 function prepareShipAlarmAudio(){
  try{const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;if(!Audio)return;
-  shipAlarmAudio??=new Audio();if(shipAlarmAudio.state==="suspended")shipAlarmAudio.resume().catch(()=>{});adaptiveAudio.unlock(shipAlarmAudio);void spaceEffects.unlock(shipAlarmAudio);
+  shipAlarmAudio??=new Audio();if(shipAlarmAudio.state==="suspended")shipAlarmAudio.resume().catch(()=>{});adaptiveAudio.prepare(shipAlarmAudio);void spaceEffects.unlock(shipAlarmAudio);
  }catch(_){/* Visual warning remains available. */}
 }
 document.addEventListener("pointerdown",prepareShipAlarmAudio,{passive:true});
@@ -3106,11 +3106,13 @@ function clearOrbitSelection(){
 }
 function updateDescentOverlay(altitudeM){
  const state=descentVisuals(altitudeM);
+ // The cockpit and chase view have their own entry effects.
+ const mech=!!activeMechPose();
  const layer=$("descent-atmosphere");
- layer.style.setProperty("--descent-fog",state.fog.toFixed(3));
- layer.style.setProperty("--descent-clouds",state.clouds.toFixed(3));
- layer.style.setProperty("--descent-air",state.atmosphere.toFixed(3));
- layer.style.setProperty("--descent-glow",state.glow.toFixed(3));
+ layer.style.setProperty("--descent-fog",(state.fog*(mech?.08:1)).toFixed(3));
+ layer.style.setProperty("--descent-clouds",(state.clouds*(mech?.12:1)).toFixed(3));
+ layer.style.setProperty("--descent-air",(state.atmosphere*(mech?.22:1)).toFixed(3));
+ layer.style.setProperty("--descent-glow",(state.glow*(mech?0:1)).toFixed(3));
  const stage=$("descent-phase");
  if(stage.textContent!==state.stage)stage.textContent=state.stage;
 }
