@@ -63,9 +63,10 @@ import {ShipSocialVoice} from "./ship-social-voice.mjs?v=viseme5";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
 import {installHenshinUI} from "./henshin-ui.mjs?v=20261121-native";
-import {AVATAR_V10_STORAGE,normalizeAvatarRoster} from "./avatar-v10.mjs?v=faces12";
+import {AVATAR_V10_STORAGE,normalizeAvatarRoster} from "./avatar-v10.mjs?v=trio23";
+import {AVATAR_GESTURES,CREW_ACTS,actingSpec} from "./avatar-acting.mjs?v=portrait20";
 import {AVATAR_DAILY_ACTIONS} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
-import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=m01-water7";
+import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=m01-water7-trio23";
 import {shipEncounterPosition,shipContactDistance,shipContactPosition,shipPointToEncounter} from "./space-combat.mjs?v=manta1";
 import {installShipPilotPanel} from "./ship-pilot-panel.mjs?v=20270101-bridge-five";
 import {installMobileStarshipHUD} from "./mobile-starship-hud.mjs?v=20261219-carrier-port";
@@ -76,8 +77,8 @@ import {SolarSystem,BODIES,STAR_SYSTEMS,systemIdFor,bodyById,createCelestialPlan
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261231-physical";
-import {ShipJourney} from "./ship-journey.mjs?v=nav5";
-import {SHIP_CREW,SHIP_STATIONS,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=nav5";
+import {ShipJourney} from "./ship-journey.mjs?v=acting19";
+import {SHIP_CREW,SHIP_STATIONS,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=acting19";
 import {SurfaceStarship} from "./surface-starship.mjs?v=20270101-bridge-five";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=approach2";
@@ -91,7 +92,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=ecology1";
 import {Weather} from "../planet/weather-engine.mjs?v=ecology1";
 import {ExplorerController} from "./controller.mjs?v=ecology1";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=ecology1";
-import {ExplorerRenderer} from "./render.mjs?v=wilds1-crew1";
+import {ExplorerRenderer} from "./render.mjs?v=wilds1-trio23-crew1";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {RESCUE_STAGES,COMMS,RESCUE_WAVES,prepareRescueWave,waveTargets,rescueState,advanceRescueWave,recordRetreat,acceptStarway,RESCUE_M01,isRescueM01} from "./monitor-episode.mjs?v=20270101-departure-rescue";
@@ -235,7 +236,9 @@ function applyAvatarV10(next){
  }
 }
 function crewAvatarReady({id}){
- return Boolean((avatarV10[id]?.model&&renderer?.avatarV10Assets.get(avatarV10[id].model))||renderer?.shipCrewFallbacks.has(id+":stand")||renderer?.shipCrewFallbacks.has(id+":seat"));
+ // A static fallback cannot play the greeting. Wait for a rig before starting its clock.
+ const model=avatarV10[id]?.model;
+ return Boolean(model&&renderer?.avatarV10Assets.get(model));
 }
 function saveAvatarV10(next){
  try{localStorage.setItem(AVATAR_V10_STORAGE,JSON.stringify(next));return true;}
@@ -1245,6 +1248,7 @@ function inputVector(portLocal=false){
   strafe:(on("d")?1:0)-(on("a")?1:0)+axes.strafe,
   turn:(on("e")||on("right")?1:0)-(on("q")||on("left")?1:0)};
 }
+const dailySpec=key=>actingSpec(key)??AVATAR_DAILY_ACTIONS[key];
 function avatarDailyAvailable(){
  return Boolean(renderer&&controller?.nearGround&&!hangarBuggy?.surfaceDriving&&!voyage?.active&&!xrUI?.active&&
   !law?.custody&&!railwaySecurity?.jailed&&!law?.pendingDeath&&!law?.gameOver);
@@ -1255,13 +1259,13 @@ function avatarDailyAvailable(){
 function activateAvatarDaily(raw){
  if(!avatarDailyAvailable()){log("地上で、VR・宇宙船・勾留モードを終了してから動作を選んでください");return false;}
  const action=raw==="pickupLeft"?"pickup":raw;
- if(action!=="idle"&&!Object.hasOwn(AVATAR_DAILY_ACTIONS,action))return false;
+ if(action!=="idle"&&!actingSpec(action)&&!Object.hasOwn(AVATAR_DAILY_ACTIONS,action))return false;
  const loops=["run","crouch","sleep","holdBaby","stretch","kneel","pelvicTilt","supportedSquat","laborBreathing","sideRest","rockBaby"];
  avatarDailyState.action=action==="idle"||loops.includes(action)&&avatarDailyState.action===action?
   null:action;
  avatarDailyState.hand=raw==="pickupLeft"?"left":"right";
  avatarDailyState.elapsed=0;
- const desc=avatarDailyState.action?AVATAR_DAILY_ACTIONS[avatarDailyState.action].label:"通常姿勢";
+ const desc=avatarDailyState.action?dailySpec(avatarDailyState.action).label:"通常姿勢";
  const status=document.getElementById("avatar-daily-status");
  if(status)status.textContent=desc+"：モーション試験（採集・食事の資源処理、乳児の育成処理は従来のゲームシステムで管理）";
  document.querySelectorAll("[data-avatar-daily]").forEach(btn=>
@@ -1278,7 +1282,7 @@ function updateAvatarDaily(dt){
  const action=avatarDailyState.action;
  if(action){
   avatarDailyState.elapsed+=running?dt:0;
-  const seconds=AVATAR_DAILY_ACTIONS[action]?.seconds||0;
+  const seconds=dailySpec(action)?.seconds||0;
   if(seconds>0&&avatarDailyState.elapsed>=seconds){
    // Repeated posture rehearsals should continue until explicitly cancelled.
    if(["stretch","kneel","pelvicTilt","supportedSquat","laborBreathing","sideRest","rockBaby"].includes(action))
@@ -1294,7 +1298,8 @@ function updateAvatarDaily(dt){
  const animation=active==="run"||shiftRun?"run":active;
  renderer.avatarDailyMotion=animation?{
   action:animation,
-  progress:Math.min(1,avatarDailyState.elapsed/(AVATAR_DAILY_ACTIONS[animation]?.seconds||1)),
+  elapsed:avatarDailyState.elapsed,
+  progress:Math.min(1,avatarDailyState.elapsed/(dailySpec(animation)?.seconds||1)),
   hand:avatarDailyState.hand
  }:null;
 }
@@ -5918,7 +5923,7 @@ shipCombatUI=installSpaceCombatUI({getVoyage:()=>voyage,getRenderer:()=>renderer
  setViewSettings:values=>voyageUI?.setViewSettings?.(values)});
 // Captain's crew interaction panel; shares the live ship roster and persisted affinity.
  const crewSocialPanel=document.createElement("section");
- crewSocialPanel.id="ship-crew-social";crewSocialPanel.style.cssText="position:fixed;right:12px;bottom:85px;z-index:120;background:#102b3aee;color:#effaff;border:1px solid #79b2bf;border-radius:10px;padding:10px;max-width:min(360px,94vw);font:13px system-ui;display:none";
+ crewSocialPanel.id="ship-crew-social";crewSocialPanel.style.cssText="position:fixed;right:12px;bottom:85px;z-index:120;background:#102b3aee;color:#effaff;border:1px solid #79b2bf;border-radius:10px;padding:10px;max-width:min(360px,94vw);max-height:calc(100dvh - 115px);overflow:auto;font:13px system-ui;display:none";
  crewSocialPanel.innerHTML='<div style="display:flex;justify-content:space-between;gap:12px"><strong>💬 クルー交流</strong><button type="button" data-crew-close>×</button></div><label>乗員 <select data-crew-person></select></label><p data-crew-status></p><div data-crew-actions style="display:flex;flex-wrap:wrap;gap:5px"></div>';
  document.body.append(crewSocialPanel);
  const crewPerson=crewSocialPanel.querySelector("[data-crew-person]");
@@ -5949,6 +5954,20 @@ shipCombatUI=installSpaceCombatUI({getVoyage:()=>voyage,getRenderer:()=>renderer
   if(!kind)return {ok:false,message:"贈れる資材がありません"};
   const result=voyage?.interior?.socialAction(id,"gift",{hasGift:true});
   if(result?.spentGift)goods[kind]--;
+  return result;
+ });
+ const actMenu=document.createElement("select");
+ actMenu.setAttribute("aria-label","乗員の表情と仕草");
+ for(const [key,spec] of Object.entries(CREW_ACTS))actMenu.add(new Option(spec.label,key));
+ actMenu.value="grin";
+ actMenu.style.minHeight="40px";
+ crewActions.append(actMenu);
+ crewAction("仕草を再生",id=>{
+  const interior=voyage?.interior;
+  if(!voyage?.active||!interior||voyage.carrierDocking?.visitor)return {ok:false,message:"船内で乗員に近づいてください"};
+  if(voyage.departurePending||renderer?.shipCombat?.visible?.size)return {ok:false,message:"出発準備や戦闘の終了を待ってください"};
+  const result=interior.greetings.start(interior,id,actMenu.value);
+  if(result.ok)crewSocialPanel.style.display="none";
   return result;
  });
  crewAction("ついてきて / 待機",id=>voyage?.interior?.setFollowing(id));
@@ -6520,7 +6539,11 @@ for(const id of ["viewport-mr-social","toolbar-mr-social"]){
 }
 
 avatarEditor=installAvatarV10Editor({getRoster:()=>avatarV10,apply:applyAvatarV10,save:saveAvatarV10});
-document.getElementById("avatar-daily-extended")?.addEventListener("change",event=>{
+const dailyMenu=document.getElementById("avatar-daily-extended");
+for(const [key,spec] of Object.entries(AVATAR_GESTURES)){
+ if(!["wave","handshake","eat"].includes(key))dailyMenu?.add(new Option(spec.label,key));
+}
+dailyMenu?.addEventListener("change",event=>{
  const action=event.target.value;event.target.value="";
  if(action&&activateAvatarDaily(action))closeCompactMenus();
 });

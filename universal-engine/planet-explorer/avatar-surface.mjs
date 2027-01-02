@@ -69,6 +69,10 @@ export function avatarHeadFrame({faceLandmarks:f,scale,center}){
 // surfaces converge to their mean material instead of shimmering or moiré.
 export const AVATAR_SURFACE_GLSL=`
 uniform vec4 uSurfaceParams,uViewOrigin,uHeadFrame;
+#ifdef UE_PORTRAIT
+// Pigment density across the nose, lash contrast, and cheek warmth.
+uniform vec3 uComplexion;
+#endif
 uniform mat4 uAvatar;
 in vec3 vSurfacePosition;
 vec3 avatarSrgbToLinear(vec3 c){
@@ -119,39 +123,106 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
  vec3 V=normalize(uViewOrigin.xyz-vSurfacePosition*uViewOrigin.w+vec3(0.000001));
  float micro=0.0,detail=0.0,relief=0.0;
  vec3 hairAxis=vec3(0.);
+ float strand=0.;
  float skinZone=0.,tearLine=0.,wetEye=0.,lidLight=1.;
+ float lipFilm=0.,lipEdge=0.,facialSkin=0.,occlusion=0.,oil=0.,lipArea=0.;
 #ifdef UE_PORTRAIT
  if(vPortrait.z>.5){
   kind=floor(vPortrait.z+.5);
   rough=kind==6.?.19:kind==7.?.39:kind==8.?.32:.55;
   if(kind==6.&&uOral.x>0){
-   vec2 q=vPortrait.xy;
+   vec2 q=vPortrait.xy*1.045;
    float r=length(q),aa=clamp(fwidth(r),.012,.35);
    float a=atan(q.y,q.x+.000001);
    float spokes=sin(29.*a+3.*r+sin(12.*a));
-   float fiber=(sin(73.*a+2.4*spokes+sin(18.*r))+.47*sin(117.*a+9.*r))*exp(-215.*aa*aa);
-   float ring=smoothstep(.76,.97,r);
-   float pupil=1.-smoothstep(.415-aa,.435+aa,r);
+   float fiber=(sin(73.*a+2.4*spokes+sin(18.*r))+.47*sin(117.*a+9.*r))*exp(-310.*aa*aa);
+   float ring=smoothstep(.73,.97,r-.017*spokes);
+   float aperture=.395-.055*clamp(dot(L,V),0.,1.);
+   float pupil=1.-smoothstep(aperture-aa,aperture+.026+aa,r);
    float amber=1.-smoothstep(.41,.71,r-.028*spokes);
-   vec3 radial=base*(1.+.24*fiber+.10*spokes-.62*ring-.30*q.y);
+   float web=skinGrain(q*vec2(19.,16.));
+   // A broken collarette, radial crypts and a translucent limbal transition.
+   float band=r-.55-.032*spokes;
+   float collarette=exp(-band*band*448.)*(.6+.4*fiber);
+   vec3 radial=base*(1.04+.29*fiber+.083*spokes-.74*ring-.43*q.y+.26*web+.32*collarette);
    vec3 iris=mix(radial*mix(vec3(1.),vec3(1.25,.92,.73),amber),vec3(.005,.004,.004),pupil);
    float corner=smoothstep(.52,1.,abs(vUv.x*2.-1.));
-   vec3 white=mix(vec3(.45,.427,.414),vec3(.28,.157,.136),corner);
-   base=mix(white,iris,1.-smoothstep(.92-aa,1.+aa,r));
+   float inner=rest.x<0.?vUv.x:1.-vUv.x;
+   float duct=smoothstep(.83,.973,inner);
+   float vessel=skinGrain(vec2(inner*8.,vUv.y*22.+inner*15.));
+   vec3 white=mix(vec3(.462,.446,.423),vec3(.282,.189,.177),corner);
+   white=mix(white,vec3(.35,.121,.101),duct);
+   white*=1.+vec3(.08,-.065,-.095)*vessel*corner;
+   base=mix(white,iris,1.-smoothstep(.934-aa,1.01+aa,r));
+   float contact=smoothstep(.55,.95,vUv.y)*(.45+.55*smoothstep(.08,.32,1.-inner));
+   float limbus=exp(-pow(abs((r-.956)/(.085+.4*aa)),2.));
+   base*=1.-.42*contact-.21*limbus;
+   float waterline=1.-smoothstep(.0,.18+aa*.15,vUv.y);
+   base*=1.-vec3(.09,.15,.17)*waterline;
+   float meniscus=1.-smoothstep(.0,.038+aa*.17,vUv.y);
+   base=mix(base,white*vec3(.76,.51,.49),.28*meniscus);
+   float gleam=exp(-pow(abs((vUv.x-.38)/.19),2.));
+   tearLine=(.16+.36*duct+.53*gleam)*meniscus;
    // The upper lid shades both the iris and the clear tear film.
    lidLight=1.-.65*smoothstep(.55,.94,vUv.y);
    base*=lidLight*(1.-.13*smoothstep(.18,.89,q.y));
+   if(uCharacter){
+    // Eyelid contact shadow fades at the canthi. A little transmitted
+    // light in the lower iris keeps dark irises legible in a dim cabin.
+    float lash=smoothstep(.77,.98,vUv.y)*smoothstep(.04,.25,min(vUv.x,1.-vUv.x));
+    base*=1.-.52*lash;
+    base+=.22*radial*(1.-pupil)*(1.-ring)*smoothstep(.1,.75,-q.y);
+   }
    wetEye=1.-smoothstep(.93,1.32,r);
    rough=mix(.34,.20,wetEye);
   }else if(kind==1.&&uOral.x>0){
    float fw=clamp(fwidth(vPortrait.y),.005,.24);
    float t=clamp(vPortrait.x,0.,1.);
-   tearLine=smoothstep(.916-fw,.995,vPortrait.y)*sin(3.14159*t);
-   tearLine*=.30+.70*pow(abs(sin(6.*t+.8+dot(V,L))),6.);
+   float margin=sin(3.14159*t);
+   float inner=rest.x<0.?t:1.-t;
+   if(vPortrait.y<0.){
+    float row=-vPortrait.y;
+    // The crease is separate from the lash line and follows the eyelid.
+    float crease=(row-.60-.072*sin(4.4*inner))/.091;
+    float fold=exp(-crease*crease)*margin;
+    float lash=(1.-smoothstep(.06,.27+fw,row))*smoothstep(.01,.13,min(t,1.-t));
+    base*=1.-vec3(.43,.59,.62)*fold-vec3(.54,.61,.63)*lash;
+    base*=1.-uComplexion.y*vec3(.58,.63,.66)*lash;
+    rough=mix(.60,.46,margin);
+   }else{
+    float line=smoothstep(.76-fw,1.,vPortrait.y);
+    // A thin waterline sits above the fold of the lower lid.
+    float bed=exp(-45.*(vPortrait.y-.54)*(vPortrait.y-.54));
+    base*=1.-vec3(.14,.22,.22)*bed*margin;
+    base*=1.-vec3(.04,.17,.17)*line;
+    tearLine=line*margin*(.13+.91*pow(abs(sin(5.1*t+.8+dot(V,L))),6.));
+   }
   }else if(kind==7.){
-   float grooves=avatarBand(rest,vec3(2080.,60.,-110.));
-   relief=grooves*.000023;
-   base*=1.+grooves*.034;
+   if(abs(vPortrait.y)>.001&&uOral.x>0){
+    float course=abs(vPortrait.y)-.01;
+    lipArea=1.;
+    float across=2.*vPortrait.x-1.;
+    float bottom=1.-step(0.,vPortrait.y);
+    float center=1.-smoothstep(.5,.99,abs(across));
+    float furrow=skinGrain(vec2(across*49.+course*.85,course*2.2));
+    float grain=skinGrain(rest.xy*1280.);
+    float rim=smoothstep(.007,.5,course);
+    lipEdge=(1.-rim)*(.46+.54*center);
+    lipFilm=bottom*center*exp(-pow(abs(course-.57)*4.6,2.))*(.54+.46*furrow);
+    // Surface pigmentation fades into the vermilion border, while the
+    // oral lining and the teeth retain their own materials.
+    vec3 tone=uFaceTone.x>0.?uFaceTone:vec3(1.);
+    vec3 skin=vec3(.615,.31,.217)*tone;
+    base=mix(base,skin,.79*lipEdge);
+    // Preserve the variation in lip pigment even when the mouth is sealed.
+    float red=skinGrain(vec2(across*8.,course*3.));
+    base*=vec3(1.065,.905,.91)+vec3(.16,.10,.09)*red;
+    base*=vec3(1.035,1.12,1.11);
+    base*=(.84+.15*bottom+.046*furrow+.046*grain)*(1.-.32*smoothstep(.84,1.,course));
+    base*=.60+.40*smoothstep(.0,.26,1.-abs(across));
+    rough=.45-.145*lipFilm;
+    relief=.000031*furrow+.000012*grain;
+   }
   }
  }
 #endif
@@ -170,11 +241,81 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
    vec3 head=rest*uHeadFrame.x+uHeadFrame.yzw;
    vec2 mm=vec2(abs(head.x),head.y)*1000.;
    float front=smoothstep(.035,.088,head.z);
+   facialSkin=front;
    vec2 cheek=(mm-vec2(54.,-32.))/vec2(31.,22.);
    vec2 nose=(mm-vec2(0.,-39.))/vec2(16.,24.);
    vec2 brow=(mm-vec2(0.,45.))/vec2(44.,32.);
    float blush=front*exp(-dot(cheek,cheek));
+   // Occlusion from the fringe and side locks, in the head's rest frame.
+   // The falloff follows the brow rather than the camera orientation.
+   if(uCharacter||uHairline){
+    float part=abs(head.x*1000.);
+    float curve=73.-.0069*part*part;
+    if(!uHairline)curve+=6.+clamp(head.x*280.,-14.,14.);
+    float crown=smoothstep(-24.,3.,mm.y-curve+pigment*2.6+warmth*4.);
+    float sides=smoothstep(46.,83.,part+.16*mm.y)*smoothstep(-86.,-21.,mm.y);
+    occlusion=front*(.37*crown+.31*sides-.16*crown*sides);
+   }
+   if(uCharacter){
+    vec2 socket=(mm-vec2(32.,4.))/vec2(22.,10.);
+    float shade=front*exp(-dot(socket,socket));
+    base*=1.-vec3(.15,.23,.25)*shade+vec3(.05,-.028,-.02)*blush;
+    // Fine sun pigment is anchored to the mesh and filtered at distance.
+    vec2 seed=(rest.xy+vec2(.10,.12)*rest.z)*263.+uFaceTone.xy*13.;
+    float freckles=skinPits(seed)*smoothstep(.60,.90,skinHash(floor(seed)+.19));
+    float sunBand=.65*blush+.35*front*exp(-.002*(mm.y+22.)*(mm.y+22.));
+    base*=1.-vec3(.19,.28,.31)*freckles*sunBand;
+    if(uComplexion.x>0.){
+     // Broad, irregular groups over the bridge and upper cheeks. Use
+     // signed rest coordinates to keep left and right patterns distinct.
+     vec2 spot=vec2(head.x,head.y+.19*head.z)*181.+vec2(87.73,41.62);
+     vec2 lane=(mm-vec2(37.,-23.))/vec2(43.,14.);
+     float field=front*(.16+.84*exp(-dot(lane,lane)))*smoothstep(-88.,-44.,mm.y);
+     float density=smoothstep(.14,.63,skinHash(floor(spot)+.13)+.56*warmth);
+     float marks=skinPits(spot)*field*density*uComplexion.x;
+     base*=1.-vec3(.445,.597,.667)*marks;
+     base*=1.+(vec3(-.147,.061,.094)+vec3(.035,-.079,-.028)*uComplexion.z)*blush;
+     base*=1.-vec3(.19,.29,.28)*shade*uComplexion.y;
+    }
+   }
    skinZone=front*min(1.,exp(-dot(nose,nose))+.63*exp(-dot(brow,brow)));
+   // Soft occlusion is defined in the head frame so it follows the skin.
+   // A smile compresses the outer eye and deepens the nasolabial fold.
+   if(front>.01){
+    float smile=uNuance.z;
+    vec2 d=mm-vec2(35.,-10.);
+    float lidRoll=d.y+.010*d.x*d.x;
+    float fall=exp(-d.x*d.x/290.);
+    float trough=exp(-.086*lidRoll*lidRoll)*fall;
+    float roll=exp(-.22*(lidRoll-3.)*(lidRoll-3.))*fall;
+    vec2 temple=(mm-vec2(52.,-.5))/vec2(16.,14.);
+    float orbit=exp(-dot(temple,temple));
+    float corner=mm.y+2.+.33*(mm.x-52.);
+    float crease=orbit*exp(-.48*corner*corner)*smoothstep(50.,61.,mm.x);
+    float y=-mm.y-52.;
+    float line=mm.x-17.-.67*y+.006*y*y;
+    float fold=exp(-line*line/11.-(y-16.)*(y-16.)/380.);
+    vec2 underLip=(mm-vec2(0.,-101.))/vec2(20.,4.8);
+    float sulcus=exp(-dot(underLip,underLip));
+    vec2 bridge=(mm-vec2(11.,-17.))/vec2(7.,20.);
+    float noseSide=exp(-dot(bridge,bridge));
+    vec2 tip=(mm-vec2(0.,-51.))/vec2(16.,5.);
+    float tipShade=exp(-dot(tip,tip));
+    vec2 muzzle=(mm-vec2(0.,-61.))/vec2(3.8,8.);
+    float philtrum=exp(-dot(muzzle,muzzle));
+    vec2 inner=(mm-vec2(18.,2.))/vec2(9.,13.);
+    float duct=exp(-dot(inner,inner));
+    vec2 malar=(mm-vec2(49.,-18.))/vec2(20.,12.);
+    oil=front*(.61*exp(-dot(malar,malar))+.76*skinZone);
+    float shade=.17*trough+.116*orbit+.13*noseSide+.125*sulcus+.089*tipShade+
+     .08*philtrum+.13*duct+
+     (.048+.168*smile)*fold+.17*smile*crease;
+    base*=1.-front*vec3(.83,1.,1.08)*shade+front*roll*.073;
+    base*=1.+vec3(.035,-.048,-.021)*blush*smile;
+    // Shade both the skin and its specular reflection under the hair.
+    base*=1.-vec3(.89,1.,1.09)*occlusion;
+    relief-=.00012*(.25+.75*smile)*fold+.000041*smile*crease;
+   }
    vec2 irregular=vec2(pigment,pores)*.70;
    float pits=skinPits(mat2(.89,.46,-.46,.89)*skin*1230.+irregular);
    float mottling=skinGrain(skin*405.+pigment*.65);
@@ -216,20 +357,25 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
    hairAxis=flow*inversesqrt(max(dot(flow,flow),1.e-18));
    float theta=atan(vUv.y,vUv.x+.000001);
    bool parted=width>1.1;
-   float freq=parted?21.:width<.095?6.:width<.30?12.:width<.70?37.:65.;
-   float phase=theta*freq+.58*sin(5.*theta+rest.y*19.)+.41*sin(8.*theta-rest.z*15.);
+   float freq=parted?31.:width<.095?10.:width<.30?23.:width<.70?62.:78.;
+   float phase=theta*freq+1.02*sin(5.*theta+rest.y*19.)+.54*sin(8.*theta-rest.z*15.);
    float slope=length(grad)*freq;
    float clump=skinGrain(vec2(phase*.36,rest.z*4.+rest.y*3.));
    float tone=skinGrain(vec2(phase*1.05,rest.y*6.));
    float fine=sin(3.*phase+1.12*sin(phase))*(1.-smoothstep(.48,1.33,slope));
    float fibers=skinGrain(vec2(phase*2.44,rest.y*6.-rest.z*3.));
    float tip=sin(phase*9.+.73*fine)*(1.-smoothstep(.16,.42,slope));
-   base*=clamp(.98+.26*clump+.52*tone+.16*fine+.59*fibers+.175*tip,.44,1.66);
+   strand=.53*tone+.85*fibers+.19*fine+.22*tip;
+   // Low-frequency locks keep their value variation at normal head size.
+   float lock=skinGrain(vec2(theta*freq*.144,rest.z*5.+rest.y*3.));
+   base*=.96+.72*lock+.22*clump;
+   base*=clamp(.96+.26*clump+strand,.32,1.84);
+   relief=.000044*(fine+.6*tip+fibers);
    rough=clamp(.58+.11*clump+.09*tone+.053*fine,.42,.78);
    if(parted){
     float root=width-1.22+.004*sin(58.*theta)+.005*fine;
     base*=.79+.21*smoothstep(.0,.14,root);
-    base+=vec3(.059,.026,.017)*(1.-smoothstep(.002,.018,root));
+    base+=vec3(.068,.030,.018)*(1.-smoothstep(.002,.018,root));
    }
   }
 #endif
@@ -260,6 +406,12 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
  float sky=clamp(dot(N,normalize(vec3(.10,1.,.18)))*.5+.5,0.0,1.0);
  vec3 diffuse=base*(.38+.15*sky+.66*wrap)*(1.0-metal*.67);
  if(kind==1.0){
+  if(facialSkin>0.){
+   // Directional key and bounce, preserving the hue in shadow.
+   diffuse*=mix(1.,.71+.535*wrap,facialSkin);
+   float scatter=exp(-10.*(dot(N,L)+.05)*(dot(N,L)+.05));
+   diffuse+=base*vec3(.065,.019,.013)*scatter*facialSkin;
+  }
   // Approximate warmer diffusion across the edge of a shadow.
   float redWrap=clamp((dot(N,L)+.43)/1.43,0.,1.);
   diffuse+=base*vec3(.43,.13,.07)*(redWrap-wrap);
@@ -274,6 +426,11 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
  vec3 F=f0+(1.0-f0)*pow(1.0-vh,5.0);
  vec3 spec=min(vec3(kind==6.0?.48:.27),D*G*F*nl/max(4.0*nl*nv,.02));
 #ifdef UE_PORTRAIT
+ if(kind==1.&&facialSkin>0.){
+  // A broad reflection from the key light over a narrower sebum lobe.
+  float response=exp(-55.*(1.-nh));
+  spec=(spec*(.79+.61*oil)+vec3(.046,.041,.038)*response*(.24+.76*oil))*(1.-.82*occlusion)*(1.-.36*uComplexion.z);
+ }
  if(kind==6.&&uOral.x>0){
   // A broad reflection and a compact highlight share the light/view half
   // vector. Filter the glint to avoid popping as the face recedes.
@@ -281,25 +438,48 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
   vec3 delta=N-H;
   vec3 core=N-normalize(H+1.42*V);
   float footprint=min(.15,length(fwidth(N)));
-  float variance=.00126+.30*footprint*footprint;
+  float variance=.00112+.27*footprint*footprint;
   float key=exp(-dot(core,core)/variance)*(.00126/variance);
   float sheen=exp(-dot(delta,delta)*27.)+1.7*exp(-dot(delta,delta)*260.);
   float rim=pow(1.-nv,3.);
   vec3 fill=N-normalize(V-.34*(H-V));
   float softBox=exp(-dot(fill,fill)/(.00076+variance))*.00126/variance;
-  vec3 film=vec3(.86,.94,1.)*(.94*key+.105*sheen+.055*rim+.12*softBox);
-  spec=(.36*spec+film*(.22+.78*wetEye)*nl)*lidLight;
+  vec3 film=vec3(.86,.94,1.)*(1.39*key+.135*sheen+.068*rim+.36*softBox);
+  if(uCharacter){
+   // Filter the reflection of a second, high window on the cornea.
+   vec3 window=N-normalize(V+.26*L);
+   float width=.00153+.18*footprint*footprint;
+   film+=vec3(.95,.98,1.)*(.0036/width)*exp(-dot(window,window*vec3(.71,1.08,1.))/width);
+  }
+  spec=(.36*spec+film*(.22+.78*wetEye)*(.12+.88*nl))*lidLight;
  }
- spec+=vec3(.185,.202,.212)*tearLine*(.52+.48*nl);
+ if(kind==8.&&uOral.x>0){spec*=.29;diffuse*=vec3(1.03,.984,.944);}
+ if(kind==7.&&uOral.x>0){
+  float moisture=skinGrain(vec2(rest.x*520.,rest.y*975.));
+  spec=spec*(.23+.38*lipFilm)+vec3(.136,.117,.109)*lipFilm*(.44+.56*nl)*(.92+.85*moisture);
+  diffuse+=base*lipEdge*.145;
+  spec+=vec3(.026,.021,.018)*lipArea*pow(nh,36.);
+  spec+=vec3(.075,.060,.055)*lipFilm*uComplexion.z;
+ }
+ spec+=vec3(.22,.23,.24)*tearLine*(.64+.36*nl);
 #endif
  if(kind==10.)spec*=.16;
  if(kind==2.0){
   vec3 axis=dot(hairAxis,hairAxis)>.2?hairAxis:normalize(mat3(uAvatar)*vec3(0.,1.,0.));
   float axial=dot(axis,H);
-  float sheen=exp(-axial*axial*36.);
+  // Two lobes represent a warm internal reflection and a tighter,
+  // nearly neutral outer highlight, broken up by individual fibres.
+  float lobe=abs(axial)+.065*strand;
+  float sheen=exp(-lobe*lobe*19.);
+  float offset=abs(lobe)-.103;
+  float glint=exp(-122.*offset*offset);
   float grazing=pow(1.-nv,2.);
   vec3 tint=sqrt(max(vec3(.002),base));
-  spec=spec*.55+(.001+.025*tint)*sheen*(.34+.66*nl)+.021*tint*grazing;
+  float grazingLobe=exp(-36.*(axial*.82+.12)*(axial*.82+.12));
+  vec3 reflection=.079*tint*sheen+.012*glint+.018*tint*grazingLobe;
+  float occluded=mix(.64,1.,smoothstep(-.16,.63,dot(N,L)));
+  diffuse*=occluded;
+  spec=spec*.26+reflection*(.22+.78*nl)*clamp(.95+strand*1.85,.07,2.22)+.025*tint*grazing;
  }
  float edge=pow(1.0-nv,3.0);
  vec3 bounce=base*edge*(kind==3.0?.085:.035)+F*edge*.028;

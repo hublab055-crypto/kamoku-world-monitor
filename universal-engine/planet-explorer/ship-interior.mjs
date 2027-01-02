@@ -1,3 +1,4 @@
+import {actingSpec} from "./avatar-acting.mjs?v=acting19";
 import {BRIDGE_SEAT_Z,BRIDGE_ACCESS_Z,BRIDGE_CREW_Z,BRIDGE_CREW_X,BRIDGE_STAFF} from "./bridge-layout.mjs?v=20270101-forward";
 import {BridgeDecisions} from "./bridge-decisions.mjs?v=nav5";
 import {ENGINE_ROOM,GENERATOR,RESERVE_BANK,ENGINE_PANEL,ENGINE_CREW,engineWallBlocked} from "./ship-engine-room.mjs";
@@ -8,7 +9,7 @@ import {ShipSecurity,isSecurity} from "./ship-security.mjs?v=20261231-deck-train
 import {UPPER_BULKHEADS,upperDoorHalfWidth,ROOF_INNER_Z,ROOF_OUTER_Z,ROOF_RAMP,ROOF_MIN_Z,roofFixtureBlocked,FIRE_CONTROL,INNER_HATCH_Z} from "./ship-deck-operations.mjs?v=20261231-m01-utility";
 import {deckHeight,deckTransition,restoredDeck,DECK_RAMP,CAROUSEL_CONSOLE,SERVICE_BAY,PARKING,SHIP_STERN,EXIT_RAMP,BUGGY_PARTS_RACK,ENGINE_SERVICE_BENCH} from "./ship-hangar-layout.mjs?v=20270101-forward";
 import {SHIP_WIDTH,SHIP_WALK_LIMIT,LIVING_FURNITURE,footprint} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
-import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=20270101-forward";
+import {CREW_REACH,ShipCrewGreetings} from "./ship-crew-greetings.mjs?v=acting19";
 import {ShipCrewSocial} from "./ship-crew-social.mjs?v=20270101-bridge-five";
 import {CrewDuties} from "./crew-duty.mjs?v=20270101-bridge-five";
 import {ShipCrewAutonomy} from "./ship-crew-autonomy.mjs?v=20261231-power-room";
@@ -294,6 +295,7 @@ export class ShipInterior{
    this.routine.advance(this,dt,context);
   }
   for(const [i,member] of this.crew.entries()){
+   if(member.reaction&&(member.reaction.time+=dt)>=actingSpec(member.reaction.motion).seconds)delete member.reaction;
    if(member.monitorGuide)continue;
    if(member.securityManaged||member.deck!=="upper"){member.cabinOrder=null;continue;}
    if(this.advanceCabinCrew(member,Math.min(.16,dt),context))continue;
@@ -377,7 +379,11 @@ export class ShipInterior{
   if(this.seated||this.distance(member)>CREW_REACH||!this.canReachCrew(member))
    return {ok:false,message:member.name+"に近づいてください"};
   this.lastCrewId=id;
-  return this.social.interact(id,action,options);
+  const result=this.social.interact(id,action,options);
+  if(result.ok&&["gift","talk","chat"].includes(action)){
+   member.reaction={motion:action==="gift"?"joy":action==="chat"?"delight":"grin",time:0};
+  }
+  return result;
  }
  deepenRelationship(id,kind){
   const member=this.crew.find(m=>m.id===id);

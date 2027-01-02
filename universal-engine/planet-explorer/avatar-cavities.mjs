@@ -1,3 +1,4 @@
+import {jawSkin,jawUnit,lipTrack} from "./avatar-jaw.mjs?v=jaw18";
 // Compact V10 topology. Preserve the authored lid rim, eye palette indices
 // and lip borders. All dimensions use the actor's own rest scale.
 export function buildCavities(layers,mm){
@@ -23,19 +24,27 @@ export function buildCavities(layers,mm){
  skull.indices=new Uint32Array(cut);
  for(let k=0;k<5600;k++){
   const j=k*3,x=Math.abs(head.positions[j])/width,y=(head.positions[j+1]-y0)/mm;
-  if(y<0&&head.positions[j+2]>0)
-   head.uv[2*k]=-mm*13*Math.min(1,-y/12)*Math.exp(-Math.pow(x/1.85,3));
+  // The second channel drives cheek skin near a moving mouth corner.
+  // Its exact border values are shared with the lip grid below.
+  if(head.positions[j+2]>0){
+   const side=(x-1)/.43,height=y/11;
+   head.uv[2*k+1]=Math.exp(-side*side-height*height);
+  }
+  head.uv[2*k]=jawUnit(mm)*jawSkin(x*width/mm,y,head.positions[j+2]/mm);
  }
  // Put the edges of the skin opening under the upper and lower vermilion.
  for(const top of [false,true])for(let i=-5;i<=5;i++){
   const k=(top?1280:1200)+(i+80)%80,col=Math.round(17+i*3.4),lip=(top?3010:2100)+col;
-  const d=1-Math.abs(i/5)**2;
+  const d=1-((col-17)/17)**2;
   for(let j=0;j<3;j++){
-   head.positions[3*k+j]=src.positions[3*lip+j]+(j===2?-.23*mm:j===1?(top?-.52:.52)*d*mm:0);
+   head.positions[3*k+j]=src.positions[3*lip+j]+(j===2?-.32*mm:j===1?(top?-1.6:1.6)*Math.sqrt(d)*mm:0);
    head.morph1[3*k+j]=src.morph1[3*lip+j];
   }
   head.positions[3*k+1]-=4.4*mm*(1-d);
-  head.uv[k*2]=mm*(top?1.6:-13)*d;
+  const edge=Math.abs(col-17)/17;
+  const u=Math.max(0,(edge-.12)/.88);
+  head.uv[k*2+1]=u*u*(3-2*u);
+  head.uv[k*2]=lipTrack(mm,edge,top);
  }
  const a=Object.fromEntries(Object.entries(src).map(([k,v])=>[k,Array.from(v)]));
  a.uv.fill(0);
@@ -49,7 +58,12 @@ export function buildCavities(layers,mm){
    const i=2100+35*row+c;
    const seal=row<9?row/8:row>=18?(row-26)/8:0;
    a.positions[3*i+1]+=(gap*.51)*seal-corner;
-   a.colors[3*i]*=row===8||row===18?.69:1;
+   const border=Math.min(row,26-row,8)/8;
+   const dome=Math.sin(Math.PI*border);
+   const breadth=1-((c-17)/17)**2;
+   a.positions[3*i+2]+=mm*breadth*(row<9?.88:.59)*dome;
+   const shade=(1-.26*border**4)*(1-.24*(1-breadth)**2);
+   for(let j=0;j<3;j++)a.colors[3*i+j]*=shade;
   }
  }
  const ids=[];
@@ -60,8 +74,7 @@ export function buildCavities(layers,mm){
   ids.push(...tri);
  }
  for(let i=2100;i<3045;i++){
-  const w=1-((i%35-17)/17)**2;
-  a.uv[2*i]=(i<2415?-13:1.6)*mm*w;
+  a.uv[2*i]=lipTrack(mm,Math.abs(i%35-17)/17,i>=2415);
  }
  const unit=v=>{const len=Math.hypot(...v)||1;return v.map(x=>x/len);};
  const pos=k=>a.positions.slice(k*3,k*3+3);
@@ -190,7 +203,7 @@ export function buildCavities(layers,mm){
    const c=1-Math.abs(side)**2;
    const shade=.52*Math.exp(-depth/9)+.025;
    return add([p[0]*(1-.27*t),p[1]+(top?1:-1)*mm*Math.min(depth*.6,8)*c,p[2]-depth*mm],
-    [-side,top?-1:1,.2],[shade*.36,shade*.047,shade*.048],mm*(top?1.6:-13)*c*(1-t),0,ref,1-t);
+    [-side,top?-1:1,.2],[shade*.36,shade*.047,shade*.048],a.uv[ref*2]*(1-t),0,ref,1-t);
   });
   for(let j=0;j<70;j++){const k=(j+1)%70;quad(last[j],last[k],row[k],row[j]);}
   last=row;
@@ -198,25 +211,35 @@ export function buildCavities(layers,mm){
  const throat=add([0,y0,z0-56*mm],[0,0,1],[.009,.001,.003]);
  for(let j=0;j<70;j++)ids.push(last[j],last[(j+1)%70],throat);
  const teeth=[];
+ const arches=[[0,.294,.526,.762,1.002,1.245,1.482],[0,.222,.46,.717,.98,1.237,1.482]];
+ const enamel=[.80,.98,1,.64,.6,.5],incline=[-.86,-.21,.02,.19,.28,.30];
  const point=(x,y,z)=>[x*width/29,y0+y*mm,z0+z*mm];
  // Incisors, canines and premolars follow two parabolic dental arches.
  for(const lower of [false,true]){
-  const sign=lower?-1:1,jaw=lower?-10*mm:0;
+  const sign=lower?-1:1,jaw=lower?jawUnit(mm):0;
   for(const side of [-1,1])for(let tooth=0;tooth<6;tooth++){
-   const angle=(tooth+.5)*.247,ca=Math.cos(angle),sa=Math.sin(angle)*side;
+   // A wider upper central incisor, shorter lateral and tapered canine.
+   // Accumulate angular widths to preserve contact along the dental arch.
+   const ends=arches[Number(lower)];
+   const angle=(ends[tooth]+ends[tooth+1])*.5,ca=Math.cos(angle),sa=Math.sin(angle)*side;
+   const halfSpan=Math.tan(angle-ends[tooth]);
    const radius=lower?24:26,h=tooth===2?8:7;
+   const edge=(lower?[.02,.19,-.22,.18,.25,.34]:[-.38,.49,-.06,.31,.49,.7])[tooth];
    const x=radius*sa,z=radius*ca-34;
    const first=a.positions.length/3;
    for(const [row,[y,w,d]] of [[-.1,.66,.48],[.35,.95,.76],[2,1,1],[h,.91,1],[h+1,.74,.8],[h+4,1.3,1.2]].entries()){
     for(let k=0;k<12;k++){
      const u=k*tau/12,s=Math.sin(u),c=Math.cos(u);
      const soft=v=>Math.sign(v)*Math.pow(Math.abs(v),.56);
-     const across=soft(s)*radius*.121*w,deep=soft(c)*2.35*d;
-     const height=sign*(y+(lower?1.7:-1.25)+(tooth===2&&row<2?Math.abs(s)*.85:0));
-     const shade=(.52-.057*tooth)*(row===0?.78:row>2?.74:1);
-     const color=row>=4?[.22,.049,.055]:[shade,shade*.91,shade*.78];
+     const across=soft(s)*(radius+1.35)*halfSpan*w,deep=soft(c)*2.35*d;
+     const tip=tooth===2?.93*Math.abs(s):.33*s*s+.16*s*side;
+     const height=sign*(y+(lower?1.7:-1.25)+(edge+tip+.08*side)*Math.max(0,1-row*.33));
+     // Side walls and the gum line receive less bounce than the front.
+     const shade=(lower?.265:.55)*Math.exp(-.10*tooth*tooth)*
+      enamel[row]*(1-.24*Math.pow(Math.abs(s),5));
+     const color=row>=4?[.22,.049,.055]:[shade,shade*.947,shade*(row<2?.90:.855)];
      const v=add(point(x+ca*across+sa*deep,height,z-sa*across+ca*deep),
-      [ca*s+sa*c,sign*(row<2?-.7:0),ca*c-sa*s],color,jaw);
+      [ca*s*s*s+sa*c,sign*incline[row],ca*c-sa*s*s*s],color,jaw);
      if(row){const b=k===11?v-11:v+1; if(lower)quad(v-12,v,b,b-12);else quad(v-12,b-12,b,v);}
     }
    }
@@ -229,14 +252,47 @@ export function buildCavities(layers,mm){
   const lat=(r/16-.5)*Math.PI,lon=k*tau/32;
   const x=Math.cos(lat)*Math.sin(lon),y=Math.sin(lat),z=Math.cos(lat)*Math.cos(lon);
   const groove=Math.exp(-x*x*95)*Math.max(0,y);
-  const v=add(point(16*x,-8+5.6*y+1.6*z-.75*groove,-28+16*z),[x,y*2,z],
-   [.32-.055*groove,.066,.075],-6.7*mm,mm*(1+z)*2.3);
+  const shade=.37+.63*Math.max(0,z);
+  const v=add(point(18*x,-8+5.6*y+1.6*z-.38*groove,-28+16*z),[x,y*2,z],
+   [shade*(.184-.028*groove),shade*.037,shade*.045],jawUnit(mm)*(.56+.05*z),mm*(1+z)*2.3);
   if(r){const b=k===31?v-31:v+1;quad(v-32,b-32,b,v);}
  }
  face.arrays=Object.fromEntries(Object.entries(a).map(([k,v])=>[k,new Float32Array(v)]));
  face.indices=new Uint32Array(ids);
  face.cavities={globes,mouthStart,teeth,tongue};skull.jaw=true;
  sculptNares(skull,mm);
+}
+
+// The eyeball never morphs. Its two unused GPU morph slots can carry
+// the local lower and upper rim heights instead, with no extra attributes.
+// Keep the CPU globe untouched so it remains a sphere in every expression.
+export function apertureStreams(source,data){
+ if(!source.cavities||!data.morph0||!data.morph1)return data;
+ const {positions:p,morph0:blink,morph1:smile}=data;
+ const out={...data,morph0:blink.slice(),morph1:smile.slice()};
+ for(const {start} of source.cavities.globes){
+  for(const [stream,rim] of [[out.morph0,595],[out.morph1,630]]){
+   for(let col=0;col<35;col++){
+    const y=3*(start+rim+col)+1;
+    for(let row=0;row<13;row++){
+     const j=3*(start+35*row+col);
+     stream[j]=p[y];stream[j+1]=blink[y];stream[j+2]=smile[y];
+    }
+   }
+  }
+ }
+ return out;
+}
+
+// The shader needs the customized globe, not the default sphere. Recover
+// its center from the apex after the sphere fit and cache once per mesh.
+export function eyeShells(source,data){
+ if(!source.cavities)return null;
+ return source.cavities.globes.map(({start,center,radius})=>{
+  if(!data||data.positions===source.arrays.positions)return new Float32Array([...center,radius]);
+  const r=radius*(data.radiusScale??1),j=3*(start+227);
+  return new Float32Array([0,1,2].map(k=>data.positions[j+k]-r*data.normals[j+k]).concat(r));
+ });
 }
 
 /** Keep fitted eye sockets customizable without stretching the globe itself. */

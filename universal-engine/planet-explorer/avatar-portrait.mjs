@@ -1,4 +1,4 @@
-import {buildCavities} from "./avatar-cavities.mjs?v=dew14";
+import {buildCavities} from "./avatar-cavities.mjs?v=portrait21";
 // In the compact V10 rig the face and its expression deltas share one rest frame.
 // All dimensions below are millimetres in that frame.
 const bell=x=>Math.exp(-x*x);
@@ -31,7 +31,9 @@ export function portraitMeshes(rig){
    if(!neck){
     // Ease the very narrow bottom rings into a rounded mandibular arc.
     const below=clamp((mouthY*1000-y-27)/51);
-    dy=5*Math.log1p(Math.exp((mouthY*1000-y-53)/5));
+    dy=6*Math.log1p(Math.exp((mouthY*1000-y-52)/6));
+    // Round the underside where a small number of rings converge.
+    dy+=2.7*bell(x/15)*bell((y-mouthY*1000+54)/15);
     dx=x*.24*below*below;
    }
    if(neck){
@@ -373,7 +375,7 @@ export function restingExpression(t){
 
 // Fine tapered wisps follow the first rows of the 88-column V10 scalp.
 // Keep the original skinning channels and leave the distance mesh untouched.
-export function hairlineWisps(source){
+export function hairlineWisps(source,character=false){
  const base=source.arrays,count=base.positions.length/3;
  if(source.name!=="Layered hair"||source.indices[2]!==89||count<3521)return source;
  // The original tubular locks are 24 rings of 12 vertices. Locate them
@@ -388,7 +390,8 @@ export function hairlineWisps(source){
   offset+=6*(rings-1)*cols;
  }
  const perLock=count>7719?18:32,loose=locks.length*perLock;
- const rows=10,strands=960,first=count+2*rows*strands,total=first+2*rings*loose;
+ const style=!character?null:source.combed?"part":count===7173?"bob":count===6597?"wave":count===4097?"crop":null;
+ const rows=10,strands=style?560:960,first=count+2*rows*strands,total=first+2*rings*loose;
  const arrays={},idx=new Uint32Array(source.indices.length+6*(strands*(rows-1)+loose*(rings-1)));
  idx.set(source.indices);
  for(const [key,buf] of Object.entries(base)){
@@ -411,23 +414,49 @@ export function hairlineWisps(source){
    for(let c=0;c<cols;c++){
     const j=3*(lock+row*cols+c);
     p[j]*=1-(short?.16:.21)*blend;
+    if(!short){
+     // Arc into the cap instead of leaving a tapered point above the part.
+     const fold=clamp(1-row/(count===7173?10:8));
+     p[j+2]-=(count===7173?.057:.031)*fold*fold;
+     p[j+1]-=(count===7173?.030:.018)*fold*fold;
+    }
     p[j+2]-=(short?.027:.029)*blend;
     p[j+1]+=(short?-.008:.008)*blend;
     if(short){
      // Sink the thick arcs into the cap; keep the lifted strands visible.
-     p[j+2]-=.013*(1-blend);
-     p[j+1]-=.006*(1-blend);
+     p[j+2]-=(count===4097?.029:.016)*(1-blend);
+     p[j+1]-=.009*(1-blend);
     }
    }
   }
  }
- if(start===3521){
+ if(count===4097){
+  // On the two swept cuts, use a shared flow field on the cap and its
+  // raised locks. Continue the same parting direction across the junction.
+  const direction=Math.sign(base.positions[3*start]),normals=arrays.normals;
+  for(let i=0;i<count;i++){
+   const j=i*3,x=p[j],y=p[j+1]-p[1],z=p[j+2],u=direction*x;
+   const front=clamp((z-.018)/.065);
+   const rise=clamp((.061-y)/.065);
+   const lift=(.21+rise*.32)*u+.0028*Math.sin(49*x+24*y)+.0015*Math.sin(105*u+86*y);
+   const a=8*(y+4.65*x*x-.47*z+front*lift);
+   arrays.uv[i*2]=.88*Math.cos(a);arrays.uv[i*2+1]=.88*Math.sin(a);
+   if(i>=start){
+    const len=Math.max(.0001,Math.hypot(x,y,z));
+    const nx=.17*normals[j]+.83*x/len,ny=.17*normals[j+1]+.83*y/len,nz=.17*normals[j+2]+.83*z/len;
+    const d=Math.max(.0001,Math.hypot(nx,ny,nz));
+    normals.set([nx/d,ny/d,nz/d],j);
+   }
+  }
+ }else if(!source.combed){
   // Blend the short cap into the sweep instead of a straight comb line.
   const sign=Math.sign(base.positions[3*start]);
   for(let i=0;i<3344;i++){
    const x=p[3*i],z=p[3*i+2],y=p[3*i+1]-p[1];
    const front=clamp((z-.006)/.069);
-   const shift=front*(sign*clamp((y+.015)/.078)*.61+.14*Math.sin(35*x+18*y));
+   const rise=clamp((y+.018)/.102);
+   const sweep=start===3521?sign*.99:count===6597?-.82:Math.tanh((x-.020)*29)*.61;
+   const shift=front*(sweep*rise+.095*Math.sin(42*x+20*y)+.022*Math.sin(111*x-57*y));
    const a=Math.atan2(base.uv[i*2+1],base.uv[i*2])+shift;
    arrays.uv[i*2]=.88*Math.cos(a);arrays.uv[i*2+1]=.88*Math.sin(a);
   }
@@ -439,22 +468,29 @@ export function hairlineWisps(source){
    const j=(3521+r*52+c)*3,t=(1-r/10)**2;
    let sum=0;
    for(let k=-2;k<=2;k++)sum+=base.positions[j+1+3*(Math.max(0,Math.min(51,c+k))-c)]*(3-Math.abs(k));
-   p[j+1]+=t*.94*(sum/9-p[j+1]-.006);
+   const curl=.0035*Math.sin(c*.65)+.0021*Math.cos(c*1.89)+.0019*Math.sin(c*.33);
+   p[j+1]+=t*(sum/9-p[j+1]-.006+curl);
   }
  }
+ if(style)shapeGroom(arrays,source.indices,count,style);
  const noise=k=>.5+.5*Math.sin(371.73*k+12*Math.sin(k*8.1));
  const channels=Object.keys(base).filter(key=>key!=="uv").map(key=>({
   buf:arrays[key],stride:base[key].length/count,skin:key==="joints"||key==="weights"
  }));
  let cursor=source.indices.length;
  for(let s=0;s<strands;s++){
-  const seed=noise(s),col=(s+.7*seed)*36/strands-18,sign=Math.sign(col);
-  const sweep=sign*(.18+.98*noise(s+31)),length=.001+.005*noise(s+84)**2;
-  const root=3+noise(s+11)*4,lift=.0008+.002*noise(s+17),radius=.00016+.00022*noise(s+3);
+  const seed=noise(s),span=style==="crop"?88:style?48:36;
+  const col=(s+.7*seed)*span/strands-span*.5,sign=Math.sign(col);
+  // Distribute the same ribbon budget between long flyaways across the
+  // dome and fine, irregular hairs against the temples and forehead.
+  const stray=s%4===0;
+  const sweep=sign*(.24+1.43*noise(s+31)),length=.0008+.0045*noise(s+84)**2;
+  const anchor=6+21*noise(s+9),heading=sign*(2+6*noise(s+22));
+  const root=3+noise(s+11)*4,lift=.0007+.00185*noise(s+17),radius=.00013+.00019*noise(s+3);
   for(let row=0;row<rows;row++){
    const t=row/(rows-1),arc=Math.sin(Math.PI*t);
-   const u=88+col+sweep*t*t+.09*arc*Math.sin(s+t*4);
-   const v=(1-t)*root,r=Math.floor(v),c=Math.floor(u)%88;
+   const u=88+col+(stray?heading*t:sweep*t*t)+.11*arc*Math.sin(s+t*4);
+   const v=(1-t)*root+(stray?anchor-5*t:0),r=Math.floor(v),c=Math.floor(u)%88;
    const i=r*88+c,j=r*88+(c+1)%88,x=u%1,y=v-r;
    const id=count+2*(s*rows+row);
    for(const {buf,stride,skin} of channels){
@@ -466,11 +502,12 @@ export function hairlineWisps(source){
    }
    for(let side=0;side<2;side++){
     const h=3*(id+side),width=(side?1:-1)*radius*(1-.72*t*t);
-    for(let k=0;k<3;k++)p[h+k]+=arrays.normals[h+k]*(arc*lift+.00028);
-    // Reserved UV band identifies the tapered fringe for soft tip lighting.
+    for(let k=0;k<3;k++)p[h+k]+=arrays.normals[h+k]*(arc*lift*(stray?2.9:1)+.00028);
+    // The scalp fringe fades into skin. A negative second component
+    // keeps flyaways above the crown in the actual hair colour.
     arrays.uv[2*(id+side)]=3+t;
-    arrays.uv[2*(id+side)+1]=seed;
-    p[h]+=width;p[h+1]-=length*t*t;p[h+2]-=sign*width*.6;
+    arrays.uv[2*(id+side)+1]=stray?-1-seed:seed;
+    p[h]+=width;p[h+1]+=stray?width*.45:-length*t*t;p[h+2]-=sign*width*.6;
    }
    if(row){idx.set([id-2,id,id+1,id-2,id+1,id-1],cursor);cursor+=6;}
   }
@@ -500,7 +537,7 @@ export function hairlineWisps(source){
     if(row>15)p[h+k]+=(base.positions[i*3+k]-base.positions[(i-cols)*3+k])*reach*t**6;
    }
    for(let k=0;k<2;k++){
-    const a=base.uv[2*i+k],b=base.uv[2*j+k];
+    const a=arrays.uv[2*i+k],b=arrays.uv[2*j+k];
     arrays.uv[id*2+k]=arrays.uv[id*2+2+k]=a+(b-a)*f;
    }
   }
@@ -518,7 +555,8 @@ export function hairlineWisps(source){
   }
  }
  const detailed={...source,arrays,indices:idx};
- return source.combed?combCrown(detailed):detailed;
+ const result=source.combed?combCrown(detailed):detailed;
+ return style?frameFace(result,style):result;
 }
 // Comb two continuous sheets over the junctions of the long parting.
 // Paths use the same head-local millimetres as centerPartHair.
@@ -551,13 +589,13 @@ function combCrown(source){
    for(let col=0;col<cols;col++){
     const u=col/(cols-1),i=count+(side*rows+row)*cols+col;
     const [x,y,z]=spline(paths,u),sweep=Math.sin(Math.PI*t);
-    const ripple=.85*Math.sin(41*u+sign+t*3)+.55*Math.cos(85*u+t*6);
+    const ripple=1.22*Math.sin(41*u+sign+t*3)+.64*Math.cos(85*u+t*6);
     const loose=t**4*(.6+.4*Math.sin(36*u+sign));
-    const gap=-.65+.34*Math.cos(15*u);
+    const gap=-.59+.33*Math.cos(15*u)+.41*Math.sin(43*u);
     arrays.positions.set([(sign*(x+gap+t*ripple-14*loose)-5*u*u+1.6*Math.sin(7*u))*.001,
      (y+(ripple*.52+sign*1.1)*sweep+2*Math.sin(3*u+sign)*t-8*loose)*.001,
      (z+ripple*.28-28*loose-13*t**4)*.001],i*3);
-    const phase=u*5.85+.026*Math.sin(21*u+4*t+side)+.010*Math.sin(39*u+7*t);
+    const phase=u*5.85+.045*Math.sin(21*u+4*t+side)+.019*Math.sin(39*u+7*t);
     const radius=1.22+t;
     arrays.uv.set([radius*Math.cos(phase),radius*Math.sin(phase)],2*i);
     const anchor=5445+288*(3*side+Math.min(2,Math.floor(u*3)))+12*Math.round(15*t);
@@ -579,4 +617,276 @@ function combCrown(source){
  for(let i=0;i<local.length;i++)local[i]-=count;
  rebuild(arrays.positions.subarray(count*3),local,newNormals);
  return {...source,arrays,indices:idx};
+}
+
+// Join the 52 columns at the back of the head to the corresponding
+// crown columns. Continue their tangents and comb angles into the lengths
+// instead of intersecting a flat panel with the bottom edge of the cap.
+function joinLengths(arrays,bob,wave){
+ const {positions:p,uv}=arrays;
+ const crown=11,top=34;
+ for(let c=0;c<52;c++){
+  const column=18+c,anchor=88*crown+column;
+  const angle=Math.atan2(uv[2*anchor+1],uv[2*anchor]),radius=.88;
+  const drift=uv[2*(anchor+88)+1]*uv[2*anchor]-uv[2*(anchor+88)]*uv[2*anchor+1];
+  for(let r=top;r>=0;r--){
+   const i=3521+r*52+c,h=3*i,depth=top-r;
+   const blend=clamp((depth-1)/(bob?22:17)),t=blend*blend*(3-2*blend);
+   const cap=Math.max(0,crown-depth),source=3*(cap*88+column);
+   const arch=Math.sin(t*Math.PI);
+   const billow=(bob?.010:wave?.013:.009)*arch;
+   p[h]=(1-t)*p[source]+t*p[h]+billow*Math.sin(column*Math.PI/44);
+   p[h+2]=(1-t)*p[source+2]+t*p[h+2]+billow*Math.cos(column*Math.PI/44);
+   const extrapolate=Math.min(0,crown-depth)*(bob?.006:.009);
+   p[h+1]=(1-t)*(p[source+1]+extrapolate)+t*p[h+1];
+   const swing=.043*Math.sin(depth*.27+c*.42)+.021*Math.sin(depth*.49+c*.55);
+   const phase=angle-Math.min(depth,9)*drift/(radius*radius)*(1-t)+t*swing;
+   if(bob&&r>4){
+    const low=p[3*(3521+4*52+c)+1],high=p[3*anchor+1];
+    p[h+1]+=.82*(low+(high-low)*(r-4)/30-p[h+1]);
+   }
+   uv[2*i]=radius*Math.cos(phase);uv[2*i+1]=radius*Math.sin(phase);
+  }
+  // Recess the scalp behind the new outer hair, including both duplicates
+  // of the edge. Keep the side boundary in front of each ear.
+  for(let r=-2;r<crown;r++){
+   const j=3*(r<0?3345+88*(-r-1)+column:r*88+column);
+   const tuck=clamp((crown-r)/6)*clamp(Math.min(c,51-c)/2);
+   p[j]*=1-.14*tuck;p[j+2]*=1-.17*tuck;
+  }
+ }
+}
+
+// Shape the compact rigs before the fine fibres inherit their positions.
+// The crown is 38 rings of 88 vertices with two duplicate rows at the root.
+function shapeGroom(arrays,indices,count,style){
+ const {positions:p,normals,uv}=arrays;
+ const crop=style==="crop",wave=style==="wave",bob=style==="bob";
+ for(let i=0;i<3521;i++){
+  const j=3*i,r=i<3344?Math.floor(i/88):i===3344?38:0,c=(i<3345?i:i-3345)%88;
+  const a=Math.min(c,88-c);
+  if(crop){
+   // Narrow the sideburn in front of the ear and taper the hair to the nape.
+   const tail=clamp((a-23)/10)*clamp(1-r/9)**2;
+   p[j+1]+=.005*bell((a-24)/1.5)*clamp(1-r/5);
+   p[j+2]+=.053*tail;
+   p[j]*=1-.065*tail;
+   p[j+1]-=.009*tail;
+   if(a>=14&&a<=23&&r<7){
+    const t=clamp((a-14)/8),root=1-r/7;
+    const z=[71,64,57,50,44,39,34,28,20,-13][a-14];
+    const y=[1755,1751,1745,1741,1733,1725,1712,1699,1686,1696][a-14];
+    p[j+2]+=(z*.001-p[j+2])*root;
+    p[j+1]+=(y*.001-p[j+1])*root;
+    p[j]*=1-(.041*t+.029*t*t)*root;
+   }
+  }
+  if(wave||bob){
+   const temple=bell((a-18)/6.5)*clamp(1-r/16)**2;
+   p[j+1]-=(wave?.053:.04)*temple;
+   p[j]*=1+temple*.04;
+  }
+  // Soften the conical dome and continue the flow into the curtain below.
+  const cap=clamp((r-12)/26);
+  p[j+1]-=cap**3*(bob?.003:.006);
+  const flick=.0017*Math.sin(.81*c+.11*r)+.0011*Math.sin(1.41*c-.16*r);
+  const lift=flick*(1-cap*cap);
+  p[j]+=lift*normals[j];p[j+1]+=lift*normals[j+1];p[j+2]+=lift*normals[j+2];
+  if((crop||style==="part")&&a>13){
+   const blend=clamp((a-13)/(crop?5:12)),u=2*Math.PI*c/88;
+   const phase=u+.05*Math.sin(4*u+r*.16)+.018*Math.sin(9*u-.11*r)+r*.006;
+   const angle=Math.atan2(uv[2*i+1],uv[2*i]);
+   const q=angle+blend*Math.atan2(Math.sin(phase-angle),Math.cos(phase-angle));
+   uv[2*i]=.88*Math.cos(q);uv[2*i+1]=.88*Math.sin(q);
+  }
+ }
+ if(!crop){
+  // Ease the jagged ends of the back panel and fold the tips underneath.
+  for(let i=3521;i<5341;i++){
+   const j=3*i,r=Math.floor((i-3521)/52),c=(i-3521)%52,t=1-r/34;
+   const x=p[j],z=p[j+2];
+   const ripple=.004*Math.sin(.84*c+5*t)+.003*Math.sin(.61*c-2*t);
+   const tip=clamp((t-.68)/.32)**2;
+   const curl=wave?.008*Math.sin(t*9+c*.22):.003*Math.cos(t*6+.23*c);
+   p[j]=x*(1-(bob?.11:wave?.18:.08)*tip-(wave?.13:bob?.026:0)*Math.sin(t*Math.PI))+Math.sign(x)*(ripple+curl)*Math.sin(t*Math.PI);
+   p[j+2]=z*(1-(bob?.23:wave?.10:.066)*tip)+(ripple+curl)*t;
+   p[j+1]+=tip*(.006*Math.sin(c*.32)+.003*Math.cos(c*.79));
+  }
+  joinLengths(arrays,bob,wave);
+  // Fold the original duplicate hem behind the last visible row.
+  for(let i=5341;i<5445;i++){
+   const j=3*i,edge=3*(3521+(i-5341)%52+(i>=5393?0:52)),inset=.982;
+   p[j]=p[edge]*inset;p[j+1]=p[edge+1]+.003;p[j+2]=p[edge+2]*inset;
+   uv.copyWithin(2*i,2*edge/3,2*edge/3+2);
+  }
+  if(bob||wave){
+   // Taper the front lengths progressively and turn the ends towards
+   // the neck. The procedural flyaways below then follow this curve.
+   for(let tube=5445;tube<count;tube+=288)for(let r=14;r<24;r++){
+    const tip=(r-14)/9,offset=(tube+12*r)*3;
+    let x=0,z=0;
+    for(let j=offset;j<offset+36;j+=3){x+=p[j]/12;z+=p[j+2]/12;}
+    const roll=tip*tip*(bob?.011:.007);
+    for(let j=offset;j<offset+36;j+=3){
+     p[j]+=(x-p[j])*.40*tip-Math.sign(x)*roll;
+     p[j+2]+=(z-p[j+2])*.36*tip-roll;
+    }
+   }
+   for(let i=5445;i<count;i++){
+    const j=3*i,x=p[j],y=p[j+1];
+    const left=x<0,fall=clamp((1.67-y)/.19);
+    const swing=wave?.008*Math.sin((y-1.48)*34+(left?0:1)):.003*Math.sin(27*y);
+    p[j]=x*(1-fall*(wave?.122:.07))+Math.sign(x)*swing*fall;
+    p[j+1]+=(left?.004:-.009)*fall;
+    p[j+2]+=.004*fall*Math.sin(30*y);
+   }
+  }
+ }
+ rebuild(p.subarray(0,3*count),indices,normals.subarray(0,3*count));
+ if(!crop)for(let c=0;c<52;c++){
+  const src=18+c+88*11,hem=3521+34*52+c;
+  normals.copyWithin(3*src,3*(src+88),3*(src+89));
+  normals.copyWithin(3*hem,3*src,3*src+3);
+  uv.copyWithin(2*hem,2*src,2*src+2);
+ }
+}
+
+// Cross sections of the face-framing locks, in head-local millimetres.
+// Interleaved ribbons split and rejoin rather than ending in a solid tube.
+const guides={
+ part:[
+  [[2,1684,104],[31,1678,112],[61,1648,107],[82,1590,105],[84,1529,95],[78,1476,100],[67,1414,122]],
+  [[2,1703,89],[42,1697,97],[77,1676,111],[98,1634,99],[106,1571,87],[115,1503,64],[130,1436,68]],
+  [[5,1739,55],[48,1731,74],[88,1700,84],[111,1641,68],[116,1575,31],[116,1507,4],[127,1410,-18]]
+ ],
+ bob:[
+  [[27,1680,74],[-4,1677,113],[-43,1661,111],[-72,1633,98],[-91,1577,87],[-88,1502,73],[-74,1450,58]],
+  [[25,1692,76],[52,1683,96],[82,1647,90],[99,1606,77],[98,1549,82],[94,1493,75],[84,1431,53]],
+  [[19,1710,45],[-37,1706,63],[-80,1685,57],[-108,1641,52],[-119,1579,56],[-125,1511,47],[-107,1456,37]],
+  [[28,1715,43],[58,1700,58],[84,1670,46],[113,1630,44],[121,1560,44],[126,1492,39],[102,1445,15]]
+ ],
+ wave:[
+  [[-31,1685,69],[6,1680,113],[54,1665,114],[83,1637,105],[76,1595,107],[97,1551,89],[86,1503,86]],
+  [[-24,1698,76],[-62,1675,84],[-86,1639,79],[-102,1603,70],[-87,1558,79],[-94,1510,67],[-78,1462,57]],
+  [[-21,1720,52],[-69,1704,47],[-93,1676,30],[-111,1622,33],[-110,1576,37],[-113,1534,13],[-108,1488,3]],
+  [[-19,1735,43],[47,1723,58],[84,1697,53],[111,1651,50],[104,1593,43],[119,1512,28],[109,1461,12]]
+ ],
+ crop:[
+  [[-57,1798,62],[-39,1798,97],[-10,1791,116],[23,1786,118],[63,1775,99],[83,1754,71],[91,1722,39]],
+  [[-65,1817,55],[-42,1826,80],[-7,1827,99],[37,1819,102],[70,1805,84],[90,1771,61],[98,1740,26]],
+  [[-51,1852,23],[-30,1863,45],[8,1865,56],[44,1855,58],[76,1826,57],[100,1798,34],[105,1762,6]],
+  [[-42,1784,70],[-59,1775,86],[-75,1765,77],[-87,1754,65],[-94,1742,45],[-97,1724,26],[-98,1703,13]]
+ ]
+};
+// Thin, shorter guide locks leave the bulk along the temples. Their
+// offsets in depth matter especially in a profile or three-quarter view.
+const edges={
+ part:[
+  [[-5,1691,98],[-24,1676,114],[-51,1654,115],[-63,1612,109],[-66,1570,103],[-73,1524,94],[-77,1485,90]],
+  [[5,1686,100],[35,1675,113],[63,1656,114],[75,1615,108],[72,1564,102],[73,1515,96],[85,1444,105]]
+ ],
+ bob:[
+  [[20,1696,82],[4,1685,107],[-24,1673,116],[-51,1652,109],[-68,1618,99],[-72,1578,91],[-76,1540,87]],
+  [[32,1688,85],[53,1670,102],[72,1649,101],[80,1617,96],[81,1574,93],[77,1530,83],[64,1495,80]]
+ ],
+ wave:[
+  [[-33,1698,81],[-60,1672,95],[-73,1646,99],[-74,1615,103],[-87,1589,90],[-83,1556,78],[-74,1527,80]],
+  [[-31,1693,91],[0,1678,117],[37,1663,124],[67,1641,120],[69,1614,107],[65,1580,103],[81,1543,91]]
+ ],
+ crop:[
+  [[-77,1779,61],[-88,1763,62],[-96,1747,50],[-101,1734,40],[-103,1721,33],[-100,1698,29],[-98,1676,24]],
+  [[78,1785,60],[90,1766,64],[96,1755,54],[100,1738,43],[104,1719,31],[100,1698,26],[98,1674,24]],
+  [[-55,1811,79],[-47,1804,107],[-22,1790,118],[6,1776,122],[36,1771,116],[61,1765,103],[77,1756,83]]
+ ]
+};
+
+function frameFace(source,style){
+ const rows=24,core=style==="part"?6:4,groups=core+edges[style].length,perGroup=48;
+ const base=source.arrays,count=base.positions.length/3,first=count+2*rows*groups*perGroup;
+ const fringe=style==="crop"?0:384,total=first+fringe*16;
+ const arrays={},indices=new Uint32Array(source.indices.length+6*((rows-1)*groups*perGroup+fringe*7));
+ for(const [key,buf] of Object.entries(base)){
+  const stride=buf.length/count,out=arrays[key]=new buf.constructor(total*stride);
+  out.set(buf);
+  // Compact V10 hair is rigidly attached to the head.
+  if(key==="joints"||key==="weights"||key==="colors")for(let i=count;i<total;i++)
+   for(let k=0;k<stride;k++)out[i*stride+k]=buf[k];
+ }
+ indices.set(source.indices);
+ let cursor=source.indices.length;
+ const {positions:p,normals:n,uv}=arrays,noise=x=>Math.sin(21.31*x+4*Math.sin(7.2*x));
+ const path=guides[style];
+ for(let g=0;g<groups;g++){
+  const edge=g>=core,temple=style==="crop"&&edge&&g<core+2;
+  const strand=edge?edges[style][g-core]:path[g%path.length],mirror=edge||g<path.length?1:-1;
+  for(let s=0;s<perGroup;s++){
+   const seed=g*perGroup+s,root=count+seed*rows*2;
+   const side=mirror*Math.sign(strand[strand.length-1][0]),u=(s/(perGroup-1)-.5)*2;
+   // Several neighbouring fibres follow one guide before soft separation.
+   const bundle=Math.floor(seed/6),bias=edge?.65*noise(bundle)+.35*noise(seed):noise(seed);
+   const spread=(temple?2.8:edge?5:style==="crop"?15:11)*u+1.4*bias;
+   const radius=(edge?.24+.10*noise(8+seed):.215+.13*noise(8+seed))*.001;
+   for(let r=0;r<rows;r++){
+    const t=r/(rows-1),q=5.94*t*(temple?.92+.08*noise(seed+39):edge?.87+.13*(.7*noise(bundle+39)+.3*noise(seed+39)):.94+.06*noise(seed+39)),i=Math.floor(q),f=q-i;
+    const a=strand[Math.max(0,i-1)],b=strand[i],c=strand[i+1],d=strand[Math.min(6,i+2)];
+    const id=root+r*2,j=id*3;
+    for(let k=0;k<3;k++){
+     const v=b[k]+.5*f*(c[k]-a[k]+f*((2*a[k]-5*b[k]+4*c[k]-d[k])+f*(3*(b[k]-c[k])+d[k]-a[k])));
+     p[j+k]=(k===0?mirror:1)*v*.001;
+    }
+    const arc=Math.sin(Math.PI*t);
+    const bend=spread*(.17+arc)+1.8*(edge?bias:noise(seed+15))*Math.sin(8*t+u);
+    const divergence=(edge?4*bias+1.3*noise(seed+31):9*noise(seed*2)+4*noise(seed+31))*t**2*(temple?.3:1);
+    p[j]+=.001*side*(bend*clamp(2*t)+divergence);
+    p[j+1]+=.001*bend*(1-t);
+    p[j+2]+=.001*(3*arc*(edge?bias:noise(seed-7))+divergence*.8+(temple?6*u:0));
+    const theta=3*u+.12*noise(seed)+.085*Math.sin(4*t+u*4);
+    for(let h=0;h<2;h++){
+     n.set([side*(temple?.91:.32),.35*(1-t),temple?.38:.92],j+3*h);
+     uv.set([.12*Math.cos(theta+h*.03),.12*Math.sin(theta+h*.03)],2*(id+h));
+    }
+    if(r){indices.set([id-2,id,id+1,id-2,id+1,id-1],cursor);cursor+=6;}
+   }
+   for(let r=rows-1;r>=0;r--){
+    const j=3*(root+r*2),prev=r?j-6:j,next=r===rows-1?j:j+6;
+    const dx=p[next]-p[prev],dy=p[next+1]-p[prev+1];
+    const w=radius*(.035+Math.sqrt(Math.sin(Math.PI*r/(rows-1))))/Math.max(.0001,Math.hypot(dx,dy));
+    p[j+3]=p[j]+w*dy;p[j+4]=p[j+1]-w*dx;p[j+5]=p[j+2]-w*dy*side*.59;
+    p[j]-=w*dy;p[j+1]+=w*dx;p[j+2]+=w*dy*side*.59;
+   }
+  }
+ }
+ // Follow the outer curtain with tapered strands crossing the hem.
+ for(let s=0;s<fringe;s++){
+  const u=(s+.5)*51/fringe,c=Math.floor(u),f=u-c,reach=.008+.005*noise(s+21)+.004*Math.sin(.95*u);
+  const radius=.00036+.00015*noise(s+84),phase=s*2.39996;
+  for(let r=0;r<8;r++){
+   const id=first+2*(s*8+r),t=r/7,w=radius*(1-.94*t*t);
+   const i=3521+(7-r)*52+c,lift=.002+.002*noise(s)*Math.sin(Math.PI*t);
+   for(let k=0;k<3;k++){
+    const a=3*i+k,j=3*id+k;
+    const normal=n[a]+f*(n[a+3]-n[a]);
+    const x=p[a]+f*(p[a+3]-p[a])+normal*lift;
+    const tangle=.002*t*Math.sin(phase+5*t)+.003*t*t*Math.sin(1.44*u);
+    p[j]=x+(k===1?-reach*t**3:tangle);
+    const across=k===0?Math.cos(u*.0616):k===2?Math.sin(u*.0616):0;
+    p[j+3]=p[j]+w*across;
+    p[j]-=w*across;
+    n[j]=n[j+3]=normal;
+   }
+   for(let k=0;k<2;k++){
+    const a=2*i+k;
+    uv[2*id+k]=uv[2*id+2+k]=uv[a]+f*(uv[a+2]-uv[a]);
+   }
+   if(r){indices.set([id-2,id,id+1,id-2,id+1,id-1],cursor);cursor+=6;}
+  }
+ }
+ // Round the apex while maintaining clearance above the skull. Move
+ // stray fibres and cap vertices through the same continuous field.
+ const top={part:1.773,bob:1.766,wave:1.782,crop:1.890}[style];
+ for(let j=0;j<p.length;j+=3){
+  const u=clamp((p[j+1]-top+.104)/.104);
+  p[j+1]-=(style==="part"?.010:.016)*u*u*(3-2*u);
+ }
+ return {...source,arrays,indices};
 }
