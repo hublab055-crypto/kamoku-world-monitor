@@ -18,21 +18,20 @@ function packet(type,body){
 }
 const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>n.toString(16).padStart(2,"0")).join("");
 
-export function relay({room,owner,hosting,accept,error,ready}){
+export function relay({room,owner,hosting,accept,error,ready,retrying=()=>{}}){
  const id=hosting?"host":random();
  const topic="ue-demo/v1/"+owner;
  const field=stringField(topic);
  const key=crypto.subtle.importKey("raw",Uint8Array.from(room.match(/../g),s=>parseInt(s,16)),
    "AES-GCM",false,["encrypt","decrypt"]);
- const ws=new WebSocket("wss://broker.emqx.io:8084/mqtt","mqtt");
- ws.binaryType="arraybuffer";
+ let ws,retryTimer,attempt=0;
  const channels=new Map();
  let done=false,joined=false,seq=0,tx=Promise.resolve(),rx=Promise.resolve();
  const send=(type,body)=>{if(ws.readyState===1&&ws.bufferedAmount<65536)ws.send(packet(type,body));};
  function publish(to,data){
   const raw=encode.encode(JSON.stringify({from:id,to,data,seq:++seq,time:Date.now()}));
   tx=tx.then(async()=>{
-   if(done||!joined)return;
+   if(!joined)return;
    const iv=crypto.getRandomValues(new Uint8Array(12));
    const bytes=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:encode.encode(topic)},await key,raw);
    send(48,[...field,...iv,...new Uint8Array(bytes)]);
@@ -72,50 +71,72 @@ export function relay({room,owner,hosting,accept,error,ready}){
   if(!channels.has(m.from)&&hosting&&channels.size<10&&typeof m.data==="string")channel(m.from);
   channels.get(m.from)?.deliver(m);
  }
- ws.onopen=()=>send(16,[...stringField("MQTT"),4,2,0,60,...stringField("ue"+random().slice(0,20))]);
- let rest=new Uint8Array();
- ws.onmessage=e=>{
-  if(done||!(e.data instanceof ArrayBuffer))return;
-  if(rest.length+e.data.byteLength>65536)return ws.close();
-  const bytes=new Uint8Array(rest.length+e.data.byteLength);
-  bytes.set(rest);bytes.set(new Uint8Array(e.data),rest.length);
-  rest=bytes;
-  while(rest.length>=2){
-   let i=1,size=0,factor=1;
-   for(;;){
-    if(i>4)return ws.close();
-    if(i>=rest.length)return;
-    const b=rest[i++];
-    size+=(b&127)*factor;
-    if(b<128)break;
-    factor*=128;
+ // Preserve sequence numbers and logical channels through short outages.
+ function connect(){
+  ws=new WebSocket("wss://broker.emqx.io:8084/mqtt","mqtt");
+  ws.binaryType="arraybuffer";
+  const deadline=setTimeout(()=>ws.close(),15000);
+  ws.onopen=()=>send(16,[...stringField("MQTT"),4,2,0,60,...stringField("ue"+random().slice(0,20))]);
+  let rest=new Uint8Array();
+  ws.onmessage=e=>{
+   if(done||!(e.data instanceof ArrayBuffer))return;
+   if(rest.length+e.data.byteLength>65536)return ws.close();
+   const bytes=new Uint8Array(rest.length+e.data.byteLength);
+   bytes.set(rest);bytes.set(new Uint8Array(e.data),rest.length);
+   rest=bytes;
+   while(rest.length>=2){
+    let i=1,size=0,factor=1;
+    for(;;){
+     if(i>4)return ws.close();
+     if(i>=rest.length)return;
+     const b=rest[i++];
+     size+=(b&127)*factor;
+     if(b<128)break;
+     factor*=128;
+    }
+    if(rest.length<i+size)return;
+    const type=rest[0],body=rest.slice(i,i+size);
+    rest=rest.slice(i+size);
+    if(type===32){
+     if(body[1]!==0)return ws.close();
+     send(130,[0,1,...field,0]);
+    }else if(type===144&&!joined){
+     if(body[2]!==0)return ws.close();
+     joined=true;
+     clearTimeout(deadline);
+     attempt=0;
+     ready();
+     if(!hosting&&!channels.has("host"))channel("host");
+    }else if(type===48&&joined&&body.length<18000&&field.every((b,j)=>body[j]===b)){
+     const payload=body.slice(field.length);
+     rx=rx.then(()=>decrypt(payload)).catch(()=>{});
+    }
    }
-   if(rest.length<i+size)return;
-   const type=rest[0],body=rest.slice(i,i+size);
-   rest=rest.slice(i+size);
-   if(type===32){
-    if(body[1]!==0)return ws.close();
-    send(130,[0,1,...field,0]);
-   }else if(type===144&&!joined){
-    if(body[2]!==0)return ws.close();
-    joined=true;
-    ready();
-    if(!hosting)channel("host");
-   }else if(type===48&&joined&&body.length<18000&&field.every((b,j)=>body[j]===b)){
-    const payload=body.slice(field.length);
-    rx=rx.then(()=>decrypt(payload)).catch(()=>{});
+  };
+  ws.onclose=()=>{
+   clearTimeout(deadline);
+   joined=false;
+   if(done)return;
+   if(++attempt>3){
+    done=true;
+    clearInterval(pulse);
+    for(const c of [...channels.values()])c.close(false);
+    error();
+    return;
    }
-  }
- };
- const pulse=setInterval(()=>send(192,[]),20000);
- ws.onclose=()=>{
-  clearInterval(pulse);
-  if(!done){done=true;error();}
- };
+   retrying();
+   retryTimer=setTimeout(connect,750*2**(attempt-1));
+  };
+ }
+ connect();
+ const pulse=setInterval(()=>{if(joined)send(192,[]);},20000);
  return {close(){
   if(done)return;
-  done=true;
   clearInterval(pulse);
-  ws.close();
+  clearTimeout(retryTimer);
+  // Finish queued encrypted departure notifications before closing.
+  for(const c of [...channels.values()])c.close();
+  done=true;
+  tx.finally(()=>ws.close());
  }};
 }
