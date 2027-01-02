@@ -30,7 +30,8 @@ import {normalizeAvatarAnatomy} from "./avatar-anatomy-schema.mjs?v=20261118-obs
 import {currentXRMotionActorPose} from "./xr-motion-actor.mjs?v=20261118-vr-mocap";
 import {isAvatarHandDetail,preserveAvatarSkinDetail} from "./avatar-v10-skin-detail.mjs?v=20270101-hands";
 const EMPTY_HEAD_FRAME=new Float32Array(4);
-const vertexShader=capture=>`#version 300 es\nprecision highp float;\nprecision highp int;\nlayout(location=0) in vec3 aPos;\nlayout(location=1) in vec3 aNormal;\nlayout(location=2) in vec3 aColor;\nlayout(location=3) in vec2 aUv;\nlayout(location=4) in vec4 aJoints;\nlayout(location=5) in vec4 aWeights;\nlayout(location=6) in vec3 aMorph0;\nlayout(location=7) in vec3 aMorph1;\nuniform mat4 uVP,uAvatar,uNode;\nuniform sampler2D uBones;\nuniform bool uSkin;\nuniform vec2 uMorph;\nuniform vec3 uCenter;\nuniform float uScale;\nuniform bool uLinearShape;
+function vertexShader(capture){
+ const VS=`#version 300 es\nprecision highp float;\nprecision highp int;\nlayout(location=0) in vec3 aPos;\nlayout(location=1) in vec3 aNormal;\nlayout(location=2) in vec3 aColor;\nlayout(location=3) in vec2 aUv;\nlayout(location=4) in vec4 aJoints;\nlayout(location=5) in vec4 aWeights;\nlayout(location=6) in vec3 aMorph0;\nlayout(location=7) in vec3 aMorph1;\nuniform mat4 uVP,uAvatar,uNode;\nuniform sampler2D uBones;\nuniform bool uSkin;\nuniform vec2 uMorph;\nuniform vec3 uCenter;\nuniform float uScale;\nuniform bool uLinearShape;
 uniform vec3 uBodyTop,uBodyMid,uBodyLow;
 uniform vec3 uReviewA,uReviewB,uReviewC,uReviewD;
 uniform vec3 uReviewVol,uReviewShape,uReviewFirm;
@@ -373,6 +374,8 @@ out vec3 vRestBodyCoord;\n${EYE_GAZE_GLSL}\nmat4 bone(int j){\n return mat4(texe
   vUv=vec2(float(c%35)/34.,(aPos.y-lo)/max(.00025,hi-lo));
   if(hi<=lo)vUv.y=-2.;
  }\n}`;
+ return VS;
+}
 const FS=`#version 300 es\nprecision highp float;\nin vec3 vColor,vNormal;
 #define UE_PORTRAIT
 in float vOrbitMask;
