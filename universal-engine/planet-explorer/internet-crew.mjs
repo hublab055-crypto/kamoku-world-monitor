@@ -1,3 +1,4 @@
+import {relay} from "./crew-relay.mjs";
 const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
 const validId=id=>typeof id==="string"&&/^[a-f0-9]{32}$/.test(id);
 const clean=s=>typeof s==="string"?s.replace(/[^\p{L}\p{N}ー ・_-]/gu,"").slice(0,12):"";
@@ -28,14 +29,17 @@ function member(id,name,p){
 }
 
 // One encrypted data channel per guest. The host alone resolves membership and slots.
-export function onlineRoom({room,owner,name,read,show,status,fail,Peer,now=Date.now}){
+export function onlineRoom({room,owner,name,read,show,status,fail,Peer,backup=relay,now=Date.now}){
  const hosting=!room;
  if(hosting){room=token();owner=token();}
  if(!validId(room)||!validId(owner))throw Error("招待URLが正しくありません");
  const link=new URL(location.pathname,location.href);
+ link.search="?v=crew4";
  link.hash="party="+room+"."+owner;
- const peer=new Peer("ue-"+(hosting?owner:token()),{secure:true,debug:0});
+ let peer=null;
+ if(Peer)try{peer=new Peer("ue-"+(hosting?owner:token()),{secure:true,debug:0});}catch{/* WebRTC not available */}
  const guests=new Map(),connections=new Set();
+ let fallback,usingRelay=false,relayReady=false;
  let upstream,done=false,started=false,last=now(),signal=null,until=0,slot=0;
  let previous="",lastSent=0,reconnectAt=0;
  function send(c,data){
@@ -46,12 +50,14 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,now=Date.
   if(done)return;
   done=true;
   clearInterval(timer);
-  peer.destroy();
+  fallback?.close();
+  peer?.destroy();
   if(message)fail(message);
  }
  function remove(c){
   connections.delete(c);
   guests.delete(c);
+  if(c===upstream&&!slot&&!usingRelay){startBackup();return;}
   if(c===upstream)stop("ホストとの接続が終了しました。招待URLから再参加できます");
  }
  function wire(c){
@@ -62,10 +68,10 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,now=Date.
   c.on("close",()=>remove(c));
   c.on("error",()=>{remove(c);c.close();});
   c.on("open",()=>{
-   if(!hosting)send(c,{join:room,name:clean(name)});
+   if(!hosting&&upstream===c)send(c,{join:room,name:clean(name)});
   });
   c.on("data",raw=>{
-   if(done||!connections.has(c)||typeof raw!=="string"||raw.length>(hosting?1400:14000))return;
+   if(done||(!hosting&&upstream!==c)||!connections.has(c)||typeof raw!=="string"||raw.length>(hosting?1400:14000))return;
    let d;
    try{d=JSON.parse(raw);}catch{return;}
    if(!d||typeof d!=="object")return;
@@ -97,23 +103,51 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,now=Date.
   });
   if(hosting)setTimeout(()=>{if(!done&&connections.has(c)&&!guests.has(c)&&now()-opened>=9000)c.close();},10000).unref?.();
  }
- peer.on("connection",c=>{if(hosting&&!done)wire(c);else c.close();});
- peer.on("open",()=>{
-  if(done)return;
+ function startBackup(){
+  if(done||fallback||!backup)return;
+  if(!hosting){
+   usingRelay=true;
+   const old=upstream;upstream=null;old?.close();
+   status("暗号化中継でホストに接続中…");
+   last=now();
+  }
+  try{
+   fallback=backup({room,owner,hosting,accept:c=>{
+    if(!hosting)upstream=c;
+    wire(c);
+   },ready:()=>{
+    relayReady=true;
+    if(!started){
+     started=true;
+     last=now();
+     if(hosting)show(1,link.href,[member(1,name)],true);
+    }
+   },error:()=>{
+    relayReady=false;
+    if(!hosting||!peer||peer.destroyed)stop("中継に接続できませんでした。回線を確認してください");
+    else status("直接接続のみ利用できます");
+   }});
+  }catch{if(!hosting||!peer)stop("中継を利用できません");}
+ }
+ peer?.on("connection",c=>{if(hosting&&!done)wire(c);else c.close();});
+ peer?.on("open",()=>{
+  if(done||usingRelay)return;
   reconnectAt=0;
   if(started){previous="";return;}
   started=true;
   last=now();
-  if(hosting)show(1,link.href,[member(1,name)],true);
+  if(hosting){startBackup();show(1,link.href,[member(1,name)],true);}
   else{
    status("ホストと接続中…");
    upstream=peer.connect("ue-"+owner,{reliable:true,serialization:"json"});
    wire(upstream);
   }
  });
- peer.on("disconnected",()=>{if(!done)reconnectAt=now()+1500;});
- peer.on("error",e=>{
+ peer?.on("disconnected",()=>{if(!done)reconnectAt=now()+1500;});
+ peer?.on("error",e=>{
   if(done)return;
+  if(usingRelay||(hosting&&relayReady))return;
+  if(!slot&&backup){startBackup();return;}
   if(e.type==="peer-unavailable")return stop("ホストが見つかりません。新しい招待URLを受け取ってください");
   if(hosting&&started&&["webrtc","peer-error","connection-closed"].includes(e.type))return;
   if(e.type==="network"&&started){reconnectAt=now()+2000;return;}
@@ -121,7 +155,8 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,now=Date.
  });
  const timer=setInterval(()=>{
   const t=now();
-  if(reconnectAt&&t>=reconnectAt){
+  if(!peer||(!slot&&!hosting&&t-last>5500)||(!started&&t-last>8000))startBackup();
+  if(reconnectAt&&peer&&t>=reconnectAt){
    reconnectAt=t+5000;
    if(peer.disconnected&&!peer.destroyed)try{peer.reconnect();}catch{}
   }
@@ -137,12 +172,14 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,now=Date.
     else list.push(t-g.time>6000?member(g.state.id,g.state.name):g.state);
    }
    list.sort((a,b)=>a.id-b.id);
+   if(t-lastSent<300&&[...guests.keys()].some(c=>c.relay))return;
    const key=JSON.stringify(list);
    if(previous===key&&t-lastSent<2000)return;
    previous=key;
    show(1,link.href,list,true);
    for(const c of guests.keys())send(c,{list});
   }else{
+   if(usingRelay&&t-lastSent<300)return;
    const key=JSON.stringify(data);
    if(key===previous&&t-lastSent<2000)return;
    previous=key;

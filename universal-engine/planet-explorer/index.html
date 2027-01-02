@@ -1706,7 +1706,7 @@ html[data-monitor-flight]:not([data-opening]) #monitor-lesson {top:auto!importan
  <h3>マルチプレイ</h3>
  <p id="crew-status" role="status">未接続</p>
  <div id="crew-start">
-  <small>招待URLを開くと自動参加します。リンクを知る人は最大8人まで参加できます。端末間の直接通信で接続先にIPアドレスが伝わる場合があります。名前・外見・ゲーム内の位置と合図を共有します。進行と所持品は端末ごとに保存されます。</small>
+  <small>招待URLを開くと自動参加します。リンクを知る人は最大8人まで参加できます。直接通信が難しい場合は暗号化した試験用中継を使います。端末間の直接通信で接続先にIPアドレスが伝わる場合があります。名前・外見・ゲーム内の位置と合図を共有します。進行と所持品は端末ごとに保存されます。</small>
   <label>表示名<input id="crew-name" maxlength="12" placeholder="隊員"></label>
   <button id="crew-online">インターネットで部屋を作る</button>
   <div id="crew-lan">
@@ -1728,7 +1728,7 @@ html[data-monitor-flight]:not([data-opening]) #monitor-lesson {top:auto!importan
 <script>
 /* Never start the shared game with unscoped storage on a monitor URL. */
 if(new URLSearchParams(location.search).get("edition")!=="monitor"||window.ueMonitor?.ready){
- document.write('<script type="module" src="./app.mjs?v=0.9x-m01-field-orders3-wilds1-trio23-crew3"><\/script>');
+ document.write('<script type="module" src="./app.mjs?v=0.9x-m01-field-orders3-wilds1-trio23-crew4"><\/script>');
  document.write('<script type="module" src="./ui-visibility.mjs?v=20261112-pilot"><\/script>');
 }else{location.replace("../monitor/?error=storage");}
 </script>

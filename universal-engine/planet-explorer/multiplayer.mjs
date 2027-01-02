@@ -1,4 +1,4 @@
-import {onlineRoom,loadPeer} from "./internet-crew.mjs?v=2";
+import {onlineRoom,loadPeer} from "./internet-crew.mjs?v=3";
 // The renderer publishes only walking poses. No remote player enters the local squad.
 const messages=["集合！","ついてきて","了解！","助けて！"];
 const peers=new Map();
@@ -96,7 +96,7 @@ async function internet(room,owner){
  let joined=false,met=false;
  const attempt=socket={close(){}};
  try{
-  const Peer=await loadPeer();
+  const Peer=await loadPeer().catch(()=>null);
   if(socket!==attempt)return;
   socket=onlineRoom({Peer,room,owner,name:$("crew-name").value,read:readPose,
    status:text=>{$("crew-status").textContent=text;},
