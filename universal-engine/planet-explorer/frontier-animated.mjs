@@ -346,7 +346,7 @@ export function poseFrontierRig(rig,bodyKind,time,faceKind="faceIdle",faceTime=t
  const saluting=rig.isV10&&opts.gesture?.motion==="salute";
  if(rig.isV10&&opts.gesture&&!saluting)poseAvatarV10Gesture(rig,pose,opts.gesture);
  if(saluting&&Number.isFinite(opts.gesture.consoleTime))
-  poseAvatarV10Gesture(rig,pose,{motion:"crew_hologram",time:opts.gesture.consoleTime});
+  poseAvatarV10Gesture(rig,pose,{motion:"crew_hologram",time:opts.gesture.consoleTime,saluteTime:opts.gesture.time});
  if(rig.isV10&&opts.motionActor)poseAvatarV10MotionActor(rig,pose,opts.motionActor);
  if(rig.isV10&&opts.humanMotion&&!appliedDaily)animateHuman(rig,pose,bodyKind,time,opts,body);
  // Live neck/head tracking: the officer lowers her gaze when the player

@@ -81,7 +81,7 @@ function poseArm(rig,pose,side,goal,handRotation,bend,weight,fingers,thumbDirect
  if(thumbTip)thumbTip.rotation=mix(thumbTip.rotation,identity,weight);
 }
 
-export function poseAvatarV10Gesture(rig,pose,{motion,time,grip,yaw=0,x=0,z=0,seated=false}) {
+export function poseAvatarV10Gesture(rig,pose,{motion,time,grip,yaw=0,x=0,z=0,seated=false,saluteTime}) {
  const names=rig.jointsByName;
  const head=names.get("Head"),hips=names.get("Hips"),chest=names.get("Chest");
  if(head===undefined||hips===undefined||chest===undefined)return;
@@ -147,11 +147,15 @@ export function poseAvatarV10Gesture(rig,pose,{motion,time,grip,yaw=0,x=0,z=0,se
   return;
  }
  if(motion==="crew_hologram"){
+  // Release both controls before raising the right arm. The left hand
+  // returns to the lap until the salute has finished.
+  const operation=Number.isFinite(saluteTime)?
+   1-crewPhase(saluteTime,0,.36)*(1-crewPhase(saluteTime,1.92,2.2)):1;
   for(const side of [-1,1]){
    const [px,py,pz]=bridgeTouch(time,side);
-   arm(side<0?"R":"L",native([px,py,pz-.09]),[0,.06,1],[0,1,0],.98,.18,[side*.68,-1,.08]);
+   arm(side<0?"R":"L",native([px,py,pz-.09]),[0,.06,1],[0,1,0],.98*operation,.18,[side*.68,-1,.08]);
   }
-  pose[head].rotation=combine(angle(yAxis,.09*Math.sin(time*1.35)),pose[head].rotation);
+  pose[head].rotation=combine(angle(yAxis,.09*operation*Math.sin(time*1.35)),pose[head].rotation);
   return;
  }
  if(motion?.startsWith("crew_")){
@@ -202,7 +206,7 @@ export function poseAvatarV10Gesture(rig,pose,{motion,time,grip,yaw=0,x=0,z=0,se
   pose[head].rotation=mix(pose[head].rotation,angle([1,0,0],.17),w*.92);
  }else if(motion==="salute"){
   const formal=envelope(0,.30,1.93,2.20);
-  // Seated watch officers keep their console pose and pelvis anchor.
+  // Keep the seated pelvis anchored while the right arm salutes.
   // The head already tracks the visitor. Keep the hand in that same frame.
   if(!seated)for(const i of [hips,chest])pose[i].rotation=mix(pose[i].rotation,identity,formal*.94);
   if(!seated)for(const side of ["L","R"]){

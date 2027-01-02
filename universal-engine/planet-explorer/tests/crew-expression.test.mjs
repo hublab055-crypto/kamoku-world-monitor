@@ -64,6 +64,13 @@ test("saluting at a console keeps hips and feet planted, right fingertips by the
    assert.ok(offsets[0]<-.02&&offsets[0]>-.056&&offsets[1]>.018&&offsets[1]<.05,name+" "+offsets);
    if(seated){
     const prior=at({motion:"crew_hologram",time:2});
+    const left=w[joint("Hand_L")],hips=w[joint("Hips")];
+    assert.ok(Math.abs(left[13]-hips[13])<.15,"left hand rests by lap");
+    for(const time of [0,2.2]){
+     const consolePose=at({motion:"salute",time,consoleTime:2});
+     for(const name of ["Hand_R","Hand_L"])for(let j=12;j<15;j++)
+      assert.ok(Math.abs(consolePose[joint(name)][j]-prior[joint(name)][j])<.003);
+    }
     for(const bone of ["Hips","LowerLeg_R","LowerLeg_L","Foot_R","Foot_L"]){
      assert.ok(w[joint(bone)],bone);
      assert.deepEqual(w[joint(bone)],prior[joint(bone)],bone);

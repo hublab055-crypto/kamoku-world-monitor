@@ -2322,10 +2322,9 @@ export class ExplorerRenderer{
    const saluting=actor.motion==="salute";
    const gesture=saluting&&operating?{...actor,consoleTime:clock}:
     operating?{motion:"crew_hologram",time:clock}:actor.time===null?null:actor;
-   if(operating){
+   if(operating&&!saluting){
     const board=multiply4(vp,transform);
     for(const side of [-1,1]){
-     if(saluting&&side<0)continue;
      const [px,py,,press]=bridgeTouch(clock,side),size=.035+.035*press;
      this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(board,multiply4(translate(px,py,.529),scale3(size,size,.009))),light,1,1,[.56+.44*press,1,1]);
     }
