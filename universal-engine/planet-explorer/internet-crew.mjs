@@ -1,5 +1,3 @@
-// Ephemeral Realtime Broadcast. Only the public browser key belongs here.
-const endpoint="wss://htwcscrllohavtbejhjr.supabase.co/realtime/v1/websocket?vsn=1.0.0&apikey=sb_publishable_JAfSoZsiNAM2FSCVd3e_1Q_-g9AuMko";
 const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
 const validId=id=>typeof id==="string"&&/^[a-f0-9]{32}$/.test(id);
 const clean=s=>typeof s==="string"?s.replace(/[^\p{L}\p{N}ー ・_-]/gu,"").slice(0,12):"";
@@ -12,168 +10,145 @@ export function safePose(p){
   model:typeof p.model==="string"?p.model.slice(0,48):"",outfit:typeof p.outfit==="string"?p.outfit.slice(0,32):""};
 }
 
-// The host assigns stable slots. Never accept a remote slot number as a player ID.
-export function onlineRoom({room,owner,name,read,show,status,fail,open=url=>new WebSocket(url),now=Date.now}){
+let loading;
+export function loadPeer(){
+ if(!loading)loading=new Promise((resolve,reject)=>{
+  const script=document.createElement("script");
+  script.src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js";
+  script.onload=()=>window.Peer?resolve(window.Peer):reject(Error("PeerJS"));
+  script.onerror=()=>reject(Error("PeerJS"));
+  document.head.append(script);
+ }).catch(error=>{loading=null;throw error;});
+ return loading;
+}
+
+function member(id,name,p){
+ return {id,name:clean(name)||"隊員"+id,pose:safePose(p?.pose),
+  signal:[0,1,2,3].includes(p?.signal)?p.signal:null};
+}
+
+// One encrypted data channel per guest. The host alone resolves membership and slots.
+export function onlineRoom({room,owner,name,read,show,status,fail,Peer,now=Date.now}){
  const hosting=!room;
- const me=token();
- if(hosting){room=token();owner=me;}
+ if(hosting){room=token();owner=token();}
  if(!validId(room)||!validId(owner))throw Error("招待URLが正しくありません");
- const topic="realtime:ue-crew-v1-"+room;
- const slots=Array(8).fill(null);
- slots[0]=owner;
- const members=new Map();
- let ws,ready=false,done=false,serial=0,ref,started,lastHost,lastAck,lastPulse,lastRoster,lastPose,lastHello;
- let previous="",retries=0,retryTimer,signal=null,signalEnd=0;
  const link=new URL(location.pathname,location.href);
  link.hash="party="+room+"."+owner;
- function send(event,payload,channel=topic){
-  if(ws?.readyState!==1||ws.bufferedAmount>32768)return;
-  ws.send(JSON.stringify({topic:channel,event,payload,ref:String(++serial),join_ref:channel===topic?ref:null}));
- }
- function cast(kind,body={}){
-  if(ready)send("broadcast",{type:"broadcast",event:"crew",payload:{kind,from:me,...body}});
- }
- function roster(){
-  cast("roster",{slots});
-  lastRoster=now();
- }
- function view(){
-  const list=[];
-  slots.forEach((key,i)=>{
-   if(!key)return;
-   const m=members.get(key);
-   const active=m&&now()-m.time<6000;
-   list.push({id:i+1,name:m?.name||"隊員"+(i+1),pose:active?m.pose:null,
-    signal:active&&now()-m.time<4200?m.signal:null});
-  });
-  const slot=slots.indexOf(me)+1;
-  if(slot)show(slot,link.href,list,hosting);
- }
- function receive(d){
-  if(!validId(d?.from)||d.from===me)return;
-  const from=d.from;
-  if(hosting&&d.kind==="hello"){
-   if(!slots.includes(from)){
-    const slot=slots.indexOf(null);
-    if(slot===-1)return cast("full",{to:from});
-    slots[slot]=from;
-    members.set(from,{name:clean(d.name),time:now()});
-   }
-   previous="";
-   roster();
-   view();
-   return;
-  }
-  if(from===owner){
-   if(d.kind==="end")return stop("ホストが部屋を閉じました");
-   if(d.kind==="full"&&d.to===me)return stop("この部屋は満員です（最大8人）");
-   if(d.kind==="roster"){
-    const a=d.slots;
-    if(!Array.isArray(a)||a.length!==8||a[0]!==owner||a.some(k=>k!==null&&!validId(k))||
-       new Set(a.filter(Boolean)).size!==a.filter(Boolean).length)return;
-    lastHost=now();
-    if(!a.includes(me)){
-     if(slots.includes(me)){slots.fill(null);slots[0]=owner;lastHello=0;started=now();}
-     return;
-    }
-    if(a.some((k,i)=>slots[i]!==k))previous="";
-    slots.splice(0,8,...a);
-    for(const key of members.keys())if(!slots.includes(key))members.delete(key);
-    retries=0;
-    view();
-    return;
-   }
-  }
-  if(!slots.includes(from))return;
-  if(hosting&&d.kind==="bye"){
-   slots[slots.indexOf(from)]=null;
-   members.delete(from);
-   roster();
-   view();
-  }else if(d.kind==="state"){
-   members.set(from,{name:clean(d.name),pose:safePose(d.pose),time:now(),
-    signal:[0,1,2,3].includes(d.signal)?d.signal:null});
-   view();
-  }
+ const peer=new Peer("ue-"+(hosting?owner:token()),{secure:true,debug:0});
+ const guests=new Map(),connections=new Set();
+ let upstream,done=false,started=false,last=now(),signal=null,until=0,slot=0;
+ let previous="",lastSent=0,reconnectAt=0;
+ function send(c,data){
+  if(!c?.open||c.dataChannel?.bufferedAmount>32768)return;
+  try{c.send(JSON.stringify(data));}catch{c.close();}
  }
  function stop(message){
   if(done)return;
   done=true;
   clearInterval(timer);
-  clearTimeout(retryTimer);
-  if(ready)cast(hosting?"end":"bye");
-  ws?.close();
+  peer.destroy();
   if(message)fail(message);
  }
- function dial(){
-  started=lastAck=lastPulse=now();
-  lastHello=lastRoster=lastPose=-Infinity;
-  previous="";
-  ready=false;
-  const conn=ws=open(endpoint);
-  conn.onopen=()=>{
-   if(done||conn!==ws)return;
-   ref=String(serial+1);
-   send("phx_join",{config:{broadcast:{ack:false,self:false},presence:{enabled:false},private:false}});
-  };
-  conn.onmessage=e=>{
-   if(done||conn!==ws||typeof e.data!=="string"||e.data.length>4096)return;
-   let m;
-   try{m=JSON.parse(e.data);}catch{return;}
-   if(m?.topic==="phoenix"&&m.event==="phx_reply"){lastAck=now();return;}
-   if(m?.topic!==topic)return;
-   if(m.event==="phx_reply"&&m.ref===ref){
-    if(m.payload?.status!=="ok")return stop("通信サービスに接続できませんでした");
-    ready=true;
-    started=lastHost=now();
-    if(hosting){retries=0;view();}
-    else status("ホストに参加をリクエストしています…");
-   }else if(m.event==="phx_error"||m.event==="phx_close")conn.close();
-   else if(ready&&m.event==="broadcast"&&m.payload?.event==="crew")receive(m.payload.payload);
-  };
-  conn.onclose=()=>{
-   if(done||conn!==ws)return;
-   ready=false;
-   ws=null;
-   if(++retries>3)return stop("接続できません。通信環境を確認して再度お試しください");
-   status("再接続中…");
-   retryTimer=setTimeout(dial,1000*retries);
-  };
+ function remove(c){
+  connections.delete(c);
+  guests.delete(c);
+  if(c===upstream)stop("ホストとの接続が終了しました。招待URLから再参加できます");
  }
- function tick(){
-  if(done||!ws)return;
-  const t=now();
-  if(!ready){if(t-started>12000)ws.close();return;}
-  if(t-lastAck>45000)return ws.close();
-  if(t-lastPulse>=18000){send("heartbeat",{},"phoenix");lastPulse=t;}
-  if(!hosting&&!slots.includes(me)){
-   if(t-started>12000)return stop("ホストが見つかりません。新しい招待URLを受け取ってください");
-   if(t-lastHello>=1300){cast("hello",{name:clean(name)});lastHello=t;}
-   return;
-  }
-  if(hosting){
-   let changed=false;
-   for(const [key,m] of members)if(key!==me&&t-m.time>16000){
-    slots[slots.indexOf(key)]=null;
-    members.delete(key);
-    changed=true;
+ function wire(c){
+  if(!c||connections.size>=12){c?.close();return;}
+  connections.add(c);
+  const opened=now();
+  let received=-Infinity;
+  c.on("close",()=>remove(c));
+  c.on("error",()=>{remove(c);c.close();});
+  c.on("open",()=>{
+   if(!hosting)send(c,{join:room,name:clean(name)});
+  });
+  c.on("data",raw=>{
+   if(done||!connections.has(c)||typeof raw!=="string"||raw.length>(hosting?1400:14000))return;
+   let d;
+   try{d=JSON.parse(raw);}catch{return;}
+   if(!d||typeof d!=="object")return;
+   if(hosting){
+    const g=guests.get(c);
+    if(!g){
+     if(d.join!==room){c.close();return;}
+     const ids=new Set([...guests.values()].map(x=>x.state.id));
+     const id=[2,3,4,5,6,7,8].find(i=>!ids.has(i));
+     if(!id){send(c,{full:true});setTimeout(()=>c.close(),500);return;}
+     guests.set(c,{state:member(id,d.name),time:now()});
+     previous="";
+     send(c,{slot:id});
+    }else if(now()-received>=50){
+     received=now();
+     g.time=now();
+     g.state=member(g.state.id,g.state.name,d);
+    }
+   }else{
+    if(d.full)return stop("この部屋は満員です（最大8人）");
+    if(Number.isInteger(d.slot)&&d.slot>=2&&d.slot<=8){slot=d.slot;last=now();return;}
+    if(!slot||!Array.isArray(d.list)||d.list.length>8||d.list[0]?.id!==1)return;
+    const ids=d.list.map(m=>m?.id);
+    if(!ids.includes(slot)||new Set(ids).size!==ids.length||
+       !ids.every(i=>Number.isInteger(i)&&i>=1&&i<=8))return;
+    last=now();
+    show(slot,link.href,d.list.map(m=>member(m.id,m.name,m)),false);
    }
-   if(changed||t-lastRoster>=3000){roster();view();}
-  }else if(t-lastHost>16000)return stop("ホストとの接続が切れました");
-  const count=slots.filter(Boolean).length;
-  if(t-lastPose<Math.max(115,1000*count*count/78))return;
-  const local=read();
-  if(local.signal!=null){signal=local.signal;signalEnd=t+3900;}
-  const data={name:clean(name),pose:local.pose,signal:t<signalEnd?signal:null};
-  const current=JSON.stringify(data);
-  if(current===previous&&t-lastPose<2200)return;
-  previous=current;
-  lastPose=t;
-  members.set(me,{...data,time:t});
-  if(count>1)cast("state",data);
-  view();
+  });
+  if(hosting)setTimeout(()=>{if(!done&&connections.has(c)&&!guests.has(c)&&now()-opened>=9000)c.close();},10000).unref?.();
  }
- const timer=setInterval(tick,60);
- try{dial();}catch(error){stop();throw error;}
+ peer.on("connection",c=>{if(hosting&&!done)wire(c);else c.close();});
+ peer.on("open",()=>{
+  if(done)return;
+  reconnectAt=0;
+  if(started){previous="";return;}
+  started=true;
+  last=now();
+  if(hosting)show(1,link.href,[member(1,name)],true);
+  else{
+   status("ホストと接続中…");
+   upstream=peer.connect("ue-"+owner,{reliable:true,serialization:"json"});
+   wire(upstream);
+  }
+ });
+ peer.on("disconnected",()=>{if(!done)reconnectAt=now()+1500;});
+ peer.on("error",e=>{
+  if(done)return;
+  if(e.type==="peer-unavailable")return stop("ホストが見つかりません。新しい招待URLを受け取ってください");
+  if(hosting&&started&&["webrtc","peer-error","connection-closed"].includes(e.type))return;
+  if(e.type==="network"&&started){reconnectAt=now()+2000;return;}
+  stop("オンライン接続に失敗しました。別の回線でお試しください");
+ });
+ const timer=setInterval(()=>{
+  const t=now();
+  if(reconnectAt&&t>=reconnectAt){
+   reconnectAt=t+5000;
+   if(peer.disconnected&&!peer.destroyed)try{peer.reconnect();}catch{}
+  }
+  if((!started||!hosting)&&t-last>25000)return stop("接続がタイムアウトしました。別の回線でお試しください");
+  if(!started||(!hosting&&!slot))return;
+  const local=read();
+  if(local.signal!=null){signal=local.signal;until=t+4000;}
+  const data={pose:local.pose,signal:t<until?signal:null};
+  if(hosting){
+   const list=[member(1,name,data)];
+   for(const [c,g] of guests){
+    if(t-g.time>22000){remove(c);c.close();}
+    else list.push(t-g.time>6000?member(g.state.id,g.state.name):g.state);
+   }
+   list.sort((a,b)=>a.id-b.id);
+   const key=JSON.stringify(list);
+   if(previous===key&&t-lastSent<2000)return;
+   previous=key;
+   show(1,link.href,list,true);
+   for(const c of guests.keys())send(c,{list});
+  }else{
+   const key=JSON.stringify(data);
+   if(key===previous&&t-lastSent<2000)return;
+   previous=key;
+   send(upstream,data);
+  }
+  lastSent=t;
+ },120);
  return {close:()=>stop()};
 }

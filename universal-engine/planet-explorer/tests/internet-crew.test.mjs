@@ -1,3 +1,4 @@
+import {EventEmitter} from "node:events";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {setTimeout as sleep} from "node:timers/promises";
@@ -9,28 +10,45 @@ test("reject invalid internet avatar data",()=>{
 });
 test("invite, slots, movement, signals, capacity, room isolation and host exit",async t=>{
  globalThis.location=new URL("https://game.invalid/planet-explorer/?start=new");
- const clients=new Set(),rooms=[];
+ const rooms=[];
  t.after(()=>{for(const r of rooms)r.close();delete globalThis.location;});
- function open(){
-  const client={readyState:1,bufferedAmount:0,close(){clients.delete(client);},
-   send(raw){
-    const m=JSON.parse(raw);
-    if(m.event==="phx_join"){
-     client.topic=m.topic;
-     queueMicrotask(()=>client.onmessage({data:JSON.stringify({...m,event:"phx_reply",payload:{status:"ok"}})}));
-    }
-    if(m.event==="broadcast")for(const other of clients){
-     if(other!==client&&other.topic===m.topic)queueMicrotask(()=>other.onmessage({data:raw}));
-    }
-   }};
-  clients.add(client);
-  queueMicrotask(()=>client.onopen());
-  return client;
+ const registered=new Map();
+ class Channel extends EventEmitter{
+  open=true;
+  send(raw){queueMicrotask(()=>this.other.emit("data",raw));}
+  close(){
+   if(!this.open)return;
+   this.open=false;
+   this.emit("close");
+   this.other.close();
+  }
+ }
+ class Peer extends EventEmitter{
+  channels=[];
+  constructor(key){
+   super();this.key=key;registered.set(key,this);
+   queueMicrotask(()=>this.emit("open",key));
+  }
+  connect(key){
+   const host=registered.get(key);
+   const a=new Channel(),b=new Channel();
+   this.channels.push(a);host.channels.push(b);
+   a.other=b;b.other=a;
+   queueMicrotask(()=>{
+    host.emit("connection",b);
+    b.emit("open");a.emit("open");
+   });
+   return a;
+  }
+  destroy(){
+   registered.delete(this.key);
+   this.channels.forEach(c=>c.close());
+  }
  }
  function start(link){
   const [room,owner]=link?new URL(link).hash.slice(7).split("."):[];
   const state={};
-  const r=onlineRoom({open,room,owner,name:"隊員",read:()=>({pose:{x:3,y:0,z:1,yaw:.5,zone:"ship:upper",motion:"walk"},signal:2}),
+  const r=onlineRoom({Peer,room,owner,name:"隊員",read:()=>({pose:{x:3,y:0,z:1,yaw:.5,zone:"ship:upper",motion:"walk"},signal:2}),
    show:(id,url,list)=>Object.assign(state,{id,url,list}),status:()=>{},fail:e=>state.error=e});
   rooms.push(r);
   state.close=r.close;
@@ -55,5 +73,5 @@ test("invite, slots, movement, signals, capacity, room isolation and host exit",
  assert.equal(next.id,2);
  host.close();
  await sleep(40);
- assert.match(next.error,/閉じました/);
+ assert.match(next.error,/終了/);
 });
