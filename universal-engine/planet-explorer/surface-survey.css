@@ -1,0 +1,33 @@
+#surface-survey{
+ box-sizing:border-box;width:min(444px,96vw);max-height:92dvh;margin:auto;padding:16px;
+ border:1px solid #436573;border-radius:16px;background:#0a202c;color:#ebf8ff;
+ font:14px/1.48 system-ui,sans-serif;font-variant-numeric:tabular-nums;overscroll-behavior:contain;overflow-y:auto;touch-action:pan-y;
+ box-shadow:0 16px 60px #0009
+}
+#surface-survey::backdrop{background:#020d18a3}
+#surface-survey [hidden]{display:none!important}
+#surface-survey header,#surface-survey .survey-line{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#surface-survey header{color:#9ee7d6;letter-spacing:.12em;position:sticky;top:-16px;z-index:1;padding:6px 0;margin-top:-6px;background:#0a202c}
+#surface-survey header button{border:1px solid #496778;background:#133240;color:#efffff;min-width:58px;min-height:40px;border-radius:12px;font-size:14px}
+#surface-survey small,#surface-survey [data-alt]{color:#adcad6;font-size:12px}
+#surface-survey [data-region]{font-size:17px}
+#surface-survey .survey-line{margin:8px 0;flex-wrap:wrap}
+#surface-survey [data-forecast]{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:14px 0}
+#surface-survey [data-forecast]>div{display:grid;gap:3px;text-align:center;background:#123342;border-radius:8px;padding:8px 0 0;overflow:hidden;font-size:13px}
+#surface-survey [data-forecast]>div:after{content:"";width:var(--cover);height:3px;background:#7bbacb}
+#surface-survey [data-map]{display:block;width:100%;height:auto;margin:8px 0 12px;border-radius:9px}
+#surface-survey [data-finds]{display:grid;gap:9px}
+#surface-survey [data-finds] section{display:grid;grid-template-columns:82px 1fr;align-items:start;border-top:1px solid #294651;padding-top:8px;font-size:13px}
+#surface-survey [data-finds] section:nth-child(1) strong{color:#ffcc81}
+#surface-survey [data-finds] section:nth-child(2) strong{color:#8cf4bd}
+#surface-survey [data-finds] section:nth-child(3) strong{color:#a8ccff}
+#surface-survey [data-finds] section div{white-space:pre-line;line-height:1.72}
+#surface-survey [data-orbit]{padding:8px 0 0;border-top:1px solid #294651;color:#add1e1}
+
+/* Keep the 操作 button accessible when optional watch and tablet controls
+   make the compact bar wider than the canvas. The menu is its sibling. */
+.view-panel .viewport-actions .viewport-compact-bar{
+ min-width:0;max-width:100%;justify-content:flex-start;overflow-x:auto;
+ scrollbar-width:thin;overscroll-behavior-x:contain;touch-action:pan-x
+}
+.view-panel .viewport-compact-bar>button{flex-shrink:0}

@@ -18,7 +18,7 @@ export function cloudWind(climate={},latitude=0,timeDays=0){
 const hash=(x,z,seed)=>fract(Math.sin(x*127.1+z*311.7+seed*19.4)*43758.5453);
 export function groundCloudGeometry({seed=77,cx=0,cz=0,radius=450,baseElevation=300,driftEast=0,driftNorth=0,cloudCover=.55,precipitation="none"}={}){
  const out={positions:[],normals:[],colors:[],indices:[]};
- if(radius>9000)return out;
+ if(radius>9000||cloudCover<.04)return out;
  const unit=275,reach=Math.max(600,Math.min(radius*1.6,2100));
  // Change the source cell window only at tile boundaries; drift stays continuous.
  const shiftX=Math.round(driftEast/unit)*unit,shiftZ=Math.round(driftNorth/unit)*unit;
@@ -49,14 +49,18 @@ export function groundCloudGeometry({seed=77,cx=0,cz=0,radius=450,baseElevation=
   const baseX=wx-cx,baseZ=wz-cz;
   if(Math.hypot(baseX+shiftX,baseZ+shiftZ)>reach)continue;
   const x=baseX+driftEast,z=baseZ+driftNorth;
-  const y=baseElevation+280+240*hash(ix-10,iz+9,seed);
-  const shade=precipitation!=="none"?.70:1;
+  const wet=precipitation!=="none";
+  const deck=hash(ix-10,iz+9,seed);
+  const y=baseElevation+(wet?250+115*deck:300+210*deck);
+  const tower=hash(ix+35,iz-24,seed)*cloudCover;
+  const spread=.82+.44*cloudCover+.18*deck;
+  const shade=wet?.74-.12*tower:1-.09*tower;
   const cloudColor=[(.91+roll*.05)*shade,(.93+roll*.04)*shade,.96*shade];
   for(let k=0;k<3;k++){
-   const ang=k*Math.PI*2/3;
-   addPuff(x+Math.cos(ang)*38,y+Math.sin(k*3)*9,z+Math.sin(ang)*20,
-    55+hash(ix+k,iz,seed)*35,22+hash(ix,iz+k,seed)*14,
-    32+hash(ix-k,iz+k,seed)*25,cloudColor);
+   const ang=k*Math.PI*2/3+roll*5;
+   addPuff(x+Math.cos(ang)*42,y+(k===1?tower*56:0),z+Math.sin(ang)*29,
+    (55+hash(ix+k,iz,seed)*35)*spread,19+hash(ix,iz+k,seed)*18+(k===1?50:8)*tower,
+    (32+hash(ix-k,iz+k,seed)*25)*spread,cloudColor);
   }
  }
  return out;

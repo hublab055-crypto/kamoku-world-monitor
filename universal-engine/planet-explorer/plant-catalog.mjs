@@ -1,4 +1,5 @@
 /** Original procedural flora. Dimensions are metres at mature scale. No external assets. */
+import {bodyById,STAR_SYSTEMS} from "./solar-system.mjs";
 const p=(name,form,height,width,leaf,bark=[.35,.22,.13],extra={})=>Object.freeze({name,form,height,width,leaf,bark,...extra});
 export const PLANTS=Object.freeze({
  pine:p("マツ","conifer",6.5,1.5,[.15,.36,.22]),
@@ -34,21 +35,34 @@ export const PLANTS=Object.freeze({
 });
 export const PLANT_IDS=Object.freeze(Object.keys(PLANTS));
 export const plantSpec=type=>Object.hasOwn(PLANTS,type)?PLANTS[type]:null;
-export const planetHasFlora=id=>["terra","aster-vale","lyra-haven"].includes(id);
+// Custom Planet instances default to Earth-like conditions. Catalog bodies
+// require a temperate landable surface with appreciable atmospheric pressure.
+export function planetHasFlora(id){
+ if(!id||STAR_SYSTEMS.some(star=>star.id===id))return false;
+ const body=bodyById(id);
+ return !body||Boolean(body.landable&&body.pressure>=.3&&body.temperatureC>=-15&&body.temperatureC<=50);
+}
 const ground={
  forest:["apple","pear","moonwillow","giant-fern","giant-mushroom","shelf-fungus","cloudcedar","moss","bluebell"],
  plains:["sunbloom","bluebell","apple","agave","pear","shrub"],
  coast:["mangrove","reed","spiral-palm","agave","sunbloom"],
  mountain:["icepine","cloudcedar","moss","crystalflower","agave"],
  highland:["icepine","cloudcedar","moss","giant-fern","crystalflower"],
- valley:["moonwillow","reed","mangrove","giant-fern","pear","cactus"],
+ valley:["moonwillow","reed","giant-fern","pear"],
+ wetland:["reed","moonwillow","reed","giant-fern","moss","bluebell","shrub"],
+ steppe:["agave","sunbloom","shrub","agave","bluebell","pine","shrub","apple","oak-yellow","large-oak"],
+ tundra:["moss","crystalflower","moss","shrub"],
+ alpine:["icepine","cloudcedar","moss","crystalflower","icepine"],
+ meadow:["sunbloom","bluebell","apple","pear","shrub","flowering"],
  desert:["cactus","agave","sunbloom"]
 };
 const alien=["amberfruit","violetwood","bluefan","lantern-tree","crystalflower","giant-mushroom","cloudcedar"];
-export function choosePlant(biome,planetId,roll,variant){
- const list=planetId==="aster-vale"||planetId==="lyra-haven"?alien:(ground[biome.category]||ground.forest);
- // Preserve legacy tree distributions in half the existing wood slots.
- if(roll>=.58)return null;
+/** An unspecified habitat keeps the catalog usable for editors and gardens.
+ * Extreme climates must never inherit the generic deciduous fallback. */
+export function choosePlant(biome,planetId,roll,variant,habitat){
+ const id=habitat?.id||biome.category;
+ const list=planetId==="aster-vale"||planetId==="lyra-haven"?alien:(ground[id]||ground.forest);
+ if(roll>=.58&&(!habitat||id==="forest"))return null;
  return list[Math.min(list.length-1,Math.floor(Math.max(0,variant)*list.length))];
 }
 export function growthScale(day,phase){

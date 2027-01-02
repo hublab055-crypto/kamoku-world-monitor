@@ -44,7 +44,9 @@ export class Terrain {
       polar > 66 ? "tundra" :
       heightM < 100 ? "coast" :
       c < -0.19 ? "valley" : (a + b > 0.12 ? "forest" : "plains");
-    return { latitude, longitude, elevationM: heightM, water, river, category };
+    // Keep the continuous signed coastline for interpolation on the orbital mesh.
+    // The final water flag also accounts for islands and regional overrides.
+    return { latitude, longitude, elevationM: heightM, water, river, category, continent };
   }
   /**
    * Small, playable terrain patch in local metres. An example wetland stream crosses

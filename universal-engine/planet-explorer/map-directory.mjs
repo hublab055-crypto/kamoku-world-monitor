@@ -1,9 +1,9 @@
 /** Nearby interactive object index shared by TPV/RTS.
  * Listing is read-only: looking at the map never orders a unit or changes a target.
  */
-import {VILLAGE_SITES} from "./world-scenery.mjs";
+import {VILLAGE_SITES} from "./world-scenery.mjs?v=ecology1";
 import {settlementLayout} from "./settlements.mjs?v=0.8r-towns";
-import {WILD_SPECIES} from "./fauna.mjs?v=0.8f-animals";
+import {FAUNA_CATALOG} from "./fauna.mjs?v=ecology1";
 import {FACILITIES} from "./construction-system.mjs";
 
 export const MAP_CATEGORIES=Object.freeze([
@@ -33,7 +33,7 @@ export function mapDirectoryEntries(context,{category="animals",radiusM=450,sear
   candidates.push({...entry,distanceM});
  };
  if(category==="animals")for(const a of fauna?.animals||[]){
-  const type=WILD_SPECIES[a.kind];
+  const type=FAUNA_CATALOG[a.kind];
   if(!type)continue;
   add({id:a.id,source:"animal",category,x:a.x,z:a.z,icon:type.icon,
    title:type.name,subtitle:(a.tame?"飼育中":"野生")+(a.grazing?"・採食中":"")});

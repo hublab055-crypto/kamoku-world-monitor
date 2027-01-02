@@ -14,7 +14,7 @@ import {restoredFasteners,restoredFastenerTypes,FASTENER_TYPES,rackPose,partsRac
 import {installFactoryUI} from "./factory-ui.mjs?v=20270101-bridge-five";
 import {HangarHandling,installHandling,craneHeadPosition} from "./hangar-handling.mjs?v=20270101-bridge-five";
 import {VehicleFleet,collides,vehicleVisual,ensureMiningVehicle,ensureMotorcycle,ensureMech,ensureSecondMech} from "./vehicle-fleet.mjs?v=m01-line5";
-import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=m01-line5";
+import {installVehicleFleet} from "./vehicle-fleet-ui.mjs?v=m01-center6";
 import {FloorFabrication,engineVisual,frameVisual} from "./floor-fabrication.mjs?v=20261222-walk-clearance";
 import {installFloorFabrication} from "./floor-fabrication-ui.mjs?v=20261222-walk-clearance";
 import {platePreview,exchangeBuggyPlate,DRIVE_PART_SLOTS,drivePartPreview,exchangeBuggyDrivePart} from "./buggy-workpiece.mjs?v=20261222-walk-clearance";
@@ -518,7 +518,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  saveSurface(){if(model.fleet.surfaceActive){fleetUI.saveSurface();return;}if(model.surfaceActive){const ctx=getSurfaceContext();if(ctx&&model.drive){model.surfacePose=surfacePoseSnapshot(model.drive,ctx.controller,ctx.bodyId);save();}}},
  parkSurface(){if(model.fleet.surfaceActive){fleetUI.parkSurface();return;}if(!model.surfaceActive)return;try{this.saveSurface();}catch{log("車両位置の保存に失敗しました");}model.surfaceActive=false;model.drive=null;halt();},
  // Called by the ship renderer. No camera switch or pointer capture is needed for maintenance.
- updateMechTargets(project){fleetUI.updateMechTargets(project);},
+ updateMechTargets(...args){fleetUI.updateMechTargets(...args);},
  updateSpatial(project){
   handlingUI.updateSpatial(project);engineUI.updateSpatial(project);carouselUI.updateSpatial(project);refreshWallHatch(project);targets=[];craneTargets=[];craneProject=project;if(!project){serviceInView=true;if(!model.handling.transit)model.handling.preview=null;return;}
   const p=model.parkedLocation,points=[[p.x,.75,p.z],[p.x,.25,p.z-.8],[p.x,.25,p.z+.8]];

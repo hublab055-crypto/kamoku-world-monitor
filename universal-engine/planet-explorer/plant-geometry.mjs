@@ -1,4 +1,4 @@
-import {plantSpec} from "./plant-catalog.mjs?v=20261228-flora";
+import {plantSpec} from "./plant-catalog.mjs?v=ecology1";
 const tau=Math.PI*2, mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 const shade=(a,v)=>a.map(n=>Math.min(1,n*v));
 const sub=(a,b)=>a.map((v,i)=>v-b[i]),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -52,6 +52,16 @@ export function appendPlant(tri,b,type,{lod="near",stage="ripe",x=0,y=0,z=0,scal
   if(detail){stem(base,[0,h*.43,0],trunkRadius,trunkRadius*.68,bark);stem([0,h*.43,0],upper,trunkRadius*.68,trunkRadius*.20,shade(bark,1.12));}
   else stem(base,upper,trunkRadius,trunkRadius*.48,bark,4);
   if(!detail){crown([0,h*.73,0],w,h*.26,w,leaf,5,false);return true;}
+  // Exposed stilt roots distinguish mangroves from inland willows.
+  if(type==="mangrove"){
+   const count=near?7:4;
+   for(let i=0;i<count;i++){
+    const a=i*tau/count,reach=w*(i%2?.64:.86);
+    const knee=[reach*.78*Math.cos(a),h*(.08+.03*(i%3)),reach*.78*Math.sin(a)];
+    stem([0,h*(.28+.05*(i%3)),0],knee,w*.09,w*.055,bark,4);
+    stem(knee,[reach*Math.cos(a+.15),-.2,reach*Math.sin(a+.15)],w*.055,w*.025,shade(bark,.8),4);
+   }
+  }
   const branches=near?6:3;
   for(let i=0;i<branches;i++){
    const a=(i+.27)*tau/branches,reach=w*(i%2?.76:.57),tip=[Math.cos(a)*reach,h*(.67+.065*(i%3)),Math.sin(a)*reach];
@@ -83,7 +93,7 @@ export function appendPlant(tri,b,type,{lod="near",stage="ripe",x=0,y=0,z=0,scal
   }return true;
  }
  if(form==="fan"||form==="fern"||form==="reed"){
-  const top=form==="fan"?h*.85:h*.22;
+  const top=form==="fan"?h*.85:0;
   if(form==="fan")stem([0,0,0],[w*.12,top,0],w*.10,w*.06,bark);
   const count=near?9:mid?6:4;
   for(let i=0;i<count;i++){
@@ -91,14 +101,31 @@ export function appendPlant(tri,b,type,{lod="near",stage="ripe",x=0,y=0,z=0,scal
    const midp=mix(origin,tip,.6);midp[1]+=h*.18;
    blade(origin,midp,w*.17,leaf);blade(midp,tip,w*.20,shade(leaf,.85+i%3*.07));
    if(form==="fan"&&i%2===0)fruit(mix(origin,tip,.45),i);
+   if(form==="reed"&&detail&&i%3===0){
+    const head=[tip[0]*.6,h*(.82+(i%4)*.06),tip[2]*.6];
+    stem(origin,head,.015,.012,shade(leaf,.76),3);
+    stem(head,add(head,[tip[0]*.085,.24,tip[2]*.085]),.045,.028,[.65,.42,.20],5);
+   }
+   if(form==="fern"&&near&&type==="giant-fern"){
+    for(let k=1;k<=4;k++){
+     const center=mix(origin,midp,k/4);
+     for(const sign of [-1,1]){
+      const length=sign*w*(.2+.03*k);
+      blade(center,add(center,[Math.sin(a)*length,.1,-Math.cos(a)*length]),w*.05,leaf);
+     }
+    }
+   }
   }return true;
  }
  if(form==="cactus"){
   stem([0,0,0],[0,h,0],w*.36,w*.28,leaf,near?8:5);
+  crown([0,h,0],w*.28,w*.24,w*.28,shade(leaf,1.09),near?8:5,false);
   for(let i=0;i<(near?4:2);i++){
    const a=i*tau/4,elbow=[Math.cos(a)*w,h*.43,Math.sin(a)*w];
    stem([0,h*.35,0],elbow,w*.22,w*.19,leaf);
-   stem(elbow,[elbow[0],h*.75,elbow[2]],w*.19,w*.13,leaf);
+   const tip=[elbow[0],h*.75,elbow[2]];
+   stem(elbow,tip,w*.19,w*.13,leaf);
+   if(detail)crown(tip,w*.145,w*.21,w*.145,[.95,.32,.29],5,false);
   }return true;
  }
  if(form==="fungus"){
