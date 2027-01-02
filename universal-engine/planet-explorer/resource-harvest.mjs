@@ -2,8 +2,8 @@
  * The seed-generated nodes remain immutable; only damage and removed node IDs
  * are saved. No save migration or network dependency required.
  */
-import {PLANTS,plantSpec,fruitStage} from "./plant-catalog.mjs?v=20261228-flora";
-import {RESOURCE_PROFILES,harvestYield} from "./resource-economy.mjs";
+import {PLANTS,plantSpec,fruitStage} from "./plant-catalog.mjs?v=ecology1";
+import {RESOURCE_PROFILES,harvestYield} from "./resource-economy.mjs?v=ecology1";
 const TYPES={
  pine:{hp:3,tool:"axe",drop:{wood:3,fiber:1}},
  broadleaf:{hp:3,tool:"axe",drop:{wood:4,fiber:1}},
@@ -12,14 +12,13 @@ const TYPES={
  "maple-orange":{hp:3,tool:"axe",drop:{wood:3,fiber:1}},
  "oak-yellow":{hp:4,tool:"axe",drop:{wood:5,fiber:1}},
  birch:{hp:2,tool:"axe",drop:{wood:3,fiber:1}},
- shrub:{hp:1,tool:"axe",drop:{wood:1,fiber:3}},
  boulder:{hp:4,tool:"mine",drop:{stone:4,clay:1}},
- pebble:{hp:1,tool:"mine",drop:{stone:1}},
- "iron-deposit":{hp:9,tool:"mine",drop:{ironOre:50}},
- "large-oak":{hp:7,tool:"axe",drop:{wood:75,fiber:5}},
  "fallen-log":{hp:1,tool:"axe",drop:{wood:3,fiber:1}},
  rubble:{hp:1,tool:"mine",drop:{stone:3}}
 };
+for(const [type,{hp,tool,items}] of Object.entries(RESOURCE_PROFILES)){
+ TYPES[type]={hp,tool,drop:items};
+}
 for(const [type,spec] of Object.entries(PLANTS)){
  if(!TYPES[type])TYPES[type]={hp:spec.soft?1:4,tool:"axe",drop:spec.soft?{fiber:2}:{wood:4,fiber:1}};
 }
@@ -90,7 +89,7 @@ export class ResourceHarvest {
     this.cuts.delete(node.id);
    }
    return {ok:true,stage:"collected",...yieldData,
-    message:(variant==="rubble"?"🪨 採石":"🪵 木材")+" "+yieldData.massKg+"kgを回収"+(tool==="saw"?"（板材）":"")};
+    message:(variant==="rubble"?"⛏️ "+yieldData.profile+"・":"🪵 木材")+" "+yieldData.massKg+"kgを回収"+(tool==="saw"?"（板材）":"")};
   }
   if(plantSpec(variant)?.soft){
    this.states.set(node.id,{state:"removed",hp:0});
@@ -102,7 +101,7 @@ export class ResourceHarvest {
    this.states.set(node.id,{state:"damaged",hp});
    return {ok:true,stage:"damaged",drops:{},hp,message:node.kind==="stone"?"⛏️ 岩にひびが入りました":"🪓 幹に切れ目が入りました"};
   }
-  const stone=node.kind==="stone"||variant==="boulder";
+  const stone=node.kind==="stone"||spec.tool==="mine";
   this.states.set(node.id,{state:stone?"rubble":"fallen",hp:0});
   return {ok:true,stage:stone?"broken":"felled",drops:{},hp:0,
     message:stone?"💥 岩が砕け、回収できる砕石になりました":"🌲 木を切り倒しました。倒木をもう一度伐採して丸太を得られます"};

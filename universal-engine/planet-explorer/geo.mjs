@@ -1,3 +1,4 @@
+import {geologicalRelief,groundAlbedo,exposeRock} from "./surface-geology.mjs";
 import {noise3} from "../planet/planet-core.mjs";
 import {frontierValleyAt} from "./landscape-relief.mjs";
 import {regionalLandformAt,mountainVillageReliefAt} from "./regional-landforms.mjs";
@@ -104,11 +105,11 @@ export function serenoteHarborSurface(terrain,lat,lon,base){
 }
 export function terrainSurface(terrain,lat,lon){
  const base=terrain.sample(lat,lon),landform=landformAt(terrain,lat,lon,base);
- if(terrain.planet.id!=="terra"){
+ if(terrain.planet.id&&terrain.planet.id!=="terra"){
   const n=geoNormal(lat,lon),seed=terrain.planet.seed;
   const ridge=noise3(n[0]*5200,n[1]*5200,n[2]*5200,seed+709)*18;
   const detail=noise3(n[0]*27000,n[1]*27000,n[2]*27000,seed+718)*3;
-  const elevationM=Math.max(1,base.elevationM+ridge+detail+
+  const elevationM=Math.max(1,base.elevationM+ridge+detail+geologicalRelief(terrain.planet,n,base.elevationM)+
    (terrain.earthworks?.deltaAt(lat,lon)||0));
   return {...base,river:false,water:false,lake:false,
    landform:terrain.planet.id==="nix"?"tundra":"barren",
@@ -142,17 +143,24 @@ export function terrainSurface(terrain,lat,lon){
   const alpineVillage=mountainVillageReliefAt(terrain,lat,lon,
     extended?.elevationM??regional?.elevationM??Math.max(.1,base.elevationM+detail*taper+relief));
   const deformation=terrain.earthworks?.deltaAt(lat,lon)||0;
-  const uneditedHeight=Math.max(.1,(alpineVillage?.elevationM??extended?.elevationM??regional?.elevationM??
-      base.elevationM+detail*taper+relief)+deformation);
+  const surfaceHeight=alpineVillage?.elevationM??extended?.elevationM??regional?.elevationM??
+      base.elevationM+detail*taper+relief;
+  const rock=geologicalRelief(terrain.planet,n,surfaceHeight);
+  const uneditedHeight=Math.max(.1,surfaceHeight+rock+deformation);
   return {...base,landform:alpineVillage?.landform||extended?.landform||regional?.landform||landform,
     river:Boolean(base.river||regional?.river||extended?.river),
     lake:Boolean(extended?.lake),
+    riverbank:Boolean(regional&&!regional.river&&!extended?.river&&!base.river&&
+      regional.riverDistanceM<=2.5*regional.riverWidthM),
     waterLevelM:extended?.waterLevelM??regional?.waterLevelM??null,
     elevationM:terrain.ownerWorld?.heightAt(lat,lon,uneditedHeight)??uneditedHeight};
 }
 export function samplePatch(terrain, lat, lon, radiusM, resolution=48) {
   if(!Number.isFinite(radiusM)||radiusM<15||radiusM>150000||!Number.isSafeInteger(resolution)||resolution<4||resolution>128) throw new RangeError("Invalid patch resolution or radius");
-  const vertices=[], colors=[], normals=[], indices=[], heights=[];
+  const count=(resolution+1)**2,d=2*radiusM/resolution;
+  const vertices=new Float32Array(3*count),colors=new Float32Array(3*count);
+  const normals=new Float32Array(3*count),indices=new Uint16Array(6*resolution**2);
+  const rockType=new Uint8Array(count);
   const R=terrain.planet.radiusM;
   for(let j=0;j<=resolution;j++){
     const northM=radiusM*(1-2*j/resolution);
@@ -161,47 +169,33 @@ export function samplePatch(terrain, lat, lon, radiusM, resolution=48) {
       const geo=geoOffset(lat,lon,eastM,northM,R);
       const s=terrainSurface(terrain,geo.lat,geo.lon);
       const h=s.water ? 0 : s.elevationM;
-      vertices.push(eastM,h,northM); heights.push(h);
-      const c=terrain.planet.id==="cinder"?[.57,.34,.24]:
-        terrain.planet.id==="nix"?[.66,.80,.89]:
-        terrain.planet.id==="selene"?[.52,.53,.57]:
-        s.water?[0.09,0.36,0.62] :
-        s.landform==="lake"?[.13,.40,.58] :
-        s.landform==="lakeshore"?[.67,.68,.42] :
-        s.elevationM>2400?[0.85,0.86,0.83] :
-        s.elevationM>1550?[0.47,0.46,0.41] :
-        s.elevationM<85?[0.75,0.70,0.48] :
-        s.landform==="river"?[.10,.37,.63] :
-        s.landform==="island"?[.62,.66,.37] :
-    s.landform==="coast"?[.77,.71,.51] :
-        s.landform==="mountain-range"||s.landform==="mountain"?[.44,.46,.40] :
-        s.landform==="canyon"?[.53,.35,.25] :
-        s.landform==="grassland"?[.49,.59,.27] :
-        s.landform==="forest"?[.16,.40,.20] :
-        s.landform==="valley"?[.36,.56,.26]:[.33,.50,.27];
-      const fleck=noise3(geo.lat*.39,geo.lon*.39,s.elevationM*.001,terrain.planet.seed+119)*.065;
-      colors.push(...(s.water?c:c.map(v=>clamp(v+fleck,0,1))));
+      const idx=j*(resolution+1)+i;
+      vertices[3*idx]=eastM;vertices[3*idx+1]=h;vertices[3*idx+2]=northM;
+      colors.set(groundAlbedo(s,terrain.planet,d),idx*3);
+      if(terrain.planet.id==="terra"&&!s.water&&!s.river&&!s.lake)
+        rockType[idx]=s.landform==="canyon"?2:1;
     }
   }
-  const d=2*radiusM/resolution;
+  const height=i=>vertices[3*i+1];
   for(let j=0;j<=resolution;j++){
     for(let i=0;i<=resolution;i++){
       const idx=j*(resolution+1)+i;
-      const hL=heights[j*(resolution+1)+Math.max(i-1,0)];
-      const hR=heights[j*(resolution+1)+Math.min(i+1,resolution)];
-      const hN=heights[Math.max(j-1,0)*(resolution+1)+i];
-      const hS=heights[Math.min(j+1,resolution)*(resolution+1)+i];
+      const hL=height(j*(resolution+1)+Math.max(i-1,0));
+      const hR=height(j*(resolution+1)+Math.min(i+1,resolution));
+      const hN=height(Math.max(j-1,0)*(resolution+1)+i);
+      const hS=height(Math.min(j+1,resolution)*(resolution+1)+i);
       const nx=(hL-hR)/(2*d), nz=(hS-hN)/(2*d);
       const len=Math.hypot(nx,1,nz);
-      normals.push(nx/len,1/len,nz/len);
+      normals[3*idx]=nx/len;normals[3*idx+1]=1/len;normals[3*idx+2]=nz/len;
+      if(rockType[idx]&&nx*nx+nz*nz>.24*.24)
+        exposeRock(colors,idx,rockType[idx]===2,height(idx),nx*nx+nz*nz);
     }
   }
   for(let j=0;j<resolution;j++) for(let i=0;i<resolution;i++){
     const a=j*(resolution+1)+i,b=a+1,c=a+resolution+1,e=c+1;
     // Indices are two-sided in ground view (culling disabled).
-    indices.push(a,c,b,b,c,e);
+    indices.set([a,c,b,b,c,e],6*(j*resolution+i));
   }
-  return {vertices:new Float32Array(vertices),normals:new Float32Array(normals),
-    colors:new Float32Array(colors), indices:new Uint16Array(indices),
+  return {vertices,normals,colors,indices,
     center:{lat,lon},radiusM,resolution,vertexCount:vertices.length/3};
 }

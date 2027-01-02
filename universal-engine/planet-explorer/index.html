@@ -7,6 +7,7 @@
 <title>Planet Explorer | Universal Engine</title>
 <script src="../monitor/storage.js?v=1"></script>
 <link rel="stylesheet" href="../monitor/game.css?v=6">
+<link rel="stylesheet" href="./surface-survey.css">
 <link rel="stylesheet" href="./style.css?v=20261205-fasteners">
 <link rel="stylesheet" href="./media-ui.css?v=0.9n-media-culture">
 <link rel="stylesheet" href="./avatar-v10.css?v=20261114-review-43">
@@ -517,6 +518,7 @@ html[data-monitor-flight]:not([data-opening]) #monitor-lesson {top:auto!importan
   <div id="viewport-quick-panel" class="viewport-quick-panel" hidden role="group" aria-label="カメラ・モード・メニュー">
     <button type="button" id="viewport-camera" aria-label="カメラモードを切り替える">◉ 追従</button>
     <button type="button" id="viewport-controls" aria-label="移動方法を切り替える">● スティック</button>
+    <button type="button" id="survey-toggle" aria-controls="surface-survey" aria-haspopup="dialog">地表調査</button>
     <button type="button" id="viewport-avatar-v10" aria-haspopup="dialog">アバター編集</button>
     <button type="button" id="viewport-design" aria-haspopup="dialog">📐 デザイン</button>
     <button type="button" id="viewport-crew-test">船内クルーテスト</button>
@@ -570,6 +572,23 @@ html[data-monitor-flight]:not([data-opening]) #monitor-lesson {top:auto!importan
      <button type="button" id="ui-display-from-menu" aria-controls="ui-display-panel">👁 表示設定</button>
   </div>
 </div>
+<dialog id="surface-survey" aria-labelledby="survey-title">
+ <header><strong id="survey-title">地表調査</strong><button type="button" id="survey-close" autofocus>閉じる</button></header>
+ <div class="survey-line"><strong data-region></strong><span data-alt></span></div>
+ <div class="survey-line"><b data-sky></b><small data-wind></small></div>
+ <div data-forecast aria-label="現在地の天気予報">
+  <div><small>現在</small><b></b><span></span></div>
+  <div><small>1時間後</small><b></b><span></span></div>
+  <div><small>3時間後</small><b></b><span></span></div>
+  <div><small>6時間後</small><b></b><span></span></div>
+ </div>
+ <div data-orbit>地上に降りると、近くの鉱物・植物・動物を調べられます。</div>
+ <div data-local hidden>
+  <small>半径180 m　各種類の最も近い地点を表示</small>
+  <canvas data-map width="540" height="320" aria-label="周辺の地形と観測地点。上が北、白い矢印が現在地"></canvas>
+  <div data-finds><section><strong></strong><div></div></section><section><strong></strong><div></div></section><section><strong></strong><div></div></section></div>
+ </div>
+</dialog>
 <section id="strategy-panel" class="strategy-panel" role="dialog" aria-label="経済・軍事・外交シミュレーション" hidden>
  <div class="strategy-row"><strong>🌐 国家・外交・軍事</strong><button id="strategy-close" type="button">× 閉じる</button><span id="strategy-month"></span></div>
  <small>オフラインのNPC国家との戦略シミュレーションです。他プレイヤーとの同期・戦闘はまだできません。</small>
@@ -1615,6 +1634,8 @@ html[data-monitor-flight]:not([data-opening]) #monitor-lesson {top:auto!importan
       <div class="metrics">
         <div><span>地表標高</span><strong id="ground-height">--</strong></div>
         <div><span>地形区分</span><strong id="biome">--</strong></div>
+        <div><span>生息環境</span><strong id="habitat">--</strong></div>
+        <div><span>天気</span><strong id="local-sky">--</strong></div>
         <div><span>気温</span><strong id="temp">--</strong></div>
         <div><span>日照</span><strong id="sunlight">--</strong></div>
         <div><span>経過日数</span><strong id="day">--</strong></div>
@@ -1667,7 +1688,7 @@ html[data-monitor-flight]:not([data-opening]) #monitor-lesson {top:auto!importan
 <script>
 /* Never start the shared game with unscoped storage on a monitor URL. */
 if(new URLSearchParams(location.search).get("edition")!=="monitor"||window.ueMonitor?.ready){
- document.write('<script type="module" src="./app.mjs?v=m01-center6"><\/script>');
+ document.write('<script type="module" src="./app.mjs?v=0.9x-approach3"><\/script>');
  document.write('<script type="module" src="./ui-visibility.mjs?v=20261112-pilot"><\/script>');
 }else{location.replace("../monitor/?error=storage");}
 </script>

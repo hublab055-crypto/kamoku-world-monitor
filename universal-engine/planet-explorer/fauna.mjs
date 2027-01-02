@@ -1,3 +1,4 @@
+import {WildlifeHerds,HERD_SPECIES} from "./fauna-herds.mjs";
 /** Wild ancestors and tamable animals for Planet Explorer. All coordinates are local metres. */
 export const WILD_SPECIES=Object.freeze({
  horse:{name:"野生馬",ancestor:"野生馬（初期の馬の系統）",icon:"🐎",gait:7.5},
@@ -8,6 +9,7 @@ export const WILD_SPECIES=Object.freeze({
  dog:{name:"オオカミ",ancestor:"イヌの野生祖先",icon:"🐺"},
  cat:{name:"リビアヤマネコ",ancestor:"ネコの野生祖先",icon:"🐈"}
 });
+export const FAUNA_CATALOG=Object.freeze({...WILD_SPECIES,...HERD_SPECIES});
 export const HORSE_GAITS=Object.freeze({walk:7.5,trot:10.5,gallop:14.5});
 export const TACK=Object.freeze({
  bit:{name:"ハミ",cost:{metal:1}},reins:{name:"手綱",cost:{fiber:2}},
@@ -23,7 +25,8 @@ const initial=()=>[
  tame:false,trust:0,following:false,stamina:100,hunger:62,grazing:false,gear:{bit:false,reins:false,saddle:false,horseshoes:false}}));
 export class FaunaWorld {
  constructor(saved=null){
-  this.animals=initial();this.selectedId=null;this.mountId=null;this.custodyMountId=null;this.gait="trot";this.elapsed=0;
+  this.residents=initial();this.animals=this.residents;this.herds=new WildlifeHerds();
+  this.selectedId=null;this.mountId=null;this.custodyMountId=null;this.gait="trot";this.elapsed=0;
   if(saved?.version===1&&Array.isArray(saved.animals)){
    for(const source of saved.animals){
     const dest=this.animals.find(a=>a.id===source.id&&a.kind===source.kind);
@@ -177,16 +180,27 @@ export class FaunaWorld {
   const tired=this.mount.stamina<12;
   return tired?HORSE_GAITS.walk:HORSE_GAITS[this.gait];
  }
- advance(dt,actor,passable=()=>true,vehicle=null){
+ advance(dt,actor,passable=()=>true,vehicle=null,context=null){
   dt=clamp(dt,0,.1);this.elapsed+=dt;
+  if(context){
+   const previous=this.herds.members;
+   this.herds.stream(actor,context,passable);
+   if(previous!==this.herds.members){
+    this.animals=context.planet.id==="terra"?this.residents.concat(this.herds.members):this.herds.members;
+    if(!this.selected)this.selectedId=null;
+   }
+   this.herds.advance(dt,this.elapsed,actor,vehicle,context,
+    (a,dx,dz,distance)=>this.step(a,dx,dz,distance,passable));
+   if(context.planet.id!=="terra")return;
+  }
   const ridden=this.mount;
   if(ridden){
    ridden.x=actor.x;ridden.z=actor.z;ridden.yaw=actor.yaw;
    const fatigue={walk:.06,trot:.20,gallop:.58}[this.gait];
    ridden.stamina=clamp(ridden.stamina+(actor.moving?-fatigue*(ridden.gear.horseshoes?.86:1):.38)*dt,0,100);
   }
-  for(let i=0;i<this.animals.length;i++){
-   const a=this.animals[i];
+  for(let i=0;i<this.residents.length;i++){
+   const a=this.residents[i];
    a.grazing=false;a.moving=false;
    a.hunger=clamp(a.hunger-.024*dt,0,100);
    if(a===ridden||a===this.custodyMount)continue;
@@ -218,9 +232,12 @@ export class FaunaWorld {
    if(a.following&&a.tame&&distance>3.3){
     const speed=a.kind==="horse"?6.8:3.1;
     this.step(a,dx,dz,Math.min(speed*dt,Math.max(0,distance-2.8)),passable);
-   }else if(!a.following&&!a.tame&&Math.hypot(a.x-a.homeX,a.z-a.homeZ)<13){
-    // Slow, bounded grazing/foraging; stationary when the player is far away.
-    if(distance<230){
+   }else if(!a.following&&!a.tame&&distance<230){
+    // A vehicle can scatter the village animals far beyond their grazing
+    // range. Return home once safe instead of freezing outside that radius.
+    if(Math.hypot(a.x-a.homeX,a.z-a.homeZ)>=13){
+     this.step(a,a.homeX-a.x,a.homeZ-a.z,dt*1.3,passable);
+    }else{
      const angle=this.elapsed*.24+i*2.39;
      this.step(a,Math.sin(angle),Math.cos(angle),dt*(a.kind==="chicken"?.17:.32),passable);
     }
@@ -238,7 +255,7 @@ export class FaunaWorld {
  }
  snapshot(){
   return {version:1,mountId:this.mountId,custodyMountId:this.custodyMountId,gait:this.gait,
-   animals:this.animals.map(a=>({id:a.id,kind:a.kind,x:a.x,z:a.z,yaw:a.yaw,stamina:a.stamina,trust:a.trust,
+   animals:this.residents.map(a=>({id:a.id,kind:a.kind,x:a.x,z:a.z,yaw:a.yaw,stamina:a.stamina,trust:a.trust,
     tame:a.tame,following:a.following,hunger:a.hunger,gear:{...a.gear}}))};
  }
 }
