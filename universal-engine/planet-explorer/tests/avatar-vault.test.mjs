@@ -16,7 +16,7 @@ test("the vault leaves the brow, nasal root and unprofiled skulls alone",()=>{
 });
 
 test("all four cranial vaults round into the crown without flipping the skull rings",()=>{
- for(const model of ["type34","type35","type36","type37"]){
+ for(const model of ["type34","type35","type36","type37","type38","type39","type40"]){
   const {base,sculpt}=avatarModelProfile(model);
   const path=new URL("../../original-assets/avatar-v10/"+base+".glb.gz",import.meta.url);
   const rig=parseFrontierRig(gunzipSync(readFileSync(path)));

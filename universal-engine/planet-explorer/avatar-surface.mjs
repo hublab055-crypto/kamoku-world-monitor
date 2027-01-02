@@ -69,6 +69,10 @@ export function avatarHeadFrame({faceLandmarks:f,scale,center}){
 // surfaces converge to their mean material instead of shimmering or moiré.
 export const AVATAR_SURFACE_GLSL=`
 uniform vec4 uSurfaceParams,uViewOrigin,uHeadFrame;
+#ifdef UE_PORTRAIT
+// Pigment density across the nose, lash contrast, and cheek warmth.
+uniform vec3 uComplexion;
+#endif
 uniform mat4 uAvatar;
 in vec3 vSurfacePosition;
 vec3 avatarSrgbToLinear(vec3 c){
@@ -183,6 +187,7 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
     float fold=exp(-crease*crease)*margin;
     float lash=(1.-smoothstep(.06,.27+fw,row))*smoothstep(.01,.13,min(t,1.-t));
     base*=1.-vec3(.43,.59,.62)*fold-vec3(.54,.61,.63)*lash;
+    base*=1.-uComplexion.y*vec3(.58,.63,.66)*lash;
     rough=mix(.60,.46,margin);
    }else{
     float line=smoothstep(.76-fw,1.,vPortrait.y);
@@ -260,6 +265,18 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
     float freckles=skinPits(seed)*smoothstep(.60,.90,skinHash(floor(seed)+.19));
     float sunBand=.65*blush+.35*front*exp(-.002*(mm.y+22.)*(mm.y+22.));
     base*=1.-vec3(.19,.28,.31)*freckles*sunBand;
+    if(uComplexion.x>0.){
+     // Broad, irregular groups over the bridge and upper cheeks. Use
+     // signed rest coordinates to keep left and right patterns distinct.
+     vec2 spot=vec2(head.x,head.y+.19*head.z)*181.+vec2(87.73,41.62);
+     vec2 lane=(mm-vec2(37.,-23.))/vec2(43.,14.);
+     float field=front*(.16+.84*exp(-dot(lane,lane)))*smoothstep(-88.,-44.,mm.y);
+     float density=smoothstep(.14,.63,skinHash(floor(spot)+.13)+.56*warmth);
+     float marks=skinPits(spot)*field*density*uComplexion.x;
+     base*=1.-vec3(.445,.597,.667)*marks;
+     base*=1.+(vec3(-.147,.061,.094)+vec3(.035,-.079,-.028)*uComplexion.z)*blush;
+     base*=1.-vec3(.19,.29,.28)*shade*uComplexion.y;
+    }
    }
    skinZone=front*min(1.,exp(-dot(nose,nose))+.63*exp(-dot(brow,brow)));
    // Soft occlusion is defined in the head frame so it follows the skin.
@@ -412,7 +429,7 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
  if(kind==1.&&facialSkin>0.){
   // A broad reflection from the key light over a narrower sebum lobe.
   float response=exp(-55.*(1.-nh));
-  spec=(spec*(.79+.61*oil)+vec3(.046,.041,.038)*response*(.24+.76*oil))*(1.-.82*occlusion);
+  spec=(spec*(.79+.61*oil)+vec3(.046,.041,.038)*response*(.24+.76*oil))*(1.-.82*occlusion)*(1.-.36*uComplexion.z);
  }
  if(kind==6.&&uOral.x>0){
   // A broad reflection and a compact highlight share the light/view half
@@ -442,6 +459,7 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
   spec=spec*(.23+.38*lipFilm)+vec3(.136,.117,.109)*lipFilm*(.44+.56*nl)*(.92+.85*moisture);
   diffuse+=base*lipEdge*.145;
   spec+=vec3(.026,.021,.018)*lipArea*pow(nh,36.);
+  spec+=vec3(.075,.060,.055)*lipFilm*uComplexion.z;
  }
  spec+=vec3(.22,.23,.24)*tearLine*(.64+.36*nl);
 #endif

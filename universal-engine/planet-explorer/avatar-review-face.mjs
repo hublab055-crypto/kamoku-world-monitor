@@ -3,11 +3,11 @@
  * GLB face nodes store head position as normalized height, so subtract 1.60
  * from that coordinate when using the original head-relative equations.
  */
-import {shapeAuricle,earPalette} from "./avatar-auricle.mjs?v=structure22";
+import {shapeAuricle,earPalette} from "./avatar-auricle.mjs?v=trio23";
 import {shapeVault} from "./avatar-vault.mjs?v=structure22";
 import {fitNasalCartilage,smoothNasalEdges} from "./avatar-nasal-structure.mjs?v=structure22";
 import {shapeCranium} from "./avatar-cranium.mjs?v=structure22";
-import {normalizeAppearance} from "./avatar-review-parameters.mjs?v=structure22";
+import {normalizeAppearance} from "./avatar-review-parameters.mjs?v=trio23";
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const gaussian=(x,y)=>Math.exp(-x*x-y*y);
 const smooth=v=>{const t=clamp(v,0,1);return t*t*(3-2*t);};
@@ -169,6 +169,21 @@ function shapeCharacter(p,x,h,z,eyeX,eyeY,mouthY,sculpt){
  p[0]+=.001*lateral*front*(1.35*buccal+.65*mental-.35*angular);
  p[1]+=.001*front*(1.1*mental+1.0*angular);
  p[1]+=.001*front*smooth(ax/44)*.55*gaussian((h+82)/28,0);
+
+ // Adjust the corners of the eye around the pupil and grade the change
+ // into the brow. The same field follows the lids and lashes during a blink.
+ if(sculpt.cant!=null){
+  const canthalAxis=Math.max(-1,Math.min(1,(ex+4)/18));
+  const orbit=gaussian((ex/26)**2,ey/16);
+  const arch=gaussian((ex/27)**2,(ey-24)/8);
+  const vermilion=gaussian((ax/31)**2,(lip/13)**2);
+  const cheekSide=gaussian((ax-64)/27,(lip-15)/31);
+  const outer=smooth((ax-6)/24)*gaussian((ax-29)/19,lip/15);
+  p[0]+=.001*lateral*front*(sculpt.buccal*cheekSide+1.18*canthalAxis*orbit);
+  p[1]+=.001*front*(sculpt.cant*canthalAxis*(orbit+.87*arch)-1.65*arch+
+    sculpt.lipPad*lip*vermilion+sculpt.corner*outer+2.1*gaussian(ax/37,lip/17));
+  p[2]+=.001*front*(1.56*vermilion+sculpt.buccal*.46*cheekSide-1.98*cheek);
+ }
 
  // Round the tip and the two alar wings independently, keeping the
  // moving sill, columella and all six nostril loops on the same field.

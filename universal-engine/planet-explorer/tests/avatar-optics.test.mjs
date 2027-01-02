@@ -17,7 +17,7 @@ function load(model){
  const {appearance}=normalizeAvatarV10("player",{model});
  return {source,rig,appearance,sculpt,base};
 }
-for(const model of ["type26","type34","type35","type36","type37"]){
+for(const model of ["type26","type34","type35","type36","type37","type38","type39","type40"]){
  test(model+" keeps iris clipping tied to the customized lids through a smile or blink",()=>{
   const {source,rig,appearance,sculpt,base}=load(model);
   const original=source.arrays.morph0.slice();

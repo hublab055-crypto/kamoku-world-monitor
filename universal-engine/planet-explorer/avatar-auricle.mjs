@@ -51,7 +51,7 @@ export function shapeAuricle(p,x,h,z,female,index,sculpt){
  // The upper helix flares backward. The lobule narrows and attaches
  // closer to the skull. Apply displacements so editor offsets survive.
  // The Mina skull is wider at the temples despite sharing the Lyra ear grid.
- const attachment=sculpt?.cranium==="heart"?8.65+1.1*v:0;
+ const attachment=sculpt?.wideTemples?8.65+1.1*v:0;
  const a=(female?91:97)+attachment+5.65*v-3.55*v*v-5.7*u;
  const depth=(t>0?9.9:17.5)*t+relief;
  const b=-7.4-6.5*v+u*(17.2+3.1*v+2.55*smooth((-v-.51)/.29))+1.4*Math.max(0,t);
