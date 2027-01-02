@@ -1,4 +1,4 @@
-import {defaultAppearance,normalizeAppearance,bodyScaleParts,volumeParts} from "./avatar-review-parameters.mjs?v=faces12";
+import {defaultAppearance,normalizeAppearance,bodyScaleParts,volumeParts} from "./avatar-review-parameters.mjs?v=trio23";
 /** The original review model uses percentages (100 neutral/50 midpoint).
  * The game renderer draws compact GLB assets in metres. Convert the values
  * without changing the original saved keys, bounds or neutral values.

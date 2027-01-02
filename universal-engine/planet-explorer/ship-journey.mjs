@@ -10,7 +10,7 @@ import {atHub} from "./hangar-carousel.mjs?v=20261222-walk-clearance";
 import {SHIP_STERN,EXIT_RAMP,HATCH_SWITCH} from "./ship-hangar-layout.mjs?v=20270101-forward";
 import {bodyById,systemIdFor} from "./solar-system.mjs?v=20261112-warp";
 import {SpaceVoyage} from "./space-voyage.mjs?v=20270101-bridge-five";
-import {ShipInterior,SHIP_CREW,PILOT_SEAT_Z,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=nav5";
+import {ShipInterior,SHIP_CREW,PILOT_SEAT_Z,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=acting19";
 import {normalizeTurrets} from "./ship-turrets.mjs?v=20270101-bridge-five";
 import {advanceManualRoute,advanceRouteMotion,routeIntercept,remainingRouteFraction} from "./ship-route-motion.mjs?v=20261110-brake";
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));

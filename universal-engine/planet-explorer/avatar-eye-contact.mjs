@@ -37,8 +37,11 @@ export function eyeContactDuty({affinity=0,talking=false,busy=false,avoid=false}
 }
 export function eyeContactPulse(id,time,context={}){
  const duty=eyeContactDuty(context);if(duty===0)return 0;
- const period=7.2+seed(id)*1.1;
- const phase=((Math.max(0,time)+seed(id)*period)%period+period)%period;
+ // A monotone clock varies the duration of successive holds and glances
+ // without changing the ordering of attention windows across affinities.
+ const offset=seed(id),period=7.2+offset*1.1;
+ const t=Math.max(0,time)+offset*period;
+ const phase=(t+.45*Math.sin(t*.72)+.31*Math.sin(t*.37))%period;
  const on=period*duty,edge=Math.min(.25,on*.32,(period-on)*.32);
  return smooth(0,edge,phase)*(1-smooth(on-edge,on,phase));
 }
@@ -52,9 +55,21 @@ export function advanceEyeContact(state,id,dt,context){
  // A conversational greeting gets prompt attention, then returns to the
  // relationship-dependent rhythm rather than forcing a permanent stare.
  const initial=talking?1-smooth(.75,1.35+clamp(context.affinity,0,1)*1.45,state.talkAge):0;
- const wanted=context?Math.max(initial,eyeContactPulse(id,state.clock,context)):0;
+ const wanted=Number.isFinite(context?.direct)&&!context.avoid?clamp(context.direct,0,1):
+  context?Math.max(initial,eyeContactPulse(id,state.clock,context)):0;
  const blend=1-Math.exp(-step*9);
  state.contact=mix(state.contact||0,wanted,blend);
+ // Conversation otherwise freezes the pupils for the entire line. Visit
+ // small targets around the listener's eyes and mouth, without moving the
+ // head or interfering with a deliberate camera look or choreographed turn.
+ if(talking&&!Number.isFinite(context.direct)){
+  const t=state.clock+seed(id)*5;
+  const hold=Math.floor(t*1.38+.31*Math.sin(t*2.1));
+  state.fixX=.011*Math.sin(hold*2.37)*state.contact;
+  state.fixY=-.007*(1+Math.cos(hold*1.93))*state.contact;
+ }else state.fixX=state.fixY=0;
+ // The eye reaches a new fixation before the heavier head catches up.
+ state.headContact=mix(state.headContact||0,state.contact,1-Math.exp(-step*7.5));
  return state.contact;
 }
 /** Extract the two authored eye grids into a small static RGBA8 atlas.
@@ -121,7 +136,18 @@ export function eyeCameraShifts(viewOrigin,avatar,rig,pose,palette,contact){
 }
 export function smoothEyeShifts(state,target,dt){
  const alpha=1-Math.exp(-clamp(dt,0,.12)*18);
- state.shifts=(state.shifts||[0,0,0,0]).map((v,i)=>mix(v,target[i],alpha));
+ // Share the remaining travel across both eyes so a peripheral glance
+ // preserves convergence without allowing either pupil past the rim.
+ let dx=0,dy=0;
+ if((state.fixX||state.fixY)&&target.some(Boolean)){
+  const xRoom=Math.max(0,.18-Math.max(Math.abs(target[0]),Math.abs(target[2])));
+  const yRoom=Math.max(0,.20-Math.max(Math.abs(target[1]),Math.abs(target[3])));
+  dx=clamp(state.fixX,-xRoom,xRoom);
+  dy=clamp(state.fixY,-yRoom,yRoom);
+ }
+ state.shifts=(state.shifts||[0,0,0,0]).map((v,i)=>{
+  return mix(v,target[i]+(i%2?dy:dx),alpha);
+ });
  return state.shifts;
 }
 // A static palette is sampled only on the two authored eye ranges. The edge
