@@ -2,7 +2,7 @@
  * avatar-parameters.js (2026-11-14 archive). Keep keys, ranges and neutral
  * values interoperable with the original Avatar Review editor.
  */
-import {avatarModelProfile} from "./avatar-model-profiles.mjs?v=portrait21";
+import {avatarModelProfile} from "./avatar-model-profiles.mjs?v=structure22";
 const ratio=(key,label,min=80,max=120)=>({key,label,min,max});
 const adjust=(key,label)=>ratio(key,label,0,100);
 const size=(key,label="大きさ")=>ratio(key,label,76,126);
