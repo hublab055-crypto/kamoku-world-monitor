@@ -60,7 +60,8 @@ export function stepMechDefense(p,s,dt,hit=()=>{},ground){
   const contact=!!target&&Math.hypot(...delta(add(old,offset,closest),target))<1.5;
   const h=ground?.(position[0],position[2]),terrain=Number.isFinite(h)&&position[1]<=h;
   if(contact||terrain||m.life<=0){
-   if(contact&&!m.broken&&!m.decoy){hit(m.damage);p.defenseFeedback="被弾 −"+m.damage+" HP";p.defenseFeedbackTime=2;}
+   if(contact&&!m.broken&&!m.decoy){const result=hit(m.damage,old);
+    if(!(result?.damage<m.damage)){p.defenseFeedback="被弾 −"+m.damage+" HP";p.defenseFeedbackTime=2;}}
    (p.defenseBursts??=[]).push({id:m.id,position,life:.35});
   }else next.push({...m,previous:old,position});
  }

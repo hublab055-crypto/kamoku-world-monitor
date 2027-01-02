@@ -1,4 +1,5 @@
 import {M02_PROFILE,M02_LOADOUT,interceptorPack,updateWings} from "./m02.mjs?v=m02-1";
+import {shieldParts} from "./m02-shield.mjs";
 import {airEffects,atmosphereParts} from "./m01-atmosphere.mjs?v=m01-water7";
 import {gunMount} from "./m01-mount.mjs?v=m01-water7";
 import {meleeParts} from "./m01-weapons.mjs?v=m01-line5";
@@ -44,7 +45,7 @@ export function exchangeFrame(fleet,item,p,save){
  item.spec=frameSpec(toM02?"M02":"M01");
  item.alternateGear=old.gear;
  item.gear=restoreMechGear(old.alternateGear??(toM02?M02_LOADOUT:MECH_WORK_LOADOUT));
- Object.assign(p,{spec:{...item.spec,eyeHeight:p.spec.eyeHeight},wingSpread:0,mineMode:false,mineModeLeft:false,lockId:null,sight:false,sightBlend:0});
+ Object.assign(p,{spec:{...item.spec,eyeHeight:p.spec.eyeHeight},wingSpread:0,shieldPulse:null,mineMode:false,mineModeLeft:false,lockId:null,sight:false,sightBlend:0});
  try{save();return true;}catch(e){
   Object.assign(item,old);
   for(const key of Object.keys(p))if(!(key in pose))delete p[key];
@@ -55,6 +56,10 @@ export function exchangeFrame(fleet,item,p,save){
 export function stepMech(p,input,dt,{surface=false,space=false,ground,water,blocked=()=>false,environment={}}={}){
  if(!Number.isFinite(dt)||dt<=0)return p;
  dt=Math.min(dt,.05);
+ if(p.shieldPulse){
+  const remaining=p.shieldPulse.remaining-dt;
+  p={...p,shieldPulse:remaining>0?{...p.shieldPulse,remaining}:null};
+ }
  if(p.bootRemaining>0)return advanceMechBoot(p,dt);
  if(space){
   const q=stepMechEVA({...p,trail:[],jetTime:(p.jetTime??0)+dt},input,dt,{blocked});
@@ -351,7 +356,10 @@ export function mechVisual(v,p){
    return {...link([x,0,z],[k*b.dx+delta[0],delta[1],k*b.dz+delta[2]],r,[.86,.93,1]),alpha:.62*(1-a.age/12)**1.4};
   }),0);
  }
- atmosphereParts(p,worldFx);
+ if(interceptor){
+  shieldParts(p,worldFx);
+  if(p.sonicTime>0)atmosphereParts({...p,plasma:0,cone:0},worldFx);
+ }else atmosphereParts(p,worldFx);
  const trailFx=(id,a,b,c,w=.075)=>{const d=b.map((x,i)=>x-a[i]),l=Math.max(.0001,Math.hypot(...d));worldFx(id,a.map((x,i)=>(x+b[i])/2),[box(0,0,0,w,w,l,c)],Math.atan2(d[0],d[2]),Math.atan2(-d[1],Math.hypot(d[0],d[2])));};
  for(const shot of p.shots??[]){
   // A newly launched shot has no swept segment until its first physics tick.

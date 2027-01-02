@@ -2,6 +2,7 @@ import {meshBounds,outsideView,floorHidesHangar,aboveForwardWorkshop,enclosedLow
 import {districtGLSL} from "./district-shader.mjs";
 import {AerialScene,orbitFrame,plantSectors,visibleRanges} from "./aerial-scene.mjs";
 import {precipitationProgram,particleCount} from "./precipitation.mjs";
+import {shieldMesh,shieldShader} from "./m02-shield.mjs";
 import {atmosphereMesh,atmosphereShader} from "./m01-atmosphere.mjs?v=m01-water7";
 import {shipPlumes} from "./ship-thrust.mjs?v=manta1";
 import {paired,underside,riser} from "./hull-clearance.mjs";
@@ -246,7 +247,7 @@ const FRAG=["#version 300 es","precision highp float;",
 "uniform vec3 uFogParams;uniform vec3 uFogColor;uniform vec4 uSceneTint;uniform float uSoftShadow;",
 "uniform float uXROcclusionEnabled;uniform vec4 uXROcclusionViewport;",
 "uniform sampler2D uXROcclusionDepth;",
-"out vec4 fragColor;",districtGLSL,shadowFragment,exhaustFragment,atmosphereShader,
+"out vec4 fragColor;",districtGLSL,shadowFragment,exhaustFragment,shieldShader,atmosphereShader,
 `
 float soilNoise(vec2 p){
  vec2 cell=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -344,7 +345,7 @@ vec3 hullFinish(vec3 base){
 " }",
 " if(uSoftShadow>0.5){fragColor=vec4(0.015,0.020,0.028,uAlpha*pow(clamp(vC.r,0.,1.),1.5));return;}",
  cloudFragment,
- " if(uHull>6.5){if(uPartSize.z>1.5){fragColor=atmosphereFx(vLocal,vEye,uPartSize);return;}if(gl_FrontFacing)discard;fragColor=exhaust(vLocal,vEye,uPartSize);return;}",
+ " if(uHull>6.5){if(uPartSize.z>4.5){fragColor=shieldFx(vLocal,vEye,vN,uPartSize);return;}if(uPartSize.z>1.5){fragColor=atmosphereFx(vLocal,vEye,uPartSize);return;}if(gl_FrontFacing)discard;fragColor=exhaust(vLocal,vEye,uPartSize);return;}",
  " float b=max(dot(normalize(vN),normalize(uLight)),0.0);",
 " vec3 lit=vC*uTint*(uAmbient+(1.0-uAmbient)*b);",
 ` if(uHull>4.5){
@@ -1136,6 +1137,7 @@ export function shipJetTransforms(v,input,cube){
  });
 }
 
+import {present} from "./multiplayer.mjs?v=5";
 export class ExplorerRenderer{
  // The emergency landing site deliberately has no pioneer village in
  // the introductory mission. Keep its approach and on-foot views in sync.
@@ -1376,6 +1378,7 @@ export class ExplorerRenderer{
   this.placedMeshes=Object.fromEntries([...new Set([...BUILD_KINDS,...OWNER_BUILDING_KINDS])].map(kind=>[kind,new Mesh(gl,placedBuildingGeometry(kind))]));
    this.ownerCadMeshes=new Map();this.ownerWorld=null;this.ownerRoadMesh=null;this.ownerSelectedId=null;this.mechanismElapsed=0;
    this.ownerPrimitiveMeshes=Object.fromEntries(["cube","cylinder","sphere","cone"].map(kind=>[kind,new Mesh(gl,ownerPrimitiveGeometry(kind))]));
+   this.ownerPrimitiveMeshes["air-shield"]=new Mesh(gl,shieldMesh());
    for(const kind of ["plasma","cone","wave"])this.ownerPrimitiveMeshes["air-"+kind]=new Mesh(gl,atmosphereMesh(kind));
   this.constructionSystem=null;
   this.sceneActions=null;this.sceneFrontier=null;this.glbMeshes={};this.animatedGlb={};this.glbStatuses={};this.socialAnimations=new Map();this.handEquipment={};this.actionHand={};this.glbFor={player:'male',scout:'female',artisan:'male'};this.rtsHeadingUp=false;this.rtsHeadingYaw=0;
@@ -4247,6 +4250,11 @@ export class ExplorerRenderer{
     const xrBody=xr?.mode==="vr",playerV10Ready=this.avatarV10Assets.get(this.avatarV10.player.model);
    this.drawSecurityArmory(vp,person,!xr&&!crewCamera&&!chase&&!remote&&!v.seated);
    if(pilotEntry)this.drawMechPilot(pilotEntry,vp,dt,person.suitOn);
+   this.drawGuests(vp,[-.3,.9,.52],dt,pilotEntry||person.buggyMounted?null:{
+    zone:"ship:"+(person.deck||"upper"),x:person.x,z:person.z,
+    y:deckHeight(person.deck||"upper",person.z,person.hatchPassable,person.rampEndY),
+    yaw:person.yaw||0,motion:v.seated?"Seated":person.greetings?.playerMoving?"walk":"idle"
+   },t=>({x:t.x,y:t.y,z:t.z}));
    this.drawShipAvatars(vp,person,dt,!pilotEntry&&!person.buggyMounted&&(xrBody?Boolean(xr.showAvatar||playerV10Ready):Boolean(crewCamera)));
    // Desktop roof view: show the same stylised carried game prop in first person.
    if(!xr&&!crewCamera&&!person.buggyMounted&&person.deck==="roof"&&(this.surfaceStarship?.securityArmory?.player.ready||this.surfaceStarship?.securityArmory?.left.ready)){
@@ -5455,6 +5463,20 @@ export class ExplorerRenderer{
    this.drawMesh(deep?this.deepFishMesh:this.fishMesh,multiply4(vp,transform),light,1,.86);
   }
  }
+ drawGuests(vp,light,dt,local,locate){
+  present(this,local,dt,locate,(id,a,t)=>{
+   this.guestFits??=new Map();
+   const key=JSON.stringify([t.model,t.outfit]);
+   if(this.guestFits.get(id)?.key!==key){
+    const fit=normalizeAvatarV10("player",{model:t.model==="classic"?"ren":t.model,outfit:t.outfit});
+    this.guestFits.set(id,{key,fit});
+   }
+   const transform=multiply4(translate(a.x,a.y,a.z),rotateY(a.yaw));
+   this.drawAvatarV10(id,vp,transform,light,dt,{fitOverride:this.guestFits.get(id).fit,
+    moving:t.motion==="walk"||t.motion==="run",motion:t.motion});
+   return projectScreen(vp,[a.x,a.y+2.05,a.z]);
+  });
+ }
  ground(s,asp,dt=1/60){
   const drivingBuggy=this.hangarBuggyControl?.()?.surfaceDriving,buggyPose=this.hangarBuggyControl?.()?.surfaceRenderPose?.();
   const access=!this.xrView&&this.hangarBuggyControl?.()?.mechAccess;
@@ -5943,6 +5965,14 @@ export class ExplorerRenderer{
    {action:"hit",progress:Math.max(0,Math.min(1,1-(this.playerHitSeconds||0)/.48))}:
    activeDaily?.action&&!marinePose&&!this.marine?.fishing?.casting&&!this.sceneActions?.active?
    activeDaily:baseMotion;
+  this.drawGuests(vp,light,dt,drivingBuggy||pilotEntry||s.travelMode!=="walk"||this.fauna?.mount?null:{
+   zone:"ground:"+this.planet.id+":"+this.planet.seed,x:s.lat,z:s.lon,y:y0,yaw:viewS.yaw||0,
+   motion:["mine","wave","run"].includes(playerMotion.action)?playerMotion.action:viewS.moving?"walk":"idle"
+  },t=>{
+   const p=geoLocal(s.origin.lat,s.origin.lon,t.x,t.z,this.planet.radiusM);
+   return Math.hypot(p.eastM-s.x,p.northM-s.z)<180?
+    {x:p.eastM-this.cx,y:t.y,z:p.northM-this.cz}:null;
+  });
   const playerTint=hitActive?[1,.56,.56]:[1,1,1];
   // In standing VR, the avatar's head would overlap the real user's eyes.
   if(pilotEntry)this.drawMechPilot(pilotEntry,vp,dt,!!s.suitOn);

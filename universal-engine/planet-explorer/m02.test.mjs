@@ -55,3 +55,42 @@ for(const space of [false,true])test("M02 boosts faster and spends more fuel, sp
  assert.equal(folded.wingSpread,0);
  assert.ok(parts(folded).every(d=>d.y+d.h/2<2.90));
 });
+
+import {shieldHit,shieldMesh} from "./m02-shield.mjs";
+import {launchIncomingMechMissile,stepMechDefense,restoreMechDefense} from "./mech-defense.mjs";
+
+const flightPose=()=>({spec:frameSpec("M02"),engine:true,hull:200,x:0,y:20,z:0,yaw:0,lift:20,mechStance:1,vx:0,vy:0,vz:0});
+const fx=p=>mechVisual({id:"a",spec:p.spec,gear:M02_LOADOUT},p).filter(part=>part.id.includes("shotFx-"));
+test("M02 shield has a recessed nose, closed pointed wake and finite unit normals",()=>{
+ const {positions,indices,normals}=shieldMesh();
+ assert.ok(Math.min(...positions.filter((_,i)=>i%3===2))<positions[2]-.5);
+ assert.deepEqual(positions.slice(-3).map(v=>v||0),[0,0,11]);
+ assert.ok(Math.max(...indices)<positions.length/3);
+ for(let i=0;i<normals.length;i+=3)assert.ok(Math.abs(Math.hypot(...normals.slice(i,i+3))-1)<1e-6);
+});
+test("M02 combines reentry and Mach layers, keeps the sonic wave and excludes vacuum",()=>{
+ const p={...flightPose(),airDensity:.2,mach:3,vy:-1100,sonicTime:.5};
+ const parts=fx(p);
+ assert.deepEqual(parts.map(a=>a.details[0].shape),["shield","wave"]);
+ assert.equal(parts[0].pitch,-Math.PI/2);
+ assert.deepEqual(parts[0].details.map(d=>d.jet[2]),[5,6,7]);
+ assert.equal(fx({...p,mach:.7,sonicTime:0,plasma:.3}).length,1);
+ assert.equal(fx({...p,plasma:1,cone:1}).length,2);
+ assert.equal(fx({...p,space:true}).length,0);
+ assert.equal(fx({...p,spec:frameSpec("M01"),plasma:1})[0].details[0].shape,"plasma");
+});
+test("missile impacts activate protection toward the attacker even stationary in space",()=>{
+ let p={...flightPose(),space:true};
+ const systems={defense:restoreMechDefense()};
+ assert.ok(launchIncomingMechMissile(p,[4,22.7,0],10));
+ for(let i=0;i<6;i++)stepMechDefense(p,systems,.05,(amount,source)=>{
+  const damage=shieldHit(p,amount,source);
+  p.hull-=damage;return {damage};
+ });
+ assert.equal(p.hull,193);assert.match(p.defenseFeedback,/軽減 3/);
+ assert.equal(fx(p)[0].yaw,-Math.PI/2);
+ for(let i=0;i<16;i++)p=stepMech(p,{},.05,{space:true});
+ assert.ok(!fx(p).some(part=>part.details[0].shape==="shield"));
+ assert.equal(shieldHit({...p,spec:frameSpec("M01")},10),10);
+ assert.equal(shieldHit({...p,engine:false},10),10);
+});

@@ -102,6 +102,19 @@ html[data-monitor-flight] #space-flight > :not(.flight-display,.ship-crew-chat-b
 html[data-monitor-flight] #space-flight .flight-display > :not(canvas) {display:none!important}
 html[data-monitor-flight]:not([data-opening]) #monitor-lesson {top:auto!important;bottom:4%!important}
 </style>
+<style>
+#crew-dialog{background:#0c2335;color:#e3f5ff;border:1px solid #528199;border-radius:16px;width:min(330px,82vw);padding:18px}
+#crew-dialog [hidden]{display:none!important}
+#crew-dialog #crew-online{width:100%;padding:13px 5px}
+#crew-dialog small{line-height:1.6;color:#b6ccdc}
+#crew-dialog::backdrop{background:#02142199}
+#crew-dialog input,#crew-dialog button{background:#143a51;color:white;border:1px solid #44768c;border-radius:9px;padding:10px;font:inherit;margin:4px 0}
+#crew-dialog input{box-sizing:border-box;width:100%}
+#crew-dialog #crew-online,#crew-dialog #crew-share,#crew-dialog #crew-host,#crew-dialog #crew-join{background:#12635f}
+#crew-status,.crew-tag{color:#8ff8e4}
+#crew-list{white-space:pre-line;line-height:1.65}
+.crew-tag{position:absolute;pointer-events:none;z-index:11;transform:translate(-50%,-100%);background:#061f34de;padding:3px 7px;border-radius:8px;font:600 12px sans-serif;white-space:nowrap}
+</style>
 </head>
 <body>
 <header class="site-header">
@@ -551,6 +564,7 @@ html[data-monitor-flight]:not([data-opening]) #monitor-lesson {top:auto!importan
      <small id="avatar-daily-status" role="status">地上モーション試験：Shiftで走る、Cでしゃがむ。拾う・持ち上げるは姿勢のみ。</small>
     </details>
     <button type="button" id="viewport-mr-social" aria-controls="xr-controls">🥽 MR・対面（試験）</button>
+    <button type="button" id="crew-button">マルチプレイ</button>
     <button type="button" id="viewport-rts" aria-pressed="false" title="人物・敵・資源をタップして選択、地面をダブルタップして移動">⚓ RTS視点</button>
     <button type="button" id="viewport-auto" aria-expanded="false" aria-controls="auto-panel">🤖 自動行動</button>
     <button type="button" id="viewport-social">💬 話す・贈る</button>
@@ -1687,10 +1701,34 @@ html[data-monitor-flight]:not([data-opening]) #monitor-lesson {top:auto!importan
   </div>
  </form>
 </dialog>
+<dialog id="crew-dialog" aria-label="マルチプレイ">
+ <button style="float:right" onclick="this.closest('dialog').close()">閉じる</button>
+ <h3>マルチプレイ</h3>
+ <p id="crew-status" role="status">未接続</p>
+ <div id="crew-start">
+  <small>招待URLを開くと自動参加します。リンクを知る人は最大8人まで参加できます。直接通信が難しい場合は暗号化した試験用中継を使います。端末間の直接通信で接続先にIPアドレスが伝わる場合があります。名前・外見・ゲーム内の位置と合図を共有します。進行と所持品は端末ごとに保存されます。</small>
+  <label>表示名<input id="crew-name" maxlength="12" placeholder="隊員"></label>
+  <button id="crew-online">インターネットで部屋を作る</button>
+  <div id="crew-lan">
+  <button id="crew-host">LANで部屋を作る</button>
+  <label>部屋番号<input id="crew-code" maxlength="12" placeholder="12桁の英数字"></label>
+  <button id="crew-join">LAN番号で参加</button></div>
+ </div>
+ <div id="crew-live" hidden>
+  <div id="crew-share-box">
+   <label>招待URL<input id="crew-link" readonly></label>
+   <button id="crew-share">招待URLを共有</button> <button id="crew-copy">コピー</button>
+   <small style="display:block">信頼できる友人にだけ送ってください。オンラインではホストの退出で終了します。</small>
+  </div>
+  <div id="crew-list"></div>
+  <div id="crew-signals"></div>
+  <button id="crew-leave">退出</button>
+ </div>
+</dialog>
 <script>
 /* Never start the shared game with unscoped storage on a monitor URL. */
 if(new URLSearchParams(location.search).get("edition")!=="monitor"||window.ueMonitor?.ready){
- document.write('<script type="module" src="./app.mjs?v=0.9x-m02-1"><\/script>');
+ document.write('<script type="module" src="./app.mjs?v=0.9x-m02-2"><\/script>');
  document.write('<script type="module" src="./ui-visibility.mjs?v=20261112-pilot"><\/script>');
 }else{location.replace("../monitor/?error=storage");}
 </script>
