@@ -17,6 +17,7 @@ const roll=[
 // Actor-specific proportions. A longer nasal spine has a different
 // relationship to the upper lip than a short, turned-up tip.
 const profiles={
+ tapered:{offset:.19,width:1,depth:-1.15,turn:.06,bridge:1.28,round:1.68},
  oval:   {width:.975,depth:0,turn:.04,bridge:1.9,round:1.1},
  heart:  {width:1.00,depth:-.5,turn:.17,bridge:1.2,round:1.5},
  diamond:{width:1.12,depth:-1.,turn:.07,bridge:.7,round:1.9},
@@ -95,7 +96,7 @@ export function fitNasalCartilage(source,p,scale,sculpt,d){
     const across=rx*u*(1+.145*d.nostrilWidth)*(1-.069*rounding);
     const rise=ry*v*(1-(.13+.12*rounding)*u)*(1+.165*d.nostrilHeight);
     const tilt=(-.169+.18*d.nostrilTilt)*across;
-    const Y=y0+.245+rise+tilt+.73*depth+shape.turn*rise-rounding*(.29+.25*u-.04*rise);
+    const Y=y0+(shape.offset??.245)+rise+tilt+.73*depth+shape.turn*rise-rounding*(.29+.25*u-.04*rise);
     const Z=z0-7.15-.58*across+1.38*rise-.76*depth+.36*rounding;
     move(end-56+14*j+col,sx*(anchor+across),Y,Z);
    }

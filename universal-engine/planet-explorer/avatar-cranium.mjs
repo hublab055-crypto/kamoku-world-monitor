@@ -2,6 +2,7 @@
 // use the same smooth field on skull, soft tissues and expression targets.
 // Distances are in millimetres, measured before posing the mandible.
 const contours={
+ tapered:{taper:6.25,drop:10.3,setback:3.55,arch:1.98,angle:3.45,point:1.2,masseter:-.7},
  oval:   {taper:4.7,drop:10.1,setback:3.1,arch:1.8,angle:2.7,point:3.4,masseter:1.2},
  heart:  {taper:7.0,drop:11.1,setback:3.6,arch:2.2,angle:2.7,point:4.2,masseter:.65},
  diamond:{taper:4.6,drop:9.5,setback:1.6,arch:2.7,angle:2.4,point:3.2,masseter:1.45},
@@ -10,7 +11,32 @@ const contours={
 const smooth=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
 const bell=(u,v=0)=>Math.exp(-u*u-v*v);
 
+// Build a shallower orbital rim and a short oval jaw on the shared rig.
+// Use rest coordinates for the skull, soft tissue and expression endpoints.
+function taperedFace(p,x,h,z,eyeY,mouthY){
+ const a=Math.abs(x)*1000,front=smooth((z-.025)/.062),side=Math.sign(x);
+ if(h>100||h< -148)return;
+ const socket=bell((a-37)/31,(h-eyeY)/20);
+ const brow=bell((a-40)/32,(h-eyeY-24)/13);
+ const arch=bell((a-66)/23,(h+1)/29);
+ const cheek=bell((a-45)/23,(h+23)/29);
+ const chin=bell(a/33,(h+96)/24);
+ const jaw=bell((a-49)/23,(h+64)/32);
+ const lip=h-mouthY;
+ const maxilla=bell((a/44)**3,(lip/24)**2);
+ const midline=smooth(a/14);
+ p[0]+=.001*side*midline*smooth((z+.036)/.087)*(-4.6*arch+4.5*jaw+3.1*cheek);
+ p[1]+=.001*front*(.3*chin+1.6*jaw-3.55*brow-1.2*bell(a/6,(h+23)/8));
+ p[2]+=.001*front*(-2.45*socket-1.8*brow-1.15*arch+2.75*cheek-2.35*chin+1.4*maxilla);
+ // Carry the mouth corners, oral lining and moving seam in the same field.
+ p[0]-=.206*p[0]*smooth((z-.063)/.038)*maxilla;
+ p[1]+=.001*front*maxilla*(1.45*bell(a/10,lip/7)-3.8*bell((a-32)/12,lip/11));
+ // Blend the lower lateral cartilages into a rounded tip and narrow bridge.
+ p[2]+=.001*front*(1.35*bell(a/10,(h+14)/8)-1.7*bell((a-12)/6,(h-6)/19));
+}
+
 export function shapeCranium(p,x,h,z,eyeX,eyeY,mouthY,sculpt){
+ if(sculpt?.cranium==="tapered")taperedFace(p,x,h,z,eyeY,mouthY);
  const bone=Object.hasOwn(contours,sculpt?.cranium)&&contours[sculpt.cranium];
  if(!bone||h>=eyeY-9||z<=-.095)return;
  const side=Math.sign(x),a=Math.abs(x)*1000,d=z*1000;

@@ -130,3 +130,27 @@ test("Rin's lighter complexion matches the neck and hands without bleaching the 
  for(const name of ["Eyes, brows and lips","Layered hair","Work jacket"])assert.deepEqual(tint(name),[1,1,1]);
  assert.ok(avatarModelProfile("type40").hair.every(v=>v<.02));
 });
+
+test("both Rin sculpts survive saves and switching on the same Lyra mesh",()=>{
+ const roster=normalizeAvatarRoster({player:{model:"type41"},navigator:{model:"type40"}});
+ const {player:next,navigator:old}=normalizeAvatarRoster(JSON.parse(JSON.stringify(roster)));
+ assert.equal(next.model,"type41");
+ assert.equal(old.model,"type40");
+ const saved=JSON.stringify(exportReviewStorage(roster));
+ for(const fit of [old,next])assert.deepEqual(fromReviewStorage(saved,fit.model),fit.appearance);
+ const {eyes,skull,mm}=fixture("lyra");
+ const a=eyes(old).positions,before=skull(old).positions;
+ const {positions:b,morph0:blink,morph1:smile}=eyes(next),after=skull(next).positions;
+ const mouth=p=>Math.abs(p[3*2414]-p[3*2380]);
+ assert.ok(mouth(b)<mouth(a)*.94,"shorter lip seam");
+ for(const start of [0,1050]){
+  const upper=3*(start+647)+1,lower=3*(start+612)+1;
+  const gap=b[upper]-b[lower];
+  assert.ok(gap>0&&gap<a[upper]-a[lower]);
+  assert.ok(Math.abs(gap+blink[upper]-blink[lower])<mm);
+ }
+ assert.ok(smile.subarray(3*2100,3*3045).some(v=>Math.abs(v)>mm));
+ assert.ok(after.some((v,i)=>Math.abs(v-before[i])>2*mm));
+ assert.deepEqual(skull(old).positions,before);
+ assert.deepEqual(eyes(old).positions,a);
+});

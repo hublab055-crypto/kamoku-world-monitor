@@ -24,7 +24,7 @@ function fixture(model){
  return {skull,sculpted};
 }
 
-for(const model of ["type34","type35","type36","type37","type38","type39","type40"]){
+for(const model of ["type34","type35","type36","type37","type38","type39","type40","type41"]){
  test(model+" has convex alae, recessed nostrils and a continuous bridge at both detail levels",()=>{
   const {skull,sculpted}=fixture(model);
   const original=skull.arrays.positions.slice();

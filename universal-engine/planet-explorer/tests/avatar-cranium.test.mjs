@@ -9,7 +9,7 @@ import {avatarModelProfile} from "../avatar-model-profiles.mjs";
 import {normalizeAvatarV10} from "../avatar-v10.mjs";
 import {shapeCranium} from "../avatar-cranium.mjs";
 
-for(const model of ["type34","type35","type36","type37","type38","type39","type40"]){
+for(const model of ["type34","type35","type36","type37","type38","type39","type40","type41"]){
  test(model+" tapers from the cheek arch into a rounded chin ahead of the throat",()=>{
   const {base,sculpt}=avatarModelProfile(model);
   const {appearance}=normalizeAvatarV10("player",{model});

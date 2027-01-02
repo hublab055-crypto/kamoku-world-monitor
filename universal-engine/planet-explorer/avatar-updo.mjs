@@ -12,7 +12,7 @@ const spline=(path,t)=>{
  return b.map((v,j)=>v+.5*f*((c[j]-a[j])+f*(2*a[j]-5*v+4*c[j]-d[j]+f*(3*v-3*c[j]+d[j]-a[j]))));
 };
 
-export function updoHair(source,detail){
+export function updoHair(source,detail,wispy=false){
  if(source.name!=="Layered hair"||source.arrays.positions.length!==7719*3)return source;
  const xyz=[],normals=[],uv=[],faces=[];
  function strip(rows,cols,point){
@@ -31,7 +31,7 @@ export function updoHair(source,detail){
  // Comb towards the tie, not towards the geometric pole of the scalp.
  function scalp(a,t,lift){
   const arc=Math.acos(Math.max(-1,Math.min(1,cos(a))));
-  const start=1665-90*smooth((arc-.27)/1.15)-74*smooth((arc-1.64)/.69)
+  const start=1665+(wispy?(-12+4*sin(arc*18))*bell(arc/.65):0)-90*smooth((arc-.27)/1.15)-74*smooth((arc-1.64)/.69)
     -38*bell((arc-1.33)/.09)+12*bell((arc-1.61)/.164)+2*sin(7*a);
   const phi0=Math.asin((start-1630)/(start>1630?121:165));
   const phi=phi0*(1-t)+1.57078*t;
@@ -65,6 +65,17 @@ export function updoHair(source,detail){
   [[13,1735,44,14],[30,1697,99,18],[33,1650,112,13],[51,1617,104,7],[65,1600,97,.04]],
   [[21,1730,37,22],[45,1693,90,19],[58,1652,95,12],[66,1615,91,6],[81,1588,80,.04]]
  ];
+ if(wispy){
+  // Arc away from the part, then split into individual tips over the brow.
+  for(const [i,path] of cuts.entries()){
+   const sign=i<4?-1:1;
+   path[2][0]+=sign*(i===0?1:3);
+   path[3][0]+=sign*(i===0?2:6);
+   path[3][1]+=3;
+   path[4][0]+=sign*(i===0?-2:6);
+   path[4][1]-=i===1?6:i===4?7:3;
+  }
+ }
  for(const s of [-1,1]){
   for(const path of [
    [[31,1730,38,17],[62,1692,78,20],[78,1645,74,17],[86,1591,57,9],[93,1545,48,6],[80,1509,61,3],[82,1487,57,2],[92,1469,59,.04]],
@@ -73,10 +84,19 @@ export function updoHair(source,detail){
    [[59,1694,40,17],[89,1650,32,16],[97,1614,24,15],[96,1583,16,9],[95,1551,26,1.5],[93,1539,28,.04]]
   ])cuts.push(path.map(([x,y,z,w],k)=>[s*x,y+s*k*1.25,z+s*k*.83,w]));
  }
+ // Fine in-between strands break up the exposed hairline.
+ const solid=cuts.length;
+ if(wispy)for(const [l,r] of [[1,0],[2,1],[0,4],[4,5]]){
+  cuts.push(cuts[l].map(([x,y,z,w],k)=>{
+   const [X,Y,Z]=cuts[r][k];
+   return [(x+X)/2,(y+Y)/2+2,(z+Z)/2+1.5,w*.78];
+  }));
+ }
  cuts.forEach((path,i)=>{
+  const fibre=i>=solid,fringe=i<7||fibre;
   const point=(t,u,lift,delta)=>{
    const [x,y,z,width]=spline(path,t);
-   const a=1.14*x/98,off=u*width*(1-(i<7?.66:.48)*smooth((t-.34)/.57))+delta;
+   const a=1.14*x/98,off=u*width*(wispy&&fringe?1.19:1)*(1-(fringe?.66:.48)*smooth((t-.34)/.57))+delta;
    // Bury the roots and emerge in a narrow crown around the hairline.
    const bulge=.145*width*(1-u*u)+lift-10*(1-smooth((t-.24)/.2));
    const X=x+off*cos(a)+bulge*sin(a),Z=z-off*sin(a)+bulge*cos(a);
@@ -85,12 +105,13 @@ export function updoHair(source,detail){
    return [X,y,Z,[sin(a+u*.21),Math.max(-.1,(y-1642)/115),cos(a+u*.21)],
     2*phase+.14*u*smooth((t-.45)/.35),.99];
   };
-  strip(detail?25:14,detail?6:4,(t,c)=>point(t,c*2-1,0,0));
-  for(let k=0;k<(detail?17:5);k++){
+  if(!fibre)strip(detail?25:14,detail?6:4,(t,c)=>point(t,c*2-1,0,0));
+  const count=fibre?(detail?15:4):wispy&&fringe?(detail?25:9):(detail?17:5);
+  for(let k=0;k<count;k++){
    const seed=i*19+k*2.39996,root=sin(seed*5.53),extent=.953+.136*cos(4*seed);
-   const w=.44+.14*sin(seed*3);
+   const w=wispy&&fringe?.21+.085*sin(seed*3):.44+.14*sin(seed*3);
    strip(detail?17:11,1,(r,c)=>{
-    const t=r*extent,delta=(i<7?1.06:.85)*sin(r*4+seed)*r*r*7.5,loose=1.6+2.4*cos(seed);
+    const t=r*extent,delta=(fringe?1.06:.85)*sin(r*4+seed)*r*r*7.5,loose=1.6+2.4*cos(seed);
     const p=point(Math.min(1,t),root,sin(PI*r)*loose+.51,delta+(c-.5)*2*w*sqrt(1-r)+.001*c);
     p[1]-=Math.max(0,t-1)*126;
     p[4]=0;p[5]=0;

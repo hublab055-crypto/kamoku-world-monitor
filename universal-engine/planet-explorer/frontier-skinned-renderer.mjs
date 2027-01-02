@@ -1,4 +1,4 @@
-import {updoHair} from "./avatar-updo.mjs?v=trio23";
+import {updoHair} from "./avatar-updo.mjs?v=trio23-rin41";
 import {layeredCut} from "./avatar-layered-cuts.mjs?v=trio23";
 import {attention,gestureFixation,propVisible} from "./avatar-acting.mjs?v=portrait20";
 import {createMealProps} from "./avatar-meal-props.mjs?v=acting19";
@@ -15,12 +15,12 @@ import {refineAvatarHands} from "./avatar-hand-detail.mjs?v=wrist4";
 import {buildEyePalette,advanceEyeContact,cameraHeadLook,eyeCameraShifts,smoothEyeShifts,EYE_GAZE_GLSL} from "./avatar-eye-contact.mjs?v=portrait21";
 import {refineAvatarFace,useAvatarFaceDetail} from "./avatar-detail.mjs?v=20270101-person-detail-merge";
 import {actorPhase,humanBuild} from "./avatar-human-motion.mjs?v=wrist4";
-import {avatarBaseModel,avatarModelScale,avatarMeshPalette,avatarModelProfile,juvenileAvatar,avatarSafeOutfit,avatarSafeAppearance} from "./avatar-model-profiles.mjs?v=trio23-rin24";
+import {avatarBaseModel,avatarModelScale,avatarMeshPalette,avatarModelProfile,juvenileAvatar,avatarSafeOutfit,avatarSafeAppearance} from "./avatar-model-profiles.mjs?v=trio23-rin24-rin41";
 import {avatarHeadFrame,avatarSurfaceParams,avatarViewOrigin,AVATAR_SURFACE_GLSL} from "./avatar-surface.mjs?v=trio23";
 import {shipSeatOffset} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
 import {deformAvatarV10Face} from "./avatar-v10-face.mjs?v=1";
-import {deformAvatarReviewFace} from "./avatar-review-face.mjs?v=trio23-rin24";
-import {reviewShaderParams,reviewHairPreset} from "./avatar-review-adapter.mjs?v=trio23";
+import {deformAvatarReviewFace} from "./avatar-review-face.mjs?v=trio23-rin24-rin41";
+import {reviewShaderParams,reviewHairPreset} from "./avatar-review-adapter.mjs?v=trio23-rin41";
 import {shaderBodyParams,shaderSwimParams,isBodySurface} from "./avatar-v10-body.mjs?v=20261114-body";
 import {createAvatarV10BodyMesh,createAvatarV10FootMeshes} from "./avatar-v10-body-mesh.mjs?v=20261115-feet";
 import {createAvatarV10ProceduralBody} from "./avatar-v10-procedural-body.mjs?v=20270101-bridge-five";
@@ -861,7 +861,7 @@ export class SkinnedFrontierAsset{
     // Different identities can share one rig and alternate on successive draws.
     const cache=part.cuts??=new Map(),key=model+(faceDetail?":near":":far");
     if(!cache.has(key)){
-     const hair=identity.cut==="updo"?updoHair(part.source,faceDetail):layeredCut(part.source,model,faceDetail);
+     const hair=identity.cut==="updo"?updoHair(part.source,faceDetail,identity.wispy):layeredCut(part.source,model,faceDetail);
      cache.set(key,{...mesh(gl,hair),texture:part.texture});
     }
     m=cache.get(key);

@@ -131,7 +131,17 @@ export const AVATAR_MODEL_PROFILES=Object.freeze({
   [.111,.138,.113],[1.055,.735,.81],{cranium:"heart",cut:"updo",cant:-.83,
    eyeSpan:.071,irisScale:1.10,browShift:2.8,browFade:.33,alarScale:.967,alarRoll:1,
    lipPad:.232,corner:-1.23,buccal:3.64,freckles:.27,lash:.66,rose:.56,
-   cheek:1.1,tip:-1.35,arc:6.3,inset:2.25,jaw:2.4,chin:1.22,tilt:.29})
+   cheek:1.1,tip:-1.35,arc:6.3,inset:2.25,jaw:2.4,chin:1.22,tilt:.29}),
+ type41:character(portrait("Type 41 — 凛・柔らかな輪郭","lyra",.957,[1.137,1.22,1.314],[.008,.012,.014],"卵型","アーモンド","自然な丸み",
+  {headWidth:95,faceWidth:99,faceLength:101,faceShape:44,cheekDepth:51,
+   eyeSize:112,eyeSpacing:57,eyeOpening:41,eyeShape:48,eyeDepth:61,browRidge:35,browShape:37,browSize:89,
+   noseSize:94,noseRoot:39,bridgeWidth:41,tipDepth:48,noseHeight:50,tipTilt:42,alaWidth:49,
+   nostrilWidth:40,nostrilHeight:43,nostrilTilt:34,nostrilSpacing:47,alaThickness:54,
+   mouthSize:100,mouthShape:59,lipDepth:60,philtrumLength:48}),
+  [.099,.126,.107],[1.08,.695,.792],{cranium:"tapered",cut:"updo",wispy:true,cant:-1.31,
+   eyeSpan:.069,irisScale:1.19,browShift:2.75,browFade:.53,alarScale:.949,alarRoll:1.25,
+   lipPad:.178,corner:-.56,buccal:2.53,freckles:.45,lash:.78,rose:.55,
+   cheek:2.55,tip:-.84,arc:5.8,inset:2.43,jaw:1.85,chin:.19,tilt:.25})
 });
 export function avatarModelProfile(model){
  return Object.hasOwn(AVATAR_MODEL_PROFILES,model)?AVATAR_MODEL_PROFILES[model]:null;
