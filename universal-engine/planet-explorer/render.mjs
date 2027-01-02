@@ -3,7 +3,7 @@ import {shipPlumes} from "./ship-thrust.mjs?v=manta1";
 import {paired,underside,riser} from "./hull-clearance.mjs";
 import {exhaustFragment} from "./m01-exhaust.mjs";
 import {repairPose,finishPass,toolPath} from "./generator-core.mjs";
-import {cockpitWeapons} from "./m01-weapons.mjs?v=m01-entry2";
+import {cockpitWeapons} from "./m01-weapons.mjs?v=m01-line5";
 import {watchGeometry} from "./watch-case.mjs?v=orbitHD";
 import {solarAtlas,shadowFragment} from "./solar-shadows.mjs?v=1";
 import {sortiePose} from "./landing-m01.mjs?v=manta1";
@@ -17,7 +17,7 @@ import {largeShuttlePose} from "./large-ship.mjs?v=20261231-rescue-ring";
 import {spokeGeometry,spokeLiftPose,spokeDistrictMatrix} from "./station-spokes.mjs";
 import {ENGINE_ROOM,GENERATOR,RESERVE_BANK,ENGINE_PANEL} from "./ship-engine-room.mjs";
 
-import {mechVisual,boardingPose} from "./crew-mech.mjs?v=m01-shot4";
+import {mechVisual,boardingPose} from "./crew-mech.mjs?v=m01-line5";
 import {cityGreeneryGeometry,ringGreenerySector,greenerySectorCenter,GREENERY_SECTOR_LENGTH} from "./station-greenery-geometry.mjs?v=20261228-water-core";
 import {CREW_CABINS} from "./ship-cabin-life.mjs?v=orbit367";
 import {personalCabinGeometry} from "./ship-personal-cabin-geometry.mjs?v=orbitHD";
@@ -153,17 +153,29 @@ const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const norm=a=>{const l=Math.hypot(...a)||1;return a.map(v=>v/l)};
 const CONTACT_HULL_SCALE={fighter:[.55,.6,.6],carrier:[3.4,1.5,3.6],battleship:[2.0,1.5,2.8],cargo:[1.65,1.7,2.5]};
-// Blend the first metres from the viewmodel muzzle to the physical trajectory.
-// Shift only clip x/y at each end of the unit cube, keeping depth and hit tests intact.
-export function alignCockpitTracer(m,tip,travel,length){
- const w=m[15]-.5*m[11];
- if(w<=.01)return;
- for(const [i,ndc] of [[0,2*tip.u-1],[1,1-2*tip.v]]){
-  const delta=ndc-(m[12+i]-.5*m[8+i])/w;
-  const near=delta*w*Math.max(0,1-travel/12);
-  const far=delta*(w+m[11])*Math.max(0,1-(travel+length)/12);
-  m[12+i]+=(near+far)*.5;
-  m[8+i]+=far-near;
+// The cockpit gun uses a different FOV. Lift its projected tip onto the
+// physical muzzle depth plane once, then keep the offset fixed in world axes.
+// Origin arrays stay identical across simulation ticks and are unique per shot.
+const muzzleOffsets=new WeakMap();
+export function alignCockpitTracer(m,vp,tip,{origin,travel,aimDistance},length){
+ let offset=muzzleOffsets.get(origin);
+ if(!offset){
+  if(!tip||travel>0||!(m[15]-.5*m[11]>.01))return;
+  const w=m[15]-.5*m[11];
+  offset=[0,0,0];
+  for(const [i,ndc] of [[0,2*tip.u-1],[1,1-2*tip.v]]){
+   const row=[vp[i],vp[4+i],vp[8+i]];
+   const scale=(ndc*w-(m[12+i]-.5*m[8+i]))/dot(row,row);
+   for(let j=0;j<3;j++)offset[j]+=row[j]*scale;
+  }
+  muzzleOffsets.set(origin,offset);
+ }
+ // Interpolate in metres before perspective division. Both ends of every
+ // segment belong to the same line, even after recoil or camera rotation.
+ for(let i=0;i<4;i++){
+  const shift=vp[i]*offset[0]+vp[4+i]*offset[1]+vp[8+i]*offset[2];
+  m[12+i]+=shift*(1-(travel+.5*length)/aimDistance);
+  m[8+i]-=shift*length/aimDistance;
  }
 }
 // The same local camera, sill, seat and ground path run in both directions.
@@ -2716,7 +2728,7 @@ export class ExplorerRenderer{
       if(q.jet){jets.push({mesh,m,q});continue;}
       if(q.alpha<1){transparent.push({mesh,m,q});continue;}
       const clip=multiply4(vp,m);
-      if(p.tracer&&tips?.[p.tracer.slot])alignCockpitTracer(clip,tips[p.tracer.slot],p.tracer.travel,q.d);
+      if(p.tracer&&mech?.firstPerson&&!this.xrView)alignCockpitTracer(clip,vp,tips?.[p.tracer.slot],p.tracer,q.d);
       this.drawMesh(mesh,clip,[.72,.9,1],1,.86,selectedPart?highlight:q.color,selectedPart?null:q);
      }
      continue;

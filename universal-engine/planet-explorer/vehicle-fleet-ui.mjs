@@ -1,21 +1,21 @@
 import {flightControls,flightReadout,reelWire,WIRE_RANGE} from "./m01-flight.mjs?v=m01-entry2";
-import {BOARD_SECONDS,boardingPose} from "./crew-mech.mjs?v=m01-shot4";
+import {BOARD_SECONDS,boardingPose} from "./crew-mech.mjs?v=m01-line5";
 import {mechNavigationCandidates,mechNavigationInput,mechNavManual} from "./mech-navigation.mjs?v=m01-entry2";
 import {mechLockCandidates,installMechTargetButtons,mechActionLabel} from "./mech-lock-ui.mjs?v=20261231-m01-utility";
 import {planMechReturn,advanceMechReturn,mechTelemetry} from "./mech-return.mjs?v=m01-20270102";
 import {mechDefenseCommand} from "./mech-defense.mjs?v=20261228-mech-arsenal";
-import {launchMechCase,clearMechEffects} from "./mech-projectiles.mjs?v=m01-shot4";
+import {launchMechCase,clearMechEffects} from "./mech-projectiles.mjs?v=m01-line5";
 import {mechCargoAction,MECH_CARGO_LIMIT} from "./mech-cargo.mjs?v=20261229-mech-return";
 import {mechParkYaw,MECH_BOOT_SECONDS,mechCanMount,mechReady,canMechEVALaunch,beginMechEVALaunch,mechCapacity,mechEquipmentCommand,restoreMechSystems,resupplyMech,MECH_EVA_RADIUS,coolMechSystems,MECH_FUEL_MAX,mechLockedContact,advanceMechWeaponCycle,mechWeaponState,repairMechHull} from "./mech-mission.mjs?v=m01-fall3";
 import {installMechSticks} from "./mech-stick-ui.mjs?v=m01-20270102";
-import {MECH_GEAR,mechCanUse,mechCanRefit,MECH_WORK_LOADOUT,MECH_DEFENSE_LOADOUT} from "./crew-mech.mjs?v=m01-shot4";
+import {MECH_GEAR,mechCanUse,mechCanRefit,MECH_WORK_LOADOUT,MECH_DEFENSE_LOADOUT} from "./crew-mech.mjs?v=m01-line5";
 import {advanceArmProgram,rememberArmPoint,restoreArmPrograms,WORK_COMMANDS} from "./excavator-teach.mjs";
 import {stepExcavatorArm,cargoMass,BUCKET_LIMIT_KG,BED_LIMIT_KG} from "./excavator-work.mjs";
 import {usesDriveHUD,equipmentExtended} from "./vehicle-drive-controls.mjs?v=20261227-mech";
 import {installFleetActions} from "./fleet-service.mjs?v=m01-20270102";
 import {shipFrame,shipToSurfacePose,surfaceToShipPose,canExitRamp,approachingRamp,surfaceHeight,surfaceHullBlocked} from "./buggy-surface-drive.mjs?v=20270101-bridge-five";
 import {SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20270101-forward";
-import {transactFleet,VEHICLE_BAYS,workshopObstacles} from "./vehicle-fleet.mjs?v=m01-shot4";
+import {transactFleet,VEHICLE_BAYS,workshopObstacles} from "./vehicle-fleet.mjs?v=m01-line5";
 export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,onHatch,{container,readPedals,getSteer,halt,getSurfaceContext=()=>null,onSurfaceExit=()=>false,onSurfaceReturn=()=>false,cameraMode=null,syncCameraButton=()=>{},getMechMove=()=>({})}={}){
  const section=document.createElement("details");section.innerHTML=`<summary>購入・新造車両の運転</summary><small>探査バイク・採掘車・大型搭乗ロボは各1台を無料初期配備。</small>
  <details data-v-build><summary>新規製造</summary><label>車名 <input data-v-name value="自作探査車" maxlength="40"></label>
