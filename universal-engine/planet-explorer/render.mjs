@@ -1136,6 +1136,7 @@ export function shipJetTransforms(v,input,cube){
  });
 }
 
+import {present} from "./multiplayer.mjs";
 export class ExplorerRenderer{
  // The emergency landing site deliberately has no pioneer village in
  // the introductory mission. Keep its approach and on-foot views in sync.
@@ -4247,6 +4248,11 @@ export class ExplorerRenderer{
     const xrBody=xr?.mode==="vr",playerV10Ready=this.avatarV10Assets.get(this.avatarV10.player.model);
    this.drawSecurityArmory(vp,person,!xr&&!crewCamera&&!chase&&!remote&&!v.seated);
    if(pilotEntry)this.drawMechPilot(pilotEntry,vp,dt,person.suitOn);
+   this.drawGuests(vp,[-.3,.9,.52],dt,pilotEntry||person.buggyMounted?null:{
+    zone:"ship:"+(person.deck||"upper"),x:person.x,z:person.z,
+    y:deckHeight(person.deck||"upper",person.z,person.hatchPassable,person.rampEndY),
+    yaw:person.yaw||0,motion:v.seated?"Seated":person.greetings?.playerMoving?"walk":"idle"
+   },t=>({x:t.x,y:t.y,z:t.z}));
    this.drawShipAvatars(vp,person,dt,!pilotEntry&&!person.buggyMounted&&(xrBody?Boolean(xr.showAvatar||playerV10Ready):Boolean(crewCamera)));
    // Desktop roof view: show the same stylised carried game prop in first person.
    if(!xr&&!crewCamera&&!person.buggyMounted&&person.deck==="roof"&&(this.surfaceStarship?.securityArmory?.player.ready||this.surfaceStarship?.securityArmory?.left.ready)){
@@ -5455,6 +5461,20 @@ export class ExplorerRenderer{
    this.drawMesh(deep?this.deepFishMesh:this.fishMesh,multiply4(vp,transform),light,1,.86);
   }
  }
+ drawGuests(vp,light,dt,local,locate){
+  present(this,local,dt,locate,(id,a,t)=>{
+   this.guestFits??=new Map();
+   const key=JSON.stringify([t.model,t.outfit]);
+   if(this.guestFits.get(id)?.key!==key){
+    const fit=normalizeAvatarV10("player",{model:t.model==="classic"?"ren":t.model,outfit:t.outfit});
+    this.guestFits.set(id,{key,fit});
+   }
+   const transform=multiply4(translate(a.x,a.y,a.z),rotateY(a.yaw));
+   this.drawAvatarV10(id,vp,transform,light,dt,{fitOverride:this.guestFits.get(id).fit,
+    moving:t.motion==="walk"||t.motion==="run",motion:t.motion});
+   return projectScreen(vp,[a.x,a.y+2.05,a.z]);
+  });
+ }
  ground(s,asp,dt=1/60){
   const drivingBuggy=this.hangarBuggyControl?.()?.surfaceDriving,buggyPose=this.hangarBuggyControl?.()?.surfaceRenderPose?.();
   const access=!this.xrView&&this.hangarBuggyControl?.()?.mechAccess;
@@ -5943,6 +5963,14 @@ export class ExplorerRenderer{
    {action:"hit",progress:Math.max(0,Math.min(1,1-(this.playerHitSeconds||0)/.48))}:
    activeDaily?.action&&!marinePose&&!this.marine?.fishing?.casting&&!this.sceneActions?.active?
    activeDaily:baseMotion;
+  this.drawGuests(vp,light,dt,drivingBuggy||pilotEntry||s.travelMode!=="walk"||this.fauna?.mount?null:{
+   zone:"ground:"+this.planet.id+":"+this.planet.seed,x:s.lat,z:s.lon,y:y0,yaw:viewS.yaw||0,
+   motion:["mine","wave","run"].includes(playerMotion.action)?playerMotion.action:viewS.moving?"walk":"idle"
+  },t=>{
+   const p=geoLocal(s.origin.lat,s.origin.lon,t.x,t.z,this.planet.radiusM);
+   return Math.hypot(p.eastM-s.x,p.northM-s.z)<180?
+    {x:p.eastM-this.cx,y:t.y,z:p.northM-this.cz}:null;
+  });
   const playerTint=hitActive?[1,.56,.56]:[1,1,1];
   // In standing VR, the avatar's head would overlap the real user's eyes.
   if(pilotEntry)this.drawMechPilot(pilotEntry,vp,dt,!!s.suitOn);
