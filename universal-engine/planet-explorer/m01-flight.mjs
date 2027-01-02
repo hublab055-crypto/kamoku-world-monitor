@@ -1,4 +1,5 @@
 // Mobile flight axes are independent of the camera and of autopilot commands.
+import {wakeKind} from "./mech-wake.mjs";
 export function flightControls(input,stick,held,throttle=0){
  const vertical=stick.forward;
  const manual=Number(held.has("up")||held.has("forward"))-Number(held.has("down")) || (vertical?0:input.forward);
@@ -10,10 +11,9 @@ export function flightControls(input,stick,held,throttle=0){
 export function updateTrail(p,dt){
  const tail=(p.trail??[]).map(q=>({...q,age:q.age+dt})).filter(q=>q.age<12);
  if(p.inWater)return [];
- if(p.space||p.freeSpace||!(p.airDensity>.0001))return tail;
- if(!(p.thrust||p.diving&&p.boost)||p.y<7000||Math.hypot(p.vx,p.vy,p.vz)<155)return tail;
+ const kind=wakeKind(p);if(!kind)return tail;
  const last=tail.at(-1);
- if(!last||last.age>=.16)tail.push({x:p.x,y:p.y+2.7,z:p.z,age:0,
+ if(!last||last.age>=.16)tail.push({x:p.x,y:p.y+2.7,z:p.z,age:0,kind,
   breakBefore:!last||last.age>.30,dx:Math.cos(p.flightVisualYaw??p.yaw),dz:Math.sin(p.flightVisualYaw??p.yaw)});
  return tail.slice(-76);
 }

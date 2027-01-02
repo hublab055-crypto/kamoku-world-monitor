@@ -2,7 +2,8 @@ import {meshBounds,outsideView,floorHidesHangar,aboveForwardWorkshop,enclosedLow
 import {districtGLSL} from "./district-shader.mjs";
 import {AerialScene,orbitFrame,plantSectors,visibleRanges} from "./aerial-scene.mjs";
 import {precipitationProgram,particleCount} from "./precipitation.mjs";
-import {shieldMesh,shieldShader} from "./mech-shield.mjs";
+import {wakeMesh,wakeShader,remoteWakes} from "./mech-wake.mjs";
+import {shieldMesh,shieldShader} from "./mech-shield.mjs?v=ops1";
 import {atmosphereMesh,atmosphereShader} from "./m01-atmosphere.mjs?v=m01-water7";
 import {shipPlumes} from "./ship-thrust.mjs?v=manta1";
 import {paired,underside,riser} from "./hull-clearance.mjs";
@@ -22,7 +23,7 @@ import {largeShuttlePose} from "./large-ship.mjs?v=20261231-rescue-ring";
 import {spokeGeometry,spokeLiftPose,spokeDistrictMatrix} from "./station-spokes.mjs";
 import {ENGINE_ROOM,GENERATOR,RESERVE_BANK,ENGINE_PANEL} from "./ship-engine-room.mjs";
 
-import {mechVisual,boardingPose} from "./crew-mech.mjs?v=m02-1";
+import {mechVisual,boardingPose} from "./crew-mech.mjs?v=m02-1-ops1";
 import {cityGreeneryGeometry,ringGreenerySector,greenerySectorCenter,GREENERY_SECTOR_LENGTH} from "./station-greenery-geometry.mjs?v=flora2";
 import {CREW_CABINS} from "./ship-cabin-life.mjs?v=orbit367";
 import {personalCabinGeometry} from "./ship-personal-cabin-geometry.mjs?v=orbitHD";
@@ -229,7 +230,7 @@ const FRAG=["#version 300 es","precision highp float;",
 "uniform vec3 uFogParams;uniform vec3 uFogColor;uniform vec4 uSceneTint;uniform float uSoftShadow;",
 "uniform float uXROcclusionEnabled;uniform vec4 uXROcclusionViewport;",
 "uniform sampler2D uXROcclusionDepth;",
-"out vec4 fragColor;",districtGLSL,shadowFragment,exhaustFragment,shieldShader,atmosphereShader,
+"out vec4 fragColor;",districtGLSL,shadowFragment,exhaustFragment,wakeShader,shieldShader,atmosphereShader,
 `
 float soilNoise(vec2 p){
  vec2 cell=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -327,7 +328,7 @@ vec3 hullFinish(vec3 base){
 " }",
 " if(uSoftShadow>0.5){fragColor=vec4(0.015,0.020,0.028,uAlpha*pow(clamp(vC.r,0.,1.),1.5));return;}",
  cloudFragment,
- " if(uHull>6.5){if(uPartSize.z>4.5){fragColor=shieldFx(vLocal,vEye,vN,uPartSize);return;}if(uPartSize.z>1.5){fragColor=atmosphereFx(vLocal,vEye,uPartSize);return;}if(gl_FrontFacing)discard;fragColor=exhaust(vLocal,vEye,uPartSize);return;}",
+ " if(uHull>6.5){if(uPartSize.z>7.5){fragColor=wakeFx(vLocal,vEye,uPartSize);return;}if(uPartSize.z>4.5){fragColor=shieldFx(vLocal,vEye,vN,uPartSize);return;}if(uPartSize.z>1.5){fragColor=atmosphereFx(vLocal,vEye,uPartSize);return;}if(gl_FrontFacing)discard;fragColor=exhaust(vLocal,vEye,uPartSize);return;}",
  " float b=max(dot(normalize(vN),normalize(uLight)),0.0);",
 " vec3 lit=vC*uTint*(uAmbient+(1.0-uAmbient)*b);",
 ` if(uHull>4.5){
@@ -1120,7 +1121,7 @@ export function shipJetTransforms(v,input,cube){
 }
 
 import {crewStyle,pocketMeshes} from "./pocket-crew.mjs?v=8";
-import {present} from "./multiplayer.mjs?v=13";
+import {present} from "./multiplayer.mjs?v=13-ops1";
 import {playerLook,animalStyle} from "./player-animal.mjs?v=9";
 export class ExplorerRenderer{
  // The emergency landing site deliberately has no pioneer village in
@@ -1362,6 +1363,7 @@ export class ExplorerRenderer{
   this.placedMeshes=Object.fromEntries([...new Set([...BUILD_KINDS,...OWNER_BUILDING_KINDS])].map(kind=>[kind,new Mesh(gl,placedBuildingGeometry(kind))]));
    this.ownerCadMeshes=new Map();this.ownerWorld=null;this.ownerRoadMesh=null;this.ownerSelectedId=null;this.mechanismElapsed=0;
    this.ownerPrimitiveMeshes=Object.fromEntries(["cube","cylinder","sphere","cone"].map(kind=>[kind,new Mesh(gl,ownerPrimitiveGeometry(kind))]));
+   this.ownerPrimitiveMeshes["air-wake"]=new Mesh(gl,wakeMesh());
    this.ownerPrimitiveMeshes["air-shield"]=new Mesh(gl,shieldMesh());
    for(const kind of ["plasma","cone","wave"])this.ownerPrimitiveMeshes["air-"+kind]=new Mesh(gl,atmosphereMesh(kind));
   this.constructionSystem=null;
@@ -3361,9 +3363,24 @@ export class ExplorerRenderer{
    mark(p,p.form===0?6.5:p.form===1?2.35:4.65,{id:p.id});
   }
  }
+ drawRemoteWakes(vp,base){
+  const contacts=this.onlineUniverse?.contacts;
+  if(!contacts){this.wakeHistory?.clear();return;}
+  const project=point=>{
+   const q=geoLocal(base.lat,base.lon,point.lat,point.lon,base.radius);
+   return [q.eastM-base.cx,point.y-(base.originY||0),q.northM-base.cz];
+  };
+  const details=remoteWakes(this.wakeHistory??=new Map(),contacts,base.body,performance.now()/1000,project,[base.x,base.y??0,base.z]);
+  const mesh=this.ownerPrimitiveMeshes["air-wake"];
+  if(details.length)this.drawExhaustJets(vp,details.map(q=>{
+   const rotation=multiply4(rotateY(q.ry),rotX(q.rx));
+   return {mesh,q,m:multiply4(translate(q.x,q.y,q.z),multiply4(rotation,scale3(q.w,q.h,q.d)))};
+  }));
+ }
  drawUniverse(vp,base=null){
   const state=this.onlineUniverse;
   if(!state)return;
+  if(base)this.drawRemoteWakes(vp,base);
   const mul=multiply4,L=[.58,.96,.43],radius=base?.radius;
   const local=point=>{
    const {eastM,northM}=geoLocal(base.lat,base.lon,point.lat,point.lon,radius);
@@ -4846,7 +4863,7 @@ export class ExplorerRenderer{
    const transform=a=>anchor.map((v,i)=>v+scale*(basis.east[i]*a[0]+basis.up[i]*a[1]+basis.north[i]*a[2]));
    camera=transform(local.eye);const target=transform(local.target);
    view=lookAt(camera,target,basis.up);
-   mechCamera=local;mechFov=local.fovDeg;mechLocalVP=multiply4(perspective(local.fovDeg*DEG,asp,.10,500),lookAt(local.eye,local.target,[0,1,0]));
+   mechCamera=local;mechFov=local.fovDeg;mechLocalVP=multiply4(perspective(local.fovDeg*DEG,asp,.10,65000),lookAt(local.eye,local.target,[0,1,0]));
   }
   const vp=this.xrView?.planetMode?
    multiply4(this.xrView.projection,multiply4(this.xrView.view,this.xrView.stage)):
@@ -4909,7 +4926,8 @@ export class ExplorerRenderer{
    // loss of precision when the planet is rendered at astronomical scale.
    const p=flight.pose,buggy=this.hangarBuggy?.(),parts=control.surfaceParts?.()??[];
    gl.clear(gl.DEPTH_BUFFER_BIT);
-   if(buggy)this.drawBuggyParts(mechLocalVP,parts.filter(q=>q.id?.startsWith(flight.id+"-mech-")&&Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z)<500).map(q=>({...q,x:q.x-p.x,y:q.y-p.y,z:q.z-p.z})),buggy);
+   this.drawRemoteWakes(mechLocalVP,{lat:s.lat,lon:s.lon,radius:this.planet.radiusM,body:this.planet.id,x:0,originY:p.y,z:0,cx:0,cz:0});
+   if(buggy)this.drawBuggyParts(mechLocalVP,parts.filter(q=>q.id?.startsWith(flight.id+"-mech-")&&Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z)<(q.id.includes("shotFx-vapor")?60000:500)).map(q=>({...q,x:q.x-p.x,y:q.y-p.y,z:q.z-p.z})),buggy);
   }
   if(c.indicator&&!mechLocalVP){
    const actor=geoNormal(s.lat,s.lon).map(v=>v*(R+.15));
@@ -5895,7 +5913,7 @@ export class ExplorerRenderer{
   const bank=this.advanceClouds(s,geoOffset(s.origin.lat,s.origin.lon,this.cx,this.cz,this.planet.radiusM),radius,dt);
   const landing=this.landingPose(s,radius);
   const groundVehicles=(this.hangarBuggyControl?.()?.surfaceParts?.()??[])
-   .filter(p=>Math.hypot(p.x-s.x,p.z-s.z)<radius).map(p=>({...p,x:p.x-this.cx,z:p.z-this.cz}));
+   .filter(p=>Math.hypot(p.x-s.x,p.z-s.z)<(p.id?.includes("shotFx-vapor")?60000:radius)).map(p=>({...p,x:p.x-this.cx,z:p.z-this.cz}));
   const atlas=!high&&!mr&&!underwater&&light[1]>0?this.sunAtlas:null;
   atlas?.begin(light,px,focusGround,pz,Math.min(740,Math.max(180,heightM*3)),map=>{
    for(const mesh of this.trees)if(mesh.plantWind)this.drawInstancedMesh(mesh,map,light);
@@ -5955,7 +5973,7 @@ export class ExplorerRenderer{
    for(const mesh of this.settlementDecor)this.drawMesh(mesh,vp,light,1,.72);
    if(!high)this.drawHarbor(vp,light,s,radius);
    const starship=this.surfaceStarship;
-   if(this.onlineUniverse)this.drawUniverse(vp,{lat:s.origin.lat,lon:s.origin.lon,body:this.planet.id,radius:this.planet.radiusM,cx:this.cx,cz:this.cz,x:s.x-this.cx,z:s.z-this.cz});
+   if(this.onlineUniverse)this.drawUniverse(vp,{lat:s.origin.lat,lon:s.origin.lon,body:this.planet.id,radius:this.planet.radiusM,cx:this.cx,cz:this.cz,x:s.x-this.cx,y:camera.eye[1],z:s.z-this.cz});
    if(landing){
      const {gx,gz,height,descent,matrix}=landing;
      if(["landing","recall"].includes(starship.flight)){

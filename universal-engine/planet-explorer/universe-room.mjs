@@ -1,5 +1,5 @@
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
-import {sampleNav,cabinRoster,canBoard,grounded,orbit,relativeShip,localPoint,ramp,routeTo,formationPad} from "./universe-net.mjs?v=13";
+import {sampleNav,cabinRoster,canBoard,grounded,orbit,relativeShip,localPoint,ramp,routeTo,formationPad} from "./universe-net.mjs?v=13-ops1";
 import {applyWorld} from "./shared-flight.mjs?v=13";
 const $=name=>document.getElementById("u-"+name);
 const where=n=>bodyById(n.body)?.name+" ・ "+(n.visit?"他船に乗船中":n.mech?n.mech.frame:orbit(n)?"周回軌道":n.phase==="ground"?"地表":grounded(n)?"船内":n.warp?"ワープ中":"航行中");

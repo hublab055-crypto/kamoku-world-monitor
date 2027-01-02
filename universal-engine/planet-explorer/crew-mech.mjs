@@ -1,13 +1,14 @@
-import {M02_PROFILE,M02_LOADOUT,interceptorPack,updateWings} from "./m02.mjs?v=m02-1";
-import {shieldParts} from "./mech-shield.mjs";
+import {wakeKind,wakeSegment} from "./mech-wake.mjs";
+import {M02_PROFILE,M02_LOADOUT,interceptorPack,updateWings} from "./m02.mjs?v=m02-1-ops1";
+import {shieldParts} from "./mech-shield.mjs?v=ops1";
 import {airEffects,atmosphereParts} from "./m01-atmosphere.mjs?v=m01-water7";
 import {gunMount} from "./m01-mount.mjs?v=m01-water7";
 import {meleeParts} from "./m01-weapons.mjs?v=m01-line5";
 import {jetPlume} from "./m01-exhaust.mjs";
-import {updateTrail} from "./m01-flight.mjs?v=m01-water7";
+import {updateTrail} from "./m01-flight.mjs?v=m01-water7-ops1";
 import {flightVelocity,landingEffect,sonicState} from "./mech-aerospace.mjs?v=m02-1";
 import {advanceMechGait,mechGaitLegs,mechFlightRoot,mechFlightPoint} from "./mech-motion.mjs?v=m01-water7";
-import {advanceMechBoot,mechReady,mechAimTarget,stepMechEVA,MECH_FUEL_MAX} from "./mech-mission.mjs?v=m02-1";
+import {advanceMechBoot,mechReady,mechAimTarget,stepMechEVA,mechFuelMax,refitSystems} from "./mech-mission.mjs?v=m02-1-ops1";
 // UE original M-01 walker, all dimensions in game metres. This is a game
 // movement and equipment model, not a real machine or weapon specification.
 export const MECH_SPEC=Object.freeze({name:"M-01 汎用作業ロボ",mech:true,displacement:0,ratio:1,mass:8000,wheelRadius:.45,wheelbase:1.5,halfWidth:1.43,halfLength:1.6,maxSpeed:29.1,idleRPM:0,maxRPM:100,maxSteer:1.6,suspensionTravel:.35,eyeHeight:2.18});
@@ -39,10 +40,14 @@ export const frameSpec=frame=>frame==="M02"?{...MECH_SPEC,...M02_PROFILE}:{...ME
 // Each chassis keeps its own fittings. Shared systems retain damage, ammo and fuel.
 export function exchangeFrame(fleet,item,p,save){
  if(!mechCanRefit(fleet,item,p)||fleet.drive!==p||item.id!==fleet.activeId||item.service?.removed||fleet.carousel?.moving)return false;
- const old={spec:item.spec,gear:item.gear,alternateGear:item.alternateGear};
+ const old={mechSystems:item.mechSystems,spec:item.spec,gear:item.gear,alternateGear:item.alternateGear};
  const pose={...p};
  const toM02=item.spec.frame!=="M02";
  item.spec=frameSpec(toM02?"M02":"M01");
+ item.mechSystems=refitSystems(old.mechSystems,p,item.spec.frame??"M01");
+ p.fuel=p.charge=item.mechSystems.fuel;
+ p.missileSalvo=1;
+ p.autoGather=null;
  item.alternateGear=old.gear;
  item.gear=restoreMechGear(old.alternateGear??(toM02?M02_LOADOUT:MECH_WORK_LOADOUT));
  Object.assign(p,{spec:{...item.spec,eyeHeight:p.spec.eyeHeight},wingSpread:0,shieldPulse:null,mineMode:false,mineModeLeft:false,lockId:null,sight:false,sightBlend:0});
@@ -70,7 +75,7 @@ export function stepMech(p,input,dt,{surface=false,space=false,ground,water,bloc
  const enabled=mechReady(p)&&!input.disabled&&!recovery,forward=enabled?unit(input.forward):0,side=enabled?unit(input.side):0;
  const yaw=p.yaw+(enabled?unit(input.turn):0)*1.6*dt;
  const oldLift=surface?Math.max(0,p.lift??0):0;
- let lift=oldLift,vy=surface?p.vy??0:0,fuel=clamp(p.fuel??p.charge??MECH_FUEL_MAX,0,MECH_FUEL_MAX);
+ let lift=oldLift,vy=surface?p.vy??0:0,fuel=clamp(p.fuel??p.charge??mechFuelMax(p),0,mechFuelMax(p));
  const up=surface&&enabled&&(p.hull??200)>0&&!!input.up,down=surface&&enabled&&!!input.down,upHeld=up?(p.upHeld??0)+dt:0;
  let flightEngaged=surface&&!!p.flightEngaged&&!input.endFlight&&fuel>0&&(p.hull??200)>0;
  if(up&&(!p.inWater||p.depth<=.01)&&upHeld>=.32&&fuel>0&&!down&&!input.endFlight)flightEngaged=true;
@@ -329,9 +334,9 @@ export function mechVisual(v,p){
  }
  }
  if(s>.45&&gear.shoulder!=="none") {emit("shoulderGear",gear.shoulder==="missile"?[
-  box(-1.03,shoulderY+.37,.10,1.16,.66,.83,steel),
-  box(-1.03,shoulderY+.37,-.34,1.12,.63,.08,dark),
-  ...Array.from({length:8},(_,i)=>box(-1.03+(i%4-1.5)*.25,shoulderY+.23+Math.floor(i/4)*.28,-.40,.19,.19,.13,orange))
+  box(-1.03,shoulderY+(interceptor?.51:.37),.10,1.16,interceptor?.94:.66,.83,steel),
+  box(-1.03,shoulderY+(interceptor?.51:.37),-.34,1.12,interceptor?.91:.63,.08,dark),
+  ...Array.from({length:interceptor?12:8},(_,i)=>box(-1.03+(i%4-1.5)*.25,shoulderY+.23+Math.floor(i/4)*.28,-.40,.19,.19,.13,orange))
  ]:[box(-1.03,shoulderY+.15,.15,.52,.35,.57,steel),box(-1.03,shoulderY+.16,-.18,.35,.22,.25,dark)]);
  }
  if(p.landingRemaining>0&&(p.landingStrength>0||p.dustStrength>0)){const t=1-p.landingRemaining/(p.landingDuration??1.05),r=.65+t*(p.impactRadius||3*p.dustStrength);
@@ -347,14 +352,11 @@ export function mechVisual(v,p){
   worldFx("wire",start,[link([0,0,0],p.wire.point.map((v,i)=>v-start[i]),.055,[.98,.72,.24])]);
  }
  const tail=p.trail??[],last=tail.at(-1);
- const wake=last&&last.age>0&&last.age<.30&&(p.thrust||p.diving&&p.boost)&&p.y>=7000?[...tail,{...last,x:p.x,y:p.y+2.7,z:p.z,age:0,breakBefore:false}]:tail;
- for(const [i,a] of wake.entries()){
-  const b=wake[i+1];if(!b||b.breakBefore)continue;
-  const delta=[b.x-a.x,b.y-a.y,b.z-a.z],r=.22+a.age*.18;
-  worldFx("vapor"+i,[a.x,a.y,a.z],[-1,1].map(k=>{
-   const x=k*a.dx,z=k*a.dz;
-   return {...link([x,0,z],[k*b.dx+delta[0],delta[1],k*b.dz+delta[2]],r,[.86,.93,1]),alpha:.62*(1-a.age/12)**1.4};
-  }),0);
+ const wake=last&&last.age>0&&last.age<.30&&wakeKind(p)?[...tail,{...last,x:p.x,y:p.y+2.7,z:p.z,age:0,breakBefore:false}]:tail;
+ for(let i=1;i<wake.length;i++){
+  const a=wake[i-1],b=wake[i];
+  const details=wakeSegment({...a,x:0,y:0,z:0},{...b,x:b.x-a.x,y:b.y-a.y,z:b.z-a.z},Math.hypot(a.x-p.x,a.y-p.y,a.z-p.z));
+  if(details.length)worldFx("vapor"+i,[a.x,a.y,a.z],details);
  }
  shieldParts(p,worldFx);
  if(p.sonicTime>0)atmosphereParts({...p,plasma:0,cone:0},worldFx);

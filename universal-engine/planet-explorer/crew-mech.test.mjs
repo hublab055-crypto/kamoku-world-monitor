@@ -121,6 +121,13 @@ test("actual approach UI opens hatch before setting mounted and uses normal stic
  for(const name of ["M-02","M-01"]){
   mechPanel.click({stopPropagation(){},target:{closest:q=>q==="[data-mech]"?{dataset:{mech:"frame"}}:null}});
   assert.ok(f.drive.spec.name.startsWith(name));
+  const press=mech=>mechPanel.click({stopPropagation(){},target:{closest:q=>q==="[data-mech]"?{dataset:{mech}}:null}});
+  if(name==="M-02"){
+   for(let i=0;i<4;i++)press("salvo");
+   assert.equal(f.drive.missileSalvo,12);
+  }else{
+   press("gatherMode");assert.equal(item.mechSystems.gatherMode,"organic");
+  }
  }
  movement={forward:1};const old=f.drive.z;ui.update(.05);
  assert.ok(Math.abs(f.drive.z-old)>0.001);
