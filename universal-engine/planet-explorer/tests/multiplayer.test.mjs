@@ -1,7 +1,29 @@
-// Run against a local relay with Node 22+. The second client is a raw socket.
+import test from "node:test";
+import {spawn,spawnSync} from "node:child_process";
+import {once} from "node:events";
 import assert from "node:assert/strict";
 import {setTimeout as delay} from "node:timers/promises";
 import {setupCrew,present} from "../multiplayer.mjs";
+const python=process.platform==="win32"?"python":"python3";
+const available=spawnSync(python,["-c","import aiohttp"]).status===0;
+test("LAN relay and guest rendering state",{
+ skip:!available?"requires Python with aiohttp":!globalThis.WebSocket?"requires Node 22+":false,
+ timeout:15000
+},async t=>{
+ const server=spawn(python,["-u","-c",`
+import asyncio, relay
+from aiohttp import web
+async def start():
+    runner = web.AppRunner(relay.app())
+    await runner.setup()
+    await web.TCPSite(runner, '127.0.0.1', 0).start()
+    print(runner.addresses[0][1])
+    await asyncio.Event().wait()
+asyncio.run(start())
+`],{cwd:new URL("../",import.meta.url),stdio:["ignore","pipe","inherit"]});
+ t.after(()=>server.kill());
+ const [port]=await once(server.stdout,"data",{signal:AbortSignal.timeout(5000)});
+ const host="127.0.0.1:"+String(port).trim();
 const nodes=new Map();
 function element(){
  return {style:{},children:[],value:"",append(c){this.children.push(c)},remove(){this.removed=true},
@@ -13,7 +35,7 @@ function get(id){
 }
 globalThis.document={getElementById:get,createElement:element};
 globalThis.window=element();
-globalThis.location=new URL("http://127.0.0.1:9876/");
+globalThis.location=new URL("http://"+host+"/");
 get("world").parentElement=element();
 setupCrew();
 const wait=async check=>{
@@ -22,7 +44,7 @@ const wait=async check=>{
 };
 const guests=[];
 async function join(code){
- const ws=new WebSocket("ws://127.0.0.1:9876/crew?room="+code);
+ const ws=new WebSocket("ws://"+host+"/crew?room="+code);
  guests.push(ws);
  ws.onmessage=e=>{
   const data=JSON.parse(e.data);
@@ -67,3 +89,4 @@ try{
  for(const ws of guests)ws.close();
  get("crew-leave").click();
 }
+});

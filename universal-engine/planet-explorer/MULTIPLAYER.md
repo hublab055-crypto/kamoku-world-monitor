@@ -18,7 +18,7 @@ python universal-engine/planet-explorer/relay.py --host 0.0.0.0
 
 ## 通信テスト
 
-上記サーバーの起動中に、別の端末ウィンドウで Node.js 22 以降を使用します。
+Node.js 22 以降と aiohttp を導入した Python を使用します。テストが一時サーバーを自動起動・終了します。依存環境がない場合はスキップします。
 
 ```sh
 node universal-engine/planet-explorer/tests/multiplayer.test.mjs
