@@ -13,12 +13,13 @@ export function airEffects(p,dt){
 // Rotational surfaces around local +Z (downstream). z also serves as streamwise UV.
 export function atmosphereMesh(kind){
  const g={positions:[],indices:[],colors:[],normals:[]};
- const steps=kind==="wave"?2:18,sides=48;
+ const steps=kind==="wave"?2:32,sides=48;
  for(let j=0;j<=steps;j++){
-  const t=j/steps,r=kind==="wave"?.93+.07*t:kind==="cone"?.055+.945*t:Math.sqrt(1-Math.exp(-12*t))*(.76+.24*t);
+  const angle=Math.PI*j/steps,wave=kind==="wave";
+  const t=wave?j/steps:(1-Math.cos(angle))/2,r=wave?.93+.07*t:Math.sin(angle);
   for(let i=0;i<=sides;i++){
    const a=i*2*Math.PI/sides,x=Math.cos(a),y=Math.sin(a);
-   g.positions.push(x*r,y*r,t);g.normals.push(x,y,0);g.colors.push(1,1,1);
+   g.positions.push(x*r,y*r,t);g.normals.push(x*r,y*r,wave?0:2*t-1);g.colors.push(1,1,1);
    if(i&&j){const b=j*(sides+1)+i;g.indices.push(b-sides-2,b-1,b,b-sides-2,b,b-sides-1,b);}
   }
  }
@@ -34,8 +35,10 @@ export function atmosphereParts(p,fx){
   if(!(strength>.005))return;
   fx(shape,[p.x,p.y+2.7,p.z],[{shape,x:0,y:0,z:offset,w:r,h:r,d,jet:[time,strength,kind],color:[1,1,1]}],yaw,pitch);
  };
- emit("plasma",-3.2+.7*(p.spread||0),3.25+.42*(p.spread||0),9+9*p.plasma,p.plasma,2);
- emit("cone",-1.7,4.5,4.8*Math.max(1,p.mach),p.cone,3);
+ // The spherical field stays centred on the torso regardless of attitude.
+ const radius=3.62+.32*(p.spread||0);
+ emit("plasma",-radius,radius,2*radius,p.plasma,2);
+ emit("cone",-3.85,3.85,7.7,p.cone,3);
  if(p.sonicTime>0){
   const t=1-p.sonicTime/.8;
   emit("wave",t*14,1.8+t*18,.09,(1-t)**2,4);
@@ -45,24 +48,11 @@ export const atmosphereShader=`
 vec4 atmosphereFx(vec3 p,vec3 eye,vec3 params){
  float t=p.z,a=atan(p.y,p.x+.00001),clock=params.x,level=params.y;
  if(params.z>3.5)return vec4(vec3(.63,.87,1.)*level*sin(t*3.14159)*.64,0.);
- float streak=sin(a*19.+3.*sin(a*7.+clock*3.)-t*13.+clock*12.);
- float eddy=sin(45.*a+3.*streak+clock*9.-t*32.);
- if(params.z>2.5){
-  float rim=exp(-120.*(t-.67)*(t-.67));
-  float mist=smoothstep(.10,.48,t)*(1.-smoothstep(.59,1.,t+.045*streak));
-  return vec4(vec3(.72,.88,1.)*(mist*(.22+.04*eddy)+.24*rim)*level,0.);
- }
- // The shock layer is brightest edge-on. Keep both faces translucent.
- float stream=clock*4.6-t*10.;
- float roll=sin(7.*a+stream+.42*sin(13.*a-stream));
- float threads=pow(.5+.5*sin(34.*a+2.*roll+stream+.38*eddy),3.);
- float boundary=.16+.024*streak+.012*roll;
- float front=exp(-320.*(t-boundary)*(t-boundary));
- vec3 normal=normalize(vec3(p.xy,-3.5*exp(-12.*t)-.23));
- float rim=pow(1.-abs(dot(normal,normalize(eye))),2.);
- float wake=(1.-smoothstep(.2,1.,t+.08*roll))*(.16+.84*threads);
- vec3 gas=mix(vec3(.92,.055,.012),vec3(1.,.39,.055),1.-smoothstep(.04,.55,t));
- vec3 shock=mix(vec3(1.,.45,.13),vec3(.72,.87,1.),front*level);
- vec3 color=gas*wake*(.095+.48*rim)+shock*front*(.10+.37*rim);
- return vec4(color*level,0.);
+ // Uniform shield geometry with a translucent core and brighter edges.
+ vec3 normal=normalize(vec3(p.xy,2.*t-1.));
+ float edge=pow(1.-abs(dot(normal,normalize(eye))),2.);
+ float shimmer=.96+.04*sin(clock*9.+t*21.);
+ vec3 shade=params.z>2.5?mix(vec3(.34,.69,.92),vec3(.85,.96,1.),edge)
+                          :mix(vec3(.98,.16,.035),vec3(1.,.71,.29),edge);
+ return vec4(shade*(.055+.48*edge)*level*shimmer,0.);
 }`;

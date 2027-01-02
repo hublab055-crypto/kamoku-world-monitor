@@ -3,7 +3,7 @@ import {restoreMechDefense} from "./mech-defense.mjs?v=20261228-mech-arsenal";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const finite=(v,f=0)=>Number.isFinite(v)?v:f;
 export const MECH_BOOT_SECONDS=5;
-export const MECH_EVA_RADIUS=1800;
+export const MECH_EVA_RADIUS=500000;
 export const MECH_FUEL_MAX=200;
 export const MECH_HULL_MAX=200;
 const HEAT={cannon:22,missile:22,autocannon:7,shotgun:16};
@@ -137,7 +137,11 @@ export function stepMechEVA(p,input,dt,{blocked=()=>false}={}){
  const launch=ready&&!flightEngaged&&finite(p.evaLaunchRemaining)>0,remaining=launch?Math.max(0,p.evaLaunchRemaining-dt):0;
  const f=ax("forward"),s=ax("side"),u=Number.isFinite(input.vertical)?ax("vertical"):ready?Number(!!input.up)-Number(!!input.down):0;
  const travelPitch=input.levelFlight?0:pitch;
- const n=Math.max(1,Math.hypot(f,s,u)),speed=(fuel>0?(flightEngaged?(input.dash?48:24):(input.dash?32:14)):4)*(input.carrying?.65:1)*(healthy?1:.35);
+ // Keep precise manoeuvring beside the carrier. Brake before entering its perimeter.
+ const clearance=Math.max(0,Math.hypot(p.x,p.y,p.z)-85);
+ const boostTime=flightEngaged&&input.dash&&(input.navigation||Math.hypot(f,s,u)>.05)?(p.boostTime||0)+dt:0;
+ const boostLimit=Math.min(14500,48+720*Math.max(0,boostTime-.65),Math.sqrt(48**2+1200*clearance),input.navigation?input.navLimit??48:Infinity);
+ const n=Math.max(1,Math.hypot(f,s,u)),speed=(fuel>0?(flightEngaged?(input.dash?boostLimit:24):(input.dash?32:14)):4)*(input.carrying?.65:1)*(healthy?1:.35);
  let vx=(Math.sin(yaw)*f*Math.cos(travelPitch)+Math.cos(yaw)*s)/n*speed;
  let vy=(Math.sin(travelPitch)*f+u)/n*speed,vz=(-Math.cos(yaw)*f*Math.cos(travelPitch)+Math.sin(yaw)*s)/n*speed;
  // Navigation uses the same speed, fuel, collision and tether constraints as sticks.
@@ -150,7 +154,7 @@ export function stepMechEVA(p,input,dt,{blocked=()=>false}={}){
  const leanTarget=flightEngaged&&moving?Math.min(1.45,Math.atan2(Math.hypot(vx,vz),Math.max(2,Math.abs(vy)))):0;
  const lean=finite(p.flightLean)+(leanTarget-finite(p.flightLean))*Math.min(1,dt*5);
  const travelYaw=Math.hypot(vx,vz)>.05?Math.atan2(vx,-vz):yaw,visualYaw=finite(p.flightVisualYaw,yaw);
- const q={...p,fuel:fuel-used,charge:fuel-used,x:p.x+vx*dt,y:p.y+vy*dt,z:p.z+vz*dt,yaw,aimPitch:pitch,mechStance:1,space:true,flightEngaged:flightEngaged&&fuel-used>0,upHeld,evaLaunchRemaining:remaining,flightLean:lean,flightVisualYaw:lean>.02?visualYaw+angle(visualYaw,travelYaw)*Math.min(1,dt*6):yaw,thrust:moving&&!launch&&fuel>0,flightMode:launch?"jump":flightEngaged?"powered":"eva",speed:Math.hypot(vx,vy,vz),vx,vy,vz,actionTime:Math.max(0,finite(p.actionTime)-dt),ejectTime:Math.max(0,finite(p.ejectTime)-dt),spec:{...p.spec,eyeHeight:4.42}};
+ const q={...p,boostTime,boost:!!input.dash&&moving,fuel:fuel-used,charge:fuel-used,x:p.x+vx*dt,y:p.y+vy*dt,z:p.z+vz*dt,yaw,aimPitch:pitch,mechStance:1,space:true,flightEngaged:flightEngaged&&fuel-used>0,upHeld,evaLaunchRemaining:remaining,flightLean:lean,flightVisualYaw:lean>.02?visualYaw+angle(visualYaw,travelYaw)*Math.min(1,dt*6):yaw,thrust:moving&&!launch&&fuel>0,flightMode:launch?"jump":flightEngaged?"powered":"eva",speed:Math.hypot(vx,vy,vz),vx,vy,vz,actionTime:Math.max(0,finite(p.actionTime)-dt),ejectTime:Math.max(0,finite(p.ejectTime)-dt),spec:{...p.spec,eyeHeight:4.42}};
  if(fuel===0&&!launch&&Math.hypot(q.x,q.y,q.z-32.5)>=Math.hypot(p.x,p.y,p.z-32.5)||Math.hypot(q.x,q.y,q.z)>MECH_EVA_RADIUS||blocked(p,q))return {...q,x:p.x,y:p.y,z:p.z,speed:0,vx:0,vy:0,vz:0,thrust:false,evaLaunchRemaining:0};
  return q;
 }
