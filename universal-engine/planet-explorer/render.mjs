@@ -1120,7 +1120,7 @@ export function shipJetTransforms(v,input,cube){
 }
 
 import {crewStyle,pocketMeshes} from "./pocket-crew.mjs?v=8";
-import {present} from "./multiplayer.mjs?v=11";
+import {present} from "./multiplayer.mjs?v=12";
 import {playerLook,animalStyle} from "./player-animal.mjs?v=9";
 export class ExplorerRenderer{
  // The emergency landing site deliberately has no pioneer village in
@@ -3274,6 +3274,93 @@ export class ExplorerRenderer{
   this.captureFX={kind,elapsed:0,duration:CAPTURE_DURATION_SECONDS};
  }
  clearCapture(){this.captureFX=null;}
+ // Batch rigid M01 details once per gait phase. All pilots share these meshes.
+ drawFleetMech(vp,p){
+  const frame=p.walk?1+Math.floor(this.windClock*10)%8:0;
+  const cache=this.fleetMechs??=new Map();
+  if(!cache.has(frame)){
+   const b=builder(),solids=new Map();
+   const parts=mechVisual({id:"fleet",gear:{hand:"autocannon",shoulder:"cannon"}},
+    {x:0,y:0,z:0,yaw:0,mechStance:1,gaitPhase:(frame-1)*Math.PI/4,gaitBlend:frame?1:0,gaitForward:1,actionTime:0,actionSlot:"hand"});
+   for(const part of parts)for(const q of part.details??[]){
+    if(!this.ownerPrimitiveMeshes[q.shape]||q.jet)continue;
+    if(!solids.has(q.shape))solids.set(q.shape,ownerPrimitiveGeometry(q.shape));
+    const g=solids.get(q.shape),off=b.positions.length/3;
+    const r=multiply4(rotateY(q.ry??0),q.axis==="x"?rotZ(-Math.PI/2):rotX(q.rx??0));
+    for(let i=0;i<g.positions.length;i+=3){
+     const x=g.positions[i]*q.w,y=(g.positions[i+1]-(q.center?.5:0))*q.h,z=g.positions[i+2]*q.d;
+     b.positions.push(q.x+r[0]*x+r[4]*y+r[8]*z,q.y+r[1]*x+r[5]*y+r[9]*z,q.z+r[2]*x+r[6]*y+r[10]*z);
+     const a=g.normals[i]/(q.w||1),c=g.normals[i+1]/(q.h||1),d=g.normals[i+2]/(q.d||1),n=Math.hypot(a,c,d)||1;
+     for(let j=0;j<3;j++)b.normals.push((r[j]*a+r[j+4]*c+r[j+8]*d)/n);
+     b.colors.push(...q.color.slice(0,3));
+    }
+    for(const i of g.indices)b.indices.push(off+i);
+   }
+   cache.set(frame,new Mesh(this.gl,b));
+  }
+  const root=multiply4(translate(p.x,0,p.z),rotateY(Math.PI-p.yaw));
+  this.drawMesh(cache.get(frame),multiply4(vp,root),[.64,.89,.42],1,.88,p.hit?[1,.45,.35]:p.team?[1,.65,.48]:[.68,.92,1]);
+ }
+ drawFleet({scene,me,marks,models,sites,zoom},asp,dt){
+  const mul=multiply4,L=[.52,.91,.42],t=this.windClock;
+  const range=(me.form===0?21:me.form===2?13:8.5)*zoom;
+  const vp=mul(perspective(59*DEG,asp,.1,3000),lookAt([me.x,range,me.z+range*.88],[me.x,1,me.z]));
+  const colors=[[.12,.89,1],[1,.44,.24]],cube=this.ownerPrimitiveMeshes.cube;
+  const box=(x,y,z,w,h,d,tint,mesh=cube)=>this.drawMesh(mesh,mul(vp,mul(translate(x,y,z),scale3(w,h,d))),L,1,.85,tint);
+  this.drawMesh(this.shipStars,mul(vp,scale3(2,2,2)),L,1,1);
+  this.drawMesh(this.globe,mul(vp,mul(translate(-20,-45,-108),scale3(42/this.R,42/this.R,42/this.R))),L,1,.44);
+  box(0,-.65,0,101,.64,75,[.1,.18,.24]);
+  for(let i=-45;i<=45;i+=5)box(i,0,0,.035,.015,74,[.22,.44,.51]);
+  for(let i=-35;i<=35;i+=5)box(0,0,i,100,.015,.035,[.22,.44,.51]);
+  for(const side of [-1,1]){
+   const color=colors[side>0?1:0];
+   box(side*49.8,0,0,.3,.3,74,color);
+   box(0,0,side*37,100,.24,.28,color);
+   for(const z of [-7,7])box(side*47,0,z,.35,3,.35,color);
+   box(side*47,3,0,.35,.3,14,color);
+  }
+  const mark=(p,y,extra)=>{const pt=projectScreen(vp,[p.x,y,p.z]);if(pt?.onScreen)marks.push({...pt,...extra});};
+  sites.forEach(({x,z},i)=>{
+   const f=scene.flags[i],color=f?colors[Number(f<0)]:[.57,.78,.7];
+   box(x,.015,z,11.8,.08,11.8,[.18,.29,.34],this.ownerPrimitiveMeshes.cylinder);
+   box(x,.1,z,.12,2.8,.12,color);
+   box(x+.64,2.35,z,1.3,.55,.12,color);
+   mark({x,z},3.2,{site:i});
+  });
+  for(const p of scene.posts){
+   box(p.x,0,p.z,3,1.3,3,[.42,.55,.65]);
+   box(p.x,1.31,p.z,3.2,.22,3.2,colors[p.team]);
+   box(p.x,1.53,p.z,.5,1.5,.5,colors[p.team]);
+  }
+  const ball=scene.ball;
+  box(ball.x,.12,ball.z,.95,.95,.95,[1,.86,.32],this.ownerPrimitiveMeshes.sphere);
+  for(const p of scene.players){
+   const {x,z,yaw}=p,c=p.hit?[1,.18,.08]:colors[p.team],moving=p.walk;
+   if(!p.down){
+    const dock=p.form!==0,site=dock?p.ship:p;
+    const hull=mul(translate(site.x,dock?.3:3.4+.13*Math.sin(t*2+p.id),site.z),mul(rotateY(Math.PI+yaw),scale3(.096,.096,.096)));
+    if(Math.hypot(site.x-me.x,site.z-me.z)<range*2.5&&(!dock||Math.hypot(site.x-x,site.z-z)>4)){
+     this.drawMesh(this.shipGearUpMesh,mul(vp,hull),L,1,.86,c.map(a=>.77+.43*a));
+     if(!dock)for(const side of [-1,1]){
+      const motor=mul(hull,mul(translate(side*7,0,21),scale3(2.9,2.2,moving?12:4)));
+      this.drawMesh(this.ownerPrimitiveMeshes.sphere,mul(vp,motor),L,1,1,c);
+     }
+    }
+    if(Math.hypot(x-me.x,z-me.z)>range*2.5)continue;
+    if(p.form===2)this.drawFleetMech(vp,p);
+    if(p.form===1){
+     const root=mul(translate(x,.1,z),rotateY(yaw)),idx=animalStyle(models[p.id]);
+     this.drawPocketCrew("fleet-"+p.id,vp,root,L,{animalIndex:idx<0?(p.id-1)%6:idx,moving,motion:p.fx?"wave":"idle"});
+     const tint=p.tool===2?[.18,1,1]:p.tool>=3?[.45,1,.6]:[.86,.88,.91];
+     const weapon=mul(root,mul(translate(.42,.68,.24),mul(rotX(p.tool===1?1.57:p.fx?1.3:.38),scale3(.09,p.tool===1?.72:1,.12))));
+     this.drawMesh(cube,mul(vp,weapon),L,1,1,tint);
+    }
+    if(p.bag[5])box(x+1.4,2+.2*Math.sin(t*3),z,.61,.28,.58,c);
+    box(x,.13,z,1.6,.035,1.6,c,this.ownerPrimitiveMeshes.cylinder);
+   }
+   mark(p,p.form===0?6.5:p.form===1?2.35:4.65,{id:p.id});
+  }
+ }
  frame(state,dt=1/60){
   this.windClock=(globalThis.performance?.now?.()||0)/1000%10000;
   // Visual-only frame time continues while law simulation is paused in custody.
@@ -3308,6 +3395,7 @@ export class ExplorerRenderer{
   gl.uniform3fv(this.uFogParams,new Float32Array([0,1,0])); // default: vacuum and enclosed interiors
    gl.uniform4f?.(this.uSceneTint,1,1,1,0);gl.uniform1f(this.uSoftShadow,0);
   const asp=w/h;
+  if(state.sector)return this.drawFleet(state.sector,asp,dt);
   this.actorMarker=null;
   if(!inOrbit){
    this.orbitVP=null;this.orbitCamera=null;this.screenLanding=null;
@@ -6149,6 +6237,7 @@ export class ExplorerRenderer{
   return "ground";
  }
  destroy(){
+   for(const mesh of this.fleetMechs?.values()??[])mesh.destroy();
    for(const layer of this.shipFlightClouds)layer.mesh.destroy();this.shipFlightClouds=[];
    for(const cache of [this.stationGreenery,this.habitatGreenery])if(cache)for(const meshes of cache.values())for(const m of meshes)m.destroy();
    for(const ring of this.habitatRingMeshes)for(const sec of ring.greenery||[])for(const m of [...sec.far,...(sec.near||[])])m.destroy();

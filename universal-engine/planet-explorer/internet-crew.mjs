@@ -1,3 +1,4 @@
+import {sector,controls,stepSector,validSector} from "./fleet-sector.mjs?v=12";
 import {sharedFields,allocate} from "./shared-flight.mjs?v=11";
 import {relay} from "./crew-relay.mjs?v=5";
 import {voiceInfo} from "./crew-voice.mjs?v=6";
@@ -31,13 +32,15 @@ function member(id,name,p){
 }
 
 // One encrypted data channel per guest. The host alone resolves membership and slots.
-export function onlineRoom({room,owner,name,read,show,status,fail,Peer,backup=relay,now=Date.now}){
+export function onlineRoom({room,owner,name,read,show,status,fail,Peer,fleet=false,backup=relay,now=Date.now}){
  const hosting=!room;
  if(hosting){room=token();owner=token();}
  if(!validId(room)||!validId(owner))throw Error("招待URLが正しくありません");
  const link=new URL(location.pathname,location.href);
  const owners=new Map();
- link.search="?v=flight11";
+ const arena=hosting&&fleet?sector():null;
+ let tick=now();
+ link.search=fleet?"?v=fleet12&fleet=1":"?v=flight11";
  link.hash="party="+room+"."+owner;
  let peer=null;
  if(Peer)try{peer=new Peer("ue-"+(hosting?owner:token()),{secure:true,debug:0});}catch{/* WebRTC not available */}
@@ -65,6 +68,15 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,backup=re
  }
  function remove(c){
   connections.delete(c);
+  const departed=guests.get(c)?.state.id;
+  if(arena&&departed){
+   arena.players=arena.players.filter(p=>p.id!==departed);
+   for(const p of arena.players){
+    if(p.offer?.to===departed)p.offer=null;
+    if(p.lock===departed)p.lock=0;
+   }
+   if(arena.wins[2]===departed)arena.wins[2]=0;
+  }
   guests.delete(c);
   if(done)return;
   if(c===upstream&&!usingRelay&&backup){
@@ -118,6 +130,7 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,backup=re
      received=now();
      g.time=now();
      g.state=member(g.state.id,g.state.name,d);
+     if(arena)g.input=controls(d.input);
     }
    }else{
     if(d.ended)return stop("ホストが部屋を閉じました");
@@ -128,7 +141,8 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,backup=re
     if(!ids.includes(slot)||new Set(ids).size!==ids.length||
        !ids.every(i=>Number.isInteger(i)&&i>=1&&i<=8))return;
     last=now();
-    show(slot,link.href,d.list.map(m=>member(m.id,m.name,m)),false);
+    if(fleet&&!validSector(d.fleet,ids))return;
+    show(slot,link.href,d.list.map(m=>member(m.id,m.name,m)),false,fleet?d.fleet:null);
    }
   });
   if(hosting)setTimeout(()=>{if(!done&&connections.has(c)&&!guests.has(c)&&now()-opened>=9000)c.close();},10000).unref?.();
@@ -205,6 +219,7 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,backup=re
   const local=read();
   if(local.signal!=null){signal=local.signal;until=t+4000;}
   const data={...sharedFields(hosting?1:slot,local),pose:local.pose,voice:local.voice,signal:t<until?signal:null};
+  if(fleet)data.input=controls(local.input);
   if(hosting){
    const list=[member(1,name,data)];
    for(const [c,g] of guests){
@@ -212,17 +227,23 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,backup=re
     else list.push(t-g.time>6000?member(g.state.id,g.state.name):{...g.state});
    }
    list.sort((a,b)=>a.id-b.id);
-   allocate(list,owners);
+   const packet={list};
+   if(arena){
+    const inputs=new Map([[1,data.input]]);
+    for(const g of guests.values())if(t-g.time<1100)inputs.set(g.state.id,g.input);
+    packet.fleet=stepSector(arena,list.map(m=>({id:m.id,input:inputs.get(m.id)})),(t-tick)/1000);
+    tick=t;
+   }else allocate(list,owners);
    if(t-lastSent<300&&[...guests.keys()].some(c=>c.relay))return;
-   const key=JSON.stringify(list);
+   const key=JSON.stringify(packet);
    if(previous===key&&t-lastSent<2000)return;
    previous=key;
-   for(const c of guests.keys())send(c,{list});
-   show(1,link.href,list,true);
+   for(const c of guests.keys())send(c,packet);
+   show(1,link.href,list,true,packet.fleet);
   }else{
    if(usingRelay&&t-lastSent<300)return;
    const key=JSON.stringify(data);
-   if(key===previous&&t-lastSent<2000)return;
+   if(key===previous&&t-lastSent<(fleet?460:2000))return;
    previous=key;
    send(upstream,data);
   }

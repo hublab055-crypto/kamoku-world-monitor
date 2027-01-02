@@ -94,7 +94,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=ecology1";
 import {Weather} from "../planet/weather-engine.mjs?v=ecology1";
 import {ExplorerController} from "./controller.mjs?v=ecology1";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=ecology1";
-import {ExplorerRenderer} from "./render.mjs?v=m02-2-animals9-rin41c-points3-flight11-mech-shield1";
+import {ExplorerRenderer} from "./render.mjs?v=m02-2-animals9-rin41c-points3-flight11-mech-shield1-fleet12";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {RESCUE_STAGES,COMMS,RESCUE_WAVES,prepareRescueWave,waveTargets,rescueState,advanceRescueWave,recordRetreat,acceptStarway,RESCUE_M01,isRescueM01} from "./monitor-episode.mjs?v=20270101-departure-rescue";
@@ -1356,6 +1356,7 @@ function doFrame(t,source="window",xrFrameInput=null){
   if(renderer)renderer.displayRatio=mode.ratio;
  }
  const dt=lastTime?clamp((t-lastTime)/1000,0,.08):0;lastTime=t;
+ if(source==="window"&&drawSector(dt)){requestAnimationFrame(doFrame);return;}
  const shipWorldDt=document.getElementById("cabin-studio")?.open?0:(wristTime?.worldDelta(dt)??dt);
  const worldDt=running?shipWorldDt:0;
  const worldActive=worldDt>0;
@@ -5447,7 +5448,7 @@ function updateRtsMarkers(projected){
 
 
 /* v0.7h Compact HUD: collapse large toolbars, retaining all existing actions. */
-import {setupCrew,meetingSpot} from "./multiplayer.mjs?v=11";
+import {setupCrew,meetingSpot,drawSector} from "./multiplayer.mjs?v=12";
 import {installPlayerAnimals,animalStyle} from "./player-animal.mjs?v=solo10";
 const playerAnimals=installPlayerAnimals(()=>renderer,()=>appearance.baseModelId);
 import {sharedFlight} from "./shared-flight.mjs?v=11";
@@ -5459,7 +5460,7 @@ setupCrew((host,slot,list)=>{
  const spot=meetingSpot(voyage.interior,host,slot,list);
  if(spot)Object.assign(voyage.interior,spot);
  $("world").scrollIntoView({block:"center"});
-},()=>renderer?.crewNetworkPose(),sharedCrew);
+},()=>renderer?.crewNetworkPose(),sharedCrew,()=>renderer);
 const quickToggle=$("viewport-quick-toggle"),quickPanel=$("viewport-quick-panel");
 const toolToggle=$("action-tools-toggle"),toolPanel=$("action-tool-list");
 const doorToggle=$("door-actions-toggle"),doorPanel=$("door-options");
