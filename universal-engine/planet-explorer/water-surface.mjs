@@ -249,15 +249,20 @@ export function waterProgram(gl,shader){
     // At the surface a strafing M01 displaces water along its velocity,
     // even if the cockpit is looking sideways. Suppress the trail at depth.
     const mech=vehicle?.inWater&&vehicle?.spec?.mech?vehicle:null;
-    const speed=mech?Math.hypot(mech.vx||0,mech.vz||0):0;
-    const scale=mech?1.9*clamp01((speed-.25)/2)*clamp01((5.5-mech.depth)/2):
+    const speed=mech?Math.hypot(finite(mech.vx),finite(mech.vz)):0;
+    const scale=mech?1.9*clamp01((speed-.25)/2)*clamp01((5.5-finite(mech.depth))/2):
      !s.moving?0:s.travelMode==="swim"?.42:s.travelMode==="boat"?
      (renderer.marine?.boarded?.kind==="sailing_ship"?3.5:1.1):0;
     gl.uniform1f(u.wakeSize,scale);
     const pass=(id,mesh,x,z)=>{
      gl.uniform1f(u.body,id);
      gl.uniform2f(u.origin,x,z);
-     if(scale>0)gl.uniform4f(u.wake,x+s.x-cx,z+s.z-cz,Math.sin(finite(s.yaw)),Math.cos(finite(s.yaw)));
+     if(scale>0){
+      const source=mech||s;
+      const dx=mech?finite(mech.vx)/speed:Math.sin(finite(s.yaw));
+      const dz=mech?finite(mech.vz)/speed:Math.cos(finite(s.yaw));
+      gl.uniform4f(u.wake,x+source.x-cx,z+source.z-cz,dx,dz);
+     }
      mesh.draw();
     };
     if(oceanWave)pass(0,oceanWave,cx,cz);
