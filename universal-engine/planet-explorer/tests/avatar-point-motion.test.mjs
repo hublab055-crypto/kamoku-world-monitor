@@ -1,0 +1,83 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {PointMotionClock} from "../avatar-point-motion.mjs";
+import {advanceExpression} from "../avatar-expression.mjs";
+import {speechTrack} from "../social-voice/lip-sync.mjs";
+
+test("point inspection starts still, can hold a selected expression and resets without altering the face",()=>{
+ const clock=new PointMotionClock();
+ const initial=clock.frame(0);
+ assert.equal(initial.running,false);
+ assert.equal(initial.opts.expression,"neutral");
+ assert.equal(initial.opts.previewOpen,null);
+ assert.equal(initial.opts.viseme,null);
+ assert.equal(initial.opts.previewBlink,0);
+ clock.expression="surprise";
+ const {opts,running}=clock.frame(1000);
+ assert.equal(running,false);
+ assert.equal(opts.time,0);
+ const mood=advanceExpression({},opts,0,0,{});
+ assert.equal(mood.mood,"surprise");
+ assert.ok(mood.jaw>.5);
+ clock.blink=true;clock.mouth="talk";clock.freeze(true);
+ clock.reset();
+ assert.deepEqual(clock.frame(12000),initial);
+});
+test("eyelids close, release and loop over a fixed head while the Japanese viseme track plays",()=>{
+ const clock=new PointMotionClock(),voice=speechTrack("、あー、いー、うー、えー、おー。",.86);
+ clock.blink=true;clock.mouth="talk";clock.expression="joy";
+ const samples=Array.from({length:58},(_,i)=>clock.frame(i*50));
+ for(const [i,{opts,running}] of samples.entries()){
+  assert.equal(running,true);
+  assert.equal(opts.expression,"joy");
+  assert.equal(opts.time,0);
+  assert.equal(opts.previewOpen,null);
+  assert.equal(opts.pointPreview,true);
+  const expected=voice.sample((i%56)*.05);
+  assert.ok(opts.viseme.every((x,k)=>Math.abs(x-expected[k])<1e-9));
+ }
+ assert.equal(samples[8].opts.previewBlink,1);
+ assert.equal(samples[16].opts.previewBlink,0);
+ assert.ok(samples.some(s=>s.opts.viseme[0]>.8));
+ assert.ok(samples.some(s=>s.opts.viseme[2]>.8));
+ assert.ok(samples.some(s=>s.opts.viseme[3]>.8));
+ assert.equal(samples[56].opts.viseme[0],0);
+});
+test("cursor drag holds the exact last displayed frame and resumes without a catch-up step",()=>{
+ const clock=new PointMotionClock();
+ clock.blink=true;clock.mouth="talk";
+ for(let i=0;i<7;i++)clock.frame(i*50);
+ const pose=clock.frame(350).opts;
+ assert.ok(pose.previewBlink>0&&pose.previewBlink<1);
+ clock.freeze(true);
+ assert.deepEqual(clock.frame(3250),{opts:pose,running:false,dt:0});
+ clock.freeze(false);
+ assert.deepEqual(clock.frame(5300),{opts:pose,running:true,dt:0});
+ assert.equal(clock.frame(5350).opts.previewBlink,1);
+ clock.pause(true);
+ clock.freeze(true);clock.freeze(false);
+ assert.equal(clock.frame(6300).running,false);
+ assert.equal(clock.frame(8000).opts.previewBlink,1);
+ clock.pause(false);
+ assert.equal(clock.frame(8500).dt,0);
+ assert.equal(clock.frame(20000).dt,.1);
+});
+test("jaw cycle can pause and seek to fully open or closed; manual opening also works with blinking",()=>{
+ const clock=new PointMotionClock();
+ clock.mouth="cycle";clock.seek(.45);
+ assert.equal(clock.frame(0).opts.previewOpen,1);
+ assert.equal(clock.frame(4500).running,false);
+ clock.seek(1);
+ assert.equal(clock.frame(4600).opts.previewOpen,0);
+ clock.mouth="manual";clock.restart();clock.seek(.236);
+ assert.equal(clock.frame(6000).running,false);
+ assert.equal(clock.frame(6000).opts.previewOpen,.236);
+ clock.blink=true;
+ for(let i=0;i<=4;i++)clock.frame(7000+i*100);
+ const {opts,running}=clock.frame(7400);
+ assert.equal(running,true);
+ assert.equal(opts.previewBlink,1);
+ assert.equal(opts.previewOpen,.236);
+ clock.seek(4);assert.equal(clock.frame(7500).opts.previewOpen,1);
+ clock.seek(-2);assert.equal(clock.frame(7600).opts.previewOpen,0);
+});

@@ -1,9 +1,10 @@
-import {fetchAvatarV10} from "./avatar-v10.mjs?v=trio23-rin24-rin41c-points2";
+import {fetchAvatarV10} from "./avatar-v10.mjs?v=trio23-rin24-rin41c-points3";
 import {avatarBaseModel} from "./avatar-model-profiles.mjs?v=trio23-rin24-rin41c";
-import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=m01-water7-trio23-rin24-rin41c-points2";
+import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=m01-water7-trio23-rin24-rin41c-points3";
 
 export class AvatarV10Assets {
- constructor(gl) {
+ constructor(gl,{pointCapture=false}={}) {
+  this.pointCapture=pointCapture;
   this.gl=gl;
   this.models=new Map();
   this.retryAfter=new Map();
@@ -18,7 +19,7 @@ export class AvatarV10Assets {
   this.models.set(model,record);
   record.pending=fetchAvatarV10(model).then(buffer=>{
    if(this.disposed)return null;
-   record.asset=new SkinnedFrontierAsset(this.gl,buffer,{model});
+   record.asset=new SkinnedFrontierAsset(this.gl,buffer,{model,pointCapture:this.pointCapture});
    return record.asset;
   }).catch(error=>{
    // Avoid permanent disappearance after a failed/partial download.

@@ -1,4 +1,4 @@
-import {pointLimits} from "./avatar-point-data.mjs?v=points2";
+import {pointLimits} from "./avatar-point-data.mjs?v=points3";
 
 // Schematic front views in a 340-unit drawing. Enlarge crowded areas such
 // as the nose and the lip seam. The exported values are always mm offsets.
@@ -56,7 +56,10 @@ const css=`
 .ue-point-panel .pp-axis{grid-template-columns:2.3em 32px minmax(40px,1fr) 32px 3.3em}
 .ue-point-panel .pp-axis[hidden]{display:none}
 .ue-point-panel .pp-chart{display:block;width:100%;height:auto;max-height:220px;touch-action:none;user-select:none;border-radius:9px;background:#091f2d;box-shadow:inset 0 0 0 1px #345465;cursor:crosshair}
-.ue-point-panel .pp-hint{margin:0;color:#b5d4dc;font-size:11px;text-align:center}
+.ue-point-panel .pp-chart[hidden]{display:none}
+.ue-point-panel .pp-caption{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;align-items:center}
+.ue-point-panel .pp-hint{margin:0;color:#b5d4dc;font-size:11px;white-space:pre-line}
+.ue-point-panel .pp-hint::first-line{font-weight:600;color:#e2f7fb}
 .ue-point-panel .pp-axis span:last-child{color:#9df2de;text-align:right;font-variant-numeric:tabular-nums}
 #avatar-v10-dialog .ue-point-panel :is(button,select){min-width:0;max-width:none;min-height:34px;line-height:1.1;padding:4px 6px;font-size:12px;background:#19384b;border:1px solid #42657b;touch-action:manipulation}
 #avatar-v10-dialog .ue-point-panel button[aria-pressed=true]{background:#1c5c62;border-color:#75dccc;color:#e4fff8;font-weight:700}
@@ -132,9 +135,12 @@ function context(group,draw){
 }
 const axes=["左右","上下","奥行"];
 const zero=[0,0,0];
-export function createPointPanel({points={},onChange,onGroup,group="eye"}){
+const labels=new Map(Object.values(guides).flatMap(part=>Object.entries(part.points).map(([k,[name]])=>[k,name])));
+let nextChart=0;
+export function createPointPanel({points={},onChange,onGroup,onSelect,group="eye",direct=false}){
  if(!Object.hasOwn(guides,group))group="eye";
  let state={...points},key=guides[group].first,drag=null,markers=[];
+ let selected=key,expanded=!direct;
  const histories=Object.fromEntries(Object.keys(guides).map(id=>[id,[]]));
  const panel=document.createElement("section");
  panel.className="ue-point-panel";
@@ -159,17 +165,28 @@ export function createPointPanel({points={},onChange,onGroup,group="eye"}){
  }
  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
  svg.setAttribute("class","pp-chart");svg.setAttribute("role","img");svg.setAttribute("tabindex","0");
+ svg.id="avatar-point-chart-"+(++nextChart);
  panel.append(svg);
  function draw(tag,attrs){
   const item=document.createElementNS(svg.namespaceURI,tag);
   for(const [name,value] of Object.entries(attrs))item.setAttribute(name,value);
   svg.append(item);return item;
  }
- const hint=element("p",panel,"pp-hint");
+ const caption=element("div",panel,"pp-caption");
+ const hint=element("p",caption,"pp-hint");
+ const toggle=button(caption,"",()=>setChart(!expanded));
+ toggle.setAttribute("aria-controls",svg.id);
+ function setChart(show){
+  expanded=show;
+  svg.toggleAttribute("hidden",!expanded);
+  toggle.setAttribute("aria-expanded",String(expanded));
+  toggle.textContent=expanded?"模式図を閉じる":"模式図を開く";
+  refresh();
+ }
  const tools=element("div",panel,"pp-tools");
  function stepPoint(delta){
   const names=keys();
-  key=names[(names.indexOf(key)+delta+names.length)%names.length];refresh();
+  drag=null;key=names[(names.indexOf(key)+delta+names.length)%names.length];refresh();
  }
  function stepButton(label,direction){
   const b=button(tools,direction>0?"›":"‹",()=>stepPoint(direction));
@@ -177,7 +194,7 @@ export function createPointPanel({points={},onChange,onGroup,group="eye"}){
  }
  stepButton("前の点",-1);
  const picker=element("select",tools);picker.setAttribute("aria-label","編集する点");
- picker.addEventListener("change",()=>{key=picker.value;refresh();});
+ picker.addEventListener("change",()=>{drag=null;key=picker.value;refresh();});
  stepButton("次の点",1);
  const undo=button(tools,"元に戻す",()=>{
   const previous=histories[group].pop();
@@ -220,12 +237,30 @@ export function createPointPanel({points={},onChange,onGroup,group="eye"}){
   v[axis]+=step;commit(v);
  }
  function commit(next,gesture){
-  const v=pointLimits(key).map((limit,i)=>Math.max(-limit,Math.min(limit,Math.round(next[i]*10)/10)));
-  if(v.every((n,i)=>n===(state[key]||zero)[i]))return;
+  const v=pointLimits(key).map((limit,i)=>Math.max(-limit,Math.min(limit,Math.round(next[i]*10)/10))||0);
+  if(v.every((n,i)=>n===(state[key]||zero)[i]))return false;
   if(gesture&&!gesture.changed){remember();gesture.changed=true;}
   if(v.some(Boolean))state[key]=v;else delete state[key];
   notify();
+  return true;
  }
+ // Both views share the same sparse offsets, selection and per-part history.
+ // Direct dragging is relative to the pressed point, even after a limit is hit.
+ panel.pointSelection=()=>({key,label:labels.get(key),group});
+ panel.pointLabel=k=>labels.get(k)||"";
+ panel.beginPoint=k=>{
+  if(drag||!Object.hasOwn(guides[group].points,k))return false;
+  key=k;
+  drag={direct:true,base:state[key]||zero,changed:false};
+  refresh();
+  return true;
+ };
+ panel.movePoint=delta=>{
+  if(!drag?.direct||delta?.length!==3||!axes.every((_,i)=>Number.isFinite(delta[i])))return false;
+  return commit(drag.base.map((n,i)=>n+delta[i]),drag);
+ };
+ panel.endPoint=()=>{if(drag?.direct)drag=null;};
+ panel.showChart=()=>{if(!expanded)setChart(true);};
  function position(k,sign=1,neutral=false){
   const {scale,points:map}=guides[group], [,x,y,a,b]=map[k];
   let [dx,dy]=neutral?zero:(state[k]||zero);
@@ -239,7 +274,8 @@ export function createPointPanel({points={},onChange,onGroup,group="eye"}){
  function refresh(){
   picker.value=key;
   const label=guides[group].points[key][0];
-  hint.textContent=(picker.selectedIndex+1)+"/"+picker.length+"　"+label+"　·　点をドラッグ / 左右連動 / mm";
+  const help=expanded?"模式図の点をドラッグ":direct?"顔の点をドラッグ":"点を選んで調整";
+  hint.textContent=(picker.selectedIndex+1)+"/"+picker.length+"　"+label+"\n"+help+"・左右連動 / mm";
   svg.setAttribute("aria-label",guides[group].label+"の模式図、"+label+"を選択中。矢印キーで調整");
   for(const [id,b] of Object.entries(groups))
    b.toggleAttribute("data-edited",Object.keys(guides[id].points).some(k=>state[k]));
@@ -254,6 +290,8 @@ export function createPointPanel({points={},onChange,onGroup,group="eye"}){
    value.textContent=(n>0?"+":"")+n.toFixed(1);
    minus.disabled=n<=-limit;plus.disabled=n>=limit;
   });
+  if(key!==selected){selected=key;onSelect?.(panel.pointSelection());}
+  if(!expanded)return;
   svg.replaceChildren();markers=[];
   const {height}=guides[group];
   let grid="";
@@ -282,7 +320,7 @@ export function createPointPanel({points={},onChange,onGroup,group="eye"}){
   svg.setAttribute("viewBox","0 0 340 "+guide.height);
   picker.replaceChildren();
   for(const k of keys())picker.add(new Option(guide.points[k][0],k));
-  refresh();
+  setChart(expanded);
  }
  function local(e){return new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse())}
  svg.addEventListener("keydown",e=>{

@@ -30,7 +30,7 @@ import {normalizeAvatarAnatomy} from "./avatar-anatomy-schema.mjs?v=20261118-obs
 import {currentXRMotionActorPose} from "./xr-motion-actor.mjs?v=20261118-vr-mocap";
 import {isAvatarHandDetail,preserveAvatarSkinDetail} from "./avatar-v10-skin-detail.mjs?v=20270101-hands";
 const EMPTY_HEAD_FRAME=new Float32Array(4);
-const VS=`#version 300 es\nprecision highp float;\nprecision highp int;\nlayout(location=0) in vec3 aPos;\nlayout(location=1) in vec3 aNormal;\nlayout(location=2) in vec3 aColor;\nlayout(location=3) in vec2 aUv;\nlayout(location=4) in vec4 aJoints;\nlayout(location=5) in vec4 aWeights;\nlayout(location=6) in vec3 aMorph0;\nlayout(location=7) in vec3 aMorph1;\nuniform mat4 uVP,uAvatar,uNode;\nuniform sampler2D uBones;\nuniform bool uSkin;\nuniform vec2 uMorph;\nuniform vec3 uCenter;\nuniform float uScale;\nuniform bool uLinearShape;
+const vertexShader=capture=>`#version 300 es\nprecision highp float;\nprecision highp int;\nlayout(location=0) in vec3 aPos;\nlayout(location=1) in vec3 aNormal;\nlayout(location=2) in vec3 aColor;\nlayout(location=3) in vec2 aUv;\nlayout(location=4) in vec4 aJoints;\nlayout(location=5) in vec4 aWeights;\nlayout(location=6) in vec3 aMorph0;\nlayout(location=7) in vec3 aMorph1;\nuniform mat4 uVP,uAvatar,uNode;\nuniform sampler2D uBones;\nuniform bool uSkin;\nuniform vec2 uMorph;\nuniform vec3 uCenter;\nuniform float uScale;\nuniform bool uLinearShape;
 uniform vec3 uBodyTop,uBodyMid,uBodyLow;
 uniform vec3 uReviewA,uReviewB,uReviewC,uReviewD;
 uniform vec3 uReviewVol,uReviewShape,uReviewFirm;
@@ -57,6 +57,7 @@ uniform vec3 uLight;
 uniform vec4 uViewOrigin;
 uniform bool uSoftPortrait;
 out vec3 vPortrait;\nout vec3 vSurfacePosition;\nout vec2 vUv;\nout vec3 vBodyCoord;
+${capture?'out vec4 vPointClip;':''}
 out vec3 vRestBodyCoord;\n${EYE_GAZE_GLSL}\nmat4 bone(int j){\n return mat4(texelFetch(uBones,ivec2(0,j),0),texelFetch(uBones,ivec2(1,j),0),texelFetch(uBones,ivec2(2,j),0),texelFetch(uBones,ivec2(3,j),0));\n}\nvoid main(){\n float closure=uMorph.x;
  if(uPortrait&&uOral.x>0){
   int id=gl_VertexID,cell=id%1050;
@@ -267,7 +268,8 @@ out vec3 vRestBodyCoord;\n${EYE_GAZE_GLSL}\nmat4 bone(int j){\n return mat4(texe
   groom.x+=ends*ends*.004*sin(uReviewMotion*6.5-ends*1.9)*smoothstep(.01,.22,uReviewMotion);
   v+=mat3(m)*groom;
  }
- gl_Position=uVP*uAvatar*vec4(v,1.0);\n vSurfacePosition=mat3(uAvatar)*v;\n vNormal=normalize(mat3(uAvatar)*mat3(m)*normal);\n vColor=avatarEyeColor(aColor);
+ gl_Position=uVP*uAvatar*vec4(v,1.0);
+ ${capture?'vPointClip=gl_Position; gl_PointSize=1.0;':''}\n vSurfacePosition=mat3(uAvatar)*v;\n vNormal=normalize(mat3(uAvatar)*mat3(m)*normal);\n vColor=avatarEyeColor(aColor);
  // Soft occlusion from the chin, limited to the six neck rings.
  if(uNeckShade>0.&&gl_VertexID<240){
   vec3 neck=vec3(aPos.x,aPos.y-uMouth.x,aPos.z)*uMouth.y;
@@ -498,9 +500,10 @@ function compile(gl,type,src){
  }
  return shader;
 }
-function createProgram(gl){
- const vert=compile(gl,gl.VERTEX_SHADER,VS),frag=compile(gl,gl.FRAGMENT_SHADER,FS);
+function createProgram(gl,capture=false){
+ const vert=compile(gl,gl.VERTEX_SHADER,vertexShader(capture)),frag=compile(gl,gl.FRAGMENT_SHADER,FS);
  const program=gl.createProgram();gl.attachShader(program,vert);gl.attachShader(program,frag);
+ if(capture)gl.transformFeedbackVaryings(program,["vPointClip"],gl.INTERLEAVED_ATTRIBS);
  gl.linkProgram(program);gl.deleteShader(vert);gl.deleteShader(frag);
  if(!gl.getProgramParameter(program,gl.LINK_STATUS)){
   const reason=gl.getProgramInfoLog(program);gl.deleteProgram(program);throw Error("GLB program: "+reason);
@@ -573,7 +576,7 @@ function loadTexture(gl,image,owner){
 }
 const asFloat=m=>new Float32Array(m);
 export class SkinnedFrontierAsset{
- constructor(gl,raw,{model=null}={}){
+ constructor(gl,raw,{model=null,pointCapture=false}={}){
   this.gl=gl;this.rig=parseFrontierRig(raw);this.disposed=false;this.instances=new Map();
   refineAvatarHands(this.rig);
   installWatch(this.rig);
@@ -589,7 +592,12 @@ export class SkinnedFrontierAsset{
   this.rig.primitives.push(...createAvatarV10FootMeshes(this.rig),...createMealProps(this.rig));
   this.meshes=[];this.textures=new Map();this.boneTexture=null;this.program=null;
   try{
-   this.program=createProgram(gl);
+   // Only the independent editor context needs post-skinning positions.
+   if(pointCapture){
+    try{this.program=createProgram(gl,true);this.captureEnabled=true;}
+    catch{this.captureEnabled=false;} // Still allow the 2D chart on limited GPUs.
+   }
+   this.program??=createProgram(gl);
    this.rig.images.forEach((img,i)=>{if(img)this.textures.set(i,loadTexture(gl,img,this));});
    const portraits=portraitMeshes(this.rig);
    this.meshes=this.rig.primitives.map(pr=>{
@@ -763,10 +771,16 @@ export class SkinnedFrontierAsset{
   instance.faceDetail=faceDetail;
   gl.uniformMatrix4fv(this.u.uAvatar,false,asFloat(avatar));
   gl.uniform4fv(this.u.uViewOrigin,asFloat(viewOrigin));
-  const rest=restingExpression(instance.face+actorPhase(id));
-  const relaxed=faceDetail&&!opts.talking&&!opts.viseme&&!opts.giving&&!opts.gesture&&
+  // A seek or pointer hold must display exactly the requested pose, including
+  // the first frame after changing expression or scrubbing backwards.
+  const pointReview=id==="editor"&&opts.pointPreview;
+  if(pointReview)pose.speech=opts.viseme||[0,0,0,0];
+  const clock=pointReview?0:instance.face+actorPhase(id);
+  const rest=restingExpression(clock);
+  const relaxed=!pointReview&&faceDetail&&!opts.talking&&!opts.viseme&&!opts.giving&&!opts.gesture&&
    (!opts.motion||["idle","sit","Seated"].includes(opts.motion))&&!opts.moving;
-  const mood=rig.isV10?advanceExpression(instance,opts,dt,instance.face+actorPhase(id),rest):null;
+  const mood=rig.isV10?advanceExpression(pointReview?{}:instance,opts,dt,clock,rest):null;
+  if(pointReview&&mood&&opts.previewOpen!=null)mood.jaw=opts.previewOpen;
   const opening=Math.min(1,Math.max(0,pose.speech?.[0]||0,mood?.jaw||0));
   const landmarks=rig.faceLandmarks;
   const hasMouth=rig.isV10&&landmarks?.length>=6&&landmarks[0]>0;
@@ -968,7 +982,7 @@ export class SkinnedFrontierAsset{
    const indexes=source.names.map(n=>n.toLowerCase());
    const ey=indexes.findIndex(n=>n.includes("eye")||n==="blink"),mouth=indexes.findIndex(n=>n.includes("mouth")||n==="smile");
    const portrait=mood&&(oral||source.jaw||source.name==="Eyes, brows and lips"||source.name==="Face and skull");
-   const lid=portrait&&pose.faceName==="procedural"?mood.blink:face[0];
+   const lid=pointReview&&portrait?opts.previewBlink:portrait&&pose.faceName==="procedural"?mood.blink:face[0];
    const blink=portrait?lid+(1-lid)*(oral?mood.lids:Math.max(0,mood.lids)):lid;
    // The original and detailed grids use the same jaw during speech.
    const expression=portrait&&(!opts.talking&&!opts.viseme||shapeLips)?mood.smile:face[1];
@@ -1012,6 +1026,7 @@ export class SkinnedFrontierAsset{
    }
    gl.bindVertexArray(m.vao);
    gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_INT,0);
+   if(pointReview&&this.captureEnabled&&(source.cavities||source.nares))opts.capturePoints?.(gl,source);
    if(brows){
     gl.blendFuncSeparate(...priorBlendFactors);
     if(!priorBlend)gl.disable(gl.BLEND);

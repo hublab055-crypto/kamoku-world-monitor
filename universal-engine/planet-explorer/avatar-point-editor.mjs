@@ -1,6 +1,9 @@
 import {partControls,rangeText} from "./avatar-review-parameters.mjs?v=trio23-rin41c";
-import {createPointPanel} from "./avatar-point-panel.mjs?v=points2";
-import {exportFaceText,importFaceText} from "./avatar-point-text.mjs?v=points2";
+import {createPointPanel} from "./avatar-point-panel.mjs?v=points3";
+import {exportFaceText,importFaceText} from "./avatar-point-text.mjs?v=points3";
+import {pointLimits} from "./avatar-point-data.mjs?v=points3";
+import {createPointMotion} from "./avatar-point-motion.mjs?v=points3";
+import {createPointOverlay} from "./avatar-point-overlay.mjs?v=points3";
 
 // Shared by the roster editor and the independent Rin fitting room.
 // Keep the point handles alive across frames (pointer capture and per-part undo).
@@ -13,7 +16,11 @@ export function installPointEditor({dialog,trial,read,edit,importFit,view,redraw
  const views=document.createElement("div");views.className="point-views";
  views.innerHTML=`<button type="button" data-angle="0">正面</button><button type="button" data-angle="30">斜め</button>
   <button type="button" data-angle="85">横顔</button><button type="button" data-before aria-pressed="false">調整前を見る</button>`;
- $(".avatar-v10-preview canvas").after(views);
+ const canvas=$(".avatar-v10-preview canvas"),motion=createPointMotion(redraw);
+ let currentPanel=null,chartOnly=false;
+ const overlay=createPointOverlay(canvas,{panel:()=>currentPanel,freeze:motion.freeze,redraw});
+ overlay.element.after(views);
+ views.after(motion.element);
  const scale=document.createElement("div");scale.className="point-scale";
  for(const [name,sign] of [["拡大",1],["縮小",-1]]){
   const button=document.createElement("button");button.type="button";button.textContent=sign>0?"＋":"−";
@@ -22,15 +29,23 @@ export function installPointEditor({dialog,trial,read,edit,importFit,view,redraw
  }
  const options=document.createElement("div");options.className="point-options";
  options.innerHTML=`<button type="button" data-wide aria-pressed="false">顔全体</button>
- <button type="button" data-hair aria-pressed="false">髪を隠す</button>`;
+ <button type="button" data-hair aria-pressed="false">髪を隠す</button>
+ <button type="button" data-dots aria-pressed="false">点を隠す</button>`;
+ const dots=options.querySelector("[data-dots]");
+ const help=document.createElement("div");help.className="point-help";
+ motion.element.after(help);
  views.after(scale,options);
  const hair=options.querySelector("[data-hair]"),wide=options.querySelector("[data-wide]");
  function toggle(button,enabled){
   button.setAttribute("aria-pressed",String(enabled));
   if(button===hair)button.textContent=enabled?"髪を表示":"髪を隠す";
+  else if(button===dots)button.textContent=enabled?"点を表示":"点を隠す";
   else button.textContent=enabled?"部分を見る":"顔全体";
  }
  const pressed=button=>button.getAttribute("aria-pressed")==="true";
+ dots.addEventListener("click",()=>{
+  toggle(dots,!pressed(dots));overlay.clear();setComparison(false);redraw();
+ });
  hair.addEventListener("click",()=>{toggle(hair,!pressed(hair));redraw();});
  wide.addEventListener("click",()=>{toggle(wide,!pressed(wide));view(null,1.35);});
  const work=document.createElement("section");work.className="point-work";
@@ -60,6 +75,7 @@ export function installPointEditor({dialog,trial,read,edit,importFit,view,redraw
   "点の移動量と顔・髪の設定をコピーできます。同じモデルで読み込めます。";
  let active=false,comparing=false,group="eye",timer=0,base=null;
  function setComparison(flag){
+  if(flag)overlay.clear();
   comparing=flag;
   before.setAttribute("aria-pressed",String(flag));
   before.textContent=flag?"編集中に戻る":"調整前を見る";
@@ -102,20 +118,44 @@ export function installPointEditor({dialog,trial,read,edit,importFit,view,redraw
   });
   list.append(reset);
  }
+ function fallback(){
+  if(!active||chartOnly)return;
+  chartOnly=true;overlay.clear();dots.disabled=true;
+  help.textContent="顔の点を表示できないため、下の模式図で調整できます。";
+  currentPanel.showChart();
+ }
+ let lastAngle=0;
+ function instruction(angle){
+  lastAngle=angle;
+  if(chartOnly||!currentPanel)return;
+  const [x,,z]=pointLimits(currentPanel.pointSelection().key);
+  const side=Math.abs(angle)>1.46,front=Math.abs(angle)<.08;
+  const axes=!z?(side?"上下で高さを調整":"左右で幅を調整"):
+   front?(x?"左右で幅を調整":"上下で高さを調整"):
+   side||!x?"左右で奥行きを調整":"左右で幅と奥行きを調整";
+  const tip=comparing?"調整前を表示中":pressed(dots)?"点を非表示中":axes;
+  const hint=tip+"　·　点のない場所で回転";
+  if(help.textContent!==hint)help.textContent=hint;
+ }
  function panel(){
   proportions();
-  $(".point-slot").replaceChildren(createPointPanel({points:read().points,group,
+  overlay.clear();
+  currentPanel=createPointPanel({points:read().points,group,direct:true,
+   onSelect(){overlay.highlight();instruction(lastAngle);},
    onGroup(next){
-    if(group!==next){group=next;proportions();view(null,1.35);}
+    if(group!==next){overlay.clear();group=next;proportions();view(null,1.35);}
    },
    onChange(points){change({...read(),points});}
-  }));
+  });
+  $(".point-slot").replaceChildren(currentPanel);
+  if(chartOnly)currentPanel.showChart();
  }
  function showExchange(show){
   exchange.hidden=!show;paste.setAttribute("aria-expanded",String(show));
   if(show){text.focus();text.select();}
  }
  function setActive(value){
+  overlay.dispose();motion.reset();chartOnly=false;dots.disabled=false;toggle(dots,false);
   active=value;
   clearTimeout(timer);timer=0;
   dialog.classList.toggle("point-editing",value);
@@ -128,7 +168,7 @@ export function installPointEditor({dialog,trial,read,edit,importFit,view,redraw
    panel();view(0,1.35);
   }
   else{
-   $(".point-slot").replaceChildren();base=null;view(0,1);
+   $(".point-slot").replaceChildren();currentPanel=null;base=null;view(0,1);
    if(dialog.open)onReturn();
   }
   dialog.scrollTop=0;
@@ -163,6 +203,20 @@ export function installPointEditor({dialog,trial,read,edit,importFit,view,redraw
  });
  return {
   get active(){return active;},
+  get dragging(){return overlay.dragging;},
+  fallback,
+  frame(now,angle,scale,focal){
+   const frame=motion.frame(now);
+   if(!chartOnly){
+    instruction(angle);
+    if(!comparing&&!pressed(dots))frame.opts.capturePoints=overlay.capture(group,angle,scale,focal);
+   }
+   return frame;
+  },
+  finish(frame){
+   if(frame.opts.capturePoints&&!overlay.found)fallback();
+   if(frame.running)redraw();
+  },
   get group(){return pressed(wide)?"full":group;},
   get hideHair(){return pressed(hair);},
   get fit(){return comparing?base:read();},
