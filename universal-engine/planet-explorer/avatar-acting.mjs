@@ -41,6 +41,24 @@ export function attention(gesture){
  if(!gesture)return null;
  const {motion,time}=gesture;
  if(motion==="cameraLook")return pulse(time,0,.25,3.36,3.8);
- if(motion==="formalBow"||motion==="nod"||motion==="bellyLaugh"||isMeal(motion))return 0;
+ if(motion==="formalBow"||motion==="nod"||motion==="sadness"||motion==="bellyLaugh"||isMeal(motion))return 0;
  return null;
+}
+
+// Small, head-local eye offsets in palette UVs. Lead the reach and return
+// to the listener before the prop or bow has fully settled.
+export function gestureFixation({motion,time:t}={}){
+ if(!Number.isFinite(t))return null;
+ switch(motion){
+  case "drink":case "eat":{
+   const amount=motion==="drink"?
+    pulse(t,.16,.55,.94,1.55)+.54*pulse(t,2.10,2.48,2.65,3.06):
+    pulse(t,.14,.46,.76,1.24)+.38*pulse(t,1.7,2.06,2.23,2.76);
+   return [-.034*amount,-.096*amount];
+  }
+  case "sadness":return [.046*pulse(t,.18,.92,1.67,2.8),-.09*pulse(t,.11,.74,2.05,3.22)];
+  case "formalBow":return [0,-.06*pulse(t,.05,.29,1.75,2.27)];
+  case "nod":return [0,-.048*pulse(t,.02,.25,.57,1.13)];
+  default:return null;
+ }
 }

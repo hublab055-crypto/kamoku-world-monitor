@@ -1,4 +1,4 @@
-import {pulse,actingSpec} from "./avatar-acting.mjs?v=acting19";
+import {pulse,actingSpec} from "./avatar-acting.mjs?v=portrait20";
 // Facial controls in the existing V10 rest frame. Brow and corner offsets are
 // in mm. Smile and squint use the authored targets; jaw uses the speech rig.
 export const EXPRESSION_LABELS=Object.freeze({
@@ -12,11 +12,11 @@ const targets={
  smile:            [.35, .115,  .15,  1.35, .6,  1.7, 0,   0],
  laugh:            [.84, .35,   .9,   2.6,  1,   1.4, .36, 0],
  surprise:         [0,  -.12,  5.6,   4.8,  0,  -1.5, .74, .87],
- joy:              [.78, .22,  2.55,  2.2,  .86, 2.3, .24, 0],
+ joy:              [.72, .155, 2.55,  2.2,  .86, 1.38,.22, 0],
  anger:            [0,   .22, -4.85,  1.4,  .08,-2.4, 0,   .04],
  sadness:          [0,   .19,  5.25, -2.9,  .04,-4.3, .04, .14],
- delight:          [.66, .28,   .6,   2.9,  .79, 1.5, .11, 0],
- grin:             [.77, .24,  -.1,   1.6,  .95, 2.9, 0,   0],
+ delight:          [.61, .185,   .6,   2.9,  .79, 1.25,.11, 0],
+ grin:             [.66, .135,  .08,  1.32, .91, 1.45,0,   0],
  bellyLaugh:       [.98, .75,  1.95,  3.3,  1,   2.4, .85, 0],
  focus:            [.03, .14, -2.65,   .4,  .12,-.55, 0,   0],
  concern:          [.01, .04,  4.45, -1.3,  0, -2.5,  0,   .1],
@@ -102,12 +102,24 @@ export function advanceExpression(state,o,dt,clock,rest){
  // Continue the cheek and eyebrow motion while releasing a smile for speech.
  if(speaking){target[0]=0;target[6]=0;target[7]=0;}
  const v=state.expressionValues??=target.slice();
+ // One side leads a smile by a few frames. The lag depends on elapsed
+ // time and never changes which side leads when the actor starts speaking.
+ const previousCorner=state.trailingCorner??target[5];
+ const lead=Math.max(-1,Math.min(1,(target[5]-previousCorner)*.58));
+ state.trailingCorner=previousCorner+(target[5]-previousCorner)*(1-Math.exp(-step*4.8));
  for(let i=0;i<v.length;i++){
   const rate=i===6&&o.gesture?18:i===2||i===3?11:i===4?6:8;
   v[i]+=(target[i]-v[i])*(1-Math.exp(-step*rate));
  }
  // Speech has exclusive control over jaw and lip seals, including pauses.
  const strength=speaking?0:1;
- return {mood,smile:speaking?Math.min(.16,v[0]):v[0],lids:v[1],muscles:[v[2],v[3],v[4],v[5]*(speaking?.25:1)],
+ const side=["type34","type36","mina","ren"].includes(o.fit?.model)?-1:1;
+ const awake=mood==="sleep"?0:1;
+ const warmth=Math.min(1,v[4]*.78+v[0]*.22);
+ const brow=awake*side*(.24+.115*Math.sin(clock*1.83)+.10*v[2]+.38*lead);
+ const corner=awake*side*(.35*lead+.55*warmth+.04*Math.sin(clock*2.21))*strength;
+ const blinkBias=awake*side*(.018+.017*warmth+.012*Math.cos(clock*1.31));
+ const nuance=[brow,corner,warmth,blinkBias];
+ return {mood,nuance,smile:speaking?Math.min(.16,v[0]):v[0],lids:v[1],muscles:[v[2],v[3],v[4],v[5]*(speaking?.25:1)],
   jaw:v[6]*strength,round:v[7]*strength};
 }

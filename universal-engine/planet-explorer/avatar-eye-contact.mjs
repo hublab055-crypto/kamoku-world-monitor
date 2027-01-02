@@ -56,6 +56,8 @@ export function advanceEyeContact(state,id,dt,context){
   context?Math.max(initial,eyeContactPulse(id,state.clock,context)):0;
  const blend=1-Math.exp(-step*9);
  state.contact=mix(state.contact||0,wanted,blend);
+ // The eye reaches a new fixation before the heavier head catches up.
+ state.headContact=mix(state.headContact||0,state.contact,1-Math.exp(-step*7.5));
  return state.contact;
 }
 /** Extract the two authored eye grids into a small static RGBA8 atlas.

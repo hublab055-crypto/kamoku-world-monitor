@@ -1,6 +1,6 @@
 import {bridgeTouch} from "./bridge-layout.mjs?v=20270101-forward";
 import {crewPhase} from "./ship-crew-greetings.mjs?v=acting19";
-import {actingSpec,isMeal,pulse} from "./avatar-acting.mjs?v=acting19";
+import {actingSpec,isMeal,pulse} from "./avatar-acting.mjs?v=portrait20";
 import {MEAL_CONTACT} from "./avatar-meal-props.mjs?v=acting19";
 
 const sub=(a,b)=>a.map((x,i)=>x-b[i]);
@@ -201,8 +201,14 @@ export function poseAvatarV10Gesture(rig,pose,{motion,time=0,grip,actorScale=1,y
   const lift=cup?envelope(.48,1.12,2.03,2.72):envelope(.42,.95,1.35,2.23);
   const tip=cup?envelope(.88,1.55,1.81,2.36):envelope(.54,.96,1.36,1.85);
   const chew=cup?0:envelope(1.4,1.6,2.55,2.95)*Math.sin(15*(time-1.5));
-  turn("Neck",.08*(hold-lift));
-  turn("Head",cup?-.105*tip:.085*lift+.018*chew);
+  // Reach with the shoulder. The chin rises briefly on the swallow, then
+  // follows the rim down. Compute the contact after these offsets.
+  const swallow=cup?envelope(1.75,1.99,2.02,2.34):0;
+  turn("Chest",.045*lift,yAxis);
+  turn("Clavicle_R",-.065*lift,front);
+  turn("Neck",.08*(hold-lift)-.028*swallow);
+  turn("Head",-.045*lift,yAxis);
+  turn("Head",cup?-.105*tip+.048*envelope(2.16,2.42,2.47,2.87):.085*lift+.018*chew);
   const face=jointWorld(pose,rig.parents,head);
   const [scale,,,,,mouth]=rig.faceLandmarks||[1,0,0,0,0,1.545];
   // The rim travels on a short arc, then stays on the lip while the
@@ -225,68 +231,103 @@ export function poseAvatarV10Gesture(rig,pose,{motion,time=0,grip,actorScale=1,y
   else pose[head].rotation=combine(angle(yAxis,.04*Math.sin(time*.7)),pose[head].rotation);
   return;
  }
+ // Subtle breathing while holding an expression. The ordinary idle
+ // controller yields to gestures; keep these offsets in the upper body.
+ const spec=actingSpec(motion);
+ if(spec&&!["salute","handshake","formalBow","nod","bellyLaugh"].includes(motion)){
+  const breath=envelope(0,.30,spec.seconds-.44)*Math.sin(1.91*time-.38);
+  turn("Chest",-.016*breath);
+  turn("Neck",.009*breath);
+  turn("Clavicle_L",.036*breath,front);
+  turn("Clavicle_R",-.029*breath,front);
+ }
  if(motion==="grin"){
   const w=envelope(.07,.48,1.18);
+  // A brief dip towards the listener before the smile settles.
+  turn("Chest",.031*envelope(.04,.42,.77,1.56));
   turn("Head",-.081*w,front);
-  turn("Head",.042*w);
+  turn("Head",.042*w-.057*envelope(.50,.88,1.02,1.77));
  }else if(motion==="delight"){
   // A hand over the heart and a small, relaxed sway.
   const w=envelope(.07,.68,2.01),sway=Math.sin(3.6*time);
   turn("Chest",.045*w*sway,front);
-  turn("Head",.13*w,front);
-  turn("Head",-.055*w);
-  arm("R",at(chest,[-.047,-.08,.186]),[1,.56,.06],yAxis,w,.12,[-.7,-1,.18]);
+  turn("Chest",.066*w,yAxis);
+  turn("Head",-.066*w,yAxis);
+  turn("Head",.116*envelope(.18,.87,1.73),front);
+  turn("Head",-.055*w+.078*envelope(.92,1.32,1.42,1.94));
+  arm("R",at(chest,[-.047,-.08+.007*sway,.186]),[1,.56,.06],yAxis,w,.15,[-.7,-1,.18]);
  }else if(motion==="joy"||motion==="surprise"){
-  // Joy pumps the fists twice. A startle pulls back with palms open.
+  // The reflex leads at the chest. The first fist pump is stronger than
+  // the second, with the non-dominant hand following a little later.
   const startle=motion==="surprise";
-  const w=startle?envelope(0,.39,1.06):envelope(.04,.55,1.78);
-  const lift=startle?envelope(0,.22,.29,.76):envelope(.38,.56,1.11,1.63)*Math.cos((time-.55)*10.8);
-  turn("SpineLower",startle?-.088*w:-.032*lift);
-  turn("Chest",startle?-.08*w:-.038*w);
-  turn("Head",startle?.073*w-.08*lift:-.055*w+.044*lift);
+  const w=startle?envelope(0,.29,.64,1.88):envelope(.04,.52,1.49);
+  const lift=startle?envelope(0,.20,.25,.72):
+   envelope(.17,.53,.56,.92)+.65*envelope(.89,1.16,1.21,1.64);
+  turn("SpineLower",startle?-.088*w:.045*envelope(0,.15,.18,.37)-.035*lift);
+  turn("Chest",startle?-.065*w-.055*lift:-.030*w);
+  turn("Chest",(startle?.047:.059)*w,front);
+  turn("Head",startle?.087*w-.079*lift:-.065*w+.056*lift);
+  turn("Head",startle?.058*w:-.084*w,front);
   for(const side of ["L","R"]){
    const sign=side==="L"?1:-1;
+   const left=side==="L";
    turn("Clavicle_"+side,sign*(.08*w+.044*lift),front);
-   const pole=[sign*.81,-1,.32];
+   const pole=[sign*.60,-1,.22];
    if(startle){
-    arm(side,at(chest,[sign*.215,-.055+.058*lift,.265]),[sign*.24,1,.12],
-     [-sign,.24,-.25],w,.09,pole);
+    const hand=left?envelope(.055,.47,.78,1.84):envelope(.02,.38,1.05);
+    arm(side,at(chest,[sign*.199,-.084-sign*.043+.065*lift,.236-sign*.035]),[sign*.32,1,.16],
+     [-sign,.36,-.25],hand,.18-.11*lift,pole);
    }else{
-    arm(side,at(chest,[sign*.226,.022+.068*lift+sign*.02,.255]),[-sign*.17,1,.12],
-     [0,.12,-1],w,1.36,pole);
+    const hand=left?envelope(.13,.6,1.53,2.39):envelope(.04,.52,1.82);
+    const pump=left?envelope(.26,.61,.64,.98)+.53*envelope(.99,1.23,1.28,1.64):lift;
+    arm(side,at(chest,[sign*(.183+.016*pump),-.033+.11*pump-sign*.012,.202+.02*pump]),
+     [-sign*.27,1,.13],[-sign*.38,.12,-1],hand,1.05+.22*pump,pole);
    }
   }
  }else if(motion==="anger"||motion==="sadness"){
   const sad=motion==="sadness",w=sad?envelope(.12,1.05,2.24):envelope(.06,.52,1.85);
-  turn("SpineLower",.062*w);
-  turn("Chest",(sad?.092:.054)*w);
-  turn("Head",(sad?.21:.018)*w);
-  if(sad)turn("Head",.096*w,front);
+  const accent=sad?envelope(.68,1.42,1.60,2.47):envelope(.08,.31,.37,.73);
+  turn("SpineLower",.055*w);
+  turn("Chest",sad?.065*w+.032*accent:.05*w+.033*accent);
+  turn("Chest",(sad?-.048:.076)*w,yAxis);
+  turn("Head",sad?.193*envelope(.01,.86,2.35):.018*w+.036*accent);
+  turn("Head",sad?.14*accent:-.076*w,yAxis);
+  if(sad)turn("Head",.091*w,front);
   for(const side of ["L","R"]){
    const sign=side==="L"?1:-1;
-   turn("Clavicle_"+side,sign*(sad?-.081:.062)*w,front);
+   turn("Clavicle_"+side,sign*(sad?-.081*w-.036*accent:.062*w+.043*accent),front);
    if(sad){
-    arm(side,at(hips,[sign*.078,(seated?.13:.038)+sign*.036,.207]),
-     [-sign,-.22,.05],yAxis,w,.22,[sign*.57,-1,.18]);
+    const hand=side==="L"?envelope(.35,1.22,2.29,3.24):w;
+    arm(side,at(hips,[sign*.078-.017*w,(seated?.13:.038)+sign*.036,.207+sign*.014]),
+     [-sign,-.22,.05],yAxis,hand,.22,[sign*.57,-1,.18]);
    }else{
-    arm(side,at(hips,[sign*.225,seated?.116:.074,.179]),[0,-.72,.82],
-     front,w,1.36,[sign*.88,-1,-.15]);
+    arm(side,at(hips,[sign*.235,(seated?.094:.013)-sign*.027,.126-sign*.038]),[0,-1,.38],
+     front,w,1.18+.14*accent,[sign*.57,-1,-.09]);
    }
   }
  }else if(motion==="wave"){
-  const w=envelope(.08,.56,1.84,2.32),sway=Math.sin((time-.44)*10.2)*envelope(.34,.63,1.82,2.06);
-  turn("Head",-.07*w,front);
-  turn("Clavicle_R",-.073*w,front);
-  arm("R",at(chest,[-.338+.055*sway,.143-.014*sway*sway,.225]),
-   [.36*sway,1,.08],[1,-.36*sway,0],w,.04,[-.89,-1,.32]);
+  const w=envelope(.08,.56,1.84,2.32);
+  const phase=(time-.42)*9.73,amplitude=envelope(.32,.60,1.34,2.08);
+  const sway=Math.sin(phase)*amplitude,wrist=Math.sin(phase-.36)*amplitude;
+  const lead=envelope(0,.43,1.66,2.29);
+  turn("Chest",.059*lead,yAxis);
+  turn("Head",-.059*lead,yAxis);
+  turn("Head",-.066*w,front);
+  turn("Head",.061*envelope(.18,.53,.59,.99));
+  turn("Clavicle_R",-.106*lead,front);
+  arm("R",at(chest,[-.325+.044*sway,.135-.014*sway*sway+.022*envelope(.36,.57,.64,1),.220]),
+   [.36*wrist,1,.08],[1,-.36*wrist,.12*sway],w,.06,[-.66,-1,.22]);
  }else if(motion==="formalBow"||motion==="nod"||motion==="bow"){
-  // Start from the waist. Leave the pelvis, legs and seat anchor untouched.
+  // The neck leads a nod. In a bow it follows the waist and finishes
+  // straightening after the shoulders, with a small recovery at the top.
   const deep=motion!=="nod",w=deep?envelope(.10,.93,1.53,2.55):envelope(.06,.46,.75,1.37);
   const lean=w*(deep?(seated?.43:.62):.105);
+  const settle=deep?envelope(2.24,2.47,2.50,2.65):envelope(1.02,1.23,1.24,1.45);
   turn("Lumbar",.69*lean);
   turn("SpineLower",.22*lean);
-  turn("Chest",.09*lean);
-  turn("Head",deep?.105*w:.19*envelope(.10,.50,.72,1.30));
+  turn("Chest",.09*lean-.017*settle);
+  turn("Neck",deep?.058*envelope(.20,1.03,1.64,2.58):.064*envelope(.02,.36,.58,1.19));
+  turn("Head",(deep?.057*envelope(.24,1.10,1.73,2.63):.14*envelope(0,.40,.53,1.15))-.035*settle);
   if(deep)for(const side of ["L","R"]){
    const sign=side==="L"?1:-1;
    const target=seated?[sign*.154,.036,.195]:[sign*.207,-.063,.108];
@@ -294,18 +335,24 @@ export function poseAvatarV10Gesture(rig,pose,{motion,time=0,grip,actorScale=1,y
   }
  }else if(motion==="bellyLaugh"){
   const w=envelope(.12,.82,2.67,3.51),beat=Math.sin(14*time-1.2);
-  const squeeze=w*(.5+.5*beat),lean=(seated?.75:1)*(.26*w+.108*squeeze);
+  // A short intake of breath before folding forward. Stronger contractions
+  // at the start of each burst, followed by the neck and then the head.
+  const inhale=envelope(.01,.19,.24,.50),intensity=.74+.26*Math.cos((time-1.45)*4.6);
+  const squeeze=w*(.5+.5*beat)*intensity,lean=(seated?.75:1)*(.25*w+.129*squeeze-.060*inhale);
   turn("Lumbar",lean*.45);
   turn("SpineLower",lean*.25);
   turn("Chest",lean*.30);
   turn("Chest",.072*w*Math.sin(3*time),front);
-  turn("Head",-.16*w+.077*squeeze);
+  turn("Neck",-.037*inhale+.027*w*Math.sin(14*time-1.64));
+  turn("Head",-.152*w+.076*w*intensity*(.5+.5*Math.sin(14*time-2.13)));
+  turn("Head",-.063*w*Math.sin(3*time-.79),front);
   for(const side of ["L","R"]){
    const sign=side==="L"?1:-1;
    turn("Clavicle_"+side,sign*(.048*w+.084*squeeze),front);
    const mid=names.get("SpineMid")??chest;
-   const wrist=at(mid,[sign*.104,side==="R"?-.025:-.116,.173+.011*squeeze]);
-   arm(side,wrist,[-sign,-.10,.04],yAxis,w,.16,[sign*.76,-1,.19]);
+   const hand=side==="R"?envelope(.09,.73,2.78,3.53):envelope(.24,.93,2.53,3.35);
+   const wrist=at(mid,[sign*(.109-.005*squeeze),side==="R"?-.025:-.116,.173+.011*squeeze]);
+   arm(side,wrist,[-sign,-.10,.04],yAxis,hand,.16+.055*squeeze,[sign*.65,-1,.19]);
   }
  }else if(motion==="salute"){
   const formal=envelope(0,.30,1.93,2.20);
