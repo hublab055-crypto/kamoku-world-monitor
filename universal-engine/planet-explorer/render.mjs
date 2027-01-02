@@ -1138,7 +1138,8 @@ export function shipJetTransforms(v,input,cube){
 }
 
 import {crewStyle,pocketMeshes} from "./pocket-crew.mjs?v=8";
-import {present} from "./multiplayer.mjs?v=7";
+import {present} from "./multiplayer.mjs?v=9";
+import {playerLook,animalStyle} from "./player-animal.mjs?v=9";
 export class ExplorerRenderer{
  // The emergency landing site deliberately has no pioneer village in
  // the introductory mission. Keep its approach and on-foot views in sync.
@@ -2017,7 +2018,7 @@ export class ExplorerRenderer{
   this.henshinScene().room(xr,this.henshin);
  }
  drawPocketCrew(id,vp,transform,light,o){
-  const style=crewStyle(id),key="pocket-"+style;
+  const style=o.animalIndex??crewStyle(id),key="pocket-"+style;
   if(!this.shipCrewFallbacks.has(key+"head")){
    for(const [name,data] of Object.entries(pocketMeshes(style)))
     this.shipCrewFallbacks.set(key+name,new Mesh(this.gl,data));
@@ -2048,6 +2049,10 @@ export class ExplorerRenderer{
   return true;
  }
  drawAvatarV10(id,vp,transform,light,dt,options={}) {
+  if(!this.xrView&&(id==="player"||id==="monitor-port-player"||id==="buggy-seat:player")){
+   const animalIndex=animalStyle(this.playerAnimal);
+   if(animalIndex>=0)return this.drawPocketCrew(id,vp,transform,light,{...options,animalIndex});
+  }
   if(this.pocketCrew&&!this.xrView&&typeof id==="string"&&id!=="player"&&options.motion!=="crew_sword"){
    const crewId=id.startsWith("buggy-seat:")?id.slice(11):
     id==="monitor-ground-guide"||id==="monitor-port-guide"?"navigator":
@@ -5516,20 +5521,25 @@ export class ExplorerRenderer{
   const p=v.interior;
   const control=this.hangarBuggyControl?.();
   if(!p||p.buggyMounted||v.carrierDocking?.visitor||control?.mechAccess?.inside)return null;
-  const {model,outfit}=this.avatarV10.player;
+  const {model,outfit}=playerLook(this);
   return {zone:"ship:"+(p.deck||"upper"),x:p.x,z:p.z,model,outfit:outfit||"work",
    y:deckHeight(p.deck||"upper",p.z,p.hatchPassable,p.rampEndY),
    yaw:p.yaw||0,motion:v.seated?"Seated":p.greetings?.playerMoving?"walk":"idle"};
  }
  drawGuests(vp,light,dt,local,locate){
   present(this,local,dt,locate,(id,a,t)=>{
+   const animalIndex=animalStyle(t.model);
+   const transform=multiply4(translate(a.x,a.y,a.z),rotateY(t.zone.startsWith("ship:")?Math.PI-a.yaw:a.yaw));
+   if(animalIndex>=0){
+    this.drawPocketCrew(id,vp,transform,light,{animalIndex,motion:t.motion,moving:t.motion==="walk"||t.motion==="run"});
+    return projectScreen(vp,[a.x,a.y+(animalIndex===1?1.84:1.69),a.z]);
+   }
    this.guestFits??=new Map();
    const key=JSON.stringify([t.model,t.outfit]);
    if(this.guestFits.get(id)?.key!==key){
     const fit=normalizeAvatarV10("player",{model:t.model==="classic"?"ren":t.model,outfit:t.outfit});
     this.guestFits.set(id,{key,fit});
    }
-   const transform=multiply4(translate(a.x,a.y,a.z),rotateY(t.zone.startsWith("ship:")?Math.PI-a.yaw:a.yaw));
    this.drawAvatarV10(id,vp,transform,light,dt,{fitOverride:this.guestFits.get(id).fit,
     moving:t.motion==="walk"||t.motion==="run",motion:t.motion});
    return projectScreen(vp,[a.x,a.y+2.05,a.z]);
