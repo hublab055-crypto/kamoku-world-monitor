@@ -1,4 +1,4 @@
-import {mechFlightPoint} from "./mech-motion.mjs?v=m01-fall3";
+import {mechFlightPoint} from "./mech-motion.mjs?v=m01-water7";
 
 // A single grip frame for the rendered barrel and the projectile spawn point.
 export function gunMount(p,slot,yaw=p.gunYaw??p.yaw??0,pitch=p.gunPitch??p.aimPitch??0){

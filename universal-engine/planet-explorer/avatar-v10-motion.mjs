@@ -106,6 +106,18 @@ export function poseAvatarV10Gesture(rig,pose,{motion,time=0,grip,actorScale=1,y
   const frame=jointWorld(pose,rig.parents,joint);
   return add(frame.p,rotate(mul(offset,1/rig.scale),frame.q));
  };
+ if(motion==="mech_ladder"){
+  // Slide each hand along the sloping rails, alternating the loaded leg.
+  for(const [side,sign] of [["L",1],["R",-1]]){
+   const lift=Math.max(0,sign*Math.sin(time))*grip;
+   arm(side,native([sign*.36,1.17+.095*lift,.235+.06*lift]),[0,-1,0],[-sign,0,0],grip,1.1,[sign*.62,-1,-.25]);
+   for(const [joint,bend] of [["UpperLeg",-.82],["LowerLeg",1.33],["Foot",-.51]]){
+    const bone=pose[names.get(joint+"_"+side)];
+    if(bone)bone.rotation=combine(bone.rotation,angle([1,0,0],bend*lift));
+   }
+  }
+  return;
+ }
  // A real seated posture on a registered zabuton, not the standing idle pose.
  // Bone names are resolved from the GLB rig; missing optional leg joints are tolerated.
  const posture={

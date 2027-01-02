@@ -1,14 +1,14 @@
-import {mechFlightSnapshot,restoreMechFlight,flightAir} from "./mech-aerospace.mjs?v=m01-fall3";
+import {mechFlightSnapshot,restoreMechFlight,flightAir} from "./mech-aerospace.mjs?v=m01-water7";
 import {restoreMechCargo} from "./mech-cargo.mjs?v=20261229-mech-return";
-import {restoreMechSystems,mountMechPose,mechParkYaw} from "./mech-mission.mjs?v=m01-fall3";
-import {restoreMechGear,stepMech} from "./crew-mech.mjs?v=m01-line5";
+import {restoreMechSystems,mountMechPose,mechParkYaw} from "./mech-mission.mjs?v=m01-water7";
+import {restoreMechGear,stepMech} from "./crew-mech.mjs?v=m01-water7";
 import {restoreSortieStage,restoreHangarPose} from "./crew-sortie.mjs?v=20270101-bridge-five";
 import {restoreArmPrograms} from "./excavator-teach.mjs";
 import {restoreService} from "./fleet-service.mjs?v=m01-20270102";
 import {CAROUSEL_SLOTS,HangarCarousel} from "./hangar-carousel.mjs?v=20261222-turret-direct";
 import {restoreSurfacePose,surfacePoseSnapshot,surfaceHeight} from "./buggy-surface-drive.mjs?v=20270101-bridge-five";
 import {geoLocal} from "./geo.mjs";
-import {PURCHASED_TYPES,purchasedSpec,purchasedVehicleVisual,restoreArm} from "./purchased-vehicle.mjs?v=m01-line5";
+import {PURCHASED_TYPES,purchasedSpec,purchasedVehicleVisual,restoreArm} from "./purchased-vehicle.mjs?v=m01-water7";
 import {FloorFabrication,engineVisual} from "./floor-fabrication.mjs?v=20261222-turret-direct";
 import {newWorkpieceId} from "./workshop-parts.mjs?v=20261206-identity";
 import {stepDrive,footprint,drivingSurface,vehiclePoint} from "./buggy-drive.mjs?v=20270101-bridge-five";
@@ -62,14 +62,19 @@ export class VehicleFleet{
   if(!v)return false;
   const a=v.surfacePose,f=restoreMechFlight(a.mechFlight),at=geoLocal(ctx.controller.origin.lat,ctx.controller.origin.lon,a.lat,a.lon,ctx.controller.terrain.planet.radiusM),x=at.eastM,z=at.northM;
   const h=ctx.flightGround?.(x,z)??surfaceHeight(ctx.controller,x,z);if(!f||!Number.isFinite(h))return false;
-  const p={...f,x,z,y:h+f.lift,yaw:a.yaw,space:false,freeSpace:flightAir(h+f.lift,ctx.flightEnvironment).space,speed:Math.hypot(f.vx,f.vz),engine:true,standRequested:true,mechStance:1,fuel:v.mechSystems.fuel,charge:v.mechSystems.fuel,hull:v.mechSystems.hull,spec:{...v.spec,eyeHeight:4.42},bootRemaining:0};
+  if(f.inWater){
+   const depth=ctx.mechSurface?.(x,z)?.depth;
+   if(!depth)return false;
+   f.waterDepth=depth;f.depth=Math.min(depth,f.depth);
+  }
+  const p={...f,x,z,y:h+f.lift-(f.depth||0),yaw:a.yaw,space:false,freeSpace:flightAir(h+f.lift,ctx.flightEnvironment).space,speed:Math.hypot(f.vx,f.vz),engine:true,standRequested:true,mechStance:1,fuel:v.mechSystems.fuel,charge:v.mechSystems.fuel,hull:v.mechSystems.hull,spec:{...v.spec,eyeHeight:4.42},bootRemaining:0};
   this.activeId=v.id;this.surfaceActive=true;this.drive=p;return true;
  }
  park(){const v=this.get(this.activeId),p=this.drive,b=v&&this.bayPose(v.bay);if(!v||!p||this.surfaceActive||Math.abs(p.speed)>.1||Math.hypot(p.x-b.x,p.z-b.z)>.65)return false;this.abort();return true;}
  abort(){this.drive=null;this.activeId=null;this.surfaceActive=false;}
  obstacles(exclude=this.activeId){return this.vehicles.filter(v=>v.id!==exclude&&!v.surfacePose).map(v=>({... (v.hangarPose||this.bayPose(v.bay)),spec:v.spec}));}
  tick(input,dt,world,obstacles=[]){if(!this.drive)return;const p=this.drive;
- if(p.spec.mech){if(world.space){this.drive=stepMech(p,input,dt,{space:true,blocked:world.blocked});const systems=this.get(this.activeId)?.mechSystems;if(systems){systems.fuel=this.drive.fuel??systems.fuel;systems.hull=this.drive.hull??systems.hull;}return;}const ground=(x,z)=>world.surface&&world.flightGround?world.flightGround(x,z):drivingSurface({...p,x,z},{...world});this.drive=stepMech(p,input,dt,{surface:world.surface,ground,environment:world.flightEnvironment,blocked:(a,b)=>(!world.surface||(b.lift??0)<.05&&(a.lift??0)<.05)&&drivingSurface(b,world)===null||((b.lift??0)<3&&collides(b,[...(world.surface?[]:this.obstacles()),...obstacles]))||world.blocked?.(a,b)});const systems=this.get(this.activeId)?.mechSystems;if(systems){systems.fuel=this.drive.fuel??systems.fuel;systems.hull=this.drive.hull??systems.hull;}const service=this.get(this.activeId)?.service;if(service)for(const k of Object.keys(service.distance))service.distance[k]+=Math.hypot(this.drive.x-p.x,this.drive.z-p.z);return;}
+ if(p.spec.mech){if(world.space){this.drive=stepMech(p,input,dt,{space:true,environment:world.flightEnvironment,blocked:world.blocked});const systems=this.get(this.activeId)?.mechSystems;if(systems){systems.fuel=this.drive.fuel??systems.fuel;systems.hull=this.drive.hull??systems.hull;}return;}const ground=(x,z)=>world.surface&&world.flightGround?world.flightGround(x,z):drivingSurface({...p,x,z},{...world});this.drive=stepMech(p,input,dt,{surface:world.surface,ground,water:world.mechSurface,environment:world.flightEnvironment,blocked:(a,b)=>(!world.surface||(b.lift??0)<.05&&(a.lift??0)<.05)&&drivingSurface(b,world.mechSurface?{...world,ground}:world)===null||((b.lift??0)<3&&collides(b,[...(world.surface?[]:this.obstacles()),...obstacles]))||world.blocked?.(a,b)});const systems=this.get(this.activeId)?.mechSystems;if(systems){systems.fuel=this.drive.fuel??systems.fuel;systems.hull=this.drive.hull??systems.hull;}const service=this.get(this.activeId)?.service;if(service)for(const k of Object.keys(service.distance))service.distance[k]+=Math.hypot(this.drive.x-p.x,this.drive.z-p.z);return;}
  const q=stepDrive(p,input,dt,world);
  if(Number.isFinite(p.trailerAngle)){const turn=q.yaw-p.yaw;const follow=q.speed*Math.sin(p.trailerAngle)*Math.min(.05,dt)/1.25;q.trailerAngle=Math.max(-.65,Math.min(.65,p.trailerAngle+turn-follow));}
  this.drive=drivingSurface(q,world)===null||collides(q,[...(world.surface?[]:this.obstacles()),...obstacles])||world.blocked?.(p,q)?{...p,speed:0,rpm:q.rpm,steer:q.steer,...(p.spec.twoWheeler?{bank:0}:{})}:q;

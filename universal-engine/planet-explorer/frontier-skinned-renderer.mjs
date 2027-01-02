@@ -25,7 +25,7 @@ import {shaderBodyParams,shaderSwimParams,isBodySurface} from "./avatar-v10-body
 import {createAvatarV10BodyMesh,createAvatarV10FootMeshes} from "./avatar-v10-body-mesh.mjs?v=20261115-feet";
 import {createAvatarV10ProceduralBody} from "./avatar-v10-procedural-body.mjs?v=20270101-bridge-five";
 import {createAvatarV10InspectionMeshes} from "./avatar-v10-inspection-mesh.mjs?v=20270101-bridge-five";
-import {parseFrontierRig,poseFrontierRig,matIdentity,matMultiply} from "./frontier-animated.mjs?v=portrait20";
+import {parseFrontierRig,poseFrontierRig,matIdentity,matMultiply} from "./frontier-animated.mjs?v=m01-water7-trio23";
 import {normalizeAvatarAnatomy} from "./avatar-anatomy-schema.mjs?v=20261118-obstetric";
 import {currentXRMotionActorPose} from "./xr-motion-actor.mjs?v=20261118-vr-mocap";
 import {isAvatarHandDetail,preserveAvatarSkinDetail} from "./avatar-v10-skin-detail.mjs?v=20270101-hands";
@@ -615,7 +615,7 @@ export class SkinnedFrontierAsset{
   }
   return this.inspectionMeshes;
  }
- pose(id,dt,{viseme=null,moving=false,motion="idle",talking=false,giving=false,motionProgress=null,variant="overhead",hand="right",time=null,gesture=null,lookAt=null,shipSeatTop}={}){
+ pose(id,dt,{viseme=null,moving=false,motion="idle",talking=false,giving=false,motionProgress=null,variant="overhead",hand="right",time=null,gesture=null,lookAt=null,shipSeatTop,seatBlend}={}){
   let state=this.instances.get(id);
   if(!state){state={elapsed:0,face:0,kind:"idle",previous:null,fade:0};this.instances.set(id,state);}
   const kind=Number.isFinite(shipSeatTop)?"Seated":giving?"gift":motion!=="idle"?motion:moving?"walk":talking?"talk":"idle";
@@ -627,7 +627,7 @@ export class SkinnedFrontierAsset{
    options.humanMotion=true;
    options.phase=actorPhase(id);
   }
-  if(Number.isFinite(shipSeatTop))options.shipSeatPose=true;
+  if(Number.isFinite(shipSeatTop)){options.shipSeatPose=true;options.seatBlend=seatBlend;}
   if(lookAt)options.lookAt=lookAt;
   if(gesture)options.gesture=gesture;
   if(!Number.isFinite(shipSeatTop)&&(id==="player"||id==="editor")){

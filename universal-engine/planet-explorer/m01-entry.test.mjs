@@ -30,10 +30,12 @@ test("cruise anticipates high terrain and brakes",()=>{
  const {input}=mechNavigationInput(base,{goal:{x:0,y:0,z:-600},radius:2},{ground:(x,z)=>z< -90?170:0,cruiseY:120});
  assert.ok(input.vertical>0&&input.travelSpeed<=40);
 });
-test("seated body tracks the sliding cushion and stays grounded on approach",()=>{
+test("boarding uses a fixed cushion and stays grounded on approach",()=>{
  for(let i=0;i<=100;i++){
   const b=boardingPose(i/100);
+  assert.equal(b.seatZ,.03);
   if(i<38)assert.equal(b.y,0);
+  if(b.climb>0&&b.climb<.9){assert.equal(b.grip,1);assert.equal(b.turn,0);}
   if(b.sit>0)assert.equal(b.turn,Math.PI);
   if(b.enter>0)assert.ok(b.sit===1&&Math.abs(b.z-b.seatZ)<.04);
  }
@@ -107,7 +109,7 @@ test("the dismount camera follows the parked chassis in local terrain coordinate
  const job={exit:true,at:{x:1300,z:-720,y:48,yaw:Math.PI/2},spot:{x:1302.3,z:-720},item:{boardTime:1},stance:1,elapsed:0};
  const camera={};
  const seated=accessCamera(job,camera,1300,-720);
- assert.equal(seated.pos[1],48.88);
+ assert.equal(seated.pos[1],48.88);assert.equal(seated.concealed,true);
  const high=camera.eye[1];
  job.elapsed=2;job.item.boardTime=.4;
  const ladder=accessCamera(job,camera,1300,-720);
