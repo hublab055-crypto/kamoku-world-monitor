@@ -577,6 +577,7 @@ export function installVehicleFleet(panel,model,ledger,getVoyage,getGround,log,o
   const occupied=targetButtons.markers(visible?lockCandidates:[],project,p?.lockId);
   destinationButtons.markers(visible?navCandidates.filter(t=>!t.waypoint||t.id===navJob?.id):[],project,navJob?.id,{limit:5,occupied});
  },
+ selectDestination,cancelPeer(){if(navJob?.id.startsWith("nav:crew:"))cancelNavigation("ロック解除");},
  get mechAccess(){return pendingBoard;},
  get surfaceLook(){return {yaw:lookYaw,pitch:lookPitch};},
  turnSurface(dx,dy){if(!model.fleet.surfaceActive)return false;if(model.fleet.drive?.spec?.mech)model.fleet.drive.lookDelay=2;lookYaw=Math.atan2(Math.sin(lookYaw+dx*.006),Math.cos(lookYaw+dx*.006));lookPitch=Math.max(-1.25,Math.min(1.25,lookPitch-dy*.004));if(model.fleet.drive?.spec?.mech)model.fleet.drive.aimPitch=lookPitch;return true;},

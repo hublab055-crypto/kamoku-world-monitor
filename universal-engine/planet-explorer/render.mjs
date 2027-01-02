@@ -1120,7 +1120,7 @@ export function shipJetTransforms(v,input,cube){
 }
 
 import {crewStyle,pocketMeshes} from "./pocket-crew.mjs?v=8";
-import {present} from "./multiplayer.mjs?v=12";
+import {present} from "./multiplayer.mjs?v=13";
 import {playerLook,animalStyle} from "./player-animal.mjs?v=9";
 export class ExplorerRenderer{
  // The emergency landing site deliberately has no pioneer village in
@@ -2238,7 +2238,7 @@ export class ExplorerRenderer{
  drawHostileMech(vp,base,unit){
   const root=multiply4(base,rotateY(-unit.yaw)),tint=unit.checking?[1,.74,.34]:unit.security?[.48,.82,1]:unit.flash>0?[1,.55,.35]:[.68,.37,.30];
   const jets=[];
-  const parts=mechVisual({id:"hostile",gear:unit.utility?{hand:"drill",left:"grapple",shoulder:"none"}:{hand:"autocannon",shoulder:"cannon"}},{x:0,y:0,z:0,yaw:0,mechStance:unit.stance??(unit.utility?.8:unit.security?0:1),thrust:unit.thrust,boost:unit.boost,jetTime:performance.now()*.001,gaitPhase:unit.gaitPhase??0,gaitBlend:unit.gaitBlend??0,gaitForward:1,actionTime:unit.actionTime??0,actionSlot:"hand"});
+  const parts=mechVisual({id:"hostile",spec:{frame:unit.frame},gear:unit.utility?{hand:"drill",left:"grapple",shoulder:"none"}:{hand:"autocannon",shoulder:"cannon"}},{x:0,y:0,z:0,yaw:0,mechStance:unit.stance??(unit.utility?.8:unit.security?0:1),thrust:unit.thrust,boost:unit.boost,jetTime:performance.now()*.001,gaitPhase:unit.gaitPhase??0,gaitBlend:unit.gaitBlend??0,gaitForward:1,actionTime:unit.actionTime??0,actionSlot:"hand"});
   for(const p of parts)for(const q of p.details??[]){const mesh=this.ownerPrimitiveMeshes[q.shape];if(!mesh)continue;
    const rotation=multiply4(rotateY(q.ry??0),q.axis==="x"?rotZ(-Math.PI/2):rotX(q.rx??0)),scale=scale3(q.w,q.h,q.d),local=q.center?multiply4(translate(0,-q.h/2,0),scale):scale;
    const m=multiply4(root,multiply4(translate(q.x,q.y,q.z),multiply4(rotation,local)));
@@ -3361,7 +3361,56 @@ export class ExplorerRenderer{
    mark(p,p.form===0?6.5:p.form===1?2.35:4.65,{id:p.id});
   }
  }
+ drawUniverse(vp,base=null){
+  const state=this.onlineUniverse;
+  if(!state)return;
+  const mul=multiply4,L=[.58,.96,.43],radius=base?.radius;
+  const local=point=>{
+   const {eastM,northM}=geoLocal(base.lat,base.lon,point.lat,point.lon,radius);
+   const x=eastM-base.cx,z=northM-base.cz;
+   return Number.isFinite(x+z)&&Math.hypot(x-base.x,z-base.z)<3500?[x,point.y,z]:null;
+  };
+  const mark=(id,p,text,locked)=>{
+   if(this.xrView)return;
+   const screen=projectScreen(vp,p);
+   if(!screen?.onScreen)return;
+   const tags=this.universeTags??=new Map();
+   if(!tags.has(id)){
+    const el=document.createElement("span");el.className="crew-tag";
+    this.canvas.parentElement.append(el);tags.set(id,el);
+   }
+   const tag=tags.get(id);
+   tag.hidden=false;tag.style.left=100*screen.u+"%";tag.style.top=100*screen.v+"%";
+   tag.style.color=locked?"#ffe993":"#8ff8e4";
+   tag.textContent=(locked?"◎ ":"◇ ")+text;
+  };
+  for(const {nav:n,name,id,pos,locked} of state.contacts){
+   if(base&&n.body!==base.body)continue;
+   const point=base?n.pad&&local(n.pad):pos;
+   const shipYaw=base?n.pad?.yaw:(n.yaw-(this.shipVoyage?.attitudeYawDeg||0))*DEG;
+   if(point){
+    const docked=base&&["ground","docked","landed"].includes(n.phase);
+    const model=mul(translate(...point),mul(rotateY(shipYaw),rotX(docked?0:n.pitch*DEG)));
+    this.drawMesh(docked?this.surfaceShipMeshes[n.open?1:0]:this.shipGearUpMesh,mul(vp,model),L,1,.83,[.85,1,1]);
+    const metres=Math.hypot(point[0]-(base?.x||0),point[2]-(base?.z||0),base?0:point[1]);
+    mark("ship"+id,[point[0],point[1]+10,point[2]],name+" 艦　"+Math.round(metres)+" m",locked);
+   }
+   const m=n.mech;
+   if(!m||!!base===m.space)continue;
+   let p;
+   if(base&&n.ground){p=local(n.ground);if(p)p[1]=m.y;}
+   if(!base&&point){
+    const q=shipLocalToWorld(point[0],point[2],shipYaw,m.x,m.z);
+    p=[q.x,point[1]+m.y,q.z];
+   }
+   if(!p)continue;
+   this.drawHostileMech(vp,translate(...p),{security:true,stance:1,yaw:m.yaw-(base?0:shipYaw),frame:m.frame,
+    thrust:m.space,gaitPhase:this.windClock*7,gaitBlend:m.moving?1:0});
+   mark("mech"+id,[p[0],p[1]+5,p[2]],name+" "+m.frame,locked);
+  }
+ }
  frame(state,dt=1/60){
+  if(this.universeTags)for(const tag of this.universeTags.values())tag.hidden=true;
   this.windClock=(globalThis.performance?.now?.()||0)/1000%10000;
   // Visual-only frame time continues while law simulation is paused in custody.
   if(this.captureFX)this.captureFX.elapsed=Math.min(CAPTURE_DURATION_SECONDS,
@@ -3829,6 +3878,7 @@ export class ExplorerRenderer{
      this.drawMesh(this.flybyDebris,multiply4(vp,multiply4(inertialModel,translate(0,0,offset))),[1,1,1],1,1);
     }
    }
+   if(this.onlineUniverse&&v.canTranslate)this.drawUniverse(vp);
    const contacts=shipSensorContacts(v,this.shipCombat);
    this.shipTargets=[];
    if(phase.showGlobe&&opening){
@@ -3877,10 +3927,10 @@ export class ExplorerRenderer{
    if(phase.showGlobe&&phase.showGround)gl.clear(gl.DEPTH_BUFFER_BIT);
    // Entry needs the *destination's* terrain before the player reaches it.
    // Exactly the same geodetic pad is later used to place the visible hull.
-   const arrival=arriving&&
+   const arrival=(arriving||v.sharedReplica&&v.isGrounded())&&
     this.shipArrivalPreview?.bodyId===v.flightBodyId?this.shipArrivalPreview:null;
    const groundTerrain=arrival?.terrain||this.terrain;
-   let site=(v.sharedReplica&&(arriving?v.landingSite:v.launchSite))||arrival?.site||(arriving&&v.flightBodyId!==this.planet.id?null:
+   let site=(v.sharedReplica&&(arriving||v.status==="landed"?v.landingSite:v.launchSite))||arrival?.site||(arriving&&v.flightBodyId!==this.planet.id?null:
     this.surfaceStarship?.present(this.planet.id)?this.surfaceStarship:
     v.launchSite?.bodyId===this.planet.id?v.launchSite:null);
    let residualEast=preEntry?.airEast??v.airEast??0,residualNorth=preEntry?.airNorth??v.airNorth??0,cloudCenterEast=0,cloudCenterNorth=0;
@@ -3917,6 +3967,8 @@ export class ExplorerRenderer{
      terrainSurface(groundTerrain,site.lat,site.lon).elevationM;
     const groundMatrix=multiply4((preEntry||v.monitorBelly&&["entry","atmosphere"].includes(v.status))&&!chase?inertialModel:multiply4(rotX(["entry","atmosphere","ascent"].includes(v.status)?-nose:0),rotateY(["entry","atmosphere","vtol","ascent"].includes(v.status)?yaw:-(site.yaw||0))),
      translate(-residualEast,-pad-2.0-phase.lift,-northSign*residualNorth));
+    if(this.onlineUniverse)this.drawUniverse(multiply4(vp,groundMatrix),{lat:site.lat,lon:site.lon,radius:groundTerrain.planet.radiusM,
+     body:groundTerrain.planet.id,cx:0,cz:0,x:residualEast,z:residualNorth});
     const approachWeather=arrival?.weather?.sample?.(site.lat,site.lon,pad)||(!arrival?this.sceneWeather?.sample(site.lat,site.lon,pad):{});
     const localPressure=bodyById(groundTerrain.planet.id)?.pressure??1;
     const approachOptics=environmentOptics({planet:groundTerrain.planet,lat:site.lat,lon:site.lon,pressure:localPressure,weather:approachWeather,heightM:phase.lift,quality:this.adaptiveTerrainLOD.level});
@@ -5903,6 +5955,7 @@ export class ExplorerRenderer{
    for(const mesh of this.settlementDecor)this.drawMesh(mesh,vp,light,1,.72);
    if(!high)this.drawHarbor(vp,light,s,radius);
    const starship=this.surfaceStarship;
+   if(this.onlineUniverse)this.drawUniverse(vp,{lat:s.origin.lat,lon:s.origin.lon,body:this.planet.id,radius:this.planet.radiusM,cx:this.cx,cz:this.cz,x:s.x-this.cx,z:s.z-this.cz});
    if(landing){
      const {gx,gz,height,descent,matrix}=landing;
      if(["landing","recall"].includes(starship.flight)){
@@ -6103,8 +6156,8 @@ export class ExplorerRenderer{
    {action:"hit",progress:Math.max(0,Math.min(1,1-(this.playerHitSeconds||0)/.48))}:
    activeDaily?.action&&!marinePose&&!this.marine?.fishing?.casting&&!this.sceneActions?.active?
    activeDaily:baseMotion;
-  this.drawGuests(vp,light,dt,drivingBuggy||pilotEntry||s.travelMode!=="walk"||this.fauna?.mount?null:{
-   zone:"ground:"+this.planet.id+":"+this.planet.seed,x:s.lat,z:s.lon,y:y0,yaw:viewS.yaw||0,
+  this.drawGuests(vp,light,dt,!this.onlineUniverse&&(drivingBuggy||pilotEntry||s.travelMode!=="walk"||this.fauna?.mount)?null:{
+   zone:"ground:"+this.planet.id+(this.onlineUniverse?"":":"+this.planet.seed),x:s.lat,z:s.lon,y:y0,yaw:viewS.yaw||0,
    motion:["mine","wave","run"].includes(playerMotion.action)?playerMotion.action:viewS.moving?"walk":"idle"
   },t=>{
    const p=geoLocal(s.origin.lat,s.origin.lon,t.x,t.z,this.planet.radiusM);
@@ -6237,6 +6290,7 @@ export class ExplorerRenderer{
   return "ground";
  }
  destroy(){
+   for(const tag of this.universeTags?.values()??[])tag.remove();
    for(const mesh of this.fleetMechs?.values()??[])mesh.destroy();
    for(const layer of this.shipFlightClouds)layer.mesh.destroy();this.shipFlightClouds=[];
    for(const cache of [this.stationGreenery,this.habitatGreenery])if(cache)for(const meshes of cache.values())for(const m of meshes)m.destroy();

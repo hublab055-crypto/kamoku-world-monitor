@@ -60,7 +60,7 @@ import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20270101-bridge-five";
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20270101-bridge-five";
 import {SHIP_NOSE,SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20270101-forward";
 import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20270101-bridge-five";
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=m02-2-flight11-mech-shield1";
+import {installHangarBuggy,HangarBuggy} from "./hangar-buggy.mjs?v=m02-2-flight11-mech-shield1-cosmos13";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=viseme5";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
@@ -94,7 +94,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=ecology1";
 import {Weather} from "../planet/weather-engine.mjs?v=ecology1";
 import {ExplorerController} from "./controller.mjs?v=ecology1";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=ecology1";
-import {ExplorerRenderer} from "./render.mjs?v=m02-2-animals9-rin41c-points3-flight11-mech-shield1-fleet12";
+import {ExplorerRenderer} from "./render.mjs?v=m02-2-animals9-rin41c-points3-flight11-mech-shield1-fleet12-cosmos13";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {RESCUE_STAGES,COMMS,RESCUE_WAVES,prepareRescueWave,waveTargets,rescueState,advanceRescueWave,recordRetreat,acceptStarway,RESCUE_M01,isRescueM01} from "./monitor-episode.mjs?v=20270101-departure-rescue";
@@ -910,6 +910,7 @@ function init(saved=null){
    excavation=new ExcavationLedger(saved?.v0_excavation?.ledger||restoredWorld?.excavation);
   controller=saved?ExplorerController.fromSnapshot(terrain,saved.explorer):new ExplorerController(terrain);
   surfaceShip=SurfaceStarship.fromSnapshot(saved?.v0_aa?.ship);
+  restoreMechs(hangarBuggy?.model?.fleet,saved?.v0_aa?.mechs);
   if(voyage?.interior?.personalCabin){
    if(saved?.v0_aa?.voyage?.interior?.personalCabin)surfaceShip.personalCabin=voyage.interior.personalCabin;
    else voyage.interior.personalCabin=surfaceShip.personalCabin;
@@ -1027,7 +1028,7 @@ function init(saved=null){
    renderer.ownerWorld=ownerWorld;
    renderer.designPreview=()=>designStudio?.preview;
    renderer.shipModeling=()=>shipModeling?.model;
-   renderer.hangarBuggy=()=>hangarBuggy?.model;
+   renderer.hangarBuggy=()=>crewTestState?.visitor?universeCrew.model:hangarBuggy?.model;
     renderer.hangarBuggyControl=()=>hangarBuggy;
    renderer.shipModelingControl=()=>shipModeling;
    if(constructionUI)constructionUI.system=constructions;
@@ -1409,7 +1410,7 @@ function doFrame(t,source="window",xrFrameInput=null){
   if(socialButton){socialButton.style.display=voyage?.active&&!voyage.seated&&!voyage.carrierDocking?.visitor?"block":"none";if(!voyage?.active||voyage.carrierDocking?.visitor)document.getElementById("ship-crew-social").style.display="none";}
  if(voyage?.isCarrierDocked?.())voyage.interior.rampEndY=-2;
  if(voyage?.interior&&voyage.isGrounded?.())voyage.interior.rampEndY=rampEndHeight((x,z)=>shipGroundHeight(terrain,surfaceShip,x,z));
- shipModeling?.update();hangarBuggy?.update(dt);sharedCrew.frame(dt);deckOperationsUI?.update();
+ if(!crewTestState?.visitor){shipModeling?.update();hangarBuggy?.update(dt);sharedCrew.frame(dt);deckOperationsUI?.update();}
  pilotPanel?.update(Boolean(voyage?.seated&&!xrUI?.active));
  updateAvatarDaily(dt);
  const portableZone=portablePlayerZone();
@@ -1496,9 +1497,9 @@ function doFrame(t,source="window",xrFrameInput=null){
   // The caller also receives the actual displacement for XR diagnostics.
   const shipMove=source==="xr"?applyShipVRWalk(voyage,dt,xrFrameInput):null;
   if(crewTestState){
-   if(!sharedCrew.flying&&!sharedCrew.guest)voyage.tickAirlock?.(dt);
+   if(!crewTestState.visitor&&!sharedCrew.flying&&!sharedCrew.guest)voyage.tickAirlock?.(dt);
    voyageUI?.render(dt);
-   if(!sharedCrew.guest&&!$("avatar-v10-dialog").open)voyage.interior.greetings.advance(voyage.interior,shipWorldDt,crewAvatarReady,{status:voyage.status,autopilot:voyage.autopilot,voyage:sharedCrew.flying?voyage:undefined});
+   if(!crewTestState.visitor&&!sharedCrew.guest&&!$("avatar-v10-dialog").open)voyage.interior.greetings.advance(voyage.interior,shipWorldDt,crewAvatarReady,{status:voyage.status,autopilot:voyage.autopilot,voyage:sharedCrew.flying?voyage:undefined});
    crewVoice?.observe(voyage.interior);
    // XR owns its own stereo draw frame. Never start extra window RAF loops.
    if(source==="window"){renderer.frame(controller,dt);shipCombatUI?.update(0,{vr:false,mechanismDt:dt});requestAnimationFrame(doFrame);}
@@ -2478,7 +2479,7 @@ function captureGame(){
    solarSystem.sync(planet.timeDays);
    solarSystem.store(solarSystem.currentId,state);
    const savedVoyage=crewTestState?crewTestState.voyage:voyage;
-   state.v0_aa={schemaVersion:1,solarSystem:solarSystem.snapshot(),voyage:savedVoyage?.active?savedVoyage.snapshot():null,ship:surfaceShip?.snapshot()||null};
+   state.v0_aa={schemaVersion:1,solarSystem:solarSystem.snapshot(),mechs:savedMechs(hangarBuggy?.model?.fleet),voyage:savedVoyage?.active?savedVoyage.snapshot():null,ship:surfaceShip?.snapshot()||null};
   }
   return state;
 }
@@ -2735,6 +2736,8 @@ function prepareShipArrival(){
   visitedSave:solarSystem.load(voyage.flightBodyId),
   days:solarSystem.days,preferredSite:voyage.landingSite||voyage.launchSite
  });
+ const nearby=universeCrew.destination(preview.terrain,evaluateStarshipPad);
+ if(nearby)preview.site=nearby;
  if(!voyage.setLandingSite(preview.site))throw Error("着陸地点を航行記録に設定できません");
  shipArrivalPreview=preview;
  if(monitorEdition&&monitorLesson?.opening)preview.emergencyClearance=buildEmergencyClearance(preview.terrain,preview.site);
@@ -2792,7 +2795,7 @@ function travelToCelestial(id,flightDays,stayAboard=false){
    next.v0_8s={...new TownLife().snapshot(),coins:current.v0_8s.coins};
   solarSystem.arrive(id,flightDays);
   next.planet.timeDays=solarSystem.days;
-  next.v0_aa={schemaVersion:1,solarSystem:solarSystem.snapshot(),
+  next.v0_aa={schemaVersion:1,solarSystem:solarSystem.snapshot(),mechs:current.v0_aa?.mechs,
    voyage:stayAboard?voyage?.snapshot():null,ship:surfaceShip?.snapshot()||null};
   running=false;init(next);
   if(!$("fatal").hidden)throw Error($("fatal").textContent);
@@ -4389,7 +4392,7 @@ function mechNavigationContacts(p){
    const resource=t.faction==="resource",radius=resource?4.2:t.type==="station"?100:t.hull==="carrier"?42:t.hull==="cargo"?22:12;
    out.push({id:"nav:space:"+t.id,name:t.name,faction:t.faction,x,y,z,approach:{x,y:y-(resource?2.2:0),z},radius});
   }}
-  return out;
+  return [...universeCrew.mechTargets(p),...out];
  }
  if(!activeMechPose())return [];
  const site=surfaceShip?.present(solarSystem.currentId)?surfaceShip:null,frame=site&&crewShipFrame(controller,site),out=[];
@@ -4403,7 +4406,7 @@ function mechNavigationContacts(p){
   out.push({id:"nav:resource:"+n.id,name:node.name||"鉱床",faction:"resource",x:n.x,y:y+.7,z:n.z,approach:{x:n.x,y,z:n.z},radius:2.8});
   if(out.length>=16)break;
  }
- return out;
+ return [...universeCrew.mechTargets(p),...out];
 }
 function buggySurfaceContext(){
  if(!controller||!terrain||!solarSystem)return null;
@@ -5448,11 +5451,98 @@ function updateRtsMarkers(projected){
 
 
 /* v0.7h Compact HUD: collapse large toolbars, retaining all existing actions. */
-import {setupCrew,meetingSpot,drawSector} from "./multiplayer.mjs?v=12";
+import {setupCrew,meetingSpot,drawSector} from "./multiplayer.mjs?v=13";
 import {installPlayerAnimals,animalStyle} from "./player-animal.mjs?v=solo10";
 const playerAnimals=installPlayerAnimals(()=>renderer,()=>appearance.baseModelId);
-import {sharedFlight} from "./shared-flight.mjs?v=11";
+import {sharedFlight} from "./shared-flight.mjs?v=13";
 const sharedCrew=sharedFlight(()=>({v:voyage,b:hangarBuggy?.model,planet,exit:exitCrewTest}),$("crew-travel"),$("crew-phase"),()=>$("crew-dialog").close(),log);
+import {universeRoom} from "./universe-room.mjs?v=13";
+import {ramp as visitorRamp,savedMechs,restoreMechs} from "./universe-net.mjs?v=13";
+function crewQuickSave(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||localStorage.getItem(PRE_FRONTIER_SAVE_KEY)||"null");
+  return saved?.format==="ue/explorer-demo"&&saved.version===1?saved:null;
+ }catch{return null;}
+}
+function universeContext(){
+ return {v:voyage,b:hangarBuggy?.model,controls:hangarBuggy,driving:hangarBuggy?.surfaceDriving,
+  planet,sys:solarSystem,ctl:controller,ship:surfaceShip,renderer};
+}
+const universeCrew=universeRoom(universeContext,{
+ ready(){
+  if(monitorEdition||!renderer||xrUI?.active)return false;
+  if(crewTestState)exitCrewTest();
+  return true;
+ },
+ allowed:()=>canDepartCelestial().ok&&!fauna?.mount&&!access?.inside,
+ slots(node,clear){
+  node.replaceChildren();
+  const add=(name,read)=>{
+   const btn=document.createElement("button");btn.type="button";btn.textContent=name;
+   btn.onclick=()=>{
+    if(crewTestState||!confirm("未保存の進行を破棄して「"+name+"」を読み込みますか？"))return;
+    try{
+     const data=read();if(!data)throw Error("セーブがありません");
+     clear();running=false;init(data);updateHUD();$("u-note").textContent=name+" で参加";
+    }catch(e){$("u-note").textContent=e.message;}
+   };
+   node.append(btn);
+  };
+  try{
+   if(crewQuickSave())add("クイックセーブ",crewQuickSave);
+   for(const {id,slot} of slotIndex(localStorage))if(slot)add(id+" "+slot.name,()=>readSlot(localStorage,id)?.game);
+  }catch{}
+  if(!node.childElementCount)node.textContent="現在の冒険で参加中";
+ },
+ board(host){
+  if(crewTestState)return null;
+  startCrewTest();
+  if(!crewTestState)return null;
+  voyage.sharedReplica=true;voyage.originId=host.body;voyage.hatchOpen=host.open;
+  Object.assign(voyage.interior,{deck:"lower",x:0,z:8.5,yaw:Math.PI});
+  crewTestState.visitor=true;
+  return {v:voyage,model:new HangarBuggy()};
+ },
+ preview(v,n){
+  if(n.body===planet.id||!n.pad||renderer.shipArrivalPreview?.bodyId===n.body)return;
+  try{
+   renderer.shipArrivalPreview=prepareShipArrivalTerrain({destinationId:n.body,visitedSave:solarSystem.load(n.body),
+    days:solarSystem.days,preferredSite:{...n.pad,bodyId:n.body}});
+  }catch{renderer.shipArrivalPreview=null;}
+ },
+ exit:exitCrewTest,
+ height:(x,z)=>surfaceHeight(controller,x,z),
+ mapTarget(n){
+  if(!canDepartCelestial().ok)return "現在は合流できません";
+  if(n.body!==solarSystem.currentId){
+   const r=startCelestialVoyage(n.body);return r.message;
+  }
+  const pad=universeCrew.destination(terrain,evaluateStarshipPad);
+  if(!pad)return "相手の着陸後、安全な平地で合流してください";
+  orbitSelection={pickedLat:pad.lat,pickedLon:pad.lon,site:null};
+  renderer.setOrbitLandingFocus(pad.lat,pad.lon);
+  updateOrbitSelection();updateHUD();
+  $("crew-dialog").close();
+  return "合流地点を選択しました。降下ボタンで着陸してください";
+ },
+ ashore(body,pad){
+  try{
+   const previous=captureGame();
+   if(body!==solarSystem.currentId){
+    const result=travelToCelestial(body,0,false);
+    if(!result.ok)return result;
+   }
+   try{
+    const p=visitorRamp(pad,planet.radiusM);
+    controller.setLanding(p.lat,p.lon);
+    controller.altitudeM=2.5;controller.targetAltitude(2.5);
+    squad.repositionAfterLanding();renderer.patchKey=null;running=true;simWorld.clock.paused=false;
+    lastTime=0;updateHUD();
+    return {ok:true,message:"下船しました"};
+   }catch(error){init(previous);throw error;}
+  }catch(e){return {ok:false,message:"安全に下船できません。"+e.message};}
+ }
+});
 setupCrew((host,slot,list)=>{
  if(monitorEdition)return;
  startCrewTest();
@@ -5460,7 +5550,7 @@ setupCrew((host,slot,list)=>{
  const spot=meetingSpot(voyage.interior,host,slot,list);
  if(spot)Object.assign(voyage.interior,spot);
  $("world").scrollIntoView({block:"center"});
-},()=>renderer?.crewNetworkPose(),sharedCrew,()=>renderer);
+},()=>renderer?.crewNetworkPose(),sharedCrew,()=>renderer,universeCrew);
 const quickToggle=$("viewport-quick-toggle"),quickPanel=$("viewport-quick-panel");
 const toolToggle=$("action-tools-toggle"),toolPanel=$("action-tool-list");
 const doorToggle=$("door-actions-toggle"),doorPanel=$("door-options");
@@ -5900,7 +5990,8 @@ let ferryDialogue=0;
 $("harbor-talk").addEventListener("click",()=>harborAction(()=>
  ferry.talk(["steward","passenger","captain"][ferryDialogue++%3])));
 window.addEventListener("pagehide",()=>{saveMarineJournal();saveRailwayJournal();saveFerryJournal();saveLawJournal();saveCustodyFacilityJournal();});
-init(monitorInitialSave);
+const invitedUniverse=new URLSearchParams(location.search).get("universe")==="1"&&/^#party=[a-f0-9]{32}\.[a-f0-9]{32}$/.test(location.hash);
+init(monitorInitialSave??(invitedUniverse&&!monitorEdition?crewQuickSave():null));
 crewVoice=new ShipSocialVoice({getRenderer:()=>renderer,getAvatarModel:id=>avatarV10?.[id]?.model,onError:error=>console.warn("[CrewVoice]",error)});
 wristTime=new WristWatchTime({
  getTimeDays:()=>planet?.timeDays??0,getLongitude:()=>controller?.lon??0,
@@ -6639,6 +6730,7 @@ function exitCrewTest(){
  if(!crewTestState)return;
  sharedCrew.reset();
  const previous=crewTestState;crewTestState=null;
+ if(previous.visitor)renderer.shipArrivalPreview=shipArrivalPreview;
  voyage=previous.voyage;running=previous.running;simWorld.clock.paused=previous.paused;
  renderer.shipVoyage=voyage;renderer.shipCrewView=false;renderer.shipCrewHitPoints=[];renderer.shipCrewCamera=null;
  lastTime=0;
@@ -6653,7 +6745,7 @@ for(const id of ["viewport-avatar-v10","toolbar-avatar-v10"]){
 for(const id of ["viewport-crew-test","toolbar-crew-test"]){
  $(id).addEventListener("click",startCrewTest);
 }
-if(new URLSearchParams(location.search).get("crew-test")==="1")startCrewTest();
+if(!invitedUniverse&&new URLSearchParams(location.search).get("crew-test")==="1")startCrewTest();
 
 
 

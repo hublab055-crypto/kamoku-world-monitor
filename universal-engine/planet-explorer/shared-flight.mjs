@@ -26,7 +26,7 @@ export function worldState(v,b,time){
   air:lock(v.airlock),roof:lock(v.roofAirlock),park:b.parkedOnCarousel?null:b.parkedPose,
   crew:v.interior.crew.map(a=>[a.id,a.x,a.z,a.yaw,a.deck,a.moving,a.seated,a.suitOn])};
 }
-function safeWorld(w){
+export function safeWorld(w){
  const ship=flight(w?.ship);
  if(!ship||!Array.isArray(w.crew)||!valid(w.angle,3.15))return;
  const t=w.turn;

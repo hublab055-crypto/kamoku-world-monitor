@@ -1,5 +1,6 @@
+import {safeNav,forViewer} from "./universe-net.mjs?v=13";
 import {sector,controls,stepSector,validSector} from "./fleet-sector.mjs?v=12";
-import {sharedFields,allocate} from "./shared-flight.mjs?v=11";
+import {sharedFields,allocate} from "./shared-flight.mjs?v=13";
 import {relay} from "./crew-relay.mjs?v=5";
 import {voiceInfo} from "./crew-voice.mjs?v=6";
 const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
@@ -26,13 +27,13 @@ export function loadPeer(){
  return loading;
 }
 
-function member(id,name,p){
- return {...sharedFields(id,p),id,name:clean(name)||"隊員"+id,pose:safePose(p?.pose),voice:voiceInfo(p?.voice),
+function member(id,name,p,universe=false){
+ return {...(universe?{nav:safeNav(p?.nav)}:sharedFields(id,p)),id,name:clean(name)||"隊員"+id,pose:safePose(p?.pose),voice:voiceInfo(p?.voice),
   signal:[0,1,2,3].includes(p?.signal)?p.signal:null};
 }
 
 // One encrypted data channel per guest. The host alone resolves membership and slots.
-export function onlineRoom({room,owner,name,read,show,status,fail,Peer,fleet=false,backup=relay,now=Date.now}){
+export function onlineRoom({room,owner,name,read,show,status,fail,Peer,fleet=false,universe=false,backup=relay,now=Date.now}){
  const hosting=!room;
  if(hosting){room=token();owner=token();}
  if(!validId(room)||!validId(owner))throw Error("招待URLが正しくありません");
@@ -40,7 +41,7 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,fleet=fal
  const owners=new Map();
  const arena=hosting&&fleet?sector():null;
  let tick=now();
- link.search=fleet?"?v=fleet12&fleet=1":"?v=flight11";
+ link.search=universe?"?v=cosmos13&universe=1":fleet?"?v=fleet12&fleet=1":"?v=flight11";
  link.hash="party="+room+"."+owner;
  let peer=null;
  if(Peer)try{peer=new Peer("ue-"+(hosting?owner:token()),{secure:true,debug:0});}catch{/* WebRTC not available */}
@@ -64,7 +65,7 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,fleet=fal
  }
  function requestSlot(){
   lastJoin=now();
-  send(upstream,{join:room,session,name:clean(name)});
+  send(upstream,{join:room,universe,session,name:clean(name)});
  }
  function remove(c){
   connections.delete(c);
@@ -97,14 +98,14 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,fleet=fal
    if(!hosting&&upstream===c)requestSlot();
   });
   c.on("data",raw=>{
-   if(done||(!hosting&&upstream!==c)||!connections.has(c)||typeof raw!=="string"||raw.length>(hosting?1400:14000))return;
+   if(done||(!hosting&&upstream!==c)||!connections.has(c)||typeof raw!=="string"||raw.length>(hosting?(universe?6500:1400):14000))return;
    let d;
    try{d=JSON.parse(raw);}catch{return;}
    if(!d||typeof d!=="object")return;
    if(hosting){
     const g=guests.get(c);
     if(!g){
-     if(d.join!==room){c.close();return;}
+     if(d.join!==room||!!d.universe!==universe){c.close();return;}
      let prior;
      if(validId(d.session)){
       for(const [old,existing] of guests){
@@ -129,7 +130,7 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,fleet=fal
     }else if(now()-received>=50){
      received=now();
      g.time=now();
-     g.state=member(g.state.id,g.state.name,d);
+     g.state=member(g.state.id,g.state.name,d,universe);
      if(arena)g.input=controls(d.input);
     }
    }else{
@@ -142,7 +143,7 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,fleet=fal
        !ids.every(i=>Number.isInteger(i)&&i>=1&&i<=8))return;
     last=now();
     if(fleet&&!validSector(d.fleet,ids))return;
-    show(slot,link.href,d.list.map(m=>member(m.id,m.name,m)),false,fleet?d.fleet:null);
+    show(slot,link.href,d.list.map(m=>member(m.id,m.name,m,universe)),false,fleet?d.fleet:null);
    }
   });
   if(hosting)setTimeout(()=>{if(!done&&connections.has(c)&&!guests.has(c)&&now()-opened>=9000)c.close();},10000).unref?.();
@@ -218,10 +219,10 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,fleet=fal
   if(!started||(!hosting&&!slot))return;
   const local=read();
   if(local.signal!=null){signal=local.signal;until=t+4000;}
-  const data={...sharedFields(hosting?1:slot,local),pose:local.pose,voice:local.voice,signal:t<until?signal:null};
+  const data={...(universe?{nav:safeNav(local.nav)}:sharedFields(hosting?1:slot,local)),pose:local.pose,voice:local.voice,signal:t<until?signal:null};
   if(fleet)data.input=controls(local.input);
   if(hosting){
-   const list=[member(1,name,data)];
+   const list=[member(1,name,data,universe)];
    for(const [c,g] of guests){
     if(t-g.time>22000){remove(c);c.close();}
     else list.push(t-g.time>6000?member(g.state.id,g.state.name):{...g.state});
@@ -238,8 +239,8 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,fleet=fal
    const key=JSON.stringify(packet);
    if(previous===key&&t-lastSent<2000)return;
    previous=key;
-   for(const c of guests.keys())send(c,packet);
-   show(1,link.href,list,true,packet.fleet);
+   for(const [c,g] of guests)send(c,universe?{list:forViewer(list,g.state.id)}:packet);
+   show(1,link.href,universe?forViewer(list,1):list,true,packet.fleet);
   }else{
    if(usingRelay&&t-lastSent<300)return;
    const key=JSON.stringify(data);
