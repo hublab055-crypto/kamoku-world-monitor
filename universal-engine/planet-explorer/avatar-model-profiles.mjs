@@ -123,12 +123,15 @@ export const AVATAR_MODEL_PROFILES=Object.freeze({
    noseSize:100,noseRoot:61,bridgeWidth:50,tipTilt:49,tipDepth:62,noseHeight:63,alaWidth:61,nostrilSpacing:58,nostrilWidth:57,nostrilTilt:44,
    mouthSize:107,mouthShape:63,lipDepth:59,philtrumLength:47}),
   [.114,.17,.125],[1.07,.68,.67],{cranium:"oval",wideTemples:true,cut:"side",cant:.58,lipPad:.17,corner:.49,buccal:-.94,freckles:1,lash:.56,rose:.46,cheek:3.25,tip:.42,arc:6.15,inset:3.4,jaw:4.55,chin:1.7,tilt:-.66}),
- type40:character(portrait("Type 40 — 凛・黒髪のまとめ髪","lyra",.957,[1.035,.978,.952],[.009,.009,.013],"卵型","たれ目","小ぶりな丸鼻",
+ type40:character(portrait("Type 40 — 凛・黒髪のまとめ髪","lyra",.957,[1.19,1.26,1.344],[.009,.009,.013],"卵型","たれ目","小ぶりな丸鼻",
   {headWidth:96,faceWidth:102,faceLength:99,faceShape:46,cheekDepth:53,
    eyeSize:115,eyeSpacing:55,eyeOpening:56,eyeShape:51,eyeDepth:49,browRidge:42,browShape:43,browSize:93,
    noseSize:96,noseRoot:42,tipDepth:47,noseHeight:52,tipTilt:58,alaWidth:52,nostrilWidth:46,nostrilSpacing:47,
    mouthSize:105,mouthShape:70,lipDepth:65,philtrumLength:45}),
-  [.084,.103,.079],[1.082,.79,.85],{cranium:"heart",cut:"updo",cant:-.86,lipPad:.232,corner:-1.23,buccal:3.64,freckles:.39,lash:.46,rose:.85,cheek:1.1,tip:-2.2,arc:6.3,inset:2.65,jaw:2.4,chin:1.22,tilt:.29})
+  [.111,.138,.113],[1.055,.735,.81],{cranium:"heart",cut:"updo",cant:-.83,
+   eyeSpan:.071,irisScale:1.10,browShift:2.8,browFade:.33,alarScale:.967,alarRoll:1,
+   lipPad:.232,corner:-1.23,buccal:3.64,freckles:.27,lash:.66,rose:.56,
+   cheek:1.1,tip:-1.35,arc:6.3,inset:2.25,jaw:2.4,chin:1.22,tilt:.29})
 });
 export function avatarModelProfile(model){
  return Object.hasOwn(AVATAR_MODEL_PROFILES,model)?AVATAR_MODEL_PROFILES[model]:null;

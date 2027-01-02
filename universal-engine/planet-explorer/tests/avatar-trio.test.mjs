@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {gunzipSync} from "node:zlib";
 import {AVATAR_V10_MODELS,normalizeAvatarRoster,normalizeAvatarV10} from "../avatar-v10.mjs";
-import {avatarModelProfile,avatarModelAllowed} from "../avatar-model-profiles.mjs";
+import {avatarModelProfile,avatarModelAllowed,avatarMeshPalette} from "../avatar-model-profiles.mjs";
 import {exportReviewStorage,fromReviewStorage} from "../avatar-review-parameters.mjs";
 import {parseFrontierRig} from "../frontier-animated.mjs";
 import {portraitMeshes} from "../avatar-portrait.mjs";
@@ -53,7 +53,8 @@ function fixture(base){
    return {...gpu};
   };
  }
- return {mm:rig.faceLandmarks[0]/1000,skull:stream(parts.find(m=>m.nares)),eyes:stream(parts.find(m=>m.cavities))};
+ const head=parts.find(m=>m.nares);
+ return {mm:rig.faceLandmarks[0]/1000,nares:head.nares,skull:stream(head),eyes:stream(parts.find(m=>m.cavities))};
 }
 
 test("hair and colours aside, all three portraits have distinct contours and working facial morphs",()=>{
@@ -88,4 +89,44 @@ test("switching between two shared-rig presets and the original officer restores
  const again=skull(first);
  assert.deepEqual(again.positions,a.positions);
  assert.deepEqual(again.colors,a.colors);
+});
+
+test("Rin's flatter brow, lid seal and recessed alae survive a saved fit",()=>{
+ const {mm,nares,eyes,skull}=fixture("lyra");
+ const saved=normalizeAvatarV10("player",{model:"type40"});
+ saved.appearance.noseHeight=54;
+ const fit=normalizeAvatarV10("player",JSON.parse(JSON.stringify(saved)));
+ assert.deepEqual(fit,saved);
+ const {positions:p,morph0:blink}=eyes(fit);
+ for(const start of [0,1050]){
+  // 35 columns run in opposite directions on the left and right.
+  const y=(row,c)=>3*(start+row*35+(start?c:34-c))+1;
+  const brow=c=>p[y(26,c)];
+  assert.ok(brow(17)>brow(9)&&brow(17)>brow(25),"arch clears the medial third");
+  const span=Math.abs(p[y(17,34)-1]-p[y(17,0)-1])/mm;
+  for(const c of [4,11,17,24,30]){
+   const top=y(18,c),bottom=y(17,c);
+   const gap=p[top]-p[bottom];
+   const closed=(gap+blink[top]-blink[bottom])/mm;
+   assert.ok(gap>0&&closed<=0&&closed>-1,"the two margins meet on a blink");
+   if(c===17)assert.ok(span>2.6*gap/mm&&span<2.9*gap/mm,"almond opening");
+  }
+ }
+ const head=skull(fit).positions;
+ const wide=skull({...fit,appearance:{...fit.appearance,alaWidth:85}}).positions;
+ for(const end of nares){
+  const wing=3*(end-84+5),outer=3*(end-56+5),inner=3*(end-56+12);
+  assert.ok(Math.abs(wide[wing])>Math.abs(head[wing])+mm,"alar width is still adjustable");
+  assert.ok(head[inner+1]>head[outer+1]+1.8*mm,"opening slopes down toward the wing");
+  assert.ok(head[outer+2]>head[3*end+2],"recessed cavity");
+ }
+});
+
+test("Rin's lighter complexion matches the neck and hands without bleaching the hair or eyes",()=>{
+ const tint=name=>avatarMeshPalette("type40",name).tint;
+ const skin=tint("Face and skull");
+ assert.ok(skin.every(v=>v>1.1));
+ for(const name of ["Neck and ears","Palm_L","Finger_R"])assert.deepEqual(tint(name),skin);
+ for(const name of ["Eyes, brows and lips","Layered hair","Work jacket"])assert.deepEqual(tint(name),[1,1,1]);
+ assert.ok(avatarModelProfile("type40").hair.every(v=>v<.02));
 });

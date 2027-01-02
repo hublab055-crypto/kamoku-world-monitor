@@ -40,7 +40,10 @@ export function fitNasalCartilage(source,p,scale,sculpt,d){
  const y0=blend(y(at(22)),y(at(19))+9.1,.48)-.55;
  const z0=blend(z(at(22)),z(at(25))-10,.47)+shape.depth;
  // Keep the lateral attachment inside the next cheek column at slider extremes.
- const w=Math.min((Math.abs(x(at(22,4)))-1.6)/22.9,shape.width*(1+.11*d.alaWidth+.04*d.alaFlare+.05*(d.noseSize-1)));
+ const w=Math.min((Math.abs(x(at(22,4)))-1.6)/22.9,shape.width*(sculpt.alarScale??1)*(1+.11*d.alaWidth+.04*d.alaFlare+.05*(d.noseSize-1)));
+ // Apply the same curvature to the crease, lobule and recessed opening
+ // so custom width and tilt edits still meet the surrounding skin.
+ const rounding=sculpt.alarRoll??0;
  const changes=source.detailRefined?new Float32Array(3*(source.nares[1]+1)):null;
  function move(i,X,Y,Z,k=1){
   const j=i*3;
@@ -66,33 +69,34 @@ export function fitNasalCartilage(source,p,scale,sculpt,d){
   // The outer crease turns back into the nasolabial plane.
   for(let r=20;r<=24;r++){
    const i=at(r,3*side);
-   move(i,sx*(21.65+1.25*bell((r-22)/1.52)),y(i),z(i)-.37*bell((r-22)/1.5),.84);
+   move(i,sx*(21.65+1.25*bell((r-22)/1.52)),y(i),z(i)-.37*bell((r-22)/1.5)+1.4*rounding*bell((r-23)/1.2),.84);
   }
   for(const col of [1,2]){
    const i=at(20,col*side);
    move(i,x(i),blend(y(at(19,col*side)),y0-5.24,.55),blend(z(at(19,col*side)),z0-(col===1?10.84:13.39),.47));
   }
   const tipSupport=Math.max(0,-shape.depth);
-  const wingBias=1.25*d.alaThickness+.54*d.alaFlare;
+  const wingBias=1.25*d.alaThickness+.54*d.alaFlare+rounding;
   const space=1.12*d.nostrilSpacing;
   const anchor=10.25+space;
   for(let col=0;col<14;col++){
    for(const [ring,points] of [lobule,roll].entries()){
     const [a,b,c]=points[col],i=end-84+col+14*ring;
     const wing=bell((a-17)/4.7);
-    move(i,sx*(a+ring*.46*space),y0+b+wing*.5*d.alaThickness,
-     z0+c+wing*wingBias+bell((a-5)/6.3)*bell((b-7)/4)*tipSupport,.94);
+    const upperFold=rounding?rounding*bell((b-9)/3.5)*bell((a-17)/5)*1.5:0;
+    move(i,sx*(a+ring*.46*space),y0+b+wing*(.5*d.alaThickness-.23*rounding),
+     z0+c+wing*wingBias-upperFold+bell((a-5)/6.3)*bell((b-7)/4)*tipSupport,.94);
    }
    // The aperture faces down and slightly out, with the medial end
    // farther forward. The dark interior recedes up behind the rim.
    const phi=(col-5)*Math.PI/7,u=Math.cos(phi),v=Math.sin(phi);
    for(let j=0;j<4;j++){
     const [rx,ry,depth]=rim[j];
-    const across=rx*u*(1+.145*d.nostrilWidth);
-    const rise=ry*v*(1-.13*u)*(1+.165*d.nostrilHeight);
+    const across=rx*u*(1+.145*d.nostrilWidth)*(1-.069*rounding);
+    const rise=ry*v*(1-(.13+.12*rounding)*u)*(1+.165*d.nostrilHeight);
     const tilt=(-.169+.18*d.nostrilTilt)*across;
-    const Y=y0+.245+rise+tilt+.73*depth+shape.turn*rise;
-    const Z=z0-7.15-.58*across+1.38*rise-.76*depth;
+    const Y=y0+.245+rise+tilt+.73*depth+shape.turn*rise-rounding*(.29+.25*u-.04*rise);
+    const Z=z0-7.15-.58*across+1.38*rise-.76*depth+.36*rounding;
     move(end-56+14*j+col,sx*(anchor+across),Y,Z);
    }
   }

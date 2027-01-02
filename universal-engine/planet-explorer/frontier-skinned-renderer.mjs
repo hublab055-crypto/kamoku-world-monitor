@@ -15,11 +15,11 @@ import {refineAvatarHands} from "./avatar-hand-detail.mjs?v=wrist4";
 import {buildEyePalette,advanceEyeContact,cameraHeadLook,eyeCameraShifts,smoothEyeShifts,EYE_GAZE_GLSL} from "./avatar-eye-contact.mjs?v=portrait21";
 import {refineAvatarFace,useAvatarFaceDetail} from "./avatar-detail.mjs?v=20270101-person-detail-merge";
 import {actorPhase,humanBuild} from "./avatar-human-motion.mjs?v=wrist4";
-import {avatarBaseModel,avatarModelScale,avatarMeshPalette,avatarModelProfile,juvenileAvatar,avatarSafeOutfit,avatarSafeAppearance} from "./avatar-model-profiles.mjs?v=trio23";
+import {avatarBaseModel,avatarModelScale,avatarMeshPalette,avatarModelProfile,juvenileAvatar,avatarSafeOutfit,avatarSafeAppearance} from "./avatar-model-profiles.mjs?v=trio23-rin24";
 import {avatarHeadFrame,avatarSurfaceParams,avatarViewOrigin,AVATAR_SURFACE_GLSL} from "./avatar-surface.mjs?v=trio23";
 import {shipSeatOffset} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
 import {deformAvatarV10Face} from "./avatar-v10-face.mjs?v=1";
-import {deformAvatarReviewFace} from "./avatar-review-face.mjs?v=trio23";
+import {deformAvatarReviewFace} from "./avatar-review-face.mjs?v=trio23-rin24";
 import {reviewShaderParams,reviewHairPreset} from "./avatar-review-adapter.mjs?v=trio23";
 import {shaderBodyParams,shaderSwimParams,isBodySurface} from "./avatar-v10-body.mjs?v=20261114-body";
 import {createAvatarV10BodyMesh,createAvatarV10FootMeshes} from "./avatar-v10-body-mesh.mjs?v=20261115-feet";
@@ -41,6 +41,7 @@ uniform vec3 uStudyLimbs,uStudyMotion;
 uniform bool uAnatomy;
 out vec3 vColor,vNormal;
 uniform vec3 uFaceTone,uComplexion;
+uniform vec2 uEyeStyle;
 uniform bool uPortrait,uBrunettePalette,uHairline;
 uniform vec2 uSpeech;
 uniform vec4 uJaw;
@@ -318,7 +319,8 @@ out vec3 vRestBodyCoord;\n${EYE_GAZE_GLSL}\nmat4 bone(int j){\n return mat4(texe
     float pitch=.015+shift.y*.56;
     vec3 right=vec3(cos(yaw),0.,-sin(yaw));
     vec3 up=vec3(-sin(yaw)*sin(pitch),cos(pitch),-cos(yaw)*sin(pitch));
-    vPortrait=vec3(dot(aNormal,right)/.319,dot(aNormal,up)/.319,6.);
+    // Only scale the pigment on the globe. The lid contact stays fixed.
+    vPortrait=vec3(vec2(dot(aNormal,right),dot(aNormal,up))/(.319*uEyeStyle.x),6.);
     // Add optical curvature only to the normal, preserving the spherical
     // eye geometry and the lid seam. Track the actual gaze of each eye.
     vec3 tangent=right*vPortrait.x+up*vPortrait.y;
@@ -366,6 +368,7 @@ uniform highp ivec3 uOral;
 uniform bool uHairline,uCharacter;
 uniform vec4 uMuscles,uNuance;
 uniform vec3 uProfileTint,uFaceTone;
+uniform vec2 uEyeStyle;
 uniform vec4 uProfileHair; uniform bool uDial,uCase;\nout vec4 fragColor;\n${AVATAR_SURFACE_GLSL}\n${ORBIT_FINISH}\nvoid main(){\n vec4 texel=uTextured?texture(uColorTexture,vUv):vec4(1.0);\n // Skin covers the globe beyond its palpebral aperture.
  if(texel.a<.1||vOrbitMask>.015)discard;
  if(vPortrait.z==6.&&uOral.x>0&&(vUv.y<-.045||vUv.y>1.045))discard; if(uCase||uDial){
@@ -393,6 +396,7 @@ uniform vec4 uProfileHair; uniform bool uDial,uCase;\nout vec4 fragColor;\n${AVA
   float bulk=smoothstep(0.,.23,t)*(1.-smoothstep(.71,1.,t))*smoothstep(0.,.34,min(h,1.-h));
   float hairs=texture(uColorTexture,uv).r;
   coverage=clamp(.32*bulk+.85*hairs,0.,.965)*smoothstep(0.,.17,min(h,1.-h));
+  coverage*=1.-uEyeStyle.y*(1.-smoothstep(.08,.54,t));
   if(coverage<.008)discard;
   color=(vec3(.042,.023,.014)+.33*uProfileHair.rgb)*(.6+.4*sun);
   // Brow shafts are less reflective than the lightest strands on the crown.
@@ -588,7 +592,7 @@ export class SkinnedFrontierAsset{
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-   this.u=Object.fromEntries(["uVP","uAvatar","uNode","uBones","uSkin","uMorph","uMuscles","uNuance","uLeftShell","uRightShell","uScale","uCenter","uLight","uColorTexture","uTextured","uLinearColor","uGloves","uGloveColor","uLinearShape","uBodyTop","uBodyMid","uBodyLow","uReviewA","uReviewB","uReviewC","uReviewD","uReviewVol","uReviewShape","uReviewFirm","uReviewHair","uReviewMotion","uReviewHairMesh","uStudySculpt","uStudyLimbs","uStudyMotion","uStudyLandmarks","uOpacity","uProfileTint","uProfileHair","uLipShape","uMouth","uNeckShade","uJaw","uSpeech","uOral","uPortrait","uFaceTone","uBrunettePalette","uHairline","uCharacter","uComplexion","uDial","uCase","uSurfaceParams","uHeadFrame","uViewOrigin","uEyePalette","uEyeGrid","uEyeShift","uSwimBody","uSwimFabric","uSwimStyle","uSwimColor","uAnatomy"].map(k=>[k,gl.getUniformLocation(this.program,k)]));
+   this.u=Object.fromEntries(["uVP","uAvatar","uNode","uBones","uSkin","uMorph","uMuscles","uNuance","uLeftShell","uRightShell","uScale","uCenter","uLight","uColorTexture","uTextured","uLinearColor","uGloves","uGloveColor","uLinearShape","uBodyTop","uBodyMid","uBodyLow","uReviewA","uReviewB","uReviewC","uReviewD","uReviewVol","uReviewShape","uReviewFirm","uReviewHair","uReviewMotion","uReviewHairMesh","uStudySculpt","uStudyLimbs","uStudyMotion","uStudyLandmarks","uOpacity","uProfileTint","uProfileHair","uLipShape","uMouth","uNeckShade","uJaw","uSpeech","uOral","uPortrait","uFaceTone","uBrunettePalette","uHairline","uCharacter","uComplexion","uEyeStyle","uDial","uCase","uSurfaceParams","uHeadFrame","uViewOrigin","uEyePalette","uEyeGrid","uEyeShift","uSwimBody","uSwimFabric","uSwimStyle","uSwimColor","uAnatomy"].map(k=>[k,gl.getUniformLocation(this.program,k)]));
   }catch(error){this.destroy();throw error;}
  }
  get triangles(){return this.rig.triangles+this.detailTriangleDelta;}
@@ -773,6 +777,7 @@ export class SkinnedFrontierAsset{
   gl.uniform1i(this.u.uLinearColor,rig.isV10?1:0);
   const identity=rig.isV10&&avatarModelProfile(opts.fit?.model)?.sculpt;
   const character=Boolean(identity);
+  gl.uniform2f(this.u.uEyeStyle,identity?.irisScale??1,identity?.browFade??0);
   gl.uniform3f(this.u.uComplexion,identity?.freckles||0,identity?.lash||0,identity?.rose||0);
   gl.uniform1i(this.u.uCharacter,character?1:0);
   const body=rig.isV10&&!opts.fit?.appearance?shaderBodyParams(opts.fit?.body):Array(9).fill(0);
