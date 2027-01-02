@@ -31,13 +31,14 @@ export function updoHair(source,detail,wispy=false){
  // Comb towards the tie, not towards the geometric pole of the scalp.
  function scalp(a,t,lift){
   const arc=Math.acos(Math.max(-1,Math.min(1,cos(a))));
-  const start=1665+(wispy?(-12+4*sin(arc*18))*bell(arc/.65):0)-90*smooth((arc-.27)/1.15)-74*smooth((arc-1.64)/.69)
+  const start=1665+(wispy?(23+4*sin(13*a)+3*cos(32*a))*bell(arc/.67):0)-90*smooth((arc-.27)/1.15)-74*smooth((arc-1.64)/.69)
     -38*bell((arc-1.33)/.09)+12*bell((arc-1.61)/.164)+2*sin(7*a);
   const phi0=Math.asin((start-1630)/(start>1630?121:165));
   const phi=phi0*(1-t)+1.57078*t;
   const w=sin(phi),r=cos(phi),u=sin(a)*r,v=cos(a)*r;
   const theta=atan2(u-.07*w,.7*v+.69*w);
-  const spread=lift+.61*sin(17*theta+.7*v)+.24*cos(34*theta+1.6*v)-11*(1-smooth(t/.059));
+  const tuck=wispy?bell(arc/.78)*(9+2*sin(7*a)):0;
+  const spread=lift+.61*sin(17*theta+.7*v)+.24*cos(34*theta+1.6*v)-(11+tuck)*(1-smooth(t/(.059+tuck*.006)));
   const x=u*(101+spread),z=-10+v*((v>0?131:139)+spread);
   const y=1630+w*((w>0?121:165)+spread)+.8*sin(16*theta)*r;
   return [x,y,z,[u*1.16,w,v],theta*2,.99];
@@ -67,13 +68,16 @@ export function updoHair(source,detail,wispy=false){
  ];
  if(wispy){
   // Arc away from the part, then split into individual tips over the brow.
+  // Horizontal offsets at the hairline, mid-length and tip, then tip drop.
+  const fringeShape=[
+   [-1,-5,-1,3],[-3,-9,-9,6],[-6,-11,-10,3],[-3,-6,-6,3],
+   [3,1,-5,7],[3,6,6,3],[3,6,6,3]
+  ];
   for(const [i,path] of cuts.entries()){
-   const sign=i<4?-1:1;
-   path[2][0]+=sign*(i===0?1:3);
-   path[3][0]+=sign*(i===0?2:6);
-   path[3][1]+=3;
-   path[4][0]+=sign*(i===0?-2:6);
-   path[4][1]-=i===1?6:i===4?7:3;
+   const [root,bend,tip,drop]=fringeShape[i];
+   path[2][0]+=root;path[2][2]+=3;
+   path[3][0]+=bend;path[3][1]+=3;path[3][2]+=2;
+   path[4][0]+=tip;path[4][1]-=drop;
   }
  }
  for(const s of [-1,1]){
@@ -86,7 +90,7 @@ export function updoHair(source,detail,wispy=false){
  }
  // Fine in-between strands break up the exposed hairline.
  const solid=cuts.length;
- if(wispy)for(const [l,r] of [[1,0],[2,1],[0,4],[4,5]]){
+ if(wispy)for(const [l,r] of [[1,0],[2,1],[0,4],[4,5],[5,6],[2,3]]){
   cuts.push(cuts[l].map(([x,y,z,w],k)=>{
    const [X,Y,Z]=cuts[r][k];
    return [(x+X)/2,(y+Y)/2+2,(z+Z)/2+1.5,w*.78];
@@ -105,16 +109,30 @@ export function updoHair(source,detail,wispy=false){
    return [X,y,Z,[sin(a+u*.21),Math.max(-.1,(y-1642)/115),cos(a+u*.21)],
     2*phase+.14*u*smooth((t-.45)/.35),.99];
   };
-  if(!fibre)strip(detail?25:14,detail?6:4,(t,c)=>point(t,c*2-1,0,0));
-  const count=fibre?(detail?15:4):wispy&&fringe?(detail?25:9):(detail?17:5);
+  const soft=wispy&&fringe;
+  const narrowing=soft&&!fibre?[.65,.65,.83,.26,.83,.44,.26][i]:0;
+  if(!fibre)strip(detail?25:14,detail?6:4,(t,c)=>{
+   const u=c*2-1;
+   // Fan out each fringe panel towards the part, then feather the edge
+   // into fine shafts before it reaches the forehead.
+   const taper=narrowing*smooth((t-.32)/.28);
+   return point(t,u*(1-taper),0,0);
+  });
+  const count=soft&&!fibre?(detail?35:12):(detail?17:5);
   for(let k=0;k<count;k++){
    const seed=i*19+k*2.39996,root=sin(seed*5.53),extent=.953+.136*cos(4*seed);
-   const w=wispy&&fringe?.21+.085*sin(seed*3):.44+.14*sin(seed*3);
-   strip(detail?17:11,1,(r,c)=>{
-    const t=r*extent,delta=(fringe?1.06:.85)*sin(r*4+seed)*r*r*7.5,loose=1.6+2.4*cos(seed);
-    const p=point(Math.min(1,t),root,sin(PI*r)*loose+.51,delta+(c-.5)*2*w*sqrt(1-r)+.001*c);
+   const w=soft?.32+.12*sin(seed*3):.44+.14*sin(seed*3);
+   strip(soft?(detail?11:8):(detail?17:11),1,(r,c)=>{
+    const t=r*extent*(fibre?.896:1),delta=(fringe?1.06:.85)*sin(r*4+seed)*r*r*7.5,loose=1.6+2.4*cos(seed);
+    const spread=soft?(fibre?.92:.7):1;
+    const bend=soft?delta*.60+sin(seed*3.1)*2.6*sin(PI*r):delta;
+    const width=soft?w*(1.37-.44*smooth((r-.44)/.3)):w;
+    const p=point(Math.min(1,t),root*spread,sin(PI*r)*loose+.51,bend+(c-.5)*2*width*sqrt(1-r)+.001*c);
     p[1]-=Math.max(0,t-1)*126;
-    p[4]=0;p[5]=0;
+    // The renderer uses U above 3.53 for skin-tinted fine hair.
+    // Fade towards that tone as each shaft thins towards the end.
+    p[4]=0;
+    p[5]=soft?3.54+(.16+.035*sin(seed*4.1))*smooth((r-.37)/.44):0;
     return p;
    });
   }

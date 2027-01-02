@@ -138,7 +138,7 @@ export const AVATAR_MODEL_PROFILES=Object.freeze({
    noseSize:94,noseRoot:39,bridgeWidth:41,tipDepth:48,noseHeight:50,tipTilt:42,alaWidth:49,
    nostrilWidth:40,nostrilHeight:43,nostrilTilt:34,nostrilSpacing:47,alaThickness:54,
    mouthSize:100,mouthShape:59,lipDepth:60,philtrumLength:48}),
-  [.099,.126,.107],[1.08,.695,.792],{cranium:"tapered",cut:"updo",wispy:true,cant:-1.08,
+  [.099,.126,.107],[1.08,.695,.792],{cranium:"tapered",cut:"updo",wispy:true,softPortrait:true,cant:-1.08,
    eyeSpan:.04,irisScale:1.077,browShift:2.25,browFade:.68,alarScale:.949,alarRoll:1.25,
    lipPad:.211,corner:-1.1,buccal:2.53,freckles:.45,lash:.78,rose:.55,
    cheek:2.55,tip:-.84,arc:5.8,inset:2.43,jaw:1.85,chin:.19,tilt:.25})

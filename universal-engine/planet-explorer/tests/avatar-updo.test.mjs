@@ -19,6 +19,19 @@ test("Both Rin hairstyles fit the shared head joint at both distances",()=>{
   const p=arrays.positions,n=p.length/3;
   assert.ok(n<(detail?32000:8000));
   assert.ok(indices.every(i=>i<n));
+  // Only wispy strands carry the skin transition in their UVs. Require
+  // intermediate tints, not just a hard switch between shaft and tip.
+  let tips=0,transition=0;
+  for(let i=0;i<n;i++){
+   const u=arrays.uv[i*2];
+   if(u>3.53){
+    assert.ok(u<=4&&arrays.uv[i*2+1]===0);
+    if(u>3.57&&u<3.65)transition++;
+    if(u>=3.65)tips++;
+   }
+  }
+  assert.equal(tips>0,wispy);
+  assert.equal(transition>0,wispy);
   for(const [key,data] of Object.entries(arrays)){
    assert.equal(data.length/n,hair.arrays[key].length*3/before.length,key);
    assert.ok(data.every(Number.isFinite),key);

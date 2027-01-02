@@ -7,7 +7,7 @@ import {shapeAuricle,earPalette} from "./avatar-auricle.mjs?v=trio23";
 import {shapeVault} from "./avatar-vault.mjs?v=structure22-rin41";
 import {fitNasalCartilage,smoothNasalEdges} from "./avatar-nasal-structure.mjs?v=structure22-rin24-rin41b";
 import {shapeCranium} from "./avatar-cranium.mjs?v=structure22-rin41b";
-import {normalizeAppearance} from "./avatar-review-parameters.mjs?v=trio23-rin41b";
+import {normalizeAppearance} from "./avatar-review-parameters.mjs?v=trio23-rin41c";
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const gaussian=(x,y)=>Math.exp(-x*x-y*y);
 const smooth=v=>{const t=clamp(v,0,1);return t*t*(3-2*t);};

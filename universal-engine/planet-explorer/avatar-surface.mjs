@@ -72,6 +72,7 @@ uniform vec4 uSurfaceParams,uViewOrigin,uHeadFrame;
 #ifdef UE_PORTRAIT
 // Pigment density across the nose, lash contrast, and cheek warmth.
 uniform vec3 uComplexion;
+uniform bool uSoftPortrait,uSoftFringe;
 #endif
 uniform mat4 uAvatar;
 in vec3 vSurfacePosition;
@@ -124,6 +125,7 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
  float micro=0.0,detail=0.0,relief=0.0;
  vec3 hairAxis=vec3(0.);
  float strand=0.;
+ float bridgeMask=0.,tipMask=0.;
  float skinZone=0.,tearLine=0.,wetEye=0.,lidLight=1.;
  float lipFilm=0.,lipEdge=0.,facialSkin=0.,occlusion=0.,oil=0.,lipArea=0.;
 #ifdef UE_PORTRAIT
@@ -173,6 +175,16 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
     base*=1.-.52*lash;
     base+=.22*radial*(1.-pupil)*(1.-ring)*smoothstep(.1,.75,-q.y);
    }
+   if(uSoftPortrait){
+    // A shallow tear meniscus follows the aperture as the actor blinks.
+    float margin=clamp(1.-abs(2.*vUv.x-1.),0.,1.);
+    float line=(vUv.y-.029)/(.029+.22*aa);
+    float pool=smoothstep(.0,.21,margin)*exp(-line*line);
+    tearLine+=pool*(.11+.5*gleam+.46*duct);
+    // Let the stroma show through the limbal ring; soften the sclera.
+    base=mix(base,base*vec3(.89,.79,.79),smoothstep(.87,1.02,r));
+    base+=vec3(.027,.031,.029)*(1.-smoothstep(.76,1.05,r))*(1.-.91*pupil)*lidLight;
+   }
    wetEye=1.-smoothstep(.93,1.32,r);
    rough=mix(.34,.20,wetEye);
   }else if(kind==1.&&uOral.x>0){
@@ -196,6 +208,12 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
     base*=1.-vec3(.14,.22,.22)*bed*margin;
     base*=1.-vec3(.04,.17,.17)*line;
     tearLine=line*margin*(.13+.91*pow(abs(sin(5.1*t+.8+dot(V,L))),6.));
+    if(uSoftPortrait){
+     float bead=(vPortrait.y-.88)/(.102+fw*.48);
+     float shimmer=pow(abs(sin(10.3*t+.5+dot(V,L))),8.);
+     tearLine+=margin*exp(-bead*bead)*(.27+1.56*shimmer);
+     base*=vec3(.96,.78,.82);
+    }
    }
   }else if(kind==7.){
    if(abs(vPortrait.y)>.001&&uOral.x>0){
@@ -220,6 +238,19 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
     base*=vec3(1.035,1.12,1.11);
     base*=(.84+.15*bottom+.046*furrow+.046*grain)*(1.-.32*smoothstep(.84,1.,course));
     base*=.60+.40*smoothstep(.0,.26,1.-abs(across));
+    if(uSoftPortrait){
+     // Fade pigment after applying the shadow at each corner, to prevent
+     // a dark outline at the thin, irregular vermilion border.
+     float fade=1.-smoothstep(.015,.56-.16*bottom,course+.048*grain+.036*red);
+     lipEdge=fade*center*(1.-bottom*.4);
+     float depth=1.-smoothstep(.0,.26,course);
+     vec3 adjacent=vec3(.58,.287,.213)*tone*(1.-bottom*center*.22*depth);
+     base=mix(base,adjacent,.68*fade);
+     base*=1.+.45*smoothstep(.57,1.,abs(across))*(1.-fade);
+     base=mix(base,base*vec3(1.03,1.09,1.05),bottom);
+     lipFilm*=1.45;
+     base+=vec3(.065,.012,.012)*bottom*fade;
+    }
     rough=.45-.145*lipFilm;
     relief=.000031*furrow+.000012*grain;
    }
@@ -255,6 +286,12 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
     float crown=smoothstep(-24.,3.,mm.y-curve+pigment*2.6+warmth*4.);
     float sides=smoothstep(46.,83.,part+.16*mm.y)*smoothstep(-86.,-21.,mm.y);
     occlusion=front*(.37*crown+.31*sides-.16*crown*sides);
+    if(uSoftFringe&&mm.y>4.){
+     // Diffuse occlusion below the fringe. Tie the falloff to the forehead.
+     float sweep=head.x*1000.+.30*mm.y;
+     float lock=sin(.19*sweep)+.42*sin(.54*sweep);
+     occlusion+=front*(1.-occlusion)*smoothstep(8.,54.,mm.y+3.*lock)*(.33+.09*lock);
+    }
    }
    if(uCharacter){
     vec2 socket=(mm-vec2(32.,4.))/vec2(22.,10.);
@@ -307,6 +344,25 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
     float duct=exp(-dot(inner,inner));
     vec2 malar=(mm-vec2(49.,-18.))/vec2(20.,12.);
     oil=front*(.61*exp(-dot(malar,malar))+.76*skinZone);
+    if(uSoftPortrait){
+     // Broad side planes carry light down from the orbit. A separate
+     // round lobe on the tip avoids one continuous strip of shine.
+     vec2 dorsum=(mm-vec2(0.,-22.))/vec2(14.,24.);
+     vec2 dome=(mm-vec2(0.,-44.))/vec2(9.,6.);
+     bridgeMask=front*exp(-dot(dorsum,dorsum));
+     tipMask=front*exp(-dot(dome,dome));
+     // Soft reflected warmth at the nostril rim, without filling the cavity.
+     vec2 wing=(mm-vec2(10.,-58.))/vec2(6.,3.6);
+     float sill=front*exp(-dot(wing,wing));
+     base=mix(base,vec3(.19,.056,.036)*uFaceTone,.29*sill);
+     // Continue the lower lid's tint into the surrounding skin.
+     vec2 lower=(mm-vec2(35.,-9.))/vec2(20.,6.);
+     base*=1.-vec3(.097,.216,.173)*front*exp(-dot(lower,lower));
+     noseSide*=.76;
+     sulcus*=.56;
+     base*=1.-vec3(.096,.125,.12)*bridgeMask+vec3(.056,.006,.008)*tipMask;
+     rough=clamp(rough+.127*bridgeMask-.054*tipMask,.36,.8);
+    }
     float shade=.17*trough+.116*orbit+.13*noseSide+.125*sulcus+.089*tipShade+
      .08*philtrum+.13*duct+
      (.048+.168*smile)*fold+.17*smile*crease;
@@ -409,6 +465,7 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
   if(facialSkin>0.){
    // Directional key and bounce, preserving the hue in shadow.
    diffuse*=mix(1.,.71+.535*wrap,facialSkin);
+   if(bridgeMask>0.)diffuse=mix(diffuse,base*(.69+.34*wrap),.48*bridgeMask);
    float scatter=exp(-10.*(dot(N,L)+.05)*(dot(N,L)+.05));
    diffuse+=base*vec3(.065,.019,.013)*scatter*facialSkin;
   }
@@ -431,6 +488,10 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
   float response=exp(-55.*(1.-nh));
   spec=(spec*(.79+.61*oil)+vec3(.046,.041,.038)*response*(.24+.76*oil))*(1.-.82*occlusion)*(1.-.36*uComplexion.z);
  }
+ if(uSoftPortrait&&kind==1.){
+  spec*=1.-.60*bridgeMask;
+  spec+=vec3(.122,.101,.095)*tipMask*exp(-7.*(1.-nh));
+ }
  if(kind==6.&&uOral.x>0){
   // A broad reflection and a compact highlight share the light/view half
   // vector. Filter the glint to avoid popping as the face recedes.
@@ -450,6 +511,16 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
    vec3 window=N-normalize(V+.26*L);
    float width=.00153+.18*footprint*footprint;
    film+=vec3(.95,.98,1.)*(.0036/width)*exp(-dot(window,window*vec3(.71,1.08,1.))/width);
+  }
+  if(uSoftPortrait){
+   // A broad reflected opening and a smaller point of light move with
+   // the view and the key, filtered to diminish at long distances.
+   vec2 glint=vPortrait.xy-vWindow*vec2(1.04,.56);
+   float spread=.009+.6*footprint*footprint;
+   float pane=exp(-dot(glint,glint*vec2(.22,1.1))/spread)*.009/spread;
+   float point=exp(-dot(glint,glint)/(.36*spread))*.009/spread;
+   float skyLight=exp(-dot(core,core)*39.);
+   film=.32*film+vec3(.84,.93,1.)*(1.16*pane+1.64*point+.022*skyLight);
   }
   spec=(.36*spec+film*(.22+.78*wetEye)*(.12+.88*nl))*lidLight;
  }
