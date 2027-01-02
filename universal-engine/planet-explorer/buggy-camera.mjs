@@ -37,7 +37,7 @@ export function buggyChaseCamera(p,{lookYaw=0,lookPitch=0,inside=false,allowed=(
  for(const d of [distance,distance*.75,distance*.5]){
   for(const offset of [0,-Math.PI/4,Math.PI/4,-Math.PI/2,Math.PI/2,Math.PI]){
    const eye=candidate(yaw+offset,d);
-   if(valid(eye))return {eye,target:sight,fovDeg:78,heightM:eye[1]-p.y,marker:false};
+   if(valid(eye))return {eye,target:sight,fovDeg:78-(p.spec?.mech&&!inside?28*(p.sightBlend||0):0),heightM:eye[1]-p.y,marker:false};
   }
  }
  // No legal exterior shot: keep the camera inside the vehicle's footprint
