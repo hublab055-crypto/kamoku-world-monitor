@@ -1,8 +1,10 @@
-import {onlineRoom,loadPeer} from "./internet-crew.mjs?v=11";
+import {onlineRoom,loadPeer} from "./internet-crew.mjs?v=12";
 import {playerLook,animals,animalStyle} from "./player-animal.mjs?v=9";
 // Remote players are drawn separately from the local squad.
 import {voiceChat} from "./crew-voice.mjs?v=6";
-let voice;
+import {fleetUI} from "./fleet-ui.mjs?v=12";
+let voice,arena,getView;
+export function drawSector(dt){return arena?.draw(dt);}
 const messages=["集合！","ついてきて","了解！","助けて！"];
 const peers=new Map();
 let socket, self, timer, pose, updated, pending;
@@ -35,6 +37,8 @@ function forget(id){
  peers.delete(id);
 }
 function leave(message){
+ arena?.destroy();arena=null;
+ $("crew-sector").hidden=true;
  sharing?.disconnect();
  clearInterval(timer);
  voice?.destroy();
@@ -59,7 +63,7 @@ function snapshot(list){
  for(const m of list){
   const title=m.id+" · "+m.name+(m.voice?.mic?" 🎙":m.voice?" 🎧":"")+(messages[m.signal]?"　"+messages[m.signal]:"");
   const animal=animals[animalStyle(m.pose?.model)];
-  names.push(title+(animal?" · "+animal[1]:"")+(m.id===self?"（自分）":m.pose?.zone?.startsWith("ship:")?"　船内":m.pose?"　地表":"　移動中"));
+  names.push(title+(animal?" · "+animal[1]:"")+(m.id===self?"（自分）":arena?"　艦隊":m.pose?.zone?.startsWith("ship:")?"　船内":m.pose?"　地表":"　移動中"));
   if(m.id===self)continue;
   if(!peers.has(m.id)){
    const label=document.createElement("span");
@@ -119,18 +123,20 @@ function readPose(){
  return data;
 }
 let meetHost,sampleShip,sharing;
-async function internet(room,owner){
+async function internet(room,owner,fleet=false){
  leave("インターネットに接続中…");
  $("crew-start").hidden=true;
  $("crew-live").hidden=false;
  $("crew-share-box").hidden=true;
  $("crew-signals").hidden=true;
+ if(fleet)arena=fleetUI(getView,$("crew-dialog"));
+ $("crew-sector").hidden=!fleet;
  let joined=false,met=false;
  const attempt=socket={close(){}};
  try{
   const Peer=await loadPeer().catch(()=>null);
   if(socket!==attempt)return;
-  socket=onlineRoom({Peer,room,owner,name:$("crew-name").value,read:()=>({...readPose(),...sharing?.read()}),
+  socket=onlineRoom({Peer,room,owner,fleet,name:$("crew-name").value,read:()=>fleet?{...readPose(),pose:null,input:arena.read()}:{...readPose(),...sharing?.read()},
    status:text=>{
     $("crew-status").textContent=text;
     if(joined&&text.includes("再接続"))$("crew-button").textContent="再接続中…";
@@ -139,7 +145,7 @@ async function internet(room,owner){
     leave(message);
     if(!$("crew-dialog").open)$("crew-dialog").showModal();
    },
-   show:(slot,link,list,hosting)=>{
+   show:(slot,link,list,hosting,state)=>{
     self=slot;
     if(!voice){
      $("crew-voice").hidden=false;
@@ -157,6 +163,10 @@ async function internet(room,owner){
      $("crew-dialog").close();
      $("world").scrollIntoView?.({block:"center"});
     }
+    if(fleet){
+     if(state)arena.sync(slot,list,state);
+     snapshot(list);return;
+    }
     const host=list[0]?.pose;
     if(!hosting&&!met&&host?.zone.startsWith("ship:")){
      met=true;
@@ -168,7 +178,10 @@ async function internet(room,owner){
   });
  }catch{if(socket!==attempt)return;leave("接続できませんでした。ブラウザの通信設定をご確認ください");}
 }
-export function setupCrew(onShipInvite,ship,flight){
+export function setupCrew(onShipInvite,ship,flight,view){
+ getView=view;
+ $("crew-fleet").onclick=()=>internet(undefined,undefined,true);
+ $("crew-sector").onclick=()=>arena?.open();
  sharing=flight;
  sampleShip=ship;
  meetHost=onShipInvite;
@@ -221,7 +234,7 @@ export function setupCrew(onShipInvite,ship,flight){
   const match=location.hash.match(/^#party=([a-f0-9]{32})[.]([a-f0-9]{32})$/);
   if(!match)return;
   if(!$("crew-dialog").open)$("crew-dialog").showModal();
-  internet(match[1],match[2]);
+  internet(match[1],match[2],new URLSearchParams(location.search).get("fleet")==="1");
  }
  window.addEventListener("hashchange",joinInvite);
  joinInvite();
