@@ -16,7 +16,7 @@ export function launchMechShot(p,gear,yaw,pitch,target,launchIndex=0,launchCount
  const point=target?center(target):sightPoint;
  const dir=point?norm(point.map((x,i)=>x-from[i])):aim;
  p.shotSerial=(p.shotSerial??0)+1;
- const shot={id:p.shotSerial,kind:id,slot:gear.slot,position:from,previous:from,dir,speed:SPEED[id]??50,remaining:gear.range,damage:gear.damage,target:id==="missile"?target?.id:null,trail:[from]};
+ const shot={id:p.shotSerial,kind:id,slot:gear.slot,origin:from,position:from,previous:from,dir,speed:SPEED[id]??50,remaining:gear.range,damage:gear.damage,target:id==="missile"?target?.id:null,trail:[from]};
  p.shots=[...(p.shots??[]),shot].slice(-48);
  p.flashes=[...(p.flashes??[]),{id:shot.id,slot:gear.slot,position:from,life:.13}].slice(-24);
  return shot;

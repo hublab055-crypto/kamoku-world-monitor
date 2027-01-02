@@ -16,9 +16,9 @@ import {ENTERPRISE_PERIOD_SECONDS} from "./station-enterprises.mjs?v=20261231-st
 import {launchIncomingMechMissile,stepMechDefense} from "./mech-defense.mjs?v=20261228-mech-arsenal";
 import {mechLockedContact,mechSalvoTargets,mechRadarTargets} from "./mech-mission.mjs?v=m01-fall3";
 import {collectMechGroundContacts,mechConquestRetain,MECH_ENGAGEMENT_HEIGHT} from "./mech-ground-combat.mjs?v=20261228-mech-combat-fix";
-import {launchMechShot,advanceMechShots} from "./mech-projectiles.mjs?v=m01-fall3";
+import {launchMechShot,advanceMechShots} from "./mech-projectiles.mjs?v=m01-shot4";
 import {CABIN_OUTFITS,CABIN_GEAR,applyCabinLife} from "./ship-cabin-life.mjs?v=orbit367";
-import {mechTarget,mechCanUse} from "./crew-mech.mjs?v=m01-fall3";
+import {mechTarget,mechCanUse} from "./crew-mech.mjs?v=m01-shot4";
 import {dockPortId,dockPortName} from "./space-station.mjs?v=20261231-orbital-nav";
 import {installOfficerCommandDialog,canOpenOfficerCommand,assignOfficerCompanion,officerCargoGateAvailable} from "./officer-command-ui.mjs?v=20261224-officer-rts";
 import {segmentContact} from "./deck-targeting.mjs?v=20261224-deck-sight";
@@ -31,7 +31,7 @@ import {PORTABLE_GEAR,encounterAltitude,SecurityArmory} from "./surface-security
 import {appearanceLabel} from "./gear-appearance.mjs?v=20261231-personal-combat";
 import {SECURITY_IDS,securityMount} from "./ship-security.mjs?v=20261231-deck-training";
 import {CrewSortie} from "./crew-sortie.mjs?v=20270101-bridge-five";
-import {collides,workshopObstacles,vehicleVisual} from "./vehicle-fleet.mjs?v=m01-fall3";
+import {collides,workshopObstacles,vehicleVisual} from "./vehicle-fleet.mjs?v=m01-shot4";
 import {PLANTS,plantSpec,planetHasFlora} from "./plant-catalog.mjs?v=20261228-flora";
 import {planWorldScenery} from "./world-scenery.mjs?v=20261228-flora";
 import {shipStatusText} from "./ship-first-officer.mjs?v=20270101-departure-rescue";
@@ -54,7 +54,7 @@ import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20270101-bridge-five";
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20270101-bridge-five";
 import {SHIP_NOSE,SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20270101-forward";
 import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20270101-bridge-five";
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=m01-fall3";
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=m01-shot4";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=viseme5";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
@@ -65,7 +65,7 @@ import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=groom15-m01-entry2";
 import {shipEncounterPosition,shipContactDistance,shipContactPosition,shipPointToEncounter} from "./space-combat.mjs?v=manta1";
 import {installShipPilotPanel} from "./ship-pilot-panel.mjs?v=20270101-bridge-five";
 import {installMobileStarshipHUD} from "./mobile-starship-hud.mjs?v=20261219-carrier-port";
-import {installMobilePlayUI} from "./mobile-play-ui.mjs?v=20261205-fasteners";
+import {installMobilePlayUI} from "./mobile-play-ui.mjs?v=m01-shot4";
 import {Multiverse} from "../core.mjs";
 import {Planet} from "../planet/planet-core.mjs";
 import {SolarSystem,BODIES,STAR_SYSTEMS,systemIdFor,bodyById,createCelestialPlanet,applyCelestialClimate} from "./solar-system.mjs?v=20261112-warp";
@@ -87,7 +87,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=m01-fall3";
+import {ExplorerRenderer} from "./render.mjs?v=m01-shot4";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {RESCUE_STAGES,COMMS,RESCUE_WAVES,prepareRescueWave,waveTargets,rescueState,advanceRescueWave,recordRetreat,acceptStarway,RESCUE_M01,isRescueM01} from "./monitor-episode.mjs?v=20270101-departure-rescue";
@@ -6355,6 +6355,7 @@ mobileUI=installMobilePlayUI({
  },
  getState:()=>{
   if(voyage?.carrierDocking?.visitor&&!voyage.carrierDocking.visitor.largeShipBoarded)return {ship:false,vr:Boolean(xrUI?.active),actions:carrierPortUI?.walking()?[{label:"💬 話す／操作",run:()=>mobileAction(mobilePrimary)}]:[]};
+  if(hangarBuggy?.activeMech||hangarBuggy?.mechAccess)return {ship:!!voyage?.active,mech:true,actions:[]};
   const groundActions=[
    {label:"🫱 右手",run:()=>frontierUI?.useHand("right")},
    {label:"🫲 左手",run:()=>frontierUI?.useHand("left")},
