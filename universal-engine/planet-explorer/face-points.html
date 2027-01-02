@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#091723">
+<title>凛 · 輪郭の調整 | Universal Engine</title>
+<link rel="stylesheet" href="./avatar-v10.css?v=20261114-review-43">
+<link rel="stylesheet" href="./avatar-points.css?v=points1">
+<style>
+ *{box-sizing:border-box}
+ body{background:#091723;color:#d6ecef;font:14px system-ui,sans-serif;text-align:center}
+ dialog{text-align:left}
+ button{cursor:pointer}
+</style>
+</head>
+<body>
+<p id="loading">凛の編集画面を開いています。<noscript>JavaScriptを有効にしてください。</noscript></p>
+<dialog id="avatar-v10-dialog" aria-labelledby="avatar-v10-title">
+ <form>
+  <div class="avatar-v10-heading"><h2 id="avatar-v10-title">アバター編集</h2><button type="submit" value="cancel">閉じる</button></div>
+  <div class="avatar-v10-grid">
+   <section class="avatar-v10-preview" aria-label="3Dプレビュー">
+    <canvas tabindex="0" aria-label="3Dプレビュー。ドラッグか左右の矢印で回転"></canvas>
+    <div class="avatar-v10-view">
+     <button type="button" data-avatar-view="face" aria-pressed="true">顔</button>
+     <button type="button" data-avatar-view="body" aria-pressed="false">全身</button>
+    </div>
+    <output role="status"></output>
+   </section>
+   <div class="avatar-v10-fields">
+    <label>編集する人物 <select name="person"></select></label>
+    <label>モデル <select name="model"></select></label>
+    <label>衣装 <select name="outfit"></select></label>
+    <div id="avatar-v10-features"></div>
+   </div>
+  </div>
+  <div class="avatar-v10-footer">
+   <button type="button" id="avatar-v10-reset">この人物を初期設定に戻す</button>
+   <button type="submit" value="apply">保存して反映</button>
+  </div>
+ </form>
+</dialog>
+<script type="module">
+import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=m02-2-rin41c-points1";
+import {normalizeAvatarV10} from "./avatar-v10.mjs?v=trio23-rin24-rin41c-points1";
+import {exportFaceText,importFaceText} from "./avatar-point-text.mjs?v=points1";
+
+const key="universal-engine:rin41:trial:v1";
+let player=normalizeAvatarV10("player",{model:"type41",outfit:"work"});
+try{
+ const saved=localStorage.getItem(key);
+ if(saved)player=importFaceText(saved,player);
+}catch{/* Start with the default portrait if storage is blocked or incompatible. */}
+const editor=installAvatarV10Editor({
+ trial:true,getRoster:()=>({player}),
+ save(roster){
+  try{localStorage.setItem(key,exportFaceText(roster.player));return true;}
+  catch{return false;}
+ }
+});
+editor.open("player");
+document.querySelector("#loading").hidden=true;
+</script>
+</body>
+</html>

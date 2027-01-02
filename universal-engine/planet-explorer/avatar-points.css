@@ -1,0 +1,40 @@
+#avatar-v10-dialog :is(.avatar-v10-grid,.avatar-v10-fields,.avatar-v10-preview,.avatar-v10-heading,.avatar-v10-footer,.avatar-v10-zoom label,form){min-width:0}
+#avatar-v10-dialog :is(.avatar-v10-footer,.avatar-v10-heading){flex-wrap:wrap}
+#avatar-v10-dialog .avatar-v10-zoom input{width:100px}
+#avatar-v10-dialog :is(.point-work,.point-views,.point-back,.point-scale){display:none}
+#avatar-v10-dialog #avatar-point-open {color:#b8fff1;border-color:#619f9e;background:#17424d}
+#avatar-v10-dialog.point-editing {width:min(940px,calc(100% - 10px));max-width:calc(100% - 10px);overscroll-behavior:contain}
+#avatar-v10-dialog.point-editing form{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+#avatar-v10-dialog.point-editing :is(.avatar-v10-fields,.avatar-v10-footer,[data-player-animal],.avatar-v10-heading button[type=submit]),
+#avatar-v10-dialog.point-editing .avatar-v10-preview>:not(canvas,.point-views,.point-scale,output[role=status]){display:none!important}
+#avatar-v10-dialog.point-editing .point-back{display:block}
+#avatar-v10-dialog.point-editing .avatar-v10-grid{grid-template-columns:minmax(0,1fr) minmax(320px,.92fr)}
+#avatar-v10-dialog.point-editing .avatar-v10-preview{position:sticky;top:0;background:#112637;z-index:1;grid-template-columns:minmax(0,1fr);padding-bottom:4px}
+#avatar-v10-dialog.point-editing .avatar-v10-preview canvas{height:min(56dvh,530px)}
+#avatar-v10-dialog.point-editing .point-work{display:grid;gap:8px;min-width:0;grid-template-columns:minmax(0,1fr)}
+#avatar-v10-dialog.point-editing :is(.point-actions,.point-views){display:grid;grid-template-columns:1.2fr .9fr 1.15fr;gap:5px}
+#avatar-v10-dialog.point-editing .point-views{grid-template-columns:1fr 1fr 1fr 1.65fr}
+#avatar-v10-dialog.point-editing :is(.point-views,.point-actions) button{font-size:13px;white-space:nowrap;padding:4px 2px;min-height:38px}
+#avatar-v10-dialog .point-views [data-before][aria-pressed=true]{color:#fff2cd;background:#704912;border-color:#f5ca82}
+#avatar-v10-dialog .point-actions [data-copy]{color:#092a33;background:#85e4d5;font-weight:700;border-color:#85e4d5}
+#avatar-v10-dialog .point-message{color:#bfefde;font-size:13px}
+#avatar-v10-dialog.point-editing :is(.point-message,output[role=status]):empty{display:none}
+#avatar-v10-dialog .point-exchange textarea{width:100%;box-sizing:border-box;background:#0b1c2d;color:#cde5eb;padding:8px;font-size:16px;overflow-wrap:anywhere;border:1px solid #729dad;border-radius:6px}
+#avatar-v10-dialog .point-work small{color:#aac6d5}
+@media(max-width:690px){
+ #avatar-v10-dialog.point-editing .avatar-v10-grid{grid-template-columns:minmax(0,1fr);gap:4px}
+ #avatar-v10-dialog.point-editing .avatar-v10-preview canvas{height:clamp(138px,27dvh,282px)}
+ #avatar-v10-dialog.point-editing .ue-point-panel .pp-chart{max-height:clamp(130px,22dvh,212px)}
+ #avatar-v10-dialog.point-editing form{padding:8px}
+ #avatar-v10-dialog.point-editing :is(.point-views,.point-actions) button{font-size:clamp(11px,3.3vw,13px)}
+ #avatar-v10-dialog.point-editing .avatar-v10-heading h2{font-size:16px}
+}
+@media(max-height:490px) and (max-width:690px){
+ #avatar-v10-dialog.point-editing .avatar-v10-preview{position:static}
+}
+#avatar-v10-dialog.point-editing .point-scale{display:grid;gap:5px;position:absolute;right:6px;top:6px}
+#avatar-v10-dialog .point-scale button{min-height:34px;width:34px;padding:0;font:18px system-ui;border-radius:50%;background:#122634bb;border-color:#83adc078}
+#avatar-v10-dialog .avatar-v10-fields{grid-template-columns:minmax(0,1fr)}
+#avatar-v10-dialog .avatar-v10-fields>*{min-width:0}
+#avatar-v10-dialog.point-editing button{touch-action:manipulation}
+#avatar-v10-dialog .avatar-v10-fields [hidden]{display:none!important}

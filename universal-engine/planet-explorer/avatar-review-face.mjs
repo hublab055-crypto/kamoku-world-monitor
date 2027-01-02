@@ -7,6 +7,7 @@ import {shapeAuricle,earPalette} from "./avatar-auricle.mjs?v=trio23";
 import {shapeVault} from "./avatar-vault.mjs?v=structure22-rin41";
 import {fitNasalCartilage,smoothNasalEdges} from "./avatar-nasal-structure.mjs?v=structure22-rin24-rin41b";
 import {shapeCranium} from "./avatar-cranium.mjs?v=structure22-rin41b";
+import {deformPortraitPoints} from "./avatar-point-deform.mjs?v=points1";
 import {normalizeAppearance} from "./avatar-review-parameters.mjs?v=trio23-rin41c";
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const gaussian=(x,y)=>Math.exp(-x*x-y*y);
@@ -310,7 +311,7 @@ function characterPalette(source,scale,lift,eyeX,eyeY,mouthY,sculpt){
  }
  return out;
 }
-export function deformAvatarReviewFace(source,settings,landmarks,female=false,detail=false,sculpt=null){
+export function deformAvatarReviewFace(source,settings,landmarks,female=false,detail=false,sculpt=null,points=null){
  if(!["Face and skull","Eyes, brows and lips","Neck and ears"].includes(source?.name))return null;
  if(!landmarks?.length)return null;
  const shape=normalizeAppearance(settings);
@@ -373,6 +374,7 @@ export function deformAvatarReviewFace(source,settings,landmarks,female=false,de
   }
  }
  if(source.nares&&sculpt)fitNasalCartilage(source,positions,scale,sculpt,deltas);
+ if(points)deformPortraitPoints(source,out,points,scale*.001);
  normalRebuild(positions,source.indices,normals);
  if(sculpt&&source.nares){
   softenNasalRim(source,normals,scale,lift,sculpt.alarRoll);

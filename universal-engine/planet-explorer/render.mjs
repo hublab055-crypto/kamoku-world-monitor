@@ -80,8 +80,8 @@ import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
 import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=acting19";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=m01-water7-trio23-rin24-rin41c";
-import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=trio23-rin24-rin41c";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=m01-water7-trio23-rin24-rin41c-points1";
+import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=trio23-rin24-rin41c-points1";
 import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=manta1";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
 import {geoNormal,geoOffset,geoLocal,eastNorthUp,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=wilds1";
@@ -124,7 +124,7 @@ import {rotZ} from "./rig.mjs?v=0.8p-fishing-motion";
 import {CameraController} from "./camera-controller.mjs";
 import {fogForGround,normalizeFogMode,sceneryRadiusForQuality,AdaptiveTerrainLOD} from "./atmosphere-lod.mjs";
 import {environmentOptics,opticalFog,colonyHaze,softShadowGeometry,SKY_VERT,SKY_FRAG} from "./environment-optics.mjs?v=continuous-fall-2";
-import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=m01-water7-trio23-rin24-rin41c";
+import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=m01-water7-trio23-rin24-rin41c-points1";
 import {CATALOG} from "./lifestyle.mjs";
 import {enemyMotion,HUMANOID_MONSTERS} from "./enemy-motion.mjs";
 import {furnitureGeometry,campGeometry,flameGeometry,dishGeometry} from "./lifestyle-geometry.mjs";
@@ -156,10 +156,7 @@ import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShi
 import {bodyById} from "./solar-system.mjs?v=ecology1";
 import {CAPTURE_DURATION_SECONDS,capturePose,captureStars,captureStarGeometry} from "./custody-effects.mjs?v=0.9i-capture";
 import {GUARD_POSTS} from "./law-system.mjs?v=0.9e-guard";
-const sub=(a,b)=>a.map((v,i)=>v-b[i]);
-const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
-const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-const norm=a=>{const l=Math.hypot(...a)||1;return a.map(v=>v/l)};
+import {sub,dot,cross,norm,lookAt,multiply4,perspective} from "./camera-matrix.mjs?v=points1";
 const CONTACT_HULL_SCALE={fighter:[.55,.6,.6],carrier:[3.4,1.5,3.6],battleship:[2.0,1.5,2.8],cargo:[1.65,1.7,2.5]};
 // The cockpit gun uses a different FOV. Lift its projected tip onto the
 // physical muzzle depth plane once, then keep the offset fixed in world axes.
@@ -208,22 +205,7 @@ export function projectScreen(vp,p){
  if(!Number.isFinite(u)||!Number.isFinite(v))return null;
  return {u,v,depth:w,onScreen:u>=0&&u<=1&&v>=0&&v<=1};
 }
-export function perspective(fov,aspect,near,far){
- const f=1/Math.tan(fov/2),q=1/(near-far);
- return [f/aspect,0,0,0,0,f,0,0,0,0,(far+near)*q,-1,0,0,2*far*near*q,0];
-}
-export function lookAt(eye,target,up=[0,1,0]){
- const f=norm(sub(target,eye)),s=norm(cross(f,up)),u=cross(s,f);
- return [s[0],u[0],-f[0],0,s[1],u[1],-f[1],0,s[2],u[2],-f[2],0,-dot(s,eye),-dot(u,eye),dot(f,eye),1];
-}
-export function multiply4(a,b){
- const out=new Array(16);
- for(let i=0;i<16;i+=4){
-  const x=b[i],y=b[i+1],z=b[i+2],w=b[i+3];
-  for(let j=0;j<4;j++)out[i+j]=a[j]*x+a[j+4]*y+a[j+8]*z+a[j+12]*w;
- }
- return out;
-}
+export {lookAt,multiply4,perspective};
 const VERT=["#version 300 es","precision highp float;","layout(location=0) in vec3 aPos;","layout(location=1) in vec3 aNorm;","layout(location=2) in vec3 aColor;","layout(location=3) in vec4 aInstance;","layout(location=4) in vec2 aFacing;","uniform mat4 uMvp;uniform float uInstanced;uniform float uPlantWind;uniform float uPlantClock;uniform vec4 uBreeze;","uniform float uHull;out vec3 vLocal,vEye;out vec3 vN;out vec3 vC;out float vDepth;","void main(){"," vec3 p=aPos,n=aNorm;"," if(uInstanced>0.5){","  float c=aFacing.x,s=aFacing.y;","  p=vec3((aPos.x*c+aPos.z*s)*aInstance.w,aPos.y*aInstance.w,(-aPos.x*s+aPos.z*c)*aInstance.w)+aInstance.xyz;","  n=vec3(aNorm.x*c+aNorm.z*s,aNorm.y,-aNorm.x*s+aNorm.z*c);",
 `  if(uPlantWind>0.){
    // Bending increases with height, but the roots stay planted. The phase
