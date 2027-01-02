@@ -28,7 +28,7 @@ import {CREW_CABINS} from "./ship-cabin-life.mjs?v=orbit367";
 import {personalCabinGeometry} from "./ship-personal-cabin-geometry.mjs?v=orbitHD";
 import {stationExteriorGeometry} from "./station-exterior-geometry.mjs?v=20261227-city-expansion";
 import {actingSpec,mealGesture,isMeal} from "./avatar-acting.mjs?v=portrait20";
-import {avatarModelScale} from "./avatar-model-profiles.mjs?v=trio23";
+import {avatarModelScale} from "./avatar-model-profiles.mjs?v=trio23-rin24-rin41c";
 import {portAvatarProfile,portAvatarPose} from "./port-avatar-profiles.mjs?v=20261229-enterprise";
 import {stationCityGeometry} from "./station-city-geometry.mjs?v=20261228-station-greenery";
 import {RING_IDS,RING_STOPS,ringId,ringElevation,ringFrame,ringSpinMatrix,ringTrams,ringStop,ringDeltaZ,ringRideHeight,transferPose,inOriginalDistrict} from "./station-rings.mjs?v=20261231-starway-business";
@@ -80,8 +80,8 @@ import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
 import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=acting19";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=m01-water7-trio23";
-import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=trio23";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=m01-water7-trio23-rin24-rin41c-points2";
+import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=trio23-rin24-rin41c-points2";
 import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=manta1";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
 import {geoNormal,geoOffset,geoLocal,eastNorthUp,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=wilds1";
@@ -124,7 +124,7 @@ import {rotZ} from "./rig.mjs?v=0.8p-fishing-motion";
 import {CameraController} from "./camera-controller.mjs";
 import {fogForGround,normalizeFogMode,sceneryRadiusForQuality,AdaptiveTerrainLOD} from "./atmosphere-lod.mjs";
 import {environmentOptics,opticalFog,colonyHaze,softShadowGeometry,SKY_VERT,SKY_FRAG} from "./environment-optics.mjs?v=continuous-fall-2";
-import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=m01-water7-trio23";
+import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=m01-water7-trio23-rin24-rin41c-points2";
 import {CATALOG} from "./lifestyle.mjs";
 import {enemyMotion,HUMANOID_MONSTERS} from "./enemy-motion.mjs";
 import {furnitureGeometry,campGeometry,flameGeometry,dishGeometry} from "./lifestyle-geometry.mjs";
@@ -156,10 +156,7 @@ import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShi
 import {bodyById} from "./solar-system.mjs?v=ecology1";
 import {CAPTURE_DURATION_SECONDS,capturePose,captureStars,captureStarGeometry} from "./custody-effects.mjs?v=0.9i-capture";
 import {GUARD_POSTS} from "./law-system.mjs?v=0.9e-guard";
-const sub=(a,b)=>a.map((v,i)=>v-b[i]);
-const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
-const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-const norm=a=>{const l=Math.hypot(...a)||1;return a.map(v=>v/l)};
+import {sub,dot,cross,norm,lookAt,multiply4,perspective} from "./camera-matrix.mjs?v=points1";
 const CONTACT_HULL_SCALE={fighter:[.55,.6,.6],carrier:[3.4,1.5,3.6],battleship:[2.0,1.5,2.8],cargo:[1.65,1.7,2.5]};
 // The cockpit gun uses a different FOV. Lift its projected tip onto the
 // physical muzzle depth plane once, then keep the offset fixed in world axes.
@@ -208,22 +205,7 @@ export function projectScreen(vp,p){
  if(!Number.isFinite(u)||!Number.isFinite(v))return null;
  return {u,v,depth:w,onScreen:u>=0&&u<=1&&v>=0&&v<=1};
 }
-export function perspective(fov,aspect,near,far){
- const f=1/Math.tan(fov/2),q=1/(near-far);
- return [f/aspect,0,0,0,0,f,0,0,0,0,(far+near)*q,-1,0,0,2*far*near*q,0];
-}
-export function lookAt(eye,target,up=[0,1,0]){
- const f=norm(sub(target,eye)),s=norm(cross(f,up)),u=cross(s,f);
- return [s[0],u[0],-f[0],0,s[1],u[1],-f[1],0,s[2],u[2],-f[2],0,-dot(s,eye),-dot(u,eye),dot(f,eye),1];
-}
-export function multiply4(a,b){
- const out=new Array(16);
- for(let i=0;i<16;i+=4){
-  const x=b[i],y=b[i+1],z=b[i+2],w=b[i+3];
-  for(let j=0;j<4;j++)out[i+j]=a[j]*x+a[j+4]*y+a[j+8]*z+a[j+12]*w;
- }
- return out;
-}
+export {lookAt,multiply4,perspective};
 const VERT=["#version 300 es","precision highp float;","layout(location=0) in vec3 aPos;","layout(location=1) in vec3 aNorm;","layout(location=2) in vec3 aColor;","layout(location=3) in vec4 aInstance;","layout(location=4) in vec2 aFacing;","uniform mat4 uMvp;uniform float uInstanced;uniform float uPlantWind;uniform float uPlantClock;uniform vec4 uBreeze;","uniform float uHull;out vec3 vLocal,vEye;out vec3 vN;out vec3 vC;out float vDepth;","void main(){"," vec3 p=aPos,n=aNorm;"," if(uInstanced>0.5){","  float c=aFacing.x,s=aFacing.y;","  p=vec3((aPos.x*c+aPos.z*s)*aInstance.w,aPos.y*aInstance.w,(-aPos.x*s+aPos.z*c)*aInstance.w)+aInstance.xyz;","  n=vec3(aNorm.x*c+aNorm.z*s,aNorm.y,-aNorm.x*s+aNorm.z*c);",
 `  if(uPlantWind>0.){
    // Bending increases with height, but the roots stay planted. The phase
@@ -1137,7 +1119,9 @@ export function shipJetTransforms(v,input,cube){
  });
 }
 
-import {present} from "./multiplayer.mjs?v=5";
+import {crewStyle,pocketMeshes} from "./pocket-crew.mjs?v=8";
+import {present} from "./multiplayer.mjs?v=9";
+import {playerLook,animalStyle} from "./player-animal.mjs?v=9";
 export class ExplorerRenderer{
  // The emergency landing site deliberately has no pioneer village in
  // the introductory mission. Keep its approach and on-foot views in sync.
@@ -1969,7 +1953,7 @@ export class ExplorerRenderer{
   for(const id of [from,to])if(["player","scout","artisan"].includes(id))this.socialAnimations.set(id,{kind:action,remaining:2.1});
  }
  drawSkinnedHandEquipment(rig,id,vp,characterTransform,light,motion={}){
-   const pose=rig.instances.get(id)?.previous;
+   const pose=rig.instances?.get(id)?.previous;
    if(!pose||!rig.rig?.nodes?.length)return;
    const info=rig.rig,gear=this.handEquipment?.[id]||{};
    const x=info.scale*(rig.instances.get(id)?.avatarScale||1),c=info.center;
@@ -2015,7 +1999,48 @@ export class ExplorerRenderer{
   gl.uniform1f(this.uXROcclusionEnabled,0);gl.uniform3fv(this.uFogParams,new Float32Array([0,1,0]));
   this.henshinScene().room(xr,this.henshin);
  }
+ drawPocketCrew(id,vp,transform,light,o){
+  const style=o.animalIndex??crewStyle(id),key="pocket-"+style;
+  if(!this.shipCrewFallbacks.has(key+"head")){
+   for(const [name,data] of Object.entries(pocketMeshes(style)))
+    this.shipCrewFallbacks.set(key+name,new Mesh(this.gl,data));
+  }
+  const t=performance.now()/1000+style*.83+id.length*.31;
+  const sit=Number.isFinite(o.shipSeatTop)||["Seated","sit"].includes(o.motion);
+  const sleeping=o.motion==="sleep",walk=!sit&&o.moving?Math.sin(t*10):0;
+  const move=o.gesture?.motion||o.reaction?.motion||o.motion;
+  const wave=["salute","wave","thumbsUp","doubleThumbs"].includes(move);
+  const work=move==="crew_hologram"||move?.startsWith("crew_")||move==="mine";
+  const base=sit?(o.shipSeatTop??.5)+.28:.595+Math.abs(walk)*.038;
+  const mm=multiply4,root=mm(vp,transform);
+  const body=sleeping?mm(root,mm(translate(0,.32,0),rotX(-Math.PI/2))):
+    mm(root,translate(0,base+.009*Math.sin(t*2.4),0));
+  const draw=(part,m)=>this.drawMesh(this.shipCrewFallbacks.get(key+part),m,light,1,.76);
+  const tilt=sleeping?.42:move==="formalBow"?.32:o.talking?.07*Math.sin(t*8):-.025*Math.sin(t*2);
+  const head=mm(body,mm(translate(0,.555,.018),mm(rotateY(o.lookAt?.yaw||0),rotX(tilt-(o.lookAt?.pitch||0)))));
+  draw("body",body);
+  draw("head",head);
+  draw(sleeping||t%4.17<.145?"blink":"eyes",head);
+  draw(o.talking&&Math.sin(t*16)>-.25?"talk":"smile",head);
+  for(const side of [-1,1]){
+   const reaching=work||move==="hug"||side===-1&&["handshake","handhold"].includes(move);
+   const arm=wave&&side===-1?-2.54+.26*Math.sin(t*10):reaching?-1.42+.19*Math.sin(t*5+side):side*walk*.62-.12;
+   draw("arm",mm(body,mm(translate(side*.235,.115,.025),rotX(arm))));
+   draw("leg",mm(body,mm(translate(side*.108,-.194,sit?.074:0),rotX(sit?-1.16:-side*walk*.69))));
+  }
+  return true;
+ }
  drawAvatarV10(id,vp,transform,light,dt,options={}) {
+  if(!this.xrView&&(id==="player"||id==="monitor-port-player"||id==="buggy-seat:player")){
+   const animalIndex=animalStyle(this.playerAnimal);
+   if(animalIndex>=0)return this.drawPocketCrew(id,vp,transform,light,{...options,animalIndex});
+  }
+  if(this.pocketCrew&&!this.xrView&&typeof id==="string"&&id!=="player"&&options.motion!=="crew_sword"){
+   const crewId=id.startsWith("buggy-seat:")?id.slice(11):
+    id==="monitor-ground-guide"||id==="monitor-port-guide"?"navigator":
+    id.startsWith("hull-tech-")?"engineer":id;
+   if(SHIP_CREW.some(m=>m.id===crewId))return this.drawPocketCrew(crewId,vp,transform,light,options);
+  }
   const savedFit=options.fitOverride||this.avatarV10[id];
   const fit=options.spaceSuit&&savedFit?{...savedFit,outfit:"space",appearance:{...savedFit.appearance,outfit:"space"}}:savedFit;
   if(!fit||fit.model==="classic")return null;
@@ -2420,6 +2445,9 @@ export class ExplorerRenderer{
    const seated=actor.motion==="Seated"||actor.seated===true;
    const home=!player&&seated?SHIP_CREW.find(item=>item.id===actor.id):null;
    const yaw=cabinPose?actor.yaw:home?crewSeatYaw(home):player&&seated?Math.PI:actor.yaw;
+   const acting=actingSpec(actor.motion)&&actor.time!==null;
+   if(!player&&!exterior&&!this.xrView&&this.displayRatio<2&&!actor.speaking&&!actor.talking&&!acting&&
+      outsideView(vp,[home?.x??actor.x,y+1.1,home?.z??actor.z,1.45,1.45,1.45]))continue;
    const transform=multiply4(translate(home?.x??actor.x,y,home?.z??actor.z),rotateY(yaw));
    if(sameRoom||player){
     const point=projectScreen(vp,[home?.x??actor.x,y+(seated?1.72:1.98),home?.z??actor.z]);
@@ -2434,7 +2462,6 @@ export class ExplorerRenderer{
    const operating=home?.bridgeRole&&!member.moving&&!member.following;
    const clock=(person.duties?.clock||0)+actor.x*.7;
    const saluting=actor.motion==="salute";
-   const acting=actingSpec(actor.motion)&&actor.time!==null;
    const gesture=saluting&&operating?{...actor,consoleTime:clock}:acting?actor:
     operating?{motion:"crew_hologram",time:clock}:actor.time===null?null:actor;
    if(operating&&!acting){
@@ -2445,8 +2472,12 @@ export class ExplorerRenderer{
     }
    }
    const bearing=Math.atan2(person.x-actor.x,person.z-actor.z)-yaw;
+   const facing=Math.cos(bearing)>.25;
+   const attentive=facing&&distance>.65&&distance<3.4&&sameRoom;
+   const calm=!player&&!exterior&&!acting&&!member?.reaction&&!cabinPose&&!operating&&!person.greetings.pair&&
+    !actor.talking&&!actor.speaking&&!member?.moving&&["idle","Seated"].includes(actor.motion);
    const gaze=meal?null:operating&&!acting?{yaw:0,pitch:-.06}:member?.monitorGuide?guideGaze(actor,person,yaw):!player&&actor.talking?{yaw:0,pitch:.04+.035*Math.sin((person.routine?.clock||0)*2)}:
-    !player&&distance<3.4?{
+    !player&&attentive?{
     yaw:Math.max(-.45,Math.min(.45,Math.atan2(Math.sin(bearing),Math.cos(bearing)))),
     pitch:Math.max(-.30,Math.min(.22,Math.atan2((person.seated?1.19:1.59)-1.59,Math.max(.35,distance))))
    }:null;
@@ -2455,12 +2486,14 @@ export class ExplorerRenderer{
     if(this.drawHenshinAvatar(vp,transform,{moving:person.greetings.playerMoving}))continue;
    }
    const voiceSpeaking=!player&&(this.shipVoiceSpeakerId===actor.id||person.bridge?.reports?.has(actor.id));
+   const alert=!player&&Boolean(this.shipCombat?.groundRadar?.active||this.shipCombat?.visible?.size||
+     this.shipVoyage?.status==="entry"||(this.shipVoyage?.monitorBelly&&this.shipVoyage?.status==="atmosphere"));
    const asset=this.drawAvatarV10(actor.id,vp,transform,light,dt,{motion:actor.motion,moving:actor.motion==="walk",
+    expression:calm&&attentive&&!alert&&!voiceSpeaking?"smile":undefined,
     talking:Boolean(actor.speaking||voiceSpeaking),time:actor.time,gesture,lookAt:gaze,
     reaction:!acting&&!cabinPose&&!person.greetings.pair?member?.reaction:null,
-    listening:actor.talking,alert:!player&&Boolean(this.shipCombat?.groundRadar?.active||this.shipCombat?.visible?.size||
-     this.shipVoyage?.status==="entry"||(this.shipVoyage?.monitorBelly&&this.shipVoyage?.status==="atmosphere")),
-    eyeContact:!player&&sameRoom&&!this.shipRemotePilot&&!["sleep","rest"].includes(actor.motion)?{affinity:crewEyeAffinity(person.social?.status(actor.id)),talking:Boolean(actor.speaking||voiceSpeaking||actor.talking),busy:Boolean(operating||member?.moving)}:null,
+    listening:actor.talking,alert,
+    eyeContact:!player&&sameRoom&&(attentive||actor.talking||voiceSpeaking)&&!this.shipRemotePilot&&!["sleep","rest"].includes(actor.motion)?{affinity:crewEyeAffinity(person.social?.status(actor.id)),talking:Boolean(actor.speaking||voiceSpeaking||actor.talking),busy:Boolean(operating||member?.moving)}:null,
     shipSeatTop:cabinPose?.seatTop??(seated?cushionTop(player?PILOT_CUSHION:CREW_CUSHION):undefined),
     spaceSuit:player?person.suitOn:actor.suitOn,firstPerson:player&&this.xrView?.mode==="vr"&&!this.xrView.showAvatar});
    if(!player&&(actor.speaking||voiceSpeaking)&&!person.bridge?.reports?.has(actor.id)){
@@ -3246,7 +3279,7 @@ export class ExplorerRenderer{
   // Visual-only frame time continues while law simulation is paused in custody.
   if(this.captureFX)this.captureFX.elapsed=Math.min(CAPTURE_DURATION_SECONDS,
     this.captureFX.elapsed+Math.max(0,Math.min(dt,.10)));
-  const gl=this.gl,xr=this.xrView,dpr=Math.min(2,globalThis.devicePixelRatio||1);
+  const gl=this.gl,xr=this.xrView,dpr=Math.min(xr?2:(this.displayRatio??2),globalThis.devicePixelRatio||1);
   const w=xr?xr.viewport.width:Math.max(1,Math.floor(this.canvas.clientWidth*dpr));
   const h=xr?xr.viewport.height:Math.max(1,Math.floor(this.canvas.clientHeight*dpr));
   // WebXR owns the framebuffer size; resizing the canvas inside a headset
@@ -5463,15 +5496,32 @@ export class ExplorerRenderer{
    this.drawMesh(deep?this.deepFishMesh:this.fishMesh,multiply4(vp,transform),light,1,.86);
   }
  }
+ // Network sampling must not depend on finishing a GPU frame within 750 ms.
+ crewNetworkPose(){
+  const v=this.shipVoyage;
+  if(!v?.active)return undefined;
+  const p=v.interior;
+  const control=this.hangarBuggyControl?.();
+  if(!p||p.buggyMounted||v.carrierDocking?.visitor||control?.mechAccess?.inside)return null;
+  const {model,outfit}=playerLook(this);
+  return {zone:"ship:"+(p.deck||"upper"),x:p.x,z:p.z,model,outfit:outfit||"work",
+   y:deckHeight(p.deck||"upper",p.z,p.hatchPassable,p.rampEndY),
+   yaw:p.yaw||0,motion:v.seated?"Seated":p.greetings?.playerMoving?"walk":"idle"};
+ }
  drawGuests(vp,light,dt,local,locate){
   present(this,local,dt,locate,(id,a,t)=>{
+   const animalIndex=animalStyle(t.model);
+   const transform=multiply4(translate(a.x,a.y,a.z),rotateY(t.zone.startsWith("ship:")?Math.PI-a.yaw:a.yaw));
+   if(animalIndex>=0){
+    this.drawPocketCrew(id,vp,transform,light,{animalIndex,motion:t.motion,moving:t.motion==="walk"||t.motion==="run"});
+    return projectScreen(vp,[a.x,a.y+(animalIndex===1?1.84:1.69),a.z]);
+   }
    this.guestFits??=new Map();
    const key=JSON.stringify([t.model,t.outfit]);
    if(this.guestFits.get(id)?.key!==key){
     const fit=normalizeAvatarV10("player",{model:t.model==="classic"?"ren":t.model,outfit:t.outfit});
     this.guestFits.set(id,{key,fit});
    }
-   const transform=multiply4(translate(a.x,a.y,a.z),rotateY(a.yaw));
    this.drawAvatarV10(id,vp,transform,light,dt,{fitOverride:this.guestFits.get(id).fit,
     moving:t.motion==="walk"||t.motion==="run",motion:t.motion});
    return projectScreen(vp,[a.x,a.y+2.05,a.z]);
@@ -6044,7 +6094,7 @@ export class ExplorerRenderer{
     const eyeContact=!attack&&!["mine","axe","sword","bow","sleep"].includes(motion.action)?{affinity:crewEyeAffinity(this.shipVoyage?.interior?.social?.status(crewModel)),busy:!!unit.moving||motion.action!=="idle"}:null;
     const asset=this.drawAvatarV10(monitorGuide?"monitor-ground-guide":crewModel,vp,posed,light,dt,monitorGuide?{fitOverride:this.avatarV10.navigator,motion:unit.moving?"walk":"idle",moving:!!unit.moving,lookAt:guideGaze(unit,s,unit.yaw||0),eyeContact}:{...opts,eyeContact});
     if(asset){
-     if(attack){
+     if(attack&&asset!==true){
       const before=this.handEquipment[crewModel];this.handEquipment[crewModel]={right:"sword"};
       this.drawSkinnedHandEquipment(asset,crewModel,vp,posed,light,motion);
       if(before)this.handEquipment[crewModel]=before;else delete this.handEquipment[crewModel];

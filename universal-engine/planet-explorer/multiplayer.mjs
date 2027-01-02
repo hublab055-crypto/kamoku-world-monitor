@@ -1,9 +1,34 @@
-import {onlineRoom,loadPeer} from "./internet-crew.mjs?v=5";
+import {onlineRoom,loadPeer} from "./internet-crew.mjs?v=9";
+import {playerLook,animals,animalStyle} from "./player-animal.mjs?v=9";
 // The renderer publishes only walking poses. No remote player enters the local squad.
+import {voiceChat} from "./crew-voice.mjs?v=6";
+let voice;
 const messages=["集合！","ついてきて","了解！","助けて！"];
 const peers=new Map();
 let socket, self, timer, pose, updated, pending;
 const $=id=>document.getElementById(id);
+
+// Encode the complete invite locally, including the room secret in the fragment.
+export function setOnlineInvite(link){
+ const panel=$("crew-invite"),root=$("crew-qr"),error=$("crew-qr-error");
+ $("crew-link").value=link;
+ panel.hidden=true;
+ error.hidden=true;
+ root.replaceChildren?.();
+ root.removeAttribute?.("title");
+ if(!link)return;
+ try{
+  const QR=window.QRCode;
+  new QR(root,{text:link,width:512,height:512,correctLevel:QR.CorrectLevel.M});
+  root.removeAttribute("title");
+  panel.open=true;
+  panel.hidden=false;
+ }catch{
+  root.replaceChildren?.();
+  root.removeAttribute?.("title");
+  error.hidden=false;
+ }
+}
 
 function forget(id){
  peers.get(id)?.label.remove();
@@ -11,8 +36,11 @@ function forget(id){
 }
 function leave(message){
  clearInterval(timer);
+ voice?.destroy();
+ voice=null;
+ $("crew-voice").hidden=true;
  socket?.close();
- if($("crew-link"))$("crew-link").value="";
+ setOnlineInvite("");
  if(location.hash.startsWith("#party=")&&typeof history!=="undefined")history.replaceState(history.state,"",location.pathname+location.search);
  socket=null;
  self=pose=pending=null;
@@ -24,11 +52,13 @@ function leave(message){
  $("crew-button").textContent="マルチプレイ";
 }
 function snapshot(list){
+ voice?.sync(list);
  const names=[];
  for(const id of peers.keys())if(!list.some(m=>m.id===id))forget(id);
  for(const m of list){
-  const title=m.id+" · "+m.name+(messages[m.signal]?"　"+messages[m.signal]:"");
-  names.push(title+(m.id===self?"（自分）":m.pose?.zone?.startsWith("ship:")?"　船内":m.pose?"　地表":"　移動中"));
+  const title=m.id+" · "+m.name+(m.voice?.mic?" 🎙":m.voice?" 🎧":"")+(messages[m.signal]?"　"+messages[m.signal]:"");
+  const animal=animals[animalStyle(m.pose?.model)];
+  names.push(title+(animal?" · "+animal[1]:"")+(m.id===self?"（自分）":m.pose?.zone?.startsWith("ship:")?"　船内":m.pose?"　地表":"　移動中"));
   if(m.id===self)continue;
   if(!peers.has(m.id)){
    const label=document.createElement("span");
@@ -80,13 +110,14 @@ function connect(code){
  };
 }
 function readPose(){
- const active=performance.now()-updated<750&&!document.hidden;
+ const live=sampleShip?.();
+ const active=!document.hidden&&(live!==undefined?!!live:performance.now()-updated<3000&&(!sampleShip||!pose?.zone?.startsWith("ship:")));
  if(!active)for(const p of peers.values())p.label.hidden=true;
- const data={pose:active?pose:null,signal:pending};
+ const data={pose:active?(live??pose):null,signal:pending,voice:voice?.info()};
  pending=null;
  return data;
 }
-let meetHost;
+let meetHost,sampleShip;
 async function internet(room,owner){
  leave("インターネットに接続中…");
  $("crew-start").hidden=true;
@@ -109,9 +140,14 @@ async function internet(room,owner){
    },
    show:(slot,link,list,hosting)=>{
     self=slot;
+    if(!voice){
+     $("crew-voice").hidden=false;
+     voice=voiceChat(Peer,{join:$("crew-listen"),mic:$("crew-mic"),state:$("crew-voice-state"),
+      mute:$("crew-mute"),stop:$("crew-mic-alert"),resume:$("crew-resume")});
+    }
     $("crew-share-box").hidden=!hosting;
     $("crew-signals").hidden=false;
-    if(hosting&&$("crew-link").value!==link)$("crew-link").value=link;
+    if(hosting&&$("crew-link").value!==link)setOnlineInvite(link);
     const status=(hosting?"ホスト":"参加中")+"　｜　"+list.length+" / 8人";
     if($("crew-status").textContent!==status)$("crew-status").textContent=status;
     snapshot(list);
@@ -129,7 +165,8 @@ async function internet(room,owner){
   });
  }catch{if(socket!==attempt)return;leave("接続できませんでした。ブラウザの通信設定をご確認ください");}
 }
-export function setupCrew(onShipInvite){
+export function setupCrew(onShipInvite,ship){
+ sampleShip=ship;
  meetHost=onShipInvite;
  const publicPage=location.hostname?.endsWith(".github.io");
  $("crew-lan").hidden=!!publicPage;
@@ -189,7 +226,7 @@ export function setupCrew(onShipInvite){
 export function present(renderer,local,dt,locate,draw){
  if(!self)return;
  updated=performance.now();
- const {model,outfit}=renderer.avatarV10.player;
+ const {model,outfit}=playerLook(renderer);
  pose=local?{...local,model,outfit:outfit||"work"}:null;
  for(const [id,p] of peers){
   const t=p.target;

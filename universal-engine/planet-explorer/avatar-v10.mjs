@@ -1,7 +1,8 @@
+import {normalizeFacePoints} from "./avatar-point-data.mjs?v=points2";
 import {normalizeAvatarV10Body,normalizeAvatarV10Swim} from "./avatar-v10-body.mjs?v=20261114-body";
-import {migrateLegacyFit} from "./avatar-review-adapter.mjs?v=trio23";
+import {migrateLegacyFit} from "./avatar-review-adapter.mjs?v=trio23-rin41c";
 import {normalizeAvatarAnatomy} from "./avatar-anatomy-schema.mjs?v=20261118-obstetric";
-import {AVATAR_MODEL_PROFILES,avatarBaseModel,avatarModelProfile,avatarModelAllowed,avatarSafeOutfit,avatarSafeAppearance,juvenileAvatar} from "./avatar-model-profiles.mjs?v=trio23";
+import {AVATAR_MODEL_PROFILES,avatarBaseModel,avatarModelProfile,avatarModelAllowed,avatarSafeOutfit,avatarSafeAppearance,juvenileAvatar} from "./avatar-model-profiles.mjs?v=trio23-rin24-rin41c";
 export const AVATAR_V10_MODELS = Object.freeze({
  lyra:"ライラ", mina:"ミナ", sera:"セラ", ren:"レン", noah:"ノア", elio:"エリオ",
  ...Object.fromEntries(Object.entries(AVATAR_MODEL_PROFILES).map(([id,p])=>[id,p.label]))
@@ -42,7 +43,9 @@ export function normalizeAvatarV10(id, saved) {
  // Original review schema (flat percentage keys) remains canonical for the
  // in-game editor, while old face/body fields remain loadable.
  appearance.outfit=outfit;
- return {model,outfit,face,body,swim,anatomy,appearance,preserveOriginal};
+ const points=normalizeFacePoints(saved?.model===model?saved.points:undefined);
+ return {model,outfit,face,body,swim,anatomy,appearance,preserveOriginal,
+  ...(model!=="classic"&&Object.keys(points).length?{points}:{})};
 }
 
 export function normalizeAvatarRoster(saved) {

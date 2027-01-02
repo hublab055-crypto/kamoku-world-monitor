@@ -1,4 +1,5 @@
 import {relay} from "./crew-relay.mjs?v=5";
+import {voiceInfo} from "./crew-voice.mjs?v=6";
 const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
 const validId=id=>typeof id==="string"&&/^[a-f0-9]{32}$/.test(id);
 const clean=s=>typeof s==="string"?s.replace(/[^\p{L}\p{N}ー ・_-]/gu,"").slice(0,12):"";
@@ -24,7 +25,7 @@ export function loadPeer(){
 }
 
 function member(id,name,p){
- return {id,name:clean(name)||"隊員"+id,pose:safePose(p?.pose),
+ return {id,name:clean(name)||"隊員"+id,pose:safePose(p?.pose),voice:voiceInfo(p?.voice),
   signal:[0,1,2,3].includes(p?.signal)?p.signal:null};
 }
 
@@ -34,7 +35,7 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,backup=re
  if(hosting){room=token();owner=token();}
  if(!validId(room)||!validId(owner))throw Error("招待URLが正しくありません");
  const link=new URL(location.pathname,location.href);
- link.search="?v=crew5";
+ link.search="?v=animals9";
  link.hash="party="+room+"."+owner;
  let peer=null;
  if(Peer)try{peer=new Peer("ue-"+(hosting?owner:token()),{secure:true,debug:0});}catch{/* WebRTC not available */}
@@ -201,7 +202,7 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,backup=re
   if(!started||(!hosting&&!slot))return;
   const local=read();
   if(local.signal!=null){signal=local.signal;until=t+4000;}
-  const data={pose:local.pose,signal:t<until?signal:null};
+  const data={pose:local.pose,voice:local.voice,signal:t<until?signal:null};
   if(hosting){
    const list=[member(1,name,data)];
    for(const [c,g] of guests){

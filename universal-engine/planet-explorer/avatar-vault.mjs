@@ -1,7 +1,7 @@
 // Vault coordinates share the skull's 1.60 m rest origin. Keep the lower
 // face and the brow unchanged so the eye and forehead still meet.
 const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
-const breadth={oval:.099,heart:.105,diamond:.097,square:.109};
+const breadth={tapered:.103,oval:.099,heart:.105,diamond:.097,square:.109};
 export function shapeVault(p,x,h,z,sculpt){
  if(h<=45||!sculpt?.cranium)return;
  const square=sculpt.cranium==="square";

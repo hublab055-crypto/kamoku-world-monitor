@@ -1,12 +1,13 @@
+import {installPointEditor} from "./avatar-point-editor.mjs?v=points2";
 import {speechTrack} from "./social-voice/lip-sync.mjs?v=viseme5";
 import {EXPRESSION_LABELS} from "./avatar-expression.mjs?v=portrait21";
 import {AVATAR_GESTURES,actingSpec} from "./avatar-acting.mjs?v=portrait20";
-import {facialTypes,avatarModelProfile,avatarModelScale,avatarModelAllowed,avatarOutfitAllowed,juvenileAvatar,JUVENILE_LOCKED_KEYS} from "./avatar-model-profiles.mjs?v=trio23";
-import {AVATAR_V10_DEFAULTS,AVATAR_V10_FACE,AVATAR_V10_MODELS,AVATAR_V10_OUTFITS,normalizeAvatarV10} from "./avatar-v10.mjs?v=trio23";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=m01-water7-trio23";
-import {lookAt,multiply4,perspective} from "./render.mjs?v=mech-shield1";
+import {facialTypes,avatarModelProfile,avatarModelScale,avatarModelAllowed,avatarOutfitAllowed,juvenileAvatar,JUVENILE_LOCKED_KEYS} from "./avatar-model-profiles.mjs?v=trio23-rin24-rin41c";
+import {AVATAR_V10_DEFAULTS,AVATAR_V10_FACE,AVATAR_V10_MODELS,AVATAR_V10_OUTFITS,normalizeAvatarV10} from "./avatar-v10.mjs?v=trio23-rin24-rin41c-points2";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=m01-water7-trio23-rin24-rin41c-points2";
+import {lookAt,multiply4,perspective} from "./camera-matrix.mjs?v=points1";
 import {requiresAvatarWardrobeUnlock,avatarWardrobeUnlocked,unlockAvatarWardrobe} from "./avatar-v10-wardrobe.mjs?v=1";
-import {partControls,hairStyles,normalizeAppearance,rangeText,fromReviewStorage,reviewModelKey} from "./avatar-review-parameters.mjs?v=trio23";
+import {partControls,hairStyles,normalizeAppearance,rangeText,fromReviewStorage,reviewModelKey} from "./avatar-review-parameters.mjs?v=trio23-rin41c";
 import {AVATAR_V10_BODY,AVATAR_V10_SWIM_STYLES,AVATAR_V10_SWIM_COLORS} from "./avatar-v10-body.mjs?v=20261114-body";
 import {AVATAR_DAILY_ACTIONS} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
 import {ANATOMY_PRESETS,ANATOMY_BODY_SOURCES,ANATOMY_LAYERS,ANATOMY_SLIDERS,visibleAnatomyRegions,normalizeAvatarAnatomy} from "./avatar-anatomy-schema.mjs?v=20261118-obstetric";
@@ -14,7 +15,7 @@ import {ANATOMY_PRESETS,ANATOMY_BODY_SOURCES,ANATOMY_LAYERS,ANATOMY_SLIDERS,visi
 const names={player:"自分",navigator:"副官",engineer:"機関室担当",companion:"火器管制官",helmsman:"操舵士","bridge-engineer":"機関士",communications:"通信士"};
 const identity=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
 
-export function installAvatarV10Editor({getRoster,apply,save}) {
+export function installAvatarV10Editor({getRoster,apply,save,trial=false}) {
  const dialog=document.getElementById("avatar-v10-dialog");
  const form=dialog.querySelector("form"),canvas=dialog.querySelector("canvas");
  const select=form.elements.person,model=form.elements.model,outfit=form.elements.outfit;
@@ -129,7 +130,7 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
  model.closest("label").after(officerModeLabel,officerModeHint);
  officerMode.addEventListener("change",()=>{
   const original=officerMode.value==="original";
-  controls(original?{...fit,model:"lyra",outfit:"work",preserveOriginal:true}:
+  controls(original?{...fit,points:fit.model==="lyra"?fit.points:undefined,model:"lyra",outfit:"work",preserveOriginal:true}:
    {...fit,preserveOriginal:false});
   drafts.set(select.value,fit);loadPreview();
  });
@@ -357,7 +358,7 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
    const parsed=fromReviewStorage(data,fit.model);
    if(!parsed)throw Error("選択中モデルのキー "+reviewModelKey(fit.model)+" が見つかりません");
    const selected=!avatarOutfitAllowed(fit.model,parsed.outfit)?"casual":requiresAvatarWardrobeUnlock(parsed.outfit)&&!unlocked()?"work":parsed.outfit;
-   const next={...fit,appearance:{...parsed,outfit:selected},outfit:selected,preserveOriginal:false};
+   const next={...fit,points:data[reviewModelKey(fit.model)]?.points??data[fit.model]?.points,appearance:{...parsed,outfit:selected},outfit:selected,preserveOriginal:false};
    controls(next);drafts.set(select.value,fit);invalidate();
    status.value=selected!==parsed.outfit?
     "設定を読み込みました。素体・水着の表示には初回コード9876が必要です。":
@@ -369,13 +370,26 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
  saveJson.textContent="💾 レビュー設定JSONを書き出す";
  saveJson.addEventListener("click",()=>{
   if(fit.model==="classic"){status.value="V10モデルを選んでください";return;}
-  const data=JSON.stringify({[reviewModelKey(fit.model)]:normalizeAppearance(fit.appearance)},null,2);
+  const data=JSON.stringify({[reviewModelKey(fit.model)]:{...normalizeAppearance(fit.appearance),points:fit.points}},null,2);
   const url=URL.createObjectURL(new Blob([data],{type:"application/json"}));
   const link=document.createElement("a");link.href=url;
   link.download="avatar-review-"+fit.model+".json";
   link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  });
  transfer.append(load,saveJson,importFile);fields.append(transfer);
+ const pointEditor=installPointEditor({
+  dialog,trial,read:()=>fit,redraw:invalidate,
+  reference:()=>trial?normalizeAvatarV10("player",{model:fit.model}):fit,
+  onReturn:()=>controls(fit),
+  edit(next){fit=next;drafts.set(select.value,fit);},
+  importFit(next){controls(next);drafts.set(select.value,fit);},
+  view(angle,zoom){
+   if(angle!==null)rotation=angle;
+   if(zoom!==undefined)setZoom(typeof zoom==="function"?zoom(previewZoom):zoom);
+   else invalidate();
+  },
+  save:()=>trial?save({player:fit}):commit(true)
+ });
  function renderer(){
   if(preview)return preview;
   const gl=canvas.getContext("webgl2",{antialias:true,alpha:false});
@@ -400,17 +414,29 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
    gl.viewport(0,0,w,h);gl.enable(gl.DEPTH_TEST);
    gl.clearColor(.065,.119,.17,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
    if(!asset)return;
-   const near=faceView&&fit.outfit!=="space";
+   const editing=pointEditor.active;
+   const near=editing||faceView&&fit.outfit!=="space";
    // Explicit foot and torso cameras keep the heel / toe and navel inspectable.
-   const baseDistance=near?.92:focusPart==="gesture"?Math.max(2.15,1.73*h/w):focusPart==="feet"?1.13:focusPart==="torso"?1.60:3.85;
+   const part=editing?pointEditor.group:null;
+   const wide=editing&&(part==="contour"||part==="full");
+   const framing=wide ? .590 : part==="cheek" ? .394 : .316;
+   const baseDistance=editing ? framing : near?.92:focusPart==="gesture"?Math.max(2.15,1.73*h/w):focusPart==="feet"?1.13:focusPart==="torso"?1.60:3.85;
    const scale=avatarModelScale(fit.model);
    const distance=baseDistance*scale/previewZoom;
-   const rawY=near?1.57:focusPart==="gesture"?1.24:focusPart==="feet"?.20:focusPart==="torso"?1.10:.98;
+   const rawY=editing?({eye:1.556,nose:1.511,lip:1.480,contour:1.540,cheek:1.520,brow:1.575,full:1.540})[part]:near?1.57:focusPart==="gesture"?1.24:focusPart==="feet"?.20:focusPart==="torso"?1.10:.98;
    const ap=fit.appearance,clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
    const y=(rawY+((ap.legLength-100)/100)*clamp(rawY-.13,0,.67)+
     ((ap.torsoLength-100)/100)*clamp(rawY-.80,0,.68)+((ap.headLength-100)/100)*clamp(rawY-1.48,0,.26))*scale;
-   const eye=[distance*Math.sin(rotation),y+.03,distance*Math.cos(rotation)];
-   const vp=multiply4(perspective(.66,w/h,.035,20),lookAt(eye,[0,y,0]));
+   // Orbit the facial plane, keeping the selected feature visible at profile angles.
+   const z=editing ? (wide ? .065 : part==="cheek" ? .098 : .122)*scale : 0;
+   const eye=[distance*Math.sin(rotation),y+(editing ? .005 : .03),z+distance*Math.cos(rotation)];
+   const vp=multiply4(perspective(.66,w/h,.035,20),lookAt(eye,[0,y,z]));
+   if(editing){
+    // A fixed neutral pose gives an exact comparison even during a blink or gesture.
+    asset.draw(vp,identity,[-.38,.9,.72],"editor",0,{time:0,fit:{...pointEditor.fit,outfit:"work"},
+     previewGaze:[0,0],expression:"neutral",motion:"idle",hidePreviewHair:pointEditor.hideHair});
+    return;
+   }
    asset.draw(vp,identity,[-.38,.9,.72],"editor",step,{time:previewTime,fit,previewGaze:gazeTargets[gaze.selectedIndex],
     expression:expression.value,cameraLook:gaze.value==="camera",
     gesture:actSpec&&previewTime<duration?{motion:previewAction,time:previewTime}:null,
@@ -453,6 +479,7 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
   swimFields.hidden=fit.outfit!=="swim";
   swimStyle.value=fit.swim.style;swimColor.value=fit.swim.color;
   const disabled=fit.model==="classic"||original;
+  pointEditor.disabled=disabled;
   load.disabled=original;saveJson.disabled=original;
   outfit.disabled=disabled;swimStyle.disabled=disabled;swimColor.disabled=disabled;
   for(const [part,picker] of typePickers){
@@ -495,7 +522,7 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
   const nextModel=model.value;
   if(avatarModelProfile(nextModel)||avatarModelProfile(fit.model)){
    controls({model:nextModel,outfit:fit.outfit,preserveOriginal:false});
-  }else controls({...fit,model:nextModel,preserveOriginal:false});
+  }else controls({...fit,model:nextModel,preserveOriginal:false,points:undefined});
   drafts.set(select.value,fit);loadPreview();
  });
  outfit.addEventListener("change",()=>{
@@ -568,10 +595,15 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
  applyCurrent.addEventListener("click",()=>commit(false));
  form.addEventListener("submit",event=>{
   event.preventDefault();
+  if(pointEditor.active)return;
   if(event.submitter?.value==="cancel"){dialog.close();return;}
   commit(true);
  });
+ dialog.addEventListener("cancel",event=>{
+  if(pointEditor.active){event.preventDefault();if(!trial)pointEditor.close();}
+ });
  dialog.addEventListener("close",()=>{
+  pointEditor.close();
   drafts.clear();token++;asset=null;
   pendingOutfit=null;gate.hidden=true;gateCode.value="";
   gaze.selectedIndex=0;expression.value="auto";preview?.assets.destroy();preview=null;previewAction="idle";previewTime=0;previewLast=0;motionChoice.value="idle";
@@ -587,6 +619,7 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
   magnify.textContent="⛶ 大きく表示";magnify.setAttribute("aria-pressed","false");
   dialog.showModal();
   choosePerson(Object.hasOwn(AVATAR_V10_DEFAULTS,id)?id:"player");
+  if(trial)pointEditor.start();
  }};
 }
 

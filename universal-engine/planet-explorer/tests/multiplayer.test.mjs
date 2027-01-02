@@ -56,7 +56,8 @@ async function join(code){
 }
 const local={zone:"ship:upper",x:1,y:0,z:3,yaw:0,motion:"walk"};
 let other;
-const frame=setInterval(()=>present({avatarV10:{player:{model:"ren"}}},local,.016,t=>t,(id,a)=>{
+const renderer={avatarV10:{player:{model:"ren"}}};
+const frame=setInterval(()=>present(renderer,local,.016,t=>t,(id,a)=>{
  other=a.x;
  return {onScreen:true,u:.5,v:.5};
 }),16);
@@ -76,7 +77,11 @@ try{
  await wait(()=>other>4.9);
  const label=get("world").parentElement.children[0];
  assert.match(label.textContent,/集合/);
+ renderer.playerAnimal="animal:cat";
  local.zone="ground:1";
+ await wait(()=>peer.list?.[0]?.pose?.zone==="ground:1"&&peer.list[0].pose.model==="animal:cat");
+ renderer.playerAnimal="";
+ await wait(()=>peer.list?.[0]?.pose?.model==="ren");
  await wait(()=>label.hidden);
  for(let i=0;i<6;i++)assert.equal((await join(code)).reply.id,i+3);
  assert.ok((await join(code)).reply.error);
