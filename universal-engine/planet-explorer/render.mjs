@@ -2,6 +2,7 @@ import {meshBounds,outsideView,floorHidesHangar,aboveForwardWorkshop,enclosedLow
 import {districtGLSL} from "./district-shader.mjs";
 import {AerialScene,orbitFrame,plantSectors,visibleRanges} from "./aerial-scene.mjs";
 import {precipitationProgram,particleCount} from "./precipitation.mjs";
+import {shieldMesh,shieldShader} from "./m02-shield.mjs";
 import {atmosphereMesh,atmosphereShader} from "./m01-atmosphere.mjs?v=m01-water7";
 import {shipPlumes} from "./ship-thrust.mjs?v=manta1";
 import {paired,underside,riser} from "./hull-clearance.mjs";
@@ -21,7 +22,7 @@ import {largeShuttlePose} from "./large-ship.mjs?v=20261231-rescue-ring";
 import {spokeGeometry,spokeLiftPose,spokeDistrictMatrix} from "./station-spokes.mjs";
 import {ENGINE_ROOM,GENERATOR,RESERVE_BANK,ENGINE_PANEL} from "./ship-engine-room.mjs";
 
-import {mechVisual,boardingPose} from "./crew-mech.mjs?v=m01-water7";
+import {mechVisual,boardingPose} from "./crew-mech.mjs?v=m02-1";
 import {cityGreeneryGeometry,ringGreenerySector,greenerySectorCenter,GREENERY_SECTOR_LENGTH} from "./station-greenery-geometry.mjs?v=flora2";
 import {CREW_CABINS} from "./ship-cabin-life.mjs?v=orbit367";
 import {personalCabinGeometry} from "./ship-personal-cabin-geometry.mjs?v=orbitHD";
@@ -246,7 +247,7 @@ const FRAG=["#version 300 es","precision highp float;",
 "uniform vec3 uFogParams;uniform vec3 uFogColor;uniform vec4 uSceneTint;uniform float uSoftShadow;",
 "uniform float uXROcclusionEnabled;uniform vec4 uXROcclusionViewport;",
 "uniform sampler2D uXROcclusionDepth;",
-"out vec4 fragColor;",districtGLSL,shadowFragment,exhaustFragment,atmosphereShader,
+"out vec4 fragColor;",districtGLSL,shadowFragment,exhaustFragment,shieldShader,atmosphereShader,
 `
 float soilNoise(vec2 p){
  vec2 cell=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -344,7 +345,7 @@ vec3 hullFinish(vec3 base){
 " }",
 " if(uSoftShadow>0.5){fragColor=vec4(0.015,0.020,0.028,uAlpha*pow(clamp(vC.r,0.,1.),1.5));return;}",
  cloudFragment,
- " if(uHull>6.5){if(uPartSize.z>1.5){fragColor=atmosphereFx(vLocal,vEye,uPartSize);return;}if(gl_FrontFacing)discard;fragColor=exhaust(vLocal,vEye,uPartSize);return;}",
+ " if(uHull>6.5){if(uPartSize.z>4.5){fragColor=shieldFx(vLocal,vEye,vN,uPartSize);return;}if(uPartSize.z>1.5){fragColor=atmosphereFx(vLocal,vEye,uPartSize);return;}if(gl_FrontFacing)discard;fragColor=exhaust(vLocal,vEye,uPartSize);return;}",
  " float b=max(dot(normalize(vN),normalize(uLight)),0.0);",
 " vec3 lit=vC*uTint*(uAmbient+(1.0-uAmbient)*b);",
 ` if(uHull>4.5){
@@ -1377,6 +1378,7 @@ export class ExplorerRenderer{
   this.placedMeshes=Object.fromEntries([...new Set([...BUILD_KINDS,...OWNER_BUILDING_KINDS])].map(kind=>[kind,new Mesh(gl,placedBuildingGeometry(kind))]));
    this.ownerCadMeshes=new Map();this.ownerWorld=null;this.ownerRoadMesh=null;this.ownerSelectedId=null;this.mechanismElapsed=0;
    this.ownerPrimitiveMeshes=Object.fromEntries(["cube","cylinder","sphere","cone"].map(kind=>[kind,new Mesh(gl,ownerPrimitiveGeometry(kind))]));
+   this.ownerPrimitiveMeshes["air-shield"]=new Mesh(gl,shieldMesh());
    for(const kind of ["plasma","cone","wave"])this.ownerPrimitiveMeshes["air-"+kind]=new Mesh(gl,atmosphereMesh(kind));
   this.constructionSystem=null;
   this.sceneActions=null;this.sceneFrontier=null;this.glbMeshes={};this.animatedGlb={};this.glbStatuses={};this.socialAnimations=new Map();this.handEquipment={};this.actionHand={};this.glbFor={player:'male',scout:'female',artisan:'male'};this.rtsHeadingUp=false;this.rtsHeadingYaw=0;
@@ -2831,7 +2833,7 @@ export class ExplorerRenderer{
      const root=multiply4(translate(p.x,p.y,p.z),multiply4(rotateY(p.yaw??0),multiply4(rotX(p.pitch??0),multiply4(rotZ(-(p.bank??0)),multiply4(rotateY(p.steer??0),rotX(p.wheelAngle??0))))));
      for(const q of p.details){
       const mesh=this.ownerPrimitiveMeshes[q.jet?.[2]>1?"air-"+q.shape:q.shape];if(!mesh)continue;
-      const rotation=multiply4(rotateY(q.ry??0),q.axis==="x"?rotZ(-Math.PI/2):rotX(q.rx??0));
+      const rotation=q.rz!=null?rotZ(q.rz):multiply4(rotateY(q.ry??0),q.axis==="x"?rotZ(-Math.PI/2):rotX(q.rx??0));
       const scale=scale3(q.w,q.h,q.d),local=q.center?multiply4(translate(0,-q.h/2,0),scale):scale;
       const m=multiply4(root,multiply4(translate(q.x,q.y,q.z),multiply4(rotation,local)));
       if(q.jet){jets.push({mesh,m,q});continue;}
@@ -3167,7 +3169,7 @@ export class ExplorerRenderer{
    for(const q of p.details){
     if(q.jet||Math.max(q.w,q.h,q.d)<.16)continue;
     const mesh=this.ownerPrimitiveMeshes[q.shape];if(!mesh)continue;
-    const rotation=multiply4(rotateY(q.ry??0),q.axis==="x"?rotZ(-Math.PI/2):rotX(q.rx??0));
+    const rotation=q.rz!=null?rotZ(q.rz):multiply4(rotateY(q.ry??0),q.axis==="x"?rotZ(-Math.PI/2):rotX(q.rx??0));
     const scale=scale3(q.w,q.h,q.d),local=q.center?multiply4(translate(0,-q.h/2,0),scale):scale;
     const m=multiply4(root,multiply4(translate(q.x,q.y,q.z),multiply4(rotation,local)));
     this.drawMesh(mesh,multiply4(vp,m),[0,1,0]);
