@@ -80,8 +80,8 @@ import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
 import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=acting19";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=m01-water7-trio23-rin24-rin41c-points2";
-import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=trio23-rin24-rin41c-points2";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=m01-water7-trio23-rin24-rin41c-points3";
+import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=trio23-rin24-rin41c-points3";
 import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=manta1";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
 import {geoNormal,geoOffset,geoLocal,eastNorthUp,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=wilds1";
@@ -124,7 +124,7 @@ import {rotZ} from "./rig.mjs?v=0.8p-fishing-motion";
 import {CameraController} from "./camera-controller.mjs";
 import {fogForGround,normalizeFogMode,sceneryRadiusForQuality,AdaptiveTerrainLOD} from "./atmosphere-lod.mjs";
 import {environmentOptics,opticalFog,colonyHaze,softShadowGeometry,SKY_VERT,SKY_FRAG} from "./environment-optics.mjs?v=continuous-fall-2";
-import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=m01-water7-trio23-rin24-rin41c-points2";
+import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=m01-water7-trio23-rin24-rin41c-points3";
 import {CATALOG} from "./lifestyle.mjs";
 import {enemyMotion,HUMANOID_MONSTERS} from "./enemy-motion.mjs";
 import {furnitureGeometry,campGeometry,flameGeometry,dishGeometry} from "./lifestyle-geometry.mjs";
@@ -156,7 +156,7 @@ import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShi
 import {bodyById} from "./solar-system.mjs?v=ecology1";
 import {CAPTURE_DURATION_SECONDS,capturePose,captureStars,captureStarGeometry} from "./custody-effects.mjs?v=0.9i-capture";
 import {GUARD_POSTS} from "./law-system.mjs?v=0.9e-guard";
-import {sub,dot,cross,norm,lookAt,multiply4,perspective} from "./camera-matrix.mjs?v=points2";
+import {sub,dot,cross,norm,lookAt,multiply4,perspective} from "./camera-matrix.mjs?v=points3";
 const CONTACT_HULL_SCALE={fighter:[.55,.6,.6],carrier:[3.4,1.5,3.6],battleship:[2.0,1.5,2.8],cargo:[1.65,1.7,2.5]};
 // The cockpit gun uses a different FOV. Lift its projected tip onto the
 // physical muzzle depth plane once, then keep the offset fixed in world axes.

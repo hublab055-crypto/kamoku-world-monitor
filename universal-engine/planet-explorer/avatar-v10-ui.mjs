@@ -1,10 +1,10 @@
-import {installPointEditor} from "./avatar-point-editor.mjs?v=points2";
+import {installPointEditor} from "./avatar-point-editor.mjs?v=points3";
 import {speechTrack} from "./social-voice/lip-sync.mjs?v=viseme5";
 import {EXPRESSION_LABELS} from "./avatar-expression.mjs?v=portrait21";
 import {AVATAR_GESTURES,actingSpec} from "./avatar-acting.mjs?v=portrait20";
 import {facialTypes,avatarModelProfile,avatarModelScale,avatarModelAllowed,avatarOutfitAllowed,juvenileAvatar,JUVENILE_LOCKED_KEYS} from "./avatar-model-profiles.mjs?v=trio23-rin24-rin41c";
-import {AVATAR_V10_DEFAULTS,AVATAR_V10_FACE,AVATAR_V10_MODELS,AVATAR_V10_OUTFITS,normalizeAvatarV10} from "./avatar-v10.mjs?v=trio23-rin24-rin41c-points2";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=m01-water7-trio23-rin24-rin41c-points2";
+import {AVATAR_V10_DEFAULTS,AVATAR_V10_FACE,AVATAR_V10_MODELS,AVATAR_V10_OUTFITS,normalizeAvatarV10} from "./avatar-v10.mjs?v=trio23-rin24-rin41c-points3";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=m01-water7-trio23-rin24-rin41c-points3";
 import {lookAt,multiply4,perspective} from "./camera-matrix.mjs?v=points1";
 import {requiresAvatarWardrobeUnlock,avatarWardrobeUnlocked,unlockAvatarWardrobe} from "./avatar-v10-wardrobe.mjs?v=1";
 import {partControls,hairStyles,normalizeAppearance,rangeText,fromReviewStorage,reviewModelKey} from "./avatar-review-parameters.mjs?v=trio23-rin41c";
@@ -394,9 +394,10 @@ export function installAvatarV10Editor({getRoster,apply,save,trial=false}) {
   if(preview)return preview;
   const gl=canvas.getContext("webgl2",{antialias:true,alpha:false});
   if(!gl)throw Error("3DプレビューにWebGL 2が必要です");
-  preview={gl,assets:new AvatarV10Assets(gl)};
+  preview={gl,assets:new AvatarV10Assets(gl,{pointCapture:true})};
   return preview;
  }
+ let previewFailed=false;
  function invalidate(){
   if(raf)return;
   raf=requestAnimationFrame(now=>{
@@ -406,7 +407,9 @@ export function installAvatarV10Editor({getRoster,apply,save,trial=false}) {
    const step=previewLast?Math.min(.05,Math.max(0,(now-previewLast)/1000)):0;
    previewLast=now;
    previewTime+=step;
-   if(!dialog.open||!preview)return;
+   if(!dialog.open)return;
+   if(pointEditor.active&&previewFailed)pointEditor.fallback();
+   if(!preview)return;
    const {gl}=preview;
    const dpr=Math.min(1.5,window.devicePixelRatio||1);
    const w=Math.max(1,Math.round(canvas.clientWidth*dpr)),h=Math.max(1,Math.round(canvas.clientHeight*dpr));
@@ -430,11 +433,13 @@ export function installAvatarV10Editor({getRoster,apply,save,trial=false}) {
    // Orbit the facial plane, keeping the selected feature visible at profile angles.
    const z=editing ? (wide ? .065 : part==="cheek" ? .098 : .122)*scale : 0;
    const eye=[distance*Math.sin(rotation),y+(editing ? .005 : .03),z+distance*Math.cos(rotation)];
-   const vp=multiply4(perspective(.66,w/h,.035,20),lookAt(eye,[0,y,z]));
+   const projection=perspective(.66,w/h,.035,20);
+   const vp=multiply4(projection,lookAt(eye,[0,y,z]));
    if(editing){
-    // A fixed neutral pose gives an exact comparison even during a blink or gesture.
-    asset.draw(vp,identity,[-.38,.9,.72],"editor",0,{time:0,fit:{...pointEditor.fit,outfit:"work"},
-     previewGaze:[0,0],expression:"neutral",motion:"idle",hidePreviewHair:pointEditor.hideHair});
+    const frame=pointEditor.frame(now,rotation,scale,projection[5]);
+    asset.draw(vp,identity,[-.38,.9,.72],"editor",frame.dt,{...frame.opts,fit:{...pointEditor.fit,outfit:"work"},
+     previewGaze:[0,0],hidePreviewHair:pointEditor.hideHair});
+    pointEditor.finish(frame);
     return;
    }
    asset.draw(vp,identity,[-.38,.9,.72],"editor",step,{time:previewTime,fit,previewGaze:gazeTargets[gaze.selectedIndex],
@@ -450,15 +455,17 @@ export function installAvatarV10Editor({getRoster,apply,save,trial=false}) {
  }
  function loadPreview(){
   const request=++token;
-  asset=null;invalidate();
+  asset=null;previewFailed=false;invalidate();
   if(fit.model==="classic"){status.value="従来モデルはゲーム画面で確認できます。";return;}
   status.value="3Dモデルを読み込んでいます。";
   try{
    renderer().assets.load(fit.model).then(result=>{
     if(!dialog.open||request!==token)return;
     asset=result;status.value=fit.preserveOriginal?"元の副官モデルをそのまま表示しています。":"";invalidate();
-   }).catch(error=>{if(request===token)status.value="プレビューを表示できませんでした。 "+error.message;});
-  }catch(error){status.value=error.message;}
+   }).catch(error=>{
+    if(request===token){status.value="プレビューを表示できませんでした。 "+error.message;previewFailed=true;invalidate();}
+   });
+  }catch(error){status.value=error.message;previewFailed=true;invalidate();}
  }
  function controls(next){
   next=normalizeAvatarV10(select.value,next);
@@ -554,6 +561,12 @@ export function installAvatarV10Editor({getRoster,apply,save,trial=false}) {
    invalidate();
   });
  }
+ function orbit(dx){
+  if(pointEditor.dragging)return;
+  rotation+=dx;
+  if(pointEditor.active)rotation=Math.max(-Math.PI/2,Math.min(Math.PI/2,rotation));
+  invalidate();
+ }
  const pointers=new Map();let pinchDistance=null;
  canvas.addEventListener("pointerdown",event=>{
   pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
@@ -567,13 +580,13 @@ export function installAvatarV10Editor({getRoster,apply,save,trial=false}) {
    const [a,b]=[...pointers.values()],distance=Math.hypot(a.x-b.x,a.y-b.y);
    if(pinchDistance)setZoom(previewZoom*distance/pinchDistance);
    pinchDistance=distance;
-  }else{rotation+=(event.clientX-previous.x)*.015;invalidate();}
+  }else orbit((event.clientX-previous.x)*.015);
  });
  for(const type of ["pointerup","pointercancel","lostpointercapture"])
   canvas.addEventListener(type,event=>{pointers.delete(event.pointerId);pinchDistance=null;});
  canvas.addEventListener("keydown",event=>{
   if(event.key!=="ArrowLeft"&&event.key!=="ArrowRight")return;
-  event.preventDefault();rotation+=(event.key==="ArrowLeft"?-.24:.24);invalidate();
+  event.preventDefault();orbit(event.key==="ArrowLeft"?-.24:.24);
  });
  const applyCurrent=document.createElement("button");applyCurrent.type="button";
  applyCurrent.id="avatar-v10-apply-current";applyCurrent.textContent="現在の設定をクルーに反映";
