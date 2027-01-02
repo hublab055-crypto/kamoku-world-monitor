@@ -576,6 +576,8 @@ html[data-monitor-flight]:not([data-opening]) #monitor-lesson {top:auto!importan
      <small id="avatar-daily-status" role="status">地上モーション試験：Shiftで走る、Cでしゃがむ。拾う・持ち上げるは姿勢のみ。</small>
     </details>
     <button type="button" id="viewport-mr-social" aria-controls="xr-controls">🥽 MR・対面（試験）</button>
+    <button type="button" id="crew-style">クルー：どうぶつ</button>
+    <button type="button" id="viewport-power" title="タップして標準・省電力・高画質を切替">描画設定</button>
     <button type="button" id="crew-button">マルチプレイ</button>
     <button type="button" id="viewport-rts" aria-pressed="false" title="人物・敵・資源をタップして選択、地面をダブルタップして移動">⚓ RTS視点</button>
     <button type="button" id="viewport-auto" aria-expanded="false" aria-controls="auto-panel">🤖 自動行動</button>
@@ -1756,7 +1758,7 @@ html[data-monitor-flight]:not([data-opening]) #monitor-lesson {top:auto!importan
 <script>
 /* Never start the shared game with unscoped storage on a monitor URL. */
 if(new URLSearchParams(location.search).get("edition")!=="monitor"||window.ueMonitor?.ready){
- document.write('<script type="module" src="./app.mjs?v=0.9x-m02-2-qr7"><\/script>');
+ document.write('<script type="module" src="./app.mjs?v=0.9x-m02-2-mobile8"><\/script>');
  document.write('<script type="module" src="./ui-visibility.mjs?v=20261112-pilot"><\/script>');
 }else{location.replace("../monitor/?error=storage");}
 </script>

@@ -1137,6 +1137,7 @@ export function shipJetTransforms(v,input,cube){
  });
 }
 
+import {crewStyle,pocketMeshes} from "./pocket-crew.mjs?v=8";
 import {present} from "./multiplayer.mjs?v=7";
 export class ExplorerRenderer{
  // The emergency landing site deliberately has no pioneer village in
@@ -1969,7 +1970,7 @@ export class ExplorerRenderer{
   for(const id of [from,to])if(["player","scout","artisan"].includes(id))this.socialAnimations.set(id,{kind:action,remaining:2.1});
  }
  drawSkinnedHandEquipment(rig,id,vp,characterTransform,light,motion={}){
-   const pose=rig.instances.get(id)?.previous;
+   const pose=rig.instances?.get(id)?.previous;
    if(!pose||!rig.rig?.nodes?.length)return;
    const info=rig.rig,gear=this.handEquipment?.[id]||{};
    const x=info.scale*(rig.instances.get(id)?.avatarScale||1),c=info.center;
@@ -2015,7 +2016,44 @@ export class ExplorerRenderer{
   gl.uniform1f(this.uXROcclusionEnabled,0);gl.uniform3fv(this.uFogParams,new Float32Array([0,1,0]));
   this.henshinScene().room(xr,this.henshin);
  }
+ drawPocketCrew(id,vp,transform,light,o){
+  const style=crewStyle(id),key="pocket-"+style;
+  if(!this.shipCrewFallbacks.has(key+"head")){
+   for(const [name,data] of Object.entries(pocketMeshes(style)))
+    this.shipCrewFallbacks.set(key+name,new Mesh(this.gl,data));
+  }
+  const t=performance.now()/1000+style*.83+id.length*.31;
+  const sit=Number.isFinite(o.shipSeatTop)||["Seated","sit"].includes(o.motion);
+  const sleeping=o.motion==="sleep",walk=!sit&&o.moving?Math.sin(t*10):0;
+  const move=o.gesture?.motion||o.reaction?.motion||o.motion;
+  const wave=["salute","wave","thumbsUp","doubleThumbs"].includes(move);
+  const work=move==="crew_hologram"||move?.startsWith("crew_")||move==="mine";
+  const base=sit?(o.shipSeatTop??.5)+.28:.595+Math.abs(walk)*.038;
+  const mm=multiply4,root=mm(vp,transform);
+  const body=sleeping?mm(root,mm(translate(0,.32,0),rotX(-Math.PI/2))):
+    mm(root,translate(0,base+.009*Math.sin(t*2.4),0));
+  const draw=(part,m)=>this.drawMesh(this.shipCrewFallbacks.get(key+part),m,light,1,.76);
+  const tilt=sleeping?.42:move==="formalBow"?.32:o.talking?.07*Math.sin(t*8):-.025*Math.sin(t*2);
+  const head=mm(body,mm(translate(0,.555,.018),mm(rotateY(o.lookAt?.yaw||0),rotX(tilt-(o.lookAt?.pitch||0)))));
+  draw("body",body);
+  draw("head",head);
+  draw(sleeping||t%4.17<.145?"blink":"eyes",head);
+  draw(o.talking&&Math.sin(t*16)>-.25?"talk":"smile",head);
+  for(const side of [-1,1]){
+   const reaching=work||move==="hug"||side===-1&&["handshake","handhold"].includes(move);
+   const arm=wave&&side===-1?-2.54+.26*Math.sin(t*10):reaching?-1.42+.19*Math.sin(t*5+side):side*walk*.62-.12;
+   draw("arm",mm(body,mm(translate(side*.235,.115,.025),rotX(arm))));
+   draw("leg",mm(body,mm(translate(side*.108,-.194,sit?.074:0),rotX(sit?-1.16:-side*walk*.69))));
+  }
+  return true;
+ }
  drawAvatarV10(id,vp,transform,light,dt,options={}) {
+  if(this.pocketCrew&&!this.xrView&&typeof id==="string"&&id!=="player"&&options.motion!=="crew_sword"){
+   const crewId=id.startsWith("buggy-seat:")?id.slice(11):
+    id==="monitor-ground-guide"||id==="monitor-port-guide"?"navigator":
+    id.startsWith("hull-tech-")?"engineer":id;
+   if(SHIP_CREW.some(m=>m.id===crewId))return this.drawPocketCrew(crewId,vp,transform,light,options);
+  }
   const savedFit=options.fitOverride||this.avatarV10[id];
   const fit=options.spaceSuit&&savedFit?{...savedFit,outfit:"space",appearance:{...savedFit.appearance,outfit:"space"}}:savedFit;
   if(!fit||fit.model==="classic")return null;
@@ -2420,6 +2458,9 @@ export class ExplorerRenderer{
    const seated=actor.motion==="Seated"||actor.seated===true;
    const home=!player&&seated?SHIP_CREW.find(item=>item.id===actor.id):null;
    const yaw=cabinPose?actor.yaw:home?crewSeatYaw(home):player&&seated?Math.PI:actor.yaw;
+   const acting=actingSpec(actor.motion)&&actor.time!==null;
+   if(!player&&!exterior&&!this.xrView&&this.displayRatio<2&&!actor.speaking&&!actor.talking&&!acting&&
+      outsideView(vp,[home?.x??actor.x,y+1.1,home?.z??actor.z,1.45,1.45,1.45]))continue;
    const transform=multiply4(translate(home?.x??actor.x,y,home?.z??actor.z),rotateY(yaw));
    if(sameRoom||player){
     const point=projectScreen(vp,[home?.x??actor.x,y+(seated?1.72:1.98),home?.z??actor.z]);
@@ -2434,7 +2475,6 @@ export class ExplorerRenderer{
    const operating=home?.bridgeRole&&!member.moving&&!member.following;
    const clock=(person.duties?.clock||0)+actor.x*.7;
    const saluting=actor.motion==="salute";
-   const acting=actingSpec(actor.motion)&&actor.time!==null;
    const gesture=saluting&&operating?{...actor,consoleTime:clock}:acting?actor:
     operating?{motion:"crew_hologram",time:clock}:actor.time===null?null:actor;
    if(operating&&!acting){
@@ -2445,8 +2485,12 @@ export class ExplorerRenderer{
     }
    }
    const bearing=Math.atan2(person.x-actor.x,person.z-actor.z)-yaw;
+   const facing=Math.cos(bearing)>.25;
+   const attentive=facing&&distance>.65&&distance<3.4&&sameRoom;
+   const calm=!player&&!exterior&&!acting&&!member?.reaction&&!cabinPose&&!operating&&!person.greetings.pair&&
+    !actor.talking&&!actor.speaking&&!member?.moving&&["idle","Seated"].includes(actor.motion);
    const gaze=meal?null:operating&&!acting?{yaw:0,pitch:-.06}:member?.monitorGuide?guideGaze(actor,person,yaw):!player&&actor.talking?{yaw:0,pitch:.04+.035*Math.sin((person.routine?.clock||0)*2)}:
-    !player&&distance<3.4?{
+    !player&&attentive?{
     yaw:Math.max(-.45,Math.min(.45,Math.atan2(Math.sin(bearing),Math.cos(bearing)))),
     pitch:Math.max(-.30,Math.min(.22,Math.atan2((person.seated?1.19:1.59)-1.59,Math.max(.35,distance))))
    }:null;
@@ -2455,12 +2499,14 @@ export class ExplorerRenderer{
     if(this.drawHenshinAvatar(vp,transform,{moving:person.greetings.playerMoving}))continue;
    }
    const voiceSpeaking=!player&&(this.shipVoiceSpeakerId===actor.id||person.bridge?.reports?.has(actor.id));
+   const alert=!player&&Boolean(this.shipCombat?.groundRadar?.active||this.shipCombat?.visible?.size||
+     this.shipVoyage?.status==="entry"||(this.shipVoyage?.monitorBelly&&this.shipVoyage?.status==="atmosphere"));
    const asset=this.drawAvatarV10(actor.id,vp,transform,light,dt,{motion:actor.motion,moving:actor.motion==="walk",
+    expression:calm&&attentive&&!alert&&!voiceSpeaking?"smile":undefined,
     talking:Boolean(actor.speaking||voiceSpeaking),time:actor.time,gesture,lookAt:gaze,
     reaction:!acting&&!cabinPose&&!person.greetings.pair?member?.reaction:null,
-    listening:actor.talking,alert:!player&&Boolean(this.shipCombat?.groundRadar?.active||this.shipCombat?.visible?.size||
-     this.shipVoyage?.status==="entry"||(this.shipVoyage?.monitorBelly&&this.shipVoyage?.status==="atmosphere")),
-    eyeContact:!player&&sameRoom&&!this.shipRemotePilot&&!["sleep","rest"].includes(actor.motion)?{affinity:crewEyeAffinity(person.social?.status(actor.id)),talking:Boolean(actor.speaking||voiceSpeaking||actor.talking),busy:Boolean(operating||member?.moving)}:null,
+    listening:actor.talking,alert,
+    eyeContact:!player&&sameRoom&&(attentive||actor.talking||voiceSpeaking)&&!this.shipRemotePilot&&!["sleep","rest"].includes(actor.motion)?{affinity:crewEyeAffinity(person.social?.status(actor.id)),talking:Boolean(actor.speaking||voiceSpeaking||actor.talking),busy:Boolean(operating||member?.moving)}:null,
     shipSeatTop:cabinPose?.seatTop??(seated?cushionTop(player?PILOT_CUSHION:CREW_CUSHION):undefined),
     spaceSuit:player?person.suitOn:actor.suitOn,firstPerson:player&&this.xrView?.mode==="vr"&&!this.xrView.showAvatar});
    if(!player&&(actor.speaking||voiceSpeaking)&&!person.bridge?.reports?.has(actor.id)){
@@ -3246,7 +3292,7 @@ export class ExplorerRenderer{
   // Visual-only frame time continues while law simulation is paused in custody.
   if(this.captureFX)this.captureFX.elapsed=Math.min(CAPTURE_DURATION_SECONDS,
     this.captureFX.elapsed+Math.max(0,Math.min(dt,.10)));
-  const gl=this.gl,xr=this.xrView,dpr=Math.min(2,globalThis.devicePixelRatio||1);
+  const gl=this.gl,xr=this.xrView,dpr=Math.min(xr?2:(this.displayRatio??2),globalThis.devicePixelRatio||1);
   const w=xr?xr.viewport.width:Math.max(1,Math.floor(this.canvas.clientWidth*dpr));
   const h=xr?xr.viewport.height:Math.max(1,Math.floor(this.canvas.clientHeight*dpr));
   // WebXR owns the framebuffer size; resizing the canvas inside a headset
@@ -6056,7 +6102,7 @@ export class ExplorerRenderer{
     const eyeContact=!attack&&!["mine","axe","sword","bow","sleep"].includes(motion.action)?{affinity:crewEyeAffinity(this.shipVoyage?.interior?.social?.status(crewModel)),busy:!!unit.moving||motion.action!=="idle"}:null;
     const asset=this.drawAvatarV10(monitorGuide?"monitor-ground-guide":crewModel,vp,posed,light,dt,monitorGuide?{fitOverride:this.avatarV10.navigator,motion:unit.moving?"walk":"idle",moving:!!unit.moving,lookAt:guideGaze(unit,s,unit.yaw||0),eyeContact}:{...opts,eyeContact});
     if(asset){
-     if(attack){
+     if(attack&&asset!==true){
       const before=this.handEquipment[crewModel];this.handEquipment[crewModel]={right:"sword"};
       this.drawSkinnedHandEquipment(asset,crewModel,vp,posed,light,motion);
       if(before)this.handEquipment[crewModel]=before;else delete this.handEquipment[crewModel];
