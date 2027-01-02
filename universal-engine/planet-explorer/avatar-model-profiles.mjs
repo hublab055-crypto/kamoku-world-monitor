@@ -45,6 +45,10 @@ function portrait(label,base,scale,skin,hair,contour,eye,style,custom){
   hairStyle:"original",...facialTypes.face[contour],...facialTypes.eye[eye],...facialTypes.nose[style],...custom
  });
 }
+// Identity stays on the model. Edits and old saves still use the same slider schema.
+function character(preset,iris,lip,sculpt){
+ return Object.freeze({...preset,sculpt:Object.freeze({...sculpt,iris:Object.freeze(iris),lip:Object.freeze(lip)})});
+}
 export const AVATAR_MODEL_PROFILES=Object.freeze({
  type08:profile("Type 08 — 成人・ロングヘア","lyra","adult",.96,[1.03,.97,.93],[.10,.055,.035],{hairStyle:"long",hairLength:130,faceWidth:94,eyeSize:105,torsoWidth:96}),
  type09:profile("Type 09 — 中年・ウェーブヘア","sera","middle",.97,[.61,.49,.41],[.050,.027,.016],{hairStyle:"waves",hairVolume:134,faceWidth:108,noseShape:70,torsoWidth:105}),
@@ -86,7 +90,27 @@ export const AVATAR_MODEL_PROFILES=Object.freeze({
  type32:portrait("Type 32 — 小ぶりな丸鼻・逆三角形","lyra",.95,[1.05,.91,.85],[.18,.075,.033],"逆三角形","たれ目","小ぶりな丸鼻",
   {eyeOpening:60,globeSize:54,browShape:59,lipDepth:53,mouthSize:96,hairStyle:"long"}),
  type33:portrait("Type 33 — 下向きの鼻先・面長","noah",1.05,[.81,.65,.51],[.09,.057,.032],"面長","アーモンド","下向きの鼻先",
-  {browRidge:72,browSize:112,eyeDepth:63,eyeOpening:44,noseHeight:64,philtrumLength:61,mouthShape:47,hairStyle:"swept"})
+  {browRidge:72,browSize:112,eyeDepth:63,eyeOpening:44,noseHeight:64,philtrumLength:61,mouthShape:47,hairStyle:"swept"}),
+ type34:character(portrait("Type 34 — 澪・黒髪ロング","lyra",.97,[1.01,.91,.885],[.018,.012,.013],"卵型","アーモンド","細めの直線",
+  {hairStyle:"long",hairLength:118,hairVolume:96,headWidth:96,faceWidth:99,faceLength:103,faceShape:43,cheekDepth:57,
+   eyeSize:106,eyeShape:56,eyeSpacing:51,eyeOpening:55,browSize:96,browShape:55,eyeDepth:56,globeSize:52,
+   noseSize:97,noseHeight:57,tipTilt:53,rootWidth:45,alaWidth:47,nostrilWidth:49,mouthSize:100,mouthShape:65,lipDepth:55}),
+  [.080,.034,.021],[1.02,.69,.78],{cheek:2.4,jaw:2,chin:.65,tilt:.7}),
+ type35:character(portrait("Type 35 — アイラ・赤銅色ボブ","mina",.96,[1.08,.967,.89],[.183,.053,.025],"卵型","たれ目","上向きの鼻先",
+  {hairStyle:"bob",hairLength:105,hairVolume:94,headWidth:95,faceWidth:98,faceLength:104,faceShape:49,cheekDepth:62,
+   eyeSize:109,eyeShape:40,eyeSpacing:49,eyeOpening:49,browSize:100,browShape:71,eyeDepth:62,
+   noseSize:96,noseRoot:56,noseHeight:59,tipTilt:69,nostrilHeight:54,philtrumLength:48,mouthSize:105,mouthShape:67,lipDepth:60}),
+  [.085,.148,.126],[.99,.79,.8],{cheek:3.2,jaw:3,chin:1.7,tilt:-.9}),
+ type36:character(portrait("Type 36 — ナディア・ダークウェーブ","sera",1,[.54,.35,.255],[.018,.012,.009],"卵型","アーモンド","横幅のある小鼻",
+  {hairStyle:"waves",hairLength:106,hairVolume:94,headWidth:96,faceShape:53,cheekDepth:72,faceLength:106,
+   eyeSize:110,eyeShape:60,eyeSpacing:50,eyeOpening:51,browShape:62,eyeDepth:59,browRidge:57,
+   noseRoot:38,noseHeight:47,tipTilt:48,alaWidth:71,lipDepth:71,mouthShape:75,mouthSize:112,philtrumLength:41}),
+  [.129,.060,.021],[.79,.63,.72],{cheek:3.7,jaw:4.3,chin:1,tilt:.8}),
+ type37:character(portrait("Type 37 — レオン・ショート","elio",1.035,[.91,.775,.66],[.069,.038,.023],"面長","アーモンド","直線的な鼻筋",
+  {hairStyle:"quiff",hairLength:91,hairVolume:100,torsoWidth:105,headWidth:92,faceWidth:96,faceLength:111,faceShape:56,
+   eyeSize:103,eyeShape:46,eyeDepth:71,eyeSpacing:49,eyeOpening:51,browRidge:72,browSize:111,browShape:52,
+   cheekDepth:65,noseRoot:62,tipDepth:59,bridgeCurve:56,noseHeight:55,lipDepth:53,mouthSize:106,mouthShape:57}),
+  [.070,.117,.149],[.97,.90,.9],{cheek:1.3,jaw:4.7,chin:3.2,tilt:-.55})
 });
 export function avatarModelProfile(model){
  return Object.hasOwn(AVATAR_MODEL_PROFILES,model)?AVATAR_MODEL_PROFILES[model]:null;

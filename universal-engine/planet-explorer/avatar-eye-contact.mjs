@@ -52,7 +52,8 @@ export function advanceEyeContact(state,id,dt,context){
  // A conversational greeting gets prompt attention, then returns to the
  // relationship-dependent rhythm rather than forcing a permanent stare.
  const initial=talking?1-smooth(.75,1.35+clamp(context.affinity,0,1)*1.45,state.talkAge):0;
- const wanted=context?Math.max(initial,eyeContactPulse(id,state.clock,context)):0;
+ const wanted=Number.isFinite(context?.direct)&&!context.avoid?clamp(context.direct,0,1):
+  context?Math.max(initial,eyeContactPulse(id,state.clock,context)):0;
  const blend=1-Math.exp(-step*9);
  state.contact=mix(state.contact||0,wanted,blend);
  return state.contact;

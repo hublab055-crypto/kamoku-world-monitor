@@ -1,7 +1,9 @@
+import {pulse,actingSpec} from "./avatar-acting.mjs?v=acting19";
 // Facial controls in the existing V10 rest frame. Brow and corner offsets are
 // in mm. Smile and squint use the authored targets; jaw uses the speech rig.
 export const EXPRESSION_LABELS=Object.freeze({
  auto:"自動",neutral:"自然",smile:"微笑み",laugh:"笑顔",surprise:"驚き",
+ joy:"喜び",anger:"怒り",sadness:"悲しみ",delight:"楽しさ",grin:"にこっ",bellyLaugh:"大笑い",
  focus:"集中",concern:"心配",proud:"敬礼",listen:"聞き入る"
 });
 //                 smile, lids, inner brow, outer brow, cheek, corner, jaw, round
@@ -10,6 +12,12 @@ const targets={
  smile:            [.35, .115,  .15,  1.35, .6,  1.7, 0,   0],
  laugh:            [.84, .35,   .9,   2.6,  1,   1.4, .36, 0],
  surprise:         [0,  -.12,  5.6,   4.8,  0,  -1.5, .74, .87],
+ joy:              [.78, .22,  2.55,  2.2,  .86, 2.3, .24, 0],
+ anger:            [0,   .22, -4.85,  1.4,  .08,-2.4, 0,   .04],
+ sadness:          [0,   .19,  5.25, -2.9,  .04,-4.3, .04, .14],
+ delight:          [.66, .28,   .6,   2.9,  .79, 1.5, .11, 0],
+ grin:             [.77, .24,  -.1,   1.6,  .95, 2.9, 0,   0],
+ bellyLaugh:       [.98, .75,  1.95,  3.3,  1,   2.4, .85, 0],
  focus:            [.03, .14, -2.65,   .4,  .12,-.55, 0,   0],
  concern:          [.01, .04,  4.45, -1.3,  0, -2.5,  0,   .1],
  proud:            [.27, .02,  -.5,    .6,  .28, .35, 0,   0],
@@ -17,16 +25,52 @@ const targets={
  sleep:            [0,   1,    0,      0,    0,  0,   0,   0]
 };
 function situation(o){
- const action=o.gesture?.motion||o.motion;
+ const action=o.reaction?.motion||o.gesture?.motion||o.motion;
  if(o.motion==="sleep")return "sleep";
  if(o.expression&&Object.hasOwn(targets,o.expression))return o.expression;
  if(o.alert)return "concern";
+ if(actingSpec(action)&&Object.hasOwn(targets,action))return action;
  if(action==="salute")return "proud";
  if(["thumbsUp","doubleThumbs","hug"].includes(action))return "laugh";
- if(["handshake","wave","handhold"].includes(action))return "smile";
+ if(["handshake","wave","handhold","formalBow","nod"].includes(action))return "smile";
  if(o.talking||o.viseme||o.listening)return "listen";
  if(action==="crew_hologram"||action?.startsWith("crew_")||action==="mine")return "focus";
  return "neutral";
+}
+// The mouth follows the hand and shoulder beats on the same local clock.
+// The editor's static expression selector can also hold a pose for inspection.
+function act(target,mood,{motion,time:t},rest){
+ if(!Number.isFinite(t))return;
+ if(motion===mood&&actingSpec(motion)){
+  const duration=actingSpec(motion).seconds;
+  const weight=motion==="bellyLaugh"?pulse(t,.12,.82,2.67,3.51):
+   motion==="grin"?pulse(t,.05,.39,1.02,1.88):
+   pulse(t,0,motion==="surprise"?.13:duration*.21,duration*.59,duration-.09);
+  if(motion==="bellyLaugh"){
+   const beat=Math.sin(14*t-1.2);
+   target[1]=.68+.25*beat;
+   target[6]=.68+.29*beat;
+   target[3]+=beat;
+  }
+  for(let i=0;i<target.length;i++){
+   const from=i===0?rest.smile:targets.neutral[i];
+   target[i]=from+(target[i]-from)*weight;
+  }
+ }else if(motion==="drink"){
+  const sip=pulse(t,.69,1.04,1.96,2.37);
+  target[0]*=1-sip;
+  target[1]+=.16*sip;
+  target[6]=.09*sip;target[7]=.68*sip;
+ }else if(motion==="eat"){
+  const bite=pulse(t,.49,.91,1.13,1.43);
+  const chew=pulse(t,1.4,1.6,2.55,2.95)*(.5+.5*Math.sin((t-1.5)*15));
+  target[0]*=1-bite;
+  target[6]=.65*bite+.17*chew;
+  target[4]+=.32*chew;
+  target[7]=.22*bite+.17*chew;
+ }else if(motion==="formalBow"||motion==="nod"){
+  target[1]+=motion==="nod"?.26*pulse(t,.05,.42,.65,1.2):.56*pulse(t,.16,.78,1.44,2.2);
+ }
 }
 // One state per actor, even if multiple actors share a GLB. A faster brow
 // response leads the cheeks. Delta time controls the easing, not the frame rate.
@@ -51,13 +95,15 @@ export function advanceExpression(state,o,dt,clock,rest){
    target[2]+=(speaking?1.8:1.1)*accent;
    target[3]+=.9*accent;
   }
+  const gesture=o.reaction??o.gesture;
+  if(gesture&&!o.alert&&mood!=="sleep")act(target,mood,gesture,rest);
   if(mood==="laugh")target[1]+=.06*Math.sin(clock*6);
  }
  // Continue the cheek and eyebrow motion while releasing a smile for speech.
  if(speaking){target[0]=0;target[6]=0;target[7]=0;}
  const v=state.expressionValues??=target.slice();
  for(let i=0;i<v.length;i++){
-  const rate=i===2||i===3?11:i===4?6:8;
+  const rate=i===6&&o.gesture?18:i===2||i===3?11:i===4?6:8;
   v[i]+=(target[i]-v[i])*(1-Math.exp(-step*rate));
  }
  // Speech has exclusive control over jaw and lip seals, including pauses.

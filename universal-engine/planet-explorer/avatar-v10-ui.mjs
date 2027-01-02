@@ -1,12 +1,12 @@
 import {speechTrack} from "./social-voice/lip-sync.mjs?v=viseme5";
-import {EXPRESSION_LABELS} from "./avatar-expression.mjs?v=crew17";
-import {CREW_GESTURES} from "./ship-crew-greetings.mjs?v=crew17";
-import {facialTypes,avatarModelProfile,avatarModelScale,avatarModelAllowed,avatarOutfitAllowed,juvenileAvatar,JUVENILE_LOCKED_KEYS} from "./avatar-model-profiles.mjs?v=faces12";
-import {AVATAR_V10_DEFAULTS,AVATAR_V10_FACE,AVATAR_V10_MODELS,AVATAR_V10_OUTFITS,normalizeAvatarV10} from "./avatar-v10.mjs?v=faces12";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=jaw18";
-import {lookAt,multiply4,perspective} from "./render.mjs?v=jaw18";
+import {EXPRESSION_LABELS} from "./avatar-expression.mjs?v=acting19";
+import {AVATAR_GESTURES,actingSpec} from "./avatar-acting.mjs?v=acting19";
+import {facialTypes,avatarModelProfile,avatarModelScale,avatarModelAllowed,avatarOutfitAllowed,juvenileAvatar,JUVENILE_LOCKED_KEYS} from "./avatar-model-profiles.mjs?v=acting19";
+import {AVATAR_V10_DEFAULTS,AVATAR_V10_FACE,AVATAR_V10_MODELS,AVATAR_V10_OUTFITS,normalizeAvatarV10} from "./avatar-v10.mjs?v=acting19";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=acting19";
+import {lookAt,multiply4,perspective} from "./render.mjs?v=acting19";
 import {requiresAvatarWardrobeUnlock,avatarWardrobeUnlocked,unlockAvatarWardrobe} from "./avatar-v10-wardrobe.mjs?v=1";
-import {partControls,hairStyles,normalizeAppearance,rangeText,fromReviewStorage,reviewModelKey} from "./avatar-review-parameters.mjs?v=faces12";
+import {partControls,hairStyles,normalizeAppearance,rangeText,fromReviewStorage,reviewModelKey} from "./avatar-review-parameters.mjs?v=acting19";
 import {AVATAR_V10_BODY,AVATAR_V10_SWIM_STYLES,AVATAR_V10_SWIM_COLORS} from "./avatar-v10-body.mjs?v=20261114-body";
 import {AVATAR_DAILY_ACTIONS} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
 import {ANATOMY_PRESETS,ANATOMY_BODY_SOURCES,ANATOMY_LAYERS,ANATOMY_SLIDERS,visibleAnatomyRegions,normalizeAvatarAnatomy} from "./avatar-anatomy-schema.mjs?v=20261118-obstetric";
@@ -33,8 +33,7 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
  motionChoice.add(new Option("直立・待機","idle"));
  motionChoice.add(new Option("歩く","walk"));
  motionChoice.add(new Option("会話","talk"));
- motionChoice.add(new Option(CREW_GESTURES.salute.label,"salute"));
- for(const [id,spec] of Object.entries(AVATAR_DAILY_ACTIONS))
+ for(const [id,spec] of Object.entries({...AVATAR_DAILY_ACTIONS,...AVATAR_GESTURES}))
   motionChoice.add(new Option(spec.label,id));
  motionLabel.append(motionChoice);
  const handLabel=document.createElement("label");handLabel.textContent="手 ";
@@ -77,7 +76,8 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
  gaze.setAttribute("aria-label","視線プレビュー（画面基準）");
  const gazeTargets=[[0,0],[-1,0],[1,0],[0,1],[0,-1]];
  ["正面","左","右","上","下"].forEach((name,i)=>gaze.add(option(String(i),"視線 · "+name)));
- gaze.addEventListener("change",()=>{invalidate();});
+ gaze.add(option("camera","カメラ目線"));
+ gaze.addEventListener("change",()=>{settleUntil=performance.now()+900;invalidate();});
  let settleUntil=0;
  const expression=document.createElement("select");
  expression.setAttribute("aria-label","表情プレビュー");
@@ -98,7 +98,9 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
  motionChoice.addEventListener("change",()=>{
   previewAction=motionChoice.value;previewTime=0;previewLast=0;
   if(previewAction!=="idle"){
-   faceView=previewAction==="talk";
+   if(actingSpec(previewAction))expression.value="auto";
+   faceView=["talk","grin","cameraLook","anger","sadness"].includes(previewAction);
+   focusPart=!faceView&&actingSpec(previewAction)?"gesture":"body";
    for(const button of form.querySelectorAll("[data-avatar-view]"))
     button.setAttribute("aria-pressed",String(button.dataset.avatarView===(faceView?"face":"body")));
   }
@@ -385,8 +387,8 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
   if(raf)return;
   raf=requestAnimationFrame(now=>{
    raf=0;
-   const salute=previewAction==="salute";
-   const duration=salute?CREW_GESTURES.salute.seconds:AVATAR_DAILY_ACTIONS[previewAction]?.seconds||0;
+   const actSpec=actingSpec(previewAction);
+   const duration=actSpec?.seconds||AVATAR_DAILY_ACTIONS[previewAction]?.seconds||0;
    const step=previewLast?Math.min(.05,Math.max(0,(now-previewLast)/1000)):0;
    previewLast=now;
    previewTime+=step;
@@ -400,23 +402,24 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
    if(!asset)return;
    const near=faceView&&fit.outfit!=="space";
    // Explicit foot and torso cameras keep the heel / toe and navel inspectable.
-   const baseDistance=near?.92:focusPart==="feet"?1.13:focusPart==="torso"?1.60:3.85;
+   const baseDistance=near?.92:focusPart==="gesture"?Math.max(2.15,1.73*h/w):focusPart==="feet"?1.13:focusPart==="torso"?1.60:3.85;
    const scale=avatarModelScale(fit.model);
    const distance=baseDistance*scale/previewZoom;
-   const rawY=near?1.57:focusPart==="feet"?.20:focusPart==="torso"?1.10:.98;
+   const rawY=near?1.57:focusPart==="gesture"?1.24:focusPart==="feet"?.20:focusPart==="torso"?1.10:.98;
    const ap=fit.appearance,clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
    const y=(rawY+((ap.legLength-100)/100)*clamp(rawY-.13,0,.67)+
     ((ap.torsoLength-100)/100)*clamp(rawY-.80,0,.68)+((ap.headLength-100)/100)*clamp(rawY-1.48,0,.26))*scale;
    const eye=[distance*Math.sin(rotation),y+.03,distance*Math.cos(rotation)];
    const vp=multiply4(perspective(.66,w/h,.035,20),lookAt(eye,[0,y,0]));
    asset.draw(vp,identity,[-.38,.9,.72],"editor",step,{time:previewTime,fit,previewGaze:gazeTargets[gaze.selectedIndex],
-    expression:expression.value,gesture:salute?{motion:"salute",time:Math.min(duration,previewTime)}:null,
+    expression:expression.value,cameraLook:gaze.value==="camera",
+    gesture:actSpec&&previewTime<duration?{motion:previewAction,time:previewTime}:null,
     viseme:previewAction==="talk"?talkPreview.sample(previewTime%2.8):null,
-    motion:previewAction,talking:previewAction==="talk",moving:previewAction==="walk",
+    motion:actSpec?"idle":previewAction,talking:previewAction==="talk",moving:previewAction==="walk",
     motionProgress:duration?Math.min(1,previewTime/duration):0,hand:previewHand});
    if(fit.outfit==="base"&&fit.anatomy?.source!=="legacy"&&asset.proceduralAttempted&&!asset.proceduralBody)
     status.value="このモデルの骨格が不足し、人体専用の素体を生成できません。旧方式で表示しています。";
-   if(!duration||AVATAR_DAILY_ACTIONS[previewAction]?.loop||previewTime<duration||now<settleUntil)invalidate();
+   if(!duration||(!actSpec&&AVATAR_DAILY_ACTIONS[previewAction]?.loop)||previewTime<duration+(actSpec ? .85 : 0)||now<settleUntil)invalidate();
   });
  }
  function loadPreview(){
@@ -443,7 +446,7 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
   for(const o of model.options)o.disabled=!avatarModelAllowed(select.value,o.value);
   model.value=fit.model;model.disabled=original;outfit.value=fit.outfit;
   const junior=juvenileAvatar(fit.model),profile=avatarModelProfile(fit.model);
-  modelHint.textContent=profile?"既存V10骨格を使用した外観プリセット"+(junior?"・衣服のみ":""):"";
+  modelHint.textContent=profile?.sculpt?"表情・仕草対応　「モーション」で動きを確認できます":profile?"既存V10骨格を使用した外観プリセット"+(junior?"・衣服のみ":""):"";
   modelHint.hidden=!profile;
   for(const o of outfit.options)o.disabled=!avatarOutfitAllowed(fit.model,o.value);
   anatomySection.hidden=junior;anatomyNote.hidden=junior;

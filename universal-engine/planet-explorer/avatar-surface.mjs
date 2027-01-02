@@ -142,6 +142,13 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
    // The upper lid shades both the iris and the clear tear film.
    lidLight=1.-.65*smoothstep(.55,.94,vUv.y);
    base*=lidLight*(1.-.13*smoothstep(.18,.89,q.y));
+   if(uCharacter){
+    // Eyelid contact shadow fades at the canthi. A little transmitted
+    // light in the lower iris keeps dark irises legible in a dim cabin.
+    float lash=smoothstep(.77,.98,vUv.y)*smoothstep(.04,.25,min(vUv.x,1.-vUv.x));
+    base*=1.-.52*lash;
+    base+=.22*radial*(1.-pupil)*(1.-ring)*smoothstep(.1,.75,-q.y);
+   }
    wetEye=1.-smoothstep(.93,1.32,r);
    rough=mix(.34,.20,wetEye);
   }else if(kind==1.&&uOral.x>0){
@@ -175,6 +182,11 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
    vec2 nose=(mm-vec2(0.,-39.))/vec2(16.,24.);
    vec2 brow=(mm-vec2(0.,45.))/vec2(44.,32.);
    float blush=front*exp(-dot(cheek,cheek));
+   if(uCharacter){
+    vec2 socket=(mm-vec2(32.,4.))/vec2(22.,10.);
+    float shade=front*exp(-dot(socket,socket));
+    base*=1.-vec3(.13,.21,.23)*shade+vec3(.082,-.018,-.013)*blush;
+   }
    skinZone=front*min(1.,exp(-dot(nose,nose))+.63*exp(-dot(brow,brow)));
    vec2 irregular=vec2(pigment,pores)*.70;
    float pits=skinPits(mat2(.89,.46,-.46,.89)*skin*1230.+irregular);
@@ -291,6 +303,12 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
   vec3 fill=N-normalize(V-.34*(H-V));
   float softBox=exp(-dot(fill,fill)/(.00076+variance))*.00126/variance;
   vec3 film=vec3(.86,.94,1.)*(1.24*key+.14*sheen+.068*rim+.21*softBox);
+  if(uCharacter){
+   // Filter the reflection of a second, high window on the cornea.
+   vec3 window=N-normalize(V+.19*L);
+   float width=.0024+.14*footprint*footprint;
+   film+=vec3(.95,.98,1.)*(.0048/width)*exp(-dot(window,window)/width);
+  }
   spec=(.36*spec+film*(.22+.78*wetEye)*(.12+.88*nl))*lidLight;
  }
  if(kind==8.&&uOral.x>0)spec*=.17;

@@ -1,7 +1,7 @@
 import {normalizeAvatarV10Body,normalizeAvatarV10Swim} from "./avatar-v10-body.mjs?v=20261114-body";
-import {migrateLegacyFit} from "./avatar-review-adapter.mjs?v=faces12";
+import {migrateLegacyFit} from "./avatar-review-adapter.mjs?v=acting19";
 import {normalizeAvatarAnatomy} from "./avatar-anatomy-schema.mjs?v=20261118-obstetric";
-import {AVATAR_MODEL_PROFILES,avatarBaseModel,avatarModelProfile,avatarModelAllowed,avatarSafeOutfit,avatarSafeAppearance,juvenileAvatar} from "./avatar-model-profiles.mjs?v=faces12";
+import {AVATAR_MODEL_PROFILES,avatarBaseModel,avatarModelProfile,avatarModelAllowed,avatarSafeOutfit,avatarSafeAppearance,juvenileAvatar} from "./avatar-model-profiles.mjs?v=acting19";
 export const AVATAR_V10_MODELS = Object.freeze({
  lyra:"ライラ", mina:"ミナ", sera:"セラ", ren:"レン", noah:"ノア", elio:"エリオ",
  ...Object.fromEntries(Object.entries(AVATAR_MODEL_PROFILES).map(([id,p])=>[id,p.label]))

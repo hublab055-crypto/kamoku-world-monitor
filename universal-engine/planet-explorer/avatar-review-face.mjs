@@ -3,7 +3,7 @@
  * GLB face nodes store head position as normalized height, so subtract 1.60
  * from that coordinate when using the original head-relative equations.
  */
-import {normalizeAppearance} from "./avatar-review-parameters.mjs?v=faces12";
+import {normalizeAppearance} from "./avatar-review-parameters.mjs?v=acting19";
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const gaussian=(x,y)=>Math.exp(-x*x-y*y);
 const smooth=v=>{const t=clamp(v,0,1);return t*t*(3-2*t);};
@@ -108,12 +108,66 @@ function sculptProfile(p,x,y,z,d,eyeX,eyeY,mouthY){
  }
  p[0]+=front*side*dx*.001;p[1]+=front*dy*.001;p[2]+=front*dz*.001;
 }
-export function deformAvatarReviewFace(source,settings,landmarks,female=false,detail=false){
+// Model-specific relief in millimetres. Use the same smooth displacement
+// for the skin, lip rings, lids and their expression endpoints.
+function shapeCharacter(p,x,h,z,eyeX,eyeY,mouthY,sculpt){
+ const front=smooth((z+.006)/.097);
+ if(!front)return;
+ const side=Math.sign(x),ax=Math.abs(x)*1000,ex=ax-eyeX,ey=h-eyeY,lip=h-mouthY;
+ const cheek=gaussian((ax-55)/32,(ey+30)/20);
+ const socket=gaussian(ex/30,(ey+1)/17);
+ const temple=smooth((ax-49)/36)*gaussian((ey+20)/45,0);
+ const canthus=gaussian((ax-74)/17,(ey+1)/20);
+ const corner=gaussian((ax-28)/12,lip/11);
+ const jaw=smooth((ax-16)/23)*gaussian((ax-58)/38,(lip+23)/23);
+ const chin=gaussian(ax/25,(lip+34)/16);
+ const brow=gaussian(ex/24,(ey-23)/10);
+ const lowerLid=gaussian(ex/21,(ey+11)/4);
+ const noseFold=gaussian((ax-19+.43*(lip-18))/5,(lip-14)/12);
+ // Fade the signed lateral offset across the nose and lip midline.
+ const lateral=side*smooth(ax/12),lean=sculpt.tilt*lateral;
+ p[0]+=.001*lateral*front*(sculpt.jaw*jaw-4*temple-2.8*socket-1.5*brow-4*cheek+1.4*canthus);
+ p[1]+=.001*front*(lean*(.6*socket+brow)+(.45+.55*lean)*corner-1.8*chin-2.1*jaw);
+ p[2]+=.001*front*((sculpt.cheek-10)*cheek+2.4*canthus+sculpt.chin*chin+1.1*brow-1.25*socket+
+  .74*lowerLid-.7*noseFold-.9*corner-1.2*gaussian(ax/18,(lip+15)/5));
+}
+function characterPalette(source,scale,lift,eyeX,eyeY,mouthY,sculpt){
+ const {positions,colors}=source.arrays;
+ // Several profiles share a GPU mesh. Restore original colors when switching back.
+ if(!sculpt)return colors;
+ const out=colors.slice();
+ for(let j=0;j<out.length;j+=3){
+  const i=j/3;
+  if(source.cavities){
+   if(i<2100&&i%1050<455){out.set(sculpt.iris,j);continue;}
+   if(i>=2100&&i<3045){
+    for(let c=0;c<3;c++)out[j+c]*=sculpt.lip[c];
+    continue;
+   }
+   if(i>=2100||i%1050>=805)continue;
+  }
+  const front=smooth((positions[j+2]/scale-.044)/.052);
+  if(!front)continue;
+  const x=Math.abs(positions[j]/scale)*1000,h=(positions[j+1]/scale-lift-1.6)*1000;
+  const ex=x-eyeX,ey=h-eyeY;
+  const crease=gaussian(ex/24,(ey-9)/5);
+  const trough=gaussian((ex+4)/19,(ey+13)/4);
+  const sides=gaussian((x-14)/7,(ey+32)/24);
+  const shadow=front*(.15*crease+.07*trough+.13*sides+.16*gaussian(x/19,(h-mouthY+12)/5));
+  const flush=front*gaussian((x-57)/23,(ey+27)/19);
+  out[j]*=1-.84*shadow-.024*flush;
+  out[j+1]*=1-shadow+.065*flush;
+  out[j+2]*=1-.91*shadow+.028*flush;
+ }
+ return out;
+}
+export function deformAvatarReviewFace(source,settings,landmarks,female=false,detail=false,sculpt=null){
  if(!["Face and skull","Eyes, brows and lips","Neck and ears"].includes(source?.name))return null;
  if(!landmarks?.length)return null;
  const shape=normalizeAppearance(settings);
  const a=source.arrays,scale=landmarks[0],lift=landmarks[1];
  if(!(scale>0))return null;
+ if(landmarks.length<6)sculpt=null;
  const deltas={};
  for(const key of Object.keys(shape))deltas[key]=(shape[key]-50)/50;
  const eyeX=landmarks[2]*1000,eyeY=landmarks[3]*1000-1600,mouthY=landmarks[5]*1000-1600;
@@ -124,6 +178,7 @@ export function deformAvatarReviewFace(source,settings,landmarks,female=false,de
   const ear=source.name==="Neck and ears"&&index>=240;
   const p=point(hx,hy,hz,shape,female,ear,detail);
   if(!ear&&landmarks.length>=6)sculptProfile(p,hx,hy,hz,deltas,eyeX,eyeY,mouthY);
+  if(sculpt&&source.name!=="Neck and ears")shapeCharacter(p,hx,hy*1000,hz,eyeX,eyeY,mouthY,sculpt);
   // Extend contour editing to the lateral jaw beyond the frontal mask.
   if(source.jaw){
    const side=smooth((Math.abs(hx)-.027)/.034)*smooth((hz+.038)/.06);
@@ -148,6 +203,7 @@ export function deformAvatarReviewFace(source,settings,landmarks,female=false,de
  const positions=new Float32Array(a.positions.length),normals=new Float32Array(a.normals.length);
  const morphs=["morph0","morph1"].slice(0,source.names.length);
  const out={positions,normals};
+ if(source.cavities||source.jaw)out.colors=characterPalette(source,scale,lift,eyeX,eyeY,mouthY,sculpt);
  if(source.cavities)Object.defineProperty(out,"radiusScale",{value:1+.06*deltas.globeSize});
  morphs.forEach(k=>out[k]=new Float32Array(positions.length));
  for(let i=0;i<positions.length;i+=3){
@@ -155,6 +211,8 @@ export function deformAvatarReviewFace(source,settings,landmarks,female=false,de
   positions.set(base,i);
   for(const key of morphs){
    const delta=a[key];
+   // Most skull vertices do not move on either expression endpoint.
+   if(delta[i]===0&&delta[i+1]===0&&delta[i+2]===0)continue;
    const altered=remap(a.positions[i]+delta[i],a.positions[i+1]+delta[i+1],a.positions[i+2]+delta[i+2],i/3);
    for(let axis=0;axis<3;axis++)out[key][i+axis]=altered[axis]-base[axis];
   }

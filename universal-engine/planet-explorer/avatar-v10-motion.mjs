@@ -1,5 +1,7 @@
 import {bridgeTouch} from "./bridge-layout.mjs?v=20270101-forward";
-import {crewPhase} from "./ship-crew-greetings.mjs?v=crew17";
+import {crewPhase} from "./ship-crew-greetings.mjs?v=acting19";
+import {actingSpec,isMeal,pulse} from "./avatar-acting.mjs?v=acting19";
+import {MEAL_CONTACT} from "./avatar-meal-props.mjs?v=acting19";
 
 const sub=(a,b)=>a.map((x,i)=>x-b[i]);
 const add=(a,b)=>a.map((x,i)=>x+b[i]);
@@ -81,18 +83,29 @@ function poseArm(rig,pose,side,goal,handRotation,bend,weight,fingers,thumbDirect
  if(thumbTip)thumbTip.rotation=mix(thumbTip.rotation,identity,weight);
 }
 
-export function poseAvatarV10Gesture(rig,pose,{motion,time,grip,yaw=0,x=0,z=0,seated=false,saluteTime}) {
+export function poseAvatarV10Gesture(rig,pose,{motion,time=0,grip,actorScale=1,yaw=0,x=0,z=0,seated=false,saluteTime}) {
  const names=rig.jointsByName;
  const head=names.get("Head"),hips=names.get("Hips"),chest=names.get("Chest");
  if(head===undefined||hips===undefined||chest===undefined)return;
  const native=point=>point.map((v,i)=>v/rig.scale+rig.center[i]);
  const place=(world)=>{
   const dx=world[0]-x,dz=world[2]-z;
-  return native([dx*Math.cos(yaw)-dz*Math.sin(yaw),world[1],dx*Math.sin(yaw)+dz*Math.cos(yaw)]);
+  // The grip is in world coordinates. The renderer applies avatar height
+  // after posing, so invert that scale before solving the arm in rig space.
+  const local=[dx*Math.cos(yaw)-dz*Math.sin(yaw),world[1],dx*Math.sin(yaw)+dz*Math.cos(yaw)];
+  return native(mul(local,1/Math.max(.01,actorScale)));
  };
  const arm=(side,goal,finger,palm,weight,curl,bend,thumbDirection=null)=>
   poseArm(rig,pose,side,goal,orientation(finger,palm),bend,weight,curl,thumbDirection);
- const envelope=(on,ready,release,end)=>crewPhase(time,on,ready)*(1-crewPhase(time,release,end));
+ const envelope=(on,ready,release,end=actingSpec(motion).seconds)=>pulse(time,on,ready,release,end);
+ const turn=(name,radians,axis=[1,0,0])=>{
+  const joint=pose[names.get(name)];
+  if(joint&&radians)joint.rotation=combine(angle(axis,radians),joint.rotation);
+ };
+ const at=(joint,offset)=>{
+  const frame=jointWorld(pose,rig.parents,joint);
+  return add(frame.p,rotate(mul(offset,1/rig.scale),frame.q));
+ };
  // A real seated posture on a registered zabuton, not the standing idle pose.
  // Bone names are resolved from the GLB rig; missing optional leg joints are tolerated.
  const posture={
@@ -182,12 +195,29 @@ export function poseAvatarV10Gesture(rig,pose,{motion,time,grip,yaw=0,x=0,z=0,se
   pose[chest].rotation=combine(angle([1,0,0],degrees(adjust.back)),pose[chest].rotation);
   return;
  }
- if(["drink","eat","read","rest","watchTV"].includes(motion)){
-  if(motion==="drink"||motion==="eat"){
-   const goal=jointWorld(pose,rig.parents,head).p;
-   const w=.8+.15*Math.sin(time*2);
-   arm("R",add(goal,[-.09,-.23,.17]),[0,1,.2],[0,0,1],w,.24,[-.5,-1,.4]);
-  }else if(motion==="read"){
+ if(isMeal(motion)){
+  const cup=motion==="drink",end=actingSpec(motion).seconds;
+  const hold=envelope(0,.47,end-.48,end);
+  const lift=cup?envelope(.48,1.12,2.03,2.72):envelope(.42,.95,1.35,2.23);
+  const tip=cup?envelope(.88,1.55,1.81,2.36):envelope(.54,.96,1.36,1.85);
+  const chew=cup?0:envelope(1.4,1.6,2.55,2.95)*Math.sin(15*(time-1.5));
+  turn("Neck",.08*(hold-lift));
+  turn("Head",cup?-.105*tip:.085*lift+.018*chew);
+  const face=jointWorld(pose,rig.parents,head);
+  const [scale,,,,,mouth]=rig.faceLandmarks||[1,0,0,0,0,1.545];
+  // The rim travels on a short arc, then stays on the lip while the
+  // wrist tips. Solve in the tracked head frame, including seated actors.
+  const lips=add(face.p,rotate([0,scale*(mouth-1.588)-(cup?.003:.007),scale*.114],face.q));
+  const start=at(chest,[-.167,-.073,.279]);
+  const contact=add(add(mul(start,1-lift),mul(lips,lift)),[0,0,.053*Math.sin(Math.PI*lift)]);
+  const tilt=cup?.42*lift+.37*tip:.88*tip;
+  const hand=combine(mix(identity,face.q,lift),angle([1,0,0],-Math.PI/2-tilt));
+  const goal=sub(contact,rotate(MEAL_CONTACT[motion],hand));
+  poseArm(rig,pose,"R",goal,hand,[-.89,-1,.82],hold,cup?.95:1.02,rotate([.96,.42,-.21],hand));
+  return;
+ }
+ if(["read","rest","watchTV"].includes(motion)){
+  if(motion==="read"){
    arm("L",native([.18,.94,.36]),[0,-1,.1],[0,0,1],.9,.26,[.6,-1,.25]);
    arm("R",native([-.14,.96,.36]),[0,-1,.1],[0,0,1],.9,.26,[-.6,-1,.25]);
    pose[head].rotation=combine(angle([1,0,0],.17),pose[head].rotation);
@@ -195,15 +225,88 @@ export function poseAvatarV10Gesture(rig,pose,{motion,time,grip,yaw=0,x=0,z=0,se
   else pose[head].rotation=combine(angle(yAxis,.04*Math.sin(time*.7)),pose[head].rotation);
   return;
  }
- if(motion==="wave"){
-  const w=envelope(.05,.40,2.10,2.50),temple=jointWorld(pose,rig.parents,head).p;
-  const sway=Math.sin(time*11)*.13;
-  arm("R",add(temple,[.22+sway,.32,.12]),[.1,1,.2],[0,0,1],w,.08,[-.5,.85,0]);
-  pose[head].rotation=mix(pose[head].rotation,angle(yAxis,-.08),w*.48);
- }else if(motion==="bow"){
-  const w=envelope(.08,.62,1.55,2.32);
-  pose[chest].rotation=mix(pose[chest].rotation,angle([1,0,0],.32),w);
-  pose[head].rotation=mix(pose[head].rotation,angle([1,0,0],.17),w*.92);
+ if(motion==="grin"){
+  const w=envelope(.07,.48,1.18);
+  turn("Head",-.081*w,front);
+  turn("Head",.042*w);
+ }else if(motion==="delight"){
+  // A hand over the heart and a small, relaxed sway.
+  const w=envelope(.07,.68,2.01),sway=Math.sin(3.6*time);
+  turn("Chest",.045*w*sway,front);
+  turn("Head",.13*w,front);
+  turn("Head",-.055*w);
+  arm("R",at(chest,[-.047,-.08,.186]),[1,.56,.06],yAxis,w,.12,[-.7,-1,.18]);
+ }else if(motion==="joy"||motion==="surprise"){
+  // Joy pumps the fists twice. A startle pulls back with palms open.
+  const startle=motion==="surprise";
+  const w=startle?envelope(0,.39,1.06):envelope(.04,.55,1.78);
+  const lift=startle?envelope(0,.22,.29,.76):envelope(.38,.56,1.11,1.63)*Math.cos((time-.55)*10.8);
+  turn("SpineLower",startle?-.088*w:-.032*lift);
+  turn("Chest",startle?-.08*w:-.038*w);
+  turn("Head",startle?.073*w-.08*lift:-.055*w+.044*lift);
+  for(const side of ["L","R"]){
+   const sign=side==="L"?1:-1;
+   turn("Clavicle_"+side,sign*(.08*w+.044*lift),front);
+   const pole=[sign*.81,-1,.32];
+   if(startle){
+    arm(side,at(chest,[sign*.215,-.055+.058*lift,.265]),[sign*.24,1,.12],
+     [-sign,.24,-.25],w,.09,pole);
+   }else{
+    arm(side,at(chest,[sign*.226,.022+.068*lift+sign*.02,.255]),[-sign*.17,1,.12],
+     [0,.12,-1],w,1.36,pole);
+   }
+  }
+ }else if(motion==="anger"||motion==="sadness"){
+  const sad=motion==="sadness",w=sad?envelope(.12,1.05,2.24):envelope(.06,.52,1.85);
+  turn("SpineLower",.062*w);
+  turn("Chest",(sad?.092:.054)*w);
+  turn("Head",(sad?.21:.018)*w);
+  if(sad)turn("Head",.096*w,front);
+  for(const side of ["L","R"]){
+   const sign=side==="L"?1:-1;
+   turn("Clavicle_"+side,sign*(sad?-.081:.062)*w,front);
+   if(sad){
+    arm(side,at(hips,[sign*.078,(seated?.13:.038)+sign*.036,.207]),
+     [-sign,-.22,.05],yAxis,w,.22,[sign*.57,-1,.18]);
+   }else{
+    arm(side,at(hips,[sign*.225,seated?.116:.074,.179]),[0,-.72,.82],
+     front,w,1.36,[sign*.88,-1,-.15]);
+   }
+  }
+ }else if(motion==="wave"){
+  const w=envelope(.08,.56,1.84,2.32),sway=Math.sin((time-.44)*10.2)*envelope(.34,.63,1.82,2.06);
+  turn("Head",-.07*w,front);
+  turn("Clavicle_R",-.073*w,front);
+  arm("R",at(chest,[-.338+.055*sway,.143-.014*sway*sway,.225]),
+   [.36*sway,1,.08],[1,-.36*sway,0],w,.04,[-.89,-1,.32]);
+ }else if(motion==="formalBow"||motion==="nod"||motion==="bow"){
+  // Start from the waist. Leave the pelvis, legs and seat anchor untouched.
+  const deep=motion!=="nod",w=deep?envelope(.10,.93,1.53,2.55):envelope(.06,.46,.75,1.37);
+  const lean=w*(deep?(seated?.43:.62):.105);
+  turn("Lumbar",.69*lean);
+  turn("SpineLower",.22*lean);
+  turn("Chest",.09*lean);
+  turn("Head",deep?.105*w:.19*envelope(.10,.50,.72,1.30));
+  if(deep)for(const side of ["L","R"]){
+   const sign=side==="L"?1:-1;
+   const target=seated?[sign*.154,.036,.195]:[sign*.207,-.063,.108];
+   arm(side,at(hips,target),seated?[0,-.12,1]:[0,-1,-.12],seated?[-sign,0,0]:front,w,.10,[sign,-1,.36]);
+  }
+ }else if(motion==="bellyLaugh"){
+  const w=envelope(.12,.82,2.67,3.51),beat=Math.sin(14*time-1.2);
+  const squeeze=w*(.5+.5*beat),lean=(seated?.75:1)*(.26*w+.108*squeeze);
+  turn("Lumbar",lean*.45);
+  turn("SpineLower",lean*.25);
+  turn("Chest",lean*.30);
+  turn("Chest",.072*w*Math.sin(3*time),front);
+  turn("Head",-.16*w+.077*squeeze);
+  for(const side of ["L","R"]){
+   const sign=side==="L"?1:-1;
+   turn("Clavicle_"+side,sign*(.048*w+.084*squeeze),front);
+   const mid=names.get("SpineMid")??chest;
+   const wrist=at(mid,[sign*.104,side==="R"?-.025:-.116,.173+.011*squeeze]);
+   arm(side,wrist,[-sign,-.10,.04],yAxis,w,.16,[sign*.76,-1,.19]);
+  }
  }else if(motion==="salute"){
   const formal=envelope(0,.30,1.93,2.20);
   // Keep the seated pelvis anchored while the right arm salutes.
@@ -218,11 +321,22 @@ export function poseAvatarV10Gesture(rig,pose,{motion,time,grip,yaw=0,x=0,z=0,se
   const local=v=>rotate(v,temple.q);
   arm("R",add(temple.p,local([-.202,.025,.133])),local([.92,.21,-.12]),local([0,0,-1]),
    salute,.02,[-1,.06,.03]);
- }else if(motion==="handshake"&&grip){
+ }else if(motion==="handshake"){
   const weight=envelope(.18,.72,1.95,2.63);
-  const hand=orientation([.39,-.12,1],[.92,.06,-.36]);
+  if(grip){
+   // Lead with the right shoulder for the low part of the shake rather
+   // than stretching the elbow beyond its reach on the taller bodies.
+   turn("Lumbar",.15*weight);
+   turn("Chest",.14*weight,yAxis);
+   turn("Head",-.11*weight);
+   turn("Head",-.12*weight,yAxis);
+  }
+  const hand=orientation([.32,-.075,1],yAxis);
   const anchor=rig.nodes[names.get("Review_grip_R")]?.translation||[0,-.052,0];
-  const goal=sub(place(grip),rotate(anchor,hand));
+  // The editor has no partner. Use a virtual contact point only there.
+  const shake=.026*Math.sin((time-.72)*10)*envelope(.66,.86,1.72,1.98);
+  const contact=grip?place(grip):at(hips,[-.10,.20+shake,.405]);
+  const goal=sub(contact,rotate(anchor,hand));
   poseArm(rig,pose,"R",goal,hand,[-.68,-1,.15],weight,.53);
  }else if(motion==="handhold"&&grip){
   // Both players extend their right hands to a shared contact point.

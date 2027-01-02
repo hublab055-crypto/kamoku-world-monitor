@@ -50,7 +50,7 @@ test("automatic walking respects pass gates, carrier boundary, city walls and st
 test("all thirty-seven residents and six berth officers have deterministic valid V10 profiles",()=>{
  const models=new Set(Object.keys(AVATAR_V10_MODELS));
  const assets=new Set(["lyra","mina","sera","ren","noah","elio"]);
- assert.equal(models.size,32);
+ assert.equal(models.size,36);
  assert.equal(Object.keys(PORT_AVATAR_PROFILES).length,CITY_NPCS.length);
  for(const id of [...CITY_NPCS.map(n=>n.id),...PORT_BERTHS.map(b=>"officer-"+b.id)]){
   const p=portAvatarProfile(id);assert.ok(models.has(p.model));assert.ok(assets.has(avatarBaseModel(p.model)));
