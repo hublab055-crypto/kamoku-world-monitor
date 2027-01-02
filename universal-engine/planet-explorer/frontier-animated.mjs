@@ -1,5 +1,5 @@
 import {animateHuman} from "./avatar-human-motion.mjs?v=wrist4";
-import {poseAvatarV10Gesture,poseAvatarV10MotionActor,poseAvatarV10Mining} from "./avatar-v10-motion.mjs?v=20270101-forward";
+import {poseAvatarV10Gesture,poseAvatarV10MotionActor,poseAvatarV10Mining} from "./avatar-v10-motion.mjs?v=crew17";
 import {samplePose} from "./rig.mjs?v=0.8p-fishing-motion";
 import {sampleAvatarDailyPose} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
 import {swimStroke,isAquaticAction} from "./swim-motion.mjs?v=0.8q-splash";
@@ -343,7 +343,10 @@ export function poseFrontierRig(rig,bodyKind,time,faceKind="faceIdle",faceTime=t
  }
  const appliedDaily=applyAvatarDailyRigPose(rig,pose,bodyKind,time,{progress:opts.motionProgress??0,hand:opts.hand||"right"});
  if(rig.isV10&&opts.shipSeatPose&&!seatedClip)poseAvatarV10Gesture(rig,pose,{motion:"chair_upright",time});
- if(rig.isV10&&opts.gesture)poseAvatarV10Gesture(rig,pose,opts.gesture);
+ const saluting=rig.isV10&&opts.gesture?.motion==="salute";
+ if(rig.isV10&&opts.gesture&&!saluting)poseAvatarV10Gesture(rig,pose,opts.gesture);
+ if(saluting&&Number.isFinite(opts.gesture.consoleTime))
+  poseAvatarV10Gesture(rig,pose,{motion:"crew_hologram",time:opts.gesture.consoleTime});
  if(rig.isV10&&opts.motionActor)poseAvatarV10MotionActor(rig,pose,opts.motionActor);
  if(rig.isV10&&opts.humanMotion&&!appliedDaily)animateHuman(rig,pose,bodyKind,time,opts,body);
  // Live neck/head tracking: the officer lowers her gaze when the player
@@ -358,6 +361,8 @@ export function poseFrontierRig(rig,bodyKind,time,faceKind="faceIdle",faceTime=t
    pose[head].rotation=qmul(pose[head].rotation,qmul(qy(yaw),qx(pitch)));
   }
  }
+ // Solve after gaze so the fingertips follow the temple through a head turn.
+ if(saluting&&!opts.motionActor)poseAvatarV10Gesture(rig,pose,{...opts.gesture,seated:!!opts.shipSeatPose});
  const world=Array(rig.nodes.length),inProgress=new Set(),parents=rig.parents||Array(rig.nodes.length).fill(-1);
  if(!rig.parents)rig.nodes.forEach((node,i)=>node.children.forEach(child=>{if(parents[child]<0)parents[child]=i;}));
  const calculate=i=>{

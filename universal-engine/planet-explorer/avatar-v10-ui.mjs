@@ -1,7 +1,9 @@
+import {EXPRESSION_LABELS} from "./avatar-expression.mjs?v=crew17";
+import {CREW_GESTURES} from "./ship-crew-greetings.mjs?v=crew17";
 import {facialTypes,avatarModelProfile,avatarModelScale,avatarModelAllowed,avatarOutfitAllowed,juvenileAvatar,JUVENILE_LOCKED_KEYS} from "./avatar-model-profiles.mjs?v=faces12";
 import {AVATAR_V10_DEFAULTS,AVATAR_V10_FACE,AVATAR_V10_MODELS,AVATAR_V10_OUTFITS,normalizeAvatarV10} from "./avatar-v10.mjs?v=faces12";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=groom15-m01-entry2";
-import {lookAt,multiply4,perspective} from "./render.mjs?v=groom15-m01-entry2";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=crew17";
+import {lookAt,multiply4,perspective} from "./render.mjs?v=crew17";
 import {requiresAvatarWardrobeUnlock,avatarWardrobeUnlocked,unlockAvatarWardrobe} from "./avatar-v10-wardrobe.mjs?v=1";
 import {partControls,hairStyles,normalizeAppearance,rangeText,fromReviewStorage,reviewModelKey} from "./avatar-review-parameters.mjs?v=faces12";
 import {AVATAR_V10_BODY,AVATAR_V10_SWIM_STYLES,AVATAR_V10_SWIM_COLORS} from "./avatar-v10-body.mjs?v=20261114-body";
@@ -29,6 +31,7 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
  motionChoice.add(new Option("直立・待機","idle"));
  motionChoice.add(new Option("歩く","walk"));
  motionChoice.add(new Option("会話","talk"));
+ motionChoice.add(new Option(CREW_GESTURES.salute.label,"salute"));
  for(const [id,spec] of Object.entries(AVATAR_DAILY_ACTIONS))
   motionChoice.add(new Option(spec.label,id));
  motionLabel.append(motionChoice);
@@ -73,7 +76,12 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
  const gazeTargets=[[0,0],[-1,0],[1,0],[0,1],[0,-1]];
  ["正面","左","右","上","下"].forEach((name,i)=>gaze.add(option(String(i),"視線 · "+name)));
  gaze.addEventListener("change",()=>{invalidate();});
- focusRow.append(gaze);
+ let settleUntil=0;
+ const expression=document.createElement("select");
+ expression.setAttribute("aria-label","表情プレビュー");
+ for(const [id,label] of Object.entries(EXPRESSION_LABELS))expression.add(option(id,"表情 · "+label));
+ expression.addEventListener("change",()=>{settleUntil=performance.now()+900;invalidate();});
+ focusRow.append(gaze,expression);
  zoomInput.addEventListener("input",()=>setZoom(zoomInput.value));
  magnify.addEventListener("click",()=>{
   expanded=!expanded;dialog.classList.toggle("avatar-v10-large",expanded);
@@ -375,7 +383,8 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
   if(raf)return;
   raf=requestAnimationFrame(now=>{
    raf=0;
-   const duration=AVATAR_DAILY_ACTIONS[previewAction]?.seconds||0;
+   const salute=previewAction==="salute";
+   const duration=salute?CREW_GESTURES.salute.seconds:AVATAR_DAILY_ACTIONS[previewAction]?.seconds||0;
    const step=previewLast?Math.min(.05,Math.max(0,(now-previewLast)/1000)):0;
    previewLast=now;
    previewTime+=step;
@@ -398,11 +407,13 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
     ((ap.torsoLength-100)/100)*clamp(rawY-.80,0,.68)+((ap.headLength-100)/100)*clamp(rawY-1.48,0,.26))*scale;
    const eye=[distance*Math.sin(rotation),y+.03,distance*Math.cos(rotation)];
    const vp=multiply4(perspective(.66,w/h,.035,20),lookAt(eye,[0,y,0]));
-   asset.draw(vp,identity,[-.38,.9,.72],"editor",step,{time:previewTime,fit,previewGaze:gazeTargets[gaze.selectedIndex],motion:previewAction,talking:previewAction==="talk",moving:previewAction==="walk",
+   asset.draw(vp,identity,[-.38,.9,.72],"editor",step,{time:previewTime,fit,previewGaze:gazeTargets[gaze.selectedIndex],
+    expression:expression.value,gesture:salute?{motion:"salute",time:Math.min(duration,previewTime)}:null,
+    motion:previewAction,talking:previewAction==="talk",moving:previewAction==="walk",
     motionProgress:duration?Math.min(1,previewTime/duration):0,hand:previewHand});
    if(fit.outfit==="base"&&fit.anatomy?.source!=="legacy"&&asset.proceduralAttempted&&!asset.proceduralBody)
     status.value="このモデルの骨格が不足し、人体専用の素体を生成できません。旧方式で表示しています。";
-   if(!duration||AVATAR_DAILY_ACTIONS[previewAction]?.loop||previewTime<duration)invalidate();
+   if(!duration||AVATAR_DAILY_ACTIONS[previewAction]?.loop||previewTime<duration||now<settleUntil)invalidate();
   });
  }
  function loadPreview(){
@@ -557,7 +568,7 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
  dialog.addEventListener("close",()=>{
   drafts.clear();token++;asset=null;
   pendingOutfit=null;gate.hidden=true;gateCode.value="";
-  gaze.selectedIndex=0;preview?.assets.destroy();preview=null;previewAction="idle";previewTime=0;previewLast=0;motionChoice.value="idle";
+  gaze.selectedIndex=0;expression.value="auto";preview?.assets.destroy();preview=null;previewAction="idle";previewTime=0;previewLast=0;motionChoice.value="idle";
   if(raf)cancelAnimationFrame(raf);
   raf=0;
  });

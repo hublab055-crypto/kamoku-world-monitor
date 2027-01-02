@@ -61,7 +61,7 @@ import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
 import {installHenshinUI} from "./henshin-ui.mjs?v=20261121-native";
 import {AVATAR_V10_STORAGE,normalizeAvatarRoster} from "./avatar-v10.mjs?v=faces12";
 import {AVATAR_DAILY_ACTIONS} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
-import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=groom15-m01-entry2";
+import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=crew17";
 import {shipEncounterPosition,shipContactDistance,shipContactPosition,shipPointToEncounter} from "./space-combat.mjs?v=manta1";
 import {installShipPilotPanel} from "./ship-pilot-panel.mjs?v=20270101-bridge-five";
 import {installMobileStarshipHUD} from "./mobile-starship-hud.mjs?v=20261219-carrier-port";
@@ -72,8 +72,8 @@ import {SolarSystem,BODIES,STAR_SYSTEMS,systemIdFor,bodyById,createCelestialPlan
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261231-physical";
-import {ShipJourney} from "./ship-journey.mjs?v=nav5";
-import {SHIP_CREW,SHIP_STATIONS,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=nav5";
+import {ShipJourney} from "./ship-journey.mjs?v=crew17";
+import {SHIP_CREW,SHIP_STATIONS,PILOT_ACCESS_Z} from "./ship-interior.mjs?v=crew17";
 import {SurfaceStarship} from "./surface-starship.mjs?v=20270101-bridge-five";
 import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=20261222-walk-clearance";
@@ -87,7 +87,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
 import {Weather} from "../planet/weather-engine.mjs";
 import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=m01-fall3";
+import {ExplorerRenderer} from "./render.mjs?v=crew17";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {RESCUE_STAGES,COMMS,RESCUE_WAVES,prepareRescueWave,waveTargets,rescueState,advanceRescueWave,recordRetreat,acceptStarway,RESCUE_M01,isRescueM01} from "./monitor-episode.mjs?v=20270101-departure-rescue";
@@ -231,7 +231,9 @@ function applyAvatarV10(next){
  }
 }
 function crewAvatarReady({id}){
- return Boolean((avatarV10[id]?.model&&renderer?.avatarV10Assets.get(avatarV10[id].model))||renderer?.shipCrewFallbacks.has(id+":stand")||renderer?.shipCrewFallbacks.has(id+":seat"));
+ // A static fallback cannot play the greeting. Wait for a rig before starting its clock.
+ const model=avatarV10[id]?.model;
+ return Boolean(model&&renderer?.avatarV10Assets.get(model));
 }
 function saveAvatarV10(next){
  try{localStorage.setItem(AVATAR_V10_STORAGE,JSON.stringify(next));return true;}

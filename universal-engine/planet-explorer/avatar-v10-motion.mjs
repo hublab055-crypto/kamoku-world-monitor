@@ -1,5 +1,5 @@
 import {bridgeTouch} from "./bridge-layout.mjs?v=20270101-forward";
-import {crewPhase} from "./ship-crew-greetings.mjs?v=20270101-forward";
+import {crewPhase} from "./ship-crew-greetings.mjs?v=crew17";
 
 const sub=(a,b)=>a.map((x,i)=>x-b[i]);
 const add=(a,b)=>a.map((x,i)=>x+b[i]);
@@ -81,7 +81,7 @@ function poseArm(rig,pose,side,goal,handRotation,bend,weight,fingers,thumbDirect
  if(thumbTip)thumbTip.rotation=mix(thumbTip.rotation,identity,weight);
 }
 
-export function poseAvatarV10Gesture(rig,pose,{motion,time,grip,yaw=0,x=0,z=0}) {
+export function poseAvatarV10Gesture(rig,pose,{motion,time,grip,yaw=0,x=0,z=0,seated=false}) {
  const names=rig.jointsByName;
  const head=names.get("Head"),hips=names.get("Hips"),chest=names.get("Chest");
  if(head===undefined||hips===undefined||chest===undefined)return;
@@ -202,14 +202,18 @@ export function poseAvatarV10Gesture(rig,pose,{motion,time,grip,yaw=0,x=0,z=0}) 
   pose[head].rotation=mix(pose[head].rotation,angle([1,0,0],.17),w*.92);
  }else if(motion==="salute"){
   const formal=envelope(0,.30,1.93,2.20);
-  for(const i of [hips,chest,head])pose[i].rotation=mix(pose[i].rotation,identity,formal*.94);
-  for(const side of ["L","R"]){
+  // Seated watch officers keep their console pose and pelvis anchor.
+  // The head already tracks the visitor. Keep the hand in that same frame.
+  if(!seated)for(const i of [hips,chest])pose[i].rotation=mix(pose[i].rotation,identity,formal*.94);
+  if(!seated)for(const side of ["L","R"]){
    const sign=side==="L"?1:-1;
    arm(side,native([sign*.239,.855,.025]),down,front,formal,.07,[sign,-1,0]);
   }
   const salute=envelope(.40,.92,1.55,1.92);
-  const temple=jointWorld(pose,rig.parents,head).p;
-  arm("R",add(temple,[-.157,.033,.118]),[.86,.13,.17],[.09,-1,0],salute,.02,[-.95,-.35,.19]);
+  const temple=jointWorld(pose,rig.parents,head);
+  const local=v=>rotate(v,temple.q);
+  arm("R",add(temple.p,local([-.202,.025,.133])),local([.92,.21,-.12]),local([0,0,-1]),
+   salute,.02,[-1,.06,.03]);
  }else if(motion==="handshake"&&grip){
   const weight=envelope(.18,.72,1.95,2.63);
   const hand=orientation([.39,-.12,1],[.92,.06,-.36]);

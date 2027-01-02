@@ -23,6 +23,12 @@ export function buildCavities(layers,mm){
  skull.indices=new Uint32Array(cut);
  for(let k=0;k<5600;k++){
   const j=k*3,x=Math.abs(head.positions[j])/width,y=(head.positions[j+1]-y0)/mm;
+  // The second channel drives cheek skin near a moving mouth corner.
+  // Its exact border values are shared with the lip grid below.
+  if(head.positions[j+2]>0){
+   const side=(x-1)/.43,height=y/11;
+   head.uv[2*k+1]=Math.exp(-side*side-height*height);
+  }
   if(y<0&&head.positions[j+2]>0)
    head.uv[2*k]=-mm*13*Math.min(1,-y/12)*Math.exp(-Math.pow(x/1.85,3));
  }
@@ -31,11 +37,14 @@ export function buildCavities(layers,mm){
   const k=(top?1280:1200)+(i+80)%80,col=Math.round(17+i*3.4),lip=(top?3010:2100)+col;
   const d=1-Math.abs(i/5)**2;
   for(let j=0;j<3;j++){
-   head.positions[3*k+j]=src.positions[3*lip+j]+(j===2?-.23*mm:j===1?(top?-.52:.52)*d*mm:0);
+   head.positions[3*k+j]=src.positions[3*lip+j]+(j===2?-.23*mm:j===1?(top?-.97:.97)*d*mm:0);
    head.morph1[3*k+j]=src.morph1[3*lip+j];
   }
   head.positions[3*k+1]-=4.4*mm*(1-d);
-  head.uv[k*2]=mm*(top?1.6:-13)*d;
+  const edge=Math.abs(col-17)/17;
+  const u=Math.max(0,(edge-.12)/.88);
+  head.uv[k*2+1]=u*u*(3-2*u);
+  head.uv[k*2]=mm*(top?1.6:-13)*(1-edge*edge);
  }
  const a=Object.fromEntries(Object.entries(src).map(([k,v])=>[k,Array.from(v)]));
  a.uv.fill(0);

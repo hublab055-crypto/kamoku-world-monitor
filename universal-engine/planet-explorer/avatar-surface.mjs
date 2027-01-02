@@ -119,6 +119,7 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
  vec3 V=normalize(uViewOrigin.xyz-vSurfacePosition*uViewOrigin.w+vec3(0.000001));
  float micro=0.0,detail=0.0,relief=0.0;
  vec3 hairAxis=vec3(0.);
+ float strand=0.;
  float skinZone=0.,tearLine=0.,wetEye=0.,lidLight=1.;
 #ifdef UE_PORTRAIT
  if(vPortrait.z>.5){
@@ -216,20 +217,22 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
    hairAxis=flow*inversesqrt(max(dot(flow,flow),1.e-18));
    float theta=atan(vUv.y,vUv.x+.000001);
    bool parted=width>1.1;
-   float freq=parted?21.:width<.095?6.:width<.30?12.:width<.70?37.:65.;
-   float phase=theta*freq+.58*sin(5.*theta+rest.y*19.)+.41*sin(8.*theta-rest.z*15.);
+   float freq=parted?31.:width<.095?10.:width<.30?23.:width<.70?62.:78.;
+   float phase=theta*freq+1.02*sin(5.*theta+rest.y*19.)+.54*sin(8.*theta-rest.z*15.);
    float slope=length(grad)*freq;
    float clump=skinGrain(vec2(phase*.36,rest.z*4.+rest.y*3.));
    float tone=skinGrain(vec2(phase*1.05,rest.y*6.));
    float fine=sin(3.*phase+1.12*sin(phase))*(1.-smoothstep(.48,1.33,slope));
    float fibers=skinGrain(vec2(phase*2.44,rest.y*6.-rest.z*3.));
    float tip=sin(phase*9.+.73*fine)*(1.-smoothstep(.16,.42,slope));
-   base*=clamp(.98+.26*clump+.52*tone+.16*fine+.59*fibers+.175*tip,.44,1.66);
+   strand=.47*tone+.82*fibers+.17*fine+.17*tip;
+   base*=clamp(.96+.26*clump+strand,.32,1.84);
+   relief=.000044*(fine+.6*tip+fibers);
    rough=clamp(.58+.11*clump+.09*tone+.053*fine,.42,.78);
    if(parted){
     float root=width-1.22+.004*sin(58.*theta)+.005*fine;
     base*=.79+.21*smoothstep(.0,.14,root);
-    base+=vec3(.059,.026,.017)*(1.-smoothstep(.002,.018,root));
+    base+=vec3(.068,.030,.018)*(1.-smoothstep(.002,.018,root));
    }
   }
 #endif
@@ -296,10 +299,16 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
  if(kind==2.0){
   vec3 axis=dot(hairAxis,hairAxis)>.2?hairAxis:normalize(mat3(uAvatar)*vec3(0.,1.,0.));
   float axial=dot(axis,H);
-  float sheen=exp(-axial*axial*36.);
+  // Two lobes represent a warm internal reflection and a tighter,
+  // nearly neutral outer highlight, broken up by individual fibres.
+  float lobe=abs(axial)+.065*strand;
+  float sheen=exp(-lobe*lobe*19.);
+  float offset=abs(lobe)-.103;
+  float glint=exp(-122.*offset*offset);
   float grazing=pow(1.-nv,2.);
   vec3 tint=sqrt(max(vec3(.002),base));
-  spec=spec*.55+(.001+.025*tint)*sheen*(.34+.66*nl)+.021*tint*grazing;
+  vec3 reflection=.050*tint*sheen+.008*glint;
+  spec=spec*.33+reflection*(.26+.74*nl)*clamp(.93+strand*1.65,.07,1.96)+.026*tint*grazing;
  }
  float edge=pow(1.0-nv,3.0);
  vec3 bounce=base*edge*(kind==3.0?.085:.035)+F*edge*.028;

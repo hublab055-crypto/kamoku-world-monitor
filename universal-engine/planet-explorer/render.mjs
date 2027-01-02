@@ -73,8 +73,8 @@ import {HenshinSceneRenderer} from "./henshin-renderer.mjs?v=20261121-native";
 import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
-import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20270101-departure-rescue";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=groom15-m01-entry2";
+import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=crew17";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=crew17";
 import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=faces12";
 import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=manta1";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
@@ -116,7 +116,7 @@ import {rotZ} from "./rig.mjs?v=0.8p-fishing-motion";
 import {CameraController} from "./camera-controller.mjs";
 import {fogForGround,normalizeFogMode,sceneryRadiusForQuality,AdaptiveTerrainLOD} from "./atmosphere-lod.mjs";
 import {environmentOptics,opticalFog,colonyHaze,softShadowGeometry,SKY_VERT,SKY_FRAG} from "./environment-optics.mjs?v=continuous-fall-2";
-import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=groom15-m01-entry2";
+import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=crew17";
 import {CATALOG} from "./lifestyle.mjs";
 import {enemyMotion,HUMANOID_MONSTERS} from "./enemy-motion.mjs";
 import {furnitureGeometry,campGeometry,flameGeometry,dishGeometry} from "./lifestyle-geometry.mjs";
@@ -2319,17 +2319,21 @@ export class ExplorerRenderer{
    }
    const operating=home?.bridgeRole&&!member.moving&&!member.following;
    const clock=(person.duties?.clock||0)+actor.x*.7;
-   const gesture=operating?{motion:"crew_hologram",time:clock}:actor.time===null?null:actor;
+   const saluting=actor.motion==="salute";
+   const gesture=saluting&&operating?{...actor,consoleTime:clock}:
+    operating?{motion:"crew_hologram",time:clock}:actor.time===null?null:actor;
    if(operating){
     const board=multiply4(vp,transform);
     for(const side of [-1,1]){
+     if(saluting&&side<0)continue;
      const [px,py,,press]=bridgeTouch(clock,side),size=.035+.035*press;
      this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(board,multiply4(translate(px,py,.529),scale3(size,size,.009))),light,1,1,[.56+.44*press,1,1]);
     }
    }
-   const gaze=operating?{yaw:0,pitch:-.06}:member?.monitorGuide?guideGaze(actor,person,yaw):!player&&actor.talking?{yaw:0,pitch:.04+.035*Math.sin((person.routine?.clock||0)*2)}:
+   const bearing=Math.atan2(person.x-actor.x,person.z-actor.z)-yaw;
+   const gaze=operating&&!saluting?{yaw:0,pitch:-.06}:member?.monitorGuide?guideGaze(actor,person,yaw):!player&&actor.talking?{yaw:0,pitch:.04+.035*Math.sin((person.routine?.clock||0)*2)}:
     !player&&distance<3.4?{
-    yaw:Math.max(-.45,Math.min(.45,Math.atan2(person.x-actor.x,person.z-actor.z)-yaw)),
+    yaw:Math.max(-.45,Math.min(.45,Math.atan2(Math.sin(bearing),Math.cos(bearing)))),
     pitch:Math.max(-.30,Math.min(.22,Math.atan2((person.seated?1.19:1.59)-1.59,Math.max(.35,distance))))
    }:null;
    if(player&&!person.suitOn&&this.henshin?.enabled){
@@ -2339,6 +2343,8 @@ export class ExplorerRenderer{
    const voiceSpeaking=!player&&(this.shipVoiceSpeakerId===actor.id||person.bridge?.reports?.has(actor.id));
    const asset=this.drawAvatarV10(actor.id,vp,transform,light,dt,{motion:actor.motion,moving:actor.motion==="walk",
     talking:Boolean(actor.speaking||voiceSpeaking),time:actor.time,gesture,lookAt:gaze,
+    listening:actor.talking,alert:!player&&Boolean(this.shipCombat?.groundRadar?.active||this.shipCombat?.visible?.size||
+     this.shipVoyage?.status==="entry"||(this.shipVoyage?.monitorBelly&&this.shipVoyage?.status==="atmosphere")),
     eyeContact:!player&&sameRoom&&!this.shipRemotePilot&&!["sleep","rest"].includes(actor.motion)?{affinity:crewEyeAffinity(person.social?.status(actor.id)),talking:Boolean(actor.speaking||voiceSpeaking||actor.talking),busy:Boolean(operating||member?.moving)}:null,
     shipSeatTop:cabinPose?.seatTop??(seated?cushionTop(player?PILOT_CUSHION:CREW_CUSHION):undefined),
     spaceSuit:player?person.suitOn:actor.suitOn,firstPerson:player&&this.xrView?.mode==="vr"&&!this.xrView.showAvatar});

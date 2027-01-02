@@ -1,4 +1,4 @@
-import {buildCavities} from "./avatar-cavities.mjs?v=dew14";
+import {buildCavities} from "./avatar-cavities.mjs?v=crew17";
 // In the compact V10 rig the face and its expression deltas share one rest frame.
 // All dimensions below are millimetres in that frame.
 const bell=x=>Math.exp(-x*x);
@@ -411,23 +411,49 @@ export function hairlineWisps(source){
    for(let c=0;c<cols;c++){
     const j=3*(lock+row*cols+c);
     p[j]*=1-(short?.16:.21)*blend;
+    if(!short){
+     // Arc into the cap instead of leaving a tapered point above the part.
+     const fold=clamp(1-row/(count===7173?10:8));
+     p[j+2]-=(count===7173?.057:.031)*fold*fold;
+     p[j+1]-=(count===7173?.030:.018)*fold*fold;
+    }
     p[j+2]-=(short?.027:.029)*blend;
     p[j+1]+=(short?-.008:.008)*blend;
     if(short){
      // Sink the thick arcs into the cap; keep the lifted strands visible.
-     p[j+2]-=.013*(1-blend);
-     p[j+1]-=.006*(1-blend);
+     p[j+2]-=(count===4097?.029:.016)*(1-blend);
+     p[j+1]-=.009*(1-blend);
     }
    }
   }
  }
- if(start===3521){
+ if(count===4097){
+  // On the two swept cuts, use a shared flow field on the cap and its
+  // raised locks. Continue the same parting direction across the junction.
+  const direction=Math.sign(base.positions[3*start]),normals=arrays.normals;
+  for(let i=0;i<count;i++){
+   const j=i*3,x=p[j],y=p[j+1]-p[1],z=p[j+2],u=direction*x;
+   const front=clamp((z-.018)/.065);
+   const rise=clamp((.061-y)/.065);
+   const lift=(.21+rise*.32)*u+.0028*Math.sin(49*x+24*y)+.0015*Math.sin(105*u+86*y);
+   const a=8*(y+4.65*x*x-.47*z+front*lift);
+   arrays.uv[i*2]=.88*Math.cos(a);arrays.uv[i*2+1]=.88*Math.sin(a);
+   if(i>=start){
+    const len=Math.max(.0001,Math.hypot(x,y,z));
+    const nx=.17*normals[j]+.83*x/len,ny=.17*normals[j+1]+.83*y/len,nz=.17*normals[j+2]+.83*z/len;
+    const d=Math.max(.0001,Math.hypot(nx,ny,nz));
+    normals.set([nx/d,ny/d,nz/d],j);
+   }
+  }
+ }else if(!source.combed){
   // Blend the short cap into the sweep instead of a straight comb line.
   const sign=Math.sign(base.positions[3*start]);
   for(let i=0;i<3344;i++){
    const x=p[3*i],z=p[3*i+2],y=p[3*i+1]-p[1];
    const front=clamp((z-.006)/.069);
-   const shift=front*(sign*clamp((y+.015)/.078)*.61+.14*Math.sin(35*x+18*y));
+   const rise=clamp((y+.018)/.102);
+   const sweep=start===3521?sign*.99:count===6597?-.82:Math.tanh((x-.020)*29)*.61;
+   const shift=front*(sweep*rise+.095*Math.sin(42*x+20*y)+.022*Math.sin(111*x-57*y));
    const a=Math.atan2(base.uv[i*2+1],base.uv[i*2])+shift;
    arrays.uv[i*2]=.88*Math.cos(a);arrays.uv[i*2+1]=.88*Math.sin(a);
   }
@@ -439,7 +465,8 @@ export function hairlineWisps(source){
    const j=(3521+r*52+c)*3,t=(1-r/10)**2;
    let sum=0;
    for(let k=-2;k<=2;k++)sum+=base.positions[j+1+3*(Math.max(0,Math.min(51,c+k))-c)]*(3-Math.abs(k));
-   p[j+1]+=t*.94*(sum/9-p[j+1]-.006);
+   const curl=.0035*Math.sin(c*.65)+.0021*Math.cos(c*1.89)+.0019*Math.sin(c*.33);
+   p[j+1]+=t*(sum/9-p[j+1]-.006+curl);
   }
  }
  const noise=k=>.5+.5*Math.sin(371.73*k+12*Math.sin(k*8.1));
@@ -449,12 +476,16 @@ export function hairlineWisps(source){
  let cursor=source.indices.length;
  for(let s=0;s<strands;s++){
   const seed=noise(s),col=(s+.7*seed)*36/strands-18,sign=Math.sign(col);
-  const sweep=sign*(.18+.98*noise(s+31)),length=.001+.005*noise(s+84)**2;
-  const root=3+noise(s+11)*4,lift=.0008+.002*noise(s+17),radius=.00016+.00022*noise(s+3);
+  // Distribute the same ribbon budget between long flyaways across the
+  // dome and fine, irregular hairs against the temples and forehead.
+  const stray=s%4===0;
+  const sweep=sign*(.24+1.43*noise(s+31)),length=.0008+.0045*noise(s+84)**2;
+  const anchor=6+21*noise(s+9),heading=sign*(2+6*noise(s+22));
+  const root=3+noise(s+11)*4,lift=.0007+.00185*noise(s+17),radius=.00013+.00019*noise(s+3);
   for(let row=0;row<rows;row++){
    const t=row/(rows-1),arc=Math.sin(Math.PI*t);
-   const u=88+col+sweep*t*t+.09*arc*Math.sin(s+t*4);
-   const v=(1-t)*root,r=Math.floor(v),c=Math.floor(u)%88;
+   const u=88+col+(stray?heading*t:sweep*t*t)+.11*arc*Math.sin(s+t*4);
+   const v=(1-t)*root+(stray?anchor-5*t:0),r=Math.floor(v),c=Math.floor(u)%88;
    const i=r*88+c,j=r*88+(c+1)%88,x=u%1,y=v-r;
    const id=count+2*(s*rows+row);
    for(const {buf,stride,skin} of channels){
@@ -466,11 +497,12 @@ export function hairlineWisps(source){
    }
    for(let side=0;side<2;side++){
     const h=3*(id+side),width=(side?1:-1)*radius*(1-.72*t*t);
-    for(let k=0;k<3;k++)p[h+k]+=arrays.normals[h+k]*(arc*lift+.00028);
-    // Reserved UV band identifies the tapered fringe for soft tip lighting.
+    for(let k=0;k<3;k++)p[h+k]+=arrays.normals[h+k]*(arc*lift*(stray?2.9:1)+.00028);
+    // The scalp fringe fades into skin. A negative second component
+    // keeps flyaways above the crown in the actual hair colour.
     arrays.uv[2*(id+side)]=3+t;
-    arrays.uv[2*(id+side)+1]=seed;
-    p[h]+=width;p[h+1]-=length*t*t;p[h+2]-=sign*width*.6;
+    arrays.uv[2*(id+side)+1]=stray?-1-seed:seed;
+    p[h]+=width;p[h+1]+=stray?width*.45:-length*t*t;p[h+2]-=sign*width*.6;
    }
    if(row){idx.set([id-2,id,id+1,id-2,id+1,id-1],cursor);cursor+=6;}
   }
@@ -500,7 +532,7 @@ export function hairlineWisps(source){
     if(row>15)p[h+k]+=(base.positions[i*3+k]-base.positions[(i-cols)*3+k])*reach*t**6;
    }
    for(let k=0;k<2;k++){
-    const a=base.uv[2*i+k],b=base.uv[2*j+k];
+    const a=arrays.uv[2*i+k],b=arrays.uv[2*j+k];
     arrays.uv[id*2+k]=arrays.uv[id*2+2+k]=a+(b-a)*f;
    }
   }
@@ -551,13 +583,13 @@ function combCrown(source){
    for(let col=0;col<cols;col++){
     const u=col/(cols-1),i=count+(side*rows+row)*cols+col;
     const [x,y,z]=spline(paths,u),sweep=Math.sin(Math.PI*t);
-    const ripple=.85*Math.sin(41*u+sign+t*3)+.55*Math.cos(85*u+t*6);
+    const ripple=1.22*Math.sin(41*u+sign+t*3)+.64*Math.cos(85*u+t*6);
     const loose=t**4*(.6+.4*Math.sin(36*u+sign));
-    const gap=-.65+.34*Math.cos(15*u);
+    const gap=-.59+.33*Math.cos(15*u)+.41*Math.sin(43*u);
     arrays.positions.set([(sign*(x+gap+t*ripple-14*loose)-5*u*u+1.6*Math.sin(7*u))*.001,
      (y+(ripple*.52+sign*1.1)*sweep+2*Math.sin(3*u+sign)*t-8*loose)*.001,
      (z+ripple*.28-28*loose-13*t**4)*.001],i*3);
-    const phase=u*5.85+.026*Math.sin(21*u+4*t+side)+.010*Math.sin(39*u+7*t);
+    const phase=u*5.85+.045*Math.sin(21*u+4*t+side)+.019*Math.sin(39*u+7*t);
     const radius=1.22+t;
     arrays.uv.set([radius*Math.cos(phase),radius*Math.sin(phase)],2*i);
     const anchor=5445+288*(3*side+Math.min(2,Math.floor(u*3)))+12*Math.round(15*t);
