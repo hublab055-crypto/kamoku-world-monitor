@@ -3,7 +3,7 @@
  * GLB face nodes store head position as normalized height, so subtract 1.60
  * from that coordinate when using the original head-relative equations.
  */
-import {normalizeAppearance} from "./avatar-review-parameters.mjs?v=portrait20";
+import {normalizeAppearance} from "./avatar-review-parameters.mjs?v=portrait21";
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const gaussian=(x,y)=>Math.exp(-x*x-y*y);
 const smooth=v=>{const t=clamp(v,0,1);return t*t*(3-2*t);};
@@ -118,8 +118,17 @@ function shapeCharacter(p,x,h,z,eyeX,eyeY,mouthY,sculpt){
   const cheekPlane=gaussian((h+13)/43,0);
   const mandible=gaussian((h+47)/45,0);
   p[0]*=1-lateralMask*(.105*cheekPlane+.045*mandible);
+  // The side plane turns gradually around the angle of the jaw.
+  // Continue the malar volume around the cheek, above the masseter.
+  const roll=gaussian((h+36)/42,(z-.014)/.082);
+  const jowl=gaussian((h+48)/25,(z-.009)/.06);
+  p[0]+=.001*Math.sign(x)*lateralMask*((sculpt.arc??3)*roll-2.45*jowl);
   p[1]+=.002*lateralMask*mandible;
  }
+ // The underside slopes up from the chin to the neck. This offset
+ // also applies to the back of the jaw when opening the mouth.
+ const submental=gaussian((h+104)/29,(z-.039)/.053);
+ p[1]+=.006*submental;
  const front=smooth((z+.006)/.097);
  if(!front)return;
  const side=Math.sign(x),ax=Math.abs(x)*1000,ex=ax-eyeX,ey=h-eyeY,lip=h-mouthY;
@@ -143,7 +152,18 @@ function shapeCharacter(p,x,h,z,eyeX,eyeY,mouthY,sculpt){
  // mandibular plane behind it instead of lifting the mouth corners.
  const hollow=gaussian((ax-63)/23,(h+33)/23);
  const mental=gaussian((ax-33)/16,(lip+28)/16);
- p[2]-=.001*front*(1.7*hollow+.9*mental);
+ // Restore the midface projection between the nose and zygomatic
+ // arch, tapering off before the eyelid margin and the oral seal.
+ const pad=gaussian((ax-57)/27,(ey+35)/21)*smooth((-ey-11)/13);
+ const buccal=gaussian((ax-51)/25,(h+25)/26);
+ const fossa=gaussian((ax-34)/13,(lip-9)/13);
+ const maxilla=gaussian(ax/23,(lip-14)/10);
+ const underLip=gaussian(ax/18,(lip+17)/5.8);
+ const angular=gaussian((ax-56)/23,(lip+7)/20);
+ p[2]+=.001*front*(3.05*pad+3*buccal-.6*fossa+1.1*maxilla-
+  1.26*underLip-.6*mental-1.0*angular-1.12*hollow);
+ p[0]+=.001*lateral*front*(1.35*buccal+.65*mental-.35*angular);
+ p[1]+=.001*front*(1.1*mental+1.0*angular);
  p[1]+=.001*front*smooth(ax/44)*.55*gaussian((h+82)/28,0);
 
  // Round the tip and the two alar wings independently, keeping the
@@ -156,11 +176,20 @@ function shapeCharacter(p,x,h,z,eyeX,eyeY,mouthY,sculpt){
   const crease=gaussian((ax-22)/4,(h+20)/7);
   const center=gaussian(ax/5.7,(h+25)/7);
   const sidewall=gaussian((ax-9.7)/6.5,(h-14)/20);
+  // The nasal root dips under the brow. Keep the tip ahead of the
+  // lateral cartilage, with a recessed crease at the alar insertion.
+  const radix=gaussian(ax/16,(h-34)/16)*smooth((56-h)/9);
+  const dorsum=gaussian(ax/11,(h-2)/14);
+  const lowerPeak=gaussian(ax/10,(h+16.7)/7.5);
+  const vestibule=gaussian((ax-10.8)/7.8,(h+24.7)/7.6);
+  const septum=gaussian(ax/4.75,(h+24.6)/7.8);
+  const sill=gaussian((ax-9.8)/6.75,(h+28.5)/9.2);
   const u=ax-9.25,aperture=gaussian((u/7.1)**2,((h+25.8+.17*u)/5.4)**2);
   p[0]+=.001*lateral*front*(1.65*cartilage+1.28*wing+.215*u*aperture);
   p[2]+=.001*front*((sculpt.tip??0)*tip-3.8*bridge+4.4*wing+4.1*cartilage-.7*crease+
    1.9*center+2.5*sidewall);
-  p[1]+=.001*front*(-1.1*tip-1.4*center+aperture*(.16*(h+25.8)-.096*u));
+  p[2]+=.001*front*(2.15*dorsum-4.18*radix+1.65*lowerPeak-(sculpt.inset??3)*vestibule-.75*crease+1.2*septum-1.65*sill);
+  p[1]+=.001*front*(-2.08*tip-2.55*septum+.58*sill-1.4*center+aperture*(.16*(h+25.8)-.096*u));
  }
 }
 // Each ear has twenty columns per ring. Turn the upper shell out
@@ -168,10 +197,16 @@ function shapeCharacter(p,x,h,z,eyeX,eyeY,mouthY,sculpt){
 function auricle(x,h,z,female){
  const v=(h-4)/32,u=(z+12+v*7)/16;
  const r=Math.hypot(u,v),surface=smooth((Math.abs(x)-(female?96:103))/7);
- const bowl=gaussian((u-.14)/.49,(v+.05)/.48);
- const helix=gaussian((r-.78)/.12,0);
- const rim=gaussian((u+.32)/.15,v/.55);
- return [surface*(2.4*helix-3.1*bowl+1.25*rim),surface*(.48*bowl-.08*helix-.04*rim)];
+ const bowl=gaussian((u-.09)/.32,(v+.07)/.30);
+ const helix=gaussian((r-.86)/.11,0)*smooth((v+.78)/.51);
+ const groove=gaussian((r-.61)/.12,0)*smooth((v+.78)/.5);
+ const fork=gaussian((u+.34-.59*v*v)/.15,(v-.08)/.46);
+ const tragus=gaussian((u-.49)/.18,(v+.13)/.19);
+ const crus=gaussian((u-.25)/.43,(v-.25-.22*u)/.14);
+ const lobe=gaussian(u/.38,(v+.72)/.22);
+ const relief=3.4*helix-5.4*bowl+3.4*fork-1.6*groove+3.1*tragus+2.3*crus+.65*lobe;
+ const shade=.81*bowl+.5*groove-.13*helix-.19*fork-.11*tragus-.09*crus;
+ return [surface*relief,surface*shade];
 }
 function earPalette(source,scale,lift,female,sculpt){
  if(!sculpt)return source.arrays.colors;
@@ -274,7 +309,9 @@ export function deformAvatarReviewFace(source,settings,landmarks,female=false,de
   if(!ear&&landmarks.length>=6)sculptProfile(p,hx,hy,hz,deltas,eyeX,eyeY,mouthY);
   if(sculpt&&ear){
    const [relief]=auricle(hx*1000,hy*1000,hz*1000,female);
-   p[0]+=.001*Math.sign(hx)*(relief-11+hy*62-3.2*smooth(-hy/.03));
+   p[0]+=.001*Math.sign(hx)*(relief-7.8+hy*82-4.65*smooth(-hy/.03)+2.9*smooth(hy/.022));
+   p[1]+=.004+.05*hy;
+   p[2]+=.005+.135*(hz+.012)+.18*hy;
   }
   if(sculpt&&source.name!=="Neck and ears")shapeCharacter(p,hx,hy*1000,hz,eyeX,eyeY,mouthY,sculpt);
   // Extend contour editing to the lateral jaw beyond the frontal mask.

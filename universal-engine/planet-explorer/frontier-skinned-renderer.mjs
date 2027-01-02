@@ -1,24 +1,24 @@
 import {attention,gestureFixation,propVisible} from "./avatar-acting.mjs?v=portrait20";
 import {createMealProps} from "./avatar-meal-props.mjs?v=acting19";
 import {baseJawMesh,jawTransform} from "./avatar-jaw.mjs?v=jaw18";
-import {advanceExpression} from "./avatar-expression.mjs?v=portrait20";
+import {advanceExpression} from "./avatar-expression.mjs?v=portrait21";
 import {loadBrowMask} from "./avatar-brows.mjs?v=groom15";
-import {fitSpheres} from "./avatar-cavities.mjs?v=jaw18";
-import {portraitMeshes,hasPortraitGrid,centerPartHair,fineHair,hairlineWisps,restingExpression} from "./avatar-portrait.mjs?v=portrait20";
+import {apertureStreams,eyeShells,fitSpheres} from "./avatar-cavities.mjs?v=portrait21";
+import {portraitMeshes,hasPortraitGrid,centerPartHair,fineHair,hairlineWisps,restingExpression} from "./avatar-portrait.mjs?v=portrait21";
 import {ORBIT_FINISH} from "./orbit-finish.mjs";
 import {installWatch} from "./watch-case.mjs?v=orbitHD";
 import {dialTexture} from "./watch-dial.mjs?v=orbitHD";
 import {watchClockDisplay} from "./wrist-watch-time.mjs?v=20261122";
 import {refineAvatarHands} from "./avatar-hand-detail.mjs?v=wrist4";
-import {buildEyePalette,advanceEyeContact,cameraHeadLook,eyeCameraShifts,smoothEyeShifts,EYE_GAZE_GLSL} from "./avatar-eye-contact.mjs?v=portrait20";
+import {buildEyePalette,advanceEyeContact,cameraHeadLook,eyeCameraShifts,smoothEyeShifts,EYE_GAZE_GLSL} from "./avatar-eye-contact.mjs?v=portrait21";
 import {refineAvatarFace,useAvatarFaceDetail} from "./avatar-detail.mjs?v=20270101-person-detail-merge";
 import {actorPhase,humanBuild} from "./avatar-human-motion.mjs?v=wrist4";
-import {avatarBaseModel,avatarModelScale,avatarMeshPalette,avatarModelProfile,juvenileAvatar,avatarSafeOutfit,avatarSafeAppearance} from "./avatar-model-profiles.mjs?v=portrait20";
-import {avatarHeadFrame,avatarSurfaceParams,avatarViewOrigin,AVATAR_SURFACE_GLSL} from "./avatar-surface.mjs?v=portrait20";
+import {avatarBaseModel,avatarModelScale,avatarMeshPalette,avatarModelProfile,juvenileAvatar,avatarSafeOutfit,avatarSafeAppearance} from "./avatar-model-profiles.mjs?v=portrait21";
+import {avatarHeadFrame,avatarSurfaceParams,avatarViewOrigin,AVATAR_SURFACE_GLSL} from "./avatar-surface.mjs?v=portrait21";
 import {shipSeatOffset} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
 import {deformAvatarV10Face} from "./avatar-v10-face.mjs?v=1";
-import {deformAvatarReviewFace} from "./avatar-review-face.mjs?v=portrait20";
-import {reviewShaderParams,reviewHairPreset} from "./avatar-review-adapter.mjs?v=portrait20";
+import {deformAvatarReviewFace} from "./avatar-review-face.mjs?v=portrait21";
+import {reviewShaderParams,reviewHairPreset} from "./avatar-review-adapter.mjs?v=portrait21";
 import {shaderBodyParams,shaderSwimParams,isBodySurface} from "./avatar-v10-body.mjs?v=20261114-body";
 import {createAvatarV10BodyMesh,createAvatarV10FootMeshes} from "./avatar-v10-body-mesh.mjs?v=20261115-feet";
 import {createAvatarV10ProceduralBody} from "./avatar-v10-procedural-body.mjs?v=20270101-bridge-five";
@@ -45,6 +45,7 @@ uniform vec4 uJaw;
 uniform vec2 uMouth;
 uniform float uNeckShade;
 uniform vec4 uMuscles,uHeadFrame,uNuance;
+uniform vec4 uLeftShell,uRightShell;
 uniform vec2 uLipShape;
 uniform highp ivec3 uOral;
 out float vOrbitMask;
@@ -64,7 +65,8 @@ out vec3 vRestBodyCoord;\n${EYE_GAZE_GLSL}\nmat4 bone(int j){\n return mat4(texe
    closure=clamp(mix(rest+bias,1.,closure),0.,1.);
   }
  }
- vec4 p=vec4(aPos+aMorph0*closure+aMorph1*uMorph.y,1.0);\n vec3 normal=aNormal;
+ bool eyeCap=uPortrait&&uOral.x>0&&gl_VertexID<2100&&gl_VertexID%1050<455;
+ vec4 p=vec4(eyeCap?aPos:aPos+aMorph0*closure+aMorph1*uMorph.y,1.0);\n vec3 normal=aNormal;
  if(uSpeech.x>0.){
   // Rotate the lower arch, tongue, chin and skin before skeletal posing.
   // The normal receives only the rotational part of the transform.
@@ -90,6 +92,21 @@ out vec3 vRestBodyCoord;\n${EYE_GAZE_GLSL}\nmat4 bone(int j){\n return mat4(texe
  if(uPortrait&&uOral.x>0&&gl_VertexID<2100){
   int row=(gl_VertexID%1050)/35;
   if(row>=20&&row<=22)p.z-=.0031*smoothstep(19.,22.,float(row))*(1.-closure);
+ }
+ // A linear blink or smile chord cuts through a spherical eye. Project
+ // the moving rim and lash roots after both morphs, before bone rotation.
+ if(uPortrait&&uOral.x>0){
+  int i=gl_VertexID;
+  bool fringe=i>=3360&&i<3660;
+  if(fringe||(i<2100&&i%1050>=455&&i%1050<805)){
+   vec4 shell=(fringe?i<3510:i<1050)?uLeftShell:uRightShell;
+   vec2 delta=p.xy-shell.xy;
+   float dome2=shell.w*shell.w-dot(delta,delta);
+   if(dome2>0.){
+    float outer=shell.z+sqrt(dome2)+shell.w*(fringe?.017:.014);
+    p.z=max(p.z,outer);
+   }
+  }
  }
  // A continuous brow arc. Both sides share the same inner-to-outer basis.
  if(uPortrait&&gl_VertexID<2100&&gl_VertexID%1050>=805){
@@ -119,6 +136,9 @@ out vec3 vRestBodyCoord;\n${EYE_GAZE_GLSL}\nmat4 bone(int j){\n return mat4(texe
    float seam=clamp(min(lipRow,26.-lipRow)/8.,0.,1.);
    float seal=uMorph.y*(1.-smoothstep(.675,.80,uMorph.y))*(1.-smoothstep(.0,.12,uSpeech.x));
    p.y+=(lipRow<9.?1.:-1.)*.00174*seal*seam*(1.-edge*edge);
+   // Avoid a V-shaped smile. Keep both corners and the lip borders fixed.
+   float grin=smoothstep(.44,.93,uMorph.y);
+   p.y+=.00172*grin*(1.-edge)*(1.-edge)*seam;
   }
   // Carry the corner into the inner lip rather than exposing a gap.
   float lipEdge=smoothstep(.12,1.,edge);
@@ -244,8 +264,8 @@ out vec3 vRestBodyCoord;\n${EYE_GAZE_GLSL}\nmat4 bone(int j){\n return mat4(texe
  // Soft occlusion from the chin, limited to the six neck rings.
  if(uNeckShade>0.&&gl_VertexID<240){
   vec3 neck=vec3(aPos.x,aPos.y-uMouth.x,aPos.z)*uMouth.y;
-  float occlusion=smoothstep(-.121,-.043,neck.y+uNeckShade-.42*abs(neck.x));
-  vColor*=1.-vec3(.47,.54,.57)*occlusion*smoothstep(-.065,.018,neck.z);
+  float occlusion=smoothstep(-.134,-.045,neck.y+uNeckShade-.37*abs(neck.x));
+  vColor*=1.-vec3(.65,.71,.74)*occlusion*smoothstep(-.074,.011,neck.z);
  }
  vOrbitMask=0.;
  vPortrait=vec3(0.);
@@ -319,11 +339,20 @@ out vec3 vRestBodyCoord;\n${EYE_GAZE_GLSL}\nmat4 bone(int j){\n return mat4(texe
    else if(vPortrait.z==6.&&uBrunettePalette)vColor=vec3(.108,.054,.025);
   }
  }\n vUv=uHairline?aPos.xy:aUv;
- if(uReviewHairMesh>.5&&gl_VertexID>=3521&&gl_VertexID<5445&&abs(length(aUv)-.52)<.002)
+ if(uReviewHairMesh>.5&&gl_VertexID>=3521&&gl_VertexID<5445&&(abs(length(aUv)-.52)<.002||abs(length(aUv)-.88)<.002))
   vPortrait.x=1.-min(1.,float((gl_VertexID-3521)/52)/3.);
- if(uPortrait&&uOral.x>0&&gl_VertexID<2100&&gl_VertexID%1050<455){
+ if(eyeCap){
   int c=gl_VertexID%1050;
-  vUv=vec2(float(c%35)/34.,float(c/35)/12.);
+  bool leftEye=gl_VertexID<1050;
+  float tilt=leftEye?uEyeShift.y:uEyeShift.w;
+  float offset=(leftEye?-1.:1.)*uNuance.w;
+  float lower=clamp(mix(.075+.105*uNuance.z+offset,1.,closure),0.,1.);
+  float upper=clamp(mix(clamp(.155-.58*tilt,.025,.31)+offset,1.,closure),0.,1.);
+  float lo=dot(aMorph0,vec3(1.,lower,uMorph.y));
+  float hi=dot(aMorph1,vec3(1.,upper,uMorph.y));
+  // Clip the exposed globe below and above the moving wet margins.
+  vUv=vec2(float(c%35)/34.,(aPos.y-lo)/max(.00025,hi-lo));
+  if(hi<=lo)vUv.y=-2.;
  }\n}`;
 const FS=`#version 300 es\nprecision highp float;\nin vec3 vColor,vNormal;
 #define UE_PORTRAIT
@@ -336,7 +365,8 @@ uniform bool uHairline,uCharacter;
 uniform vec4 uMuscles,uNuance;
 uniform vec3 uProfileTint,uFaceTone;
 uniform vec4 uProfileHair; uniform bool uDial,uCase;\nout vec4 fragColor;\n${AVATAR_SURFACE_GLSL}\n${ORBIT_FINISH}\nvoid main(){\n vec4 texel=uTextured?texture(uColorTexture,vUv):vec4(1.0);\n // Skin covers the globe beyond its palpebral aperture.
- if(texel.a<.1||vOrbitMask>.015)discard; if(uCase||uDial){
+ if(texel.a<.1||vOrbitMask>.015)discard;
+ if(vPortrait.z==6.&&uOral.x>0&&(vUv.y<-.045||vUv.y>1.045))discard; if(uCase||uDial){
   vec3 V=normalize(uViewOrigin.xyz-vSurfacePosition*uViewOrigin.w+vec3(.000001));
   fragColor=vec4(orbitFinish(uDial?texel.rgb:vColor,normalize(vNormal),V,normalize(uLight),uDial,vUv),uOpacity);return;
  }\n float sun=max(dot(normalize(vNormal),normalize(uLight)),0.0);\n vec3 sampleColor=uSurfaceParams.x>.5&&uTextured?avatarSrgbToLinear(texel.rgb):texel.rgb;\n vec3 color=(uGloves?uGloveColor:vColor)*sampleColor*(.6+.4*sun);
@@ -452,10 +482,11 @@ function createProgram(gl){
 function mesh(gl,prim){
  const vao=gl.createVertexArray(),buffers=[];
  gl.bindVertexArray(vao);
+ const streams=apertureStreams(prim,prim.arrays);
  for(const [name,at,size] of [["positions",0,3],["normals",1,3],["colors",2,3],["uv",3,2],
   ["joints",4,4],["weights",5,4],["morph0",6,3],["morph1",7,3]]){
   const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);
-  gl.bufferData(gl.ARRAY_BUFFER,prim.arrays[name],gl.STATIC_DRAW);
+  gl.bufferData(gl.ARRAY_BUFFER,streams[name],gl.STATIC_DRAW);
   gl.enableVertexAttribArray(at);gl.vertexAttribPointer(at,size,gl.FLOAT,false,0,0);
   buffers.push(b);
  }
@@ -553,7 +584,7 @@ export class SkinnedFrontierAsset{
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-   this.u=Object.fromEntries(["uVP","uAvatar","uNode","uBones","uSkin","uMorph","uMuscles","uNuance","uScale","uCenter","uLight","uColorTexture","uTextured","uLinearColor","uGloves","uGloveColor","uLinearShape","uBodyTop","uBodyMid","uBodyLow","uReviewA","uReviewB","uReviewC","uReviewD","uReviewVol","uReviewShape","uReviewFirm","uReviewHair","uReviewMotion","uReviewHairMesh","uStudySculpt","uStudyLimbs","uStudyMotion","uStudyLandmarks","uOpacity","uProfileTint","uProfileHair","uLipShape","uMouth","uNeckShade","uJaw","uSpeech","uOral","uPortrait","uFaceTone","uBrunettePalette","uHairline","uCharacter","uDial","uCase","uSurfaceParams","uHeadFrame","uViewOrigin","uEyePalette","uEyeGrid","uEyeShift","uSwimBody","uSwimFabric","uSwimStyle","uSwimColor","uAnatomy"].map(k=>[k,gl.getUniformLocation(this.program,k)]));
+   this.u=Object.fromEntries(["uVP","uAvatar","uNode","uBones","uSkin","uMorph","uMuscles","uNuance","uLeftShell","uRightShell","uScale","uCenter","uLight","uColorTexture","uTextured","uLinearColor","uGloves","uGloveColor","uLinearShape","uBodyTop","uBodyMid","uBodyLow","uReviewA","uReviewB","uReviewC","uReviewD","uReviewVol","uReviewShape","uReviewFirm","uReviewHair","uReviewMotion","uReviewHairMesh","uStudySculpt","uStudyLimbs","uStudyMotion","uStudyLandmarks","uOpacity","uProfileTint","uProfileHair","uLipShape","uMouth","uNeckShade","uJaw","uSpeech","uOral","uPortrait","uFaceTone","uBrunettePalette","uHairline","uCharacter","uDial","uCase","uSurfaceParams","uHeadFrame","uViewOrigin","uEyePalette","uEyeGrid","uEyeShift","uSwimBody","uSwimFabric","uSwimStyle","uSwimColor","uAnatomy"].map(k=>[k,gl.getUniformLocation(this.program,k)]));
   }catch(error){this.destroy();throw error;}
  }
  get triangles(){return this.rig.triangles+this.detailTriangleDelta;}
@@ -630,11 +661,12 @@ export class SkinnedFrontierAsset{
    // must also restore those buffers, not merely disable new deformation.
    if(mesh.appliedFace){
     const attrs=["positions","normals","colors","uv","joints","weights","morph0","morph1"];
+    const streams=apertureStreams(mesh.source,mesh.source.arrays);
     for(let i=0;i<attrs.length;i++){
      this.gl.bindBuffer(this.gl.ARRAY_BUFFER,mesh.buffers[i]);
-     this.gl.bufferSubData(this.gl.ARRAY_BUFFER,0,mesh.source.arrays[attrs[i]]);
+     this.gl.bufferSubData(this.gl.ARRAY_BUFFER,0,streams[attrs[i]]);
     }
-    mesh.appliedFace=null;
+    mesh.appliedFace=null;mesh.eyeShells=null;
    }
    return;
   }
@@ -644,8 +676,9 @@ export class SkinnedFrontierAsset{
    deformAvatarV10Face(mesh.source,shape,rig.faceLandmarks);
   if(!data)return;
   fitSpheres(mesh.source,data);
+  if(mesh.source.cavities)mesh.eyeShells=eyeShells(mesh.source,data);
   const attributes=["positions","normals","colors","uv","joints","weights","morph0","morph1"];
-  for(const [attribute,values] of Object.entries(data)){
+  for(const [attribute,values] of Object.entries(apertureStreams(mesh.source,data))){
    this.gl.bindBuffer(this.gl.ARRAY_BUFFER,mesh.buffers[attributes.indexOf(attribute)]);
    this.gl.bufferSubData(this.gl.ARRAY_BUFFER,0,values);
   }
@@ -879,13 +912,18 @@ export class SkinnedFrontierAsset{
    const neck=hasMouth&&source.name==="Neck and ears"&&source.arrays.positions.length===1160*3;
    gl.uniform1f(this.u.uNeckShade,neck ? .004+.014*opening : 0);
    gl.uniform2f(this.u.uLipShape,shapeLips?Math.max(pose.speech[2],mood?.round||0):0,shapeLips?pose.speech[3]:0);
+   if(oral){
+    const shells=m.eyeShells??=eyeShells(source);
+    gl.uniform4fv(this.u.uLeftShell,shells[0]);
+    gl.uniform4fv(this.u.uRightShell,shells[1]);
+   }
    gl.uniform3i(this.u.uOral,oral?.mouthStart||0,oral?.teeth[0].first||0,oral?.tongue||0);
    if(shapeLips)gl.uniform2f(this.u.uSpeech,opening,oral?pose.speech[1]:0);
    else gl.uniform2f(this.u.uSpeech,0,0);
    const indexes=source.names.map(n=>n.toLowerCase());
    const ey=indexes.findIndex(n=>n.includes("eye")||n==="blink"),mouth=indexes.findIndex(n=>n.includes("mouth")||n==="smile");
    const portrait=mood&&(oral||source.jaw||source.name==="Eyes, brows and lips"||source.name==="Face and skull");
-   const lid=portrait&&pose.faceName==="procedural"?rest.blink:face[0];
+   const lid=portrait&&pose.faceName==="procedural"?mood.blink:face[0];
    const blink=portrait?lid+(1-lid)*(oral?mood.lids:Math.max(0,mood.lids)):lid;
    // The original and detailed grids use the same jaw during speech.
    const expression=portrait&&(!opts.talking&&!opts.viseme||shapeLips)?mood.smile:face[1];

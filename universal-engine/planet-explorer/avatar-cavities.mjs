@@ -211,25 +211,35 @@ export function buildCavities(layers,mm){
  const throat=add([0,y0,z0-56*mm],[0,0,1],[.009,.001,.003]);
  for(let j=0;j<70;j++)ids.push(last[j],last[(j+1)%70],throat);
  const teeth=[];
+ const arches=[[0,.294,.526,.762,1.002,1.245,1.482],[0,.222,.46,.717,.98,1.237,1.482]];
+ const enamel=[.80,.98,1,.64,.6,.5],incline=[-.86,-.21,.02,.19,.28,.30];
  const point=(x,y,z)=>[x*width/29,y0+y*mm,z0+z*mm];
  // Incisors, canines and premolars follow two parabolic dental arches.
  for(const lower of [false,true]){
   const sign=lower?-1:1,jaw=lower?jawUnit(mm):0;
   for(const side of [-1,1])for(let tooth=0;tooth<6;tooth++){
-   const angle=(tooth+.5)*.247,ca=Math.cos(angle),sa=Math.sin(angle)*side;
+   // A wider upper central incisor, shorter lateral and tapered canine.
+   // Accumulate angular widths to preserve contact along the dental arch.
+   const ends=arches[Number(lower)];
+   const angle=(ends[tooth]+ends[tooth+1])*.5,ca=Math.cos(angle),sa=Math.sin(angle)*side;
+   const halfSpan=Math.tan(angle-ends[tooth]);
    const radius=lower?24:26,h=tooth===2?8:7;
+   const edge=(lower?[.02,.19,-.22,.18,.25,.34]:[-.38,.49,-.06,.31,.49,.7])[tooth];
    const x=radius*sa,z=radius*ca-34;
    const first=a.positions.length/3;
    for(const [row,[y,w,d]] of [[-.1,.66,.48],[.35,.95,.76],[2,1,1],[h,.91,1],[h+1,.74,.8],[h+4,1.3,1.2]].entries()){
     for(let k=0;k<12;k++){
      const u=k*tau/12,s=Math.sin(u),c=Math.cos(u);
      const soft=v=>Math.sign(v)*Math.pow(Math.abs(v),.56);
-     const across=soft(s)*radius*.121*w,deep=soft(c)*2.35*d;
-     const height=sign*(y+(lower?1.7:-1.25)+(tooth===2&&row<2?Math.abs(s)*.85:0));
-     const shade=(lower?.24:.445)*Math.exp(-.092*tooth*tooth)*(row===0?.79:row>2?.70:1);
-     const color=row>=4?[.22,.049,.055]:[shade,shade*.91,shade*.78];
+     const across=soft(s)*(radius+1.35)*halfSpan*w,deep=soft(c)*2.35*d;
+     const tip=tooth===2?.93*Math.abs(s):.33*s*s+.16*s*side;
+     const height=sign*(y+(lower?1.7:-1.25)+(edge+tip+.08*side)*Math.max(0,1-row*.33));
+     // Side walls and the gum line receive less bounce than the front.
+     const shade=(lower?.265:.55)*Math.exp(-.10*tooth*tooth)*
+      enamel[row]*(1-.24*Math.pow(Math.abs(s),5));
+     const color=row>=4?[.22,.049,.055]:[shade,shade*.947,shade*(row<2?.90:.855)];
      const v=add(point(x+ca*across+sa*deep,height,z-sa*across+ca*deep),
-      [ca*s+sa*c,sign*(row<2?-.7:0),ca*c-sa*s],color,jaw);
+      [ca*s*s*s+sa*c,sign*incline[row],ca*c-sa*s*s*s],color,jaw);
      if(row){const b=k===11?v-11:v+1; if(lower)quad(v-12,v,b,b-12);else quad(v-12,b-12,b,v);}
     }
    }
@@ -251,6 +261,38 @@ export function buildCavities(layers,mm){
  face.indices=new Uint32Array(ids);
  face.cavities={globes,mouthStart,teeth,tongue};skull.jaw=true;
  sculptNares(skull,mm);
+}
+
+// The eyeball never morphs. Its two unused GPU morph slots can carry
+// the local lower and upper rim heights instead, with no extra attributes.
+// Keep the CPU globe untouched so it remains a sphere in every expression.
+export function apertureStreams(source,data){
+ if(!source.cavities||!data.morph0||!data.morph1)return data;
+ const {positions:p,morph0:blink,morph1:smile}=data;
+ const out={...data,morph0:blink.slice(),morph1:smile.slice()};
+ for(const {start} of source.cavities.globes){
+  for(const [stream,rim] of [[out.morph0,595],[out.morph1,630]]){
+   for(let col=0;col<35;col++){
+    const y=3*(start+rim+col)+1;
+    for(let row=0;row<13;row++){
+     const j=3*(start+35*row+col);
+     stream[j]=p[y];stream[j+1]=blink[y];stream[j+2]=smile[y];
+    }
+   }
+  }
+ }
+ return out;
+}
+
+// The shader needs the customized globe, not the default sphere. Recover
+// its center from the apex after the sphere fit and cache once per mesh.
+export function eyeShells(source,data){
+ if(!source.cavities)return null;
+ return source.cavities.globes.map(({start,center,radius})=>{
+  if(!data||data.positions===source.arrays.positions)return new Float32Array([...center,radius]);
+  const r=radius*(data.radiusScale??1),j=3*(start+227);
+  return new Float32Array([0,1,2].map(k=>data.positions[j+k]-r*data.normals[j+k]).concat(r));
+ });
 }
 
 /** Keep fitted eye sockets customizable without stretching the globe itself. */

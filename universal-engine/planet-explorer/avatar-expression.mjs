@@ -72,6 +72,35 @@ function act(target,mood,{motion,time:t},rest){
   target[1]+=motion==="nod"?.26*pulse(t,.05,.42,.65,1.2):.56*pulse(t,.16,.78,1.44,2.2);
  }
 }
+// Schedule strokes on the actor's clock, not on frames or a shared timer.
+// Only their spacing varies with the idle rhythm. At 20 fps at least one
+// sample still lands on the fully closed part of each primary blink.
+function blinkWeight(state,clock,step,speaking,startled){
+ const phase=clock-step;
+ const eye=state.blinkCycle??={age:0,phase,voice:0,last:-2,
+  next:2.30+1.25*Math.sin(phase*2.3+.4),echo:false};
+ eye.age+=step;
+ // A sentence boundary is an opportunity to blink, not every viseme gap.
+ if(!speaking&&eye.voice>.85&&eye.age-eye.last>1.6&&eye.next>eye.age)
+  eye.next=Math.min(eye.next,eye.age+.13);
+ eye.voice=speaking?eye.voice+step:0;
+ if(eye.age<eye.next)return 0;
+ if(startled&&eye.last!==eye.next){
+  eye.next=eye.age+.12;
+  return 0;
+ }
+ eye.last=eye.next;
+ const t=eye.age-eye.next,pace=.5+.5*Math.sin(eye.phase*3.4);
+ const shut=.072+.021*pace,release=shut+.052,end=release+.134+.035*pace;
+ if(t<end)return pulse(t,0,shut,release,end)*(eye.echo?.78:1);
+ // An occasional lighter second stroke follows a complete blink. Never
+ // chain it repeatedly, and keep the next onset independent of frame rate.
+ eye.phase+=2.39;
+ eye.echo=eye.last>3.6&&!eye.echo&&Math.sin(eye.phase*1.85)>.944;
+ eye.next+=eye.echo?.40:3.78+.90*Math.sin(eye.phase)+.48*Math.sin(eye.phase*2.72);
+ return 0;
+}
+
 // One state per actor, even if multiple actors share a GLB. A faster brow
 // response leads the cheeks. Delta time controls the easing, not the frame rate.
 export function advanceExpression(state,o,dt,clock,rest){
@@ -85,13 +114,17 @@ export function advanceExpression(state,o,dt,clock,rest){
  const mood=automatic&&state.startle>0&&o.motion!=="sleep"?"surprise":situation(o);
  const target=targets[mood].slice();
  const speaking=Boolean(o.viseme||o.talking);
+ const blink=blinkWeight(state,clock,step,speaking,state.startle>0);
  if(automatic){
   if(mood==="neutral"&&!o.moving){
    target[0]=rest.smile+.12*(o.eyeContact?.affinity||0);
    target[2]=.32*Math.sin(clock*1.47);
   }
   if(mood==="listen"){
-   const accent=Math.pow(Math.max(0,Math.sin(clock*3.6+.6*Math.sin(clock*2))),3);
+   // Small changes in attention soften the lower eyelid as the brow rises.
+   const beat=clock*3.45+.52*Math.sin(clock*1.83)+.55*Math.sin(clock*.84);
+   const accent=Math.pow(Math.max(0,Math.sin(beat)),3)*(.78+.22*Math.sin(clock*1.37));
+   target[1]+=.044*(1-accent);
    target[2]+=(speaking?1.8:1.1)*accent;
    target[3]+=.9*accent;
   }
@@ -120,6 +153,6 @@ export function advanceExpression(state,o,dt,clock,rest){
  const corner=awake*side*(.35*lead+.55*warmth+.04*Math.sin(clock*2.21))*strength;
  const blinkBias=awake*side*(.018+.017*warmth+.012*Math.cos(clock*1.31));
  const nuance=[brow,corner,warmth,blinkBias];
- return {mood,nuance,smile:speaking?Math.min(.16,v[0]):v[0],lids:v[1],muscles:[v[2],v[3],v[4],v[5]*(speaking?.25:1)],
+ return {mood,nuance,blink,smile:speaking?Math.min(.16,v[0]):v[0],lids:v[1],muscles:[v[2],v[3],v[4],v[5]*(speaking?.25:1)],
   jaw:v[6]*strength,round:v[7]*strength};
 }
