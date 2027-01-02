@@ -19,7 +19,7 @@ import {avatarBaseModel,avatarModelScale,avatarMeshPalette,avatarModelProfile,ju
 import {avatarHeadFrame,avatarSurfaceParams,avatarViewOrigin,AVATAR_SURFACE_GLSL} from "./avatar-surface.mjs?v=trio23-rin41c";
 import {shipSeatOffset} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
 import {deformAvatarV10Face} from "./avatar-v10-face.mjs?v=1";
-import {deformAvatarReviewFace} from "./avatar-review-face.mjs?v=trio23-rin24-rin41c";
+import {deformAvatarReviewFace} from "./avatar-review-face.mjs?v=trio23-rin24-rin41c-points1";
 import {reviewShaderParams,reviewHairPreset} from "./avatar-review-adapter.mjs?v=trio23-rin41c";
 import {shaderBodyParams,shaderSwimParams,isBodySurface} from "./avatar-v10-body.mjs?v=20261114-body";
 import {createAvatarV10BodyMesh,createAvatarV10FootMeshes} from "./avatar-v10-body-mesh.mjs?v=20261115-feet";
@@ -698,9 +698,9 @@ export class SkinnedFrontierAsset{
    }
    return;
   }
-  if(!rig.isV10||!shape||!rig.faceLandmarks||(mesh.appliedFace===shape&&mesh.appliedProfile===fit.model))return;
+  if(!rig.isV10||!shape||!rig.faceLandmarks||(mesh.appliedFace===shape&&mesh.appliedProfile===fit.model&&mesh.appliedPoints===fit.points))return;
   const female=["lyra","mina","sera"].includes(avatarBaseModel(fit?.model));
-  const data=fit?.appearance?deformAvatarReviewFace(mesh.source,shape,rig.faceLandmarks,female,!(mesh.source.cavities||mesh.source.jaw),avatarModelProfile(fit.model)?.sculpt):
+  const data=fit?.appearance?deformAvatarReviewFace(mesh.source,shape,rig.faceLandmarks,female,!(mesh.source.cavities||mesh.source.jaw),avatarModelProfile(fit.model)?.sculpt,fit.points):
    deformAvatarV10Face(mesh.source,shape,rig.faceLandmarks);
   if(!data)return;
   fitSpheres(mesh.source,data);
@@ -710,7 +710,7 @@ export class SkinnedFrontierAsset{
    this.gl.bindBuffer(this.gl.ARRAY_BUFFER,mesh.buffers[attributes.indexOf(attribute)]);
    this.gl.bufferSubData(this.gl.ARRAY_BUFFER,0,values);
   }
-  mesh.appliedFace=shape;mesh.appliedProfile=fit.model;
+  mesh.appliedFace=shape;mesh.appliedProfile=fit.model;mesh.appliedPoints=fit.points;
  }
  draw(vp,avatar,light,id,dt,opts={}){
   const juvenile=juvenileAvatar(opts.fit?.model);

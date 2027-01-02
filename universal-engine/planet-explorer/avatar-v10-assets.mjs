@@ -1,6 +1,6 @@
-import {fetchAvatarV10} from "./avatar-v10.mjs?v=trio23-rin24-rin41c";
+import {fetchAvatarV10} from "./avatar-v10.mjs?v=trio23-rin24-rin41c-points1";
 import {avatarBaseModel} from "./avatar-model-profiles.mjs?v=trio23-rin24-rin41c";
-import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=m01-water7-trio23-rin24-rin41c";
+import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=m01-water7-trio23-rin24-rin41c-points1";
 
 export class AvatarV10Assets {
  constructor(gl) {
