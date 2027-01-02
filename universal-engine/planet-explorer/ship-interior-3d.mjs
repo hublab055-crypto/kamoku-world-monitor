@@ -53,16 +53,6 @@ function rib(data,x1,y1,x2,y2,z,width,depth,col){
 function bridgeDetail(a){
  const alloy=[.36,.41,.46],gunmetal=[.095,.13,.18],warm=[.54,.32,.14],
   pale=[.74,.85,.88],cyan=[.16,.64,.78],rubber=[.075,.09,.11];
- // Transverse canopy frames: leave the panoramic opening between ribs.
- for(const z of [-12.83,-10.15,-7.25]){
-  for(const s of [-1,1]){
-   rib(a,s*6.91,2.39,s*5.20,3.48,z,.13,.17,alloy);
-   rib(a,s*5.20,3.48,s*2.30,3.53,z,.10,.17,alloy);
-   rib(a,s*2.30,3.53,0,3.56,z,.085,.15,alloy);
-   rib(a,s*6.94,2.51,s*5.20,3.48,z,.035,.20,pale);
-   box(a,s*6.84,.16,z,.18,.27,.23,gunmetal);
-  }
- }
  // Sill instruments hug the existing front wall; no freestanding console.
  for(const s of [-1,1]){
   for(const x of [3.46,4.18,4.90,5.62,6.34]){
@@ -155,24 +145,12 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2,includeC
  for(const side of [-1,1])box(a,side*(SHIP_HALF_WIDTH+ROOF_RAMP.halfWidth)/2,roofY,(ROOF_RAMP.start+ROOF_RAMP.end)/2,SHIP_HALF_WIDTH-ROOF_RAMP.halfWidth,.26,ROOF_RAMP.end-ROOF_RAMP.start,"roof");
  box(a,0,roofY,(ROOF_RAMP.end+SHIP_STERN)/2,SHIP_WIDTH,.26,SHIP_STERN-ROOF_RAMP.end,"roof");
  for(const side of [-1,1]){
-  box(a,side*(SHIP_HALF_WIDTH-2.32),3.67,-10,4.7,.26,6.15,"roof");
   box(a,side*(SHIP_HALF_WIDTH+.08),1.71,(SHIP_STERN-6.8)/2,.23,3.5,SHIP_STERN+6.8,"wall");
   box(a,side*(SHIP_HALF_WIDTH+.08),.045,-10,.23,.09,6.15,"frame");
-  box(a,side*(SHIP_HALF_WIDTH+.08),3.24,-10,.23,.91,6.15,"wall");
-  for(const z of [-12.90,-10.15,-7.18])
-   box(a,side*(SHIP_HALF_WIDTH+.08),1.49,z,.27,2.98,.20,"frame");
-  for(const z of [-12.8,-10,-7.2])box(a,side*(SHIP_HALF_WIDTH-2.65),3.58,z,4.8,.12,.12,"frame");
  }
- box(a,0,3.66,-12.95,SHIP_WIDTH,.27,.38,"roof");
- box(a,0,3.66,-7.08,SHIP_WIDTH,.27,.38,"roof");
- box(a,0,3.63,-10,.09,.13,5.9,"frame");
  // Upper aft wall is sealed; roof access is via the dedicated chamber.
  box(a,0,1.7,SHIP_STERN+.08,SHIP_WIDTH,3.5,.27,"wall");
  // Front observation glazing is open to the view of the approaching world.
- box(a,-(SHIP_HALF_WIDTH+3.2)/2,1.7,-13.08,SHIP_HALF_WIDTH-3.2,3.5,.32,"wall");
- box(a,(SHIP_HALF_WIDTH+3.2)/2,1.7,-13.08,SHIP_HALF_WIDTH-3.2,3.5,.32,"wall");
- box(a,0,.045,-13.08,6.4,.09,.32,"frame");
- box(a,0,3.30,-13.08,6.4,.70,.32,"wall");
  // Keep collision and geometry in sync, including the broad stair-side entrance.
  for(const z of UPPER_BULKHEADS){
   const half=upperDoorHalfWidth(z);
@@ -372,7 +350,7 @@ export function createShipGeometry(open=false,standIns=true,rampEndY=-2,includeC
  }
  box(a,0,ROOF_DECK_Y+.28,-6.75,SHIP_WIDTH,.56,.09,"frame");
  box(a,0,ROOF_DECK_Y+.28,SHIP_STERN-.05,SHIP_WIDTH,.56,.09,"frame");
- for(const pad of SECURITY_HANGAR_PADS){box(a,pad.x,ROOF_DECK_Y+.045,pad.z,3.4,.09,4.2,"frame");for(const side of [-1,1]){box(a,pad.x+side*1.65,ROOF_DECK_Y+1.7,pad.z+1.9,.15,3.4,.15,"frame");box(a,pad.x+side*1.65,ROOF_DECK_Y+.5,pad.z+1.0,.15,1,1.8,"wall");}box(a,pad.x,ROOF_DECK_Y+3.42,pad.z+1.10,3.4,.20,2.05,"roof");}
+ for(const pad of SECURITY_HANGAR_PADS){box(a,pad.x,ROOF_DECK_Y+.045,pad.z,3.4,.09,4.2,"frame");for(const side of [-1,1]){box(a,pad.x+side*1.65,ROOF_DECK_Y+1.7,pad.z+1.9,.15,3.4,.15,"frame");box(a,pad.x+side*1.65,ROOF_DECK_Y+.5,pad.z+1.0,.15,1,1.8,"wall");}}
  if(open){
   slope(-EXIT_RAMP.halfWidth,EXIT_RAMP.halfWidth,EXIT_RAMP.start,EXIT_RAMP.end,0,rampEndY);
   if(rampEndY===0){

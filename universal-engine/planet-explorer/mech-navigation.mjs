@@ -15,10 +15,10 @@ export function mechNavigationCandidates(p,points,selected=null){
   const goal=finitePoint(t.approach)?t.approach:{x:t.x,y:t.y,z:t.z};
   const radius=clamp(Number.isFinite(t.radius)?t.radius:3,.35,150);
   const distance=dist(p,goal);
-  if(p.space?Math.hypot(goal.x,goal.y,goal.z)>MECH_EVA_RADIUS-2:(!t.home&&Math.hypot(goal.x-p.x,goal.z-p.z)>MECH_NAV_SURVEY))continue;
+  if(p.space?Math.hypot(goal.x,goal.y,goal.z)>MECH_EVA_RADIUS-2:(!t.home&&!t.waypoint&&Math.hypot(goal.x-p.x,goal.z-p.z)>MECH_NAV_SURVEY))continue;
   seen.add(t.id);out.push({...t,goal,radius,distance});
  }
- return out.sort((a,b)=>Number(b.id===selected)-Number(a.id===selected)||Number(!!b.home)-Number(!!a.home)||a.distance-b.distance).slice(0,12);
+ return out.sort((a,b)=>Number(b.id===selected)-Number(a.id===selected)||Number(!!b.home)-Number(!!a.home)||Number(!!b.waypoint)-Number(!!a.waypoint)||a.distance-b.distance).slice(0,12);
 }
 // Check the actual guarded ship hull bounds, with clearance for the mech's body.
 const hull={min:[-13,-4.3,-18],max:[13,14.3,EXIT_RAMP.end-.65]};
@@ -44,7 +44,7 @@ function spaceWaypoint(p,goal){
 export function mechNavManual(input){
  return ["forward","side","turn","look"].some(k=>Math.abs(input[k]??0)>.16)||!!(input.up||input.down||input.dash);
 }
-export function mechNavigationInput(p,target,{ground,waypoint,carrying=false}={}){
+export function mechNavigationInput(p,target,{ground,waypoint,carrying=false,cruiseY=null,throttle=1}={}){
  const idle={forward:0,side:0,turn:0,look:0,up:false,down:false,dash:false};
  if(!target||!finitePoint(target.goal)||!finitePoint(p)||(p.hull??200)<=0||!p.engine)return {failed:true,input:idle};
  const goal=target.goal;
@@ -64,6 +64,24 @@ export function mechNavigationInput(p,target,{ground,waypoint,carrying=false}={}
  if(flight&&(p.fuel??p.charge??0)<=0)return {failed:true,input:idle};
  const via=!flight&&finitePoint(waypoint)?waypoint:goal,detour=via!==goal;
  const dx=via.x-p.x,dz=via.z-p.z,h=Math.hypot(dx,dz),remaining=Math.max(0,h-(detour?.25:target.radius));
+ if(flight&&Number.isFinite(cruiseY)){
+  const speed=Math.hypot(p.vx??0,p.vz??0);
+  const bearing=h>.2?Math.atan2(dx,-dz):p.yaw,error=angle(p.yaw,bearing);
+  let altitude=cruiseY;
+  for(const distance of [0,35,100,220,420]){
+   const t=Math.min(1,distance/Math.max(h,.01));
+   const floor=ground?.(p.x+t*dx,p.z+t*dz);
+   if(Number.isFinite(floor))altitude=Math.max(altitude,floor+12);
+   if(t===1)break;
+  }
+  const dy=altitude-p.y;
+  if(remaining<.5&&speed<1.5&&Math.abs(dy)<1&&Math.abs(p.vy??0)<1.5)
+   return {arrived:true,input:{...idle,levelFlight:true,vertical:0}};
+  const rate=Math.min(220*throttle,Math.sqrt(100*remaining),remaining*2,dy>10?40:220);
+  return {input:{...idle,levelFlight:true,turn:clamp(error*2,-1,1),
+   forward:Math.cos(error),side:Math.sin(error),travelSpeed:rate,
+   vertical:clamp(dy*1.6,-35,55),up:dy>.1,down:dy<-.1}};
+ }
  const currentGround=ground?.(p.x,p.z),goalY=flight?Math.max(goal.y+5,Number.isFinite(currentGround)?currentGround+3:goal.y+5):goal.y;
  const dy=goalY-p.y;
  const reached=remaining<=.3,verticalOK=!flight||Math.abs(dy)<1.25&&Math.abs(p.vy??0)<1.3;

@@ -20,6 +20,9 @@ export function mechGaitLegs(p){
   const hip=[k*.61,hipY,0];
   const foot=[k*.61+dx,.26+lift,dz];
   if(air){const stream=clamp((p.flightLean??0)/1.45,0,1);foot[0]=mix(k*.61,k*.43,stream);foot[1]=mix(p.thrust?1.06:.58,.28,stream);foot[2]=mix(p.thrust?.70:.42,.06,stream);}
+  if(air&&p.spread){
+   foot[0]+=k*1.04*p.spread;foot[1]+=.21*p.spread;foot[2]+=.36*p.spread;
+  }
   // Keep both links at their actual lengths even at full sprint extension.
   const len=1.40,vertical=foot[1]-hip[1],horizontal=Math.hypot(foot[0]-hip[0],foot[2]-hip[2]);
   const reach=Math.sqrt(Math.max(0,(2*len-.025)**2-vertical*vertical)),scale=horizontal>reach?reach/horizontal:1;

@@ -204,6 +204,14 @@ test("live orbit UI boards at pad, runs real airlock, releases EVA and returns",
  for(let n=0;n<14;n++)ui.update(.05);assert.ok(f.drive.z>EXIT_RAMP.end+2);assert.equal(f.drive.flightEngaged,false);
  up.pointerdown(event);for(let n=0;n<8;n++)ui.update(.05);up.pointerup(event);ui.update(.05);
  assert.equal(f.drive.flightEngaged,true);assert.equal(v.interior.mechEVA,true);
+ click("level");ui.update(.05);
+ assert.equal(f.drive.cruiseThrottle,1);
+ const slider=mechPanel.querySelector("[data-cruise]");
+ slider.value="50";slider.input();ui.update(.05);
+ assert.equal(f.drive.cruiseThrottle,.5);
+ assert.ok(Math.abs(f.drive.speed-12)<1e-6);
+ click("level");ui.update(.05);
+ assert.equal(f.drive.cruiseThrottle,0);assert.equal(f.drive.speed,0);
  const p=f.drive;
  contacts=[{id:"near",name:"近距離機",x:p.x+5,y:p.y+4.42,z:p.z-10,hp:50,faction:"hostile"},{id:"far",name:"遠距離機",x:p.x+10,y:p.y+4.42,z:p.z-80,hp:50,faction:"hostile"}];
  item.gear.hand="autocannon";item.gear.shoulder="missile";ui.update(.05);
@@ -223,6 +231,13 @@ test("live orbit UI boards at pad, runs real airlock, releases EVA and returns",
 
  click("flare");click("jam");assert.equal(item.mechSystems.defense.flares,7);assert.equal(item.mechSystems.defense.jamTime,5);
  const visor=container.children.find(e=>e.id==="mech-visor");assert.equal(visor.hidden,false);assert.equal(visor.querySelector("[data-cockpit]").hidden,true);
+ assert.equal(up.hidden,true);
+ assert.match(mechPanel.querySelector('[data-use="hand"]').textContent,/右手/);
+ assert.match(mechPanel.querySelector('[data-use="left"]').textContent,/左手/);
+ click("hud");ui.update(.05);assert.equal(visor.querySelector("[data-nav]").hidden,true);
+ click("hud");ui.update(.05);assert.equal(visor.querySelector("[data-telemetry]").hidden,true);
+ click("hud");click("camera");ui.update(.05);assert.equal(visor.querySelector("[data-cockpit]").hidden,false);
+ click("follow");assert.equal(f.drive.followPath,false);click("follow");click("camera");
  const snap=v.interior.snapshot();assert.equal(snap.x,0);assert.ok(snap.z<EXIT_RAMP.start);
  const initial=f.drive;
  destinations=[{id:"nav:ore",name:"鉱石",x:initial.x+30,y:initial.y+5,z:initial.z+35,radius:3},{id:"nav:home",name:"母艦・船尾",home:true,x:0,y:2,z:EXIT_RAMP.end,approach:{x:0,y:0,z:EXIT_RAMP.end+1.5},radius:.45}];

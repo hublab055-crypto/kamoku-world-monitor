@@ -45,8 +45,10 @@ export function sortiePose(team,index,ground=()=>0){
  // Sweep from port around the bow to starboard, keeping the buggy exit clear.
  const phase=clock*(guard ? .095 : .21);
  const arc=Math.PI*(1-Math.cos(phase))/2;
- const x=mix(pad.x,guard?-35*Math.cos(arc):22,across);
- const z=mix(pad.z,guard?5-38*Math.sin(arc):11+9*Math.sin(phase),across);
+ const x=mix(pad.x,guard?-35*Math.cos(arc):23,across);
+ // At X=35 the swept wing covers the former descent lane.
+ const patrolZ=guard?-7-31*Math.sin(arc):-14+2*Math.sin(phase);
+ const z=mix(pad.z,patrolZ,across);
  const deck=ROOF_DECK_Y+.09;
  const y=mix(deck+5*ease(t),ground(x,z)??-2,down);
  const scan=Math.sin(clock*2.3);
@@ -56,4 +58,26 @@ export function sortiePose(team,index,ground=()=>0){
   gaitPhase:guard?arc*6:phase*3,gaitBlend:down*Math.abs(guard?Math.sin(phase):Math.cos(phase)),scan,
   actionTime:guard?Math.max(0,.6-(team.cooldown??0)):.225*(1+scan),
   checking:!guard&&down===1};
+}
+
+// Rescue flight uses the same pad datums as the landed inspection.
+// Position is the foot of the mech, in exterior ship coordinates.
+export function deckFlight(index,seconds){
+ const pad=SECURITY_HANGAR_PADS[index],side=Math.sign(pad.x);
+ const lift=ease(seconds/1.7),out=ease((seconds-1.7)/1.8);
+ return [pad.x+side*12*out,ROOF_DECK_Y+2.09+13*lift,pad.z-9*out];
+}
+export function recoverFlight(index,from,seconds){
+ const gate=deckFlight(index,3.5);
+ if(seconds>=2.5)return deckFlight(index,6-seconds);
+ // Rise outside the wing before moving inboard.
+ const u=ease(seconds/1),v=ease((seconds-1)/1.5);
+ return from.map((n,i)=>mix(n,gate[i],i===1?u:v));
+}
+
+// A split cover must finish opening before lift-off. Thermal protection
+// remains authoritative during atmospheric flight.
+export function securitySeal(readyAt,elapsed,recovery){
+ if(recovery!=null)return ease((recovery-6)/1.5);
+ return ease((readyAt-elapsed)/1.5);
 }
