@@ -54,8 +54,8 @@ export function installMobilePlayUI({getState,onLook,doc=document,ownerWindow=wi
  function update(dt=0){
   const state=getState(),ship=state.ship;
   doc.documentElement.dataset.mobileContext=ship?"ship":"ground";
-  actions.hidden=Boolean(state.vr);
-  look.hidden=Boolean(ship||state.vr);
+  actions.hidden=Boolean(state.vr||state.mech);
+  look.hidden=Boolean(ship||state.vr||state.mech);
   if(look.hidden)release();
   else if(pointer!==null)onLook(axis.x*Math.min(dt,.08)*180,axis.y*Math.min(dt,.08)*180);
   current=state.actions;
