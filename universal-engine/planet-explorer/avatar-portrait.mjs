@@ -1,4 +1,4 @@
-import {buildCavities} from "./avatar-cavities.mjs?v=crew17";
+import {buildCavities} from "./avatar-cavities.mjs?v=jaw18";
 // In the compact V10 rig the face and its expression deltas share one rest frame.
 // All dimensions below are millimetres in that frame.
 const bell=x=>Math.exp(-x*x);
@@ -31,7 +31,9 @@ export function portraitMeshes(rig){
    if(!neck){
     // Ease the very narrow bottom rings into a rounded mandibular arc.
     const below=clamp((mouthY*1000-y-27)/51);
-    dy=5*Math.log1p(Math.exp((mouthY*1000-y-53)/5));
+    dy=6*Math.log1p(Math.exp((mouthY*1000-y-52)/6));
+    // Round the underside where a small number of rings converge.
+    dy+=2.7*bell(x/15)*bell((y-mouthY*1000+54)/15);
     dx=x*.24*below*below;
    }
    if(neck){

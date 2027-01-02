@@ -1,3 +1,4 @@
+import {jawSkin,jawUnit,lipTrack} from "./avatar-jaw.mjs?v=jaw18";
 // Compact V10 topology. Preserve the authored lid rim, eye palette indices
 // and lip borders. All dimensions use the actor's own rest scale.
 export function buildCavities(layers,mm){
@@ -29,22 +30,21 @@ export function buildCavities(layers,mm){
    const side=(x-1)/.43,height=y/11;
    head.uv[2*k+1]=Math.exp(-side*side-height*height);
   }
-  if(y<0&&head.positions[j+2]>0)
-   head.uv[2*k]=-mm*13*Math.min(1,-y/12)*Math.exp(-Math.pow(x/1.85,3));
+  head.uv[2*k]=jawUnit(mm)*jawSkin(x*width/mm,y,head.positions[j+2]/mm);
  }
  // Put the edges of the skin opening under the upper and lower vermilion.
  for(const top of [false,true])for(let i=-5;i<=5;i++){
   const k=(top?1280:1200)+(i+80)%80,col=Math.round(17+i*3.4),lip=(top?3010:2100)+col;
-  const d=1-Math.abs(i/5)**2;
+  const d=1-((col-17)/17)**2;
   for(let j=0;j<3;j++){
-   head.positions[3*k+j]=src.positions[3*lip+j]+(j===2?-.23*mm:j===1?(top?-.97:.97)*d*mm:0);
+   head.positions[3*k+j]=src.positions[3*lip+j]+(j===2?-.32*mm:j===1?(top?-1.6:1.6)*Math.sqrt(d)*mm:0);
    head.morph1[3*k+j]=src.morph1[3*lip+j];
   }
   head.positions[3*k+1]-=4.4*mm*(1-d);
   const edge=Math.abs(col-17)/17;
   const u=Math.max(0,(edge-.12)/.88);
   head.uv[k*2+1]=u*u*(3-2*u);
-  head.uv[k*2]=mm*(top?1.6:-13)*(1-edge*edge);
+  head.uv[k*2]=lipTrack(mm,edge,top);
  }
  const a=Object.fromEntries(Object.entries(src).map(([k,v])=>[k,Array.from(v)]));
  a.uv.fill(0);
@@ -58,7 +58,12 @@ export function buildCavities(layers,mm){
    const i=2100+35*row+c;
    const seal=row<9?row/8:row>=18?(row-26)/8:0;
    a.positions[3*i+1]+=(gap*.51)*seal-corner;
-   a.colors[3*i]*=row===8||row===18?.69:1;
+   const border=Math.min(row,26-row,8)/8;
+   const dome=Math.sin(Math.PI*border);
+   const breadth=1-((c-17)/17)**2;
+   a.positions[3*i+2]+=mm*breadth*(row<9?.88:.59)*dome;
+   const shade=(1-.26*border**4)*(1-.24*(1-breadth)**2);
+   for(let j=0;j<3;j++)a.colors[3*i+j]*=shade;
   }
  }
  const ids=[];
@@ -69,8 +74,7 @@ export function buildCavities(layers,mm){
   ids.push(...tri);
  }
  for(let i=2100;i<3045;i++){
-  const w=1-((i%35-17)/17)**2;
-  a.uv[2*i]=(i<2415?-13:1.6)*mm*w;
+  a.uv[2*i]=lipTrack(mm,Math.abs(i%35-17)/17,i>=2415);
  }
  const unit=v=>{const len=Math.hypot(...v)||1;return v.map(x=>x/len);};
  const pos=k=>a.positions.slice(k*3,k*3+3);
@@ -199,7 +203,7 @@ export function buildCavities(layers,mm){
    const c=1-Math.abs(side)**2;
    const shade=.52*Math.exp(-depth/9)+.025;
    return add([p[0]*(1-.27*t),p[1]+(top?1:-1)*mm*Math.min(depth*.6,8)*c,p[2]-depth*mm],
-    [-side,top?-1:1,.2],[shade*.36,shade*.047,shade*.048],mm*(top?1.6:-13)*c*(1-t),0,ref,1-t);
+    [-side,top?-1:1,.2],[shade*.36,shade*.047,shade*.048],a.uv[ref*2]*(1-t),0,ref,1-t);
   });
   for(let j=0;j<70;j++){const k=(j+1)%70;quad(last[j],last[k],row[k],row[j]);}
   last=row;
@@ -210,7 +214,7 @@ export function buildCavities(layers,mm){
  const point=(x,y,z)=>[x*width/29,y0+y*mm,z0+z*mm];
  // Incisors, canines and premolars follow two parabolic dental arches.
  for(const lower of [false,true]){
-  const sign=lower?-1:1,jaw=lower?-10*mm:0;
+  const sign=lower?-1:1,jaw=lower?jawUnit(mm):0;
   for(const side of [-1,1])for(let tooth=0;tooth<6;tooth++){
    const angle=(tooth+.5)*.247,ca=Math.cos(angle),sa=Math.sin(angle)*side;
    const radius=lower?24:26,h=tooth===2?8:7;
@@ -222,7 +226,7 @@ export function buildCavities(layers,mm){
      const soft=v=>Math.sign(v)*Math.pow(Math.abs(v),.56);
      const across=soft(s)*radius*.121*w,deep=soft(c)*2.35*d;
      const height=sign*(y+(lower?1.7:-1.25)+(tooth===2&&row<2?Math.abs(s)*.85:0));
-     const shade=(.52-.057*tooth)*(row===0?.78:row>2?.74:1);
+     const shade=(lower?.24:.445)*Math.exp(-.092*tooth*tooth)*(row===0?.79:row>2?.70:1);
      const color=row>=4?[.22,.049,.055]:[shade,shade*.91,shade*.78];
      const v=add(point(x+ca*across+sa*deep,height,z-sa*across+ca*deep),
       [ca*s+sa*c,sign*(row<2?-.7:0),ca*c-sa*s],color,jaw);
@@ -238,8 +242,9 @@ export function buildCavities(layers,mm){
   const lat=(r/16-.5)*Math.PI,lon=k*tau/32;
   const x=Math.cos(lat)*Math.sin(lon),y=Math.sin(lat),z=Math.cos(lat)*Math.cos(lon);
   const groove=Math.exp(-x*x*95)*Math.max(0,y);
-  const v=add(point(16*x,-8+5.6*y+1.6*z-.75*groove,-28+16*z),[x,y*2,z],
-   [.32-.055*groove,.066,.075],-6.7*mm,mm*(1+z)*2.3);
+  const shade=.37+.63*Math.max(0,z);
+  const v=add(point(18*x,-8+5.6*y+1.6*z-.38*groove,-28+16*z),[x,y*2,z],
+   [shade*(.184-.028*groove),shade*.037,shade*.045],jawUnit(mm)*(.56+.05*z),mm*(1+z)*2.3);
   if(r){const b=k===31?v-31:v+1;quad(v-32,b-32,b,v);}
  }
  face.arrays=Object.fromEntries(Object.entries(a).map(([k,v])=>[k,new Float32Array(v)]));

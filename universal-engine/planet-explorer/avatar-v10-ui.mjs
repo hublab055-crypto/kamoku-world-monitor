@@ -1,9 +1,10 @@
+import {speechTrack} from "./social-voice/lip-sync.mjs?v=viseme5";
 import {EXPRESSION_LABELS} from "./avatar-expression.mjs?v=crew17";
 import {CREW_GESTURES} from "./ship-crew-greetings.mjs?v=crew17";
 import {facialTypes,avatarModelProfile,avatarModelScale,avatarModelAllowed,avatarOutfitAllowed,juvenileAvatar,JUVENILE_LOCKED_KEYS} from "./avatar-model-profiles.mjs?v=faces12";
 import {AVATAR_V10_DEFAULTS,AVATAR_V10_FACE,AVATAR_V10_MODELS,AVATAR_V10_OUTFITS,normalizeAvatarV10} from "./avatar-v10.mjs?v=faces12";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=crew17";
-import {lookAt,multiply4,perspective} from "./render.mjs?v=crew17";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=jaw18";
+import {lookAt,multiply4,perspective} from "./render.mjs?v=jaw18";
 import {requiresAvatarWardrobeUnlock,avatarWardrobeUnlocked,unlockAvatarWardrobe} from "./avatar-v10-wardrobe.mjs?v=1";
 import {partControls,hairStyles,normalizeAppearance,rangeText,fromReviewStorage,reviewModelKey} from "./avatar-review-parameters.mjs?v=faces12";
 import {AVATAR_V10_BODY,AVATAR_V10_SWIM_STYLES,AVATAR_V10_SWIM_COLORS} from "./avatar-v10-body.mjs?v=20261114-body";
@@ -21,6 +22,7 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
  const status=form.querySelector("output");
  let asset=null,fit=null,token=0,raf=0,preview=null,rotation=0,faceView=true,previewZoom=1,expanded=false,focusPart="body";
  let previewAction="idle",previewTime=0,previewLast=0,previewHand="right";
+ const talkPreview=speechTrack("あー、いー、うー、えー、おー。",.85);
  const drafts=new Map();
  const motionRow=document.createElement("div");
  motionRow.className="avatar-v10-motion";
@@ -96,9 +98,9 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
  motionChoice.addEventListener("change",()=>{
   previewAction=motionChoice.value;previewTime=0;previewLast=0;
   if(previewAction!=="idle"){
-   faceView=false;
+   faceView=previewAction==="talk";
    for(const button of form.querySelectorAll("[data-avatar-view]"))
-    button.setAttribute("aria-pressed",String(button.dataset.avatarView==="body"));
+    button.setAttribute("aria-pressed",String(button.dataset.avatarView===(faceView?"face":"body")));
   }
   invalidate();
  });
@@ -409,6 +411,7 @@ export function installAvatarV10Editor({getRoster,apply,save}) {
    const vp=multiply4(perspective(.66,w/h,.035,20),lookAt(eye,[0,y,0]));
    asset.draw(vp,identity,[-.38,.9,.72],"editor",step,{time:previewTime,fit,previewGaze:gazeTargets[gaze.selectedIndex],
     expression:expression.value,gesture:salute?{motion:"salute",time:Math.min(duration,previewTime)}:null,
+    viseme:previewAction==="talk"?talkPreview.sample(previewTime%2.8):null,
     motion:previewAction,talking:previewAction==="talk",moving:previewAction==="walk",
     motionProgress:duration?Math.min(1,previewTime/duration):0,hand:previewHand});
    if(fit.outfit==="base"&&fit.anatomy?.source!=="legacy"&&asset.proceduralAttempted&&!asset.proceduralBody)

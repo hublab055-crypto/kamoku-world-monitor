@@ -284,15 +284,17 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
   vec3 delta=N-H;
   vec3 core=N-normalize(H+1.42*V);
   float footprint=min(.15,length(fwidth(N)));
-  float variance=.00126+.30*footprint*footprint;
-  float key=exp(-dot(core,core)/variance)*(.00126/variance);
+  float variance=.00172+.29*footprint*footprint;
+  float key=exp(-dot(core,core)/variance)*(.00172/variance);
   float sheen=exp(-dot(delta,delta)*27.)+1.7*exp(-dot(delta,delta)*260.);
   float rim=pow(1.-nv,3.);
   vec3 fill=N-normalize(V-.34*(H-V));
   float softBox=exp(-dot(fill,fill)/(.00076+variance))*.00126/variance;
-  vec3 film=vec3(.86,.94,1.)*(.94*key+.105*sheen+.055*rim+.12*softBox);
-  spec=(.36*spec+film*(.22+.78*wetEye)*nl)*lidLight;
+  vec3 film=vec3(.86,.94,1.)*(1.24*key+.14*sheen+.068*rim+.21*softBox);
+  spec=(.36*spec+film*(.22+.78*wetEye)*(.12+.88*nl))*lidLight;
  }
+ if(kind==8.&&uOral.x>0)spec*=.17;
+ if(kind==7.&&uOral.x>0)spec*=.46;
  spec+=vec3(.185,.202,.212)*tearLine*(.52+.48*nl);
 #endif
  if(kind==10.)spec*=.16;
