@@ -58,13 +58,13 @@ function face(from,to) {
 function available(interior,m){
  if(m.moving||m.returning||m.monitorGuide||m.training||m.securityManaged||m.cabinOrder||
     interior.routine?.pair?.includes(m.id)||interior.bridge?.reports?.has(m.id))return false;
- if(m.seated)return Boolean(m.bridgeRole&&
-  (!m.duty||["navigator","engine","fire","bridge-standby"].includes(m.duty)));
+ if(m.seated)return !m.duty||Boolean(m.bridgeRole&&
+  ["navigator","engine","fire","bridge-standby"].includes(m.duty));
  return !m.duty||m.duty==="guard";
 }
 function onWatch(member,voyage){
  return member.fixedDuty||member.duty||member.seatLocked||member.id.startsWith("security")||
-  member.seated&&(voyage&&!voyage.isCrewTest||!["navigator","companion"].includes(member.id));
+  member.seated&&member.bridgeRole&&(voyage&&!voyage.isCrewTest||!["navigator","companion"].includes(member.id));
 }
 
 export class ShipCrewGreetings {
