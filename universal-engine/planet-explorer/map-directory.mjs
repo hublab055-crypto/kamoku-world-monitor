@@ -70,7 +70,7 @@ export function mapDirectoryEntries(context,{category="animals",radiusM=450,sear
   }
  }
  if(category==="resources")for(const n of renderer?.resourceNodes||[]){
-  add({id:n.id,source:"resource",category,x:n.x,z:n.z,
+  add({id:n.id,source:"resource",kind:n.kind,category,x:n.x,z:n.z,
    icon:n.kind==="stone"?"🪨":"🌲",title:n.name||n.type||"資源",
    subtitle:n.state==="fallen"?"倒木":n.state==="rubble"?"砕石":n.kind==="stone"?"採掘":"採集"});
  }

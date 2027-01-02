@@ -3,7 +3,7 @@
  * Vertices are batched by scene type; no individual WebGL draw per grass blade.
  */
 import {plantSpec,plantLod} from "./plant-catalog.mjs?v=ecology1";
-import {appendPlant} from "./plant-geometry.mjs?v=ecology1";
+import {appendPlant} from "./plant-geometry.mjs?v=flora2";
 const fresh=()=>({positions:[],normals:[],colors:[],indices:[]});
 function tri(b,a,c,d,color){
   const u=c.map((n,i)=>n-a[i]),v=d.map((n,i)=>n-a[i]);
@@ -202,7 +202,7 @@ export function sceneryPrototype(kind){
   }
   return b;
 }
-export function buildSceneryInstances(plan,{quality=0}={}){
+export function buildSceneryInstances(plan,{quality=0,trackView=false}={}){
   const woods=new Map(),meadow=new Map();
   const add=(map,kind,item)=>{
     if(!map.has(kind))map.set(kind,[]);
@@ -212,8 +212,10 @@ export function buildSceneryInstances(plan,{quality=0}={}){
   };
   for(const item of plan.trees){
     const species=plantSpec(item.type);
-    const lod=plantLod(Math.hypot(item.localX??item.x,item.localZ??item.z),quality);
-    const kind=species?item.type+"|"+lod+"|"+(species.fruit&&lod!=="far"?(item.fruitStage||"ripe"):"rest"):item.type;
+    // Moving ground views sort by species and fruit state only. Distance
+    // will be measured from the eye after camera placement, not the patch.
+    const lod=trackView?"far":plantLod(Math.hypot(item.localX??item.x,item.localZ??item.z),quality);
+    const kind=species?item.type+"|"+lod+"|"+(species.fruit&&(trackView||lod!=="far")?(item.fruitStage||"ripe"):"rest"):item.type;
     add(woods,kind,item);
   }
   for(const item of plan.grass){
@@ -222,5 +224,101 @@ export function buildSceneryInstances(plan,{quality=0}={}){
   }
   const compact=map=>[...map].map(([kind,values])=>({kind,transforms:new Float32Array(values),
     count:values.length/6}));
-  return {woods:compact(woods),meadow:compact(meadow)};
+  return {woods:compact(woods),meadow:compact(meadow),quality};
+}
+
+// CPU-side prototypes survive patch snaps. The renderer owns and releases
+// the per-patch VAOs in its normal tree disposal loop.
+const plantCache=new Map();
+const levels=["far","mid","near"];
+function plantGeometry(kind){
+ if(!plantCache.has(kind)){
+  const raw=sceneryPrototype(kind);
+  plantCache.set(kind,{
+   positions:new Float32Array(raw.positions),colors:new Float32Array(raw.colors),
+   normals:new Float32Array(raw.normals),indices:new Uint16Array(raw.indices)
+  });
+ }
+ return plantCache.get(kind);
+}
+
+// Reuse the original spatial ordering when an instance changes resolution.
+// Only the affected species and levels need a new transform stream. Each
+// stream has max capacity for its species and retains the original GPU mesh.
+function redistribute(group,lod,owner){
+ const {source,tiers,sectors,type,stage,batches}=group;
+ let batch=batches[lod],count=0;
+ const ranges=sectors?[]:null;
+ for(const sector of sectors||group.whole){
+  const offset=count,end=sector.offset+sector.count;
+  for(let i=sector.offset;i<end;i++){
+   if(tiers[i]!==lod)continue;
+   batch??=batches[lod]={data:new Float32Array(source.length)};
+   for(let j=0;j<6;j++)batch.data[count*6+j]=source[i*6+j];
+   count++;
+  }
+  if(ranges&&count>offset)ranges.push({...sector,offset,count:count-offset});
+ }
+ if(!batch)return;
+ if(!batch.mesh){
+  const kind=type+"|"+levels[lod]+"|"+(lod===0?"rest":stage);
+  const mesh=owner.makeMesh(plantGeometry(kind),batch.data,false);
+  mesh.plantWind=true;
+  mesh.instanceCount=count;
+  batch.mesh=mesh;
+  owner.meshes.push(mesh);
+ }else{
+  batch.mesh.instanceCount=count;
+  if(count)batch.mesh.updateTransforms(batch.data.subarray(0,count*6));
+ }
+ if(ranges){
+  batch.mesh.sectors=ranges;
+  batch.mesh.visible??=[];
+ }
+}
+
+export class GroundPlants{
+ constructor({woods,quality=0},makeMesh,partition){
+  this.makeMesh=makeMesh;
+  this.meshes=[];
+  this.groups=[];
+  const near=quality>=2?13:quality===1?19:26;
+  const mid=quality>=2?64:quality===1?90:120;
+  for(const {kind,transforms,count} of woods){
+   const [type,,stage]=kind.split("|"),spec=plantSpec(type);
+   if(!spec){
+    this.meshes.push(makeMesh(sceneryPrototype(kind),transforms,true));
+    continue;
+   }
+   // Bounds enclose every tier, exposed roots and swaying branch tips.
+   const h=spec.height,w=spec.width*1.9;
+   const bins=partition&&count>=256?partition(transforms,{positions:[w,-.6,0,0,h*1.3,0]}):null;
+   const size=Math.max(.44,Math.min(1.12,Math.sqrt(h/5)));
+   this.groups.push({type,stage,h,near2:(near*size)**2,mid2:(mid*size)**2,
+    source:bins?.ordered||transforms,sectors:bins?.sectors,whole:[{offset:0,count}],
+    tiers:new Uint8Array(count),batches:[]});
+  }
+ }
+ update(eye){
+  const [x,y,z]=eye;
+  if(this.eye&&(this.eye[0]-x)**2+(this.eye[1]-y)**2+(this.eye[2]-z)**2<2.25)return;
+  for(const group of this.groups){
+   const {source,tiers,h,near2,mid2}=group;
+   let changed=this.eye?0:7;
+   for(let i=0;i<tiers.length;i++){
+    const k=6*i,dx=x-source[k],dz=z-source[k+2],dy=y-source[k+1];
+    // Measure altitude to the stem interval. A crown at eye level qualifies
+    // for leaf detail even when the trunk is rooted below a cliff.
+    const up=Math.max(0,-dy,dy-h*source[k+3]),d=dx*dx+dz*dz+up*up;
+    const prev=tiers[i];
+    // ~8% hysteresis on withdrawal avoids churning buffers at the boundary.
+    const tier=d<near2*(prev===2?1.17:1)?2:d<mid2*(prev>=1?1.17:1)?1:0;
+    if(tier===prev)continue;
+    tiers[i]=tier;
+    changed|=(1<<tier)|(1<<prev);
+   }
+   for(let level=2;level>=0;level--)if(changed&(1<<level))redistribute(group,level,this);
+  }
+  this.eye=[x,y,z];
+ }
 }

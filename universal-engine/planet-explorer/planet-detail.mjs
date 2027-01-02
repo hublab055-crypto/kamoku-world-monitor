@@ -69,6 +69,7 @@ uniform vec3 light,tint;
 uniform highp int layer;
 uniform float air,seed,radiusM,ocean;
 uniform vec4 towns[8];
+uniform vec4 phase;
 uniform highp int townCount;
 out vec4 color;
 float hash(vec3 p){
@@ -142,18 +143,32 @@ void main(){
   color=vec4(shade+vec3(.21,.52,.97)*rim*air*day*.76,1.);
   return;
  }
- vec3 p=n*vec3(19.,25.,19.)+seed;
+ // Carry the small billows with the weather front. All sampling is on
+ // the unit sphere to avoid seams at the date line and the poles.
+ vec3 airPoint=layer==1?vec3(phase.x*n.x+phase.y*n.z,n.y,phase.x*n.z-phase.y*n.x):n;
+ vec3 p=airPoint*vec3(19.,25.,19.)+seed;
  float warp=noise3(p*.25);
  float f=cloud(p+warp*3.);
  float fine=(noise3(p*16.+warp*4.)-.5)*(1.-smoothstep(.001,.004,footprint));
  float grain=(noise3(p*67.)-.5)*(1.-smoothstep(.00025,.001,footprint));
  if(layer==1){
   if(face<0. && length(eyeVector+point)>601.2)discard;
-  float detail=.54*(f-.5)+.14*fine+.07*grain+.12*(warp-.5);
-  float cover=smoothstep(.26,.81,coverage+detail);
+  // Densely packed convection has a bright top with a shaded fringe.
+  // Stretch the thinner ice clouds downwind between banks of cumulus.
+  float detail=.62*(f-.5)+.15*fine+.085*grain+.12*(warp-.5);
+  float body=smoothstep(.32,.83,coverage+detail);
+  float tower=smoothstep(.71,.96,coverage)*smoothstep(.46,.78,f+fine*.18);
+  vec3 filament=p*vec3(4.,21.,4.)+vec3(f,warp*11.+f*4.+phase.w,phase.z);
+  float pixelSpan=max(length(dFdx(filament)),length(dFdy(filament)));
+  float veil=smoothstep(.33,.70,noise3(filament)+grain*.15);
+  veil*=smoothstep(.42,.72,f+fine*.24)*(1.-smoothstep(.26,.94,pixelSpan));
+  veil*=smoothstep(.07,.29,coverage)*(1.-smoothstep(.39,.68,coverage));
+  float cover=max(body,.36*veil);
   float distanceM=length(eyeVector)*radiusM/600.;
-  float opacity=mix(.43,.84,smoothstep(30000.,260000.,distanceM));
-  color=vec4(mix(vec3(.61,.7,.8),vec3(1.),cover)*sun+vec3(.09,.16,.22)*rim*day,cover*opacity*air);
+  float opacity=mix(.44,.84,smoothstep(30000.,260000.,distanceM));
+  vec3 shade=mix(vec3(.54,.65,.76),vec3(.93,.96,.99),smoothstep(.19,.89,body)*.94+.09*tower);
+  shade=mix(shade,vec3(.92,.93,1.),veil*(1.-body));
+  color=vec4(shade*sun+vec3(.09,.16,.22)*rim*day,cover*opacity*air);
   return;
  }
  vec3 base;
@@ -223,9 +238,13 @@ export function planetProgram(gl,shader,planet,getTowns=()=>[]){
       const seed=body?.id===planet?.id?planet?.seed:body?.seed;
       gl.uniform1ui(u.weatherSeed,(seed??77)>>>0);
       gl.uniform4fv(u.phase,frontPhase(planet?.timeDays??0));
+      gl.blendFuncSeparate?.(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
      }
      mesh.draw();
-    }finally{gl.useProgram(previous);}
+    }finally{
+     if(layer===1)gl.blendFunc?.(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+     gl.useProgram(previous);
+    }
    },
    destroy(){gl.deleteProgram(program);}
   };

@@ -1455,3 +1455,9 @@ body.immersive{overflow:hidden}
 @media(pointer:coarse){.canvas-wrap:has([data-workshop-dock]:not([hidden])) .mobile-action-buttons{bottom:calc(var(--ue-workshop-dock-height,0px) + 118px);}}
 
 .canvas-wrap input[type=range],.canvas-wrap input[type=checkbox],.canvas-wrap input[type=radio]{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}
+
+.field-orders{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#bde5d9;font-size:12px}
+.field-orders button{flex:none;min-height:36px}
+.map-directory-item{flex-wrap:wrap}
+.map-directory-item-actions{flex-wrap:wrap;margin-left:auto}
+.map-directory-item-actions button:is([data-action="area"],[data-action="follow"]){background:#176569}
