@@ -1,3 +1,4 @@
+import {meshBounds,outsideView,floorHidesHangar,aboveForwardWorkshop,enclosedLowerView} from "./ship-visibility.mjs?v=1";
 import {districtGLSL} from "./district-shader.mjs";
 import {AerialScene,orbitFrame,plantSectors,visibleRanges} from "./aerial-scene.mjs";
 import {precipitationProgram,particleCount} from "./precipitation.mjs";
@@ -213,8 +214,11 @@ export function lookAt(eye,target,up=[0,1,0]){
  return [s[0],u[0],-f[0],0,s[1],u[1],-f[1],0,s[2],u[2],-f[2],0,-dot(s,eye),-dot(u,eye),dot(f,eye),1];
 }
 export function multiply4(a,b){
- const out=new Array(16).fill(0);
- for(let c=0;c<4;c++)for(let r=0;r<4;r++)for(let k=0;k<4;k++)out[c*4+r]+=a[k*4+r]*b[c*4+k];
+ const out=new Array(16);
+ for(let i=0;i<16;i+=4){
+  const x=b[i],y=b[i+1],z=b[i+2],w=b[i+3];
+  for(let j=0;j<4;j++)out[i+j]=a[j]*x+a[j+4]*y+a[j+8]*z+a[j+12]*w;
+ }
  return out;
 }
 const VERT=["#version 300 es","precision highp float;","layout(location=0) in vec3 aPos;","layout(location=1) in vec3 aNorm;","layout(location=2) in vec3 aColor;","layout(location=3) in vec4 aInstance;","layout(location=4) in vec2 aFacing;","uniform mat4 uMvp;uniform float uInstanced;uniform float uPlantWind;uniform float uPlantClock;","uniform float uHull;out vec3 vLocal,vEye;out vec3 vN;out vec3 vC;out float vDepth;","void main(){"," vec3 p=aPos,n=aNorm;"," if(uInstanced>0.5){","  float c=aFacing.x,s=aFacing.y;","  p=vec3((aPos.x*c+aPos.z*s)*aInstance.w,aPos.y*aInstance.w,(-aPos.x*s+aPos.z*c)*aInstance.w)+aInstance.xyz;","  n=vec3(aNorm.x*c+aNorm.z*s,aNorm.y,-aNorm.x*s+aNorm.z*c);","  float sway=min(2.0,max(0.0,aPos.y)*0.22);","  float phase=uPlantClock*1.65+aInstance.x*0.13+aInstance.z*0.09;","  p.x+=sin(phase)*uPlantWind*sway; p.z+=cos(phase*0.78)*uPlantWind*sway;"," }"," vLocal=p;vEye=vec3(0.);"," if(uHull>.5){vec4 eye=inverse(uMvp)*vec4(0.,0.,-1.,0.);vEye=eye.xyz-p*eye.w;}"," vN=n;vC=aColor;gl_Position=uMvp*vec4(p,1.0);vDepth=gl_Position.w;","}"].join("\n");
@@ -419,6 +423,8 @@ function shader(gl,mode,src){
 }
 class Mesh{
  constructor(gl,b,hull=false){this.hull=hull;
+  // Instances have additional world transforms and must not use prototype bounds.
+  this.clipBounds=new.target===Mesh?meshBounds(b.positions??b.vertices):null;
   this.gl=gl;this.vao=gl.createVertexArray();this.buffers=[];
   gl.bindVertexArray(this.vao);
   for(const [i,values]of [[0,b.positions],[1,b.normals],[2,b.colors]]){
@@ -1124,6 +1130,9 @@ export class ExplorerRenderer{
   const gl=canvas.getContext("webgl2",{antialias:true,alpha:true,powerPreference:"high-performance"});
   if(!gl)throw Error("WebGL2が利用できません。対応ブラウザを利用してください。");
   this.gl=gl;this.canvas=canvas;this.planet=planet;this.terrain=terrain;
+  this.uniformMatrix=new Float32Array(16);
+  this.uniformLight=new Float32Array(3);
+  this.uniformTint=new Float32Array(3);
   this.xrView=null; // ephemeral per-eye WebXR pass, never serialized
   const vrBox=builder();box(vrBox,0,0,0,.5,1,.5,[1,1,1]);
   this.vrBodySegment=new Mesh(gl,vrBox);
@@ -2832,6 +2841,12 @@ export class ExplorerRenderer{
    }
    this.drawExhaustJets(vp,jets);
   }
+  advanceSpindle(anim,kind,machine,now){
+   const phase=spindleState(anim.get(kind),machine,now);
+   anim.set(kind,phase);
+   if(machine)machine.visualStockPhase=phase.stock;
+   return phase;
+  }
   drawShipModelingBench(vp,vrControls=[]){
    const b=MODELING_BENCH,light=[.72,.9,1],draw=(shape,x,y,z,w,h,d,color,rotation=0)=>{const mesh=this.ownerPrimitiveMeshes[shape];if(mesh)this.drawMesh(mesh,multiply4(vp,multiply4(translate(x,y,z),multiply4(rotateY(rotation),scale3(w,h,d)))),light,1,.86,color);};
    if(this.monitorStory?.version===2&&this.monitorStory.stage!=="done"){
@@ -2889,7 +2904,7 @@ export class ExplorerRenderer{
    for(const [kind,station] of Object.entries(MACHINES)){
     const {x,z,width,depth}=station,machine=m?.machines?.[kind],body=[.24,.40,.39],metal=[.63,.68,.72],dark=[.12,.18,.20],gold=[.88,.69,.28];
     const pose=machinePoseFor(machine,station,kind),[ox,oy,oz]=pose.origin,[tx,ty,tz]=pose.tip;
-    const phase=spindleState(anim.get(kind),machine,now);anim.set(kind,phase);if(machine)machine.visualStockPhase=phase.stock;
+    const phase=this.advanceSpindle(anim,kind,machine,now);
     draw("cube",x,0,z,width,.78,depth,body);draw("cube",x,.78,z,width,.10,depth,metal);
     if(kind==="lathe"){
      const [sx,sy,sz]=pose.stock,live=isLive(machine?.tool),auto=machine?.automation,u=auto?auto.elapsed/auto.duration:0,atc=auto?.kind==="atc",work=auto?.kind==="work",exchange=work&&auto.style==="spindle"?auto.pose:null,chain=!!machine?.chainRack,armMounted=!!(machine?.manualGripper||exchange?.gripper),moving=atc&&u>=.4;
@@ -3058,8 +3073,16 @@ export class ExplorerRenderer{
    }
   }
   drawMesh(mesh,mvp,light,alpha=1,ambient=.25,tint=[1,1,1],part=null,ranges=null){
-  const gl=this.gl;gl.uniformMatrix4fv(this.uMvp,false,new Float32Array(mvp));
-  gl.uniform3fv(this.uLight,new Float32Array(light));gl.uniform3fv(this.uTint,new Float32Array(tint));
+  if(this.clipShipMeshes&&outsideView(mvp,mesh.clipBounds))return;
+  // WebGL copies these inputs synchronously. Reuse the upload buffers.
+  const gl=this.gl;
+  this.uniformMatrix.set(mvp);
+  for(let i=0;i<3;i++){
+   this.uniformLight[i]=light[i];
+   this.uniformTint[i]=tint[i];
+  }
+  gl.uniformMatrix4fv(this.uMvp,false,this.uniformMatrix);
+  gl.uniform3fv(this.uLight,this.uniformLight);gl.uniform3fv(this.uTint,this.uniformTint);
   gl.uniform1f(this.uAlpha,alpha);gl.uniform1f(this.uAmbient,ambient);gl.uniform1f(this.uInstanced,0);
   if(part?.metal){
    gl.uniform3f(this.uPartSize,part.w,part.h,part.d);
@@ -3475,6 +3498,12 @@ export class ExplorerRenderer{
    return "ship-interior";
   }
   renderUnifiedShip(asp,dt=1/60){
+   const previous=this.clipShipMeshes;
+   this.clipShipMeshes=!this.shipVoyage?.carrierDocking?.visitor;
+   try{return this.renderShipView(asp,dt);}
+   finally{this.clipShipMeshes=previous;}
+  }
+  renderShipView(asp,dt){
    const gl=this.gl,v=this.shipVoyage;
    this.shipCrewHitPoints=[];this.shipCrewSpeechPoints=[];this.shipDeckShotMarkers=[];this.shipArmoryHitPoints=[];
    if(!v?.interior)return "ground";
@@ -3609,6 +3638,8 @@ export class ExplorerRenderer{
    const zoom=!portableReady&&!person.buggyMounted&&!chase&&!remote&&!v.seated&&!crewCamera&&xr?.mode!=="vr"?(this.shipModelingControl?.()?.assemblyZoom??1):1;
    const fov=2*Math.atan(Math.tan(camera.fovDeg*DEG/2)/zoom);
    const vp=xr?.mode==="vr"?multiply4(xr.projection,multiply4(xr.view,xr.stage)):zoom===1?baseVP:multiply4(perspective(fov,asp,.12,42000),view);
+   const inside=!xr&&!chase&&!remote&&!scoped&&!follow&&!pilotEntry&&!buggyDriver;
+   const sealedView=inside&&enclosedLowerView(vp,camera.eye,v);
    this.hangarBuggyControl?.()?.updateMechTargets?.(!xr&&person.mechEVA&&!chase&&!remote?t=>projectScreen(vp,[t.x,t.y,t.z]):null,camera);
    this.hangarBuggyControl?.()?.updateSpatial?.(!chase&&!remote&&!v.seated&&!crewCamera&&xr?.mode!=="vr"&&lowerDeck(person)?p=>projectScreen(vp,p):null);
    const workshopControls=!person.buggyMounted&&lowerDeck(person)&&!chase&&!remote&&!v.seated&&!crewCamera?visibleWorkshopControls(xr?.mode==="vr"?[person.x,1.62,person.z]:camera.eye,p=>projectScreen(vp,p),k=>nearMachine(person,k)):[];
@@ -3856,7 +3887,7 @@ export class ExplorerRenderer{
    }
    // Every hologram/sensor glyph shares the corresponding 3D target position.
    // Non-hostiles have no weapon locks and are drawn once, never as duplicate ships.
-   for(const c of contacts.filter(c=>c.visual&&c.faction!=="hostile")){
+   if(!sealedView)for(const c of contacts.filter(c=>c.visual&&c.faction!=="hostile")){
     if(isDockPort(c.id)){
      // Fixed carrier frame: its bow points toward +Z encounter. Use the
      // same world-to-ship transform as its radar mark (including pitch).
@@ -3923,7 +3954,7 @@ export class ExplorerRenderer{
    }
    // Match the hull bank; fixed and rotating parts use separate transforms.
    const mountVP=chase?multiply4(vp,rotZ((v.status==="atmosphere"?(v.rollDeg||0):0)*DEG)):multiply4(vp,translate(0,-2,0));
-   if(chase||this.shipCombat){
+   if(!sealedView&&(chase||this.shipCombat)){
     for(const mount of this.shipCombat?.turrets||v.turrets||this.defaultGroundTurrets){const t=this.shipCombat?.deckOps?.turrets?.[mount.id];this.drawShipTurret(mountVP,{...mount,...(t?.mode==="manual"?{yaw:t.yaw,pitch:t.pitch}:{}),enabled:mount.enabled&&this.shipCombat?.deckOps?.modules?.[mount.id]?.installed!==false,flash:t?.flash||0,recoil:t?.recoil||0,shotAt:t?.shotAt});}
     this.drawRoofBarrier(chase?mountVP:vp,this.shipCombat?.deckOps,chase);
     this.drawRoofSensors(chase?mountVP:vp,this.shipCombat?.deckOps,chase,(this.shipCombat?.radarAngle??(performance.now()/1000*1.45))/1.45,v);
@@ -4006,7 +4037,7 @@ export class ExplorerRenderer{
     const trace=this.shipCombat.defenseTraces.at(-1);
     const end=trace?defensePoint(trace.end):[CIWS_MOUNT.x,CIWS_MOUNT.y,-20];
     const dx=end[0]-CIWS_MOUNT.x,dy=end[1]-CIWS_MOUNT.y,dz=end[2]-CIWS_MOUNT.z;
-    this.drawShipTurret(mountVP,{...CIWS_MOUNT,yaw:Math.atan2(-dx,-dz),pitch:Math.atan2(dy,Math.hypot(dx,dz)),aligned:Boolean(trace)});
+    if(!sealedView)this.drawShipTurret(mountVP,{...CIWS_MOUNT,yaw:Math.atan2(-dx,-dz),pitch:Math.atan2(dy,Math.hypot(dx,dz)),aligned:Boolean(trace)});
     for(const burst of this.shipCombat.defenseBursts){
      const age=1-burst.seconds/burst.total;
      defenseDot(defensePoint(burst.position),1+age*6,[1,.55,.15],1-age);
@@ -4090,7 +4121,11 @@ export class ExplorerRenderer{
     if(v.roofAirlock&&!v.roofAirlock.inner){const gate=multiply4(translate(0,UPPER_Y+1.35,ROOF_INNER_Z),scale3(ROOF_RAMP.halfWidth*2,2.7,.22));this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(vp,gate),[.75,.9,1],1,.86,[.24,.34,.40]);}
     if(!v.roofHatchOpen){const gate=multiply4(translate(0,UPPER_Y+1.35,ROOF_OUTER_Z),scale3(ROOF_RAMP.halfWidth*2,2.7,.22));this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(vp,gate),[.75,.9,1],1,.86,[.24,.34,.40]);}
     if(v.airlock&&!v.airlock.inner){const gate=multiply4(translate(0,HATCH_HEIGHT/2,INNER_HATCH_Z),scale3(EXIT_RAMP.halfWidth*2,HATCH_HEIGHT,.22));this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(vp,gate),[.75,.9,1],1,.86,[.24,.34,.40]);}
-    {const er=ENGINE_ROOM,plant=v.powerPlant,draw=(x,y,z,w,h,d,color)=>this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(vp,multiply4(translate(x,y,z),scale3(w,h,d))),[.75,.9,1],1,.86,color);
+    // Use the final camera, including third-person and cutscene offsets.
+    // Keep both VR eyes, manual sights and vehicle transitions conservative.
+    const hiddenFloor=inside&&floorHidesHangar(vp,camera.eye,person);
+    const hiddenWorkshop=hiddenFloor||(inside&&aboveForwardWorkshop(camera.eye,person));
+    if(!hiddenWorkshop){const er=ENGINE_ROOM,plant=v.powerPlant,draw=(x,y,z,w,h,d,color)=>this.drawMesh(this.ownerPrimitiveMeshes.cube,multiply4(vp,multiply4(translate(x,y,z),scale3(w,h,d))),[.75,.9,1],1,.86,color);
      if(!v.interior.engineRoomDoorOpen)draw(0,er.doorHeight/2,er.wallZ,er.doorHalf*2,er.doorHeight,.22,[.24,.34,.40]);
      const color=plant?.failed?[.95,.18,.10]:plant?.load>100?[1,.6,.12]:[.15,.8,.85];
      // The service port faces the engine-room aisle (+Z).
@@ -4142,8 +4177,22 @@ export class ExplorerRenderer{
      draw(ENGINE_PANEL.x,1.4,ENGINE_PANEL.z,.9,.08,.48,color);
      draw(RESERVE_BANK.x,1.6,RESERVE_BANK.z+RESERVE_BANK.depth/2+.02,RESERVE_BANK.width*Math.max(.03,(plant?.reserveSeconds??60)/60),.10,.06,[.2,.75,.95]);
     }
-    this.drawShipModelingBench(vp,xr?.mode==="vr"?workshopControls:[]);
-    this.drawHangarBuggy(vp);
+    const shop=this.shipModeling?.();
+    // Player-built CAD assemblies, held parts and active cuts can extend
+    // beyond the fixed benches. Keep their normal per-mesh visibility path.
+    if(!hiddenWorkshop||shop?.parts?.length||shop?.assembly?.parts?.length||
+       Object.values(shop?.machines??{}).some(m=>m?.inspectionGrip||m?.zoomWorkpiece||m?.running||m?.automation||m?.cutEvent)){
+     this.drawShipModelingBench(vp,xr?.mode==="vr"?workshopControls:[]);
+    }else{
+     // Preserve spindle phase used by metrology and stop/restart even off screen.
+     const machines=shop?.machines,now=performance.now();
+     const anim=this.machineAnimation??=new Map();
+     for(const kind of Object.keys(MACHINES)){
+      const machine=machines?.[kind];
+      if(machine)this.advanceSpindle(anim,kind,machine,now);
+     }
+    }
+    if(!hiddenFloor)this.drawHangarBuggy(vp);
     const npcPose=this.crewSortie?.();if(npcPose){if(npcPose.parts?.length){const buggy=this.hangarBuggy?.();if(buggy)this.drawBuggyParts(vp,npcPose.parts,buggy);}this.drawMiningCrewDriver(vp,npcPose,[.72,.9,1],dt,0,0,npcPose.time);}
     if(buggyDriver&&buggyDriver.kind!=="mech")this.drawBuggyDriver(vp,buggyDriver,[.72,.9,1],dt);
     const xrBody=xr?.mode==="vr",playerV10Ready=this.avatarV10Assets.get(this.avatarV10.player.model);
