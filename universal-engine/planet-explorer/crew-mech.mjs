@@ -1,5 +1,5 @@
 import {M02_PROFILE,M02_LOADOUT,interceptorPack,updateWings} from "./m02.mjs?v=m02-1";
-import {shieldParts} from "./m02-shield.mjs";
+import {shieldParts} from "./mech-shield.mjs";
 import {airEffects,atmosphereParts} from "./m01-atmosphere.mjs?v=m01-water7";
 import {gunMount} from "./m01-mount.mjs?v=m01-water7";
 import {meleeParts} from "./m01-weapons.mjs?v=m01-line5";
@@ -356,10 +356,8 @@ export function mechVisual(v,p){
    return {...link([x,0,z],[k*b.dx+delta[0],delta[1],k*b.dz+delta[2]],r,[.86,.93,1]),alpha:.62*(1-a.age/12)**1.4};
   }),0);
  }
- if(interceptor){
-  shieldParts(p,worldFx);
-  if(p.sonicTime>0)atmosphereParts({...p,plasma:0,cone:0},worldFx);
- }else atmosphereParts(p,worldFx);
+ shieldParts(p,worldFx);
+ if(p.sonicTime>0)atmosphereParts({...p,plasma:0,cone:0},worldFx);
  const trailFx=(id,a,b,c,w=.075)=>{const d=b.map((x,i)=>x-a[i]),l=Math.max(.0001,Math.hypot(...d));worldFx(id,a.map((x,i)=>(x+b[i])/2),[box(0,0,0,w,w,l,c)],Math.atan2(d[0],d[2]),Math.atan2(-d[1],Math.hypot(d[0],d[2])));};
  for(const shot of p.shots??[]){
   // A newly launched shot has no swept segment until its first physics tick.

@@ -56,7 +56,7 @@ for(const space of [false,true])test("M02 boosts faster and spends more fuel, sp
  assert.ok(parts(folded).every(d=>d.y+d.h/2<2.90));
 });
 
-import {shieldHit,shieldMesh} from "./m02-shield.mjs";
+import {shieldHit,shieldMesh} from "./mech-shield.mjs";
 import {launchIncomingMechMissile,stepMechDefense,restoreMechDefense} from "./mech-defense.mjs";
 
 const flightPose=()=>({spec:frameSpec("M02"),engine:true,hull:200,x:0,y:20,z:0,yaw:0,lift:20,mechStance:1,vx:0,vy:0,vz:0});
@@ -77,7 +77,9 @@ test("M02 combines reentry and Mach layers, keeps the sonic wave and excludes va
  assert.equal(fx({...p,mach:.7,sonicTime:0,plasma:.3}).length,1);
  assert.equal(fx({...p,plasma:1,cone:1}).length,2);
  assert.equal(fx({...p,space:true}).length,0);
- assert.equal(fx({...p,spec:frameSpec("M01"),plasma:1})[0].details[0].shape,"plasma");
+ for(const state of [{plasma:1},{mach:1.1,cone:.95},{mach:3.1,cone:0}]){
+  assert.deepEqual(fx({...p,...state,spec:frameSpec("M01")}),fx({...p,...state}));
+ }
 });
 test("missile impacts activate protection toward the attacker even stationary in space",()=>{
  let p={...flightPose(),space:true};
@@ -91,6 +93,10 @@ test("missile impacts activate protection toward the attacker even stationary in
  assert.equal(fx(p)[0].yaw,-Math.PI/2);
  for(let i=0;i<16;i++)p=stepMech(p,{},.05,{space:true});
  assert.ok(!fx(p).some(part=>part.details[0].shape==="shield"));
- assert.equal(shieldHit({...p,spec:frameSpec("M01")},10),10);
+ const worker={...p,spec:frameSpec("M01")};
+ assert.equal(shieldHit(worker,10,[worker.x,worker.y+2.7,worker.z-8]),7);
+ assert.equal(fx(worker)[0].details.length,3);
+ assert.equal(fx(worker)[0].yaw,0);
+ assert.equal(shieldHit({...p,spec:{}},10),10);
  assert.equal(shieldHit({...p,engine:false},10),10);
 });

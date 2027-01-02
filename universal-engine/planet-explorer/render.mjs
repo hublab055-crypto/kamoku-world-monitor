@@ -2,7 +2,7 @@ import {meshBounds,outsideView,floorHidesHangar,aboveForwardWorkshop,enclosedLow
 import {districtGLSL} from "./district-shader.mjs";
 import {AerialScene,orbitFrame,plantSectors,visibleRanges} from "./aerial-scene.mjs";
 import {precipitationProgram,particleCount} from "./precipitation.mjs";
-import {shieldMesh,shieldShader} from "./m02-shield.mjs";
+import {shieldMesh,shieldShader} from "./mech-shield.mjs";
 import {atmosphereMesh,atmosphereShader} from "./m01-atmosphere.mjs?v=m01-water7";
 import {shipPlumes} from "./ship-thrust.mjs?v=manta1";
 import {paired,underside,riser} from "./hull-clearance.mjs";
