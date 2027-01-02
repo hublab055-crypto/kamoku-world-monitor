@@ -8,7 +8,7 @@
 <script src="../monitor/storage.js?v=1"></script>
 <link rel="stylesheet" href="../monitor/game.css?v=6">
 <link rel="stylesheet" href="./surface-survey.css">
-<link rel="stylesheet" href="./style.css?v=20261205-fasteners">
+<link rel="stylesheet" href="./style.css?v=field-orders1">
 <link rel="stylesheet" href="./media-ui.css?v=0.9n-media-culture">
 <link rel="stylesheet" href="./avatar-v10.css?v=20261114-review-43">
 <style>
@@ -780,12 +780,13 @@ html[data-monitor-flight]:not([data-opening]) #monitor-lesson {top:auto!importan
    </select>
   </label>
  </div>
+ <div class="field-orders"><span id="field-summary"></span><button type="button" id="field-stop">指示停止</button></div>
  <div class="map-directory-status-line">
   <p id="map-directory-status" role="status" aria-live="polite"></p>
   <button type="button" id="map-directory-refresh" aria-label="マップ対象一覧を更新">↻ 更新</button>
  </div>
  <ul id="map-directory-list" class="map-directory-list" aria-label="マップ上の対象"></ul>
- <small>対象の「操作」を押すと動物・人物などを選べます。「向かう」は移動指示です。地面のダブルタップでは一覧や動物の窓を開かず、移動を優先します。</small>
+ <small>「向かう」は合流で終了。「追従」は相手が動くと再開。「連続採掘」は指定地点から30m以内の岩を順に採掘します。</small>
 </section>
 <section id="map-route-panel" class="fauna-panel" role="dialog" aria-label="地図で目的地を設定" hidden>
  <div class="fauna-panel-top"><strong>🗺️ 目的地マップ</strong>
@@ -1274,6 +1275,7 @@ html[data-monitor-flight]:not([data-opening]) #monitor-lesson {top:auto!importan
   <button type="button" id="rts-multi-groups" aria-expanded="false" aria-controls="rts-multi-group-panel">☑ 複数部隊</button>
   <button type="button" id="rts-follow" aria-pressed="false" title="選択部隊の隊形追従を切替">👣 追従OFF</button>
   <button type="button" id="rts-group-assemble" title="登録された集合地点へ指定隊形で移動">📣 集合</button>
+  <button type="button" id="rts-orders">採掘・追従</button>
   <button type="button" id="rts-stop">停止</button>
  <label class="rts-heading-label"><input type="checkbox" id="rts-heading-up"> 進行方向を上に</label>
   <span id="rts-summary">選択: 開拓者</span>
@@ -1688,7 +1690,7 @@ html[data-monitor-flight]:not([data-opening]) #monitor-lesson {top:auto!importan
 <script>
 /* Never start the shared game with unscoped storage on a monitor URL. */
 if(new URLSearchParams(location.search).get("edition")!=="monitor"||window.ueMonitor?.ready){
- document.write('<script type="module" src="./app.mjs?v=0.9x-ship-vis1"><\/script>');
+ document.write('<script type="module" src="./app.mjs?v=field-orders1"><\/script>');
  document.write('<script type="module" src="./ui-visibility.mjs?v=20261112-pilot"><\/script>');
 }else{location.replace("../monitor/?error=storage");}
 </script>
