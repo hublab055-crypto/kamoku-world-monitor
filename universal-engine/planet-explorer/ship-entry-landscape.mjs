@@ -1,6 +1,6 @@
 /** Ship approach scenery. All local distances are metres; no planet-sized mesh
  * is used after entry. Rendering only: flight physics/save formats are unchanged. */
-import {groundCloudGeometry,cloudWind} from "./ground-clouds.mjs?v=0.8d-weather-drift";
+import {groundCloudGeometry,cloudWind} from "./ground-clouds.mjs?v=ecology1";
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
 /** Guided demo descent: steep nose-down entry, then smooth flare to level
  * flight. This is cinematic flight guidance, not a real orbital aerodynamics model. */
@@ -94,10 +94,15 @@ export function flightCloudLayers({pressure=1,weather={},seed=77,centerEast=0,ce
  return CLOUD_TIERS.map(({height,scale,vertical},i)=>{
   const geometry=groundCloudGeometry({seed:(Number(seed)||77)+i*173,cx:centerEast/scale,
    cz:-centerNorth/scale,radius:4000,baseElevation:0,cloudCover:cover,precipitation:weather.precipitation});
+  // Storm clouds have a lower base. Centre both kinds of cloud around
+  // the same flight altitude used by the crossing haze.
+  const storm=weather.precipitation&&weather.precipitation!=="none";
+  const centre=storm?370:468;
+  const thickness=vertical*(storm?1:.90);
   for(let k=0;k<geometry.positions.length;k+=3){
    geometry.positions[k]*=scale;geometry.positions[k+2]*=scale;
-   geometry.positions[k+1]=height+(geometry.positions[k+1]-400)*vertical;
-   const x=geometry.normals[k]/scale,y=geometry.normals[k+1]/vertical,z=geometry.normals[k+2]/scale,l=Math.hypot(x,y,z)||1;
+   geometry.positions[k+1]=height+(geometry.positions[k+1]-centre)*thickness;
+   const x=geometry.normals[k]/scale,y=geometry.normals[k+1]/thickness,z=geometry.normals[k+2]/scale,l=Math.hypot(x,y,z)||1;
    geometry.normals[k]=x/l;geometry.normals[k+1]=y/l;geometry.normals[k+2]=z/l;
   }
   return {height,halfThickness:150*vertical,opacity:wind.opacity*(i===0?.82:.9),geometry};

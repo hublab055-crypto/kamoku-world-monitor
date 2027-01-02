@@ -1,3 +1,5 @@
+import {refreshSurvey,skyName} from "./surface-survey.mjs";
+import {habitatAt} from "./surface-ecology.mjs";
 import {deckFlight,recoverFlight,securitySeal} from "./landing-m01.mjs?v=manta1";
 import {clearSegment,pivot,riser} from "./hull-clearance.mjs";
 import {finishPass,repairSeconds,finishSteps,repairPose} from "./generator-core.mjs";
@@ -32,8 +34,8 @@ import {appearanceLabel} from "./gear-appearance.mjs?v=20261231-personal-combat"
 import {SECURITY_IDS,securityMount} from "./ship-security.mjs?v=20261231-deck-training";
 import {CrewSortie} from "./crew-sortie.mjs?v=20270101-bridge-five";
 import {collides,workshopObstacles,vehicleVisual} from "./vehicle-fleet.mjs?v=m01-line5";
-import {PLANTS,plantSpec,planetHasFlora} from "./plant-catalog.mjs?v=20261228-flora";
-import {planWorldScenery} from "./world-scenery.mjs?v=20261228-flora";
+import {PLANTS,plantSpec,planetHasFlora} from "./plant-catalog.mjs?v=ecology1";
+import {planWorldScenery} from "./world-scenery.mjs?v=ecology1";
 import {shipStatusText} from "./ship-first-officer.mjs?v=20270101-departure-rescue";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 import {ExcavationLedger,excavationCounts,reachableNode,cargoMass} from "./excavator-work.mjs";
@@ -68,7 +70,7 @@ import {installMobileStarshipHUD} from "./mobile-starship-hud.mjs?v=20261219-car
 import {installMobilePlayUI} from "./mobile-play-ui.mjs?v=m01-shot4";
 import {Multiverse} from "../core.mjs";
 import {Planet} from "../planet/planet-core.mjs";
-import {SolarSystem,BODIES,STAR_SYSTEMS,systemIdFor,bodyById,createCelestialPlanet,applyCelestialClimate} from "./solar-system.mjs?v=20261112-warp";
+import {SolarSystem,BODIES,STAR_SYSTEMS,systemIdFor,bodyById,createCelestialPlanet,applyCelestialClimate} from "./solar-system.mjs?v=ecology1";
 import {adjustDryWorld} from "./solar-terrain.mjs?v=1";
 import {freshCelestialSave,carryCelestialInventory} from "./solar-transition.mjs?v=20261128-cad-carry";
 import {installSolarSystemUI} from "./solar-system-ui.mjs?v=20261231-physical";
@@ -83,11 +85,11 @@ import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20270101-departure-r
 import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20270101-bridge-five";
 import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20270101-bridge-five";
 import {installCelestialSkyViewport} from "./celestial-sky-viewport.mjs?v=20261112-warp";
-import {Terrain} from "../planet/terrain-engine.mjs?v=0.8p-islands";
-import {Weather} from "../planet/weather-engine.mjs";
-import {ExplorerController} from "./controller.mjs?v=0.8y-harbor";
-import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=0.8y-harbor";
-import {ExplorerRenderer} from "./render.mjs?v=m01-line5";
+import {Terrain} from "../planet/terrain-engine.mjs?v=ecology1";
+import {Weather} from "../planet/weather-engine.mjs?v=ecology1";
+import {ExplorerController} from "./controller.mjs?v=ecology1";
+import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=ecology1";
+import {ExplorerRenderer} from "./render.mjs?v=ecology1";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {RESCUE_STAGES,COMMS,RESCUE_WAVES,prepareRescueWave,waveTargets,rescueState,advanceRescueWave,recordRetreat,acceptStarway,RESCUE_M01,isRescueM01} from "./monitor-episode.mjs?v=20270101-departure-rescue";
@@ -99,7 +101,7 @@ import {newCustodyCell,walkCustodyCell} from "./custody-cell.mjs?v=0.9w-lockup-w
 import {newCustodyFacility,walkCustodyFacility,advanceCustodyFacility,custodyFacilitySnapshot,custodyFacilityInteract} from "./custody-facility.mjs?v=0.9z-atrium-building";
 import {newCustodyBarClimb,grabCustodyBar,releaseCustodyBar,releaseAllCustodyBars,pullCustodyBars,settleCustodyBarClimb,custodyClimbHeld,braceCustodyFoot,beginCustodyLedgeMantle,stepOffCustodyLedge,BAR_FLOOR_Y} from "./custody-bar-climb.mjs?v=0.9zb-foothold-mantle";
 import {Actions} from "./actions.mjs?v=0.8e-saw";
-import {ResourceHarvest} from "./resource-harvest.mjs?v=20261228-flora";
+import {ResourceHarvest} from "./resource-harvest.mjs?v=ecology1";
 import {MINING_REACH_M,miningDistance,selectMiningTarget,miningYaw} from "./surface-mining.mjs?v=20261220";
 import {ConstructionSystem,FACILITIES} from "./construction-system.mjs?v=0.8h-church";
 import {ConstructionPlacement} from "./construction-ui.mjs";
@@ -129,8 +131,8 @@ import {SquadEngine,RULE_METRICS,RULE_OPERATORS,RULE_ACTIONS} from "./squad.mjs?
 import {installGroupUI} from "./groups-ui.mjs";
 import {installFrontierInteractions} from "./frontier-interaction-ui.mjs?v=20261220-surface-mining";
 import {bindViewportGestures} from "./viewport-gestures.mjs?v=0.8j-map-gesture-r2";
-import {installMapDirectoryUI} from "./map-directory-ui.mjs?v=0.8j-map-ui";
-import {settlementDestinations,destinationById,DESTINATIONS} from "./settlements.mjs?v=0.8y-harbor";
+import {installMapDirectoryUI} from "./map-directory-ui.mjs?v=ecology1";
+import {settlementDestinations,destinationById,DESTINATIONS} from "./settlements.mjs?v=ecology1";
 import {installSettlementTravelUI} from "./settlement-travel-ui.mjs?v=0.8r-towns";
 import {installOrbitalCitiesUI} from "./orbital-cities-ui.mjs?v=0.8u-city-globe";
 import {TOWN_WARES,TownLife} from "./town-life.mjs?v=20261219-conquest";
@@ -144,8 +146,8 @@ import {gameDaysForRealSeconds,normalizeTimeScale,DEFAULT_TIME_SCALE} from "./ga
 import {descentVisuals,ORBIT_GROUND_CUTOFF_M} from "./descent-visuals.mjs";
 import {ArrowProjectiles,ARROW_RECOVERY_SECONDS} from "./arrow-projectiles.mjs?v=0.8k-arrow-ttl";
 import {chooseWorkPoint} from "./terrain-collision.mjs";
-import {FaunaWorld} from "./fauna.mjs?v=wildlife-2";
-import {installFaunaUI} from "./fauna-ui.mjs?v=0.8g-feed";
+import {FaunaWorld} from "./fauna.mjs?v=ecology1";
+import {installFaunaUI} from "./fauna-ui.mjs?v=ecology1";
 import {AgricultureWorld} from "./agriculture.mjs?v=0.8g-farming";
 import {installAgricultureUI} from "./agriculture-ui.mjs?v=0.8g-panel";
 import {MarineWorld,BOATS,resolveLanding} from "./marine.mjs?v=20261122-wristwatch";
@@ -831,7 +833,7 @@ function faunaGroundPassable(fx,fz,tx,tz){
  if(!controller)return false;
  const sample=(x,z)=>{const p=controller.locationAt(x,z);return terrainSurface(terrain,p.lat,p.lon);};
  const before=sample(fx,fz),after=sample(tx,tz),step=Math.hypot(tx-fx,tz-fz);
- return !after.water&&!after.river&&after.elevationM<2800&&
+ return !after.water&&!after.river&&!after.lake&&after.elevationM<2800&&
   Math.abs(after.elevationM-before.elevationM)<=Math.max(.12,step*.74)&&!blockedByStoneWall({x:fx,z:fz},{x:tx,z:tz},constructions?.structures??[],.25);
 }
 /** Allow patrols over small mesh steps while still rejecting steep terrain and water. */
@@ -1798,7 +1800,7 @@ function doFrame(t,source="window",xrFrameInput=null){
   }
   if(worldActive){
    const vehicle=hangarBuggy?.surfaceDriving?hangarBuggy.surfaceRenderPose():null;
-   fauna?.advance(worldDt,controller,faunaGroundPassable,vehicle&&!(vehicle.lift>2)?vehicle:null);
+   fauna?.advance(worldDt,controller,faunaGroundPassable,vehicle&&!(vehicle.lift>2)?vehicle:null,{planet,terrain,weather});
    processHarvestOrders();processArrowPickups();
   }
   const transition=access.guard(previous,controller);
@@ -2084,6 +2086,11 @@ function updateHUD(){
   lawUI?.refresh();
  const g=terrainSurface(terrain,controller.lat,controller.lon);
  const climate=weather.sample(controller.lat,controller.lon,g.elevationM);
+ const air=bodyById(planet.id)?.pressure??1;
+ $("habitat").textContent=habitatAt(g,planet.id,planet.seed).name;
+ $("local-sky").textContent=skyName(climate,air);
+ const survey=$("surface-survey");
+ if(survey.open)refreshSurvey(survey,{planet,site:g,weather,climate,controller,renderer,fauna,air});
  const isSurface=controller.altitudeM<=12;
   const agent=rtsMode?squad.selectedAgents()?.[0]||squad.get("player"):squad.get("player");
   const person=squad.frontier.person(agent.id);
@@ -2117,7 +2124,7 @@ function updateHUD(){
  $("ground-height").textContent=Math.round(g.elevationM).toLocaleString("ja-JP")+" m";
  $("biome").textContent=({ocean:"海",river:"川",island:"🏝️ 島",forest:"森林",mountain:"山",
     "mountain-range":"山脈",hills:"丘陵",highland:"高地",plain:"平野",plains:"平野",
-    grassland:"草原",valley:"谷",canyon:"渓谷",coast:"海岸",tundra:"ツンドラ"}[g.landform||g.category]||g.landform||g.category);
+    grassland:"草原",valley:"谷",canyon:"渓谷",coast:"海岸",tundra:"ツンドラ",lake:"湖",lakeshore:"湖岸",barren:"岩原"}[g.landform||g.category]||g.landform||g.category);
  $("temp").textContent=climate.temperatureC.toFixed(1)+" °C";
  const sunLevel=planet.illumination(controller.lat,controller.lon);
  $("sunlight").textContent=Math.round(sunLevel*100)+"%";
@@ -5319,6 +5326,12 @@ function setDoorMenu(open){
  if(open){setQuickMenu(false);setToolMenu(false);}
 }
 function closeCompactMenus(){setQuickMenu(false);setToolMenu(false);setDoorMenu(false);}
+$("survey-toggle").addEventListener("click",()=>{
+ closeCompactMenus();
+ $("surface-survey").showModal();
+ updateHUD();
+});
+$("survey-close").addEventListener("click",()=>$("surface-survey").close());
 quickToggle.addEventListener("click",()=>setQuickMenu(quickPanel.hidden));
 toolToggle.addEventListener("click",()=>setToolMenu(toolPanel.hidden));
 doorToggle.addEventListener("click",()=>setDoorMenu(doorPanel.hidden));

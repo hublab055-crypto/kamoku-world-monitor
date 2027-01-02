@@ -1,4 +1,5 @@
-import {geoNormal,geoOffset,terrainSurface,clamp} from "./geo.mjs?v=0.8v-alpine-horizon";
+import {surfaceAlbedo} from "./surface-geology.mjs";
+import {geoNormal,geoOffset,terrainSurface} from "./geo.mjs?v=ecology1";
 
 /** A close-up spherical terrain tile, using the same deterministic surface
  * sampler and planet coordinates as the kilometre-scale ground mesh.
@@ -18,7 +19,6 @@ export function buildOrbitalTerrainTile(terrain,{lat,lon,renderRadius=600,radius
   throw new RangeError("Invalid orbital terrain tile");
  const positions=[],normals=[],colors=[],indices=[],planetRadius=terrain.planet.radiusM;
  const den=renderRadius/planetRadius;
- const lookups=[];
  for(let j=0;j<=resolution;j++){
   const north=(j/resolution*2-1)*radiusM;
   for(let i=0;i<=resolution;i++){
@@ -31,15 +31,7 @@ export function buildOrbitalTerrainTile(terrain,{lat,lon,renderRadius=600,radius
    const altitude=(surface.water?0:Math.max(0,surface.elevationM))*3+4400;
    const rad=renderRadius+altitude*den;
    positions.push(n[0]*rad,n[1]*rad,n[2]*rad);normals.push(...n);
-   const elevation=surface.elevationM;
-   const temp=28-Math.abs(geo.lat)*.61-Math.max(0,elevation)*.006;
-   const color=surface.water?[.07,.26,.51]:temp<-3||elevation>3200?
-    [.86,.90,.91]:elevation>1900?[.51,.49,.42]:temp>29?
-    [.60,.56,.35]:elevation>1200?[.34,.49,.24]:
-    surface.category==="forest"?[.15,.43,.24]:
-    surface.category==="valley"?[.28,.50,.25]:[.27,.46,.25];
-   colors.push(...color);
-   lookups.push({lat:geo.lat,lon:geo.lon});
+   colors.push(...surfaceAlbedo(surface,terrain.planet));
   }
  }
  for(let j=0;j<resolution;j++)for(let i=0;i<resolution;i++){

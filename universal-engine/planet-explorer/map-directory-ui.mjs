@@ -1,4 +1,4 @@
-import {MAP_CATEGORIES,mapDirectoryEntries,metres} from "./map-directory.mjs?v=0.8j-map-index";
+import {MAP_CATEGORIES,mapDirectoryEntries,metres} from "./map-directory.mjs?v=ecology1";
 
 /** Compact, accessible catalogue of nearby map objects. No click on the map is needed. */
 export function installMapDirectoryUI({get,onOpen,onMove,notify=()=>{}}){

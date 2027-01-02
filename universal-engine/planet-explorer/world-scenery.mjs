@@ -3,7 +3,8 @@
  * All world coordinates are metres from the current landing origin. Visual props
  * are not save-game structures and must not be exposed as interactive huts.
  */
-import {choosePlant,plantSpec,growthScale} from "./plant-catalog.mjs?v=20261228-flora";
+import {habitatAt} from "./surface-ecology.mjs";
+import {choosePlant,plantSpec,growthScale,planetHasFlora} from "./plant-catalog.mjs?v=ecology1";
 import {settlementLayout} from "./settlements.mjs?v=0.8w-alpine-horizon";
 import {stationById} from "./railway.mjs?v=0.8z-crossing";
 import {keepResidentOffRail} from "./railway-security.mjs?v=0.8z-crossing";
@@ -46,15 +47,42 @@ export function patchSceneryHeight(patch,x,z){
   const tx=u-i,tz=v-j,w=n+1,h=(ii,jj)=>patch.vertices[(jj*w+ii)*3+1];
   return h(i,j)*(1-tx)*(1-tz)+h(i+1,j)*tx*(1-tz)+h(i,j+1)*(1-tx)*tz+h(i+1,j+1)*tx*tz;
 }
-/**
- * The old renderer capped its scattered nature at 80 objects and drew no
- * ground-cover meadow. Dense 3D woods + small meadow blades are independent
- * of assets/network and reproducible for a planet seed.
- */
+const cell=17; // Fixed grid size retains the existing vegetation IDs.
+const submerged=s=>s.water||s.river||s.lake||
+  (Number.isFinite(s.waterLevelM)&&s.elevationM<=s.waterLevelM);
+const canopy={forest:.89,meadow:.10,steppe:.07,desert:.035,coast:.29,
+  alpine:.20,wetland:.42,tundra:.08,alien:.56,ice:.56,barren:.56};
+const groundCover={forest:1,meadow:1,steppe:.47,desert:.045,coast:.32,
+  alpine:.28,wetland:1,tundra:.16,alien:.78};
+const stoneNames={boulder:"岩",pebble:"小石","iron-deposit":"鉄鉱床","clay-bed":"粘土層"};
+
+/** Lay bands of exposed ore in gaps between groves. A vein has its own
+ * persistent IDs so a previously mined tree-grid rock cannot respawn as ore. */
+function outcropRow(trees,ix,iz,seed,planetId,habitat,cx,cz,reach,allowed,biomeAt,groundAt){
+  const clay=habitat.id==="wetland";
+  const chance=clay?.15:Math.max(0,habitat.rockiness-.46)*.13;
+  if(sceneryHash(ix+381,iz-231,seed)>=chance)return;
+  const type=clay?"clay-bed":"iron-deposit";
+  const yaw=sceneryHash(ix+222,iz+87,seed)*Math.PI,c=Math.cos(yaw),s=Math.sin(yaw);
+  const row=planetId+":"+seed+":"+type+":"+ix+":"+iz;
+  for(let i=-2;i<=2;i++){
+    const u=sceneryHash(ix*13+i,iz+102,seed),v=sceneryHash(ix-121,iz*31+i,seed);
+    const along=i*2.9+(u-.5)*.4,across=(v-.5)*2.4;
+    const x=(ix+.5)*cell+c*along+s*across,z=(iz+.5)*cell-s*along+c*across;
+    const localX=x-cx,localZ=z-cz;
+    if(localX*localX+localZ*localZ>reach*reach||!allowed(x,z))continue;
+    const surface=biomeAt(x,z);
+    if(submerged(surface)||clay&&habitatAt(surface,planetId,seed).id!=="wetland")continue;
+    trees.push({id:row+":"+i,type,kind:"stone",name:stoneNames[type],x,z,localX,localZ,
+      elevationM:groundAt(localX,localZ),scale:.72+u*.47,rotation:yaw+(v-.5)*.4});
+  }
+}
+
 export function planWorldScenery({seed=77,cx=0,cz=0,radius=450,
     groundAt=()=>300, biomeAt=()=>({water:false,river:false,category:"forest",elevationM:300}),
     settlementId="pioneer",barren=false,planetId="terra",day=20}={}){
   const trees=[],grass=[],buildings=[],people=[];
+  barren=barren||!planetHasFlora(planetId);
   const alien=!barren&&["aster-vale","lyra-haven"].includes(planetId);
   const layout=settlementLayout(settlementId);
   const sites=settlementId==="pioneer"?VILLAGE_SITES:layout.buildings;
@@ -64,30 +92,49 @@ export function planWorldScenery({seed=77,cx=0,cz=0,radius=450,
   if(radius>4100)return {trees,grass,buildings,people,landmark:null};
   const reach=Math.min(radius*.87,850);
   // A consistent cell grid: no popping/random reshuffle when panning.
-  const cell=17; // Retain every existing world cell and tree ID.
   const densityBoost=11; // Parent + 10 more in near field; >=10x after clearing paths.
   const xMin=Math.floor((cx-reach)/cell),xMax=Math.ceil((cx+reach)/cell);
   const zMin=Math.floor((cz-reach)/cell),zMax=Math.ceil((cz+reach)/cell);
-  for(let iz=zMin;iz<=zMax;iz++)for(let ix=xMin;ix<=xMax;ix++){
+  // One fixed 17 m habitat sample serves the whole clump, including the
+  // dense grass layer. Only shoreline cells need individual water probes.
+  const cache=new Map(),strideCells=xMax-xMin+3;
+  const cellAt=(ix,iz)=>{
+    const key=(iz-zMin+1)*strideCells+ix-xMin+1;
+    let tile=cache.get(key);
+    if(tile)return tile;
     const jitter=sceneryHash(ix,iz,seed),choice=sceneryHash(ix+31,iz-17,seed);
     const ax=(ix+.15+jitter*.7)*cell,az=(iz+.15+choice*.7)*cell;
-    const x=ax-cx,z=az-cz;
-    if(x*x+z*z>reach*reach||!allowed(ax,az))continue;
-    const distance=Math.hypot(x,z),roll=sceneryHash(ix-11,iz+29,seed);
-    // Reject distant LOD first: don't run expensive geographical sampling
-    // thousands of times for trees that won't be generated.
-    if(distance>430&&roll>.09)continue;
-    const biome=biomeAt(ax,az);
-    if(biome.water||biome.river||biome.elevationM<60||biome.elevationM>2800)continue;
-    // A real open plain must remain open: keep dense groves in forests,
-    // sparse trees in meadows and treeless snowy highlands.
-    const density=(barren||alien)?.56:biome.category==="forest"?.89:
-      biome.landform==="grassland"||biome.landform==="plain"||biome.category==="plains"?.10:
-      biome.category==="mountain"?.25:biome.category==="highland"?.31:.49;
-    if(roll>density*(distance>430?.09:1))continue;
+    const biome=biomeAt(ax,az),wet=submerged(biome);
+    const habitat=wet?null:habitatAt(biome,planetId,seed);
+    tile={jitter,choice,ax,az,biome,wet,habitat};
+    cache.set(key,tile);
+    return tile;
+  };
+  const shore=(ix,iz,tile)=>{
+    if(tile.shore!==undefined)return tile.shore;
+    for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++)
+      if(cellAt(ix+i,iz+j).wet)return tile.shore=true;
+    return tile.shore=false;
+  };
+  for(let iz=zMin;iz<=zMax;iz++)for(let ix=xMin;ix<=xMax;ix++){
+    const roll=sceneryHash(ix-11,iz+29,seed);
+    // Reject distant LOD before probing geography.
+    const dx=(ix+.5)*cell-cx,dz=(iz+.5)*cell-cz;
+    if(dx*dx+dz*dz>(Math.min(reach,roll>.09?430:850)+cell)**2)continue;
+    const tile=cellAt(ix,iz);
+    if(tile.wet)continue;
+    const {jitter,choice,ax,az,biome,habitat}=tile;
+    const distance=Math.hypot(ax-cx,az-cz);
+    const density=(barren||alien)?.56:canopy[habitat.id]||0;
+    if(roll>density){
+      if(distance<=430)outcropRow(trees,ix,iz,seed,planetId,habitat,cx,cz,reach,allowed,biomeAt,groundAt);
+      continue;
+    }
+    if(distance>reach||!allowed(ax,az)||distance>430&&roll>density*.09)continue;
+    const checkShore=distance<=430&&(habitat.id==="wetland"||shore(ix,iz,tile));
     const variation=sceneryHash(ix+97,iz-63,seed);
     // Mature evergreen, autumn deciduous and understorey distributions.
-    // Original slot zero keeps legacy types and IDs; new slots add variety.
+    // Original slot zero keeps legacy IDs; new slots add variety.
     const parentType=variation<.075?"boulder":variation<.16?"flowering":variation<.54?"pine":"broadleaf";
     // Preserve original coordinates as slot zero. Extra slots use a stable
     // 4x3 subcell lattice so a forest becomes dense without random clumping.
@@ -98,12 +145,7 @@ export function planWorldScenery({seed=77,cx=0,cz=0,radius=450,
       const wx=slot?(ix+((gx%4)+.18+noiseA*.64)/4)*cell:ax;
       const wz=slot?(iz+(Math.floor(gx/4)+.18+noiseB*.64)/3)*cell:az;
       if(slot&&!allowed(wx,wz))continue;
-      // Exclude the narrow starter-valley stream from subcell trees too.
-      // Outside that corridor, avoid the many expensive biome lookups.
-      if(slot&&((wx>65&&wx<230)||(wz< -1250&&wz> -4600&&Math.abs(wx)<1350))){
-       const water=biomeAt(wx,wz);
-       if(water.water||water.river)continue;
-      }
+      if(slot&&checkShore&&submerged(biomeAt(wx,wz)))continue;
       const lx=wx-cx,lz=wz-cz;
       if(lx*lx+lz*lz>reach*reach)continue;
       const v=slot?sceneryHash(ix*23+slot*13,iz*17-slot*7,seed):variation;
@@ -113,17 +155,17 @@ export function planWorldScenery({seed=77,cx=0,cz=0,radius=450,
         v<.39?"maple-red":v<.51?"maple-orange":
         v<.61?"oak-yellow":v<.69?"birch":
         v<.78?"flowering":v<.90?"pine":"broadleaf";
-      // Keep legacy rock IDs and the parent cell untouched; only diversify existing wood slots.
-      const stone=["boulder","pebble","iron-deposit"].includes(type);
-      if(slot&&!barren&&!stone&&(!alien||slot>=3)){
-        type=choosePlant(biome,planetId,noiseA,noiseB)||type;
+      // Preserve stone identities, including the first three legacy
+      // slots of inhabited extrasolar planets, whatever the vegetation does.
+      const stone=Object.hasOwn(stoneNames,type);
+      if(!stone){
+        if(biome.elevationM>2800)continue;
+        if(slot||habitat.id!=="forest")
+          type=choosePlant(biome,planetId,noiseA,noiseB,habitat)||type;
       }
       const species=plantSpec(type),id="vegetation-"+ix+"-"+iz+(slot?"-"+slot:"");
       trees.push({id,type,floraKey:seed+":"+id,growth:species?growthScale(day,noiseB):1,
-        kind:["boulder","pebble","iron-deposit"].includes(type)?"stone":"wood",
-        name:species?.name|| (type==="boulder"?"岩":type==="pebble"?"小石":type==="iron-deposit"?"鉄鉱床":type==="large-oak"?"大木":type==="shrub"?"低木":
-          type.startsWith("maple")?"カエデ":type==="oak-yellow"?"紅葉したナラ":
-          type==="birch"?"シラカバ":"木"),
+        kind:stone?"stone":"wood",name:species?.name||stoneNames[type],
         x:wx,z:wz,localX:lx,localZ:lz,elevationM:groundAt(lx,lz),
         scale: (type==="pebble"?.27:type==="iron-deposit"?1.12:type==="large-oak"?1.5:type==="boulder"?.68:.75)+(slot?noiseA:jitter)*.62,
         rotation:(slot?noiseB:choice)*6.28318});
@@ -139,18 +181,22 @@ export function planWorldScenery({seed=77,cx=0,cz=0,radius=450,
         if(a>.86)continue;
         const ax=(ix+.14+a*.70)*stride,az=(iz+.14+b*.70)*stride,x=ax-cx,z=az-cz;
         if(x*x+z*z>reach*reach||!allowed(ax,az))continue;
-        if((ax>65&&ax<230)||(az< -1250&&az> -4600&&Math.abs(ax)<1350)){
-         const moisture=biomeAt(ax,az);
-         if(moisture.water||moisture.river)continue;
-        }
-        if(Math.hypot(x,z)>430&&a>.10)continue;
+        const distance=Math.hypot(x,z);
+        if(distance>430&&a>.10)continue;
+        const tx=Math.floor(ax/cell),tz=Math.floor(az/cell),tile=cellAt(tx,tz);
+        // Leave a strip of bare silt at the waterline. Subcells are only
+        // 5.5 m wide, well inside the one-tile buffer.
+        if(tile.wet||shore(tx,tz,tile))continue;
+        const {id,moisture,fertility}=tile.habitat;
+        if(a>.86*(groundCover[id]||0))continue;
         const y=groundAt(x,z);
         if(y<.15||y>2800)continue;
-        const tint=sceneryHash(ix+21,iz+81,seed);
-        grass.push({x,z,y,scale:.30+.66*a,rotation:b*6.28318,tint});
+        const height=.55+.65*fertility,tone=(.5-moisture)*1.6;
+        const tint=Math.min(1,Math.max(0,sceneryHash(ix+21,iz+81,seed)+tone));
+        grass.push({x,z,y,scale:(.30+.66*a)*height,rotation:b*6.28318,tint});
         // Additional blades occupy their own deterministic subcells; their
         // GPU geometry is shared via instancing rather than rebuilt per blade.
-        if(Math.hypot(x,z)<=430)for(let slot=1;slot<densityBoost;slot++){
+        if(distance<=430)for(let slot=1;slot<densityBoost;slot++){
           const q=slot-1,h=sceneryHash(ix*7+slot*13,iz*11-slot*3,seed),
             v=sceneryHash(ix*17-slot*19,iz*3+slot*5,seed);
           const wx=(ix+((q%4)+.20+h*.60)/4)*stride;
@@ -159,12 +205,8 @@ export function planWorldScenery({seed=77,cx=0,cz=0,radius=450,
           if(lx*lx+lz*lz>reach*reach||!allowed(wx,wz))continue;
           const bladeY=groundAt(lx,lz);
           if(bladeY<.15||bladeY>2800)continue;
-          if(wz< -1250&&wz> -4600&&Math.abs(wx)<1350){
-            const water=biomeAt(wx,wz);
-            if(water.water||water.river)continue;
-          }
-          grass.push({x:lx,z:lz,y:bladeY,scale:.24+.64*h,
-            rotation:v*6.28318,tint:sceneryHash(ix+slot*3,iz-slot*5,seed)});
+          grass.push({x:lx,z:lz,y:bladeY,scale:(.24+.64*h)*height,
+            rotation:v*6.28318,tint:Math.min(1,Math.max(0,sceneryHash(ix+slot*3,iz-slot*5,seed)+tone))});
         }
       }
   }

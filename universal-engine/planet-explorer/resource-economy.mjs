@@ -7,6 +7,7 @@ export const RESOURCE_PROFILES=Object.freeze({
  shrub:{name:"低木",category:"wood",kg:5,tool:"axe",items:{wood:3,fiber:2},hp:1},
  "large-oak":{name:"大木",category:"wood",kg:80,tool:"axe",items:{wood:75,fiber:5},hp:7},
  pebble:{name:"小石",category:"stone",kg:.5,tool:"mine",items:{stone:1},hp:1},
+ "clay-bed":{name:"粘土層",category:"stone",kg:8,tool:"mine",items:{clay:8},hp:2},
  "iron-deposit":{name:"鉄鉱床",category:"stone",kg:50,tool:"mine",items:{ironOre:50},hp:9}
 });
 export function harvestYield(node,{saw=false}={}){

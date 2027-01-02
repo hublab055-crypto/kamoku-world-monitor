@@ -42,6 +42,7 @@ function limb(m,a,b,rx,rz,color,detail=10){
  ellipsoid(m,a.map((v,i)=>(v+b[i])*.5),[rx,Math.hypot(dx,dy,dz)*.58,rz],color,{tilt:Math.atan2(dz,dy),detail});
 }
 export function faunaGeometry(kind,gear={},pose={}){
+ if(Object.hasOwn(herdCoats,kind))return herdGeometry(kind,pose);
  const m=mesh(),coat={
   horse:[.53,.37,.22],cattle:[.38,.24,.17],sheep:[.77,.70,.57],goat:[.57,.46,.33],
   chicken:[.66,.31,.16],dog:[.47,.50,.49],cat:[.53,.50,.38]
@@ -100,5 +101,102 @@ export function faunaGeometry(kind,gear={},pose={}){
  }
  if(sheep)for(const x of [-w*.5,0,w*.5])for(let i=0;i<6;i++)oval([x,h*.82+Math.sin(i*3)*.03,-d*.45+i*d*.17],[w*.61,h*.22,d*.16],pale,{detail:10});
  if(goat)oval([0,muzzle[1]-.09,muzzle[2]-.03],[w*.14,h*.15,w*.16],dark,{detail:10});
+ return m;
+}
+
+// Tapered segments follow all three axes, including the forked antlers. Shared
+// rings keep a complete animated animal below the WebGL 16-bit index limit.
+function tine(m,a,b,r0,r1,color){
+ const axis=sub(b,a),n=Math.hypot(...axis);
+ if(!n)return;
+ const t=axis.map(v=>v/n),perp=cross(t,Math.abs(t[0])<.9?[1,0,0]:[0,0,1]);
+ const u=perp.map(v=>v/Math.hypot(...perp)),v=cross(t,u),k=m.positions.length/3;
+ for(let i=0;i<6;i++){
+  const theta=i*Math.PI/3,normal=u.map((q,j)=>q*Math.cos(theta)+v[j]*Math.sin(theta));
+  m.positions.push(...a.map((q,j)=>q+r0*normal[j]),...b.map((q,j)=>q+r1*normal[j]));
+  m.normals.push(...normal,...normal);m.colors.push(...color,...color);
+  const l=k+i*2,h=k+(i+1)%6*2;
+  m.indices.push(l,h,l+1,h,h+1,l+1);
+ }
+}
+
+const herdCoats={
+ stag:[.63,.32,.14],ibex:[.43,.37,.29],oryx:[.84,.77,.60],lumen:[.15,.38,.48]
+};
+function herdGeometry(kind,pose){
+ const m=mesh(),coat=herdCoats[kind],deer=kind==="stag",goat=kind==="ibex",alien=kind==="lumen";
+ const pale=alien?[.54,.93,.82]:[.94,.87,.71],dark=alien?[.075,.15,.27]:[.145,.10,.08];
+ const horn=deer?[.65,.50,.31]:dark,glow=[.33,1,.82];
+ const h=goat?.92:alien?1.3:1.10,w=goat?.27:.225;
+ const oval=(p,r,color=coat,tilt=0,detail=8)=>ellipsoid(m,p,r,color,{tilt,detail,texture:.08});
+ const phase=pose.moving?(pose.phase||0):0,gallop=pose.gait==="gallop";
+ oval([0,h,-.035],[w,.27,.68],coat,0,14);
+ // Light undercoat blended on the same surface, avoiding coplanar triangles.
+ for(let i=0;i<m.positions.length;i+=3){
+  const fade=Math.min(.83,Math.max(0,(h-.035-m.positions[i+1])*4.7));
+  for(let j=0;j<3;j++)m.colors[i+j]+=(pale[j]-m.colors[i+j])*fade;
+ }
+ oval([0,h+.035,-.45],[w*1.03,.245,.28],coat,0,10);
+ oval([0,h+.06,-.665],[w*.68,.16,.077],pale);
+ oval([0,h+.08,-.755],[.064,.13,.048],alien?glow:coat,.31);
+ if(alien){
+  for(let i=0;i<6;i++)oval([0,h+.205,.32-i*.144],[.029,.25-i*.022,.09],glow,-.47);
+ }
+ for(const sign of [-1,1]){
+  if(deer||alien)for(let i=0;i<7;i++){
+   const z=i*.122-.45,y=.07+.047*(i%2);
+   const x=w*Math.sqrt(Math.max(0,1-(y/.27)**2-((z+.035)/.68)**2));
+   oval([sign*x,h+y,z],[.02,.027,.035],pale,0,6);
+  }
+  for(const fore of [false,true]){
+   const phi=phase+(gallop?(fore?0:2.1)+sign*.43:((sign===1)===fore?0:Math.PI));
+   const stride=pose.moving?Math.sin(phi)*(gallop?.40:.19):0;
+   const lift=pose.moving?Math.max(0,Math.cos(phi))*(gallop?.20:.106):0;
+   const x=sign*w*.64,z=fore?.38:-.425;
+   const hip=[x,h+.07,z],joint=[x,h*.65+lift*.20,z+(fore?-.05:.126)+stride*.32];
+   const knee=[x,h*.39+lift*.55,z+(fore?.055:-.08)+stride*.7];
+   const hoof=[x,lift+.051,z+stride];
+   limb(m,hip,joint,.095,fore?.11:.132,coat,8);
+   tine(m,joint,knee,.052,.035,coat);tine(m,knee,hoof,.037,.024,dark);
+   oval(hoof,[.047,.05,.076],dark,0,6);
+  }
+ }
+ // Rotate the entire face and horns about the head when grazing, keeping
+ // the muzzle just above the ground and the antlers clear of the soil.
+ const nod=pose.grazing?1.16:.18,c=Math.cos(nod),s=Math.sin(nod);
+ const y=pose.grazing?.395:h+.516,z=pose.grazing?.86:.637;
+ const at=(x,up,forward)=>[x,y+c*up-s*forward,z+s*up+c*forward];
+ limb(m,[0,h+.03,.36],[0,y,z],goat?.157:.126,.151,coat,12);
+ oval(at(0,0,.035),[.13,.148,.219],coat,nod,12);
+ oval(at(0,-.056,.202),[.097,.085,.13],pale,nod+.12);
+ oval(at(0,-.044,.32),[.075,.055,.045],dark,nod);
+ for(const side of [-1,1]){
+  const pt=(x,u,f)=>at(x*side,u,f);
+  oval(pt(.133,.134,-.059),[.069,.115,.039],coat,nod-.36);
+  oval(pt(.136,.14,-.032),[.045,.079,.019],pale,nod-.36,6);
+  if(kind==="oryx")tine(m,pt(.114,.029,.109),pt(.075,-.04,.288),.025,.015,dark);
+  oval(pt(.116,.031,.106),[.032,.036,.035],alien?glow:dark);
+  if(deer)oval(pt(.102,.069,.101),[.023,.01,.048],pale,nod+.18,6);
+  oval(pt(.134,.043,.122),[.01,.011,.012],[1,1,.95],0,6);
+  const root=pt(.079,.11,-.025);
+  if(deer){
+   const elbow=pt(.206,.334,-.162),tip=pt(.287,.626,.011);
+   tine(m,root,elbow,.037,.023,horn);tine(m,elbow,tip,.024,.002,horn);
+   tine(m,pt(.14,.216,-.093),pt(.159,.357,.127),.021,.002,horn);
+   tine(m,elbow,pt(.309,.526,-.23),.019,.002,horn);
+   tine(m,pt(.24,.45,-.095),pt(.206,.562,.141),.017,.002,horn);
+  }else if(goat){
+   let previous=root;
+   for(let i=1;i<=8;i++){
+    const theta=i*.303,end=pt(.079+i*.011,.11+.35*Math.sin(theta),-.025-.34*(1-Math.cos(theta)));
+    tine(m,previous,end,.073-i*.006,.065-i*.008,i%2?[.36,.29,.22]:[.46,.39,.29]);
+    previous=end;
+   }
+  }else if(alien){
+   const tip=pt(.32,.414,-.285);
+   tine(m,root,tip,.026,.01,glow);oval(tip,[.041,.055,.041],glow);
+   oval(pt(.158,-.04,-.024),[.03,.105,.159],glow,nod-.42);
+  }else tine(m,root,pt(.20,.917,-.617),.036,.003,horn);
+ }
  return m;
 }

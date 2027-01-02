@@ -2,8 +2,8 @@
  * Terrain-following low-poly scenery geometry, split below the uint16 mesh limit.
  * Vertices are batched by scene type; no individual WebGL draw per grass blade.
  */
-import {plantSpec,plantLod} from "./plant-catalog.mjs?v=20261228-flora";
-import {appendPlant} from "./plant-geometry.mjs?v=hd27";
+import {plantSpec,plantLod} from "./plant-catalog.mjs?v=ecology1";
+import {appendPlant} from "./plant-geometry.mjs?v=ecology1";
 const fresh=()=>({positions:[],normals:[],colors:[],indices:[]});
 function tri(b,a,c,d,color){
   const u=c.map((n,i)=>n-a[i]),v=d.map((n,i)=>n-a[i]);
@@ -27,20 +27,38 @@ function cone(b,x,y,z,height,radius,col,sides=6){
       [x+radius*Math.cos(c),y,z+radius*Math.sin(c)],[x,y+height,z],col);
   }
 }
+// Irregular facets, with rust-coloured seams for iron and terracotta
+// bedding for clay. A single prototype per material is shared by all sites.
+const layers={
+  "iron-deposit":[[0,1,[.27,.30,.33]],[.51,.95,[.65,.30,.14]],
+    [.70,.92,[.34,.36,.39]],[1.14,.68,[.78,.42,.19]],[1.26,.63,[.47,.49,.50]]],
+  "clay-bed":[[0,1,[.56,.28,.17]],[.21,.98,[.89,.64,.40]],
+    [.30,.95,[.68,.35,.21]],[.51,.89,[.77,.46,.29]]],
+  boulder:[[0,1,[.44,.43,.40]],[.72,.9,[.55,.54,.50]],[1.10,.52,[.61,.60,.55]]],
+  pebble:[[0,.44,[.56,.53,.48]],[.34,.29,[.70,.68,.62]]]
+};
+function outcrop(b,t){
+  const x=t.localX,z=t.localZ,k=t.scale,l=layers[t.type];
+  const outline=[[1.15,0],[.67,.76],[-.35,.93],[-1.16,.37],[-.93,-.59],[.38,-.89]];
+  const c=Math.cos(t.rotation||0),s=Math.sin(t.rotation||0);
+  const at=(u,y,v)=>[x+(u*c+v*s)*k,t.elevationM+(y-.09)*k,z+(-u*s+v*c)*k];
+  let prev;
+  for(const [h,r,color] of l){
+    const ring=outline.map(([u,v])=>at(u*r-h*.1,h*(1+.15*u-.09*v),v*r));
+    if(prev)for(let i=0;i<ring.length;i++){
+      const j=(i+1)%ring.length;
+      quad(b,prev[i],ring[i],ring[j],prev[j],color);
+    }
+    prev=ring;
+  }
+  const [h,,top]=l.at(-1),center=at(-h*.1,h*1.12,0);
+  for(let i=0;i<prev.length;i++)tri(b,prev[(i+1)%prev.length],prev[i],center,top);
+}
 function tree(b,t){
   const x=t.localX,z=t.localZ,y=t.elevationM-.35,k=t.scale;
-  if(["boulder","rubble","pebble","iron-deposit"].includes(t.type)){
-    if(t.type==="pebble"){
-      box(b,x,y,z,.44*k,.38*k,.37*k,[.65,.62,.58]);
-    }else if(t.type==="iron-deposit"){
-      box(b,x,y,z,1.25*k,1.3*k,1.05*k,[.35,.40,.43]);
-      cone(b,x,y+.4*k,z,1.1*k,.85*k,[.62,.35,.21],7);
-    }else if(t.type==="rubble"){
-      for(let i=0;i<4;i++)box(b,x+Math.cos(i*1.57)*.63*k,y,z+Math.sin(i*1.57)*.62*k,.38*k,.43*k,.35*k,[.55,.54,.50]);
-    }else{
-      box(b,x,y,z,1.05*k,.95*k,.86*k,[.52,.52,.48]);
-      cone(b,x,y+.25*k,z,.90*k,.96*k,[.49,.50,.47],6);
-    }
+  if(Object.hasOwn(layers,t.type)){outcrop(b,t);return;}
+  if(t.type==="rubble"){
+    for(let i=0;i<4;i++)box(b,x+Math.cos(i*1.57)*.63*k,t.elevationM-.1*k,z+Math.sin(i*1.57)*.62*k,.38*k,.43*k,.35*k,[.55,.54,.50]);
     return;
   }
   if(t.type==="fallen-log"){
@@ -48,7 +66,9 @@ function tree(b,t){
     for(const zz of [-2.1,1.8])box(b,x,y+.16*k,z+zz*k,.55*k,.18*k,.16*k,[.60,.40,.23]);
     return;
   }
-  if(appendPlant(tri,b,t.type,{lod:t.lod||"near",stage:t.fruitStage||"ripe",x,y,z,scale:k*(t.growth||1),rotation:t.rotation||0}))return;
+  const scale=k*(t.growth||1);
+  if(appendPlant(tri,b,t.type,{lod:t.lod||"near",stage:t.fruitStage||"ripe",x,
+    y:t.elevationM-rootDepth(t.type)*scale,z,scale,rotation:t.rotation||0}))return;
   if(t.type==="shrub"){
     cone(b,x,y+.04*k,z,1.18*k,.88*k,[.20,.42,.18],7);
     cone(b,x+.31*k,y+.15*k,z+.14*k,.85*k,.65*k,[.37,.60,.25],7);
@@ -166,15 +186,17 @@ export function buildSceneryMeshes(plan){
  * (x,y,z,scale,cos(yaw),sin(yaw)) transforms rather than repeated vertices.
  * On dense scenes, this avoids millions of baked mesh vertices on iPhone.
  */
+// Keep small herbs above the ground and tree trunks embedded in sloping soil.
+const rootDepth=type=>Math.min(.35,(plantSpec(type)?.height||1)*.06);
 export function sceneryPrototype(kind){
   const b=fresh();
   const [type,lod="near",stage="ripe"]=kind.split("|");
-  if(plantSpec(type)){appendPlant(tri,b,type,{lod,stage,y:-.35});return b;}
+  if(plantSpec(type)){appendPlant(tri,b,type,{lod,stage,y:-rootDepth(type)});return b;}
   if(kind.startsWith("grass-")){
     const tint=kind==="grass-gold"?.9:kind==="grass-deep"?.1:.5;
     meadow(b,{x:0,z:0,y:0,scale:1,rotation:0,tint});
   }else{
-    if(!["pine","broadleaf","flowering","boulder","maple-red","maple-orange","oak-yellow","birch","shrub","fallen-log","rubble","large-oak","pebble","iron-deposit"].includes(kind))
+    if(!Object.hasOwn(layers,kind)&&kind!=="rubble"&&kind!=="fallen-log")
       throw new RangeError("Unknown scenery prototype: "+kind);
     tree(b,{localX:0,localZ:0,elevationM:0,scale:1,type:kind});
   }

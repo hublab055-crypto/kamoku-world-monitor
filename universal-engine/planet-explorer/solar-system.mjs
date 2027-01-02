@@ -81,7 +81,7 @@ export function applyCelestialClimate(weather,bodyId){
   return {...original,temperatureC:Math.round(temp*10)/10,
    cloudCover:air<.05?0:original.cloudCover,
    moisture:air<.05?0:original.moisture,
-   precipitation:air<.05?"none":original.precipitation,
+   precipitation:air<.05||!original.precipitationIntensity?"none":temp<=1?"snow":"rain",
    precipitationIntensity:air<.05?0:original.precipitationIntensity};
  };
  return weather;
