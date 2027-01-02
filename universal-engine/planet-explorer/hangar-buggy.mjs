@@ -177,7 +177,7 @@ export class HangarBuggy{
  get turntableAngle(){return -(this.turntableMotion?this.parkedLocation.yaw:this.turntable.yaw);}
  get onTurntable(){return buggyOnTurntable(this.drive??{...this.parkedLocation,spec:driveSpec(this.spec)},this.turntable);}
  get nearTurntable(){const p=this.drive??this.parkedLocation,t=this.turntable;return Math.hypot(p.x-t.x,p.z-t.z)<=t.radius;}
- mount(){if(this.fleet.npcId||this.surfacePose||this.fleet.drive||this.drive||this.turntableMotion||this.carousel.moving||!this.complete||this.position!=="parking")return false;this.drive={...drivePose(this.position,this.spec),...this.parkedLocation};return true;}
+ mount(){if(this.online?.cars.has(-1)||this.online?.passenger||this.fleet.npcId||this.surfacePose||this.fleet.drive||this.drive||this.turntableMotion||this.carousel.moving||!this.complete||this.position!=="parking")return false;this.drive={...drivePose(this.position,this.spec),...this.parkedLocation};return true;}
  // Store the final position in the child's unrotated coordinate frame.
  parkOnTurntable(p){
   const t=this.turntable,delta=wrapAngle(t.yaw-p.yaw),from={x:p.x,z:p.z,y:0,yaw:p.yaw};
@@ -237,8 +237,19 @@ export class HangarBuggy{
   return visual;
  }
  visualParts(){
-  const visual=this.surfacePose?[]:this.sampleVisualParts();
-  return [...visual,...partsRackVisuals(),...engineServiceBenchVisuals(),...(!this.removalMotion?.benchTransfer?this.engineService.visuals():[]),...this.floor.visualParts(),...this.fleet.visualParts(),...this.handling.visuals(this.floor,this.removalMotion?.crane?{...removalPose(this.removalMotion),h:this.removalMotion.height??.36}:null)];
+  const cars=this.online?.cars;
+  const visual=this.surfacePose?[]:this.sampleVisualParts(cars?.get(-1));
+  let fleet=this.fleet;
+  if(cars?.size){
+   fleet=Object.create(this.fleet);
+   fleet.vehicles=this.fleet.vehicles.filter(v=>{
+    const pose=cars.get(v.bay);
+    if(!pose)return true;
+    visual.push(...vehicleVisual(v,{...pose,spec:v.spec,mechStance:1,steer:0,bank:0,pitch:0}));
+    return false;
+   });
+  }
+  return [...visual,...partsRackVisuals(),...engineServiceBenchVisuals(),...(!this.removalMotion?.benchTransfer?this.engineService.visuals():[]),...this.floor.visualParts(),...fleet.visualParts(),...this.handling.visuals(this.floor,this.removalMotion?.crane?{...removalPose(this.removalMotion),h:this.removalMotion.height??.36}:null)];
  }
 }
 // Command availability is shared by the spatial HUD and tests; invalid or remote actions
@@ -383,7 +394,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
   b.addEventListener("blur",()=>{pointer=null;set(false);});
  }
  const halt=()=>{stop();safetyBrake=true;};window.addEventListener("blur",halt);document.addEventListener("visibilitychange",()=>{if(document.hidden)halt();});
- const save=()=>{if(ledger)ledger.save(model.snapshot());else storage.setItem("ue-hangar-buggy-v1",JSON.stringify(model.snapshot()));};
+ const save=()=>{if(model.online?.guest)return;if(ledger)ledger.save(model.snapshot());else storage.setItem("ue-hangar-buggy-v1",JSON.stringify(model.snapshot()));};
  // Older saves receive both free starter vehicles when their berths are clear.
  const starterPending=new Map([[ensureMiningVehicle,"採掘用シャベルカー＋ダンプ"],[ensureMotorcycle,"探査バイク"],[ensureMech,"格納庫 M-01 1号機"],[ensureSecondMech,"格納庫 M-01 2号機"]]);
  let starterElapsed=1;const starterLast=new Map();
@@ -506,7 +517,7 @@ export function installHangarBuggy({getVoyage,container,log,storage=localStorage
  monitorPortParts(p){return model.sampleVisualParts(p);},
  get chaseCamera(){
   if(!thirdPerson)return null;
-  if(model.drive)return {pose:model.drive,kind:"sample",twoSeats:!!model.monitorTwoSeats};
+  if(model.drive)return {pose:model.drive,kind:"sample",online:!!model.online,twoSeats:!!model.monitorTwoSeats};
   const fleet=model.fleet;
   const kind=fleet.get(fleet.activeId)?.kind;
   return fleet.drive&&(fleetUI.quickActive||kind==="buggy")?{pose:fleet.drive,kind:kind==="buggy"?"purchased":kind}:null;

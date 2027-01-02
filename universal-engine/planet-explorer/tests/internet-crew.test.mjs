@@ -48,7 +48,9 @@ test("invite, slots, movement, signals, capacity, room isolation and host exit",
  function start(link){
   const [room,owner]=link?new URL(link).hash.slice(7).split("."):[];
   const state={};
-  const r=onlineRoom({Peer,backup:null,room,owner,name:"隊員",read:()=>({pose:{x:3,y:0,z:1,yaw:.5,zone:"ship:upper",motion:"walk"},signal:2}),
+  const r=onlineRoom({Peer,backup:null,room,owner,name:"隊員",read:()=>({pose:{x:3,y:0,z:1,yaw:.5,zone:"ship:lower",motion:"walk"},signal:2,
+    world:{angle:0,crew:[["navigator",1,2,3,"upper",false,true,false]],ship:{originId:"terra",status:"cruise",destinationId:"selene",routeAlong:.5}},
+    ride:state.id===2?{x:3,z:1,yaw:.5,bay:-1}:undefined,seat:state.id===3?2:undefined}),
    show:(id,url,list)=>Object.assign(state,{id,url,list}),status:()=>{},fail:e=>state.error=e});
   rooms.push(r);
   state.close=r.close;
@@ -56,7 +58,7 @@ test("invite, slots, movement, signals, capacity, room isolation and host exit",
  }
  const host=start(),alone=start();
  await sleep(40);
- assert.match(host.url,/planet-explorer\/\?v=animals9#party=[a-f0-9]{32}\.[a-f0-9]{32}$/);
+ assert.match(host.url,/planet-explorer\/\?v=flight11#party=[a-f0-9]{32}\.[a-f0-9]{32}$/);
  const guests=Array.from({length:8},()=>start(host.url));
  await sleep(1250);
  assert.equal(host.list.length,8);
@@ -66,6 +68,12 @@ test("invite, slots, movement, signals, capacity, room isolation and host exit",
  assert.equal(guests[0].list[0].pose.x,3);
  assert.equal(host.list[2].pose.x,3);
  assert.equal(alone.list.length,1);
+ const wire=guests[4].list;
+ assert.equal(wire[0].world.ship.routeAlong,.5);
+ assert.equal(wire[0].world.crew[0][0],"navigator");
+ assert.equal(wire[1].world,undefined);
+ assert.equal(wire[1].ride.bay,-1);
+ assert.equal(wire[2].seat,2);
  guests[0].close();
  await sleep(30);
  const next=start(host.url);

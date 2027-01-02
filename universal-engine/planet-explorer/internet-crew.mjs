@@ -1,3 +1,4 @@
+import {sharedFields,allocate} from "./shared-flight.mjs?v=11";
 import {relay} from "./crew-relay.mjs?v=5";
 import {voiceInfo} from "./crew-voice.mjs?v=6";
 const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
@@ -25,7 +26,7 @@ export function loadPeer(){
 }
 
 function member(id,name,p){
- return {id,name:clean(name)||"隊員"+id,pose:safePose(p?.pose),voice:voiceInfo(p?.voice),
+ return {...sharedFields(id,p),id,name:clean(name)||"隊員"+id,pose:safePose(p?.pose),voice:voiceInfo(p?.voice),
   signal:[0,1,2,3].includes(p?.signal)?p.signal:null};
 }
 
@@ -35,7 +36,8 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,backup=re
  if(hosting){room=token();owner=token();}
  if(!validId(room)||!validId(owner))throw Error("招待URLが正しくありません");
  const link=new URL(location.pathname,location.href);
- link.search="?v=animals9";
+ const owners=new Map();
+ link.search="?v=flight11";
  link.hash="party="+room+"."+owner;
  let peer=null;
  if(Peer)try{peer=new Peer("ue-"+(hosting?owner:token()),{secure:true,debug:0});}catch{/* WebRTC not available */}
@@ -202,20 +204,21 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,backup=re
   if(!started||(!hosting&&!slot))return;
   const local=read();
   if(local.signal!=null){signal=local.signal;until=t+4000;}
-  const data={pose:local.pose,voice:local.voice,signal:t<until?signal:null};
+  const data={...sharedFields(hosting?1:slot,local),pose:local.pose,voice:local.voice,signal:t<until?signal:null};
   if(hosting){
    const list=[member(1,name,data)];
    for(const [c,g] of guests){
     if(t-g.time>22000){remove(c);c.close();}
-    else list.push(t-g.time>6000?member(g.state.id,g.state.name):g.state);
+    else list.push(t-g.time>6000?member(g.state.id,g.state.name):{...g.state});
    }
    list.sort((a,b)=>a.id-b.id);
+   allocate(list,owners);
    if(t-lastSent<300&&[...guests.keys()].some(c=>c.relay))return;
    const key=JSON.stringify(list);
    if(previous===key&&t-lastSent<2000)return;
    previous=key;
-   show(1,link.href,list,true);
    for(const c of guests.keys())send(c,{list});
+   show(1,link.href,list,true);
   }else{
    if(usingRelay&&t-lastSent<300)return;
    const key=JSON.stringify(data);

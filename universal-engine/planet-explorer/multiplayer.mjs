@@ -1,6 +1,6 @@
-import {onlineRoom,loadPeer} from "./internet-crew.mjs?v=9";
+import {onlineRoom,loadPeer} from "./internet-crew.mjs?v=11";
 import {playerLook,animals,animalStyle} from "./player-animal.mjs?v=9";
-// The renderer publishes only walking poses. No remote player enters the local squad.
+// Remote players are drawn separately from the local squad.
 import {voiceChat} from "./crew-voice.mjs?v=6";
 let voice;
 const messages=["集合！","ついてきて","了解！","助けて！"];
@@ -35,6 +35,7 @@ function forget(id){
  peers.delete(id);
 }
 function leave(message){
+ sharing?.disconnect();
  clearInterval(timer);
  voice?.destroy();
  voice=null;
@@ -117,7 +118,7 @@ function readPose(){
  pending=null;
  return data;
 }
-let meetHost,sampleShip;
+let meetHost,sampleShip,sharing;
 async function internet(room,owner){
  leave("インターネットに接続中…");
  $("crew-start").hidden=true;
@@ -129,7 +130,7 @@ async function internet(room,owner){
  try{
   const Peer=await loadPeer().catch(()=>null);
   if(socket!==attempt)return;
-  socket=onlineRoom({Peer,room,owner,name:$("crew-name").value,read:readPose,
+  socket=onlineRoom({Peer,room,owner,name:$("crew-name").value,read:()=>({...readPose(),...sharing?.read()}),
    status:text=>{
     $("crew-status").textContent=text;
     if(joined&&text.includes("再接続"))$("crew-button").textContent="再接続中…";
@@ -150,22 +151,25 @@ async function internet(room,owner){
     if(hosting&&$("crew-link").value!==link)setOnlineInvite(link);
     const status=(hosting?"ホスト":"参加中")+"　｜　"+list.length+" / 8人";
     if($("crew-status").textContent!==status)$("crew-status").textContent=status;
-    snapshot(list);
+
     if(!hosting&&!joined){
      joined=true;
      $("crew-dialog").close();
      $("world").scrollIntoView?.({block:"center"});
     }
     const host=list[0]?.pose;
-    if(!hosting&&!met&&host){
+    if(!hosting&&!met&&host?.zone.startsWith("ship:")){
      met=true;
      if(host.zone.startsWith("ship:"))meetHost?.(host,slot,list);
     }
+    sharing?.sync(slot,list);
+    snapshot(list);
    }
   });
  }catch{if(socket!==attempt)return;leave("接続できませんでした。ブラウザの通信設定をご確認ください");}
 }
-export function setupCrew(onShipInvite,ship){
+export function setupCrew(onShipInvite,ship,flight){
+ sharing=flight;
  sampleShip=ship;
  meetHost=onShipInvite;
  const publicPage=location.hostname?.endsWith(".github.io");

@@ -60,7 +60,7 @@ import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20270101-bridge-five";
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20270101-bridge-five";
 import {SHIP_NOSE,SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20270101-forward";
 import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20270101-bridge-five";
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=mech-shield1";
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=m02-2-flight11-mech-shield1";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=viseme5";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
@@ -94,7 +94,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=ecology1";
 import {Weather} from "../planet/weather-engine.mjs?v=ecology1";
 import {ExplorerController} from "./controller.mjs?v=ecology1";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=ecology1";
-import {ExplorerRenderer} from "./render.mjs?v=m02-2-animals9-rin41c-points2-mech-shield1";
+import {ExplorerRenderer} from "./render.mjs?v=m02-2-animals9-rin41c-points2-flight11-mech-shield1";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {RESCUE_STAGES,COMMS,RESCUE_WAVES,prepareRescueWave,waveTargets,rescueState,advanceRescueWave,recordRetreat,acceptStarway,RESCUE_M01,isRescueM01} from "./monitor-episode.mjs?v=20270101-departure-rescue";
@@ -1408,7 +1408,7 @@ function doFrame(t,source="window",xrFrameInput=null){
   if(socialButton){socialButton.style.display=voyage?.active&&!voyage.seated&&!voyage.carrierDocking?.visitor?"block":"none";if(!voyage?.active||voyage.carrierDocking?.visitor)document.getElementById("ship-crew-social").style.display="none";}
  if(voyage?.isCarrierDocked?.())voyage.interior.rampEndY=-2;
  if(voyage?.interior&&voyage.isGrounded?.())voyage.interior.rampEndY=rampEndHeight((x,z)=>shipGroundHeight(terrain,surfaceShip,x,z));
- shipModeling?.update();hangarBuggy?.update(dt);deckOperationsUI?.update();
+ shipModeling?.update();hangarBuggy?.update(dt);sharedCrew.frame(dt);deckOperationsUI?.update();
  pilotPanel?.update(Boolean(voyage?.seated&&!xrUI?.active));
  updateAvatarDaily(dt);
  const portableZone=portablePlayerZone();
@@ -1495,9 +1495,9 @@ function doFrame(t,source="window",xrFrameInput=null){
   // The caller also receives the actual displacement for XR diagnostics.
   const shipMove=source==="xr"?applyShipVRWalk(voyage,dt,xrFrameInput):null;
   if(crewTestState){
-   voyage.tickAirlock?.(dt);
+   if(!sharedCrew.flying&&!sharedCrew.guest)voyage.tickAirlock?.(dt);
    voyageUI?.render(dt);
-   if(!$("avatar-v10-dialog").open)voyage.interior.greetings.advance(voyage.interior,shipWorldDt,crewAvatarReady,{status:voyage.status,autopilot:voyage.autopilot});
+   if(!sharedCrew.guest&&!$("avatar-v10-dialog").open)voyage.interior.greetings.advance(voyage.interior,shipWorldDt,crewAvatarReady,{status:voyage.status,autopilot:voyage.autopilot,voyage:sharedCrew.flying?voyage:undefined});
    crewVoice?.observe(voyage.interior);
    // XR owns its own stereo draw frame. Never start extra window RAF loops.
    if(source==="window"){renderer.frame(controller,dt);shipCombatUI?.update(0,{vr:false,mechanismDt:dt});requestAnimationFrame(doFrame);}
@@ -5447,17 +5447,19 @@ function updateRtsMarkers(projected){
 
 
 /* v0.7h Compact HUD: collapse large toolbars, retaining all existing actions. */
-import {setupCrew,meetingSpot} from "./multiplayer.mjs?v=9";
+import {setupCrew,meetingSpot} from "./multiplayer.mjs?v=11";
 import {installPlayerAnimals,animalStyle} from "./player-animal.mjs?v=solo10";
 const playerAnimals=installPlayerAnimals(()=>renderer,()=>appearance.baseModelId);
+import {sharedFlight} from "./shared-flight.mjs?v=11";
+const sharedCrew=sharedFlight(()=>({v:voyage,b:hangarBuggy?.model,planet,exit:exitCrewTest}),$("crew-travel"),$("crew-phase"),()=>$("crew-dialog").close(),log);
 setupCrew((host,slot,list)=>{
- if(voyage?.active||monitorEdition)return;
+ if(monitorEdition)return;
  startCrewTest();
  if(!crewTestState||!voyage?.isCrewTest)return;
  const spot=meetingSpot(voyage.interior,host,slot,list);
  if(spot)Object.assign(voyage.interior,spot);
  $("world").scrollIntoView({block:"center"});
-},()=>renderer?.crewNetworkPose());
+},()=>renderer?.crewNetworkPose(),sharedCrew);
 const quickToggle=$("viewport-quick-toggle"),quickPanel=$("viewport-quick-panel");
 const toolToggle=$("action-tools-toggle"),toolPanel=$("action-tool-list");
 const doorToggle=$("door-actions-toggle"),doorPanel=$("door-options");
@@ -6620,6 +6622,7 @@ function startCrewTest(){
  closeCompactMenus();
  crewTestState={voyage,running,paused:simWorld.clock.paused};
  voyage=new ShipJourney({originId:solarSystem.currentId,status:"docked",hatchOpen:false,
+  launchSite:surfaceShip?.present(solarSystem.currentId)?surfaceShip.snapshot():{bodyId:solarSystem.currentId,lat:controller.lat,lon:controller.lon,yaw:0},
   interior:{x:-1.32,z:-9.85,yaw:-Math.PI/4}});
  voyage.isCrewTest=true;
  running=false;simWorld.clock.paused=true;lastTime=0;
@@ -6633,6 +6636,7 @@ function startCrewTest(){
 }
 function exitCrewTest(){
  if(!crewTestState)return;
+ sharedCrew.reset();
  const previous=crewTestState;crewTestState=null;
  voyage=previous.voyage;running=previous.running;simWorld.clock.paused=previous.paused;
  renderer.shipVoyage=voyage;renderer.shipCrewView=false;renderer.shipCrewHitPoints=[];renderer.shipCrewCamera=null;
