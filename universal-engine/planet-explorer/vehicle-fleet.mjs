@@ -1,14 +1,14 @@
-import {mechFlightSnapshot,restoreMechFlight,flightAir} from "./mech-aerospace.mjs?v=m01-entry2";
+import {mechFlightSnapshot,restoreMechFlight,flightAir} from "./mech-aerospace.mjs?v=m01-fall3";
 import {restoreMechCargo} from "./mech-cargo.mjs?v=20261229-mech-return";
-import {restoreMechSystems,mountMechPose,mechParkYaw} from "./mech-mission.mjs?v=m01-20270102";
-import {restoreMechGear,stepMech} from "./crew-mech.mjs?v=m01-entry2";
+import {restoreMechSystems,mountMechPose,mechParkYaw} from "./mech-mission.mjs?v=m01-fall3";
+import {restoreMechGear,stepMech} from "./crew-mech.mjs?v=m01-fall3";
 import {restoreSortieStage,restoreHangarPose} from "./crew-sortie.mjs?v=20270101-bridge-five";
 import {restoreArmPrograms} from "./excavator-teach.mjs";
 import {restoreService} from "./fleet-service.mjs?v=m01-20270102";
 import {CAROUSEL_SLOTS,HangarCarousel} from "./hangar-carousel.mjs?v=20261222-turret-direct";
 import {restoreSurfacePose,surfacePoseSnapshot,surfaceHeight} from "./buggy-surface-drive.mjs?v=20270101-bridge-five";
 import {geoLocal} from "./geo.mjs";
-import {PURCHASED_TYPES,purchasedSpec,purchasedVehicleVisual,restoreArm} from "./purchased-vehicle.mjs?v=m01-entry2";
+import {PURCHASED_TYPES,purchasedSpec,purchasedVehicleVisual,restoreArm} from "./purchased-vehicle.mjs?v=m01-fall3";
 import {FloorFabrication,engineVisual} from "./floor-fabrication.mjs?v=20261222-turret-direct";
 import {newWorkpieceId} from "./workshop-parts.mjs?v=20261206-identity";
 import {stepDrive,footprint,drivingSurface,vehiclePoint} from "./buggy-drive.mjs?v=20270101-bridge-five";
@@ -54,7 +54,7 @@ export class VehicleFleet{
  dismantle(floor,id){const v=this.get(id);if(v?.surfacePose)fail("地表から回収してから分解してください");if(v?.kind)fail("購入車両の分解は未対応です");if(this.npcId||this.drive||!v||floor.engine)fail("停止中かつ床上エンジンが空の状態で分解");const snap=floor.snapshot(),data=encode(v);const restored=new FloorFabrication({...snap,parts:[...snap.parts,...data.parts],bolts:[...snap.bolts,...data.bolts],engine:data.engine});floor.parts=restored.parts;floor.bolts=restored.bolts;floor.engine=restored.engine;this.vehicles=this.vehicles.filter(q=>q!==v);}
  mount(id,interior){const v=this.get(id),p=v&&(v.hangarPose||this.bayPose(v.bay));if(this.npcId||this.drive||this.carousel.moving||!v||v.surfacePose||Math.hypot(interior.x-p.x,interior.z-p.z)>2.5)return false;return this.mountAt(v,p,false);}
  mountAt(v,p,surface){if(!v||v.service?.removed||this.npcId||this.drive||this.carousel.moving)return false;this.activeId=v.id;this.surfaceActive=surface;v.hangarPose=null;v.crewStage=null;v.crewRecall=false;this.drive={...p,speed:0,rpm:0,wheelAngle:p.wheelAngle??0,steer:0,engine:false,spec:v.spec,...(v.kind==="mech"?mountMechPose({...p,yaw:surface?p.yaw:mechParkYaw(p),spec:v.spec,fuel:v.mechSystems.fuel,hull:v.mechSystems.hull},surface,p.yaw):{}),...(v.spec.twoWheeler?{bank:0}:{}),...(v.kind==="excavator"?{trailerAngle:p.trailerAngle??0}: {})};return true;}
- surfacePosition(v,ctx){if(!v?.surfacePose||v.surfacePose.bodyId!==ctx?.bodyId||!ctx.controller)return null;if(this.surfaceActive&&v.id===this.activeId)return this.drive;const s=v.surfacePose,at=geoLocal(ctx.controller.origin.lat,ctx.controller.origin.lon,s.lat,s.lon,ctx.controller.terrain.planet.radiusM),y=v.kind==="mech"?(ctx.flightGround?.(at.eastM,at.northM)??surfaceHeight(ctx.controller,at.eastM,at.northM)):surfaceHeight(ctx.controller,at.eastM,at.northM);return Number.isFinite(y)?{x:at.eastM,z:at.northM,y,yaw:s.yaw,wheelAngle:s.wheelAngle,spec:v.spec,...(v.kind==="excavator"?{trailerAngle:s.trailerAngle??0}:{})}:null;}
+ surfacePosition(v,ctx){if(!v?.surfacePose||v.surfacePose.bodyId!==ctx?.bodyId||!ctx.controller)return null;if(this.surfaceActive&&v.id===this.activeId)return this.drive;const s=v.surfacePose,at=geoLocal(ctx.controller.origin.lat,ctx.controller.origin.lon,s.lat,s.lon,ctx.controller.terrain.planet.radiusM),y=v.kind==="mech"?(ctx.flightGround?.(at.eastM,at.northM)??surfaceHeight(ctx.controller,at.eastM,at.northM)):surfaceHeight(ctx.controller,at.eastM,at.northM);return Number.isFinite(y)?{x:at.eastM,z:at.northM,y,yaw:s.yaw,...(v.kind==="mech"?{mechStance:0}:{}),wheelAngle:s.wheelAngle,spec:v.spec,...(v.kind==="excavator"?{trailerAngle:s.trailerAngle??0}:{})}:null;}
  updateSurface(ctx){const v=this.get(this.activeId);if(!v||!this.drive||!ctx?.controller)return false;v.surfacePose={...surfacePoseSnapshot(this.drive,ctx.controller,ctx.bodyId),...(v.kind==="excavator"?{trailerAngle:this.drive.trailerAngle??0}:{}),...(v.kind==="mech"&&mechFlightSnapshot(this.drive)?{mechFlight:mechFlightSnapshot(this.drive)}:{})};return true;}
  resumeMechFlight(ctx){
   if(this.drive||this.npcId||this.carousel.moving||!ctx?.canDrive||!ctx.controller)return false;

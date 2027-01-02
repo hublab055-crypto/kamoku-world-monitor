@@ -32,7 +32,15 @@ export function flightVelocity(p,{forward,side,yaw,up,down,levelFlight,verticalA
  }else{
   // Thin air preserves momentum; aerodynamic drag reduces terminal fall speed
   // in dense air. This is a stylized simulation, not an engineering model.
-  if(oldLift>.001||vy>0){vy-=g*dt;const drag=1/(1+air.density*Math.hypot(vx,vy,vz)*.00125*(1+5*(p.spread||0))*dt);vx*=drag;vz*=drag;vy*=drag;}
+  if(oldLift>.001||vy>0){
+   // Arcade descent assist fades near ground, preserving short jump timing.
+   const high=clamp((oldLift-8)/55,0,1),open=p.spread||0;
+   const dive=vy<=0?high*(1-open*Math.min(1,air.density*5000)):0;
+   vy-=g*(1+2.2*dive)*dt;
+   const area=.00125-.00069*high+.010*open;
+   const drag=1/(1+air.density*Math.hypot(vx,vy,vz)*area*dt);
+   vx*=drag;vz*=drag;vy*=drag;
+  }
  }
  return {vx,vz,vy,fuel,boost,boostTime,air};
 }

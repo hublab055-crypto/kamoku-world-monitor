@@ -1,11 +1,11 @@
-import {airEffects,atmosphereParts} from "./m01-atmosphere.mjs";
-import {gunMount} from "./m01-mount.mjs";
+import {airEffects,atmosphereParts} from "./m01-atmosphere.mjs?v=m01-fall3";
+import {gunMount} from "./m01-mount.mjs?v=m01-fall3";
 import {meleeParts} from "./m01-weapons.mjs?v=m01-entry2";
 import {jetPlume} from "./m01-exhaust.mjs";
 import {updateTrail} from "./m01-flight.mjs?v=m01-entry2";
-import {flightVelocity,landingEffect,sonicState} from "./mech-aerospace.mjs?v=m01-entry2";
-import {advanceMechGait,mechGaitLegs,mechFlightRoot,mechFlightPoint} from "./mech-motion.mjs?v=m01-entry2";
-import {advanceMechBoot,mechReady,mechAimTarget,stepMechEVA,MECH_FUEL_MAX} from "./mech-mission.mjs?v=m01-20270102";
+import {flightVelocity,landingEffect,sonicState} from "./mech-aerospace.mjs?v=m01-fall3";
+import {advanceMechGait,mechGaitLegs,mechFlightRoot,mechFlightPoint} from "./mech-motion.mjs?v=m01-fall3";
+import {advanceMechBoot,mechReady,mechAimTarget,stepMechEVA,MECH_FUEL_MAX} from "./mech-mission.mjs?v=m01-fall3";
 // UE original M-01 walker, all dimensions in game metres. This is a game
 // movement and equipment model, not a real machine or weapon specification.
 export const MECH_SPEC=Object.freeze({name:"M-01 汎用作業ロボ",mech:true,displacement:0,ratio:1,mass:8000,wheelRadius:.45,wheelbase:1.5,halfWidth:1.43,halfLength:1.6,maxSpeed:29.1,idleRPM:0,maxRPM:100,maxSteer:1.6,suspensionTravel:.35,eyeHeight:2.18});
@@ -69,9 +69,11 @@ export function stepMech(p,input,dt,{surface=false,space=false,ground,blocked=()
  const stance=surface?(landingRemaining>landingDuration*.46?.17:1):p.standRequested===true?1:0,progress=clamp((p.mechStance??stance)+(stance-(p.mechStance??stance))*Math.min(1,dt*6),0,1);
  const speed=Math.hypot(vx,vz)*(forward<0?-1:1);
  const hull=Math.max(0,(p.hull??200)-(effect?.impactDamage??0));
- const horizontal=Math.hypot(vx,vz),leanTarget=lift>.5&&thrust&&(horizontal>45||input.cruise&&horizontal>5)?Math.min(1.45,Math.atan2(horizontal,Math.max(1,Math.abs(vy)))):0;
+ // Tuck before contact so the feet, not the front armour, absorb the landing.
+ const flare=clamp((lift-1)/Math.max(5,-vy*.85),0,1);
+ const horizontal=Math.hypot(vx,vz),leanTarget=spread>.001&&!thrust?spread*flare*Math.PI/2:lift>.5&&thrust&&(horizontal>45||input.cruise&&horizontal>5)?Math.min(1.45,Math.atan2(horizontal,Math.max(1,Math.abs(vy)))):0;
  const flightLean=impact||lift<=.05?0:(p.flightLean??0)+(leanTarget-(p.flightLean??0))*Math.min(1,dt*4.5);
- const travelYaw=leanTarget>0?Math.atan2(vx,-vz):yaw,oldVisual=p.flightVisualYaw??yaw;
+ const travelYaw=leanTarget>0&&horizontal>.5?Math.atan2(vx,-vz):yaw,oldVisual=p.flightVisualYaw??yaw;
  const flightVisualYaw=flightLean>.02?oldVisual+Math.atan2(Math.sin(travelYaw-oldVisual),Math.cos(travelYaw-oldVisual))*Math.min(1,dt*6):yaw;
  const strength=effect?.landingStrength??p.landingStrength??0,telemetry=sonicState({...p,x,y:(h??oldY)+lift,z},Math.hypot(vx,vz,vy),(h??oldY)+lift,environment,dt);
  let q={...p,x,z,y:(h??oldY)+lift,yaw,speed,rpm:Math.round(fuel),lift,vx,vz,vy,fuel,charge:fuel,hull,thrust,boost,boostTime,boostMode:lift>.05&&flightEngaged&&fuel>0&&hull>0&&!!p.boostMode,flightEngaged:flightEngaged&&fuel>0&&hull>0,flightLean,flightVisualYaw,upHeld,thrustSide:side,thrustForward:forward,thrustVertical:vy,mechStance:impact?.25:progress,landingRemaining,landingDuration,landingStrength:strength,dustStrength:effect?.dustStrength??p.dustStrength??0,impactSpeed:effect?.impactSpeed??p.impactSpeed??0,impactRadius:effect?.impactRadius??p.impactRadius??0,landingSerial:(p.landingSerial??0)+(impact?1:0),flightMode:lift>.1?(telemetry.freeSpace?"space":thrust?"powered":p.flightEngaged||p.flightMode==="glide"||p.flightMode==="space"||oldLift>30?"glide":"jump"):landingRemaining>0?"landing":input.dash&&Math.abs(speed)>.05?"run":"walk",...telemetry,...advanceMechGait(p,{forward,side,speed,running:!!input.dash,air:lift>.08||landingRemaining>0,dt}),
@@ -97,7 +99,7 @@ export function boardingPose(t){
  const climb=smooth(.38,.59),turn=smooth(.59,.70),sit=smooth(.70,.78),enter=smooth(.78,.91);
  const approach=smooth(.20,.38);
  return {hatch:smooth(0,.2)*(1-smooth(.92,1)),climb,enter,sit,
-  z:-3.38+1.87*approach+.55*climb+1.02*enter,y:.88*climb,
+  z:-2.30+.79*approach+.55*climb+1.02*enter,y:.88*climb,
   turn:Math.PI*turn,step:0,seatZ:.03-.99*smooth(.68,.77)*(1-enter)};
 }
 export function mechVisual(v,p){

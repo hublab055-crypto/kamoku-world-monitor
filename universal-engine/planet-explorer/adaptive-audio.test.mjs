@@ -55,3 +55,11 @@ test('星の旅路 loops a full bar at 104 BPM even when exploration is unavaila
  assert.equal(requests.length,1);
  assert.match(requests[0],/ue-explore-music\.b64$/);
 });
+test("music starts muted even after an old ON setting, preserving alarm and effects levels",()=>{
+ const storage={getItem:()=>JSON.stringify({enabled:true,effectsVolume:.42,alarmVolume:.58})};
+ const audio=new AdaptiveAudio({storage});
+ assert.equal(audio.enabled,false);
+ audio.prepare({});assert.equal(audio.ctx,null);
+ assert.equal(audio.effectsVolume,.42);
+ assert.equal(audio.alarmVolume,.58);
+});

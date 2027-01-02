@@ -97,12 +97,12 @@ export function mechSalvoTargets(p,contacts,range,count=1,preferred=null){
 export function mechParkYaw(p,hub={x:0,z:8.5}){return Math.atan2(hub.x-p.x,p.z-hub.z);}
 const angle=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 export function mountMechPose(p,surface=false,targetYaw=p.yaw){
- return {...p,engine:false,bootRemaining:MECH_BOOT_SECONDS,bootFrom:p.yaw,bootTo:targetYaw,mechStance:surface?1:0,standRequested:surface,fuel:clamp(finite(p.fuel,MECH_FUEL_MAX),0,MECH_FUEL_MAX),charge:clamp(finite(p.fuel,MECH_FUEL_MAX),0,MECH_FUEL_MAX),hull:clamp(finite(p.hull,MECH_HULL_MAX),0,MECH_HULL_MAX),flightEngaged:false,upHeld:0,lift:0,vy:0,aimPitch:0};
+ return {...p,engine:false,bootRemaining:MECH_BOOT_SECONDS,bootFrom:p.yaw,bootTo:targetYaw,mechStance:0,standRequested:surface,fuel:clamp(finite(p.fuel,MECH_FUEL_MAX),0,MECH_FUEL_MAX),charge:clamp(finite(p.fuel,MECH_FUEL_MAX),0,MECH_FUEL_MAX),hull:clamp(finite(p.hull,MECH_HULL_MAX),0,MECH_HULL_MAX),flightEngaged:false,upHeld:0,lift:0,vy:0,aimPitch:0};
 }
 export function advanceMechBoot(p,dt){
  if(!(p.bootRemaining>0))return p;
  const delta=p.bootRemaining-Math.max(0,dt),left=delta<1e-6?0:delta,t=1-left/MECH_BOOT_SECONDS,b=t*t*(3-2*t);
- return {...p,bootRemaining:left,yaw:p.bootFrom+angle(p.bootFrom,p.bootTo)*b,engine:left===0,speed:0,rpm:0};
+ return {...p,bootRemaining:left,mechStance:p.standRequested?b:p.mechStance,yaw:p.bootFrom+angle(p.bootFrom,p.bootTo)*b,engine:left===0,speed:0,rpm:0};
 }
 export function mechCanMount(v){return !!(v?.active&&!v.seated&&!v.carrierDocking?.visitor&&(v.isGrounded?.()||v.orbitalAirlockAllowed?.()));}
 export function mechReady(p){return !!(p?.engine&&!(p.bootRemaining>0)&&p.standRequested!==false);}

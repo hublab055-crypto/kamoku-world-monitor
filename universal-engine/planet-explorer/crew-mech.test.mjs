@@ -97,8 +97,8 @@ test("actual approach UI opens hatch before setting mounted and uses normal stic
  t.after(()=>{delete globalThis.document;delete globalThis.Option;});
  const m=new HangarBuggy(),f=m.fleet,item=f.get(f.purchase("mech")),i={deck:"lower",...f.bayPose(item.bay)};
  const v={active:true,interior:i,isGrounded:()=>true,hatchOpen:true};
- const panel=new El(),container=new El();let movement={};
- const ui=installVehicleFleet(panel,m,{save(){}},()=>v,()=>0,()=>{},null,{container,halt(){},getMechMove:()=>movement,getSteer:()=>0,readPedals:()=>({})});
+ const panel=new El(),container=new El();let movement={},groundContext=null;
+ const ui=installVehicleFleet(panel,m,{save(){}},()=>v,()=>0,()=>{},null,{container,halt(){},getMechMove:()=>movement,getSteer:()=>0,readPedals:()=>({}),getSurfaceContext:()=>groundContext});
  ui.update(.01);
  const popup=container.children.find(e=>e.id==="fleet-approach");
  popup.click({stopPropagation(){},target:{closest:()=>popup.querySelector("[data-mount]")}});
@@ -121,6 +121,30 @@ test("actual approach UI opens hatch before setting mounted and uses normal stic
  movement={forward:1};const old=f.drive.z;ui.update(.05);
  assert.ok(Math.abs(f.drive.z-old)>0.001);
  movement={};ui.update(.05);assert.equal(f.drive.speed,0);
+ const run=n=>{for(let j=0;j<n;j++)ui.update(.05);};
+ run(18);ui.driveAction("park");run(12);
+ assert.ok(f.drive.mechStance>0&&f.drive.mechStance<.8&&item.boardingProgress===0);
+ run(28);assert.equal(f.drive.mechStance,0);assert.equal(item.boardingProgress,1);
+ run(61);assert.equal(f.drive,null);assert.equal(i.buggyMounted,false);
+ popup.click({stopPropagation(){},target:{closest:()=>popup.querySelector("[data-mount]")}});
+ run(40);assert.equal(item.boardingProgress,1);assert.equal(f.drive,null);
+ run(34);assert.ok(f.drive&&i.buggyMounted);
+ // Continue on a small planet with a parked surface mech.
+ f.abort();v.active=false;
+ const controller={nearGround:true,x:0,z:-2,origin:{lat:0,lon:0},locationAt:()=>({lat:0,lon:0}),
+  terrain:{planet:{id:"moon",radiusM:100000,seed:2},sample:()=>({elevationM:100})}};
+ groundContext={controller,bodyId:"moon",canDrive:true,flightGround:()=>100,placePlayer(q){controller.x=q.x;controller.z=q.z;}};
+ item.surfacePose={bodyId:"moon",lat:0,lon:0,yaw:0};
+ const section=panel.children.find(el=>el.querySelector?.("[data-v-vehicle]").value===item.id);
+ const ride=()=>section.click({stopPropagation(){},target:{closest:()=>({dataset:{vAction:"mount"}})}});
+ run(2);ride();run(40);
+ assert.equal(item.boardingProgress,1);assert.equal(f.drive,null);
+ run(34);assert.ok(f.drive.mechStance<.05&&f.drive.bootRemaining>0);
+ run(110);assert.equal(f.drive.mechStance,1);
+ ui.driveAction("park");run(40);assert.equal(f.drive.mechStance,0);assert.equal(item.boardingProgress,1);
+ run(61);assert.equal(f.drive,null);assert.equal(f.surfacePosition(item,groundContext).mechStance,0);
+ ride();run(40);assert.equal(item.boardingProgress,1);assert.equal(f.drive,null);
+ run(34);assert.ok(f.drive.bootRemaining>0);
 });
 
 import {restoreMechSystems,mechEquipmentCommand,mechReady,mechParkYaw,mountMechPose,stepMechEVA,mechAimTarget,MECH_EVA_RADIUS} from "./mech-mission.mjs";

@@ -5,7 +5,7 @@ import {mechNavigationInput,mechNavigationCandidates} from "./mech-navigation.mj
 import {mechFlightPoint} from "./mech-motion.mjs";
 import {launchMechShot} from "./mech-projectiles.mjs";
 import {atmosphereMesh} from "./m01-atmosphere.mjs";
-import {alignCockpitTracer,projectScreen} from "./render.mjs";
+import {accessCamera,alignCockpitTracer,projectScreen} from "./render.mjs";
 import {buggyChaseCamera} from "./buggy-camera.mjs";
 const base={x:0,y:120,z:0,yaw:0,vy:0,vx:0,vz:0,lift:120,mechStance:1,engine:true,flightEngaged:true,fuel:100,spec:MECH_SPEC};
 const world={surface:true,ground:()=>0};
@@ -82,4 +82,40 @@ test("Mach crossing makes one pulse, opens chase framing and leaves a pair of tr
   const m=atmosphereMesh(kind);
   assert.ok(m.positions.every(Number.isFinite)&&Math.max(...m.indices)<m.positions.length/3);
  }
+});
+test("fall assist preserves jumps, then spread rolls the chest toward the ground and slows descent",()=>{
+ const drop={...base,y:2000,lift:2000,flightEngaged:false};
+ let p=drop;
+ for(let i=0;i<120;i++)p=tick(p);
+ assert.ok(p.vy< -75);
+ const speed=-p.vy;
+ p.brakeRequested=true;
+ for(let i=0;i<100;i++)p=tick(p);
+ const chest=mechFlightPoint(p,[0,3,-1]),back=mechFlightPoint(p,[0,3,1]);
+ assert.ok(chest[1]<back[1]-1.97);
+ assert.ok(-p.vy<speed*.6&&p.vy<0);
+ const jump=tick({...drop,y:3,lift:3,vy:-1});
+ assert.ok(jump.vy> -1.3);
+ p.brakeRequested=false;
+ for(let i=0;i<90;i++)p=tick(p);
+ assert.ok(p.flightLean<.01&&p.vy< -60);
+});
+test("the dismount camera follows the parked chassis in local terrain coordinates",()=>{
+ const job={exit:true,at:{x:1300,z:-720,y:48,yaw:Math.PI/2},spot:{x:1302.3,z:-720},item:{boardTime:1},stance:1,elapsed:0};
+ const camera={};
+ const seated=accessCamera(job,camera,1300,-720);
+ assert.equal(seated.pos[1],48.88);
+ const high=camera.eye[1];
+ job.elapsed=2;job.item.boardTime=.4;
+ const ladder=accessCamera(job,camera,1300,-720);
+ assert.ok(camera.eye[1]<high&&ladder.pos[0]>1.4&&ladder.pos[1]>48);
+ job.item.boardTime=0;
+ const ground=accessCamera(job,camera,1300,-720);
+ assert.ok(Math.abs(ground.pos[0]-2.3)<1e-6);
+ assert.equal(ground.pos[1],48);assert.equal(ground.pos[2],0);
+});
+test("spread fall automatically turns feet down for impact",()=>{
+ let p={...base,flightEngaged:false,brakeRequested:true,vy:-32};
+ while(p.lift>2)p=tick(p);
+ assert.ok(p.flightLean<.55);
 });
