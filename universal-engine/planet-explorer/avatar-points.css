@@ -1,12 +1,12 @@
 #avatar-v10-dialog :is(.avatar-v10-grid,.avatar-v10-fields,.avatar-v10-preview,.avatar-v10-heading,.avatar-v10-footer,.avatar-v10-zoom label,form){min-width:0}
 #avatar-v10-dialog :is(.avatar-v10-footer,.avatar-v10-heading){flex-wrap:wrap}
 #avatar-v10-dialog .avatar-v10-zoom input{width:100px}
-#avatar-v10-dialog :is(.point-work,.point-views,.point-back,.point-scale){display:none}
+#avatar-v10-dialog :is(.point-work,.point-views,.point-back,.point-scale,.point-options){display:none}
 #avatar-v10-dialog #avatar-point-open {color:#b8fff1;border-color:#619f9e;background:#17424d}
 #avatar-v10-dialog.point-editing {width:min(940px,calc(100% - 10px));max-width:calc(100% - 10px);overscroll-behavior:contain}
 #avatar-v10-dialog.point-editing form{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 #avatar-v10-dialog.point-editing :is(.avatar-v10-fields,.avatar-v10-footer,[data-player-animal],.avatar-v10-heading button[type=submit]),
-#avatar-v10-dialog.point-editing .avatar-v10-preview>:not(canvas,.point-views,.point-scale,output[role=status]){display:none!important}
+#avatar-v10-dialog.point-editing .avatar-v10-preview>:not(canvas,.point-views,.point-scale,.point-options,output[role=status]){display:none!important}
 #avatar-v10-dialog.point-editing .point-back{display:block}
 #avatar-v10-dialog.point-editing .avatar-v10-grid{grid-template-columns:minmax(0,1fr) minmax(320px,.92fr)}
 #avatar-v10-dialog.point-editing .avatar-v10-preview{position:sticky;top:0;background:#112637;z-index:1;grid-template-columns:minmax(0,1fr);padding-bottom:4px}
@@ -38,3 +38,18 @@
 #avatar-v10-dialog .avatar-v10-fields>*{min-width:0}
 #avatar-v10-dialog.point-editing button{touch-action:manipulation}
 #avatar-v10-dialog .avatar-v10-fields [hidden]{display:none!important}
+
+#avatar-v10-dialog.point-editing .point-options{display:flex;position:absolute;left:6px;top:6px;gap:5px}
+#avatar-v10-dialog .point-options button{font-size:12px;background:#0c2335dc;padding:4px 8px;min-height:32px;border-color:#62869a}
+#avatar-v10-dialog .point-options button[aria-pressed=true]{border-color:#80dcd2;background:#155651ee}
+#avatar-v10-dialog .point-proportions{border:1px solid #35566a;background:#152e41;border-radius:7px;font-size:12px;color:#d2e7f3}
+#avatar-v10-dialog .point-proportions summary{cursor:pointer;line-height:34px;padding-inline:10px;font-size:13px}
+#avatar-v10-dialog .point-proportions div{padding:0 8px 8px}
+#avatar-v10-dialog .point-proportions label{display:grid;grid-template-columns:minmax(82px,.85fr) minmax(70px,1.6fr) minmax(76px,1fr);align-items:center;gap:6px}
+#avatar-v10-dialog .point-proportions input{width:100%;min-width:0;margin:0;accent-color:#85e4d5;height:34px}
+#avatar-v10-dialog .point-proportions output{text-align:right;color:#a0eada}
+#avatar-v10-dialog .point-proportions button{font-size:12px;width:100%;margin-top:4px}
+@media(max-width:690px){
+ #avatar-v10-dialog.point-editing .avatar-v10-preview canvas{height:clamp(148px,25dvh,272px)}
+ #avatar-v10-dialog .point-options button{font-size:11px;min-height:30px;padding-inline:6px}
+}

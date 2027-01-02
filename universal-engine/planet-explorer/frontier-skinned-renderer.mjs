@@ -16,10 +16,10 @@ import {buildEyePalette,advanceEyeContact,cameraHeadLook,eyeCameraShifts,smoothE
 import {refineAvatarFace,useAvatarFaceDetail} from "./avatar-detail.mjs?v=20270101-person-detail-merge";
 import {actorPhase,humanBuild} from "./avatar-human-motion.mjs?v=wrist4";
 import {avatarBaseModel,avatarModelScale,avatarMeshPalette,avatarModelProfile,juvenileAvatar,avatarSafeOutfit,avatarSafeAppearance} from "./avatar-model-profiles.mjs?v=trio23-rin24-rin41c";
-import {avatarHeadFrame,avatarSurfaceParams,avatarViewOrigin,AVATAR_SURFACE_GLSL} from "./avatar-surface.mjs?v=trio23-rin41c";
+import {avatarHeadFrame,avatarSurfaceParams,avatarViewOrigin,AVATAR_SURFACE_GLSL} from "./avatar-surface.mjs?v=trio23-rin41c-points2";
 import {shipSeatOffset} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
 import {deformAvatarV10Face} from "./avatar-v10-face.mjs?v=1";
-import {deformAvatarReviewFace} from "./avatar-review-face.mjs?v=trio23-rin24-rin41c-points1";
+import {deformAvatarReviewFace} from "./avatar-review-face.mjs?v=trio23-rin24-rin41c-points2";
 import {reviewShaderParams,reviewHairPreset} from "./avatar-review-adapter.mjs?v=trio23-rin41c";
 import {shaderBodyParams,shaderSwimParams,isBodySurface} from "./avatar-v10-body.mjs?v=20261114-body";
 import {createAvatarV10BodyMesh,createAvatarV10FootMeshes} from "./avatar-v10-body-mesh.mjs?v=20261115-feet";
@@ -612,7 +612,7 @@ export class SkinnedFrontierAsset{
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-   this.u=Object.fromEntries(["uVP","uAvatar","uNode","uBones","uSkin","uMorph","uMuscles","uNuance","uLeftShell","uRightShell","uScale","uCenter","uLight","uColorTexture","uTextured","uLinearColor","uGloves","uGloveColor","uLinearShape","uBodyTop","uBodyMid","uBodyLow","uReviewA","uReviewB","uReviewC","uReviewD","uReviewVol","uReviewShape","uReviewFirm","uReviewHair","uReviewMotion","uReviewHairMesh","uStudySculpt","uStudyLimbs","uStudyMotion","uStudyLandmarks","uOpacity","uProfileTint","uProfileHair","uLipShape","uMouth","uNeckShade","uJaw","uSpeech","uOral","uPortrait","uFaceTone","uBrunettePalette","uHairline","uCharacter","uSoftFringe","uSoftPortrait","uComplexion","uEyeStyle","uDial","uCase","uSurfaceParams","uHeadFrame","uViewOrigin","uEyePalette","uEyeGrid","uEyeShift","uSwimBody","uSwimFabric","uSwimStyle","uSwimColor","uAnatomy"].map(k=>[k,gl.getUniformLocation(this.program,k)]));
+   this.u=Object.fromEntries(["uVP","uAvatar","uNode","uBones","uSkin","uMorph","uMuscles","uNuance","uLeftShell","uRightShell","uScale","uCenter","uLight","uColorTexture","uTextured","uLinearColor","uGloves","uGloveColor","uLinearShape","uBodyTop","uBodyMid","uBodyLow","uReviewA","uReviewB","uReviewC","uReviewD","uReviewVol","uReviewShape","uReviewFirm","uReviewHair","uReviewMotion","uReviewHairMesh","uStudySculpt","uStudyLimbs","uStudyMotion","uStudyLandmarks","uOpacity","uProfileTint","uProfileHair","uLipShape","uMouth","uNeckShade","uJaw","uSpeech","uOral","uPortrait","uFaceTone","uBrunettePalette","uHairline","uCharacter","uSoftFringe","uHidePreviewHair","uSoftPortrait","uComplexion","uEyeStyle","uDial","uCase","uSurfaceParams","uHeadFrame","uViewOrigin","uEyePalette","uEyeGrid","uEyeShift","uSwimBody","uSwimFabric","uSwimStyle","uSwimColor","uAnatomy"].map(k=>[k,gl.getUniformLocation(this.program,k)]));
   }catch(error){this.destroy();throw error;}
  }
  get triangles(){return this.rig.triangles+this.detailTriangleDelta;}
@@ -823,9 +823,11 @@ export class SkinnedFrontierAsset{
   gl.uniform3fv(this.u.uReviewShape,asFloat(review.shape));
   gl.uniform3fv(this.u.uReviewFirm,asFloat(review.firmness));
   const model=opts.fit?.model;
+  const hidePreviewHair=id==="editor"&&opts.hidePreviewHair===true;
+  gl.uniform1i(this.u.uHidePreviewHair,hidePreviewHair?1:0);
   const signatureCut=identity?.cut&&!opts.fit?.preserveOriginal&&review.appearance.hairStyle==="original";
   gl.uniform1i(this.u.uSoftFringe,signatureCut&&identity.wispy&&!review.hideHair&&!opts.firstPerson?1:0);
-  const centerStyle=["type19","type26","type32","type34"].includes(opts.fit?.model)&&review.appearance.hairStyle==="long";
+  const centerStyle=!hidePreviewHair&&["type19","type26","type32","type34"].includes(opts.fit?.model)&&review.appearance.hairStyle==="long";
   const preset=opts.fit?.preserveOriginal?[1,1]:reviewHairPreset(review.appearance.hairStyle);
   gl.uniform2fv(this.u.uReviewHair,asFloat([
    (preset[0]-1)+review.hair[0],(preset[1]-1)+review.hair[1]
@@ -925,7 +927,7 @@ export class SkinnedFrontierAsset{
    // First-person cabin view keeps the fitted body/arms/legs, not the
    // wearer’s face and hair in front of the headset cameras.
    if(opts.firstPerson&&/(?:head|face|hair|eyebrow|eyelash|eye|nose|mouth|ear|neck)/i.test(source.name||""))continue;
-   if(review.hideHair&&/(?:layered hair|hair)/i.test(source.name||""))continue;
+   if((review.hideHair||hidePreviewHair)&&/hair/i.test(source.name||""))continue;
    // Neutral base-body mannequin excludes removable wardrobe geometry.
    if(source.wardrobe&&!source.wardrobe.includes(renderedOutfit)&&
      !(useProcedural&&isAvatarHandDetail(source)))continue;

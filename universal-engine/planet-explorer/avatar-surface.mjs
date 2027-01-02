@@ -72,7 +72,7 @@ uniform vec4 uSurfaceParams,uViewOrigin,uHeadFrame;
 #ifdef UE_PORTRAIT
 // Pigment density across the nose, lash contrast, and cheek warmth.
 uniform vec3 uComplexion;
-uniform bool uSoftPortrait,uSoftFringe;
+uniform bool uSoftPortrait,uSoftFringe,uHidePreviewHair;
 #endif
 uniform mat4 uAvatar;
 in vec3 vSurfacePosition;
@@ -279,7 +279,7 @@ vec3 avatarSurfaceLighting(vec3 base,vec3 rawNormal,vec3 rest,vec3 light){
    float blush=front*exp(-dot(cheek,cheek));
    // Occlusion from the fringe and side locks, in the head's rest frame.
    // The falloff follows the brow rather than the camera orientation.
-   if(uCharacter||uHairline){
+   if(!uHidePreviewHair&&(uCharacter||uHairline)){
     float part=abs(head.x*1000.);
     float curve=73.-.0069*part*part;
     if(!uHairline)curve+=6.+clamp(head.x*280.,-14.,14.);
