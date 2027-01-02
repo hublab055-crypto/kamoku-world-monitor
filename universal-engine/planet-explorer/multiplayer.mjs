@@ -1,4 +1,4 @@
-import {onlineRoom,loadPeer} from "./internet-crew.mjs?v=3";
+import {onlineRoom,loadPeer} from "./internet-crew.mjs?v=5";
 // The renderer publishes only walking poses. No remote player enters the local squad.
 const messages=["集合！","ついてきて","了解！","助けて！"];
 const peers=new Map();
@@ -99,7 +99,10 @@ async function internet(room,owner){
   const Peer=await loadPeer().catch(()=>null);
   if(socket!==attempt)return;
   socket=onlineRoom({Peer,room,owner,name:$("crew-name").value,read:readPose,
-   status:text=>{$("crew-status").textContent=text;},
+   status:text=>{
+    $("crew-status").textContent=text;
+    if(joined&&text.includes("再接続"))$("crew-button").textContent="再接続中…";
+   },
    fail:message=>{
     leave(message);
     if(!$("crew-dialog").open)$("crew-dialog").showModal();
@@ -120,7 +123,7 @@ async function internet(room,owner){
     const host=list[0]?.pose;
     if(!hosting&&!met&&host){
      met=true;
-     if(host.zone.startsWith("ship:"))meetHost?.();
+     if(host.zone.startsWith("ship:"))meetHost?.(host,slot,list);
     }
    }
   });
@@ -211,4 +214,20 @@ export function present(renderer,local,dt,locate,draw){
    p.label.style.top=100*screen.v+"%";
   }
  }
+}
+
+// Enter only the temporary cabin preview, never move a player in an active save.
+export function meetingSpot(interior,host,slot,roster){
+ const deck=host.zone.slice(5);
+ if(!["upper","lower"].includes(deck))return null;
+ const others=roster.filter(m=>m.id!==slot&&m.pose?.zone===host.zone);
+ for(const radius of [2.4,1.6,3.2]){
+  for(const offset of [0,1,-1,2,-2,3,-3,4,-4,5,-5,6]){
+   const angle=host.yaw+(offset+[0,0,0,1,-1,2,-2,3,-3][slot])*Math.PI/6;
+   const x=host.x+radius*Math.sin(angle),z=host.z-radius*Math.cos(angle);
+   if(!interior.canOccupy(x,z,{deck})||others.some(({pose:p})=>Math.hypot(x-p.x,z-p.z)<.8))continue;
+   return {x,z,deck,yaw:Math.atan2(host.x-x,z-host.z)};
+  }
+ }
+ return null;
 }
