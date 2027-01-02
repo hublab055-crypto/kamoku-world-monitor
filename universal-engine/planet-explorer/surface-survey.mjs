@@ -1,5 +1,5 @@
 import {habitatAt} from "./surface-ecology.mjs";
-import {cloudWind} from "./ground-clouds.mjs?v=ecology1";
+import {cloudWind,cloudDescription} from "./ground-clouds.mjs?v=weather2";
 import {plantSpec} from "./plant-catalog.mjs?v=ecology1";
 import {FAUNA_CATALOG} from "./fauna.mjs?v=ecology1";
 
@@ -83,7 +83,7 @@ export function refreshSurvey(dialog,{planet,site,weather,climate,controller,ren
  get("alt").textContent="標高 "+Math.round(site.elevationM)+" m";
  const wind=cloudWind(climate,controller.lat,planet.timeDays);
  get("sky").textContent=skyName(climate,air)+"　"+climate.temperatureC.toFixed(1)+" °C";
- get("wind").textContent=air<.05?"降水なし":"雲量 "+Math.round(climate.cloudCover*100)+"%　"+
+ get("wind").textContent=air<.05?"降水なし":cloudDescription(climate)+"　雲量 "+Math.round(climate.cloudCover*100)+"%　"+
   direction(wind.eastMps,wind.northMps)+"へ "+Math.hypot(wind.eastMps,wind.northMps).toFixed(1)+" m/s";
  forecast(planet,weather,site,air).forEach((f,i)=>{
   const tile=get("forecast").children[i];
