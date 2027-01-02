@@ -54,8 +54,9 @@ test("wire reels toward live target and releases on proximity, fuel loss or lost
 test("vapor follows flight path with bounded lifetime in atmosphere",()=>{
  const p={...base,y:8000,airDensity:.4,thrust:true,vx:0,vy:0,vz:-200};
  for(let i=0;i<300;i++){p.z-=5;p.trail=updateTrail(p,.025);}
- assert.ok(p.trail.length>10&&p.trail.length<=24);
- assert.deepEqual(updateTrail({...p,thrust:false},2.1),[]);
+ assert.ok(p.trail.length>10&&p.trail.length<=76);
+ assert.ok(updateTrail({...p,thrust:false},5).length>0);
+ assert.deepEqual(updateTrail({...p,thrust:false},12.1),[]);
  for(const q of [{y:900},{freeSpace:true},{airDensity:0},{vz:12}])assert.deepEqual(updateTrail({...p,trail:[],...q},.025),[]);
 });
 test("both grips center sights and converge on the reticle",()=>{

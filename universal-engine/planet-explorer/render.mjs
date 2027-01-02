@@ -2,7 +2,7 @@ import {meshBounds,outsideView,floorHidesHangar,aboveForwardWorkshop,enclosedLow
 import {districtGLSL} from "./district-shader.mjs";
 import {AerialScene,orbitFrame,plantSectors,visibleRanges} from "./aerial-scene.mjs";
 import {precipitationProgram,particleCount} from "./precipitation.mjs";
-import {atmosphereMesh,atmosphereShader} from "./m01-atmosphere.mjs?v=m01-fall3";
+import {atmosphereMesh,atmosphereShader} from "./m01-atmosphere.mjs?v=m01-water7";
 import {shipPlumes} from "./ship-thrust.mjs?v=manta1";
 import {paired,underside,riser} from "./hull-clearance.mjs";
 import {exhaustFragment} from "./m01-exhaust.mjs";
@@ -21,7 +21,7 @@ import {largeShuttlePose} from "./large-ship.mjs?v=20261231-rescue-ring";
 import {spokeGeometry,spokeLiftPose,spokeDistrictMatrix} from "./station-spokes.mjs";
 import {ENGINE_ROOM,GENERATOR,RESERVE_BANK,ENGINE_PANEL} from "./ship-engine-room.mjs";
 
-import {mechVisual,boardingPose} from "./crew-mech.mjs?v=m01-line5";
+import {mechVisual,boardingPose} from "./crew-mech.mjs?v=m01-water7";
 import {cityGreeneryGeometry,ringGreenerySector,greenerySectorCenter,GREENERY_SECTOR_LENGTH} from "./station-greenery-geometry.mjs?v=20261228-water-core";
 import {CREW_CABINS} from "./ship-cabin-life.mjs?v=orbit367";
 import {personalCabinGeometry} from "./ship-personal-cabin-geometry.mjs?v=orbitHD";
@@ -78,7 +78,7 @@ import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
 import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20270101-departure-rescue";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=groom15-m01-entry2";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=m01-water7";
 import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=faces12";
 import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=manta1";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
@@ -107,7 +107,7 @@ import {sailingShipGeometry} from "./sailing-ship-geometry.mjs?v=0.8k-ship-deck"
 import {shipCabinGeometry,CABIN_FURNITURE} from "./ship-cabin-geometry.mjs?v=0.8m-living-cabin-r2";
 import {shipLocalToWorld,shipWorldToLocal,isShipWalkable,SHIP_HELM,SHIP_DOOR} from "./shipboard.mjs?v=0.8n-crew-walking";
 import {isAquaticAction,swimmingPresentation} from "./swim-motion.mjs?v=0.8q-splash";
-import {SEA_SITE_TYPES,seabedPatch} from "./ocean-exploration.mjs?v=0.8o-seabed";
+import {SEA_SITE_TYPES,seabedPatch,waterSurfaceHeight} from "./ocean-exploration.mjs?v=m01-water7";
 import {orbitalTerrainTier,buildOrbitalTerrainTile} from "./orbit-terrain-lod.mjs?v=approach2";
 import {globeIslandGeometry} from "./island-visuals.mjs?v=0.8p-island-globe";
 import {buildOriginalModel} from "../original-assets/original-models.mjs";
@@ -120,7 +120,7 @@ import {rotZ} from "./rig.mjs?v=0.8p-fishing-motion";
 import {CameraController} from "./camera-controller.mjs";
 import {fogForGround,normalizeFogMode,sceneryRadiusForQuality,AdaptiveTerrainLOD} from "./atmosphere-lod.mjs";
 import {environmentOptics,opticalFog,colonyHaze,softShadowGeometry,SKY_VERT,SKY_FRAG} from "./environment-optics.mjs?v=continuous-fall-2";
-import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=groom15-m01-entry2";
+import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=m01-water7";
 import {CATALOG} from "./lifestyle.mjs";
 import {enemyMotion,HUMANOID_MONSTERS} from "./enemy-motion.mjs";
 import {furnitureGeometry,campGeometry,flameGeometry,dishGeometry} from "./lifestyle-geometry.mjs";
@@ -193,7 +193,7 @@ export function accessCamera(job,camera,cx=0,cz=0){
  camera.target=local(0,1.38+high,-.53);camera.fovDeg=61;
  const f=Math.min(1,item.boardTime/.2),pos=local(0,pose.y+pose.step,pose.z);
  pos[0]+=(spot.x-cx-pos[0])*(1-f);pos[2]+=(spot.z-cz-pos[2])*(1-f);
- return {pose,pos,yaw:-at.yaw+pose.turn};
+ return {pose,pos,yaw:-at.yaw+pose.turn,concealed:pose.hatch<.15&&item.boardTime>.88||job.exit&&job.elapsed<1.25};
 }
 export function projectScreen(vp,p){
  const x=vp[0]*p[0]+vp[4]*p[1]+vp[8]*p[2]+vp[12];
@@ -2743,10 +2743,11 @@ export class ExplorerRenderer{
   }
   drawMechPilot(pilotEntry,vp,dt,suitOn){
    if(pilotEntry){
+    if(pilotEntry.concealed)return;
     const {pose,pos,yaw}=pilotEntry;
-    const base=multiply4(translate(...pos),multiply4(rotateY(yaw),rotX(.14*Math.sin(Math.PI*pose.climb))));
-    if(!this.drawAvatarV10("player",vp,base,[.72,.9,1],dt,{motion:pose.sit>0?"Seated":"walk",moving:pose.sit===0,spaceSuit:suitOn,seatBlend:pose.sit,shipSeatTop:pose.sit>0?.53:undefined})){
-     this.drawArticulated(vp,translate(...pos),{yaw,moving:pose.sit===0,totalDistanceM:pose.climb*2,walkSpeed:1.6},[.72,.9,1],dt,this.animator,this.expression,{action:pose.sit>0?"sit":"idle",progress:pose.enter});
+    const base=multiply4(translate(...pos),multiply4(rotateY(yaw),rotX(.10*pose.grip)));
+    if(!this.drawAvatarV10("player",vp,base,[.72,.9,1],dt,{motion:pose.sit>0?"Seated":pose.walking?"walk":"idle",moving:pose.walking,gesture:pose.grip>0?{motion:"mech_ladder",time:pose.phase,grip:pose.grip}:null,spaceSuit:suitOn,seatBlend:pose.sit,shipSeatTop:pose.sit>0?.53:undefined})){
+     this.drawArticulated(vp,translate(...pos),{yaw,moving:pose.walking||pose.grip>0,totalDistanceM:pose.climb*2,walkSpeed:1.6},[.72,.9,1],dt,this.animator,this.expression,{action:pose.sit>0?"sit":"idle",progress:pose.enter});
     }
    }
   }
@@ -5364,9 +5365,9 @@ export class ExplorerRenderer{
   const p=shipWorldToLocal(here.x-this.cx,here.z-this.cz,boat.yaw,hit[0],hit[2]);
   return isShipWalkable(p.x,p.z,cabin?"cabin":"deck")?p:null;
  }
- drawSeabed(vp,light,s){
+ drawSeabed(vp,light,s,submerged=false){
   this.screenUnderseaSites=[];
-  if(s.travelMode!=="dive"||!this.marine)return;
+  if((s.travelMode!=="dive"&&!submerged)||!this.marine)return;
   const key=this.seabedAnchor;
   if(!key||Math.hypot(s.x-key.x,s.z-key.z)>35||
     key.lat!==s.origin.lat||key.lon!==s.origin.lon){
@@ -5561,7 +5562,7 @@ export class ExplorerRenderer{
   const px=viewS.x-this.cx,pz=viewS.z-this.cz;
   const currentSurface=terrainSurface(this.terrain,s.lat,s.lon);
   const ground=currentSurface.elevationM;
-  const waterY=Number.isFinite(currentSurface.waterLevelM)?currentSurface.waterLevelM:0;
+  const waterY=buggyPose?.inWater?waterSurfaceHeight(currentSurface):Number.isFinite(currentSurface.waterLevelM)?currentSurface.waterLevelM:0;
   let marinePose=["swim","dive"].includes(s.travelMode)?
     swimmingPresentation(s.travelMode,s.moving,waterY,this.marine?.depthM||0,this.marineClock,this.marine?.swimStyle,this.marine?.seabedWalking):null;
   if(s.travelMode==="swim"&&this.marine?.entrySeconds>0){
@@ -5580,7 +5581,7 @@ export class ExplorerRenderer{
   const eyeY=(buggyPose?.y??feet)+(buggyPose?.spec?.eyeHeight??1.35),lookPitch=buggyLook?.pitch??0;
   const camera=aiming?portableAvatarView({px,pz,feet,yaw:camYaw,pitch:this.playerPortablePitch||0}):buggyDriver?cameraInRenderPatch(buggyChaseCamera(buggyDriver.pose,{
    lookYaw:-(buggyLook?.yaw??0),lookPitch:buggyLook?.pitch??0,
-   ground:(x,z)=>{const geo=geoOffset(s.origin.lat,s.origin.lon,x,z,this.planet.radiusM);return terrainSurface(this.terrain,geo.lat,geo.lon).elevationM;}
+   ground:buggyPose?.inWater?null:(x,z)=>{const geo=geoOffset(s.origin.lat,s.origin.lon,x,z,this.planet.radiusM);return terrainSurface(this.terrain,geo.lat,geo.lon).elevationM;}
   }),this.cx,this.cz):drivingBuggy&&buggyPose?{eye:[px,eyeY,pz],target:[px+Math.sin(camYaw)*Math.cos(lookPitch),eyeY+Math.sin(lookPitch),pz+Math.cos(camYaw)*Math.cos(lookPitch)],fovDeg:108,heightM:2.5,marker:false}:room?{
    eye:[room.x-this.cx+1.5,room.height+8.1,room.z-this.cz+4.4],
    target:[s.x-this.cx,room.height+1,s.z-this.cz-.55],
@@ -5613,7 +5614,7 @@ export class ExplorerRenderer{
   };
   const sunlight=this.planet.illumination(focusGeo.lat,focusGeo.lon);
    const climate=this.sceneWeather?.sample(focusGeo.lat,focusGeo.lon,focusGround);
-   const underwater=s.travelMode==="dive",mr=this.xrView?.mode?.startsWith("mr-");
+   const underwater=s.travelMode==="dive"||!!(buggyPose?.inWater&&camera.eye[1]<waterY),mr=this.xrView?.mode?.startsWith("mr-");
    const heightM=Math.max(0,camera.eye[1]-focusGround);
    const optics=environmentOptics({planet:this.planet,lat:focusGeo.lat,lon:focusGeo.lon,pressure:bodyById(this.planet.id)?.pressure??1,weather:climate,heightM,quality:detail,underwater});
    const light=optics.sun;
@@ -5626,7 +5627,7 @@ export class ExplorerRenderer{
    if(!mr&&!underwater)gl.uniform4f?.(this.uSceneTint,...optics.tint,1);
    // Draw kilometer-scale mountains before the collision mesh, without writing
   // depth. The full-detail foreground always wins even where LODs overlap.
-  if(this.distantLandscape&&s.travelMode!=="dive"){
+  if(this.distantLandscape&&!underwater){
    gl.depthMask(false);
    this.drawMesh(this.distantLandscape,multiply4(vp,translate(
      this.distantCenter.cx-this.cx,0,this.distantCenter.cz-this.cz)),light,1,.83);
@@ -5661,7 +5662,7 @@ export class ExplorerRenderer{
   }
   gl.uniform1f(this.uWeather,(climate?.precipitationIntensity||0)*(climate?.precipitation==="snow"?-1:1));
   gl.uniform4f?.(this.uSkid,...scarUniform(this.monitorStory,this.planet,s.origin,this.cx,this.cz));
-  if(s.travelMode==="dive"){
+  if(underwater||buggyPose?.inWater){
    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
    this.drawMesh(this.patch,vp,light,.5,.66);
    gl.depthMask(true);gl.disable(gl.BLEND);
@@ -5688,7 +5689,7 @@ export class ExplorerRenderer{
    const ripple=multiply4(translate(s.x-this.cx,waterY+.07,s.z-this.cz),size);
    this.drawMesh(this.selectionRing,multiply4(vp,ripple),light,1,.94,[.60,.91,1]);
   }
-  if(!high)this.drawSeabed(vp,light,s);
+  if(!high)this.drawSeabed(vp,light,s,buggyPose?.inWater);
   if(!mr&&!underwater&&!room&&!cabinActive)this.aerial.draw(this,vp,light);
   for(const mesh of this.meadow)this.drawInstancedMesh(mesh,vp,light,1,.72);
    for(const mesh of this.trees)this.drawInstancedMesh(mesh,vp,light,1,.58);
