@@ -1,4 +1,4 @@
-import {onlineRoom,loadPeer} from "./internet-crew.mjs?v=13";
+import {onlineRoom,loadPeer} from "./internet-crew.mjs?v=13-ops1";
 import {playerLook,animals,animalStyle} from "./player-animal.mjs?v=9";
 // Remote players are drawn separately from the local squad.
 import {voiceChat} from "./crew-voice.mjs?v=6";

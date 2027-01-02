@@ -1,4 +1,4 @@
-import {safeNav,forViewer} from "./universe-net.mjs?v=13";
+import {safeNav,forViewer} from "./universe-net.mjs?v=13-ops1";
 import {sector,controls,stepSector,validSector} from "./fleet-sector.mjs?v=12";
 import {sharedFields,allocate} from "./shared-flight.mjs?v=13";
 import {relay} from "./crew-relay.mjs?v=5";

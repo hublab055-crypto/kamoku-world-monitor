@@ -1,3 +1,4 @@
+import {wakeKind} from "./mech-wake.mjs";
 import {bodyById} from "./solar-system.mjs?v=20261112-warp";
 import {safeWorld,worldState} from "./shared-flight.mjs?v=13";
 import {geoLocal,geoOffset} from "./geo.mjs?v=wilds1";
@@ -22,7 +23,7 @@ export function safeNav(n){
   from:body(n.from),to:body(n.to),along:num(n.along,100),side:num(n.side,100),up:num(n.up,100),
   yaw:num(n.yaw,36000),pitch:num(n.pitch,36000),warp:!!n.warp,open:!!n.open,
   pad:site(n.pad),ground:site(n.ground),mech:m&&["M01","M02"].includes(m.frame)?
-   {frame:m.frame,space:!!m.space,x:num(m.x),y:num(m.y),z:num(m.z),yaw:num(m.yaw),moving:!!m.moving}:null,
+   {frame:m.frame,space:!!m.space,x:num(m.x),y:num(m.y),z:num(m.z),yaw:num(m.yaw),moving:!!m.moving,...(m.wake===1||m.wake===2?{wake:m.wake}:{})}:null,
   world:n.world?safeWorld(n.world):undefined};
 }
 // Send the interior only to occupants of that hull. Keep unrelated inventories out of the packet.
@@ -50,7 +51,7 @@ export function sampleNav(c,key,accept,subscribed){
   from:v?.originId,to:v?.destinationId,along:v?.inWarp?v.warpProgress:v?.routeAlong,
   side:v?.crossTrack,up:v?.routeVertical,yaw:v?.attitudeYawDeg,pitch:v?.pitchDeg,warp:v?.inWarp,
   open:active?v.hatchOpen:ship?.hatchOpen,
-  mech:drive&&{frame:drive.spec?.frame==="M02"?"M02":"M01",space:!!drive.space,x:drive.x,y:drive.y,z:drive.z,yaw:drive.yaw,moving:Math.abs(drive.speed||0)>.2},
+  mech:drive&&{wake:wakeKind(drive),frame:drive.spec?.frame==="M02"?"M02":"M01",space:!!drive.space,x:drive.x,y:drive.y,z:drive.z,yaw:drive.yaw,moving:Math.abs(drive.speed||0)>.2},
   world:active&&accept&&subscribed?worldState(v,b,planet.timeDays):null});
 }
 export function ramp(pad,radius){

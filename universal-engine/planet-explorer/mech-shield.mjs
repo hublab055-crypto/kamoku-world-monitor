@@ -47,10 +47,12 @@ export function shieldParts(p,emit){
  const [x,y,z]=flash>0?pulse.axis:[-p.vx,-p.vy,-p.vz];
  if(!(Math.hypot(x,y,z)>.001))return;
  const level=Math.min(1.25,.78*flight+1.25*Math.sqrt(flash));
- const details=[1,1.095,1.19].map((scale,i)=>({
+ const details=[1,1.095,1.19].map((factor,i)=>{
+  const scale=.6*factor;
+  return {
   shape:"shield",x:0,y:0,z:0,w:scale,h:scale,d:scale,
   jet:[p.jetTime||0,level,5+i],color:[1,1,1]
- }));
+ };});
  emit("shield",[p.x,(p.y??0)+2.7,p.z],details,Math.atan2(x,z),Math.atan2(-y,Math.hypot(x,z)));
 }
 

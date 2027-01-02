@@ -1,8 +1,8 @@
 // M02 shares the M01 cockpit, joints, couplings and folded parking envelope.
 import {jetPlume} from "./m01-exhaust.mjs";
 export const M02_LOADOUT=Object.freeze({hand:"autocannon",left:"sword",shoulder:"missile"});
-export const M02_PROFILE=Object.freeze({frame:"M02",name:"M-02 高機動型",mass:6900,
- airSpeed:2250,spaceSpeed:18000,boostDelay:.35,acceleration:1.45,boostCost:.56});
+export const M02_PROFILE=Object.freeze({frame:"M02",name:"M-02 中型高機動戦闘機体",mass:6900,
+ airSpeed:2250,spaceSpeed:18000,boostDelay:.35,acceleration:1.75,boostCost:.56});
 export const frameLabel=item=>item?.spec?.frame==="M02"?"M-02":"M-01";
 
 export function updateWings(previous,q,dt){

@@ -9,25 +9,39 @@ export const MECH_HULL_MAX=200;
 const HEAT={cannon:22,missile:22,autocannon:7,shotgun:16};
 const AMMO={cannon:12,missile:8,autocannon:100,shotgun:8};
 const GEAR=["none","cannon","missile","autocannon","shotgun","sword","hammer","axe","drill","grapple"];
-export function restoreMechSystems(raw={}){
+export const mechFuelMax=p=>(p?.spec?.frame??p?.frame)==="M02"?400:MECH_FUEL_MAX;
+export const mechCapacity=(id,s)=>id==="missile"&&s?.frame==="M02"?12:AMMO[id]??0;
+export function restoreMechSystems(raw={},frame=raw?.frame){
+ const interceptor=frame==="M02",max=mechFuelMax({frame});
  const equipment=Object.fromEntries(GEAR.map(k=>{
-  const s=raw?.equipment?.[k]??{},cap=AMMO[k]??0;
+  const s=raw?.equipment?.[k]??{},cap=mechCapacity(k,{frame});
   // One-time capacity upgrade for existing vehicles: preserve ammunition
   // already consumed, add only the new capacity, and mark the saved schema.
   const legacyCap=k==="missile"?4:k==="autocannon"?40:cap;
-  const increase=!(raw?.version>=2)&&raw?.equipment?.[k]?cap-legacyCap:0;
-  const loaded=finite(s.loaded,cap-increase)+increase,reserve=finite(s.reserve,(cap-increase)*2)+increase*2;
-  return [k,{condition:clamp(finite(s.condition,100),0,100),loaded:clamp(Math.floor(loaded),0,cap),reserve:clamp(Math.floor(reserve),0,cap*2),uses:clamp(Math.floor(finite(s.uses)),0,1000000),heat:clamp(finite(s.heat),0,100),overheat:finite(s.heat)>=100||!!s.overheat&&finite(s.heat)>35,jam:!!s.jam,spent:!!s.spent&&!!cap,ejectRemaining:s.spent&&cap?clamp(finite(s.ejectRemaining,.16),0,.16):0,reloadRemaining:cap&&!s.spent?clamp(finite(s.reloadRemaining,0),0,1):0}];
+  const increase=!(raw?.version>=2)&&raw?.equipment?.[k]?AMMO[k]-legacyCap:0;
+  let loaded=finite(s.loaded,cap-increase)+increase,reserve=finite(s.reserve,k==="missile"?24-cap-increase*2:(cap-increase)*2)+increase*2;
+  if(interceptor&&k==="missile"&&!s.spent&&!s.reloadRemaining&&raw?.frame!=="M02"){
+   const n=Math.min(Math.max(0,cap-loaded),Math.max(0,reserve));loaded+=n;reserve-=n;
+  }
+  return [k,{condition:clamp(finite(s.condition,100),0,100),loaded:clamp(Math.floor(loaded),0,cap),reserve:clamp(Math.floor(reserve),0,k==="missile"?Math.min(16,24-clamp(Math.floor(loaded),0,cap)):cap*2),uses:clamp(Math.floor(finite(s.uses)),0,1000000),heat:clamp(finite(s.heat),0,100),overheat:finite(s.heat)>=100||!!s.overheat&&finite(s.heat)>35,jam:!!s.jam,spent:!!s.spent&&!!cap,ejectRemaining:s.spent&&cap?clamp(finite(s.ejectRemaining,.16),0,.16):0,reloadRemaining:cap&&!s.spent?clamp(finite(s.reloadRemaining,0),0,1):0}];
  }));
- return {version:3,autoRepair:raw?.autoRepair===true,equipment,defense:restoreMechDefense(raw?.defense),fuel:clamp(finite(raw?.fuel,MECH_FUEL_MAX)+(raw?.equipment&&!(raw?.version>=3)&&Number.isFinite(raw?.fuel)?100:0),0,MECH_FUEL_MAX),hull:clamp(finite(raw?.hull,MECH_HULL_MAX),0,MECH_HULL_MAX),kits:clamp(Math.floor(finite(raw?.kits,4)),0,4)};
+ return {...(interceptor?{frame}:{}),...(raw?.tankStored>0?{tankStored:clamp(finite(raw.tankStored),0,200)}:{}),version:3,gatherMode:["organic","both"].includes(raw?.gatherMode)?raw.gatherMode:"ore",autoRepair:raw?.autoRepair===true,equipment,defense:restoreMechDefense(raw?.defense),fuel:clamp(finite(raw?.fuel,max)+(raw?.equipment&&!(raw?.version>=3)&&Number.isFinite(raw?.fuel)?100:0),0,max),hull:clamp(finite(raw?.hull,MECH_HULL_MAX),0,MECH_HULL_MAX),kits:clamp(Math.floor(finite(raw?.kits,4)),0,4)};
 }
-export const mechCapacity=id=>AMMO[id]??0;
-export function resupplyMech(s){for(const [id,g] of Object.entries(s.equipment)){const cap=mechCapacity(id);g.loaded=cap;g.reserve=cap*2;g.spent=false;g.ejectRemaining=0;g.reloadRemaining=0;g.jam=false;g.condition=100;g.heat=0;g.overheat=false;}s.defense=restoreMechDefense();s.kits=4;s.fuel=MECH_FUEL_MAX;s.hull=MECH_HULL_MAX;return {ok:true,message:"格納庫：燃料・機体・弾薬を補給整備"};}
+// The detachable tank stays in the bay on conversion. No ammo or fuel is created.
+export function refitSystems(s,p,frame){
+ const m=s.equipment.missile,cap=mechCapacity("missile",{frame});
+ const total=m.loaded+m.reserve,loaded=m.spent||m.reloadRemaining?Math.min(cap,m.loaded):Math.min(cap,total);
+ const fuel=(p.fuel??s.fuel)+(s.tankStored||0),max=mechFuelMax({frame});
+ const next=restoreMechSystems({...s,fuel,tankStored:Math.max(0,fuel-max),
+  equipment:{...s.equipment,missile:{...m,loaded,reserve:total-loaded}}},frame);
+ return next;
+}
+export function resupplyMech(s){for(const [id,g] of Object.entries(s.equipment)){const cap=mechCapacity(id,s);g.loaded=cap;g.reserve=id==="missile"?24-cap:cap*2;g.spent=false;g.ejectRemaining=0;g.reloadRemaining=0;g.jam=false;g.condition=100;g.heat=0;g.overheat=false;}s.defense=restoreMechDefense();s.kits=4;s.fuel=mechFuelMax(s);s.hull=MECH_HULL_MAX;return {ok:true,message:"格納庫：燃料・機体・弾薬を補給整備"};}
 export function coolMechSystems(s,dt){
  for(const g of Object.values(s?.equipment??{})){g.heat=Math.max(0,finite(g.heat)-Math.max(0,finite(dt))*12);if(g.heat<=35)g.overheat=false;}
 }
 export function mechEquipmentCommand(s,id,action,requested=1){
- const gun=s?.equipment?.[id],cap=AMMO[id]??0;if(!gun||id==="none")return {ok:false,message:"装備を選択してください"};
+ const gun=s?.equipment?.[id],cap=mechCapacity(id,s);if(!gun||id==="none")return {ok:false,message:"装備を選択してください"};
  let fired=0;
  if(action==="repair"){
   if(gun.condition>=100&&!gun.jam)return {ok:false,message:"整備不要"};
@@ -45,7 +59,7 @@ export function mechEquipmentCommand(s,id,action,requested=1){
   if(gun.reloadRemaining>0)return {ok:false,message:"自動装填中"};
   if(cap&&!gun.loaded)return {ok:false,message:gun.reserve?"再装填してください":"弾薬切れ：格納庫で補給してください"};
   if(gun.spent)return {ok:false,message:"排莢してください"};
-  fired=id==="missile"?Math.min(gun.loaded,clamp(Math.floor(finite(requested,1)),1,8)):1;
+  fired=id==="missile"?Math.min(gun.loaded,clamp(Math.floor(finite(requested,1)),1,cap)):1;
   if(cap)gun.loaded-=fired;
   gun.uses+=fired;gun.condition=Math.max(0,gun.condition-(id==="autocannon"?.32:cap?1.1:1.5)*fired);
   if(cap){gun.spent=true;gun.ejectRemaining=.16;gun.heat=Math.min(100,finite(gun.heat)+(HEAT[id]??0)+(id==="missile"?(fired-1)*2:0));if(gun.heat>=100)gun.overheat=true;}
@@ -55,7 +69,7 @@ export function mechEquipmentCommand(s,id,action,requested=1){
 }
 // Persistent automatic ejection/empty-magazine reload. No ammunition is created.
 export function advanceMechWeaponCycle(s,id,dt){
- const g=s?.equipment?.[id],cap=mechCapacity(id),step=Math.max(0,finite(dt));if(!g||!cap||!step||g.jam||g.condition<=0)return null;
+ const g=s?.equipment?.[id],cap=mechCapacity(id,s),step=Math.max(0,finite(dt));if(!g||!cap||!step||g.jam||g.condition<=0)return null;
  if(g.spent){g.ejectRemaining=Math.max(0,finite(g.ejectRemaining,.16)-step);if(g.ejectRemaining>1e-6)return null;g.spent=false;g.ejectRemaining=0;return "eject";}
  if(g.loaded===0&&g.reserve>0){
   if(!(g.reloadRemaining>0)){g.reloadRemaining=1;return "reload-start";}
@@ -65,7 +79,7 @@ export function advanceMechWeaponCycle(s,id,dt){
  return null;
 }
 export function mechWeaponState(s,id){
- const g=s?.equipment?.[id],cap=mechCapacity(id);if(!g||id==="none")return "未装備";
+ const g=s?.equipment?.[id],cap=mechCapacity(id,s);if(!g||id==="none")return "未装備";
  if(g.jam||g.condition<=0)return "故障・修理";
  if(g.overheat)return "冷却 "+Math.ceil(Math.max(0,g.heat-35)/12)+"秒";
  if(g.spent)return "排莢中";
@@ -84,20 +98,21 @@ export function mechLockedContact(p,contacts,range,id){
  return target&&mechTargetDistance(p,target)<=range?target:null;
 }
 export function mechRadarTargets(p,contacts,range){
+ const seen=new Set();
  return contacts.filter(t=>t.faction==="hostile"&&t.hp>0&&!t.surrendered&&Number.isFinite(t.x)&&Number.isFinite(t.z))
-  .map(t=>({target:t,distance:mechTargetDistance(p,t)})).filter(t=>t.distance<=range).sort((a,b)=>a.distance-b.distance).map(t=>t.target);
+  .map(t=>({target:t,distance:mechTargetDistance(p,t)})).filter(t=>t.distance<=range).sort((a,b)=>a.distance-b.distance).map(t=>t.target).filter(t=>!seen.has(t.id)&&seen.add(t.id)).slice(0,p.spec?.frame==="M02"?50:Infinity);
 }
 // Select only live hostile contacts, prioritising the pilot's existing lock.
 export function mechSalvoTargets(p,contacts,range,count=1,preferred=null){
  const radar=mechRadarTargets(p,contacts,range),first=preferred&&radar.find(t=>t.id===preferred);
  if(first){radar.splice(radar.indexOf(first),1);radar.unshift(first);}
  if(!radar.length)return [];
- return Array.from({length:clamp(Math.floor(finite(count,1)),1,8)},(_,i)=>radar[i%radar.length]);
+ return Array.from({length:clamp(Math.floor(finite(count,1)),1,mechCapacity("missile",p.spec))},(_,i)=>radar[i%radar.length]);
 }
 export function mechParkYaw(p,hub={x:0,z:8.5}){return Math.atan2(hub.x-p.x,p.z-hub.z);}
 const angle=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 export function mountMechPose(p,surface=false,targetYaw=p.yaw){
- return {...p,engine:false,bootRemaining:MECH_BOOT_SECONDS,bootFrom:p.yaw,bootTo:targetYaw,mechStance:0,standRequested:surface,fuel:clamp(finite(p.fuel,MECH_FUEL_MAX),0,MECH_FUEL_MAX),charge:clamp(finite(p.fuel,MECH_FUEL_MAX),0,MECH_FUEL_MAX),hull:clamp(finite(p.hull,MECH_HULL_MAX),0,MECH_HULL_MAX),flightEngaged:false,upHeld:0,lift:0,vy:0,aimPitch:0};
+ return {...p,engine:false,bootRemaining:MECH_BOOT_SECONDS,bootFrom:p.yaw,bootTo:targetYaw,mechStance:0,standRequested:surface,fuel:clamp(finite(p.fuel,mechFuelMax(p)),0,mechFuelMax(p)),charge:clamp(finite(p.fuel,mechFuelMax(p)),0,mechFuelMax(p)),hull:clamp(finite(p.hull,MECH_HULL_MAX),0,MECH_HULL_MAX),flightEngaged:false,upHeld:0,lift:0,vy:0,aimPitch:0};
 }
 export function advanceMechBoot(p,dt){
  if(!(p.bootRemaining>0))return p;
@@ -132,7 +147,7 @@ export function stepMechEVA(p,input,dt,{blocked=()=>false}={}){
  const ready=mechReady(p)&&!input.disabled,healthy=(p.hull??MECH_HULL_MAX)>0;
  const ax=k=>ready?clamp(finite(input[k]),-1,1):0;
  const yaw=p.yaw+ax("turn")*1.6*dt,pitch=clamp(finite(p.aimPitch)+ax("look")*1.3*dt,-1.35,1.35);
- const fuel=clamp(finite(p.fuel,MECH_FUEL_MAX),0,MECH_FUEL_MAX),upHeld=ready&&healthy&&input.up?finite(p.upHeld)+dt:0;
+ const fuel=clamp(finite(p.fuel,mechFuelMax(p)),0,mechFuelMax(p)),upHeld=ready&&healthy&&input.up?finite(p.upHeld)+dt:0;
  const flightEngaged=healthy&&fuel>0&&!input.endFlight&&!!(p.flightEngaged||upHeld>=.32||input.navFlight&&ready);
  const launch=ready&&!flightEngaged&&finite(p.evaLaunchRemaining)>0,remaining=launch?Math.max(0,p.evaLaunchRemaining-dt):0;
  const f=ax("forward"),s=ax("side"),u=Number.isFinite(input.vertical)?ax("vertical"):ready?Number(!!input.up)-Number(!!input.down):0;
