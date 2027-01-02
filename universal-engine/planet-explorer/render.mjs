@@ -1137,7 +1137,7 @@ export function shipJetTransforms(v,input,cube){
  });
 }
 
-import {present} from "./multiplayer.mjs?v=5";
+import {present} from "./multiplayer.mjs?v=6";
 export class ExplorerRenderer{
  // The emergency landing site deliberately has no pioneer village in
  // the introductory mission. Keep its approach and on-foot views in sync.
@@ -5463,6 +5463,18 @@ export class ExplorerRenderer{
    this.drawMesh(deep?this.deepFishMesh:this.fishMesh,multiply4(vp,transform),light,1,.86);
   }
  }
+ // Network sampling must not depend on finishing a GPU frame within 750 ms.
+ crewNetworkPose(){
+  const v=this.shipVoyage;
+  if(!v?.active)return undefined;
+  const p=v.interior;
+  const control=this.hangarBuggyControl?.();
+  if(!p||p.buggyMounted||v.carrierDocking?.visitor||control?.mechAccess?.inside)return null;
+  const {model,outfit}=this.avatarV10.player;
+  return {zone:"ship:"+(p.deck||"upper"),x:p.x,z:p.z,model,outfit:outfit||"work",
+   y:deckHeight(p.deck||"upper",p.z,p.hatchPassable,p.rampEndY),
+   yaw:p.yaw||0,motion:v.seated?"Seated":p.greetings?.playerMoving?"walk":"idle"};
+ }
  drawGuests(vp,light,dt,local,locate){
   present(this,local,dt,locate,(id,a,t)=>{
    this.guestFits??=new Map();
@@ -5471,7 +5483,7 @@ export class ExplorerRenderer{
     const fit=normalizeAvatarV10("player",{model:t.model==="classic"?"ren":t.model,outfit:t.outfit});
     this.guestFits.set(id,{key,fit});
    }
-   const transform=multiply4(translate(a.x,a.y,a.z),rotateY(a.yaw));
+   const transform=multiply4(translate(a.x,a.y,a.z),rotateY(t.zone.startsWith("ship:")?Math.PI-a.yaw:a.yaw));
    this.drawAvatarV10(id,vp,transform,light,dt,{fitOverride:this.guestFits.get(id).fit,
     moving:t.motion==="walk"||t.motion==="run",motion:t.motion});
    return projectScreen(vp,[a.x,a.y+2.05,a.z]);
