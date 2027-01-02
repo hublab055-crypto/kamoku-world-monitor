@@ -1,4 +1,4 @@
-import {relay} from "./crew-relay.mjs";
+import {relay} from "./crew-relay.mjs?v=5";
 const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
 const validId=id=>typeof id==="string"&&/^[a-f0-9]{32}$/.test(id);
 const clean=s=>typeof s==="string"?s.replace(/[^\p{L}\p{N}ー ・_-]/gu,"").slice(0,12):"";
@@ -34,10 +34,12 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,backup=re
  if(hosting){room=token();owner=token();}
  if(!validId(room)||!validId(owner))throw Error("招待URLが正しくありません");
  const link=new URL(location.pathname,location.href);
- link.search="?v=crew4";
+ link.search="?v=crew5";
  link.hash="party="+room+"."+owner;
  let peer=null;
  if(Peer)try{peer=new Peer("ue-"+(hosting?owner:token()),{secure:true,debug:0});}catch{/* WebRTC not available */}
+ const session=token();
+ let lastJoin=-Infinity;
  const guests=new Map(),connections=new Set();
  let fallback,usingRelay=false,relayReady=false;
  let upstream,done=false,started=false,last=now(),signal=null,until=0,slot=0;
@@ -54,10 +56,19 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,backup=re
   peer?.destroy();
   if(message)fail(message);
  }
+ function requestSlot(){
+  lastJoin=now();
+  send(upstream,{join:room,session,name:clean(name)});
+ }
  function remove(c){
   connections.delete(c);
   guests.delete(c);
-  if(c===upstream&&!slot&&!usingRelay){startBackup();return;}
+  if(done)return;
+  if(c===upstream&&!usingRelay&&backup){
+   slot=0;
+   startBackup();
+   return;
+  }
   if(c===upstream)stop("ホストとの接続が終了しました。招待URLから再参加できます");
  }
  function wire(c){
@@ -68,7 +79,7 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,backup=re
   c.on("close",()=>remove(c));
   c.on("error",()=>{remove(c);c.close();});
   c.on("open",()=>{
-   if(!hosting&&upstream===c)send(c,{join:room,name:clean(name)});
+   if(!hosting&&upstream===c)requestSlot();
   });
   c.on("data",raw=>{
    if(done||(!hosting&&upstream!==c)||!connections.has(c)||typeof raw!=="string"||raw.length>(hosting?1400:14000))return;
@@ -79,20 +90,36 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,backup=re
     const g=guests.get(c);
     if(!g){
      if(d.join!==room){c.close();return;}
+     let prior;
+     if(validId(d.session)){
+      for(const [old,existing] of guests){
+       if(existing.session===d.session){
+        prior=existing.state.id;
+        remove(old);
+        old.close();
+        break;
+       }
+      }
+     }
      const ids=new Set([...guests.values()].map(x=>x.state.id));
-     const id=[2,3,4,5,6,7,8].find(i=>!ids.has(i));
+     const id=prior??[2,3,4,5,6,7,8].find(i=>!ids.has(i));
      if(!id){send(c,{full:true});setTimeout(()=>c.close(),500);return;}
-     guests.set(c,{state:member(id,d.name),time:now()});
+     guests.set(c,{session:d.session,state:member(id,d.name),time:now()});
      previous="";
      send(c,{slot:id});
+    }else if(d.join===room){
+     g.time=now();
+     send(c,{slot:g.state.id});
+     previous="";
     }else if(now()-received>=50){
      received=now();
      g.time=now();
      g.state=member(g.state.id,g.state.name,d);
     }
    }else{
+    if(d.ended)return stop("ホストが部屋を閉じました");
     if(d.full)return stop("この部屋は満員です（最大8人）");
-    if(Number.isInteger(d.slot)&&d.slot>=2&&d.slot<=8){slot=d.slot;last=now();return;}
+    if(Number.isInteger(d.slot)&&d.slot>=2&&d.slot<=8){slot=d.slot;previous="";last=now();return;}
     if(!slot||!Array.isArray(d.list)||d.list.length>8||d.list[0]?.id!==1)return;
     const ids=d.list.map(m=>m?.id);
     if(!ids.includes(slot)||new Set(ids).size!==ids.length||
@@ -115,7 +142,16 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,backup=re
    fallback=backup({room,owner,hosting,accept:c=>{
     if(!hosting)upstream=c;
     wire(c);
+   },retrying:()=>{
+    relayReady=false;
+    status("中継に再接続中…");
    },ready:()=>{
+    previous="";
+    if(!hosting&&upstream){
+     slot=0;
+     last=now();
+     requestSlot();
+    }
     relayReady=true;
     if(!started){
      started=true;
@@ -161,6 +197,7 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,backup=re
    if(peer.disconnected&&!peer.destroyed)try{peer.reconnect();}catch{}
   }
   if((!started||!hosting)&&t-last>25000)return stop("接続がタイムアウトしました。別の回線でお試しください");
+  if(!hosting&&upstream?.open&&(!slot||t-last>7000)&&t-lastJoin>=1800)requestSlot();
   if(!started||(!hosting&&!slot))return;
   const local=read();
   if(local.signal!=null){signal=local.signal;until=t+4000;}
@@ -187,5 +224,8 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,backup=re
   }
   lastSent=t;
  },120);
- return {close:()=>stop()};
+ return {close:()=>{
+  if(hosting&&!done)for(const c of guests.keys())send(c,{ended:true});
+  stop();
+ }};
 }
