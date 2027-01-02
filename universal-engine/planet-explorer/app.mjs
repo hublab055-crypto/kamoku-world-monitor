@@ -19,7 +19,7 @@ import {ENTERPRISE_PERIOD_SECONDS} from "./station-enterprises.mjs?v=20261231-st
 import {launchIncomingMechMissile,stepMechDefense} from "./mech-defense.mjs?v=20261228-mech-arsenal";
 import {mechLockedContact,mechSalvoTargets,mechRadarTargets} from "./mech-mission.mjs?v=m01-fall3";
 import {collectMechGroundContacts,mechConquestRetain,MECH_ENGAGEMENT_HEIGHT} from "./mech-ground-combat.mjs?v=20261228-mech-combat-fix";
-import {launchMechShot,advanceMechShots} from "./mech-projectiles.mjs?v=m01-line5";
+import {launchMechShot,advanceMechShots} from "./mech-projectiles.mjs?v=m01-center6";
 import {CABIN_OUTFITS,CABIN_GEAR,applyCabinLife} from "./ship-cabin-life.mjs?v=orbit367";
 import {mechTarget,mechCanUse} from "./crew-mech.mjs?v=m01-line5";
 import {dockPortId,dockPortName} from "./space-station.mjs?v=20261231-orbital-nav";
@@ -57,7 +57,7 @@ import {surfaceHeight} from "./buggy-surface-drive.mjs?v=20270101-bridge-five";
 import {shipGroundHeight,rampEndHeight} from "./ship-ramp-ground.mjs?v=20270101-bridge-five";
 import {SHIP_NOSE,SHIP_STERN,EXIT_RAMP} from "./ship-hangar-layout.mjs?v=20270101-forward";
 import {footprint as vehicleFootprint,driverSteeringInput} from "./buggy-drive.mjs?v=20270101-bridge-five";
-import {installHangarBuggy} from "./hangar-buggy.mjs?v=m01-line5";
+import {installHangarBuggy} from "./hangar-buggy.mjs?v=m01-center6";
 import {ShipSocialVoice} from "./ship-social-voice.mjs?v=viseme5";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
@@ -90,7 +90,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=ecology1";
 import {Weather} from "../planet/weather-engine.mjs?v=ecology1";
 import {ExplorerController} from "./controller.mjs?v=ecology1";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=ecology1";
-import {ExplorerRenderer} from "./render.mjs?v=approach2";
+import {ExplorerRenderer} from "./render.mjs?v=approach3";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {RESCUE_STAGES,COMMS,RESCUE_WAVES,prepareRescueWave,waveTargets,rescueState,advanceRescueWave,recordRetreat,acceptStarway,RESCUE_M01,isRescueM01} from "./monitor-episode.mjs?v=20270101-departure-rescue";
@@ -4201,7 +4201,12 @@ function mechSurfaceAction(gear,p,heading,pitch=0,lockId=null){
   targets.forEach((target,i)=>launchMechShot(p,gear,heading,pitch,target,i,targets.length));
   return {ok:true,message:"誘導ミサイル "+targets.length+"発 / "+new Set(targets.map(t=>t.id)).size+"目標"};
  }
- if(!gear.tool&&gear.range>5){launchMechShot(p,gear,heading,pitch,t);return {ok:true,message:gear.name+"：発射"+(t?" / "+t.name:"")};}
+ if(!gear.tool&&gear.range>5){
+  // Only an explicit lock may pull a hand shot away from the reticle.
+  const lock=lockId&&t?.id===lockId?t:null;
+  launchMechShot(p,gear,heading,pitch,lock);
+  return {ok:true,message:gear.name+"：発射"+(lock?" / "+lock.name:"")};
+ }
  if(!t)return {ok:!gear.tool,message:gear.name+"：照準範囲に対象なし"};
  if(p.space){
   const c=shipCombatUI?.getCombat(voyage);if(!c)return {ok:false,message:"現在は装備使用不可"};

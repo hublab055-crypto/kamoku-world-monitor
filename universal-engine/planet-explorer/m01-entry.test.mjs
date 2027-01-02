@@ -50,11 +50,11 @@ test("both barrels match world-space shot origins including lean and off-axis ai
 });
 test("cockpit tracer meets the sighted muzzle without moving its far endpoint",()=>{
  const m=[1,0,0,0,0,1,0,0,.1,.2,1,5,1,-1,0,6],tip={u:.58,v:.76};
- const end=projectScreen(m,[0,0,.5]);
+ const end=projectScreen(m,[0,.5,.5]);
  alignCockpitTracer(m,perspective(1.2,.5,.1,80),tip,{origin:[],travel:0,aimDistance:12},12);
- const start=projectScreen(m,[0,0,-.5]);
+ const start=projectScreen(m,[0,.5,-.5]);
  assert.ok(Math.abs(start.u-tip.u)+Math.abs(start.v-tip.v)<1e-6);
- const far=projectScreen(m,[0,0,.5]);
+ const far=projectScreen(m,[0,.5,.5]);
  assert.ok(Math.abs(far.u-end.u)+Math.abs(far.v-end.v)<1e-10);
 });
 test("reentry glows in air and spread braking loses more speed only in air",()=>{
@@ -128,7 +128,7 @@ test("hand tracers retain the original trajectory until impact",()=>{
   const p={...base},vehicle={id:"test",gear:{[slot]:id}};
   const s=launchMechShot(p,{slot,id,range:60},0,0);
   const part=()=>mechVisual(vehicle,p).find(q=>q.id==="test-mech-shotFx-p"+s.id);
-  const target={faction:"hostile",hp:2,id:"enemy",x:s.position[0],y:s.position[1],z:s.position[2]-30};
+  const target={faction:"hostile",hp:2,id:"enemy",x:s.origin[0]+30*s.dir[0],y:s.origin[1]+30*s.dir[1],z:s.origin[2]+30*s.dir[2]};
   let hits=0;
   for(let frame=0;frame<60&&p.shots.length;frame++){
    advanceMechShots(p,1/60,[target],()=>{hits++});
@@ -138,7 +138,7 @@ test("hand tracers retain the original trajectory until impact",()=>{
    assert.ok(q);
    assert.equal(q.tracer.slot,slot);
    assert.equal(q.tracer.origin,s.origin);
-   assert.equal(q.tracer.aimDistance,60);
+   assert.equal(q.tracer.aimDistance,s.aimDistance);
    assert.ok(Math.abs(q.tracer.travel-distance)<1e-7);
   }
   assert.equal(hits,1);
@@ -190,13 +190,13 @@ test("projected hand rounds stay on one line through recoil and past 12 m",()=>{
    const part=mechVisual({id:"test",gear:{[slot]:p[slot]}},p).find(q=>q.tracer);
    const {x,y,z,yaw,pitch,tracer}=part,d=part.details[0].d;
    const dz=Math.cos(pitch)*d;
-   const clip=multiply4(vp,[1,0,0,0,0,1,0,0,Math.sin(yaw)*dz,-Math.sin(pitch)*d,Math.cos(yaw)*dz,0,x,y,z,1]);
+   const clip=multiply4(vp,[1,0,0,0,0,0.075,0,0,Math.sin(yaw)*dz,-Math.sin(pitch)*d,Math.cos(yaw)*dz,0,x,y-.0375,z,1]);
    const tips={};
    cockpitWeapons(p,aspect,tips);
    const tip=projectScreen(perspective(74*Math.PI/180,aspect,.04,6),tips[slot]);
    start??=tip;
    alignCockpitTracer(clip,vp,tip,tracer,d);
-   const a=projectScreen(clip,[0,0,-.5]),b=projectScreen(clip,[0,0,.5]);
+   const a=projectScreen(clip,[0,.5,-.5]),b=projectScreen(clip,[0,.5,.5]);
    previous??=start;
    assert.ok(Math.hypot(a.u-previous.u,a.v-previous.v)<1e-8);
    const cross=(b.u-start.u)*(endpoint.v-start.v)-(b.v-start.v)*(endpoint.u-start.u);
@@ -206,5 +206,30 @@ test("projected hand rounds stay on one line through recoil and past 12 m",()=>{
    p.actionTime=Math.max(0,p.actionTime-dt);
   }
   assert.ok(previous.depth>=48);
+ }
+});
+
+test("M01 hand shots finish on the rendered reticle in both views and zoom states",()=>{
+ for(const third of [false,true])for(const sight of [false,true]){
+  const yaw=.37,pitch=.31,p={...base,sight,sightBlend:+sight,yaw,gunYaw:yaw,gunPitch:pitch};
+  const pilot=[p.x,p.y+p.spec.eyeHeight,p.z];
+  const {eye,target,fovDeg}=third?buggyChaseCamera(p,{lookPitch:pitch,ground:()=>p.y+1}):
+   {eye:pilot,target:[Math.sin(yaw)*Math.cos(pitch),pilot[1]+Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)],fovDeg:108};
+  if(third)assert.equal(fovDeg,sight?50:78);
+  const sightCamera={eye,direction:target.map((v,i)=>v-eye[i])};
+  const vp=multiply4(perspective(fovDeg*Math.PI/180,.46,.12,500),lookAt(eye,target));
+  for(const slot of ["hand","left"])for(const [id,range] of [["autocannon",36],["shotgun",12]]){
+   const shot=launchMechShot(p,{slot,id,range,sightCamera},yaw,pitch);
+   let last;
+   for(let i=0;i<40&&p.shots.length;i++){
+    advanceMechShots(p,.04,[],()=>{});
+    if(p.shots.length)last=p.shots[0];
+   }
+   assert.equal(p.shots.length,0);
+   assert.equal(last.remaining,0);
+   assert.ok(Math.abs(Math.hypot(...last.position.map((v,i)=>v-shot.origin[i]))-range)<1e-7);
+   const end=projectScreen(vp,last.position);
+   assert.ok(Math.hypot(end.u-.5,end.v-.5)<1e-7);
+  }
  }
 });

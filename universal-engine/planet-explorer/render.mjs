@@ -51,7 +51,7 @@ import {deckFlightVisuals,turretMuzzle} from "./turret-flight.mjs?v=manta1";
 import {SHIP_HALF_WIDTH} from "./ship-workshop-layout.mjs?v=20261222-walk-clearance";
 import {radarGridGeometry,RADAR_RADIUS,normalizeRadarRange,SENSOR_COLORS} from "./ship-radar.mjs?v=20261223-defense-watch";
 import {SECURITY_HANGAR_PADS,RADAR_MOUNT,OPTICAL_MOUNT,ROOF_DECK_Y,ROOF_RAMP,ROOF_INNER_Z,ROOF_OUTER_Z,BARRIER_MOUNT,INNER_HATCH_Z,turretShotVisual,roofEquipmentNear} from "./ship-deck-operations.mjs?v=20261231-m01-utility";
-import {buggyChaseCamera,cameraInRenderPatch} from "./buggy-camera.mjs?v=m01-entry2";
+import {buggyChaseCamera,cameraInRenderPatch} from "./buggy-camera.mjs?v=m01-center6";
 import {PORT_BERTHS,PORT_OCCUPIED,PORT_FLOOR,officerFor,portStaff} from "./carrier-port.mjs?v=20261231-orbital-nav";
 import {crewEyeAffinity,stationEyeAffinity,mrEyeAffinity} from "./avatar-eye-contact.mjs?v=20270101-eye-contact";
 import {guideGaze} from "./monitor-guide.mjs?v=20261231-polish";
@@ -164,11 +164,12 @@ export function alignCockpitTracer(m,vp,tip,{origin,travel,aimDistance},length){
  let offset=muzzleOffsets.get(origin);
  if(!offset){
   if(!tip||travel>0||!(m[15]-.5*m[11]>.01))return;
-  const w=m[15]-.5*m[11];
+  // Cube vertices span y=0..1. Project the centre of its rear face.
+  const w=m[15]+.5*(m[7]-m[11]);
   offset=[0,0,0];
   for(const [i,ndc] of [[0,2*tip.u-1],[1,1-2*tip.v]]){
    const row=[vp[i],vp[4+i],vp[8+i]];
-   const scale=(ndc*w-(m[12+i]-.5*m[8+i]))/dot(row,row);
+   const scale=(ndc*w-(m[12+i]+.5*(m[4+i]-m[8+i])))/dot(row,row);
    for(let j=0;j<3;j++)offset[j]+=row[j]*scale;
   }
   muzzleOffsets.set(origin,offset);
@@ -3598,7 +3599,7 @@ export class ExplorerRenderer{
    const zoom=!portableReady&&!person.buggyMounted&&!chase&&!remote&&!v.seated&&!crewCamera&&xr?.mode!=="vr"?(this.shipModelingControl?.()?.assemblyZoom??1):1;
    const fov=2*Math.atan(Math.tan(camera.fovDeg*DEG/2)/zoom);
    const vp=xr?.mode==="vr"?multiply4(xr.projection,multiply4(xr.view,xr.stage)):zoom===1?baseVP:multiply4(perspective(fov,asp,.12,42000),view);
-   this.hangarBuggyControl?.()?.updateMechTargets?.(!xr&&person.mechEVA&&!chase&&!remote?t=>projectScreen(vp,[t.x,t.y,t.z]):null);
+   this.hangarBuggyControl?.()?.updateMechTargets?.(!xr&&person.mechEVA&&!chase&&!remote?t=>projectScreen(vp,[t.x,t.y,t.z]):null,camera);
    this.hangarBuggyControl?.()?.updateSpatial?.(!chase&&!remote&&!v.seated&&!crewCamera&&xr?.mode!=="vr"&&lowerDeck(person)?p=>projectScreen(vp,p):null);
    const workshopControls=!person.buggyMounted&&lowerDeck(person)&&!chase&&!remote&&!v.seated&&!crewCamera?visibleWorkshopControls(xr?.mode==="vr"?[person.x,1.62,person.z]:camera.eye,p=>projectScreen(vp,p),k=>nearMachine(person,k)):[];
    this.shipModelingControl?.()?.updateHUD?.(xr?.mode==="vr"?[]:workshopControls);this.shipModelingControl?.()?.updateSpatial?.(!chase&&!remote&&!v.seated&&!crewCamera&&xr?.mode!=="vr"?Object.assign(p=>projectScreen(vp,p),{right:[vp[0],vp[4],vp[8]],up:[vp[1],vp[5],vp[9]],baseProject:p=>projectScreen(baseVP,p)}):null);
@@ -4546,7 +4547,7 @@ export class ExplorerRenderer{
   const orbitalLon=this.orbitPan?.lon??centerLon+deflect*yaw*35;
   this.lastOrbitCenter={lat:orbitalLat,lon:wrapLon(orbitalLon)};
   const n=geoNormal(orbitalLat,orbitalLon);
-  let camera=n.map(v=>v*distance),view=lookAt(camera,[0,0,0],Math.abs(n[1])>.95?[0,0,1]:[0,1,0]),mechLocalVP=null,mechFov=108;
+  let camera=n.map(v=>v*distance),view=lookAt(camera,[0,0,0],Math.abs(n[1])>.95?[0,0,1]:[0,1,0]),mechLocalVP=null,mechCamera=null,mechFov=108;
   const control=this.hangarBuggyControl?.(),flight=!this.xrView&&control?.surfaceDriving?control.activeMech:null;
   if(flight?.pose?.lift>ORBIT_GROUND_CUTOFF_M-5){
    const p=flight.pose,look=control.surfaceLook??{},basis=eastNorthUp(s.lat,s.lon),scale=R/this.planet.radiusM;
@@ -4556,7 +4557,7 @@ export class ExplorerRenderer{
    const transform=a=>anchor.map((v,i)=>v+scale*(basis.east[i]*a[0]+basis.up[i]*a[1]+basis.north[i]*a[2]));
    camera=transform(local.eye);const target=transform(local.target);
    view=lookAt(camera,target,basis.up);
-   mechFov=local.fovDeg;mechLocalVP=multiply4(perspective(local.fovDeg*DEG,asp,.10,500),lookAt(local.eye,local.target,[0,1,0]));
+   mechCamera=local;mechFov=local.fovDeg;mechLocalVP=multiply4(perspective(local.fovDeg*DEG,asp,.10,500),lookAt(local.eye,local.target,[0,1,0]));
   }
   const vp=this.xrView?.planetMode?
    multiply4(this.xrView.projection,multiply4(this.xrView.view,this.xrView.stage)):
@@ -4613,7 +4614,7 @@ export class ExplorerRenderer{
   if(this.planetDetail)this.planetDetail.draw(this.globe,vp,light,1,bodyById(this.planet.id),this.program);
     else this.drawMesh(this.cloud,vp,light,.33,.32);
   gl.depthMask(true);gl.disable(gl.BLEND);
-  control?.updateMechTargets?.(mechLocalVP? t=>projectScreen(mechLocalVP,[t.x-flight.pose.x,t.y-flight.pose.y,t.z-flight.pose.z]):null);
+  control?.updateMechTargets?.(mechLocalVP? t=>projectScreen(mechLocalVP,[t.x-flight.pose.x,t.y-flight.pose.y,t.z-flight.pose.z]):null,mechCamera,flight&&[flight.pose.x,flight.pose.y,flight.pose.z]);
   if(mechLocalVP){
    // Draw metre-scale cockpit/chase objects in a second depth pass, avoiding
    // loss of precision when the planet is rendered at astronomical scale.
@@ -5555,7 +5556,7 @@ export class ExplorerRenderer{
    multiply4(perspective(camera.fovDeg*DEG,asp,
     high&&!drivingBuggy?Math.max(.12,(camera.eye[1]-focusGround)*.008):.12,Math.max(radius*8,65000)),
     lookAt(camera.eye,camera.target,this.rtsHeadingUp&&cameraMode==='tactical'?[Math.sin(this.rtsHeadingYaw),0,Math.cos(this.rtsHeadingYaw)]:undefined));
-  this.hangarBuggyControl?.()?.updateMechTargets?.(!this.xrView&&drivingBuggy?t=>projectScreen(vp,[t.x-this.cx,t.y,t.z-this.cz]):null);
+  this.hangarBuggyControl?.()?.updateMechTargets?.(!this.xrView&&drivingBuggy?t=>projectScreen(vp,[t.x-this.cx,t.y,t.z-this.cz]):null,camera,[this.cx,0,this.cz]);
   this.pickVP=this.xrView?null:vp;
   // DOM-composited wall player projects with the identical camera as walls.
   this.wallScreenCamera=this.xrView?null:{
