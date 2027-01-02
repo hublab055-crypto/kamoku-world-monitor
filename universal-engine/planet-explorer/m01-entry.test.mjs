@@ -1,11 +1,13 @@
+import {cockpitWeapons} from "./m01-weapons.mjs";
+import {installMobilePlayUI} from "./mobile-play-ui.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {stepMech,mechVisual,MECH_SPEC,boardingPose} from "./crew-mech.mjs";
 import {mechNavigationInput,mechNavigationCandidates} from "./mech-navigation.mjs";
 import {mechFlightPoint} from "./mech-motion.mjs";
-import {launchMechShot} from "./mech-projectiles.mjs";
+import {launchMechShot,advanceMechShots} from "./mech-projectiles.mjs";
 import {atmosphereMesh} from "./m01-atmosphere.mjs";
-import {accessCamera,alignCockpitTracer,projectScreen} from "./render.mjs";
+import {accessCamera,alignCockpitTracer,projectScreen,perspective,multiply4,lookAt} from "./render.mjs";
 import {buggyChaseCamera} from "./buggy-camera.mjs";
 const base={x:0,y:120,z:0,yaw:0,vy:0,vx:0,vz:0,lift:120,mechStance:1,engine:true,flightEngaged:true,fuel:100,spec:MECH_SPEC};
 const world={surface:true,ground:()=>0};
@@ -49,10 +51,11 @@ test("both barrels match world-space shot origins including lean and off-axis ai
 test("cockpit tracer meets the sighted muzzle without moving its far endpoint",()=>{
  const m=[1,0,0,0,0,1,0,0,.1,.2,1,5,1,-1,0,6],tip={u:.58,v:.76};
  const end=projectScreen(m,[0,0,.5]);
- alignCockpitTracer(m,tip,0,12);
+ alignCockpitTracer(m,perspective(1.2,.5,.1,80),tip,{origin:[],travel:0,aimDistance:12},12);
  const start=projectScreen(m,[0,0,-.5]);
  assert.ok(Math.abs(start.u-tip.u)+Math.abs(start.v-tip.v)<1e-6);
- assert.deepEqual(projectScreen(m,[0,0,.5]),end);
+ const far=projectScreen(m,[0,0,.5]);
+ assert.ok(Math.abs(far.u-end.u)+Math.abs(far.v-end.v)<1e-10);
 });
 test("reentry glows in air and spread braking loses more speed only in air",()=>{
  const drop={...base,flightEngaged:false,y:41000,lift:41000,vy:-1250};
@@ -118,4 +121,90 @@ test("spread fall automatically turns feet down for impact",()=>{
  let p={...base,flightEngaged:false,brakeRequested:true,vy:-32};
  while(p.lift>2)p=tick(p);
  assert.ok(p.flightLean<.55);
+});
+
+test("hand tracers retain the original trajectory until impact",()=>{
+ for(const slot of ["hand","left"])for(const id of ["autocannon","shotgun"]){
+  const p={...base},vehicle={id:"test",gear:{[slot]:id}};
+  const s=launchMechShot(p,{slot,id,range:60},0,0);
+  const part=()=>mechVisual(vehicle,p).find(q=>q.id==="test-mech-shotFx-p"+s.id);
+  const target={faction:"hostile",hp:2,id:"enemy",x:s.position[0],y:s.position[1],z:s.position[2]-30};
+  let hits=0;
+  for(let frame=0;frame<60&&p.shots.length;frame++){
+   advanceMechShots(p,1/60,[target],()=>{hits++});
+   const q=part();
+   if(!p.shots.length){assert.equal(q,undefined);break;}
+   const distance=s.speed*frame/60;
+   assert.ok(q);
+   assert.equal(q.tracer.slot,slot);
+   assert.equal(q.tracer.origin,s.origin);
+   assert.equal(q.tracer.aimDistance,60);
+   assert.ok(Math.abs(q.tracer.travel-distance)<1e-7);
+  }
+  assert.equal(hits,1);
+ }
+});
+test("mixed bursts keep rendering with a missing origin and independent missile history",()=>{
+ const p={...base},vehicle={id:"burst",gear:{hand:"autocannon",left:"shotgun"}};
+ for(const [slot,id] of [["hand","autocannon"],["left","shotgun"],["shoulder","missile"]])
+  launchMechShot(p,{slot,id,range:200},0,0);
+ delete p.shots[0].origin;
+ for(let i=0;i<24;i++){
+  advanceMechShots(p,.025,[],()=>{});
+  const parts=mechVisual(vehicle,p);
+  assert.ok(parts.some(q=>q.id.endsWith("shotFx-p1")&&!q.tracer));
+  assert.ok(parts.some(q=>q.id.includes("shotFx-mt3-")));
+ }
+ assert.equal(p.shots[2].trail.length,8);
+});
+test("walking actions and camera stick hide during piloting and return on foot",()=>{
+ class Element{
+  children=[];style={};dataset={};
+  addEventListener(){}
+  append(...nodes){this.children.push(...nodes);}
+  querySelector(){return new Element();}
+  setAttribute(){}
+ }
+ const doc=new Element(),host=new Element();
+ doc.documentElement=new Element();doc.createElement=()=>new Element();doc.querySelector=()=>host;
+ let mech=false;
+ const ui=installMobilePlayUI({doc,ownerWindow:new Element(),getState:()=>({mech,actions:mech?[]:[{label:"歩行"}]})});
+ for(const mounted of [false,true,false]){
+  mech=mounted;ui.update();
+  assert.equal(host.children[0].hidden,mech);
+  assert.equal(host.children[1].hidden,mech);
+ }
+});
+
+test("projected hand rounds stay on one line through recoil and past 12 m",()=>{
+ for(const aspect of [.46,1.78])for(const slot of ["hand","left"])for(const ads of [0,1]){
+  const p={...base,[slot]:"autocannon",sightBlend:ads,actionSlot:slot,actionTime:.24};
+  const eye=[0,p.y+p.spec.eyeHeight,0],goal=[1.4,eye[1]+.9,-48];
+  const vp=multiply4(perspective(108*Math.PI/180,aspect,.12,500),lookAt(eye,[0,eye[1],-1]));
+  const endpoint=projectScreen(vp,goal);
+  const shot=launchMechShot(p,{slot,id:p[slot],range:80},0,0,{x:goal[0],y:goal[1],z:goal[2]});
+  let start,previous;
+  for(let frame=0;frame<80;frame++){
+   const dt=[1/30,1/60,1/120][frame%3];
+   advanceMechShots(p,dt,[],()=>{});
+   const part=mechVisual({id:"test",gear:{[slot]:p[slot]}},p).find(q=>q.tracer);
+   const {x,y,z,yaw,pitch,tracer}=part,d=part.details[0].d;
+   const dz=Math.cos(pitch)*d;
+   const clip=multiply4(vp,[1,0,0,0,0,1,0,0,Math.sin(yaw)*dz,-Math.sin(pitch)*d,Math.cos(yaw)*dz,0,x,y,z,1]);
+   const tips={};
+   cockpitWeapons(p,aspect,tips);
+   const tip=projectScreen(perspective(74*Math.PI/180,aspect,.04,6),tips[slot]);
+   start??=tip;
+   alignCockpitTracer(clip,vp,tip,tracer,d);
+   const a=projectScreen(clip,[0,0,-.5]),b=projectScreen(clip,[0,0,.5]);
+   previous??=start;
+   assert.ok(Math.hypot(a.u-previous.u,a.v-previous.v)<1e-8);
+   const cross=(b.u-start.u)*(endpoint.v-start.v)-(b.v-start.v)*(endpoint.u-start.u);
+   assert.ok(Math.abs(cross)<1e-8);
+   previous=b;
+   if(tracer.travel+d>shot.aimDistance)break;
+   p.actionTime=Math.max(0,p.actionTime-dt);
+  }
+  assert.ok(previous.depth>=48);
+ }
 });

@@ -14,9 +14,11 @@ export function launchMechShot(p,gear,yaw,pitch,target,launchIndex=0,launchCount
   :gunMount(p,gear.slot,yaw,pitch).muzzle;
  const sightPoint=p.sight&&gear.slot!=="shoulder"?add([p.x,p.y+(p.spec?.eyeHeight??4.42),p.z],aim,gear.range):null;
  const point=target?center(target):sightPoint;
- const dir=point?norm(point.map((x,i)=>x-from[i])):aim;
+ const delta=point?.map((x,i)=>x-from[i]);
+ const aimDistance=delta?Math.hypot(...delta):gear.range;
+ const dir=delta?norm(delta):aim;
  p.shotSerial=(p.shotSerial??0)+1;
- const shot={id:p.shotSerial,kind:id,slot:gear.slot,position:from,previous:from,dir,speed:SPEED[id]??50,remaining:gear.range,damage:gear.damage,target:id==="missile"?target?.id:null,trail:[from]};
+ const shot={id:p.shotSerial,kind:id,slot:gear.slot,origin:from,aimDistance,position:from,previous:from,dir,speed:SPEED[id]??50,remaining:gear.range,damage:gear.damage,target:id==="missile"?target?.id:null,trail:[from]};
  p.shots=[...(p.shots??[]),shot].slice(-48);
  p.flashes=[...(p.flashes??[]),{id:shot.id,slot:gear.slot,position:from,life:.13}].slice(-24);
  return shot;
@@ -39,7 +41,7 @@ export function advanceMechShots(p,dt,contacts,hit,ground){
  p.flashes=(p.flashes??[]).map(f=>({...f,life:f.life-step})).filter(f=>f.life>0);
  const live=contacts.filter(t=>t.faction==="hostile"&&t.hp>0&&Number.isFinite(t.y)),dead=new Set(),next=[];
  for(const s of p.shots??[]){
-  const target=live.find(t=>t.id===s.target&&!dead.has(t.id));
+  const target=s.kind==="missile"&&s.target!=null&&live.find(t=>t.id===s.target&&!dead.has(t.id));
   if(target){const d=norm(center(target).map((x,i)=>x-s.position[i]));s.dir=norm(add(s.dir,d,step*8));}
   const length=Math.min(s.remaining,s.speed*step),end=add(s.position,s.dir,length);
   let enemy=null,time=Infinity;for(const t of live){if(dead.has(t.id))continue;const u=contactTime(s.position,end,t);if(u<time){time=u;enemy=t;}}

@@ -1,6 +1,6 @@
 import {airEffects,atmosphereParts} from "./m01-atmosphere.mjs?v=m01-fall3";
 import {gunMount} from "./m01-mount.mjs?v=m01-fall3";
-import {meleeParts} from "./m01-weapons.mjs?v=m01-entry2";
+import {meleeParts} from "./m01-weapons.mjs?v=m01-line5";
 import {jetPlume} from "./m01-exhaust.mjs";
 import {updateTrail} from "./m01-flight.mjs?v=m01-entry2";
 import {flightVelocity,landingEffect,sonicState} from "./mech-aerospace.mjs?v=m01-fall3";
@@ -298,12 +298,15 @@ export function mechVisual(v,p){
   }),0);
  }
  atmosphereParts(p,worldFx);
- const trailFx=(id,a,b,c,w=.075)=>{const d=b.map((x,i)=>x-a[i]),l=Math.max(.25,Math.hypot(...d));worldFx(id,a.map((x,i)=>(x+b[i])/2),[box(0,0,0,w,w,l,c)],Math.atan2(d[0],d[2]),Math.atan2(-d[1],Math.hypot(d[0],d[2])));};
+ const trailFx=(id,a,b,c,w=.075)=>{const d=b.map((x,i)=>x-a[i]),l=Math.max(.0001,Math.hypot(...d));worldFx(id,a.map((x,i)=>(x+b[i])/2),[box(0,0,0,w,w,l,c)],Math.atan2(d[0],d[2]),Math.atan2(-d[1],Math.hypot(d[0],d[2])));};
  for(const shot of p.shots??[]){
+  // A newly launched shot has no swept segment until its first physics tick.
+  if(shot.position===shot.previous)continue;
   trailFx("p"+shot.id,shot.previous,shot.position,shot.kind==="missile"?[1,.66,.19]:[1,.85,.32],shot.kind==="missile"?.17:.075);
-  if(shot.slot==="hand"||shot.slot==="left"){
-   const travel=Math.hypot(...shot.previous.map((v,i)=>v-shot.trail[0][i]));
-   if(travel<12)parts.at(-1).tracer={slot:shot.slot,travel};
+  // Missile trails are rolling buffers. Hand tracers use the fixed muzzle origin.
+  if(shot.origin&&shot.aimDistance>.01&&shot.kind!=="missile"&&(shot.slot==="hand"||shot.slot==="left")){
+   const travel=Math.hypot(...shot.previous.map((v,i)=>v-shot.origin[i]));
+   parts.at(-1).tracer={slot:shot.slot,origin:shot.origin,travel,aimDistance:shot.aimDistance};
   }
   if(shot.kind==="missile"){const t=shot.trail??[];for(let j=1;j<t.length;j++)trailFx("mt"+shot.id+"-"+j,t[j-1],t[j],[.86,.72,.52],.08);}
  }
