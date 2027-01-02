@@ -1,7 +1,7 @@
 /** Ship approach scenery. All local distances are metres; no planet-sized mesh
  * is used after entry. Rendering only: flight physics/save formats are unchanged. */
 import {patchContactHeight} from "./monitor-tutorial.mjs";
-import {groundCloudGeometry,cloudWind} from "./ground-clouds.mjs?v=ecology1";
+import {cloudDeck} from "./ground-clouds.mjs?v=weather2";
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
 /** Guided demo descent: steep nose-down entry, then smooth flare to level
  * flight. This is cinematic flight guidance, not a real orbital aerodynamics model. */
@@ -93,34 +93,28 @@ export function airborneTerrainGeometry(sample,planetRadiusM,{wide=false}={}){
  };
  return out;
 }
-// A low deck and two broader, elevated cloud banks. They occupy real
-// world-space heights, rather than growing or scaling with entry progress.
-const CLOUD_TIERS=[
- {height:430,scale:2.8,vertical:1.1},
- {height:2450,scale:5.4,vertical:2.7},
- {height:5100,scale:8.0,vertical:3.4}
-];
-export function flightCloudLayers({pressure=1,weather={},seed=77,centerEast=0,centerNorth=0,latitude=0,timeDays=0}={}){
- const cover=clamp(Number.isFinite(weather?.cloudCover)?weather.cloudCover:.32);
- if(pressure<.05||cover<.04)return [];
- const wind=cloudWind({...weather,cloudCover:cover},latitude,timeDays);
- return CLOUD_TIERS.map(({height,scale,vertical},i)=>{
-  const geometry=groundCloudGeometry({seed:(Number(seed)||77)+i*173,cx:centerEast/scale,
-   cz:centerNorth/scale,radius:4000,baseElevation:0,cloudCover:cover,precipitation:weather.precipitation});
-  // Storm clouds have a lower base. Centre both kinds of cloud around
-  // the same flight altitude used by the crossing haze.
-  const storm=weather.precipitation&&weather.precipitation!=="none";
-  const centre=storm?370:468;
-  const thickness=vertical*(storm?1:.90);
-  for(let k=0;k<geometry.positions.length;k+=3){
-   geometry.positions[k]*=scale;geometry.positions[k+2]*=scale;
-   geometry.positions[k+1]=height+(geometry.positions[k+1]-centre)*thickness;
-   const x=geometry.normals[k]/scale,y=geometry.normals[k+1]/thickness,z=geometry.normals[k+2]/scale,l=Math.hypot(x,y,z)||1;
-   geometry.normals[k]=x/l;geometry.normals[k+1]=y/l;geometry.normals[k+2]=z/l;
-  }
-  return {height,halfThickness:150*vertical,opacity:wind.opacity*(i===0?.82:.9),geometry};
- }).filter(layer=>layer.geometry.indices.length>0);
+// The same cells seen from the ground are sampled in landing coordinates.
+// A ship keeps three sorted meshes while walking uses one combined draw.
+export function flightCloudLayers({pressure=1,weather={},seed=77,centerEast=0,centerNorth=0,latitude=0,timeDays=0,quality=0}={}){
+ const cloudCover=clamp(Number.isFinite(weather?.cloudCover)?weather.cloudCover:.32);
+ if(pressure<.05||cloudCover<.04)return [];
+ const options={...weather,seed,cx:centerEast,cz:centerNorth,cloudCover,latitude,timeDays,quality,radius:17000};
+ return [0,1,2].map(level=>cloudDeck(options,level)).filter(layer=>layer.geometry.indices.length);
 }
-export function cloudCrossingHaze(layers,altitude){
- return clamp(Math.max(0,...layers.map(l=>l.opacity*Math.max(0,1-Math.abs(l.height-altitude)/l.halfThickness))),0,.72);
+export function cloudCrossingHaze(layers,altitude,x,z){
+ let haze=0;
+ for(const {height,halfThickness,cores,opacity} of layers){
+  const hit=1-Math.abs(height-altitude)/halfThickness;
+  if(hit<=0||hit*opacity<=haze)continue;
+  let local=1;
+  if(cores&&Number.isFinite(x)&&Number.isFinite(z)){
+   local=0;
+   for(const c of cores){
+    const dx=c.x-x,dz=c.z-z;
+    local=Math.max(local,1-(dx*dx+dz*dz)/(c.r*c.r));
+   }
+  }
+  haze=Math.max(haze,hit*opacity*local);
+ }
+ return clamp(haze,0,.72);
 }

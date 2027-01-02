@@ -4,8 +4,8 @@
  * to one seed-specific geographical anchor, not to the moving camera.
  *
  * This complements the planet-wide terrain generator without moving its seas.
- * A height field cannot form caves/overhangs. River water is static visually;
- * it is not a fluid dynamics solver.
+ * The height field anchors the riverbed and gameplay water level. The
+ * renderer supplies currents, glints and foam on top of this geometry.
  */
 // Independent spherical helpers avoid circular dependencies with geo.mjs.
 const DEG=Math.PI/180,RAD=180/Math.PI;
@@ -75,10 +75,14 @@ export function buildRiverWaterPatch(terrain,patchCenter,radiusM){
  const out=empty();
  if(!anchor||radiusM>2100)return out;
  const center=geoLocal(anchor.lat,anchor.lon,patchCenter.lat,patchCenter.lon,terrain.planet.radiusM);
- if(Math.abs(center.eastM)>radiusM+420||Math.abs(center.northM)>radiusM+1600)return out;
+ // Follow the continuation in regional-landforms down to the lake.
+ // Tuck the last row under the lake sheet, below its surface, even at
+ // its coarsest 62 m tessellation. The lake and stream never share a plane.
+ const lakeEnd=-2610,head=1900;
+ if(Math.abs(center.eastM)>radiusM+420||center.northM<lakeEnd-radiusM||center.northM>head+radiusM)return out;
  const r=Math.min(radiusM,1800),step=radiusM<=500?10:radiusM<=1000?16:30;
- const start=Math.floor((center.northM-radiusM*1.1)/step)*step;
- const end=center.northM+radiusM*1.1;
+ const start=Math.max(lakeEnd,Math.floor((center.northM-radiusM*1.1)/step)*step);
+ const end=Math.min(head,center.northM+radiusM*1.1);
  const R=terrain.planet.radiusM;
  const side=(z,sign)=>{
   const geo=geoOffset(anchor.lat,anchor.lon,riverCenterX(z)+sign*riverHalfWidth(z)*.90,z,R);
