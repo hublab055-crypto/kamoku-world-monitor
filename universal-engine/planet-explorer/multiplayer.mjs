@@ -7,6 +7,28 @@ const peers=new Map();
 let socket, self, timer, pose, updated, pending;
 const $=id=>document.getElementById(id);
 
+// Encode the complete invite locally, including the room secret in the fragment.
+export function setOnlineInvite(link){
+ const panel=$("crew-invite"),root=$("crew-qr"),error=$("crew-qr-error");
+ $("crew-link").value=link;
+ panel.hidden=true;
+ error.hidden=true;
+ root.replaceChildren?.();
+ root.removeAttribute?.("title");
+ if(!link)return;
+ try{
+  const QR=window.QRCode;
+  new QR(root,{text:link,width:512,height:512,correctLevel:QR.CorrectLevel.M});
+  root.removeAttribute("title");
+  panel.open=true;
+  panel.hidden=false;
+ }catch{
+  root.replaceChildren?.();
+  root.removeAttribute?.("title");
+  error.hidden=false;
+ }
+}
+
 function forget(id){
  peers.get(id)?.label.remove();
  peers.delete(id);
@@ -17,7 +39,7 @@ function leave(message){
  voice=null;
  $("crew-voice").hidden=true;
  socket?.close();
- if($("crew-link"))$("crew-link").value="";
+ setOnlineInvite("");
  if(location.hash.startsWith("#party=")&&typeof history!=="undefined")history.replaceState(history.state,"",location.pathname+location.search);
  socket=null;
  self=pose=pending=null;
@@ -123,7 +145,7 @@ async function internet(room,owner){
     }
     $("crew-share-box").hidden=!hosting;
     $("crew-signals").hidden=false;
-    if(hosting&&$("crew-link").value!==link)$("crew-link").value=link;
+    if(hosting&&$("crew-link").value!==link)setOnlineInvite(link);
     const status=(hosting?"ホスト":"参加中")+"　｜　"+list.length+" / 8人";
     if($("crew-status").textContent!==status)$("crew-status").textContent=status;
     snapshot(list);

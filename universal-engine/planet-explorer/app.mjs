@@ -94,7 +94,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=ecology1";
 import {Weather} from "../planet/weather-engine.mjs?v=ecology1";
 import {ExplorerController} from "./controller.mjs?v=ecology1";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=ecology1";
-import {ExplorerRenderer} from "./render.mjs?v=m02-2-voice6";
+import {ExplorerRenderer} from "./render.mjs?v=m02-2-qr7";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {RESCUE_STAGES,COMMS,RESCUE_WAVES,prepareRescueWave,waveTargets,rescueState,advanceRescueWave,recordRetreat,acceptStarway,RESCUE_M01,isRescueM01} from "./monitor-episode.mjs?v=20270101-departure-rescue";
@@ -5403,7 +5403,7 @@ function updateRtsMarkers(projected){
 
 
 /* v0.7h Compact HUD: collapse large toolbars, retaining all existing actions. */
-import {setupCrew,meetingSpot} from "./multiplayer.mjs?v=6";
+import {setupCrew,meetingSpot} from "./multiplayer.mjs?v=7";
 setupCrew((host,slot,list)=>{
  if(voyage?.active||monitorEdition)return;
  startCrewTest();
