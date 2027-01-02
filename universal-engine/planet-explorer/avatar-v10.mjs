@@ -1,4 +1,4 @@
-import {normalizeFacePoints} from "./avatar-point-data.mjs?v=points1";
+import {normalizeFacePoints} from "./avatar-point-data.mjs?v=points2";
 import {normalizeAvatarV10Body,normalizeAvatarV10Swim} from "./avatar-v10-body.mjs?v=20261114-body";
 import {migrateLegacyFit} from "./avatar-review-adapter.mjs?v=trio23-rin41c";
 import {normalizeAvatarAnatomy} from "./avatar-anatomy-schema.mjs?v=20261118-obstetric";

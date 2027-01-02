@@ -8,14 +8,28 @@ import {facialParts,partControls} from "../avatar-review-parameters.mjs";
 const model="type41";
 const edits={eyeUpper:[.1,-.3,0],lipCorner:[-1.2,.4,1],noseRoot:[0,-.6,2.5]};
 
-test("all 22 handles enforce their axes and millimetre limits",()=>{
+test("all 68 handles enforce their axes and millimetre limits",()=>{
  const groups=[
   [["eyeInner","eyeUpperIn","eyeUpper","eyeUpperOut","eyeOuter","eyeLowerOut","eyeLower","eyeLowerIn"],[2,1.8,0]],
   [["lipBow","lipUpperSide","lipCorner","lipLowerSide"],[3,2,2]],
   [["lipCenterTop","lipBottom","lipSeam"],[0,2,2]],
   [["noseWing","nostrilInner","nostrilOuter"],[2,2,3]],
-  [["noseRoot","noseBridge","noseTip","noseBase"],[0,2,3]]
+  [["noseRoot","noseBridge","noseTip","noseBase"],[0,2,3]],
+  [["eyeUpperA","eyeUpperB","eyeUpperC","eyeUpperD","eyeLowerA","eyeLowerB","eyeLowerC","eyeLowerD"],[1.5,1.5,0]],
+  [["lipTopIn","lipTopOut","lipEdge","lipLowerIn","lipLowerOut","lipSeamSide"],[2,2,2]],
+  [["noseUpper","noseLower"],[0,2,2]],
+  [["noseSide","noseAlar","nostrilTop"],[2,2,2]],
+  [["contourForehead","contourTemple","contourZygoma","contourMid","contourJaw","contourAngle","contourLower","contourChinSide","contourChinCurve"],[5,5,5]],
+  [["contourChin"],[0,5,5]],
+  [["cheekHigh","cheekOuter","cheekInner","cheekApple","cheekSide","cheekHollow","cheekLower","cheekMouth"],[4,4,4]],
+  [["browInner","browUpperIn","browUpper","browArch","browTail","browLowerOut","browLower","browLowerIn","browLowerStart"],[2,2.5,0]]
  ];
+ const points=Object.fromEntries(groups.flatMap(([keys,max])=>keys.map(k=>[k,max])));
+ assert.equal(Object.keys(points).length,68);
+ const fit=normalizeAvatarV10("player",{model,points});
+ const restored=importFaceText(exportFaceText(fit),normalizeAvatarV10("player",{model}));
+ assert.deepEqual(restored.points,points);
+ assert.deepEqual(normalizeAvatarV10("player",restored).points,points);
  for(const [keys,max] of groups)for(const key of keys){
   assert.deepEqual(pointLimits(key),max,key);
   for(const sign of [-1,1]){

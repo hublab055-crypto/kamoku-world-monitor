@@ -1,17 +1,27 @@
 // Deltas in the unscaled head frame. Only landmarks that can move laterally
 // expose X; the paired side is reflected by the deformation pass.
-const groups={
- eye:["eyeInner","eyeUpperIn","eyeUpper","eyeUpperOut","eyeOuter","eyeLowerOut","eyeLower","eyeLowerIn"],
- lip:["lipCenterTop","lipBow","lipUpperSide","lipCorner","lipLowerSide","lipBottom","lipSeam"],
- nose:["noseRoot","noseBridge","noseTip","noseWing","nostrilInner","nostrilOuter","noseBase"]
-};
-const middle=new Set(["lipCenterTop","lipBottom","lipSeam","noseRoot","noseBridge","noseTip","noseBase"]);
-const bounds={eye:[2,1.8,0],lip:[3,2,2],nose:[2,2,3]};
+// Keep the original UE-FACE/1 names, units and bounds first. New offsets
+// default to zero so a sparse 22-point preset keeps the original sculpt.
 const limits=new Map();
-for(const [group,names] of Object.entries(groups)){
- const [x,y,z]=bounds[group];
- for(const key of names)limits.set(key,Object.freeze([middle.has(key)?0:x,y,z]));
+function register(bounds,...keys){
+ const range=Object.freeze(bounds);
+ for(const key of keys)limits.set(key,range);
 }
+register([2,1.8,0],"eyeInner","eyeUpperIn","eyeUpper","eyeUpperOut","eyeOuter","eyeLowerOut","eyeLower","eyeLowerIn");
+register([0,2,2],"lipCenterTop","lipBottom","lipSeam");
+register([3,2,2],"lipBow","lipUpperSide","lipCorner","lipLowerSide");
+register([0,2,3],"noseRoot","noseBridge","noseTip","noseBase");
+register([2,2,3],"noseWing","nostrilInner","nostrilOuter");
+
+register([1.5,1.5,0],"eyeUpperA","eyeUpperB","eyeUpperC","eyeUpperD","eyeLowerA","eyeLowerB","eyeLowerC","eyeLowerD");
+register([2,2,2],"lipTopIn","lipTopOut","lipEdge","lipLowerIn","lipLowerOut","lipSeamSide");
+register([0,2,2],"noseUpper","noseLower");
+register([2,2,2],"noseSide","noseAlar","nostrilTop");
+register([5,5,5],"contourForehead","contourTemple","contourZygoma","contourMid","contourJaw",
+ "contourAngle","contourLower","contourChinSide","contourChinCurve");
+register([0,5,5],"contourChin");
+register([4,4,4],"cheekHigh","cheekOuter","cheekInner","cheekApple","cheekSide","cheekHollow","cheekLower","cheekMouth");
+register([2,2.5,0],"browInner","browUpperIn","browUpper","browArch","browTail","browLowerOut","browLower","browLowerIn","browLowerStart");
 export function pointLimits(key){return limits.get(key);}
 export function normalizeFacePoints(input,strict=false){
  const out={};

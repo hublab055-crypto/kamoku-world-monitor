@@ -1,3 +1,5 @@
+import {deformPortraitSurface} from "./avatar-point-surface.mjs?v=points2";
+
 // Bind-space offsets in millimetres on the compact V10 portrait grids.
 // Apply after the profile sculpt and before rebuilding normals and eye spheres.
 // Use the same skin and lining anchors as buildCavities; the rig stays immutable.
@@ -9,19 +11,36 @@ const seam=["lipSeam","lipCorner"];
 const channels=[0,1,2];
 const mix=(a,b,t)=>a+(b-a)*t;
 const ease=t=>t*t*(3-2*t);
-function curve(points,names,stops){
+function curve(points,names,stops,midpoints){
  const knots=names.map(name=>points[name]??[0,0,0]);
- return x=>{
+ return (x,fine=true)=>{
   let i=1;
   while(i<stops.length-1&&x>stops[i])i++;
-  const t=ease((x-stops[i-1])/(stops[i]-stops[i-1]));
-  return channels.map(k=>mix(knots[i-1][k],knots[i][k],t));
+  const span=stops[i]-stops[i-1],u=(x-stops[i-1])/span;
+  const a=knots[i-1],b=knots[i],t=ease(u);
+  const offset=channels.map(k=>mix(a[k],b[k],t));
+  // Subdivide the *displacement* on top of the original eased segment.
+  // A fine point follows its neighbours until moved; at either endpoint
+  // its contribution and slope vanish. Old presets retain their exact curve.
+  const detail=points[midpoints[i-1]];
+  if(fine&&detail){
+   const weight=ease(1-Math.abs(2*u-1));
+   // Keep the midpoint between its neighbours when the span is compressed.
+   // The lid columns are closer together than the lip columns; reserve
+   // space for both easing slopes (1.5 for a span, 3 for a half-span).
+   const room=Math.max(0,names===upperEye||names===lowerEye?
+    (.78*span+1.5*(b[0]-a[0]))/3:(span+b[0]-a[0])*.5);
+   offset[0]+=weight*Math.max(-room,Math.min(room,detail[0]));
+   offset[1]+=weight*detail[1];offset[2]+=weight*detail[2];
+  }
+  return offset;
  };
 }
 
 function lids({positions:p,morph0},points,mm){
  const stops=[0,8.5,17,25.5,34];
- const top=curve(points,upperEye,stops),bottom=curve(points,lowerEye,stops);
+ const top=curve(points,upperEye,stops,["eyeUpperA","eyeUpperB","eyeUpperC","eyeUpperD"]);
+ const bottom=curve(points,lowerEye,stops,["eyeLowerA","eyeLowerB","eyeLowerC","eyeLowerD"]);
  for(const start of [0,1050]){
   const side=start?1:-1;
   for(let c=0;c<35;c++){
@@ -61,18 +80,34 @@ function lids({positions:p,morph0},points,mm){
 }
 
 function lips(source,p,points,mm){
- const top=curve(points,upperLip,[0,4,11,17]);
- const bottom=curve(points,lowerLip,[0,11,17]);
- const center=curve(points,seam,[0,17]);
+ const top=curve(points,upperLip,[0,4,11,17],["lipTopIn","lipTopOut","lipEdge"]);
+ const bottom=curve(points,lowerLip,[0,11,17],["lipLowerIn","lipLowerOut"]);
+ const center=curve(points,seam,[0,17],["lipSeamSide"]);
+ // The lip is only about a millimetre thick in the last column before a
+ // corner. Limit extra compression there while preserving legacy offsets.
+ // Sample both meshes through this function to keep their borders welded.
+ const section=x=>{
+  const up=top(x),lo=bottom(x),mid=center(x);
+  const room=Math.min(5,.65*(17-x));
+  if(mid[1]-up[1]>room){
+   const limit=Math.max(room,center(x,false)[1]-top(x,false)[1]);
+   if(mid[1]-up[1]>limit)up[1]=mid[1]-limit;
+  }
+  if(lo[1]-mid[1]>room){
+   const limit=Math.max(room,bottom(x,false)[1]-center(x,false)[1]);
+   if(lo[1]-mid[1]>limit)lo[1]=mid[1]+limit;
+  }
+  return {up,lo,mid};
+ };
  const move=(i,d,w,side)=>{
   for(const k of channels)p[3*i+k]+=mm*w*d[k]*(k===0?side:1);
  };
  if(source.cavities){
   for(let c=0;c<35;c++){
    const x=Math.abs(c-17),side=Math.sign(c-17);
-   const mid=center(x);
+   const {up,lo,mid}=section(x);
    for(const upper of [false,true]){
-    const border=upper?top(x):bottom(x);
+    const border=upper?up:lo;
     for(let row=0;row<=8;row++){
      const j=3*(2100+c+35*(upper?26-row:row));
      for(const k of channels)p[j+k]+=mm*(k===0?side:1)*mix(border[k],mid[k],row/8);
@@ -92,7 +127,7 @@ function lips(source,p,points,mm){
    const col=(80+c)%80,side=Math.sign(c);
    const x=Math.min(17,Math.round(Math.abs(c)*3.4));
    const lateral=1-ease(Math.max(0,Math.abs(c)-5)/3);
-   const lo=bottom(x),up=top(x);
+   const {lo,up}=section(x);
    for(let j=0;j<3;j++){
     const w=lateral*(1-ease(j/3));
     move(80*(15-j)+col,lo,w,side);
@@ -120,15 +155,26 @@ function nose(source,p,points,mm){
  add("noseWing",22*80+3,15,18);
  add("nostrilInner",end-56+12,8,14);
  add("nostrilOuter",end-56+5,8,14);
+ // Keep the original weight denominator separate. Introducing a 0.1 mm
+ // detail must not dilute an existing bridge or tip adjustment.
+ const coarseCount=anchors.length;
+ add("noseUpper",32*80,13,16);
+ add("noseLower",27*80,13,16);
+ add("noseSide",29*80+2,14,16);
+ add("noseAlar",24*80+2,12,15);
+ add("nostrilTop",end-56+9,6,10);
  for(let i=0;i<=end;i++){
   const j=3*i,x=Math.abs(p[j]),y=p[j+1],z=p[j+2];
   if(z<mm*42||x>mm*53)continue;
   let dx=0,dy=0,dz=0,sum=0;
-  for(const a of anchors){
+  for(let n=0;n<anchors.length;n++){
+   const a=anchors[n];
    const dist=((x-a.x)**2+(y-a.y)**2)*a.r*a.r+((z-a.z)*a.h)**2;
    if(dist>=1)continue;
-   const w=1-ease(Math.sqrt(dist));
-   dx+=a.d[0]*w;dy+=a.d[1]*w;dz+=a.d[2]*w;sum+=w;
+   let w=1-ease(Math.sqrt(dist));
+   if(n<coarseCount)sum+=w;
+   else w*=Math.max(1,sum);
+   dx+=a.d[0]*w;dy+=a.d[1]*w;dz+=a.d[2]*w;
   }
   const scale=mm/Math.max(1,sum);
   p[j]+=scale*dx*Math.sign(p[j])*Math.min(1,x/(5*mm));
@@ -136,18 +182,21 @@ function nose(source,p,points,mm){
  }
 }
 
+
 export function deformPortraitPoints(source,data,points,mm){
  if(!points||(!source.cavities&&!source.nares))return;
  const keys=Object.keys(points);
  if(source.cavities&&keys.some(k=>k.startsWith("eye")))lids(data,points,mm);
  const mouth=keys.some(k=>k.startsWith("lip"));
  const nasal=source.nares&&keys.some(k=>k.startsWith("nos"));
- if(!mouth&&!nasal)return;
+ const surface=keys.some(k=>/^(contour|cheek|brow)/.test(k));
+ if(!mouth&&!nasal&&!surface)return;
  const p=data.positions;
  const coarse=source.nares&&source.detailRefined?3*(source.nares[1]+1):0;
  const before=coarse?p.slice(0,coarse):null;
  if(nasal)nose(source,p,points,mm);
  if(mouth)lips(source,p,points,mm);
+ if(surface)deformPortraitSurface(source,data,points,mm);
  if(!before)return;
  // Subdivision is built from four triangles per base triangle. Apply each
  // shared midpoint's displacement only once, preserving authored curvature.

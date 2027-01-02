@@ -1,5 +1,5 @@
 import {partControls,facialParts,normalizeAppearance,hairStyles} from "./avatar-review-parameters.mjs?v=trio23-rin41c";
-import {normalizeFacePoints} from "./avatar-point-data.mjs?v=points1";
+import {normalizeFacePoints} from "./avatar-point-data.mjs?v=points2";
 
 const format="UE-FACE/1";
 const controls=[...facialParts,"head","hair"].flatMap(part=>partControls[part].controls);

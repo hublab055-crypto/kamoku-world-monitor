@@ -1,10 +1,10 @@
-import {installPointEditor} from "./avatar-point-editor.mjs?v=points1";
+import {installPointEditor} from "./avatar-point-editor.mjs?v=points2";
 import {speechTrack} from "./social-voice/lip-sync.mjs?v=viseme5";
 import {EXPRESSION_LABELS} from "./avatar-expression.mjs?v=portrait21";
 import {AVATAR_GESTURES,actingSpec} from "./avatar-acting.mjs?v=portrait20";
 import {facialTypes,avatarModelProfile,avatarModelScale,avatarModelAllowed,avatarOutfitAllowed,juvenileAvatar,JUVENILE_LOCKED_KEYS} from "./avatar-model-profiles.mjs?v=trio23-rin24-rin41c";
-import {AVATAR_V10_DEFAULTS,AVATAR_V10_FACE,AVATAR_V10_MODELS,AVATAR_V10_OUTFITS,normalizeAvatarV10} from "./avatar-v10.mjs?v=trio23-rin24-rin41c-points1";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=m01-water7-trio23-rin24-rin41c-points1";
+import {AVATAR_V10_DEFAULTS,AVATAR_V10_FACE,AVATAR_V10_MODELS,AVATAR_V10_OUTFITS,normalizeAvatarV10} from "./avatar-v10.mjs?v=trio23-rin24-rin41c-points2";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=m01-water7-trio23-rin24-rin41c-points2";
 import {lookAt,multiply4,perspective} from "./camera-matrix.mjs?v=points1";
 import {requiresAvatarWardrobeUnlock,avatarWardrobeUnlocked,unlockAvatarWardrobe} from "./avatar-v10-wardrobe.mjs?v=1";
 import {partControls,hairStyles,normalizeAppearance,rangeText,fromReviewStorage,reviewModelKey} from "./avatar-review-parameters.mjs?v=trio23-rin41c";
@@ -379,6 +379,8 @@ export function installAvatarV10Editor({getRoster,apply,save,trial=false}) {
  transfer.append(load,saveJson,importFile);fields.append(transfer);
  const pointEditor=installPointEditor({
   dialog,trial,read:()=>fit,redraw:invalidate,
+  reference:()=>trial?normalizeAvatarV10("player",{model:fit.model}):fit,
+  onReturn:()=>controls(fit),
   edit(next){fit=next;drafts.set(select.value,fit);},
   importFit(next){controls(next);drafts.set(select.value,fit);},
   view(angle,zoom){
@@ -415,21 +417,24 @@ export function installAvatarV10Editor({getRoster,apply,save,trial=false}) {
    const editing=pointEditor.active;
    const near=editing||faceView&&fit.outfit!=="space";
    // Explicit foot and torso cameras keep the heel / toe and navel inspectable.
-   const baseDistance=editing ? .316 : near?.92:focusPart==="gesture"?Math.max(2.15,1.73*h/w):focusPart==="feet"?1.13:focusPart==="torso"?1.60:3.85;
+   const part=editing?pointEditor.group:null;
+   const wide=editing&&(part==="contour"||part==="full");
+   const framing=wide ? .590 : part==="cheek" ? .394 : .316;
+   const baseDistance=editing ? framing : near?.92:focusPart==="gesture"?Math.max(2.15,1.73*h/w):focusPart==="feet"?1.13:focusPart==="torso"?1.60:3.85;
    const scale=avatarModelScale(fit.model);
    const distance=baseDistance*scale/previewZoom;
-   const rawY=editing?({eye:1.556,nose:1.511,lip:1.480})[pointEditor.group]:near?1.57:focusPart==="gesture"?1.24:focusPart==="feet"?.20:focusPart==="torso"?1.10:.98;
+   const rawY=editing?({eye:1.556,nose:1.511,lip:1.480,contour:1.540,cheek:1.520,brow:1.575,full:1.540})[part]:near?1.57:focusPart==="gesture"?1.24:focusPart==="feet"?.20:focusPart==="torso"?1.10:.98;
    const ap=fit.appearance,clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
    const y=(rawY+((ap.legLength-100)/100)*clamp(rawY-.13,0,.67)+
     ((ap.torsoLength-100)/100)*clamp(rawY-.80,0,.68)+((ap.headLength-100)/100)*clamp(rawY-1.48,0,.26))*scale;
    // Orbit the facial plane, keeping the selected feature visible at profile angles.
-   const z=editing ? .122*scale : 0;
+   const z=editing ? (wide ? .065 : part==="cheek" ? .098 : .122)*scale : 0;
    const eye=[distance*Math.sin(rotation),y+(editing ? .005 : .03),z+distance*Math.cos(rotation)];
    const vp=multiply4(perspective(.66,w/h,.035,20),lookAt(eye,[0,y,z]));
    if(editing){
     // A fixed neutral pose gives an exact comparison even during a blink or gesture.
     asset.draw(vp,identity,[-.38,.9,.72],"editor",0,{time:0,fit:{...pointEditor.fit,outfit:"work"},
-     previewGaze:[0,0],expression:"neutral",motion:"idle"});
+     previewGaze:[0,0],expression:"neutral",motion:"idle",hidePreviewHair:pointEditor.hideHair});
     return;
    }
    asset.draw(vp,identity,[-.38,.9,.72],"editor",step,{time:previewTime,fit,previewGaze:gazeTargets[gaze.selectedIndex],
