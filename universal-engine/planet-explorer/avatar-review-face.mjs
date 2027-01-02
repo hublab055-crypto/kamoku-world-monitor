@@ -4,10 +4,10 @@
  * from that coordinate when using the original head-relative equations.
  */
 import {shapeAuricle,earPalette} from "./avatar-auricle.mjs?v=trio23";
-import {shapeVault} from "./avatar-vault.mjs?v=structure22";
-import {fitNasalCartilage,smoothNasalEdges} from "./avatar-nasal-structure.mjs?v=structure22";
-import {shapeCranium} from "./avatar-cranium.mjs?v=structure22";
-import {normalizeAppearance} from "./avatar-review-parameters.mjs?v=trio23";
+import {shapeVault} from "./avatar-vault.mjs?v=structure22-rin41";
+import {fitNasalCartilage,smoothNasalEdges} from "./avatar-nasal-structure.mjs?v=structure22-rin24-rin41b";
+import {shapeCranium} from "./avatar-cranium.mjs?v=structure22-rin41b";
+import {normalizeAppearance} from "./avatar-review-parameters.mjs?v=trio23-rin41c";
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const gaussian=(x,y)=>Math.exp(-x*x-y*y);
 const smooth=v=>{const t=clamp(v,0,1);return t*t*(3-2*t);};
@@ -176,6 +176,22 @@ function shapeCharacter(p,x,h,z,eyeX,eyeY,mouthY,sculpt){
   const canthalAxis=Math.max(-1,Math.min(1,(ex+4)/18));
   const orbit=gaussian((ex/26)**2,ey/16);
   const arch=gaussian((ex/27)**2,(ey-24)/8);
+  // Spread the corners around the pupil without enlarging the globe.
+  // This field is shared by the socket, the lid morphs and their lashes.
+  if(sculpt.eyeSpan&&Math.abs(ey)<42&&ax<90){
+   const u=ex+8;
+   const rim=gaussian((u/30)**2,ey/15);
+   p[0]+=.001*lateral*front*sculpt.eyeSpan*u*rim;
+   const upper=gaussian((u+4)/12,(ey-7)/6),outerLid=gaussian((u-11)/11,(ey-5)/6);
+   p[1]+=.001*front*sculpt.eyeSpan*rim*(.41*ey+6*outerLid-12*upper);
+  }
+  // Flatten the inner arch and carry its peak into the outer third.
+  // Moving the skin with the brow keeps individual hairs on the surface.
+  if(sculpt.browShift&&Math.abs(ey-24)<36&&ax<96){
+   const medial=gaussian((ex+15)/14,(ey-25)/12);
+   const outerArch=gaussian((ex-11)/13,(ey-23)/11);
+   p[1]+=.001*front*sculpt.browShift*(.58*outerArch-medial+.52*gaussian((ex+25)/6,(ey-22)/12));
+  }
   const vermilion=gaussian((ax/31)**2,(lip/13)**2);
   const cheekSide=gaussian((ax-64)/27,(lip-15)/31);
   const outer=smooth((ax-6)/24)*gaussian((ax-29)/19,lip/15);
@@ -214,7 +230,7 @@ function shapeCharacter(p,x,h,z,eyeX,eyeY,mouthY,sculpt){
 // Extremely thin triangles on the shared medial edge can flip the
 // highlights between the two nostrils. Blend the outer skin normals
 // toward the rounded columella and alae, leaving the inner walls alone.
-function softenNasalRim(source,n,scale,lift){
+function softenNasalRim(source,n,scale,lift,rounding=0){
  const {positions:p,colors}=source.arrays;
  const pigment=Math.max(.001,colors[3*(25*80+3)]);
  for(let j=0;j<p.length;j+=3){
@@ -224,6 +240,14 @@ function softenNasalRim(source,n,scale,lift){
   const x=p[j]*1000/scale,ax=Math.abs(x);
   const w=gaussian((ax/20.5)**2,((h+24.7)/10.8)**2)*smooth((colors[j]/pigment-.58)/.14);
   const center=gaussian(ax/4,0),wing=gaussian((ax-15)/6,0);
+  // Smooth the small transition between the nasal tip and each wing.
+  // Keep the darker vestibule and its inward-facing normals intact.
+  if(rounding){
+   const pad=rounding*.73*gaussian(ax/15.8,(h+14)/6.2)*smooth((colors[j]/pigment-.72)/.13);
+   n[j]+=(x*.046-n[j])*pad;
+   n[j+1]+=((h+10)*.051-n[j+1])*pad;
+   n[j+2]+=(.89-n[j+2])*pad;
+  }
   const blend=w*(.54+.425*center+.19*wing);
   const dx=Math.sign(x)*(.43*center*ax/4+.39*wing*(ax-13)/6+.25*(1-center));
   const dy=-.50*gaussian((h+25)/8,0);
@@ -270,7 +294,9 @@ function characterPalette(source,scale,lift,eyeX,eyeY,mouthY,sculpt){
    const w=gaussian((x/20)**2,((h+23.8)/10.5)**2);
    // Blend out the baked seam on the midline, retaining darker
    // occlusion on the inside of the alar rims.
-   const exposed=smooth((tissue-.56)/.14);
+   // A rolled sill catches a little light before the cavity falls into shadow.
+   const roll=sculpt.alarRoll??0;
+   const exposed=smooth((tissue-.56+.115*roll)/(.14+.23*roll));
    for(let k=0;k<3;k++)out[j+k]+=w*(exposed*colors[skin+k]+(1-exposed)*.40*colors[j+k]-out[j+k]);
   }
   const philtrum=gaussian(x/3.8,(lip-14)/7);
@@ -349,7 +375,7 @@ export function deformAvatarReviewFace(source,settings,landmarks,female=false,de
  if(source.nares&&sculpt)fitNasalCartilage(source,positions,scale,sculpt,deltas);
  normalRebuild(positions,source.indices,normals);
  if(sculpt&&source.nares){
-  softenNasalRim(source,normals,scale,lift);
+  softenNasalRim(source,normals,scale,lift,sculpt.alarRoll);
   if(sculpt.cranium)smoothNasalEdges(source,normals);
  }
  return out;

@@ -123,12 +123,25 @@ export const AVATAR_MODEL_PROFILES=Object.freeze({
    noseSize:100,noseRoot:61,bridgeWidth:50,tipTilt:49,tipDepth:62,noseHeight:63,alaWidth:61,nostrilSpacing:58,nostrilWidth:57,nostrilTilt:44,
    mouthSize:107,mouthShape:63,lipDepth:59,philtrumLength:47}),
   [.114,.17,.125],[1.07,.68,.67],{cranium:"oval",wideTemples:true,cut:"side",cant:.58,lipPad:.17,corner:.49,buccal:-.94,freckles:1,lash:.56,rose:.46,cheek:3.25,tip:.42,arc:6.15,inset:3.4,jaw:4.55,chin:1.7,tilt:-.66}),
- type40:character(portrait("Type 40 — 凛・黒髪のまとめ髪","lyra",.957,[1.035,.978,.952],[.009,.009,.013],"卵型","たれ目","小ぶりな丸鼻",
+ type40:character(portrait("Type 40 — 凛・黒髪のまとめ髪","lyra",.957,[1.19,1.26,1.344],[.009,.009,.013],"卵型","たれ目","小ぶりな丸鼻",
   {headWidth:96,faceWidth:102,faceLength:99,faceShape:46,cheekDepth:53,
    eyeSize:115,eyeSpacing:55,eyeOpening:56,eyeShape:51,eyeDepth:49,browRidge:42,browShape:43,browSize:93,
    noseSize:96,noseRoot:42,tipDepth:47,noseHeight:52,tipTilt:58,alaWidth:52,nostrilWidth:46,nostrilSpacing:47,
    mouthSize:105,mouthShape:70,lipDepth:65,philtrumLength:45}),
-  [.084,.103,.079],[1.082,.79,.85],{cranium:"heart",cut:"updo",cant:-.86,lipPad:.232,corner:-1.23,buccal:3.64,freckles:.39,lash:.46,rose:.85,cheek:1.1,tip:-2.2,arc:6.3,inset:2.65,jaw:2.4,chin:1.22,tilt:.29})
+  [.111,.138,.113],[1.055,.735,.81],{cranium:"heart",cut:"updo",cant:-.83,
+   eyeSpan:.071,irisScale:1.10,browShift:2.8,browFade:.33,alarScale:.967,alarRoll:1,
+   lipPad:.232,corner:-1.23,buccal:3.64,freckles:.27,lash:.66,rose:.56,
+   cheek:1.1,tip:-1.35,arc:6.3,inset:2.25,jaw:2.4,chin:1.22,tilt:.29}),
+ type41:character(portrait("Type 41 — 凛・柔らかな輪郭","lyra",.957,[1.137,1.22,1.314],[.008,.012,.014],"卵型","アーモンド","自然な丸み",
+  {headWidth:95,faceWidth:99,faceLength:101,faceShape:44,cheekDepth:51,
+   eyeSize:112,eyeSpacing:57,eyeOpening:41,eyeShape:48,eyeDepth:61,browRidge:35,browShape:37,browSize:89,
+   noseSize:94,noseRoot:39,bridgeWidth:41,tipDepth:48,noseHeight:50,tipTilt:42,alaWidth:49,
+   nostrilWidth:40,nostrilHeight:43,nostrilTilt:34,nostrilSpacing:47,alaThickness:54,
+   mouthSize:100,mouthShape:59,lipDepth:60,philtrumLength:48}),
+  [.099,.126,.107],[1.08,.695,.792],{cranium:"tapered",cut:"updo",wispy:true,softPortrait:true,cant:-1.08,
+   eyeSpan:.04,irisScale:1.077,browShift:2.25,browFade:.68,alarScale:.949,alarRoll:1.25,
+   lipPad:.211,corner:-1.1,buccal:2.53,freckles:.45,lash:.78,rose:.55,
+   cheek:2.55,tip:-.84,arc:5.8,inset:2.43,jaw:1.85,chin:.19,tilt:.25})
 });
 export function avatarModelProfile(model){
  return Object.hasOwn(AVATAR_MODEL_PROFILES,model)?AVATAR_MODEL_PROFILES[model]:null;
