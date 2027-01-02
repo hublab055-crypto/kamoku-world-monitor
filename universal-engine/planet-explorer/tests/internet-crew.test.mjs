@@ -48,7 +48,7 @@ test("invite, slots, movement, signals, capacity, room isolation and host exit",
  function start(link){
   const [room,owner]=link?new URL(link).hash.slice(7).split("."):[];
   const state={};
-  const r=onlineRoom({Peer,room,owner,name:"隊員",read:()=>({pose:{x:3,y:0,z:1,yaw:.5,zone:"ship:upper",motion:"walk"},signal:2}),
+  const r=onlineRoom({Peer,backup:null,room,owner,name:"隊員",read:()=>({pose:{x:3,y:0,z:1,yaw:.5,zone:"ship:upper",motion:"walk"},signal:2}),
    show:(id,url,list)=>Object.assign(state,{id,url,list}),status:()=>{},fail:e=>state.error=e});
   rooms.push(r);
   state.close=r.close;
@@ -56,7 +56,7 @@ test("invite, slots, movement, signals, capacity, room isolation and host exit",
  }
  const host=start(),alone=start();
  await sleep(40);
- assert.match(host.url,/planet-explorer\/#party=[a-f0-9]{32}\.[a-f0-9]{32}$/);
+ assert.match(host.url,/planet-explorer\/\?v=crew4#party=[a-f0-9]{32}\.[a-f0-9]{32}$/);
  const guests=Array.from({length:8},()=>start(host.url));
  await sleep(1250);
  assert.equal(host.list.length,8);
