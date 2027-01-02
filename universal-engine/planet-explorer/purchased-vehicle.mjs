@@ -1,4 +1,4 @@
-import {MECH_SPEC,mechVisual} from "./crew-mech.mjs?v=m01-water7";
+import {MECH_SPEC,mechVisual} from "./crew-mech.mjs?v=m02-1";
 import {armLinkPoints,bucketDetailPoint,cargoMass,BUCKET_LIMIT_KG,BED_LIMIT_KG} from "./excavator-work.mjs";
 import {driveSpec,vehiclePerformanceLimits} from "./buggy-spec.mjs?v=20261220-free-bike";
 import {vehiclePoint} from "./buggy-drive.mjs?v=20270101-bridge-five";

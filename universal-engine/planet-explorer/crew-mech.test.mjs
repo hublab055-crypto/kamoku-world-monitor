@@ -118,6 +118,10 @@ test("actual approach UI opens hatch before setting mounted and uses normal stic
  const mechPanel=container.children.find(e=>e.id==="mech-control");
  mechPanel.click({stopPropagation(){},target:{closest:q=>q==="[data-mech]"?{dataset:{mech:"stand"}}:null}});
  assert.equal(f.drive.standRequested,true);
+ for(const name of ["M-02","M-01"]){
+  mechPanel.click({stopPropagation(){},target:{closest:q=>q==="[data-mech]"?{dataset:{mech:"frame"}}:null}});
+  assert.ok(f.drive.spec.name.startsWith(name));
+ }
  movement={forward:1};const old=f.drive.z;ui.update(.05);
  assert.ok(Math.abs(f.drive.z-old)>0.001);
  movement={};ui.update(.05);assert.equal(f.drive.speed,0);

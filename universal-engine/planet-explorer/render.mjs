@@ -21,7 +21,7 @@ import {largeShuttlePose} from "./large-ship.mjs?v=20261231-rescue-ring";
 import {spokeGeometry,spokeLiftPose,spokeDistrictMatrix} from "./station-spokes.mjs";
 import {ENGINE_ROOM,GENERATOR,RESERVE_BANK,ENGINE_PANEL} from "./ship-engine-room.mjs";
 
-import {mechVisual,boardingPose} from "./crew-mech.mjs?v=m01-water7";
+import {mechVisual,boardingPose} from "./crew-mech.mjs?v=m02-1";
 import {cityGreeneryGeometry,ringGreenerySector,greenerySectorCenter,GREENERY_SECTOR_LENGTH} from "./station-greenery-geometry.mjs?v=flora2";
 import {CREW_CABINS} from "./ship-cabin-life.mjs?v=orbit367";
 import {personalCabinGeometry} from "./ship-personal-cabin-geometry.mjs?v=orbitHD";
@@ -2830,7 +2830,7 @@ export class ExplorerRenderer{
      const root=multiply4(translate(p.x,p.y,p.z),multiply4(rotateY(p.yaw??0),multiply4(rotX(p.pitch??0),multiply4(rotZ(-(p.bank??0)),multiply4(rotateY(p.steer??0),rotX(p.wheelAngle??0))))));
      for(const q of p.details){
       const mesh=this.ownerPrimitiveMeshes[q.jet?.[2]>1?"air-"+q.shape:q.shape];if(!mesh)continue;
-      const rotation=multiply4(rotateY(q.ry??0),q.axis==="x"?rotZ(-Math.PI/2):rotX(q.rx??0));
+      const rotation=q.rz!=null?rotZ(q.rz):multiply4(rotateY(q.ry??0),q.axis==="x"?rotZ(-Math.PI/2):rotX(q.rx??0));
       const scale=scale3(q.w,q.h,q.d),local=q.center?multiply4(translate(0,-q.h/2,0),scale):scale;
       const m=multiply4(root,multiply4(translate(q.x,q.y,q.z),multiply4(rotation,local)));
       if(q.jet){jets.push({mesh,m,q});continue;}
@@ -3166,7 +3166,7 @@ export class ExplorerRenderer{
    for(const q of p.details){
     if(q.jet||Math.max(q.w,q.h,q.d)<.16)continue;
     const mesh=this.ownerPrimitiveMeshes[q.shape];if(!mesh)continue;
-    const rotation=multiply4(rotateY(q.ry??0),q.axis==="x"?rotZ(-Math.PI/2):rotX(q.rx??0));
+    const rotation=q.rz!=null?rotZ(q.rz):multiply4(rotateY(q.ry??0),q.axis==="x"?rotZ(-Math.PI/2):rotX(q.rx??0));
     const scale=scale3(q.w,q.h,q.d),local=q.center?multiply4(translate(0,-q.h/2,0),scale):scale;
     const m=multiply4(root,multiply4(translate(q.x,q.y,q.z),multiply4(rotation,local)));
     this.drawMesh(mesh,multiply4(vp,m),[0,1,0]);

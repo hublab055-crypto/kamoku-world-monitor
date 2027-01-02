@@ -15,8 +15,8 @@ export function flightVelocity(p,{forward,side,yaw,up,down,levelFlight,verticalA
  const g=Math.max(.02,finite(environment.gravity,9.81)*(r/(r+h))**2);
  const boostTime=thrust&&dash&&(up||down||Math.abs(verticalAxis||0)>.05||Math.hypot(forward,side)>.05)?(p.boostTime??0)+dt:0;
  const auto=Number.isFinite(travelSpeed);
- const top=air.space?Math.max(14500,1.15*Math.sqrt(2*g*(r+h))):1800;
- const boost=auto?travelSpeed>24:boostTime>=.65,limit=auto?travelSpeed:boost?top:24,vertical=auto?55:boost?top:up?8:5;
+ const top=air.space?Math.max(p.spec?.spaceSpeed??14500,1.15*Math.sqrt(2*g*(r+h))):(p.spec?.airSpeed??1800);
+ const boost=auto?travelSpeed>24:boostTime>=(p.spec?.boostDelay??.65),limit=auto?travelSpeed:boost?top:24,vertical=auto?55:boost?top:up?8:5;
  const axis=auto?verticalAxis/55:clamp(finite(verticalAxis,Number(up)-Number(down)),-1,1);
  const n=Math.max(1,Math.hypot(forward,side,boost&&!auto?axis:0));
  const targetX=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*limit/n,targetZ=(-Math.cos(yaw)*forward+Math.sin(yaw)*side)*limit/n;
@@ -24,12 +24,12 @@ export function flightVelocity(p,{forward,side,yaw,up,down,levelFlight,verticalA
  if(up&&!p.upHeld&&oldLift<.05)vy=Math.max(5.4,vy);
  if(thrust){
   // Smooth acceleration and active braking instead of teleporting velocities.
-  const accel=air.space?boost?720:420:boost?185:Math.hypot(vx,vy,vz)>30?95:35;
+  const accel=(air.space?boost?720:420:boost?185:Math.hypot(vx,vy,vz)>30?95:35)*(p.spec?.acceleration??1);
   vx=move(vx,targetX,accel*dt);vz=move(vz,targetZ,accel*dt);
   // With the stick centred, arrest even a boosted climb without kilometres of drift.
   const arrest=levelFlight&&!axis?Math.max(accel,Math.abs(vy)*8):accel;
   vy=move(vy,axis*vertical/n,arrest*dt);
-  fuel=Math.max(0,fuel-dt*(.30+.12*Math.min(1,Math.hypot(forward,side,axis))+(boost?.34:0)));
+  fuel=Math.max(0,fuel-dt*(.30+.12*Math.min(1,Math.hypot(forward,side,axis))+(boost?(p.spec?.boostCost??.34):0)));
  }else{
   // Thin air preserves momentum; aerodynamic drag reduces terminal fall speed
   // in dense air. This is a stylized simulation, not an engineering model.
