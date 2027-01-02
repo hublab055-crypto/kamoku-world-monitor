@@ -1,3 +1,4 @@
+import {onlineRoom} from "./internet-crew.mjs?v=1";
 // The renderer publishes only walking poses. No remote player enters the local squad.
 const messages=["集合！","ついてきて","了解！","助けて！"];
 const peers=new Map();
@@ -11,6 +12,8 @@ function forget(id){
 function leave(message){
  clearInterval(timer);
  socket?.close();
+ if($("crew-link"))$("crew-link").value="";
+ if(location.hash.startsWith("#party=")&&typeof history!=="undefined")history.replaceState(history.state,"",location.pathname+location.search);
  socket=null;
  self=pose=pending=null;
  for(const id of peers.keys())forget(id);
@@ -52,6 +55,8 @@ function connect(code){
  $("crew-link").value="";
  $("crew-start").hidden=true;
  $("crew-live").hidden=false;
+ $("crew-share-box").hidden=false;
+ $("crew-signals").hidden=false;
  const url=new URL("/crew",location.href);
  url.protocol=location.protocol==="https:"?"wss:":"ws:";
  url.search=new URLSearchParams({room:code,name:$("crew-name").value});
@@ -70,14 +75,74 @@ function connect(code){
   $("crew-status").textContent="部屋 "+data.room+"　｜　隊員 "+self;
   timer=setInterval(()=>{
    if(ws.readyState!==1||ws.bufferedAmount>4096)return;
-   const active=performance.now()-updated<750&&!document.hidden;
-   if(!active)for(const p of peers.values())p.label.hidden=true;
-   ws.send(JSON.stringify({pose:active?pose:null,signal:pending}));
-   pending=null;
+   ws.send(JSON.stringify(readPose()));
   },120);
  };
 }
-export function setupCrew(){
+function readPose(){
+ const active=performance.now()-updated<750&&!document.hidden;
+ if(!active)for(const p of peers.values())p.label.hidden=true;
+ const data={pose:active?pose:null,signal:pending};
+ pending=null;
+ return data;
+}
+let meetHost;
+function internet(room,owner){
+ leave("インターネットに接続中…");
+ $("crew-start").hidden=true;
+ $("crew-live").hidden=false;
+ $("crew-share-box").hidden=true;
+ $("crew-signals").hidden=true;
+ let joined=false,met=false;
+ try{
+  socket=onlineRoom({room,owner,name:$("crew-name").value,read:readPose,
+   status:text=>{$("crew-status").textContent=text;},
+   fail:message=>{
+    leave(message);
+    if(!$("crew-dialog").open)$("crew-dialog").showModal();
+   },
+   show:(slot,link,list,hosting)=>{
+    self=slot;
+    $("crew-share-box").hidden=!hosting;
+    $("crew-signals").hidden=false;
+    if(hosting&&$("crew-link").value!==link)$("crew-link").value=link;
+    const status=(hosting?"ホスト":"参加中")+"　｜　"+list.length+" / 8人";
+    if($("crew-status").textContent!==status)$("crew-status").textContent=status;
+    snapshot(list);
+    if(!hosting&&!joined){
+     joined=true;
+     $("crew-dialog").close();
+     $("world").scrollIntoView?.({block:"center"});
+    }
+    const host=list[0]?.pose;
+    if(!hosting&&!met&&host){
+     met=true;
+     if(host.zone.startsWith("ship:"))meetHost?.();
+    }
+   }
+  });
+ }catch{leave("接続できませんでした。ブラウザの通信設定をご確認ください");}
+}
+export function setupCrew(onShipInvite){
+ meetHost=onShipInvite;
+ const publicPage=location.hostname?.endsWith(".github.io");
+ $("crew-lan").hidden=!!publicPage;
+ $("crew-online").onclick=()=>internet();
+ $("crew-share").onclick=async()=>{
+  const url=$("crew-link").value;
+  if(!url)return;
+  if(!navigator.share)return $("crew-copy").click();
+  try{await navigator.share({title:"Universal Engine",text:"一緒に探索しよう！",url});}
+  catch(e){if(e.name!=="AbortError")$("crew-copy").click();}
+ };
+ $("crew-copy").onclick=async()=>{
+  const field=$("crew-link");
+  if(!field.value)return;
+  try{await navigator.clipboard.writeText(field.value);$("crew-copy").textContent="コピー済み";}
+  catch{field.focus();field.select();$("crew-copy").textContent="選択したURLをコピー";}
+  setTimeout(()=>{$("crew-copy").textContent="コピー";},2500);
+ };
+
  const invite=location.hash.slice(1).match(/^crew=([A-F0-9]{12})$/);
  if(invite){
   $("crew-code").value=invite[1];
@@ -105,6 +170,14 @@ export function setupCrew(){
   $("crew-signals").append(b);
  });
  window.addEventListener("pagehide",()=>leave("未接続"));
+ function joinInvite(){
+  const match=location.hash.match(/^#party=([a-f0-9]{32})[.]([a-f0-9]{32})$/);
+  if(!match)return;
+  if(!$("crew-dialog").open)$("crew-dialog").showModal();
+  internet(match[1],match[2]);
+ }
+ window.addEventListener("hashchange",joinInvite);
+ joinInvite();
 }
 
 export function present(renderer,local,dt,locate,draw){

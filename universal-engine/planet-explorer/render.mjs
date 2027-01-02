@@ -1136,7 +1136,7 @@ export function shipJetTransforms(v,input,cube){
  });
 }
 
-import {present} from "./multiplayer.mjs";
+import {present} from "./multiplayer.mjs?v=2";
 export class ExplorerRenderer{
  // The emergency landing site deliberately has no pioneer village in
  // the introductory mission. Keep its approach and on-foot views in sync.
