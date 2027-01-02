@@ -140,7 +140,7 @@ export function stepMechEVA(p,input,dt,{blocked=()=>false}={}){
  // Keep precise manoeuvring beside the carrier. Brake before entering its perimeter.
  const clearance=Math.max(0,Math.hypot(p.x,p.y,p.z)-85);
  const boostTime=flightEngaged&&input.dash&&(input.navigation||Math.hypot(f,s,u)>.05)?(p.boostTime||0)+dt:0;
- const boostLimit=Math.min(14500,48+720*Math.max(0,boostTime-.65),Math.sqrt(48**2+1200*clearance),input.navigation?input.navLimit??48:Infinity);
+ const boostLimit=Math.min(p.spec?.spaceSpeed??14500,48+720*(p.spec?.acceleration??1)*Math.max(0,boostTime-(p.spec?.boostDelay??.65)),Math.sqrt(48**2+1200*(p.spec?.acceleration??1)*clearance),input.navigation?input.navLimit??48:Infinity);
  const n=Math.max(1,Math.hypot(f,s,u)),speed=(fuel>0?(flightEngaged?(input.dash?boostLimit:24):(input.dash?32:14)):4)*(input.carrying?.65:1)*(healthy?1:.35);
  let vx=(Math.sin(yaw)*f*Math.cos(travelPitch)+Math.cos(yaw)*s)/n*speed;
  let vy=(Math.sin(travelPitch)*f+u)/n*speed,vz=(-Math.cos(yaw)*f*Math.cos(travelPitch)+Math.sin(yaw)*s)/n*speed;
@@ -150,7 +150,7 @@ export function stepMechEVA(p,input,dt,{blocked=()=>false}={}){
   const length=Math.max(1,Math.hypot(nav.x,nav.y,nav.z));vx=nav.x/length*speed;vy=nav.y/length*speed;vz=nav.z/length*speed;
  }
  if(launch){vx=0;vy=1.8;vz=9;}
- const moving=Math.hypot(vx,vy,vz)>.0001,used=moving&&fuel>0&&!launch?Math.min(fuel,dt*(1.15+(input.dash?.9:0))):0;
+ const moving=Math.hypot(vx,vy,vz)>.0001,used=moving&&fuel>0&&!launch?Math.min(fuel,dt*(1.15+(input.dash?(p.spec?.frame==="M02"?1.25:.9):0))):0;
  const leanTarget=flightEngaged&&moving?Math.min(1.45,Math.atan2(Math.hypot(vx,vz),Math.max(2,Math.abs(vy)))):0;
  const lean=finite(p.flightLean)+(leanTarget-finite(p.flightLean))*Math.min(1,dt*5);
  const travelYaw=Math.hypot(vx,vz)>.05?Math.atan2(vx,-vz):yaw,visualYaw=finite(p.flightVisualYaw,yaw);
