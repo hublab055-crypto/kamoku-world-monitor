@@ -31,7 +31,7 @@ export function cockpitWeapons(p,aspect,muzzles={}){
     ...(twin?[-1,1]:[0]).flatMap(a=>[box(a*.064,-.21,-.58,.105,.105,.54,edge),box(a*.064,-.21,-.84,.12,.12,.16,gunmetal)]),
     box(0,-.38,.10,.33,.17,.3,plate),...[-1,0,1].map(a=>box(.102*a,-.32,.238,.086,.108,.052,edge))
    ];
-   if(action>.17)body.push(box(0,-.21,-1.03,.143,.15,.36,[1,.84,.41]));
+   if(action>.17)body.push({...box(0,-.21,-.93,.155,.155,.155,[1,.84,.41]),shape:"sphere"});
    const yaw=k*.205*wide*(1-ads);
    muzzles[slot]=[x-.92*Math.sin(yaw),y-.21,z-.92*Math.cos(yaw)];
    for(const q of body)out.push({...q,x:x+q.x*Math.cos(yaw)+q.z*Math.sin(yaw),y:y+q.y,z:z+q.z*Math.cos(yaw)-q.x*Math.sin(yaw),ry:yaw});
