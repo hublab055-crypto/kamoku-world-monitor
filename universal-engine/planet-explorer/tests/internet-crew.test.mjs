@@ -56,7 +56,7 @@ test("invite, slots, movement, signals, capacity, room isolation and host exit",
  }
  const host=start(),alone=start();
  await sleep(40);
- assert.match(host.url,/planet-explorer\/\?v=crew6#party=[a-f0-9]{32}\.[a-f0-9]{32}$/);
+ assert.match(host.url,/planet-explorer\/\?v=animals9#party=[a-f0-9]{32}\.[a-f0-9]{32}$/);
  const guests=Array.from({length:8},()=>start(host.url));
  await sleep(1250);
  assert.equal(host.list.length,8);
