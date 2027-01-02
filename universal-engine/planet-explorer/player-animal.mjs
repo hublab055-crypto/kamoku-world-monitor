@@ -11,7 +11,12 @@ export function playerLook(renderer){
  return {model,outfit:outfit||"work"};
 }
 
-export function installPlayerAnimals(renderer){
+export function installPlayerAnimals(getRenderer,getHuman){
+ const style=document.getElementById("avatar-style");
+ const group=document.createElement("optgroup");
+ group.label="どうぶつ";
+ for(const [id,label] of animals)group.append(new Option(label,id));
+ style.append(group);
  const panel=document.getElementById("player-animals");
  const grid=document.getElementById("animal-options");
  const triggers=document.querySelectorAll("[data-player-animal]");
@@ -21,9 +26,19 @@ export function installPlayerAnimals(renderer){
  const sync=()=>{
   const index=animalStyle(selected);
   if(index<0)selected="";
+  const renderer=getRenderer();
   if(renderer)renderer.playerAnimal=selected;
+  style.value=selected||getHuman();
   for(const button of grid.children)button.setAttribute("aria-pressed",String(button.dataset.model===selected));
-  for(const trigger of triggers)trigger.textContent="自分の姿："+(animals[index]?.[1]||"人間");
+  for(const trigger of triggers){
+   if(trigger.id==="solo-animals")continue;
+   trigger.textContent="自分の姿："+(animals[index]?.[1]||"人間");
+  }
+ };
+ const select=id=>{
+  selected=animalStyle(id)<0?"":id;
+  try{localStorage.setItem(key,selected);}catch{}
+  sync();
  };
  for(const [index,[id,name]] of [...animals,["","人間に戻す"]].entries()){
   const button=document.createElement("button");
@@ -35,9 +50,8 @@ export function installPlayerAnimals(renderer){
   }
   button.append(name);
   button.onclick=()=>{
-   selected=id;
-   try{localStorage.setItem(key,id);}catch{}
-   sync();panel.close();
+   select(id);
+   panel.close();
   };
   grid.append(button);
  }
@@ -47,4 +61,5 @@ export function installPlayerAnimals(renderer){
   grid.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
  });
  for(const event of ["keydown","keyup"])panel.addEventListener(event,e=>e.stopPropagation());
+ return {select,sync};
 }

@@ -4821,7 +4821,8 @@ $("landing-select").addEventListener("change",()=>{
 $("landing-select").addEventListener("focus",()=>{keys.clear();touches.clear();});
 
 function syncCustomizationControls(){
- $("avatar-style").value=appearance.baseModelId;
+ // Initial startup, loading a slot and changing planets all replace the renderer.
+ playerAnimals.sync();
  $("outfit-select").value=appearance.presetId;
  for(const slot of ["hairStyle","headwear","cape","bag"]){
   const id=slot==="hairStyle"?"hair-style":slot;
@@ -4845,6 +4846,8 @@ function applyAppearance(next,label){
 }
 $("avatar-style").addEventListener("change",()=>{
  const base=$("avatar-style").value;
+ if(animalStyle(base)>=0){playerAnimals.select(base);return;}
+ playerAnimals.select("");
  applyAppearance({...appearance,baseModelId:base},"人物の素体を変更しました。");
 });
 $("outfit-select").addEventListener("change",()=>{
@@ -5445,8 +5448,8 @@ function updateRtsMarkers(projected){
 
 /* v0.7h Compact HUD: collapse large toolbars, retaining all existing actions. */
 import {setupCrew,meetingSpot} from "./multiplayer.mjs?v=9";
-import {installPlayerAnimals} from "./player-animal.mjs?v=9";
-installPlayerAnimals(renderer);
+import {installPlayerAnimals,animalStyle} from "./player-animal.mjs?v=solo10";
+const playerAnimals=installPlayerAnimals(()=>renderer,()=>appearance.baseModelId);
 setupCrew((host,slot,list)=>{
  if(voyage?.active||monitorEdition)return;
  startCrewTest();

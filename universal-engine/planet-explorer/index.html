@@ -182,12 +182,13 @@ html[data-monitor-flight]:not([data-opening]) #monitor-lesson {top:auto!importan
   <span>移動方法（RTSは画面右上の「☰ 操作」から）</span>
   <button type="button" id="mode-stick" aria-pressed="true">● スティック</button>
   <button type="button" id="mode-tap" aria-pressed="false">◎ ダブルタップ移動</button>
-  <label class="avatar-style-label" for="avatar-style">人物</label>
+  <label class="avatar-style-label" for="avatar-style">自分の姿</label>
   <select id="avatar-style" aria-label="アバターの種類">
     <option value="pioneer">開拓者・翠</option>
     <option value="scout">斥候・藍</option>
     <option value="artisan">職人・錆朱</option>
   </select>
+  <button id="solo-animals" type="button" data-player-animal aria-haspopup="dialog">どうぶつを選ぶ</button>
   <a class="model-lab-link" href="../model-lab/">3Dモデル工房 ↗</a>
   <strong id="control-state">スティック移動</strong>
   <span class="camera-active-label" id="camera-status">追従（三人称）</span>
@@ -1737,9 +1738,9 @@ html[data-monitor-flight]:not([data-opening]) #monitor-lesson {top:auto!importan
 <dialog id="player-animals" aria-labelledby="animal-title">
  <form method="dialog"><button aria-label="閉じる">×</button></form>
  <h2 id="animal-title">自分の姿を選ぶ</h2>
- <p>タップで着替えます。参加中は仲間の画面にも反映されます。</p>
+ <p>ひとりでも遊べます。好きな姿をタップすると、マルチプレイでも同じ姿になります。</p>
  <div id="animal-options"></div>
- <p>船内では「三人称」で自分の姿を確認できます。人間の顔と衣装はそのまま残ります。</p>
+ <p>地表や船内の三人称視点で確認できます。人間の顔と衣装はそのまま残ります。</p>
 </dialog>
 <dialog id="crew-dialog" aria-label="マルチプレイ">
  <button style="float:right" onclick="this.closest('dialog').close()">閉じる</button>
@@ -1784,7 +1785,7 @@ html[data-monitor-flight]:not([data-opening]) #monitor-lesson {top:auto!importan
 <script>
 /* Never start the shared game with unscoped storage on a monitor URL. */
 if(new URLSearchParams(location.search).get("edition")!=="monitor"||window.ueMonitor?.ready){
- document.write('<script type="module" src="./app.mjs?v=0.9x-m02-2-animals9-rin41c-points1"><\/script>');
+ document.write('<script type="module" src="./app.mjs?v=0.9x-m02-2-animals9-rin41c-points1-solo10"><\/script>');
  document.write('<script type="module" src="./ui-visibility.mjs?v=20261112-pilot"><\/script>');
 }else{location.replace("../monitor/?error=storage");}
 </script>
