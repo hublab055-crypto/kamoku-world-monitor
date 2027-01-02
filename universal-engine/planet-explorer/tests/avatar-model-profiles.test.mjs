@@ -7,9 +7,10 @@ import {fromReviewStorage,exportReviewStorage} from "../avatar-review-parameters
 import {CITY_NPCS} from "../station-city.mjs";
 import {portAvatarProfile} from "../port-avatar-profiles.mjs";
 
-test("11 additional stable model IDs use existing GLBs; original six stay selectable",()=>{
- assert.equal(Object.keys(AVATAR_V10_MODELS).length,17);
- assert.equal(Object.keys(AVATAR_MODEL_PROFILES).length,11);
+test("26 additional stable model IDs use existing GLBs; original six stay selectable",()=>{
+ const ids=Array.from({length:26},(_,i)=>"type"+String(i+8).padStart(2,"0"));
+ assert.deepEqual(Object.keys(AVATAR_MODEL_PROFILES).sort(),ids);
+ assert.deepEqual(new Set(Object.keys(AVATAR_V10_MODELS)),new Set(["lyra","mina","sera","ren","noah","elio",...ids]));
  for(const id of ["lyra","mina","sera","ren","noah","elio"])assert.equal(avatarBaseModel(id),id);
  for(const [model,p] of Object.entries(AVATAR_MODEL_PROFILES)){
   const fit=normalizeAvatarV10("player",{model});

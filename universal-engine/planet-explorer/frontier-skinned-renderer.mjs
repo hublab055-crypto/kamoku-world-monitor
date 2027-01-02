@@ -48,8 +48,8 @@ out vec3 vRestBodyCoord;\n${EYE_GAZE_GLSL}\nmat4 bone(int j){\n return mat4(texe
   bool lash=id>=3360&&id<3660;
   if(lash||(id<2100&&cell>=455&&cell<805)){
    bool left=lash?id<3510:id<1050;
-   float pitch=left?uEyeShift.y:uEyeShift.w;
-   float rest=lash||cell>=630?clamp(.137-.55*pitch,.025,.29):.07;
+   float lidPitch=left?uEyeShift.y:uEyeShift.w;
+   float rest=lash||cell>=630?clamp(.137-.55*lidPitch,.025,.29):.07;
    closure=mix(rest,1.,closure);
   }
  }
@@ -67,10 +67,10 @@ out vec3 vRestBodyCoord;\n${EYE_GAZE_GLSL}\nmat4 bone(int j){\n return mat4(texe
   // The authored smile separates both lips, even at low weights.
   // Retain a soft seal at rest, releasing for speech or a broad smile.
   if(lip&&uOral.x>0){
-   float row=float((gl_VertexID-2100)/35);
-   float seam=clamp(min(row,26.-row)/8.,0.,1.);
+   float lipRow=float((gl_VertexID-2100)/35);
+   float seam=clamp(min(lipRow,26.-lipRow)/8.,0.,1.);
    float seal=uMorph.y*(1.-smoothstep(.26,.51,uMorph.y))*(1.-smoothstep(.0,.12,uSpeech.x));
-   p.y+=(row<9.?1.:-1.)*.00163*seal*seam*(1.-edge*edge);
+   p.y+=(lipRow<9.?1.:-1.)*.00163*seal*seam*(1.-edge*edge);
   }
   p.x*=1.+weight*(.10*uLipShape.y-.21*uLipShape.x);
   p.z+=weight*(.0034*uLipShape.x-.0006*uLipShape.y);

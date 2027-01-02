@@ -42,7 +42,7 @@ export const facialTypes={
 };
 function portrait(label,base,scale,skin,hair,contour,eye,style,custom){
  return profile(label,base,"adult",scale,skin,hair,{
-  ...facialTypes.face[contour],...facialTypes.eye[eye],...facialTypes.nose[style],...custom
+  hairStyle:"original",...facialTypes.face[contour],...facialTypes.eye[eye],...facialTypes.nose[style],...custom
  });
 }
 export const AVATAR_MODEL_PROFILES=Object.freeze({
