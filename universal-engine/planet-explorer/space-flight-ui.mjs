@@ -1,3 +1,4 @@
+import {deckDestination,stairsRoute} from "./cabin-assist.mjs?v=8";
 import {placeCrewBubbles} from "./bridge-layout.mjs?v=20270101-forward";
 import {isStationPort,dockPortId} from "./space-station.mjs?v=20261231-orbital-nav";
 import {CREW_GESTURES,crewGestureVisible} from "./ship-crew-greetings.mjs?v=20270101-forward";
@@ -398,6 +399,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
    line.style.width=Math.hypot(dx,dy)+"px";line.style.transform="rotate("+Math.atan2(dy,dx)+"rad)";
   }
  }
+ let stairs=null;
  function updateNearby(){
   const v=get(),interior=v?.interior;
   if(!interior||interior.mode!=="interior")return;
@@ -410,10 +412,25 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
   const gestures=Object.entries(CREW_GESTURES).filter(([id])=>crewGestureVisible(id,crewRestrictedUnlocked()));
    const motionKey=target?gestures.map(([id,move])=>id+":" +
    Number(!busy&&(!move.distance||distance<=move.distance))).join(""):"";
-  const key=[crewTarget,motionKey,...people.map(p=>p.id+(p.id==="companion"?companionName||"":"")),
+  const destination=deckDestination(v);
+  const key=[destination,!!stairs,crewTarget,motionKey,...people.map(p=>p.id+(p.id==="companion"?companionName||"":"")),
    ...stations.map(s=>s.id)].join(":");
   if(key===nearKey)return;nearKey=key;
   const panel=$("flight-nearby");panel.replaceChildren();
+  if(destination){
+   const button=document.createElement("button");
+   button.type="button";button.id="flight-stairs";
+   button.style.cssText="min-height:44px;padding:6px 12px;background:#105855;border-color:#78ded0";
+   button.textContent=stairs?"■ 移動を中止":destination==="lower"?"↓ 格納庫へ":"↑ 2階へ";
+   button.onclick=()=>{
+    if(get()!==v||!deckDestination(v))return;
+    if(stairs){stairs=null;updateNearby();return;}
+    stairs=stairsRoute(interior,destination);
+    if(!stairs)notify?.("階段までの通路を確認してください");
+    else {notify?.("階段へ自動歩行中。スティックで中止できます");updateNearby();}
+   };
+   panel.prepend(button);
+  }
   const label=document.createElement("span");label.textContent="近く：";panel.append(label);
   for(const person of people){
    const button=document.createElement("button");button.type="button";
@@ -514,6 +531,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
  function applyMove(dt){
   const v=get(),state=v?.interior;
   if(!state||!Number.isFinite(dt)||dt<=0||document.querySelector("#avatar-v10-dialog[open],#officer-command-dialog[open]"))return;
+  if(stairs&&(stairs.person!==state||!deckDestination(v)||remotePilot))stairs=null;
   if(lookPointer!==null&&!state.mechMounted){
    const d=shipCameraStickDelta(lookStick,dt);
    if(chase&&canPilot(v)){
@@ -530,7 +548,15 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
    const axis=shipPointer===null?{forward:0,sideways:0}:shipTouchAxes(shipStick);
    const f=n("forward")-n("back")+axis.forward,s=n("right")-n("left")+axis.sideways;
    if((v.airlockWalk||v.airlockSequence)&&(Math.abs(f)+Math.abs(s)>.15))v.cancelAirlockWalk();
-   if(!v.airlockWalk&&!v.airlockSequence)state.walk(f,s,dt);
+   if(stairs&&Math.hypot(f,s)>.12)stairs=null;
+   if(stairs){
+    if(document.querySelector("dialog[open]"))return;
+    const result=stairs.advance(dt,lookPointer===null&&!n("rightTurn")&&!n("leftTurn"));
+    if(result!=="walking"){
+     notify?.(result==="blocked"?"通路がふさがれています":stairs.destination==="lower"?"格納庫に着きました":"2階に着きました");
+     stairs=null;
+    }
+   }else if(!v.airlockWalk&&!v.airlockSequence)state.walk(f,s,dt);
   }else if(canPilot(v)){
    if(translating&&v.canTranslate)return;
    const joystick=shipPointer===null?{x:0,y:0}:shipStick;
@@ -641,6 +667,7 @@ export function installSpaceFlightUI({get,onLaunch,onTransfer,onLand,onCancel,on
  function render(dt=0){
   const v=get();
   if(activeVoyage!==v){
+   stairs=null;
    clearCrewBubbles();activeVoyage=v;decisionKey="";decisionPanel.replaceChildren();remotePilot=false;crewTarget=null;crewView=false;nearKey="";lastView="";
    root.classList.toggle("is-crew-test",Boolean(v?.isCrewTest));
   }

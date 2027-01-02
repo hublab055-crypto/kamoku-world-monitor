@@ -86,7 +86,7 @@ import {findStarshipPad,evaluateStarshipPad} from "./surface-starship-landing.mj
 import {prepareShipArrivalTerrain} from "./ship-arrival-terrain.mjs?v=approach2";
 import {installSurfaceStarshipUI} from "./surface-starship-ui.mjs?v=20261116-crew-recall-v1";
 import {installShipInteractionUI} from "./ship-interaction-ui.mjs?v=cabinStudio1";
-import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=20270101-departure-rescue";
+import {installSpaceFlightUI} from "./space-flight-ui.mjs?v=mobile8";
 import {installSpaceCombatUI} from "./space-combat-ui.mjs?v=20270101-bridge-five";
 import {xrRayPointDistance,exteriorHatchWorldPoint} from "./ship-control-hit.mjs?v=20270101-bridge-five";
 import {installCelestialSkyViewport} from "./celestial-sky-viewport.mjs?v=20261112-warp";
@@ -94,7 +94,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=ecology1";
 import {Weather} from "../planet/weather-engine.mjs?v=ecology1";
 import {ExplorerController} from "./controller.mjs?v=ecology1";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=ecology1";
-import {ExplorerRenderer} from "./render.mjs?v=m02-2-voice6-rin41c";
+import {ExplorerRenderer} from "./render.mjs?v=m02-2-animals9-rin41c";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {RESCUE_STAGES,COMMS,RESCUE_WAVES,prepareRescueWave,waveTargets,rescueState,advanceRescueWave,recordRetreat,acceptStarway,RESCUE_M01,isRescueM01} from "./monitor-episode.mjs?v=20270101-departure-rescue";
@@ -224,6 +224,14 @@ const henshin=new HenshinRuntime({notify:message=>log(message),onAction:event=>{
  if(typeof CustomEvent!=="undefined")window.dispatchEvent(new CustomEvent("henshin:action",{detail:event}));
 }});
 let henshinUI=null;
+let pocketCrew=true;
+try{pocketCrew=localStorage.getItem("ue.crew.style")!=="detail";}catch{}
+function warmCrew(){
+ renderer.pocketCrew=pocketCrew;
+ for(const [id,fit] of Object.entries(avatarV10)){
+  if(id==="player"||!pocketCrew)renderer.avatarV10Assets.prefetch(fit.model);
+ }
+}
 let avatarV10=normalizeAvatarRoster(),avatarEditor=null,crewTestState=null;
 const avatarDailyState={action:null,elapsed:0,hand:"right"};
 function loadAvatarV10(){
@@ -234,10 +242,11 @@ function applyAvatarV10(next){
  avatarV10=normalizeAvatarRoster(next);
  if(renderer){
   renderer.avatarV10=avatarV10;
-  for(const fit of Object.values(avatarV10))renderer.avatarV10Assets.prefetch(fit.model);
+  warmCrew();
  }
 }
 function crewAvatarReady({id}){
+ if(renderer?.pocketCrew&&!xrUI?.active&&SHIP_CREW.some(member=>member.id===id))return true;
  // A static fallback cannot play the greeting. Wait for a rig before starting its clock.
  const model=avatarV10[id]?.model;
  return Boolean(model&&renderer?.avatarV10Assets.get(model));
@@ -991,7 +1000,7 @@ function init(saved=null){
   renderer.surfaceStarship=surfaceShip;
   renderer.shipVoyage=voyage;
   renderer.avatarV10=avatarV10;
-  for(const fit of Object.values(avatarV10))renderer.avatarV10Assets.prefetch(fit.model);
+  warmCrew();
   custodyClimb=newCustodyBarClimb();
   // Resume inside a locked cell if an older save was made during detention.
   if(law?.custody||railwaySecurity?.jailed){
@@ -1306,6 +1315,33 @@ function updateAvatarDaily(dt){
  }:null;
 }
 let enterpriseTime=0,starwayTime=0;
+import {frameGate,displayModes} from "./mobile-play.mjs?v=8";
+const allowFrame=frameGate();
+const modeNames=Object.keys(displayModes);
+let displayPreset=navigator.maxTouchPoints>0||matchMedia("(pointer: coarse)").matches?"balanced":"full";
+try{
+ const saved=localStorage.getItem("ue.display.preset");
+ if(modeNames.includes(saved))displayPreset=saved;
+}catch{}
+function crewStyleLabel(){
+ $("crew-style").textContent=pocketCrew?"クルー：どうぶつ":"クルー：高精細";
+}
+crewStyleLabel();
+$("crew-style").onclick=()=>{
+ pocketCrew=!pocketCrew;
+ try{localStorage.setItem("ue.crew.style",pocketCrew?"pocket":"detail");}catch{}
+ if(renderer)warmCrew();
+ crewStyleLabel();
+};
+function powerLabel(){
+ $("viewport-power").textContent="描画："+displayModes[displayPreset].label;
+}
+powerLabel();
+$("viewport-power").onclick=()=>{
+ displayPreset=modeNames[(modeNames.indexOf(displayPreset)+1)%modeNames.length];
+ try{localStorage.setItem("ue.display.preset",displayPreset);}catch{}
+ powerLabel();
+};
 function doFrame(t,source="window",xrFrameInput=null){
  let xrMoveResult=null;
  // XR frames are the simulation clock while immersive VR is active.
@@ -1313,6 +1349,11 @@ function doFrame(t,source="window",xrFrameInput=null){
  if(source==="window"&&xrUI?.mode==="vr"){
   requestAnimationFrame(doFrame);
   return;
+ }
+ if(source==="window"&&!xrUI?.active){
+  const mode=displayModes[displayPreset];
+  if(document.hidden||!allowFrame(t,mode.fps)){requestAnimationFrame(doFrame);return;}
+  if(renderer)renderer.displayRatio=mode.ratio;
  }
  const dt=lastTime?clamp((t-lastTime)/1000,0,.08):0;lastTime=t;
  const shipWorldDt=document.getElementById("cabin-studio")?.open?0:(wristTime?.worldDelta(dt)??dt);
@@ -2523,7 +2564,7 @@ function boardSurfaceStarship(walkEntry=null){
     z:Math.max(EXIT_RAMP.start+.10,Math.min(EXIT_RAMP.end-.10,local.z)),yaw:walkingShipYaw(controller.yaw,surfaceShip.yaw||0),mode:"interior"}});
   squad?.recallShipGroundCrew?.();groundCrewFollow=false;
   running=false;simWorld.clock.paused=true;lastTime=0;
-  for(const fit of Object.values(avatarV10))renderer.avatarV10Assets.prefetch(fit.model);
+  warmCrew();
   solarUI?.close();surfaceShipUI?.hide();voyageUI?.show();shipInteractionUI?.update(true);
   return {ok:true,message:"🚶 ランプを渡って宇宙船へ入りました。船尾のハッチを閉め、前方の操縦席へ向かってください"};
  }catch(error){voyage=null;return {ok:false,message:"乗船に失敗："+error.message};}
@@ -5403,7 +5444,9 @@ function updateRtsMarkers(projected){
 
 
 /* v0.7h Compact HUD: collapse large toolbars, retaining all existing actions. */
-import {setupCrew,meetingSpot} from "./multiplayer.mjs?v=6";
+import {setupCrew,meetingSpot} from "./multiplayer.mjs?v=9";
+import {installPlayerAnimals} from "./player-animal.mjs?v=9";
+installPlayerAnimals(renderer);
 setupCrew((host,slot,list)=>{
  if(voyage?.active||monitorEdition)return;
  startCrewTest();
@@ -6580,7 +6623,7 @@ function startCrewTest(){
  renderer.shipVoyage=voyage;renderer.shipCombat=null;
  renderer.shipGroundState=controller;
  keys.clear();touches.clear();
- for(const fit of Object.values(avatarV10))renderer.avatarV10Assets.prefetch(fit.model);
+ warmCrew();
  document.querySelector(".view-panel").scrollIntoView({block:"start"});
  surfaceShipUI?.hide();solarUI?.close();shipInteractionUI?.update(true);
  voyageUI?.show();

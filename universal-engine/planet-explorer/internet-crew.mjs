@@ -35,7 +35,7 @@ export function onlineRoom({room,owner,name,read,show,status,fail,Peer,backup=re
  if(hosting){room=token();owner=token();}
  if(!validId(room)||!validId(owner))throw Error("招待URLが正しくありません");
  const link=new URL(location.pathname,location.href);
- link.search="?v=crew6";
+ link.search="?v=animals9";
  link.hash="party="+room+"."+owner;
  let peer=null;
  if(Peer)try{peer=new Peer("ue-"+(hosting?owner:token()),{secure:true,debug:0});}catch{/* WebRTC not available */}
