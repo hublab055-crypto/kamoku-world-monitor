@@ -1751,15 +1751,28 @@ html[data-monitor-flight]:not([data-opening]) #monitor-lesson {top:auto!importan
  <div id="crew-start">
   <small>招待URLを開くと自動参加します。リンクを知る人は最大8人まで参加できます。直接通信が難しい場合は暗号化した試験用中継を使います。端末間の直接通信で接続先にIPアドレスが伝わる場合があります。名前・外見・ゲーム内の位置と合図を共有します。進行と所持品は端末ごとに保存されます。</small>
   <label>表示名<input id="crew-name" maxlength="12" placeholder="隊員"></label>
-  <button id="crew-fleet" style="width:100%;background:#195787">各自の船で参加・艦隊を作る</button>
+  <button id="crew-universe" style="background:#116558;width:100%;font-weight:700;padding:14px">通常の宇宙で合流・自分の船で参加</button>
+  <small>今の冒険を続けながら船・機体の位置を共有。招待リンクではこの端末のクイックセーブを優先します。参加後もセーブを選べます。</small>
+  <details><summary>その他の遊び方</summary>
+  <button id="crew-fleet" style="width:100%;background:#195787">対戦・作業用の艦隊フィールド</button>
   <small>艦隊は共通の軌道フィールドで遊びます。対戦は選択制。物品・通貨・施設はこの部屋の中だけで有効です。</small>
-  <button id="crew-online">インターネットで部屋を作る（QR招待）</button>
+  <button id="crew-online">同じ船で遊ぶ（QR招待）</button></details>
   <div id="crew-lan">
   <button id="crew-host">LANで部屋を作る</button>
   <label>部屋番号<input id="crew-code" maxlength="12" placeholder="12桁の英数字"></label>
   <button id="crew-join">LAN番号で参加</button></div>
  </div>
  <div id="crew-live" hidden>
+  <section id="crew-universe-panel" hidden style="background:#081d30;border-radius:12px;padding:10px">
+   <strong>通常宇宙　／　自船で参加</strong>
+   <div id="u-local"></div>
+   <select id="u-peer" aria-label="合流相手" style="width:100%;max-width:100%;padding:10px;border-radius:8px;background:#193b55;color:white"></select>
+   <div id="u-info" style="white-space:pre-line;margin:6px 0"></div>
+   <button id="u-lock">目的地ロック</button> <button id="u-board">乗船</button>
+   <button id="u-open">乗船許可 OFF</button> <button id="u-return" hidden>自船に戻る</button>
+   <small id="u-note" role="status" style="display:block"></small>
+   <details id="u-load"><summary>自分のセーブを選ぶ</summary><div id="u-slots"></div></details>
+  </section>
   <button hidden id="crew-sector">艦隊フィールドへ</button>
   <div id="crew-phase" aria-live="polite"></div>
   <button type="button" id="crew-travel" hidden>全員で離陸・自動航行</button>
@@ -1791,7 +1804,7 @@ html[data-monitor-flight]:not([data-opening]) #monitor-lesson {top:auto!importan
 <script>
 /* Never start the shared game with unscoped storage on a monitor URL. */
 if(new URLSearchParams(location.search).get("edition")!=="monitor"||window.ueMonitor?.ready){
- document.write('<script type="module" src="./app.mjs?v=0.9x-m02-2-animals9-rin41c-points3-solo10-flight11-mech-shield1-fleet12"><\/script>');
+ document.write('<script type="module" src="./app.mjs?v=0.9x-m02-2-animals9-rin41c-points3-solo10-flight11-mech-shield1-fleet12-cosmos13"><\/script>');
  document.write('<script type="module" src="./ui-visibility.mjs?v=20261112-pilot"><\/script>');
 }else{location.replace("../monitor/?error=storage");}
 </script>
