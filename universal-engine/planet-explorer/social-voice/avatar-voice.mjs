@@ -1,3 +1,4 @@
+import {speechTrack} from "./lip-sync.mjs";
 /**
  * Universal Engine — browser TTS / NPC dialogue adapter (ES module, no dependencies).
  * All Web Speech output is non-spatial. For positional VR audio, use three-spatial-voice.mjs
@@ -69,10 +70,10 @@ export class AvatarVoiceDirector {
 
   registerAvatar(id, {
     lang = 'ja-JP', voiceName = null, rate = 1, pitch = 1, volume = 1,
-    onMouth = () => {},
+    onMouth = () => {}, onViseme = () => {},
   } = {}) {
     if (!id) throw new Error('Avatar id is required');
-    this.avatars.set(String(id), { lang, voiceName, rate, pitch, volume, onMouth });
+    this.avatars.set(String(id), { lang, voiceName, rate, pitch, volume, onMouth, onViseme });
     return () => {
       const key = String(id);
       // Removing an NPC must not cancel an unrelated NPC's current line.
@@ -192,11 +193,18 @@ export class AvatarVoiceDirector {
       let frameId = null;
       let started = false;
       const setMouth = (value) => { try { config.onMouth(clamp(value, 0, 1)); } catch (_) { /* isolated avatar */ } };
+      const track=speechTrack(spokenText,utterance.rate);
+      const now=()=>globalThis.performance?.now?.()??Date.now();
+      let epoch=0,paused=null;
+      const drive=pose=>{
+        setMouth(pose[0]);
+        try{config.onViseme?.(pose);}catch{/* A removed actor cannot stop playback. */}
+      };
       const finish = (status, error) => {
         if (finished) return;
         finished = true;
         if (frameId != null && this.cancelFrame) this.cancelFrame(frameId);
-        setMouth(0);
+        drive([0,0,0,0]);
         this.onSubtitle({ avatarId: job.id, text: job.text, visible: false });
         this.onState({ avatarId: job.id, speaking: false, status, ...performance });
         if (this.active?.finish === finish) this.active = null;
@@ -205,22 +213,24 @@ export class AvatarVoiceDirector {
       this.active = { finish, avatarId: job.id };
       const animate = (time) => {
         if (finished || !started) return;
-        // Web Speech does not expose a waveform/phoneme timeline. This is approximate.
-        const t = (Number.isFinite(time) ? time : Date.now()) * (0.013 * utterance.rate);
-        const open = 0.18 + 0.60 * Math.pow(Math.sin(t), 2) * (0.65 + 0.35 * Math.sin(t * 0.29) ** 2);
-        setMouth(open);
+        if(paused===null)drive(track.sample((now()-epoch)/1000));
         if (this.requestFrame) frameId = this.requestFrame(animate);
       };
       utterance.onstart = () => {
         if (finished) return;
-        started = true;
+        started = true;epoch=now();
         this.onState({ avatarId: job.id, speaking: true, status: 'started', ...performance });
         if (this.requestFrame) frameId = this.requestFrame(animate);
-        else setMouth(0.4);
+        drive(track.sample(0));
       };
-      utterance.onboundary = () => {
-        if (!finished && started) setMouth(0.8);
+      utterance.onboundary = event => {
+        if(finished||!started||paused!==null)return;
+        const t=(now()-epoch)/1000;
+        track.boundary(event?.charIndex,t);
+        drive(track.sample(t));
       };
+      utterance.onpause=()=>{if(started&&!finished&&paused===null){paused=now();drive([0,0,0,0]);}};
+      utterance.onresume=()=>{if(paused!==null){epoch+=now()-paused;paused=null;}};
       utterance.onend = () => finish('completed');
       utterance.onerror = (event) => finish('error', String(event?.error || 'speech error'));
       this.onSubtitle({ avatarId: job.id, text: job.text, visible: true });

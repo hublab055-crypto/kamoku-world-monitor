@@ -9,16 +9,42 @@ import {reviewShaderParams,migrateLegacyFit,reviewHairPreset} from "../planet-ex
 import {normalizeAvatarV10} from "../planet-explorer/avatar-v10.mjs";
 import {deformAvatarReviewFace} from "../planet-explorer/avatar-review-face.mjs";
 
-test("Original ZIP fields: 16 sections and all 43 slider definitions retain exact ranges",()=>{
+test("All 43 original ZIP controls and 23 portrait controls coexist in 16 sections",()=>{
  assert.equal(Object.keys(partControls).length,16);
- assert.equal(REVIEW_SLIDERS.length,43);
+ const ranges=new Map(REVIEW_SLIDERS.map(({key,min,max})=>[key,[min,max]]));
+ assert.equal(REVIEW_SLIDERS.length,66);
+ assert.equal(ranges.size,66);
+ const portrait=[
+  "cheekDepth","browRidge","eyeDepth","eyeOpening","globeSize","lipDepth",
+  "noseRoot","rootWidth","bridgeWidth","bridgeCurve","tipDepth","tipTilt",
+  "alaWidth","alaThickness","alaFlare","nostrilWidth","nostrilHeight","nostrilSpacing",
+  "nostrilTilt","columnLength","columnDepth","philtrumLength","philtrumAngle"
+ ];
+ for(const key of portrait){
+  assert.deepEqual(ranges.get(key),[0,100],key);
+  ranges.delete(key);
+ }
+ assert.equal(ranges.size,43);
+ const legacy=[
+  [75,130,"hairLength"],[85,134,"hairVolume"],[85,117,"faceWidth"],[85,118,"faceLength"],
+  [76,126,"browSize eyeSize noseSize mouthSize earSize"],
+  [0,100,"faceShape browShape eyeShape eyeSpacing eyePosition noseShape noseHeight nosePosition mouthShape mouthPosition earShape earPosition earSpread"],
+  [0,100,"chestShape chestFirmness abdomenShape abdomenFirmness glutesShape glutesFirmness"],
+  [60,150,"chestSize abdomenSize glutesSize"],
+  [80,120,"headLength headWidth torsoLength torsoWidth armLength armWidth legLength legWidth handLength handWidth footLength footWidth"]
+ ];
+ for(const [min,max,keys] of legacy)for(const key of keys.split(" ")){
+  assert.deepEqual(ranges.get(key),[min,max],key);
+  ranges.delete(key);
+ }
+ assert.equal(ranges.size,0);
  assert.deepEqual(Object.keys(outfits),["base","swim","casual","work","space"]);
  assert.deepEqual([partControls.chest.controls[0].min,partControls.chest.controls[0].max],[60,150]);
  assert.deepEqual([partControls.hair.controls[0].min,partControls.hair.controls[0].max],[75,130]);
  assert.deepEqual([partControls.face.controls[0].min,partControls.face.controls[0].max],[85,117]);
  assert.equal(REVIEW_STORAGE_KEY,"universal-engine-avatar-appearance-v1");
  assert.equal(Object.keys(hairStyles).length,8);
- assert.equal(Object.keys(defaultAppearance()).length,45);
+ assert.equal(Object.keys(defaultAppearance()).length,68);
 });
 test("Original neutral values, clamping and explanatory readouts are preserved",()=>{
  const neutral=defaultAppearance();

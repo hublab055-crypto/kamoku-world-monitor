@@ -1,0 +1,582 @@
+import {buildCavities} from "./avatar-cavities.mjs?v=dew14";
+// In the compact V10 rig the face and its expression deltas share one rest frame.
+// All dimensions below are millimetres in that frame.
+const bell=x=>Math.exp(-x*x);
+const clamp=x=>Math.max(0,Math.min(1,x));
+export function hasPortraitGrid(p){
+ const g=p?.gaze;
+ return p?.name==="Eyes, brows and lips"&&p.arrays?.positions?.length===3360*3&&
+  g?.columns===35&&g.ranges?.length===2&&g.ranges.every(([start,count],i)=>start===1050*i&&count===455);
+}
+export function portraitMeshes(rig){
+ const result=new Map();
+ const l=rig?.faceLandmarks;
+ if(!rig?.isV10||!l||l.length<6||!l.every(Number.isFinite)||l[0]<=0)return result;
+ const [scale,lift,eyeX,eyeY,noseY,mouthY]=l;
+ const parts=rig.primitives.filter(p=>["Face and skull","Neck and ears","Eyes, brows and lips"].includes(p.name));
+ if(!parts.some(hasPortraitGrid))return result;
+ const hair=rig.primitives.find(p=>p.name==="Layered hair");
+ if(hair&&hair.textureImage==null){
+  const uv=hairFlow(hair);
+  if(uv)result.set(hair,{...hair,arrays:{...hair.arrays,uv}});
+ }
+ const mm=scale/1000;
+ for(const p of parts){
+  const a={...p.arrays},neck=p.name==="Neck and ears",features=hasPortraitGrid(p);
+  if(neck&&a.positions.length!==1160*3)continue;
+  for(const key of ["positions","normals","colors","morph0","morph1"])if(a[key])a[key]=a[key].slice();
+  function surface(X,Y,Z,i){
+   const x=Math.abs(X/mm),side=Math.sign(X),y=Y/mm-lift*1000,z=Z/mm;
+   let dx=0,dy=0,dz=0,tone=1;
+   if(!neck){
+    // Ease the very narrow bottom rings into a rounded mandibular arc.
+    const below=clamp((mouthY*1000-y-27)/51);
+    dy=5*Math.log1p(Math.exp((mouthY*1000-y-53)/5));
+    dx=x*.24*below*below;
+   }
+   if(neck){
+    if(i<240){
+     // Paired sternocleidomastoids diverge toward the mastoid process.
+     const h=clamp((y-1420)/128),front=clamp((z+18)/30);
+     const tendon=bell((x-12-34*h)/9)*Math.sin(Math.PI*h);
+     dz=front*(2.2*tendon+1.3*bell(x/14)*bell((y-1490)/17));
+     tone-=.045*tendon;
+    }else{
+     // Helix, antihelix, concha and tragus on the lateral surface.
+     const v=(y-1604)/31,u=(z+12+v*6)/16;
+     const r=Math.hypot(u,v),outer=clamp((x-(scale<1?95:101))/9);
+     const bowl=bell((u-.12)/.46)*bell((v+.09)/.45);
+     const ridge=bell((r-.81)/.13)+.72*bell((u+.32-.28*v)/.16)*bell(v/.65);
+     dx=outer*(1.55*ridge-2.85*bowl+1.7*bell((u-.63)/.2)*bell((v+.08)/.23));
+     tone+=outer*(.05*ridge-.28*bowl);
+    }
+   }else if(z>42){
+    const front=clamp((z-42)/40),nose=y-1000*noseY,mouth=y-1000*mouthY;
+    const eye=y-1000*eyeY,ex=x-1000*eyeX;
+    const ala=bell((x-14)/6.7)*bell((nose+7)/6.5);
+    const nostril=bell((x-10)/4.6)*bell((nose+10)/3.4);
+    const philtrum=bell((mouth-13)/8)*(bell((x-4)/2.6)-.8*bell(x/2.7));
+    const fold=bell((x-17+.48*(nose+10))/4)*bell((mouth-12)/18);
+    const lid=bell((eye+13+.003*ex*ex)/3.3)*bell(ex/22);
+    dz=front*(1.65*ala-1.05*nostril+.45*philtrum-.27*fold+.35*lid
+      -.97*bell((mouth+15)/5)*bell(x/21)+1.1*bell((mouth+31)/12)*bell(x/24));
+    // Compress the same orbital field on the skull, eyelids, globe and morphs.
+    const orbit=bell((ex/37)**2)*bell((eye/21)**2)*front;
+    dx-=orbit*(.225*ex+3.2)*clamp(x/14);
+    dy-=orbit*(.236*eye+.45);
+    const arch=bell((eye-25)/9)*bell(ex/29);
+    dy+=front*arch*(1.5*bell((ex-8)/18)-.6*bell((ex-23)/14));
+    const cheek=bell((x-52)/34)*bell((eye+28)/27);
+    const socket=bell(ex/27)*bell(eye/16);
+    const hollow=bell((x-64)/21)*bell((mouth-5)/26);
+    const bridge=bell(x/14)*bell((nose-19)/26);
+    dz+=front*(1.25*cheek-1.55*socket+1.15*arch-.72*hollow+1.35*bridge);
+    dx+=front*(.48*cheek-.38*hollow);
+    if(!features)dx-=2.1*bell((y-1530)/30)*bell((x-80)/26);
+    dy+=front*1.12*cheek;
+    dz+=front*.85*cheek;
+    tone-=front*(.16*bell((eye-63)/18)+.17*bell((x-82)/12)*bell((eye-7)/50)+.11*socket+.03*hollow+.10*bell(ex/21)*bell((eye+10)/6)
+     +.16*bell(x/17)*bell((nose+13)/5)+.1*bell(x/18)*bell((mouth+11)/5));
+    // Recess only the facial shell behind the upper corneal arc.
+    if(!features)dz-=front*(5.7*bell((ex/23)**2)*bell((eye-8)/8.8)
+      +6.1*bell((ex+19)/10)*bell((eye+2)/8));
+    // Support the upper lip with a gradual maxillary arc and ease the
+    // transition into the philtrum. Keep the mouth seam shared.
+    dz+=front*bell(x/23)*(2.65*bell((mouth-16)/10)+
+      1.35*bell((mouth-5)/5)-.86*bell((mouth+5)/5)+.75*bell((mouth+14)/8));
+    const lip=bell((x/27)**2)*bell(mouth/9);
+    dy+=front*mouth*lip*.74;
+    dz+=front*(1.65*lip+.9*bell((mouth+4)/3)*bell(x/17));
+    tone-=front*(.34*nostril+.035*fold+.085*lid+.05*lip);
+    if(features&&i>=2100&&a.colors[i*3+1]<a.colors[i*3]*.65)tone*=.91;
+    if(features&&i<2100){
+     const q=i%1050;
+     // Keep lid margins, lash roots and the globe aperture in one frame.
+     if(q<805){
+      dx-=.107*(.775*ex-3.2)+1.18;
+      dy+=.38*bell((ex+6)/13)*bell((eye-8)/6)+1.05*bell((ex+23)/9);
+     }
+     if(q<455)dz+=1.25*Math.sin(Math.PI*(q%35)/34)*Math.sin(Math.PI*Math.floor(q/35)/12);
+     if(q>=455&&q<805)dy-=1.15*bell((ex-21)/11);
+     if(q>=630&&q<665)tone*=.56;
+     if(q>=665&&q<700)tone*=.76;
+     if(q>=805){
+      // Ease the brow arch into the temples and soften the inner edges.
+      tone*=1.06+.18*bell((ex+17)/8);
+      dy+=1.8*bell((ex+13)/10)-1.25*bell((ex-16)/11);
+      dy-=.32*(eye-25);
+      // Spread the coverage grid around the arch without moving the centre.
+      const across=(Math.floor(q/35)-26)/3;
+      dy+=1.6*across*Math.sin(Math.PI*(q%35)/34)**.45;
+      dz+=.24*(1-across*across);
+     }
+     if(q<455)tone*=.92-.25*Math.pow(Math.floor(q/35)/12,3);
+    }
+   }
+   return [X+side*dx*mm,Y+dy*mm,Z+dz*mm,tone];
+  }
+  const pos=a.positions;
+  for(let j=0;j<pos.length;j+=3){
+   const x=pos[j],y=pos[j+1],z=pos[j+2],v=surface(x,y,z,j/3);
+   for(const key of ["morph0","morph1"]){
+    const d=a[key];if(!d||!(d[j]||d[j+1]||d[j+2]))continue;
+    const end=surface(x+d[j],y+d[j+1],z+d[j+2],j/3);
+    for(let k=0;k<3;k++)d[j+k]=end[k]-v[k];
+   }
+   for(let k=0;k<3;k++){pos[j+k]=v[k];a.colors[j+k]*=v[3];}
+   if(!neck&&!features&&z>42*mm){
+    const cx=Math.abs(x/mm),cy=y/mm-lift*1000;
+    const flush=bell((cx-47)/27)*bell((cy-eyeY*1000+30)/20)+.56*bell(cx/18)*bell((cy-noseY*1000)/15);
+    const tint=bell((cx-54)/24)*bell((cy-eyeY*1000+28)/18);
+    a.colors[j]*=1+.035*tint;
+    a.colors[j+1]*=1-.078*flush-.044*tint;a.colors[j+2]*=1-.049*flush;
+   }
+  }
+  // Fair only the lower jaw rings. Keep oral boundaries and expression
+  // deltas out of the filter so lip sync remains anchored to the teeth.
+  if(!neck&&!features&&pos.length===5600*3){
+   for(let pass=0;pass<4;pass++){
+    const prev=pos.slice(0,80*17*3);
+    for(let r=1;r<16;r++)for(let c=0;c<80;c++){
+     const i=3*(80*r+c),side=clamp((Math.abs(prev[i]/mm)-24)/28);
+     const w=.66*clamp((16-r)/4)*(r<10?1:side);
+     for(let k=i;k<i+3;k++)pos[k]+=w*((prev[k-240]+prev[k+240])*.5-prev[k]);
+    }
+   }
+  }
+  rebuild(pos,p.indices,a.normals);
+  const detail={...p,arrays:a};
+  result.set(p,features?withLashes(detail,mm):detail);
+ }
+ buildCavities(result,mm);
+ for(const mesh of result.values())if(mesh.nares){
+  const {positions,normals}=mesh.arrays;
+  rebuild(positions,mesh.indices,normals);
+ }
+ return result;
+}
+function rebuild(p,idx,n){
+ const sums=new Float32Array(n.length);
+ for(let i=0;i<idx.length;i+=3){
+  const a=3*idx[i],b=3*idx[i+1],c=3*idx[i+2];
+  for(let k=0;k<3;k++){
+   const s=(k+1)%3,t=(k+2)%3;
+   const v=(p[b+s]-p[a+s])*(p[c+t]-p[a+t])-(p[b+t]-p[a+t])*(p[c+s]-p[a+s]);
+   sums[a+k]+=v;sums[b+k]+=v;sums[c+k]+=v;
+  }
+ }
+ for(let j=0;j<n.length;j+=3){
+  const len=Math.hypot(sums[j],sums[j+1],sums[j+2]);
+  if(len<1e-12)continue;
+  const sign=sums[j]*n[j]+sums[j+1]*n[j+1]+sums[j+2]*n[j+2]<0?-1:1;
+  for(let k=0;k<3;k++)n[j+k]=sign*sums[j+k]/len;
+ }
+}
+
+// Recover flow around each authored strip. Encode circular phase to avoid a
+// discontinuity where the first and last columns meet on a closed lock.
+export function hairFlow(p){
+ const t=p.indices,count=p.arrays.positions.length/3;
+ const uv=new Float32Array(count*2);
+ let mapped=0;
+ for(let j=0;j+5<t.length;){
+  const reversed=t[j]>t[j+1]&&t[j+1]===t[j+2]+1;
+  const start=reversed?t[j+2]:t[j],forward=t[j+1]===start+1;
+  const step=forward?t[j+2]-start-1:t[j+1]-start;
+  if(reversed){
+   const width=t[j]-start-1;
+   if(start+2*width<=count&&width>=5&&width<=160&&j+6*(width-1)<=t.length&&t[j+6*(width-2)+2]===start+width-2){
+    for(let k=0;k<2*width;k++){
+     const phase=Math.PI*(k%width)/width;
+     uv[2*(start+k)]=.01*width*Math.cos(phase);uv[2*(start+k)+1]=.01*width*Math.sin(phase);
+    }
+    mapped+=width*2;j+=6*(width-1);continue;
+   }
+   j+=3;continue;
+  }
+  if(step<5||step>160||t[j+2]!==start+step+1){j+=3;continue;}
+  const closed=forward&&t[j+6*(step-1)+1]===start;
+  const cells=closed?step:step-1;
+  let rows=0;
+  while(j+cells*6<=t.length&&t[j]===start+rows*step&&
+    t[j+2]===t[j]+step+1&&t[j+6*(cells-1)]===t[j]+cells-1){
+   rows++;j+=cells*6;
+  }
+  if(!rows){j+=3;continue;}
+  if(start+(rows+1)*step>count)continue;
+  for(let r=0;r<=rows;r++)for(let c=0;c<step;c++){
+   const i=start+r*step+c;
+   const angle=(c/(closed?step:step*2)+start*.137)*Math.PI*2;
+   const radius=step*.01;
+   uv[2*i]=radius*Math.cos(angle);uv[2*i+1]=radius*Math.sin(angle);
+  }
+  mapped+=(rows+1)*step;
+ }
+ return mapped?uv:null;
+}
+
+// Tapered pairs of triangles follow both authored upper lid margins.
+// Each tip rotates down as the Blink target closes.
+function withLashes(part,mm){
+ const a=part.arrays,first=a.positions.length/3;
+ const lashes=2*30,vertices=5*lashes;
+ const arrays={};
+ for(const [k,v] of Object.entries(a)){
+  const w=v.length/first;
+  arrays[k]=new Float32Array(v.length+w*vertices);
+  arrays[k].set(v);
+ }
+ const indices=new Uint32Array(part.indices.length+9*lashes);
+ indices.set(part.indices);
+ for(let l=0;l<lashes;l++){
+  const right=l>=30,side=right?1:-1,col=2+l%30;
+  const root=(right?1050:0)+630+col;
+  const t=(right?col:34-col)/34;
+  const len=mm*(1.5+3.7*Math.sin(t*2.5))*(1-.5*clamp((t-.72)/.24))*(.91+.09*Math.cos(l*11.4));
+  const v=first+5*l,spread=(t-.3)*.75;
+  for(let k=0;k<5;k++){
+   const j=v+k,d=k===4?1:k>=2?.55:0;
+   for(const [name,buffer] of Object.entries(a)){
+    const w=buffer.length/first;
+    arrays[name].set(buffer.subarray(root*w,(root+1)*w),j*w);
+   }
+   const offset=k===4?0:(k%2?1:-1)*mm*(k<2?.37:.22);
+   arrays.positions[3*j]+=side*spread*len*d+offset;
+   arrays.positions[3*j+1]+=len*(.12*d+.48*d*d);
+   arrays.positions[3*j+2]+=mm*.18+len*d*.82;
+   arrays.morph0[3*j+1]-=len*(.35*d+.48*d*d);
+   arrays.colors.set([.051,.027,.018],3*j);
+  }
+  indices.set([v,v+1,v+2,v+2,v+1,v+3,v+2,v+3,v+4],part.indices.length+9*l);
+ }
+ return {...part,arrays,indices};
+}
+
+
+// Lyra's original cap, six tubular locks and three open fringe ribbons.
+// Keep the skinning weights, UVs and vertex order for the long style.
+export function centerPartHair(source){
+ if(source.name!=="Layered hair"||source.arrays.positions.length!==7719*3)return null;
+ const arrays={...source.arrays},p=arrays.positions=arrays.positions.slice();
+ const normals=arrays.normals=arrays.normals.slice();
+ const flow=arrays.uv=arrays.uv.slice();
+ for(let i=0;i<3521;i++){
+  const j=i*3,x=Math.abs(p[j]),y=p[j+1],z=p[j+2];
+  const edge=clamp((z-.044)/.054)*clamp((1.724-y)/.09);
+  const line=1.677-.062*(x/.09)**2-.002*bell(x/.012)+.00075*Math.sin(p[j]*306);
+  const rim=i<88||i>=3345;
+  p[j+1]+=edge*(rim?line-y:.041-.030*(x/.09)**2);
+  // A shallow groove follows the part from the hairline to the crown.
+  const groove=.003*bell(x/.009)*clamp((z+.015)/.045);
+  p[j+1]-=groove+edge*.008*bell((x-.052)/.025);
+  p[j+2]-=groove+edge*(.008+.006*bell((y-1.67)/.031));
+  // Comb the crown away from the part and down toward the temples.
+  const phase=8*(p[j+1]+5.7*x*x-.37*p[j+2]-.22*x+.0015*Math.sin(x*111));
+  flow[2*i]=.88*Math.cos(phase);flow[2*i+1]=.88*Math.sin(phase);
+ }
+ // Interpolate the comb paths in millimetres, from the part to the shoulders.
+ const paths=[
+  [[1,1684,98],[36,1682,99],[70,1650,91],[88,1588,88],[91,1500,92],[93,1405,141],[106,1300,154]],
+  [[3,1752,17],[46,1745,30],[86,1704,46],[105,1614,27],[108,1525,12],[116,1435,-25],[129,1340,-86]],
+  [[2,1723,67],[44,1712,76],[81,1678,71],[98,1606,63],[102,1530,57],[106,1454,83],[118,1330,143]]
+ ];
+ function point(path,t){
+  const q=clamp(t)*(path.length-1),i=Math.min(path.length-2,Math.floor(q)),u=q-i;
+  const a=path[Math.max(i-1,0)],b=path[i],c=path[i+1],d=path[Math.min(i+2,path.length-1)];
+  return b.map((v,k)=>v+.5*u*((c[k]-a[k])+u*((2*a[k]-5*v+4*c[k]-d[k])+u*(3*(v-c[k])+d[k]-a[k]))));
+ }
+ for(let lock=0;lock<9;lock++){
+  const ribbon=lock>=6,side=lock<3||lock===6||lock===8?-1:1;
+  const path=paths[ribbon?0:lock%3],rows=ribbon?26:24,cols=ribbon?7:12;
+  const start=ribbon?7173+(lock-6)*182:5445+lock*288;
+  for(let row=0;row<rows;row++){
+   const t=row/(rows-1),u=ribbon?t*(lock===8?.49:.78):t;
+   const [x,y,z]=point(path,u),before=point(path,u-.005),after=point(path,u+.005);
+   const angle=Math.atan2(side*(after[0]-before[0]),before[1]-after[1]);
+   const w=.035+.965*Math.pow(Math.sin(Math.PI*t),.48);
+   for(let col=0;col<cols;col++){
+    const j=3*(start+row*cols+col),phase=2*Math.PI*col/cols;
+    const across=ribbon?side*((col-3)*2.6-(lock===8?15:10))*w:-Math.sin(phase)*[17,18,17][lock%3]*w;
+    const depth=ribbon?(lock===8?9:14)*w-1.5*(col-3)**2*w:Math.cos(phase)*([15,37,26][lock%3])*w*(.45+.55*clamp(t*3));
+    p.set([(side*x+across*Math.cos(angle))*.001,(y+across*Math.sin(angle)+side*2*t)*.001,(z+depth)*.001],j);
+    normals.set(ribbon?[0,0,1]:[-Math.sin(phase)*Math.cos(angle),-Math.sin(phase)*Math.sin(angle),Math.cos(phase)],j);
+   }
+  }
+ }
+ rebuild(p,source.indices,normals);
+ return {...source,arrays};
+}
+
+
+// Near-only tapered ribbons follow the six locks. Reuse each row's bone
+// influences so the tips stay attached through head turns and animation.
+export function fineHair(source){
+ if(source.name!=="Layered hair"||source.arrays.positions.length!==7719*3)return source;
+ const base=source.arrays,count=7719,rows=24,perLock=42,total=6*perLock;
+ const arrays={};
+ for(const [key,values] of Object.entries(base)){
+  const out=new Float32Array((count+2*total*rows)*(values.length/count));
+  out.set(values);arrays[key]=out;
+ }
+ const indices=new Uint32Array(source.indices.length+total*(rows-1)*6);
+ indices.set(source.indices);
+ const channels=Object.keys(base).filter(key=>key!=="uv").map(key=>({
+  src:base[key],dst:arrays[key],stride:base[key].length/count,skin:key==="joints"||key==="weights"
+ }));
+ let cursor=source.indices.length;
+ for(let s=0;s<total;s++){
+  const lock=Math.floor(s/perLock),phase=s*2.39996;
+  for(let row=0;row<rows;row++){
+   const t=row/(rows-1),arc=Math.sin(Math.PI*t);
+   const angle=phase+.32*Math.sin(t*5+phase);
+   const u=(angle*6/Math.PI+12)%12,lo=Math.floor(u),mix=u-lo;
+   const root=5445+lock*288+row*12,i=root+lo,j=root+(lo+1)%12;
+   const v=count+2*(s*rows+row);
+   const lift=arc*(.0009+.0017*(.5+.5*Math.cos(phase*3))+.001*Math.sin(7*t+phase));
+   const width=.00036*(.05+Math.sqrt(arc))*(1+.32*Math.sin(phase));
+   // Both edges use the same strand frame. Interpolate each attribute once.
+   for(const {src,dst,stride,skin} of channels){
+    for(let k=0;k<stride;k++){
+     const a=src[stride*i+k],b=src[stride*j+k],o=stride*v+k;
+     dst[o]=dst[o+stride]=skin?a:a+(b-a)*mix;
+    }
+   }
+   for(let side=0;side<2;side++){
+    const h=3*(v+side),w=width*(side?1:-1);
+    for(let k=0;k<3;k++)arrays.positions[h+k]+=lift*arrays.normals[h+k];
+    arrays.positions[h]+=w*(Math.cos(angle)<0?-1:1)*(.65+.35*Math.abs(Math.cos(angle)));
+    arrays.positions[h+2]+=w*Math.sin(angle);
+    arrays.uv[2*(v+side)]=0;
+    arrays.uv[2*(v+side)+1]=0;
+   }
+   if(row){indices.set([v-2,v,v+1,v-2,v+1,v-1],cursor);cursor+=6;}
+  }
+ }
+ return {...source,arrays,indices,combed:true};
+}
+
+
+// Seconds in the actor's own face clock. A short closing stroke is
+// followed by a longer release; the cycle varies without frame-time RNG.
+export function restingExpression(t){
+ const ease=x=>{x=clamp(x);return x*x*(3-2*x);};
+ const clock=t+.33*Math.sin(t*.91)+.16*Math.sin(t*.47);
+ const b=((clock%3.85)+3.85)%3.85;
+ const blink=ease(b/.097)*(1-ease((b-.13)/.168));
+ const breath=Math.sin(t*1.43);
+ // Brief shifts between fixation points, shared by the two eyes.
+ const fixation=t*.86,i=Math.floor(fixation),a=ease((fixation-i)*8);
+ const drift=k=>(1-a)*Math.sin(i*k)+a*Math.sin((i+1)*k);
+ return {blink,smile:.21+.024*breath+.012*Math.sin(t*.51),
+  x:.012*drift(2.39),y:.014*drift(1.32)};
+}
+
+// Fine tapered wisps follow the first rows of the 88-column V10 scalp.
+// Keep the original skinning channels and leave the distance mesh untouched.
+export function hairlineWisps(source){
+ const base=source.arrays,count=base.positions.length/3;
+ if(source.name!=="Layered hair"||source.indices[2]!==89||count<3521)return source;
+ // The original tubular locks are 24 rings of 12 vertices. Locate them
+ // in the index buffer so appended centre-part fibres aren't treated as locks.
+ const locks=[],rings=24,cols=12;
+ const start=count>=6597?5445:3521;
+ let offset=source.indices.indexOf(start);
+ for(let i=start;offset>=0&&i+rings*cols<=count;i+=rings*cols){
+  if(source.indices[offset]!==i||source.indices[offset+2]!==i+cols+1||
+     source.indices[offset+67]!==i||source.indices[offset+6*(rings-1)*cols-1]!==i+rings*cols-1)break;
+  locks.push(i);
+  offset+=6*(rings-1)*cols;
+ }
+ const perLock=count>7719?18:32,loose=locks.length*perLock;
+ const rows=10,strands=960,first=count+2*rows*strands,total=first+2*rings*loose;
+ const arrays={},idx=new Uint32Array(source.indices.length+6*(strands*(rows-1)+loose*(rings-1)));
+ idx.set(source.indices);
+ for(const [key,buf] of Object.entries(base)){
+  arrays[key]=new buf.constructor(total*buf.length/count);
+  arrays[key].set(buf);
+ }
+ const p=arrays.positions;
+ // Soften polygon steps across the forehead while retaining the part.
+ for(let i=0;i<88;i++){
+  const j=i*3+1;
+  p[j]=.54*base.positions[j]+.23*(base.positions[3*((i+87)%88)+1]+base.positions[3*((i+1)%88)+1]);
+ }
+ // Set the pointed ends of the tubes into the cap. The short swept
+ // styles rejoin the cap at both ends, long hanging locks only at the root.
+ if(!source.combed)for(const lock of locks){
+  const short=start===3521;
+  for(let row=0;row<rings;row++){
+   const edge=short?Math.min(row,rings-1-row):row;
+   const w=clamp(1-edge/(short?7:8)),blend=w*w*(3-2*w);
+   for(let c=0;c<cols;c++){
+    const j=3*(lock+row*cols+c);
+    p[j]*=1-(short?.16:.21)*blend;
+    p[j+2]-=(short?.027:.029)*blend;
+    p[j+1]+=(short?-.008:.008)*blend;
+    if(short){
+     // Sink the thick arcs into the cap; keep the lifted strands visible.
+     p[j+2]-=.013*(1-blend);
+     p[j+1]-=.006*(1-blend);
+    }
+   }
+  }
+ }
+ if(start===3521){
+  // Blend the short cap into the sweep instead of a straight comb line.
+  const sign=Math.sign(base.positions[3*start]);
+  for(let i=0;i<3344;i++){
+   const x=p[3*i],z=p[3*i+2],y=p[3*i+1]-p[1];
+   const front=clamp((z-.006)/.069);
+   const shift=front*(sign*clamp((y+.015)/.078)*.61+.14*Math.sin(35*x+18*y));
+   const a=Math.atan2(base.uv[i*2+1],base.uv[i*2])+shift;
+   arrays.uv[i*2]=.88*Math.cos(a);arrays.uv[i*2+1]=.88*Math.sin(a);
+  }
+ }
+ // The back curtain is a 52 x 37 open strip. Eliminate the pointed
+ // sawtooth hem, then separate the final centimetre in the fragment shader.
+ if(start===5445&&source.indices[source.indices.indexOf(3521)+2]===3574){
+  for(let r=0;r<10;r++)for(let c=0;c<52;c++){
+   const j=(3521+r*52+c)*3,t=(1-r/10)**2;
+   let sum=0;
+   for(let k=-2;k<=2;k++)sum+=base.positions[j+1+3*(Math.max(0,Math.min(51,c+k))-c)]*(3-Math.abs(k));
+   p[j+1]+=t*.94*(sum/9-p[j+1]-.006);
+  }
+ }
+ const noise=k=>.5+.5*Math.sin(371.73*k+12*Math.sin(k*8.1));
+ const channels=Object.keys(base).filter(key=>key!=="uv").map(key=>({
+  buf:arrays[key],stride:base[key].length/count,skin:key==="joints"||key==="weights"
+ }));
+ let cursor=source.indices.length;
+ for(let s=0;s<strands;s++){
+  const seed=noise(s),col=(s+.7*seed)*36/strands-18,sign=Math.sign(col);
+  const sweep=sign*(.18+.98*noise(s+31)),length=.001+.005*noise(s+84)**2;
+  const root=3+noise(s+11)*4,lift=.0008+.002*noise(s+17),radius=.00016+.00022*noise(s+3);
+  for(let row=0;row<rows;row++){
+   const t=row/(rows-1),arc=Math.sin(Math.PI*t);
+   const u=88+col+sweep*t*t+.09*arc*Math.sin(s+t*4);
+   const v=(1-t)*root,r=Math.floor(v),c=Math.floor(u)%88;
+   const i=r*88+c,j=r*88+(c+1)%88,x=u%1,y=v-r;
+   const id=count+2*(s*rows+row);
+   for(const {buf,stride,skin} of channels){
+    for(let k=0;k<stride;k++){
+     const a=stride*i+k,b=stride*j+k,w=stride*88,o=stride*id+k;
+     buf[o]=buf[o+stride]=skin?buf[a]:
+       (1-y)*((1-x)*buf[a]+x*buf[b])+y*((1-x)*buf[a+w]+x*buf[b+w]);
+    }
+   }
+   for(let side=0;side<2;side++){
+    const h=3*(id+side),width=(side?1:-1)*radius*(1-.72*t*t);
+    for(let k=0;k<3;k++)p[h+k]+=arrays.normals[h+k]*(arc*lift+.00028);
+    // Reserved UV band identifies the tapered fringe for soft tip lighting.
+    arrays.uv[2*(id+side)]=3+t;
+    arrays.uv[2*(id+side)+1]=seed;
+    p[h]+=width;p[h+1]-=length*t*t;p[h+2]-=sign*width*.6;
+   }
+   if(row){idx.set([id-2,id,id+1,id-2,id+1,id-1],cursor);cursor+=6;}
+  }
+ }
+ // Fan out the ends independently instead of meeting at a single cone.
+ // Sample attributes directly along each lock to follow its animated pose.
+ for(let s=0;s<loose;s++){
+  const lock=locks[Math.floor(s/perLock)],phase=s*2.39996323;
+  const bend=.095+.24*noise(s+9),spread=.0016+.006*noise(s+81)**3;
+  const reach=1.9*noise(s+47)-.84,radius=.00018+.00025*noise(s+23);
+  const root=first+2*rings*s;
+  for(let row=0;row<rings;row++){
+   const t=row/(rings-1),arc=Math.sin(Math.PI*t);
+   const angle=phase+bend*Math.sin(6*t+phase)+.07*Math.sin(11*t+phase*2);
+   const u=(angle*cols/(2*Math.PI)+cols)%cols,c=Math.floor(u),f=u-c;
+   const i=lock+row*cols+c,j=lock+row*cols+(c+1)%cols,id=root+2*row;
+   for(const {buf,stride,skin} of channels){
+    for(let k=0;k<stride;k++){
+     const a=buf[i*stride+k],b=buf[j*stride+k];
+     buf[id*stride+k]=buf[(id+1)*stride+k]=skin?a:a+(b-a)*f;
+    }
+   }
+   const lift=spread*(arc*(.73+.21*Math.sin(9*t+phase))+.89*t**4);
+   const h=id*3;
+   for(let k=0;k<3;k++){
+    p[h+k]+=arrays.normals[h+k]*lift;
+    if(row>15)p[h+k]+=(base.positions[i*3+k]-base.positions[(i-cols)*3+k])*reach*t**6;
+   }
+   for(let k=0;k<2;k++){
+    const a=base.uv[2*i+k],b=base.uv[2*j+k];
+    arrays.uv[id*2+k]=arrays.uv[id*2+2+k]=a+(b-a)*f;
+   }
+  }
+  // Offset both edges perpendicular to the projected tangent, including
+  // horizontal sweeps above the forehead. Endpoints taper to a fine tip.
+  for(let row=rings-1;row>=0;row--){
+   const id=root+2*row,h=id*3,t=row/(rings-1);
+   const next=row===rings-1?h:h+6,prev=row===0?h:h-6;
+   const dx=(row===rings-1?p[h]:(p[next]+p[next+3])*.5)-p[prev];
+   const dy=(row===rings-1?p[h+1]:(p[next+1]+p[next+4])*.5)-p[prev+1];
+   const w=radius*(.045+.955*Math.sqrt(Math.sin(Math.PI*t)))/Math.max(.0001,Math.hypot(dx,dy));
+   p[h+3]=p[h]-w*dy;p[h+4]=p[h+1]+w*dx;p[h+5]=p[h+2];
+   p[h]+=w*dy;p[h+1]-=w*dx;
+   if(row){idx.set([id-2,id,id+1,id-2,id+1,id-1],cursor);cursor+=6;}
+  }
+ }
+ const detailed={...source,arrays,indices:idx};
+ return source.combed?combCrown(detailed):detailed;
+}
+// Comb two continuous sheets over the junctions of the long parting.
+// Paths use the same head-local millimetres as centerPartHair.
+function combCrown(source){
+ const base=source.arrays,count=base.positions.length/3,rows=39,cols=45;
+ const arrays={},n=count+2*rows*cols;
+ for(const [key,buf] of Object.entries(base)){
+  const out=new buf.constructor(n*buf.length/count);
+  out.set(buf);arrays[key]=out;
+ }
+ const idx=new Uint32Array(source.indices.length+12*(rows-1)*(cols-1));
+ idx.set(source.indices);
+ let cursor=source.indices.length;
+ const guides=[
+  [[1,1671,104],[18,1672,109],[38,1667,112],[62,1650,109],[77,1617,107],[81,1568,105],[85,1520,102],[90,1470,96]],
+  [[1,1700,107],[20,1703,109],[46,1695,109],[72,1675,110],[90,1638,106],[97,1589,101],[102,1538,90],[110,1480,72]],
+  [[1,1727,79],[23,1730,86],[54,1720,93],[80,1697,98],[100,1658,91],[109,1619,77],[113,1560,53],[114,1500,23]],
+  [[1,1755,51],[25,1753,59],[55,1741,66],[87,1714,73],[105,1677,65],[114,1630,53],[114,1578,32],[108,1520,4]],
+  [[1,1772,12],[25,1769,23],[53,1753,32],[86,1728,38],[105,1695,21],[108,1648,9],[106,1591,-3],[99,1540,-10]]
+ ];
+ const spline=(points,t)=>{
+  const h=t*(points.length-1),i=Math.min(points.length-2,Math.floor(h)),a=h-i;
+  const prev=points[Math.max(0,i-1)],b=points[i],c=points[i+1],next=points[Math.min(i+2,points.length-1)];
+  return b.map((v,k)=>v+.5*a*(c[k]-prev[k]+a*(2*prev[k]-5*v+4*c[k]-next[k]+a*(3*(v-c[k])+next[k]-prev[k]))));
+ };
+ for(let side=0;side<2;side++){
+  const sign=side?1:-1;
+  for(let row=0;row<rows;row++){
+   const t=row/(rows-1),paths=guides.map(g=>spline(g,t));
+   for(let col=0;col<cols;col++){
+    const u=col/(cols-1),i=count+(side*rows+row)*cols+col;
+    const [x,y,z]=spline(paths,u),sweep=Math.sin(Math.PI*t);
+    const ripple=.85*Math.sin(41*u+sign+t*3)+.55*Math.cos(85*u+t*6);
+    const loose=t**4*(.6+.4*Math.sin(36*u+sign));
+    const gap=-.65+.34*Math.cos(15*u);
+    arrays.positions.set([(sign*(x+gap+t*ripple-14*loose)-5*u*u+1.6*Math.sin(7*u))*.001,
+     (y+(ripple*.52+sign*1.1)*sweep+2*Math.sin(3*u+sign)*t-8*loose)*.001,
+     (z+ripple*.28-28*loose-13*t**4)*.001],i*3);
+    const phase=u*5.85+.026*Math.sin(21*u+4*t+side)+.010*Math.sin(39*u+7*t);
+    const radius=1.22+t;
+    arrays.uv.set([radius*Math.cos(phase),radius*Math.sin(phase)],2*i);
+    const anchor=5445+288*(3*side+Math.min(2,Math.floor(u*3)))+12*Math.round(15*t);
+    for(const key of ["colors","joints","weights","morph0","morph1"]){
+     if(!base[key])continue;
+     const stride=base[key].length/count;
+     arrays[key].set(base[key].subarray(anchor*stride,(anchor+1)*stride),i*stride);
+    }
+    arrays.normals.set([sign*t,u*(1-t),1-u],i*3);
+    if(col&&row){
+     const a=i-cols-1,b=i-cols,c=i-1;
+     idx.set(side?[a,c,i,a,i,b]:[a,i,c,a,b,i],cursor);cursor+=6;
+    }
+   }
+  }
+ }
+ const newNormals=arrays.normals.subarray(count*3);
+ const local=idx.slice(source.indices.length);
+ for(let i=0;i<local.length;i++)local[i]-=count;
+ rebuild(arrays.positions.subarray(count*3),local,newNormals);
+ return {...source,arrays,indices:idx};
+}

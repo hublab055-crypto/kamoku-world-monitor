@@ -22,7 +22,7 @@ import {cityGreeneryGeometry,ringGreenerySector,greenerySectorCenter,GREENERY_SE
 import {CREW_CABINS} from "./ship-cabin-life.mjs?v=orbit367";
 import {personalCabinGeometry} from "./ship-personal-cabin-geometry.mjs?v=orbitHD";
 import {stationExteriorGeometry} from "./station-exterior-geometry.mjs?v=20261227-city-expansion";
-import {avatarModelScale} from "./avatar-model-profiles.mjs";
+import {avatarModelScale} from "./avatar-model-profiles.mjs?v=faces12";
 import {portAvatarProfile,portAvatarPose} from "./port-avatar-profiles.mjs?v=20261229-enterprise";
 import {stationCityGeometry} from "./station-city-geometry.mjs?v=20261228-station-greenery";
 import {RING_IDS,RING_STOPS,ringId,ringElevation,ringFrame,ringSpinMatrix,ringTrams,ringStop,ringDeltaZ,ringRideHeight,transferPose,inOriginalDistrict} from "./station-rings.mjs?v=20261231-starway-business";
@@ -74,8 +74,8 @@ import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
 import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=20270101-departure-rescue";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=m01-entry2";
-import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=20270101-bridge-five";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=groom15-m01-entry2";
+import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=faces12";
 import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=manta1";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
 import {geoNormal,geoOffset,geoLocal,eastNorthUp,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=0.8y-harbor";
@@ -116,7 +116,7 @@ import {rotZ} from "./rig.mjs?v=0.8p-fishing-motion";
 import {CameraController} from "./camera-controller.mjs";
 import {fogForGround,normalizeFogMode,sceneryRadiusForQuality,AdaptiveTerrainLOD} from "./atmosphere-lod.mjs";
 import {environmentOptics,opticalFog,colonyHaze,softShadowGeometry,SKY_VERT,SKY_FRAG} from "./environment-optics.mjs?v=continuous-fall-2";
-import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=m01-entry2";
+import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=groom15-m01-entry2";
 import {CATALOG} from "./lifestyle.mjs";
 import {enemyMotion,HUMANOID_MONSTERS} from "./enemy-motion.mjs";
 import {furnitureGeometry,campGeometry,flameGeometry,dishGeometry} from "./lifestyle-geometry.mjs";
@@ -1898,6 +1898,7 @@ export class ExplorerRenderer{
   if(!asset){this.avatarV10Assets.prefetch(fit.model);return null;}
   try{
    asset.draw(vp,transform,light,id,dt,{...options,fit,
+    viseme:this.shipVoiceSpeakerId===id?this.shipViseme:null,
     watchHand:id==="player"?this.watchRuntime?.hand:"left",watchDisplay:this.watchRuntime?.currentDisplay,
     hideWatch:id==="player"&&(!!this.xrView||this.watchRuntime?.equipped===false)});
    return asset;
