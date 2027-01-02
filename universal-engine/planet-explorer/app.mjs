@@ -1,3 +1,4 @@
+import {trackPerson,wouldLoop,nearbyOre} from "./field-orders.mjs";
 import {descentOpacity} from "./aerial-scene.mjs";
 import {refreshSurvey,skyName} from "./surface-survey.mjs?v=wilds1";
 import {habitatAt} from "./surface-ecology.mjs";
@@ -132,7 +133,7 @@ import {SquadEngine,RULE_METRICS,RULE_OPERATORS,RULE_ACTIONS} from "./squad.mjs?
 import {installGroupUI} from "./groups-ui.mjs";
 import {installFrontierInteractions} from "./frontier-interaction-ui.mjs?v=20261220-surface-mining";
 import {bindViewportGestures} from "./viewport-gestures.mjs?v=0.8j-map-gesture-r2";
-import {installMapDirectoryUI} from "./map-directory-ui.mjs?v=ecology1";
+import {installMapDirectoryUI} from "./map-directory-ui.mjs?v=field-orders1";
 import {settlementDestinations,destinationById,DESTINATIONS} from "./settlements.mjs?v=ecology1";
 import {installSettlementTravelUI} from "./settlement-travel-ui.mjs?v=0.8r-towns";
 import {installOrbitalCitiesUI} from "./orbital-cities-ui.mjs?v=0.8u-city-globe";
@@ -812,6 +813,7 @@ for(const [id,spec] of Object.entries(PLANTS)){
 }
 
 const keys=new Set(),touches=new Set();
+const tracking=new Map();
 const manualHarvest=new Map(),pendingArrowPickup=new Map();
 let viewportGestures=null,orbitSelection=null,pendingWaterEntry=null,orbitalCitiesUI=null;
 let cachedResourceArray=null;const resourceByOrigin=new Map();
@@ -860,7 +862,7 @@ function init(saved=null){
   if(wristTime){wristTime.speed=1;wristTime.clearHistory();}
   running=true;
   custodyConversation=false;custodyFacility=null;
-  manualHarvest.clear();pendingArrowPickup.clear();resourceByOrigin.clear();cachedResourceArray=null;lastGuardStrike=null;viewportGestures?.cancel();
+  tracking.clear();manualHarvest.clear();pendingArrowPickup.clear();resourceByOrigin.clear();cachedResourceArray=null;lastGuardStrike=null;viewportGestures?.cancel();
   orbitSelection=null;
   orbitalCitiesUI?.reset();
   $("orbit-landing-preview").hidden=true;
@@ -1040,7 +1042,7 @@ function init(saved=null){
        }
        emitHarvestEffect(task.resourceNode,result,agent);renderer.patchKey=null;saveWorldJournal();
       }
-      if(result.stage==="collected"||!result.ok)cancelHarvestOrder(agent.id);
+      if(result.stage==="collected"||!result.ok)finishResource(agent.id,task.resourceNode,result.ok);
       return;
      }
     const weapon=task.kind.slice("equipped_".length);
@@ -1802,7 +1804,7 @@ function doFrame(t,source="window",xrFrameInput=null){
   if(worldActive){
    const vehicle=hangarBuggy?.surfaceDriving?hangarBuggy.surfaceRenderPose():null;
    fauna?.advance(worldDt,controller,faunaGroundPassable,vehicle&&!(vehicle.lift>2)?vehicle:null,{planet,terrain,weather});
-   processHarvestOrders();processArrowPickups();
+   processTracking(worldDt);processHarvestOrders();processArrowPickups();
   }
   const transition=access.guard(previous,controller);
    if(transition==="enter")log("🏠 ドアを通って小屋に入りました。");
@@ -1970,7 +1972,7 @@ function doFrame(t,source="window",xrFrameInput=null){
       const node=inReach?harvest.visual(target):null;
       const result=node?(completed==="saw"?harvest.cutLog(node,attackInProgress.cutLengthM||1):harvest.hit(node,completed)):{ok:false,message:"採集済み"};
       if(result.ok){updateHarvestWorld(result,attackInProgress.resourceNode);if(completed==="mine")carrierGuild.mine(solarSystem.currentId,Object.values(result.drops||{}).reduce((a,b)=>a+b,0));}
-      if(!result.ok||result.stage==="collected"){cancelHarvestOrder("player");if(!result.ok)log(inReach?result.message:"採掘の範囲から外れました。");}
+      if(!result.ok||result.stage==="collected"){finishResource("player",target,result.ok);if(!result.ok)log(inReach?result.message:"採掘の範囲から外れました。");}
      }
      else log("採集対象がありません。木や石をタップするか、近づいて道具を使用してください。");
     }else if(completed==="dig"||completed==="fill")doEarthwork(completed,attackInProgress?.earthwork);
@@ -2157,6 +2159,7 @@ function updateHUD(){
  $("stick-area").hidden=rtsMode||controlMode!=="stick"||!isSurface;
  $("action-pad").hidden=rtsMode||!isSurface;
   if(rtsMode||!isSurface)setToolMenu(false);
+ if(!$("map-directory-panel").hidden)showOrders();
  $("rts-controls").hidden=!rtsMode||!isSurface;
  groupUI?.refresh();
  const selectedGroups=squad.selectedGroups();
@@ -3016,19 +3019,82 @@ function processArrowPickups(){
   }else if(!who.control.moveTarget)pendingArrowPickup.delete(id);
  }
 }
-function cancelHarvestOrder(id){
+function fieldActors(){
+ return rtsMode?squad.selectedAgents():[squad.get("player")];
+}
+function showOrders(){
+ $("field-summary").textContent=fieldActors().map(a=>{
+  const t=tracking.get(a.id),h=manualHarvest.get(a.id);
+  const state=t?(t.follow?"追従":"合流")+" → "+(squad.get(t.target)?.name||"—"):
+   h?.center?"連続採掘":h?.kind==="stone"?"単発採掘":h?"採集":"待機";
+  return a.name+"・"+state;
+ }).join(" / ")||"人物を選択してください";
+}
+function orderPerson(target,follow){
+ const leader=squad.get(target);
+ if(!leader||leader.hp<=0||!leader.control.nearGround||!surfaceMiningAllowed())
+  return {ok:false,message:"双方が地上にいるときに指示してください"};
+ let count=0;
+ for(const a of fieldActors()){
+  if(a.hp<=0||!a.control.nearGround||wouldLoop(tracking,a.id,target))continue;
+  cancelHarvestOrder(a.id);
+  squad.frontier.cancel(a);
+  a.control.clearMoveTarget();
+  a.manualHarvest=true;
+  tracking.set(a.id,{target,follow});
+  count++;
+ }
+ return {ok:count>0,message:count?count+"人が"+leader.name+(follow?"に追従します":"に向かいます"):
+  "自分自身や、互いに追いかける相手は指定できません"};
+}
+function processTracking(dt){
+ for(const [id,order] of tracking){
+  const a=squad.get(id);
+  if(!a||a.hp<=0||!surfaceMiningAllowed(a.control)){cancelHarvestOrder(id);continue;}
+  const state=trackPerson(order,a,squad.get(order.target),dt,(x,z)=>{
+   const p=a.control.locationAt(x,z),g=terrainSurface(terrain,p.lat,p.lon);
+   return !g.water&&!g.river&&g.elevationM<2800;
+  });
+  if(state==="waiting"||state==="moving")continue;
+  cancelHarvestOrder(id);
+  log(a.name+(state==="arrived"?"：合流しました":"：相手を見失ったか、進路が塞がれています"));
+ }
+}
+function finishResource(id,node,success){
+ const order=manualHarvest.get(id);
+ if(order?.id!==node.id)return;
+ const a=squad.get(id);
+ // The squad still needs its equipped task until the impact callback returns.
+ cancelHarvestOrder(id,true);
+ if(!success||!order.center||!a||!surfaceMiningAllowed(a.control))return;
+ const candidates=nearbyOre(renderer.resourceNodes,order.center,a.control,n=>
+  n.id!==node.id&&harvest.visual(n)&&![...manualHarvest.values()].some(h=>h.id===n.id));
+ for(const next of candidates){
+  if(commandResourceTap(next,order.center,[a]))return;
+ }
+ log(a.name+"：周囲の採掘を終了しました");
+}
+function cancelHarvestOrder(id,finishing=false){
  const a=squad?.get(id);
+ if(a&&(tracking.has(id)||manualHarvest.has(id))){
+  a.control.clearMoveTarget();
+  if(!finishing&&a.task?.resourceNode&&a.task.resourceNode.id===manualHarvest.get(id)?.id)a.task=null;
+  if(id==="player"&&actions.active?.resourceNode&&actions.active.resourceNode.id===manualHarvest.get(id)?.id)actions.active=null;
+ }
+ tracking.delete(id);
  if(a)a.manualHarvest=false;
  manualHarvest.delete(id);
 }
-function commandResourceTap(resource){
+function commandResourceTap(resource,area=false,workers=null){
  if(!controller.nearGround||!resource)return false;
  // A guided mission tap selects/mines the ore, it never moves the captain.
  if(monitorEdition&&monitorLesson?.stage==="collect"&&resource.id?.startsWith(STORY_ORE_ID)&&!rtsMode){renderer.selectedResource=resource;if(miningDistance(controller,resource)>MINING_REACH_M){log("副官：スティックで隕鉄まで近づいてください。");return false;}return !!startSurfaceMining(squad.get("player"),"right",resource).ok;}
  if(resource.kind==="stone"&&!surfaceMiningAllowed()){log("惑星の地上で採掘してください。");return false;}
- const selected=rtsMode?squad.selectedAgents():[squad.get("player")];let count=0;
+ const selected=workers??fieldActors();
+ const center=area===true?{id:resource.id,x:resource.x,z:resource.z}:area;
+ let count=0;
  for(const agent of selected){
-  if(!agent)continue;
+  if(!agent||agent.hp<=0||!agent.control.nearGround)continue;
   const control=agent.control;
   const canStand=(x,z)=>{const p=control.locationAt(x,z),g=terrainSurface(terrain,p.lat,p.lon);
    return !g.water&&!g.river&&g.elevationM<2800;};
@@ -3036,9 +3102,11 @@ function commandResourceTap(resource){
   if(!work){log(agent.name+"：斜面が急で資源へ接近できません");continue;}
   const range=Math.hypot(control.x-resource.x,control.z-resource.z);
   if(range>2.6&&!control.setMoveTarget(work.x,work.z)){log("資源まで移動できません");continue;}
+  cancelHarvestOrder(agent.id);
   squad.frontier?.cancel(agent);
   if(range<=2.6)control.clearMoveTarget();
-  manualHarvest.set(agent.id,{id:resource.id,kind:resource.kind,x:resource.x,z:resource.z,work,fruit:agent.id==="player"&&!rtsMode&&Boolean(plantSpec(resource.type)?.fruit)});
+  else if(!control.moveTarget)control.setMoveTarget(work.x,work.z);
+  manualHarvest.set(agent.id,{center,id:resource.id,kind:resource.kind,x:resource.x,z:resource.z,work,fruit:agent.id==="player"&&!rtsMode&&Boolean(plantSpec(resource.type)?.fruit)});
   agent.manualHarvest=true;agent.cooldown=0;count++;
  }
  if(count){renderer.selectedResource=resource;
@@ -3047,10 +3115,10 @@ function commandResourceTap(resource){
 }
 function processHarvestOrders(){
  for(const [id,order] of [...manualHarvest]){
-  const agent=squad?.get(id);if(!agent||!agent.control.nearGround){cancelHarvestOrder(id);continue;}
+  const agent=squad?.get(id);if(!agent||agent.hp<=0||!agent.control.nearGround||(order.kind==="stone"&&!surfaceMiningAllowed(agent.control))){cancelHarvestOrder(id);continue;}
   const node=renderer.resourceNodes.find(n=>n.id===order.id);
   const current=node?harvest.visual(node):null;
-  if(!current){cancelHarvestOrder(id);continue;}
+  if(!current){finishResource(id,order,!harvest.visual(order));continue;}
   const ctl=agent.control,dist=Math.hypot(ctl.x-node.x,ctl.z-node.z);
   if(dist>2.6){
    if(ctl.blocked){cancelHarvestOrder(id);log(agent.name+"：急斜面・地形障害のため採集地点へ進めません");continue;}
@@ -3078,7 +3146,6 @@ function processHarvestOrders(){
   }
   const kind=node.kind==="stone"?"mine":"axe";
   if(kind==="mine"){
-   if(!surfaceMiningAllowed(ctl)){cancelHarvestOrder(id);continue;}
    if(id==="player"?actions.active:agent.task||agent.cooldown>0)continue;
    if(!startSurfaceMining(agent,"right",node).ok)cancelHarvestOrder(id);
    continue;
@@ -3670,7 +3737,7 @@ for(const [button,choice] of [
  ["railway-flee","flee"],["railway-resist","resist"]
  ])$(button).addEventListener("click",()=>respondRailwaySecurity(choice));
 /** Read-only directory browsing until the player explicitly selects an action. */
-function openMapEntry(entry){
+function openMapEntry(entry,area=false){
  if(entry.source==="animal"){
   const animal=fauna?.get(entry.id);
   if(!animal)return {ok:false,message:"動物が移動したか見つかりません。リストを更新してください"};
@@ -3696,7 +3763,7 @@ function openMapEntry(entry){
   const resource=(renderer?.resourceNodes||[]).find(node=>node.id===entry.id);
   if(!resource)return {ok:false,message:"資源が回収済み、または描画範囲外です。リストを更新してください"};
   if(!controller?.nearGround)return {ok:false,message:"地表へ降りてから資源を選択してください"};
-  const ordered=commandResourceTap(resource);
+  const ordered=commandResourceTap(resource,area);
   if(ordered){renderer.mapFocus={x:resource.x,z:resource.z};mapDirectoryUI?.close();}
   return {ok:ordered,message:ordered?"":"この資源には近づけません"};
  }
@@ -3714,7 +3781,8 @@ function openMapEntry(entry){
  }
  return {ok:false,message:"この対象には操作がありません"};
 }
-function moveToMapEntry(entry){
+function moveToMapEntry(entry,follow=false){
+ if(entry.source==="person")return orderPerson(entry.id,follow);
  if(townLife.inside)return {ok:false,message:"建物の中です。まず外へ出てください"};
  if(!controller?.nearGround)return {ok:false,message:"地表へ降りてから移動を指示してください"};
  const canStand=(x,z)=>{const geo=controller.locationAt(x,z),g=terrainSurface(terrain,geo.lat,geo.lon);
@@ -5263,6 +5331,11 @@ $("rts-sync").addEventListener("click",()=>{syncMode=!syncMode;updateHUD();
 $("rts-rally").addEventListener("click",()=>{
  rallyPicking=!rallyPicking;updateHUD();
 });
+$("rts-orders").addEventListener("click",()=>{mapDirectoryUI.open("resources");showOrders();});
+$("field-stop").addEventListener("click",()=>{
+ for(const a of fieldActors())cancelHarvestOrder(a.id);
+ showOrders();log("採集・追従・合流の指示を停止しました。");
+});
 $("rts-stop").addEventListener("click",()=>{
  for(const id of squad.selected)cancelHarvestOrder(id);
  squad.halt([...squad.selected]);renderAutoEditor();updateHUD();log("選択した人物の移動と自動行動を停止しました。");
@@ -5512,6 +5585,7 @@ routeMapUI=installRouteMapUI({
  notify:log
 });
 $("viewport-directory").addEventListener("click",()=>{
+ showOrders();
  settlementTravelUI?.close();railwayUI?.close();routeMapUI?.close();
  faunaUI?.close();farmUI?.close();
  $("marine-panel").hidden=true;$("marine-toggle").setAttribute("aria-expanded","false");

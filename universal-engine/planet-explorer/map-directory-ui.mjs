@@ -1,4 +1,4 @@
-import {MAP_CATEGORIES,mapDirectoryEntries,metres} from "./map-directory.mjs?v=ecology1";
+import {MAP_CATEGORIES,mapDirectoryEntries,metres} from "./map-directory.mjs?v=field-orders1";
 
 /** Compact, accessible catalogue of nearby map objects. No click on the map is needed. */
 export function installMapDirectoryUI({get,onOpen,onMove,notify=()=>{}}){
@@ -33,7 +33,10 @@ export function installMapDirectoryUI({get,onOpen,onMove,notify=()=>{}}){
    sub.textContent=e.subtitle+"・"+metres(e.distanceM);
    description.append(heading,sub);
    const controls=document.createElement("div");controls.className="map-directory-item-actions";
-   for(const [kind,label]of [["open",e.category==="animals"?"操作":e.category==="people"?"選択":e.category==="resources"?"採集":"詳細"],["move","向かう"]]){
+   const choices=[["open",e.category==="animals"?"操作":e.category==="people"?"選択":e.kind==="stone"?"単発採掘":e.category==="resources"?"採集":"詳細"],["move","向かう"]];
+   if(e.source==="person")choices.push(["follow","追従"]);
+   if(e.kind==="stone"&&!e.id.startsWith("monitor-"))choices.push(["area","連続採掘"]);
+   for(const [kind,label]of choices){
     const button=document.createElement("button");
     button.type="button";button.dataset.action=kind;button.dataset.index=String(i);
     button.textContent=label;
@@ -73,9 +76,10 @@ export function installMapDirectoryUI({get,onOpen,onMove,notify=()=>{}}){
   if(!target||!root.contains(target))return;
   const entry=visible[Number(target.dataset.index)];
   if(!entry)return;
-  const result=target.dataset.action==="move"?onMove(entry):onOpen(entry);
+  const action=target.dataset.action;
+  const result=action==="move"||action==="follow"?onMove(entry,action==="follow"):onOpen(entry,action==="area");
   if(result?.message){notify(result.message);status.textContent=result.message;}
-  if(target.dataset.action==="move"&&result?.ok)close();
+  if((action==="move"||action==="follow")&&result?.ok)close();
  });
  return {open,close,refresh,get openCategory(){return category;}};
 }
