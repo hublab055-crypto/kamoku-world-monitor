@@ -1,4 +1,4 @@
-import {appendPlant} from "./plant-geometry.mjs?v=20261228-flora";
+import {appendPlant} from "./plant-geometry.mjs?v=flora2";
 import {CITY_GREENERY} from "./station-city.mjs?v=20261228-station-greenery";
 import {cityElevation} from "./station-terraces.mjs?v=20261228-terraces";
 import {HABITAT_ENTRY,HABITAT_FLOOR,curveHabitatGeometry} from "./rotating-habitat.mjs?v=20261228-terraces";
@@ -22,7 +22,10 @@ function appendBed(g,b,y,lod){
   box(g,x+s*(rx-rim/2),y+h-.12,z,rim/2,.12,rz,wall);
   box(g,x,y+h-.12,z+s*(rz-rim/2),rx-rim,.12,rim/2,wall);
  }
- for(const p of b.plants)appendPlant(tri,g,p.type,{lod,stage:"ripe",x:p.x,y:y+h-.05,z:p.z,scale:p.scale,rotation:p.rotation});
+ // A station "near" mesh covers a whole district, baked into 16-bit
+ // batches. Reserve individual leaf geometry for camera-tracked plants.
+ const plantLod=lod==="near"?"mid":lod;
+ for(const p of b.plants)appendPlant(tri,g,p.type,{lod:plantLod,stage:"ripe",x:p.x,y:y+h-.05,z:p.z,scale:p.scale,rotation:p.rotation});
 }
 function build(beds,floor,lod,transform){
  const result=[];let g=mesh();
