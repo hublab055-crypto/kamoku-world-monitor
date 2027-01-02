@@ -65,10 +65,10 @@ import {ShipSocialVoice} from "./ship-social-voice.mjs?v=viseme5";
 import {HenshinRuntime} from "./henshin-runtime.mjs?v=20261121-native";
 import {HenshinAudio} from "./henshin-audio.mjs?v=20261121-native";
 import {installHenshinUI} from "./henshin-ui.mjs?v=20261121-native";
-import {AVATAR_V10_STORAGE,normalizeAvatarRoster} from "./avatar-v10.mjs?v=trio23-rin24-rin41";
+import {AVATAR_V10_STORAGE,normalizeAvatarRoster} from "./avatar-v10.mjs?v=trio23-rin24-rin41b";
 import {AVATAR_GESTURES,CREW_ACTS,actingSpec} from "./avatar-acting.mjs?v=portrait20";
 import {AVATAR_DAILY_ACTIONS} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
-import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=m02-2-rin41";
+import {installAvatarV10Editor} from "./avatar-v10-ui.mjs?v=m02-2-rin41b";
 import {shipEncounterPosition,shipContactDistance,shipContactPosition,shipPointToEncounter} from "./space-combat.mjs?v=manta1";
 import {installShipPilotPanel} from "./ship-pilot-panel.mjs?v=20270101-bridge-five";
 import {installMobileStarshipHUD} from "./mobile-starship-hud.mjs?v=20261219-carrier-port";
@@ -94,7 +94,7 @@ import {Terrain} from "../planet/terrain-engine.mjs?v=ecology1";
 import {Weather} from "../planet/weather-engine.mjs?v=ecology1";
 import {ExplorerController} from "./controller.mjs?v=ecology1";
 import {findLand,terrainSurface,geoLocal} from "./geo.mjs?v=ecology1";
-import {ExplorerRenderer} from "./render.mjs?v=m02-2-rin41";
+import {ExplorerRenderer} from "./render.mjs?v=m02-2-voice6-rin41b";
 import {bearingTo,cabinPath} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {guideNear,stepCabinGuide,guideArrow} from "./monitor-guide.mjs?v=20261231-polish";
 import {RESCUE_STAGES,COMMS,RESCUE_WAVES,prepareRescueWave,waveTargets,rescueState,advanceRescueWave,recordRetreat,acceptStarway,RESCUE_M01,isRescueM01} from "./monitor-episode.mjs?v=20270101-departure-rescue";
@@ -5403,14 +5403,15 @@ function updateRtsMarkers(projected){
 
 
 /* v0.7h Compact HUD: collapse large toolbars, retaining all existing actions. */
-import {setupCrew,meetingSpot} from "./multiplayer.mjs?v=5";
+import {setupCrew,meetingSpot} from "./multiplayer.mjs?v=6";
 setupCrew((host,slot,list)=>{
  if(voyage?.active||monitorEdition)return;
  startCrewTest();
  if(!crewTestState||!voyage?.isCrewTest)return;
  const spot=meetingSpot(voyage.interior,host,slot,list);
  if(spot)Object.assign(voyage.interior,spot);
-});
+ $("world").scrollIntoView({block:"center"});
+},()=>renderer?.crewNetworkPose());
 const quickToggle=$("viewport-quick-toggle"),quickPanel=$("viewport-quick-panel");
 const toolToggle=$("action-tools-toggle"),toolPanel=$("action-tool-list");
 const doorToggle=$("door-actions-toggle"),doorPanel=$("door-options");

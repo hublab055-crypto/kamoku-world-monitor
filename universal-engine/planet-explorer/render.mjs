@@ -28,7 +28,7 @@ import {CREW_CABINS} from "./ship-cabin-life.mjs?v=orbit367";
 import {personalCabinGeometry} from "./ship-personal-cabin-geometry.mjs?v=orbitHD";
 import {stationExteriorGeometry} from "./station-exterior-geometry.mjs?v=20261227-city-expansion";
 import {actingSpec,mealGesture,isMeal} from "./avatar-acting.mjs?v=portrait20";
-import {avatarModelScale} from "./avatar-model-profiles.mjs?v=trio23-rin24-rin41";
+import {avatarModelScale} from "./avatar-model-profiles.mjs?v=trio23-rin24-rin41b";
 import {portAvatarProfile,portAvatarPose} from "./port-avatar-profiles.mjs?v=20261229-enterprise";
 import {stationCityGeometry} from "./station-city-geometry.mjs?v=20261228-station-greenery";
 import {RING_IDS,RING_STOPS,ringId,ringElevation,ringFrame,ringSpinMatrix,ringTrams,ringStop,ringDeltaZ,ringRideHeight,transferPose,inOriginalDistrict} from "./station-rings.mjs?v=20261231-starway-business";
@@ -80,8 +80,8 @@ import {xrBodyAnchors} from "./xr-physical-controls.mjs?v=0.9z-pockets";
 import {MODELING_BENCH,ASSEMBLY_BENCH} from "./ship-modeling-bench.mjs?v=20261222-walk-clearance";
 import {screwDepth} from "./workshop-joints.mjs?v=20261222-walk-clearance";
 import {PILOT_SEAT_Z,SHIP_CREW} from "./ship-interior.mjs?v=acting19";
-import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=m01-water7-trio23-rin24-rin41";
-import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=trio23-rin24-rin41";
+import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=m01-water7-trio23-rin24-rin41b";
+import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=trio23-rin24-rin41b";
 import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=manta1";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
 import {geoNormal,geoOffset,geoLocal,eastNorthUp,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=wilds1";
@@ -124,7 +124,7 @@ import {rotZ} from "./rig.mjs?v=0.8p-fishing-motion";
 import {CameraController} from "./camera-controller.mjs";
 import {fogForGround,normalizeFogMode,sceneryRadiusForQuality,AdaptiveTerrainLOD} from "./atmosphere-lod.mjs";
 import {environmentOptics,opticalFog,colonyHaze,softShadowGeometry,SKY_VERT,SKY_FRAG} from "./environment-optics.mjs?v=continuous-fall-2";
-import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=m01-water7-trio23-rin24-rin41";
+import {SkinnedFrontierAsset} from "./frontier-skinned-renderer.mjs?v=m01-water7-trio23-rin24-rin41b";
 import {CATALOG} from "./lifestyle.mjs";
 import {enemyMotion,HUMANOID_MONSTERS} from "./enemy-motion.mjs";
 import {furnitureGeometry,campGeometry,flameGeometry,dishGeometry} from "./lifestyle-geometry.mjs";
@@ -1137,7 +1137,7 @@ export function shipJetTransforms(v,input,cube){
  });
 }
 
-import {present} from "./multiplayer.mjs?v=5";
+import {present} from "./multiplayer.mjs?v=6";
 export class ExplorerRenderer{
  // The emergency landing site deliberately has no pioneer village in
  // the introductory mission. Keep its approach and on-foot views in sync.
@@ -5463,6 +5463,18 @@ export class ExplorerRenderer{
    this.drawMesh(deep?this.deepFishMesh:this.fishMesh,multiply4(vp,transform),light,1,.86);
   }
  }
+ // Network sampling must not depend on finishing a GPU frame within 750 ms.
+ crewNetworkPose(){
+  const v=this.shipVoyage;
+  if(!v?.active)return undefined;
+  const p=v.interior;
+  const control=this.hangarBuggyControl?.();
+  if(!p||p.buggyMounted||v.carrierDocking?.visitor||control?.mechAccess?.inside)return null;
+  const {model,outfit}=this.avatarV10.player;
+  return {zone:"ship:"+(p.deck||"upper"),x:p.x,z:p.z,model,outfit:outfit||"work",
+   y:deckHeight(p.deck||"upper",p.z,p.hatchPassable,p.rampEndY),
+   yaw:p.yaw||0,motion:v.seated?"Seated":p.greetings?.playerMoving?"walk":"idle"};
+ }
  drawGuests(vp,light,dt,local,locate){
   present(this,local,dt,locate,(id,a,t)=>{
    this.guestFits??=new Map();
@@ -5471,7 +5483,7 @@ export class ExplorerRenderer{
     const fit=normalizeAvatarV10("player",{model:t.model==="classic"?"ren":t.model,outfit:t.outfit});
     this.guestFits.set(id,{key,fit});
    }
-   const transform=multiply4(translate(a.x,a.y,a.z),rotateY(a.yaw));
+   const transform=multiply4(translate(a.x,a.y,a.z),rotateY(t.zone.startsWith("ship:")?Math.PI-a.yaw:a.yaw));
    this.drawAvatarV10(id,vp,transform,light,dt,{fitOverride:this.guestFits.get(id).fit,
     moving:t.motion==="walk"||t.motion==="run",motion:t.motion});
    return projectScreen(vp,[a.x,a.y+2.05,a.z]);

@@ -17,7 +17,7 @@ const roll=[
 // Actor-specific proportions. A longer nasal spine has a different
 // relationship to the upper lip than a short, turned-up tip.
 const profiles={
- tapered:{offset:.19,width:1,depth:-1.15,turn:.06,bridge:1.28,round:1.68},
+ tapered:{offset:.33,width:1.04,depth:-1.82,turn:.15,bridge:.69,round:1.94},
  oval:   {width:.975,depth:0,turn:.04,bridge:1.9,round:1.1},
  heart:  {width:1.00,depth:-.5,turn:.17,bridge:1.2,round:1.5},
  diamond:{width:1.12,depth:-1.,turn:.07,bridge:.7,round:1.9},

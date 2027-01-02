@@ -115,6 +115,14 @@ html[data-monitor-flight]:not([data-opening]) #monitor-lesson {top:auto!importan
 #crew-list{white-space:pre-line;line-height:1.65}
 .crew-tag{position:absolute;pointer-events:none;z-index:11;transform:translate(-50%,-100%);background:#061f34de;padding:3px 7px;border-radius:8px;font:600 12px sans-serif;white-space:nowrap}
 </style>
+<style>
+#crew-dialog{box-sizing:border-box;width:min(380px,94vw);max-height:88dvh;overflow-y:auto;overscroll-behavior:contain}
+#crew-voice{padding:10px 0;margin:8px 0;border-block:1px solid #365467}
+#crew-voice button{font-size:13px;padding:9px}
+#crew-voice-state{display:block;font-size:13px;color:#a9eddb;margin:6px 0}
+#crew-mic-alert{position:fixed;z-index:99990;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);color:white;background:#9c3039;border:1px solid #ffb5ad;border-radius:20px;padding:8px 14px;white-space:nowrap}
+#crew-mic-alert[hidden]{display:none}
+</style>
 </head>
 <body>
 <header class="site-header">
@@ -1701,6 +1709,7 @@ html[data-monitor-flight]:not([data-opening]) #monitor-lesson {top:auto!importan
   </div>
  </form>
 </dialog>
+<button type="button" id="crew-mic-alert" hidden>● マイクON　タップで切る</button>
 <dialog id="crew-dialog" aria-label="マルチプレイ">
  <button style="float:right" onclick="this.closest('dialog').close()">閉じる</button>
  <h3>マルチプレイ</h3>
@@ -1720,6 +1729,15 @@ html[data-monitor-flight]:not([data-opening]) #monitor-lesson {top:auto!importan
    <button id="crew-share">招待URLを共有</button> <button id="crew-copy">コピー</button>
    <small style="display:block">信頼できる友人にだけ送ってください。オンラインではホストの退出で終了します。</small>
   </div>
+  <div id="crew-voice" hidden>
+   <strong>ボイスチャット</strong>
+   <span id="crew-voice-state" role="status"></span>
+   <button id="crew-listen">聞くだけで参加</button>
+   <button id="crew-mic">マイクON</button>
+   <button id="crew-mute" hidden>受信音を消す</button>
+   <button id="crew-resume" hidden>音声を再生</button>
+   <small>通話参加者全員に届きます。音声は直接通信を使います。</small>
+  </div>
   <div id="crew-list"></div>
   <div id="crew-signals"></div>
   <button id="crew-leave">退出</button>
@@ -1728,7 +1746,7 @@ html[data-monitor-flight]:not([data-opening]) #monitor-lesson {top:auto!importan
 <script>
 /* Never start the shared game with unscoped storage on a monitor URL. */
 if(new URLSearchParams(location.search).get("edition")!=="monitor"||window.ueMonitor?.ready){
- document.write('<script type="module" src="./app.mjs?v=0.9x-m02-2-rin41"><\/script>');
+ document.write('<script type="module" src="./app.mjs?v=0.9x-m02-2-voice6-rin41b"><\/script>');
  document.write('<script type="module" src="./ui-visibility.mjs?v=20261112-pilot"><\/script>');
 }else{location.replace("../monitor/?error=storage");}
 </script>

@@ -1,5 +1,7 @@
-import {onlineRoom,loadPeer} from "./internet-crew.mjs?v=5";
+import {onlineRoom,loadPeer} from "./internet-crew.mjs?v=6";
 // The renderer publishes only walking poses. No remote player enters the local squad.
+import {voiceChat} from "./crew-voice.mjs?v=6";
+let voice;
 const messages=["集合！","ついてきて","了解！","助けて！"];
 const peers=new Map();
 let socket, self, timer, pose, updated, pending;
@@ -11,6 +13,9 @@ function forget(id){
 }
 function leave(message){
  clearInterval(timer);
+ voice?.destroy();
+ voice=null;
+ $("crew-voice").hidden=true;
  socket?.close();
  if($("crew-link"))$("crew-link").value="";
  if(location.hash.startsWith("#party=")&&typeof history!=="undefined")history.replaceState(history.state,"",location.pathname+location.search);
@@ -24,10 +29,11 @@ function leave(message){
  $("crew-button").textContent="マルチプレイ";
 }
 function snapshot(list){
+ voice?.sync(list);
  const names=[];
  for(const id of peers.keys())if(!list.some(m=>m.id===id))forget(id);
  for(const m of list){
-  const title=m.id+" · "+m.name+(messages[m.signal]?"　"+messages[m.signal]:"");
+  const title=m.id+" · "+m.name+(m.voice?.mic?" 🎙":m.voice?" 🎧":"")+(messages[m.signal]?"　"+messages[m.signal]:"");
   names.push(title+(m.id===self?"（自分）":m.pose?.zone?.startsWith("ship:")?"　船内":m.pose?"　地表":"　移動中"));
   if(m.id===self)continue;
   if(!peers.has(m.id)){
@@ -80,13 +86,14 @@ function connect(code){
  };
 }
 function readPose(){
- const active=performance.now()-updated<750&&!document.hidden;
+ const live=sampleShip?.();
+ const active=!document.hidden&&(live!==undefined?!!live:performance.now()-updated<3000&&(!sampleShip||!pose?.zone?.startsWith("ship:")));
  if(!active)for(const p of peers.values())p.label.hidden=true;
- const data={pose:active?pose:null,signal:pending};
+ const data={pose:active?(live??pose):null,signal:pending,voice:voice?.info()};
  pending=null;
  return data;
 }
-let meetHost;
+let meetHost,sampleShip;
 async function internet(room,owner){
  leave("インターネットに接続中…");
  $("crew-start").hidden=true;
@@ -109,6 +116,11 @@ async function internet(room,owner){
    },
    show:(slot,link,list,hosting)=>{
     self=slot;
+    if(!voice){
+     $("crew-voice").hidden=false;
+     voice=voiceChat(Peer,{join:$("crew-listen"),mic:$("crew-mic"),state:$("crew-voice-state"),
+      mute:$("crew-mute"),stop:$("crew-mic-alert"),resume:$("crew-resume")});
+    }
     $("crew-share-box").hidden=!hosting;
     $("crew-signals").hidden=false;
     if(hosting&&$("crew-link").value!==link)$("crew-link").value=link;
@@ -129,7 +141,8 @@ async function internet(room,owner){
   });
  }catch{if(socket!==attempt)return;leave("接続できませんでした。ブラウザの通信設定をご確認ください");}
 }
-export function setupCrew(onShipInvite){
+export function setupCrew(onShipInvite,ship){
+ sampleShip=ship;
  meetHost=onShipInvite;
  const publicPage=location.hostname?.endsWith(".github.io");
  $("crew-lan").hidden=!!publicPage;
