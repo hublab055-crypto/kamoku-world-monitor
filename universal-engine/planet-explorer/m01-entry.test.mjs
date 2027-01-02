@@ -76,7 +76,7 @@ test("Mach crossing makes one pulse, opens chase framing and leaves a pair of tr
   p=tick(p,{dash:true,forward:1});
   if(p.sonicTime>.4){
    const parts=mechVisual({id:"a"},p);
-   for(const kind of ["cone","wave"])assert.ok(parts.some(q=>q.id.endsWith("shotFx-"+kind)));
+   for(const kind of ["shield","wave"])assert.ok(parts.some(q=>q.id.endsWith("shotFx-"+kind)));
    seen=true;
   }
  }
