@@ -12,7 +12,7 @@ import {watchGeometry} from "./watch-case.mjs?v=orbitHD";
 import {solarAtlas,shadowFragment} from "./solar-shadows.mjs?v=1";
 import {sortiePose} from "./landing-m01.mjs?v=manta1";
 import {scarUniform,inspectorPose} from "./landing-inspection.mjs?v=manta1";
-import {detailedSphere,planetProgram} from "./planet-detail.mjs?v=approach2";
+import {detailedSphere,planetProgram} from "./planet-detail.mjs?v=wilds1";
 import {createOrbitSky,flybyRocks} from "./terra-orbit.mjs?v=hd27";
 import {planetDistance,bedCamera,approachCenter,cabinLight,skidMotion,preEntryPose} from "./monitor-opening.mjs?v=continuous-fall-2";
 import {bridgePortraitFov,bridgeTouch} from "./bridge-layout.mjs?v=20270101-forward";
@@ -22,7 +22,7 @@ import {spokeGeometry,spokeLiftPose,spokeDistrictMatrix} from "./station-spokes.
 import {ENGINE_ROOM,GENERATOR,RESERVE_BANK,ENGINE_PANEL} from "./ship-engine-room.mjs";
 
 import {mechVisual,boardingPose} from "./crew-mech.mjs?v=m01-water7";
-import {cityGreeneryGeometry,ringGreenerySector,greenerySectorCenter,GREENERY_SECTOR_LENGTH} from "./station-greenery-geometry.mjs?v=20261228-water-core";
+import {cityGreeneryGeometry,ringGreenerySector,greenerySectorCenter,GREENERY_SECTOR_LENGTH} from "./station-greenery-geometry.mjs?v=flora2";
 import {CREW_CABINS} from "./ship-cabin-life.mjs?v=orbit367";
 import {personalCabinGeometry} from "./ship-personal-cabin-geometry.mjs?v=orbitHD";
 import {stationExteriorGeometry} from "./station-exterior-geometry.mjs?v=20261227-city-expansion";
@@ -82,11 +82,12 @@ import {AvatarV10Assets} from "./avatar-v10-assets.mjs?v=m01-water7";
 import {normalizeAvatarRoster,normalizeAvatarV10} from "./avatar-v10.mjs?v=faces12";
 import {createShipCrewStandIn} from "./ship-interior-3d.mjs?v=manta1";
 import {CREW_CUSHION,PILOT_CUSHION,cushionTop,crewSeatYaw} from "./ship-seat-alignment.mjs?v=20261231-bridge-decisions";
-import {geoNormal,geoOffset,geoLocal,eastNorthUp,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=ecology1";
-import {buildRiverWaterPatch} from "./landscape-relief.mjs";
+import {geoNormal,geoOffset,geoLocal,eastNorthUp,DEG,clamp,wrapLon,samplePatch,terrainSurface} from "./geo.mjs?v=wilds1";
+import {buildRiverWaterPatch} from "./landscape-relief.mjs?v=wilds1";
 import {regionalLakeMesh} from "./regional-landforms.mjs";
 import {buildDistantLandscape} from "./distant-landscape.mjs?v=approach2";
-import {groundCloudGeometry,cloudWind} from "./ground-clouds.mjs?v=ecology1";
+import {cloudRanges,cloudScratch} from "./cloud-visibility.mjs";
+import {groundCloudGeometry,cloudWind,cloudBand,cloudFragment} from "./ground-clouds.mjs?v=weather2";
 import {BUILD_KINDS} from "./construction-system.mjs?v=0.8h-church";
 import {OWNER_BUILDING_KINDS} from "./owner-world.mjs?v=0.9c-asset-v2";
 import {ownerRoadGeometry} from "./owner-road-geometry.mjs";
@@ -102,7 +103,8 @@ import {pickSurface} from "./picking.mjs";
 import {pickOrbitalGeo} from "./orbit-landing.mjs";
 import {projectOrbitalCities} from "./orbital-city-markers.mjs?v=0.8u-city-globe";
 import {ORBIT_GROUND_CUTOFF_M} from "./descent-visuals.mjs";
-import {oceanWavePatch,fishAt} from "./marine.mjs?v=0.8k-sailing-ship";
+import {waterProgram,oceanSurfaceMesh} from "./water-surface.mjs";
+import {fishAt} from "./marine.mjs?v=0.8k-sailing-ship";
 import {sailingShipGeometry} from "./sailing-ship-geometry.mjs?v=0.8k-ship-deck";
 import {shipCabinGeometry,CABIN_FURNITURE} from "./ship-cabin-geometry.mjs?v=0.8m-living-cabin-r2";
 import {shipLocalToWorld,shipWorldToLocal,isShipWalkable,SHIP_HELM,SHIP_DOOR} from "./shipboard.mjs?v=0.8n-crew-walking";
@@ -127,7 +129,7 @@ import {furnitureGeometry,campGeometry,flameGeometry,dishGeometry} from "./lifes
 import {plantSpec,planetHasFlora} from "./plant-catalog.mjs?v=ecology1";
 import {patchContactHeight} from "./monitor-tutorial.mjs?v=20261230-guide";
 import {planWorldScenery,patchSceneryHeight} from "./world-scenery.mjs?v=ecology1";
-import {buildSceneryMeshes,buildSceneryInstances,sceneryPrototype} from "./scenery-geometry.mjs?v=ecology1";
+import {buildSceneryMeshes,buildSceneryInstances,sceneryPrototype,GroundPlants} from "./scenery-geometry.mjs?v=flora2";
 import {observationTowerGeometry,settlementResidentsGeometry,townInteriorGeometry} from "./settlement-geometry.mjs?v=0.8s-rooms";
 import {serenoteHarborGeometry,passengerSteamerGeometry,passengerSteamerInteriorGeometry} from "./harbor-geometry.mjs?v=0.8y-harbor";
 import {ferryLocation} from "./passenger-ferry.mjs?v=0.8y-ferry";
@@ -145,7 +147,7 @@ import {XR_HOTAS,XR_HOTAS_TRAVEL_M} from "./ship-hotas-vr.mjs?v=20270101-bridge-
 import {windshieldTelemetry,windshieldBodyId,compassLabel,pitchLadderOffset} from "./ship-windshield-hud.mjs?v=roof-motion-1";
 import {starshipDescentHeight} from "./surface-starship-landing.mjs?v=20261222-walk-clearance";
 import {triangleSoupToIndexed,sharedShipInteriorGeometry,celestialBallGeometry,groundScenePhase} from "./ship-shared-scene.mjs?v=manta1";
-import {openingLandscapePhase,airborneTerrainGeometry,flightCloudLayers,cloudCrossingHaze} from "./ship-entry-landscape.mjs?v=approach2";
+import {openingLandscapePhase,airborneTerrainGeometry,flightCloudLayers,cloudCrossingHaze} from "./ship-entry-landscape.mjs?v=weather2";
 import {shipCameraPose} from "./ship-view-controls.mjs?v=20270101-bridge-five";
 import {starfieldGeometry,shipSensorContacts} from "./ship-space-visuals.mjs?v=20270101-departure-rescue";
 import {shipContactPosition,combatEligible,missileTrailPoint,encounterPointToShip,shipEncounterPosition} from "./space-combat.mjs?v=manta1";
@@ -220,7 +222,22 @@ export function multiply4(a,b){
  }
  return out;
 }
-const VERT=["#version 300 es","precision highp float;","layout(location=0) in vec3 aPos;","layout(location=1) in vec3 aNorm;","layout(location=2) in vec3 aColor;","layout(location=3) in vec4 aInstance;","layout(location=4) in vec2 aFacing;","uniform mat4 uMvp;uniform float uInstanced;uniform float uPlantWind;uniform float uPlantClock;","uniform float uHull;out vec3 vLocal,vEye;out vec3 vN;out vec3 vC;out float vDepth;","void main(){"," vec3 p=aPos,n=aNorm;"," if(uInstanced>0.5){","  float c=aFacing.x,s=aFacing.y;","  p=vec3((aPos.x*c+aPos.z*s)*aInstance.w,aPos.y*aInstance.w,(-aPos.x*s+aPos.z*c)*aInstance.w)+aInstance.xyz;","  n=vec3(aNorm.x*c+aNorm.z*s,aNorm.y,-aNorm.x*s+aNorm.z*c);","  float sway=min(2.0,max(0.0,aPos.y)*0.22);","  float phase=uPlantClock*1.65+aInstance.x*0.13+aInstance.z*0.09;","  p.x+=sin(phase)*uPlantWind*sway; p.z+=cos(phase*0.78)*uPlantWind*sway;"," }"," vLocal=p;vEye=vec3(0.);"," if(uHull>.5){vec4 eye=inverse(uMvp)*vec4(0.,0.,-1.,0.);vEye=eye.xyz-p*eye.w;}"," vN=n;vC=aColor;gl_Position=uMvp*vec4(p,1.0);vDepth=gl_Position.w;","}"].join("\n");
+const VERT=["#version 300 es","precision highp float;","layout(location=0) in vec3 aPos;","layout(location=1) in vec3 aNorm;","layout(location=2) in vec3 aColor;","layout(location=3) in vec4 aInstance;","layout(location=4) in vec2 aFacing;","uniform mat4 uMvp;uniform float uInstanced;uniform float uPlantWind;uniform float uPlantClock;uniform vec4 uBreeze;","uniform float uHull;out vec3 vLocal,vEye;out vec3 vN;out vec3 vC;out float vDepth;","void main(){"," vec3 p=aPos,n=aNorm;"," if(uInstanced>0.5){","  float c=aFacing.x,s=aFacing.y;","  p=vec3((aPos.x*c+aPos.z*s)*aInstance.w,aPos.y*aInstance.w,(-aPos.x*s+aPos.z*c)*aInstance.w)+aInstance.xyz;","  n=vec3(aNorm.x*c+aNorm.z*s,aNorm.y,-aNorm.x*s+aNorm.z*c);",
+`  if(uPlantWind>0.){
+   // Bending increases with height, but the roots stay planted. The phase
+   // follows the world coordinates across snaps of the local terrain grid.
+   float height=max(0.,aPos.y);
+   float sway=min(2.,height*.21);
+   float phase=uPlantClock*1.65-dot(aInstance.xz+uBreeze.zw,uBreeze.xy)*.17;
+   vec2 crosswind=vec2(-uBreeze.y,uBreeze.x);
+   vec2 shift=uBreeze.xy*(.46+.57*sin(phase))+crosswind*.19*cos(phase*.78);
+   // Small, faster tip motion is confined to foliage near the viewer.
+   if(height>.12&&aColor.g>aColor.r*.87&&abs((uMvp*vec4(p,1.)).w)<30.){
+    float tip=min(1.,length(aPos.xz)*.65);
+    shift+=crosswind*tip*.078*sin(phase*2.1+dot(aPos,vec3(4.,3.,6.)));
+   }
+   p.xz+=shift*uPlantWind*sway;
+  }`," }"," vLocal=p;vEye=vec3(0.);"," if(uHull>.5){vec4 eye=inverse(uMvp)*vec4(0.,0.,-1.,0.);vEye=eye.xyz-p*eye.w;}"," vN=n;vC=aColor;gl_Position=uMvp*vec4(p,1.0);vDepth=gl_Position.w;","}"].join("\n");
 const FRAG=["#version 300 es","precision highp float;",
 "uniform float uHull;uniform vec3 uPartSize;uniform vec3 uTerrain;uniform vec4 uSkid;uniform float uWeather;in vec3 vLocal,vEye;","in vec3 vN;in vec3 vC;in float vDepth;",
 "uniform vec3 uLight;uniform float uAlpha;uniform vec3 uTint;uniform vec3 uDistrict;",
@@ -325,6 +342,7 @@ vec3 hullFinish(vec3 base){
 "  if(realMeters>0.02&&vDepth>realMeters+0.08)discard;",
 " }",
 " if(uSoftShadow>0.5){fragColor=vec4(0.015,0.020,0.028,uAlpha*pow(clamp(vC.r,0.,1.),1.5));return;}",
+ cloudFragment,
  " if(uHull>6.5){if(uPartSize.z>1.5){fragColor=atmosphereFx(vLocal,vEye,uPartSize);return;}if(gl_FrontFacing)discard;fragColor=exhaust(vLocal,vEye,uPartSize);return;}",
  " float b=max(dot(normalize(vN),normalize(uLight)),0.0);",
 " vec3 lit=vC*uTint*(uAmbient+(1.0-uAmbient)*b);",
@@ -1165,6 +1183,7 @@ export class ExplorerRenderer{
   if(!gl.getProgramParameter(pg,gl.LINK_STATUS))throw Error("Shader link: "+gl.getProgramInfoLog(pg));
   this.program=pg;this.uMvp=gl.getUniformLocation(pg,"uMvp");this.uLight=gl.getUniformLocation(pg,"uLight");
   this.uAlpha=gl.getUniformLocation(pg,"uAlpha");this.uAmbient=gl.getUniformLocation(pg,"uAmbient");this.uTint=gl.getUniformLocation(pg,"uTint");this.uInstanced=gl.getUniformLocation(pg,"uInstanced");this.uPlantWind=gl.getUniformLocation(pg,"uPlantWind");this.uPlantClock=gl.getUniformLocation(pg,"uPlantClock");
+  this.uBreeze=gl.getUniformLocation(pg,"uBreeze");
   this.uDistrict=gl.getUniformLocation(pg,"uDistrict");
   this.uPartSize=gl.getUniformLocation(pg,"uPartSize");  this.uTerrain=gl.getUniformLocation(pg,"uTerrain");this.uSkid=gl.getUniformLocation(pg,"uSkid");this.uWeather=gl.getUniformLocation(pg,"uWeather");this.uHull=gl.getUniformLocation(pg,"uHull");
   this.uFogParams=gl.getUniformLocation(pg,"uFogParams");this.uFogColor=gl.getUniformLocation(pg,"uFogColor");
@@ -1175,13 +1194,14 @@ export class ExplorerRenderer{
   this.uXROcclusionViewport=gl.getUniformLocation(pg,"uXROcclusionViewport");
   this.uXROcclusionDepth=gl.getUniformLocation(pg,"uXROcclusionDepth");
   this.planetDetail=gl.uniform1i&&gl.deleteShader?planetProgram(gl,shader,planet,()=>this.approachTowns()):null;
+  this.water=gl.uniform1i&&gl.deleteShader?waterProgram(gl,shader):null;
   this.aerial=new AerialScene(geometry=>new Mesh(gl,geometry));
   this.precipitation=precipitationProgram(gl,shader);this.precipitationClock=0;
   const earth=this.planetDetail?detailedSphere(terrain,planet,geoNormal,terrainSurface):sphereGeometry(terrain,planet);this.R=earth.R;
   this.globeIslands=new Mesh(gl,globeIslandGeometry(terrain,this.R));
   this.globe=new Mesh(gl,earth.ground);this.cloud=earth.clouds?new Mesh(gl,earth.clouds):null;
   this.orbitDetail=null;this.orbitDetailCenter=null;this.orbitDetailRadius=0;
-  this.patch=null;this.distantLandscape=null;this.distantCenter=null;this.distantKey=null;this.lakeWater=null;this.riverWater=null;this.oceanWave=null;this.lastWaveAt=-1;this.marineClock=0;this.marine=null;this.groundClouds=null;this.trees=[];this.meadow=[];this.settlement=[];this.settlementDecor=[];this.residentMeshes=[];this.settlementId="pioneer";this.townInterior=null;this.townRoomMeshes=new Map();this.townIndoorAvatarMesh=null;this.screenTownResidents=[];this.screenTownBuildings=[];this.townSites=[];this.sceneryStats=null;this.patchKey=null;
+  this.patch=null;this.distantLandscape=null;this.distantCenter=null;this.distantKey=null;this.lakeWater=null;this.riverWater=null;this.oceanWave=null;this.marineClock=0;this.marine=null;this.groundClouds=null;this.trees=[];this.meadow=[];this.settlement=[];this.settlementDecor=[];this.residentMeshes=[];this.settlementId="pioneer";this.townInterior=null;this.townRoomMeshes=new Map();this.townIndoorAvatarMesh=null;this.screenTownResidents=[];this.screenTownBuildings=[];this.townSites=[];this.sceneryStats=null;this.patchKey=null;
    this.railway=null;this.railwaySecurity=null;this.trainInterior=null;this.trainClock=0;
   this.ferry=null;this.harborMesh=new Mesh(gl,serenoteHarborGeometry());
   this.passengerSteamerMesh=new Mesh(gl,passengerSteamerGeometry());
@@ -3144,6 +3164,16 @@ export class ExplorerRenderer{
    }
   }
  }
+ cloudMesh(geometry){
+   const mesh=new Mesh(this.gl,geometry);
+   mesh.cells=geometry.cells;mesh.cloudScratch=cloudScratch();
+   return mesh;
+ }
+ drawCloudBank(mesh,vp,light,opacity,ambient){
+   const ranges=mesh.cells?.length?cloudRanges(mesh.cells,vp,mesh.cloudScratch,ambient===undefined):null;
+   if(ranges&&!ranges.length)return;
+   this.drawMesh(mesh,vp,light,opacity,ambient,undefined,null,ranges);
+ }
  advanceClouds(s,geo,radius,dt){
    if(!this.sceneWeather)return;
    const climate=this.sceneWeather.sample(s.lat,s.lon,
@@ -3151,20 +3181,24 @@ export class ExplorerRenderer{
    const wind=cloudWind(climate,s.lat,this.planet.timeDays);
    const ds=Math.max(0,Math.min(dt,.1));
    this.cloudEast+=wind.eastMps*ds;this.cloudNorth+=wind.northMps*ds;
-   this.plantWindStrength=Math.min(.28,.07+Math.hypot(wind.eastMps||0,wind.northMps||0)*.013);
-  if(wind.coverage<.04||radius>9000)return;
-   const band=Math.floor(wind.coverage*6)+(climate.precipitation==="none"?0:10);
+   const speed=Math.hypot(wind.eastMps,wind.northMps)||1;
+   this.plantWindStrength=Math.min(.28,.07+speed*.013);
+   this.windX=wind.eastMps/speed;this.windZ=wind.northMps/speed;
+   if(wind.coverage<.04||(bodyById(this.planet.id)?.pressure??1)<.05)return;
+   const band=cloudBand(climate),quality=this.adaptiveTerrainLOD.level;
    const moved=Math.hypot(this.cloudEast-this.cloudOriginEast,
      this.cloudNorth-this.cloudOriginNorth)>185;
-   if((!this.groundClouds||band!==this.cloudCoverBand||moved)&&radius<=9000){
+   if(band!==this.cloudCoverBand||moved||this.cloudRadius!==radius||this.cloudQuality!==quality){
     const clouds=groundCloudGeometry({seed:this.planet.seed,cx:this.cx,cz:this.cz,radius,
       baseElevation:terrainSurface(this.terrain,geo.lat,geo.lon).elevationM,
-      driftEast:this.cloudEast,driftNorth:this.cloudNorth,
-      cloudCover:climate.cloudCover,precipitation:climate.precipitation});
+      driftEast:this.cloudEast,driftNorth:this.cloudNorth,airborne:radius>9000,
+      cloudCover:climate.cloudCover,precipitation:climate.precipitation,
+      precipitationIntensity:climate.precipitationIntensity,quality,
+      latitude:s.lat,timeDays:this.planet.timeDays});
     this.groundClouds?.destroy();
-    this.groundClouds=clouds.indices.length?new Mesh(this.gl,clouds):null;
+    this.groundClouds=clouds.indices.length?this.cloudMesh(clouds):null;
     this.cloudOriginEast=this.cloudEast;this.cloudOriginNorth=this.cloudNorth;
-    this.cloudCoverBand=band;
+    this.cloudCoverBand=band;this.cloudRadius=radius;this.cloudQuality=quality;
    }
    if(!this.groundClouds)return;
    const offset=translate(this.cloudEast-this.cloudOriginEast,0,
@@ -3175,7 +3209,11 @@ export class ExplorerRenderer{
    if(!bank)return;
    const gl=this.gl;
    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-   this.drawMesh(this.groundClouds,multiply4(vp,bank.offset),light,bank.opacity,.87);
+   gl.blendFuncSeparate?.(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+   gl.uniform1f(this.uHull,10);
+   this.drawCloudBank(this.groundClouds,multiply4(vp,bank.offset),light,bank.opacity,.87);
+   gl.uniform1f(this.uHull,0);
+   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
    gl.depthMask(true);gl.disable(gl.BLEND);
   }
  drawInstancedMesh(mesh,vp,light,alpha=1,ambient=.25){
@@ -3183,7 +3221,8 @@ export class ExplorerRenderer{
    gl.uniform3fv(this.uLight,new Float32Array(light));
    gl.uniform3fv(this.uTint,new Float32Array([1,1,1]));
    gl.uniform1f(this.uAlpha,alpha);gl.uniform1f(this.uAmbient,ambient);
-   gl.uniform1f(this.uPlantWind,mesh.plantWind?(this.plantWindStrength??.10):0);gl.uniform1f(this.uPlantClock,(globalThis.performance?.now?.()||0)/1000%10000);
+   gl.uniform1f(this.uPlantWind,mesh.plantWind?(this.plantWindStrength??.10):0);gl.uniform1f(this.uPlantClock,this.windClock||0);
+   if(mesh.plantWind)gl.uniform4f?.(this.uBreeze,this.windX??1,this.windZ??0,this.cx||0,this.cz||0);
    gl.uniform1f(this.uInstanced,1);mesh.draw(vp);
  }
  beginCapture(kind="law"){
@@ -3191,6 +3230,7 @@ export class ExplorerRenderer{
  }
  clearCapture(){this.captureFX=null;}
  frame(state,dt=1/60){
+  this.windClock=(globalThis.performance?.now?.()||0)/1000%10000;
   // Visual-only frame time continues while law simulation is paused in custody.
   if(this.captureFX)this.captureFX.elapsed=Math.min(CAPTURE_DURATION_SECONDS,
     this.captureFX.elapsed+Math.max(0,Math.min(dt,.10)));
@@ -3752,19 +3792,21 @@ export class ExplorerRenderer{
     if(phase.airborneLandscape&&localPressure>=.05)this.drawAtmosphereSky(multiply4(vp,groundMatrix),approachOptics,phase.groundBlend);
     let fog=opticalFog(fogForGround({mode:this.fogMode,weather:approachWeather,illumination:Math.max(0,approachOptics.sun[1]),cameraHeightM:phase.lift}),approachOptics);
     if(phase.airborneLandscape){
-     const cover=Math.max(0,Math.min(1,Number.isFinite(approachWeather?.cloudCover)?approachWeather.cloudCover:.32));
+     const driftX=this.flightWindX||0,driftZ=this.flightWindZ||0;
+     const quality=this.adaptiveTerrainLOD.level;
      const cloudKey=[groundTerrain.planet.id,(arrival?.site?.lat??site.lat).toFixed(5),(arrival?.site?.lon??site.lon).toFixed(5),
-      cloudCenterEast,cloudCenterNorth,cover<.04?"clear":Math.floor(cover*6),approachWeather?.precipitation??"none",localPressure].join(":");
+      cloudCenterEast,cloudCenterNorth,cloudBand(approachWeather),localPressure,quality,
+      Math.round(driftX/500),Math.round(driftZ/500)].join(":");
      if(cloudKey!==this.shipFlightCloudKey){
       const layers=flightCloudLayers({pressure:localPressure,weather:approachWeather,seed:groundTerrain.planet.seed,
-       centerEast:cloudCenterEast,centerNorth:cloudCenterNorth,latitude:site.lat,timeDays:groundTerrain.planet.timeDays});
-      const meshes=layers.map(({geometry,...layer})=>({...layer,mesh:new Mesh(gl,geometry)}));
+       centerEast:cloudCenterEast-driftX,centerNorth:cloudCenterNorth-driftZ,quality,latitude:site.lat,timeDays:groundTerrain.planet.timeDays});
+      const meshes=layers.map(({geometry,...layer})=>({...layer,mesh:this.cloudMesh(geometry)}));
       for(const layer of this.shipFlightClouds)layer.mesh.destroy();
       this.shipFlightClouds=meshes;this.shipFlightCloudKey=cloudKey;
      }
      // In a cloud bank, distant terrain is obscured progressively; cabin
      // and HUD remain clear because fog is reset before these are drawn.
-     const haze=cloudCrossingHaze(this.shipFlightClouds,phase.lift);
+     const haze=cloudCrossingHaze(this.shipFlightClouds,phase.lift,residualEast-driftX,northSign*residualNorth-driftZ);
      if(fog.enabled&&haze>0)fog={...fog,startM:fog.startM*(1-haze*.85),
       endM:Math.max(650,fog.endM*(1-haze*.75)),opacity:Math.min(.96,fog.opacity+haze*.20)};
     }
@@ -3795,8 +3837,8 @@ export class ExplorerRenderer{
       }
      }
     },map=>{
-     if(cloudLocal)this.drawMesh(this.groundClouds,multiply4(map,cloudLocal),localSun,parkedClouds.opacity);
-     if(phase.airborneLandscape)for(const layer of this.shipFlightClouds)this.drawMesh(layer.mesh,multiply4(map,cloudPose),localSun,layer.opacity);
+     if(cloudLocal)this.drawCloudBank(this.groundClouds,multiply4(map,cloudLocal),localSun,parkedClouds.opacity);
+     if(phase.airborneLandscape)for(const layer of this.shipFlightClouds)this.drawCloudBank(layer.mesh,multiply4(map,cloudPose),localSun,layer.opacity);
     });
     gl.uniform4f?.(this.uSkid,...scarUniform(this.monitorStory,groundTerrain.planet,site));
     const terrainAlpha=phase.airborneLandscape?phase.groundBlend:1;
@@ -3836,8 +3878,14 @@ export class ExplorerRenderer{
      // Back-to-front layers with depth testing against the terrain; clouds
      // never write depth over the ship, windows or pilot.
      gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-     for(const layer of [...this.shipFlightClouds].sort((a,b)=>Math.abs(b.height-phase.lift)-Math.abs(a.height-phase.lift)))
-      this.drawMesh(layer.mesh,cloudVP,approachOptics.sun,layer.opacity*terrainAlpha,.78);
+     gl.blendFuncSeparate?.(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+     gl.uniform1f(this.uHull,10);
+     for(const layer of [...this.shipFlightClouds].sort((a,b)=>Math.abs(b.height-phase.lift)-Math.abs(a.height-phase.lift))){
+      const ranges=cloudRanges(layer.mesh.cells,cloudVP,layer.mesh.cloudScratch);
+      if(ranges.length)this.drawMesh(layer.mesh,cloudVP,approachOptics.sun,layer.opacity*terrainAlpha,.78,undefined,null,ranges);
+     }
+     gl.uniform1f(this.uHull,0);
+     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
      gl.depthMask(true);gl.disable(gl.BLEND);
     }
     if(distantPass)gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -5248,28 +5296,15 @@ export class ExplorerRenderer{
   return multiply4(xr.projection,multiply4(xr.view,
    multiply4(xr.stage,translate(-(person.x||0),0,-(person.z||0)))));
  }
- drawMarineSurface(vp,light,s,dt){
-  const wet=s.travelMode==="swim"||s.travelMode==="dive"||s.travelMode==="boat";
+ drawMarineSurface(vp,light,s,dt,climate,detail,buggyPose){
   this.marineClock+=Math.min(.1,Math.max(0,dt));
-  const now=this.marineClock;
-  // Rebuild a small wave mesh only 3 times/s; do not regenerate whole continents.
-  const nearWater=wet||[[0,0],[45,0],[-45,0],[0,45],[0,-45]].some(([x,z])=>{
-    const point=geoOffset(s.origin.lat,s.origin.lon,s.x+x,s.z+z,this.planet.radiusM);
-    return terrainSurface(this.terrain,point.lat,point.lon).water;
-  });
-  if(nearWater&&
-      (this.lastWaveAt<0||now-this.lastWaveAt>.34)){
-   const patch=oceanWavePatch(this.terrain,s.origin,s.x,s.z,now,
-    {radius:105,cells:24});
-   this.oceanWave?.destroy();
-   this.oceanWave=patch.indices.length?new Mesh(this.gl,patch):null;
-   this.lastWaveAt=now;
+  if(!this.oceanWave&&!this.riverWater&&!this.lakeWater)return;
+  if(this.water&&!this.xrView?.mode?.startsWith("mr-")){
+   this.water.draw(this,vp,light,s,climate||{},cloudWind(climate,s.lat,this.planet.timeDays),detail,buggyPose);
+  }else{
+   if(this.riverWater)this.drawMesh(this.riverWater,vp,light,1,.86);
+   if(this.lakeWater)this.drawMesh(this.lakeWater,vp,light,1,.88);
   }
-  if(!this.oceanWave)return;
-  const gl=this.gl;
-  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-  this.drawMesh(this.oceanWave,multiply4(vp,translate(-this.cx,0,-this.cz)),light,.52,.87);
-  gl.depthMask(true);gl.disable(gl.BLEND);
  }
  drawShipCabin(vp,light,s,waterY){
   this.screenMarineFurniture=[];
@@ -5453,7 +5488,7 @@ export class ExplorerRenderer{
   const key=[s.origin.lat,s.origin.lon,cx,cz,Math.round(radius/90),resolution,detail,this.settlementId,planetHasFlora(this.planet.id)&&radius<=1800?Math.floor(this.planet.timeDays):0].join("/");
   if(key!==this.patchKey){
    const geo=geoOffset(s.origin.lat,s.origin.lon,cx,cz,this.planet.radiusM);
-   this.patch?.destroy();this.riverWater?.destroy();this.lakeWater?.destroy();this.oceanWave?.destroy();this.oceanWave=null;this.lastWaveAt=-1;this.groundClouds?.destroy();for(const mesh of [...this.trees,...this.meadow,...this.settlement,...this.settlementDecor,...this.residentMeshes])mesh.destroy();
+   this.patch?.destroy();this.riverWater?.destroy();this.lakeWater?.destroy();this.oceanWave?.destroy();this.oceanWave=null;this.groundClouds?.destroy();for(const mesh of [...this.trees,...this.meadow,...this.settlement,...this.settlementDecor,...this.residentMeshes])mesh.destroy();
    const approach=high?airborneTerrainGeometry((r,n)=>samplePatch(this.terrain,geo.lat,geo.lon,r,n),
     this.planet.radiusM,{wide:radius>32000}):null;
    // Retain regular-grid metadata for local picking, physics and interaction.
@@ -5463,18 +5498,16 @@ export class ExplorerRenderer{
    const ownerRoads=ownerRoadGeometry(this.ownerWorld,this.terrain,s.origin);
    this.ownerRoadMesh=ownerRoads.indices.length?new Mesh(gl,ownerRoads):null;
    this.patch=new Mesh(gl,approach||this.groundPatchData);
+   if(!high&&this.water){
+    const ocean=oceanSurfaceMesh(this.groundPatchData);
+    if(ocean.indices.length)this.oceanWave=new Mesh(gl,ocean);
+   }
    const channel=buildRiverWaterPatch(this.terrain,geo,radius);
    this.riverWater=channel.indices.length?new Mesh(gl,channel):null;
    const lake=regionalLakeMesh(this.terrain,geo,radius);
    this.lakeWater=lake.indices.length?new Mesh(gl,lake):null;
-    const climate=this.sceneWeather?.sample(s.lat,s.lon,Math.max(0,terrainSurface(this.terrain,s.lat,s.lon).elevationM));
-    const clouds=groundCloudGeometry({seed:this.planet.seed,cx,cz,radius,
-     baseElevation:terrainSurface(this.terrain,geo.lat,geo.lon).elevationM,
-     cloudCover:climate?.cloudCover??.55,precipitation:climate?.precipitation??"none",
-     driftEast:this.cloudEast,driftNorth:this.cloudNorth});
-    this.cloudOriginEast=this.cloudEast;this.cloudOriginNorth=this.cloudNorth;
-    this.cloudCoverBand=Math.floor((climate?.cloudCover??.55)*6)+(climate&&climate.precipitation!=="none"?10:0);
-    this.groundClouds=clouds.indices.length?new Mesh(gl,clouds):null;
+   // The weather pass below creates the bank once from the new ground origin.
+   this.groundClouds=null;this.cloudCoverBand=null;
    const heightAt=(x,z)=>patchSceneryHeight(this.groundPatchData,x,z);
    // Large maps use the aerial batches even on the lowest quality setting.
    // Capping the radius first used to instantiate thousands of tiny ground
@@ -5521,7 +5554,7 @@ export class ExplorerRenderer{
     .filter(n=>!this.fallingTrees.has(n.id)&&(n.id.startsWith("monitor-stone-")||n.id.startsWith("monitor-meteorite-")||!blockedByOwner(n.x,n.z)));
    const ownerGrass=ownerPlots.length||ownerLanes.length?
     plan.grass.filter(g=>!blockedByOwner(g.x+cx,g.z+cz)):plan.grass;
-   const instanced=buildSceneryInstances({...plan,grass:ownerGrass,trees:visible},{quality:detail});
+   const instanced=buildSceneryInstances({...plan,grass:ownerGrass,trees:visible},{quality:detail,trackView:true});
    // Vegetation repeats tiny GPU prototypes; background settlement remains baked.
    const scenery=buildSceneryMeshes({trees:[],grass:[],buildings:plan.buildings});
    this.resourceNodes=visible;
@@ -5529,7 +5562,9 @@ export class ExplorerRenderer{
    this.sceneryStats={trees:visible.filter(n=>n.kind==="wood").length,
     rocks:visible.filter(n=>n.kind==="stone").length,
     grass:plan.grass.length,buildings:plan.buildings.length};
-   this.trees=instanced.woods.map(g=>Object.assign(new InstancedMesh(gl,sceneryPrototype(g.kind),g.transforms,true),{plantWind:Boolean(plantSpec(g.kind.split("|")[0]))||g.kind.startsWith("grass-")}));
+   this.groundPlants=new GroundPlants(instanced,
+    (geometry,transforms,fixed)=>new InstancedMesh(gl,geometry,transforms,fixed),plantSectors);
+   this.trees=this.groundPlants.meshes;
    this.meadow=instanced.meadow.map(g=>Object.assign(new InstancedMesh(gl,sceneryPrototype(g.kind),g.transforms,true),{plantWind:Boolean(plantSpec(g.kind.split("|")[0]))||g.kind.startsWith("grass-")}));
    this.settlement=scenery.settlement.map(g=>new Mesh(gl,g));
    this.settlementDecor=[];
@@ -5617,6 +5652,7 @@ export class ExplorerRenderer{
    camera.eye[1]=Math.min(waterY-.35,feet+2.35);camera.target[1]=feet+.65;
   }
   const pilotEntry=access?.surface?accessCamera(access,camera,this.cx,this.cz):null;
+  this.groundPlants?.update(this.xrView?[px,feet+1.6,pz]:camera.eye);
   // Headset pose supplies the per-eye perspective and view. The virtual
   // terrain is translated around the real actor and optionally miniaturized.
   const xrModel=this.xrView?multiply4(this.xrView.stage,
@@ -5667,7 +5703,7 @@ export class ExplorerRenderer{
    }
    this.drawSurfaceSecurity(map,{state:s});
    this.castMechs(map,groundVehicles);
-  },map=>{if(bank)this.drawMesh(this.groundClouds,multiply4(map,bank.offset),light,bank.opacity);});
+  },map=>{if(bank)this.drawCloudBank(this.groundClouds,multiply4(map,bank.offset),light,bank.opacity);});
   if(!mr&&!underwater&&!room&&!cabinActive){
    const center=this.groundPatchData.center;
    const terrainHeight=this.aerialHeight||((x,z)=>{
@@ -5700,9 +5736,7 @@ export class ExplorerRenderer{
      if(++count>=(detail===1?2:6))break;
     }}
    }
-   if(this.riverWater)this.drawMesh(this.riverWater,vp,light,1,.86);
-  if(this.lakeWater)this.drawMesh(this.lakeWater,vp,light,1,.88);
-  this.drawMarineSurface(vp,light,s,dt);
+  this.drawMarineSurface(vp,light,s,dt,climate,detail,buggyPose);
   if(s.travelMode==="swim"&&this.marine?.entrySeconds>0){
    const p=1-this.marine.entrySeconds/this.marine.entryDuration,spread=.55+2.1*p;
    const size=[spread,0,0,0,0,1,0,0,0,0,spread,0,0,0,0,1];
@@ -6068,7 +6102,7 @@ export class ExplorerRenderer{
    for(const mesh of this.shipCrewFallbacks.values())mesh.destroy();
    this.shipCrewTalkMarker?.destroy();
    for(const fall of this.fallingTrees.values())fall.mesh.destroy();this.fallingTrees.clear();
-   this.aerial.clear();this.precipitation?.destroy();this.planetDetail?.destroy();this.orbitSky?.destroy();this.flybyDebris?.destroy();this.sunAtlas?.release();this.softShadowMesh?.destroy();if(this.skyProgram)this.gl.deleteProgram(this.skyProgram);
+   this.aerial.clear();this.water?.destroy();this.precipitation?.destroy();this.planetDetail?.destroy();this.orbitSky?.destroy();this.flybyDebris?.destroy();this.sunAtlas?.release();this.softShadowMesh?.destroy();if(this.skyProgram)this.gl.deleteProgram(this.skyProgram);
    this.gl.deleteProgram(this.program);
  }
 }

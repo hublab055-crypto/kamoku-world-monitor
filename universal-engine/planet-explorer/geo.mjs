@@ -160,7 +160,7 @@ export function samplePatch(terrain, lat, lon, radiusM, resolution=48) {
   const count=(resolution+1)**2,d=2*radiusM/resolution;
   const vertices=new Float32Array(3*count),colors=new Float32Array(3*count);
   const normals=new Float32Array(3*count),indices=new Uint16Array(6*resolution**2);
-  const rockType=new Uint8Array(count);
+  const rockType=new Uint8Array(count),oceanMask=new Uint8Array(count);
   const R=terrain.planet.radiusM;
   for(let j=0;j<=resolution;j++){
     const northM=radiusM*(1-2*j/resolution);
@@ -170,6 +170,7 @@ export function samplePatch(terrain, lat, lon, radiusM, resolution=48) {
       const s=terrainSurface(terrain,geo.lat,geo.lon);
       const h=s.water ? 0 : s.elevationM;
       const idx=j*(resolution+1)+i;
+      if(s.water&&!s.lake&&!s.river)oceanMask[idx]=1;
       vertices[3*idx]=eastM;vertices[3*idx+1]=h;vertices[3*idx+2]=northM;
       colors.set(groundAlbedo(s,terrain.planet,d),idx*3);
       if(terrain.planet.id==="terra"&&!s.water&&!s.river&&!s.lake)
@@ -196,6 +197,6 @@ export function samplePatch(terrain, lat, lon, radiusM, resolution=48) {
     // Indices are two-sided in ground view (culling disabled).
     indices.set([a,c,b,b,c,e],6*(j*resolution+i));
   }
-  return {vertices,normals,colors,indices,
+  return {vertices,normals,colors,indices,oceanMask,
     center:{lat,lon},radiusM,resolution,vertexCount:vertices.length/3};
 }
