@@ -23,12 +23,14 @@ const hash=(a,b,seed=0)=>{
  let h=(Math.imul((a|0)^seed,374761393)+Math.imul((b|0)^0x5f356495,668265263))|0;
  h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;
 };
-export function oceanFloorDepth(terrain,lat,lon){
- const s=terrainSurface(terrain,lat,lon);
- if(!s.water&&!s.river)return 0;
+export function waterSurfaceHeight(s){
+ return Number.isFinite(s.waterLevelM)?s.waterLevelM:s.water?0:s.elevationM??0;
+}
+export function oceanFloorDepth(terrain,lat,lon,s=terrainSurface(terrain,lat,lon)){
+ if(!s.water&&!s.river&&!s.lake&&!s.pond&&!s.marsh)return 0;
  const ilat=Math.floor((lat+90)*180),ilon=Math.floor((lon+180)*180);
  const rough=hash(ilat,ilon,terrain.planet.seed||0);
- return s.river?3.5+rough*5:8+rough*28+hash(Math.floor(lat*36),Math.floor(lon*36),79)*31;
+ return s.pond||s.marsh?1.5+rough*2:s.lake?6+rough*14:s.river?3.5+rough*5:8+rough*28+hash(Math.floor(lat*36),Math.floor(lon*36),79)*31;
 }
 /** Bounded patch; no per-frame global ocean scans. Ground mesh is an underwater visualization only. */
 export function seabedPatch(terrain,origin,cx,cz,{radius=100,cells=18}={}){
@@ -36,8 +38,9 @@ export function seabedPatch(terrain,origin,cx,cz,{radius=100,cells=18}={}){
  for(let j=0;j<=cells;j++)for(let i=0;i<=cells;i++){
   const x=cx-radius+2*radius*i/cells,z=cz-radius+2*radius*j/cells;
   const geo=geoOffset(origin.lat,origin.lon,x,z,terrain.planet.radiusM);
-  const depth=oceanFloorDepth(terrain,geo.lat,geo.lon);
-  positions.push(x,-depth,z);wet.push(depth>0);
+  const wetCell=terrainSurface(terrain,geo.lat,geo.lon);
+  const depth=oceanFloorDepth(terrain,geo.lat,geo.lon,wetCell);
+  positions.push(x,waterSurfaceHeight(wetCell)-depth,z);wet.push(depth>0);
   normals.push(0,1,0);
   const noise=hash(i+Math.floor(cx),j+Math.floor(cz));
   colors.push(.16+noise*.07,.24+noise*.09,.23+noise*.045);

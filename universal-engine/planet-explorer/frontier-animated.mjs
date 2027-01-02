@@ -1,5 +1,5 @@
 import {animateHuman} from "./avatar-human-motion.mjs?v=wrist4";
-import {poseAvatarV10Gesture,poseAvatarV10MotionActor,poseAvatarV10Mining} from "./avatar-v10-motion.mjs?v=20270101-forward";
+import {poseAvatarV10Gesture,poseAvatarV10MotionActor,poseAvatarV10Mining} from "./avatar-v10-motion.mjs?v=m01-water7";
 import {samplePose} from "./rig.mjs?v=0.8p-fishing-motion";
 import {sampleAvatarDailyPose} from "./avatar-daily-actions.mjs?v=20261118-extended-motion";
 import {swimStroke,isAquaticAction} from "./swim-motion.mjs?v=0.8q-splash";
@@ -343,6 +343,20 @@ export function poseFrontierRig(rig,bodyKind,time,faceKind="faceIdle",faceTime=t
  }
  const appliedDaily=applyAvatarDailyRigPose(rig,pose,bodyKind,time,{progress:opts.motionProgress??0,hand:opts.hand||"right"});
  if(rig.isV10&&opts.shipSeatPose&&!seatedClip)poseAvatarV10Gesture(rig,pose,{motion:"chair_upright",time});
+ // Match the cushion offset with an actual hip/knee transition on the M01.
+ if(opts.shipSeatPose&&Number.isFinite(opts.seatBlend)&&opts.seatBlend<1){
+  const t=Math.max(0,opts.seatBlend),idle=chooseFrontierClip(rig.clips,"idle");
+  const standing=rig.nodes.map(n=>({translation:n.translation,rotation:n.rotation}));
+  for(const track of idle?.tracks??[]){
+   if(track.path==="translation"||track.path==="rotation")
+    standing[track.node][track.path]=sampleAnimationTrack(track,time)??standing[track.node][track.path];
+  }
+  pose.forEach((joint,i)=>{
+   const start=standing[i];
+   joint.rotation=quatSlerp(start.rotation,joint.rotation,t);
+   joint.translation=joint.translation.map((v,j)=>start.translation[j]*(1-t)+v*t);
+  });
+ }
  if(rig.isV10&&opts.gesture)poseAvatarV10Gesture(rig,pose,opts.gesture);
  if(rig.isV10&&opts.motionActor)poseAvatarV10MotionActor(rig,pose,opts.motionActor);
  if(rig.isV10&&opts.humanMotion&&!appliedDaily)animateHuman(rig,pose,bodyKind,time,opts,body);

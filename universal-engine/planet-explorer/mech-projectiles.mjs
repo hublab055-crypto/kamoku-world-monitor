@@ -1,5 +1,5 @@
-import {gunMount} from "./m01-mount.mjs?v=m01-fall3";
-import {mechFlightPoint} from "./mech-motion.mjs?v=m01-fall3";
+import {gunMount} from "./m01-mount.mjs?v=m01-water7";
+import {mechFlightPoint} from "./mech-motion.mjs?v=m01-water7";
 import {clearMechDefenseEffects} from "./mech-defense.mjs?v=20261228-mech-arsenal";
 // Fictional game projectile/particle simulation in scene coordinates.
 const SPEED={cannon:55,missile:36,autocannon:76,shotgun:49};

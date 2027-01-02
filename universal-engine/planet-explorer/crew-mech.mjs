@@ -1,11 +1,11 @@
-import {airEffects,atmosphereParts} from "./m01-atmosphere.mjs?v=m01-fall3";
-import {gunMount} from "./m01-mount.mjs?v=m01-fall3";
+import {airEffects,atmosphereParts} from "./m01-atmosphere.mjs?v=m01-water7";
+import {gunMount} from "./m01-mount.mjs?v=m01-water7";
 import {meleeParts} from "./m01-weapons.mjs?v=m01-line5";
 import {jetPlume} from "./m01-exhaust.mjs";
-import {updateTrail} from "./m01-flight.mjs?v=m01-entry2";
-import {flightVelocity,landingEffect,sonicState} from "./mech-aerospace.mjs?v=m01-fall3";
-import {advanceMechGait,mechGaitLegs,mechFlightRoot,mechFlightPoint} from "./mech-motion.mjs?v=m01-fall3";
-import {advanceMechBoot,mechReady,mechAimTarget,stepMechEVA,MECH_FUEL_MAX} from "./mech-mission.mjs?v=m01-fall3";
+import {updateTrail} from "./m01-flight.mjs?v=m01-water7";
+import {flightVelocity,landingEffect,sonicState} from "./mech-aerospace.mjs?v=m01-water7";
+import {advanceMechGait,mechGaitLegs,mechFlightRoot,mechFlightPoint} from "./mech-motion.mjs?v=m01-water7";
+import {advanceMechBoot,mechReady,mechAimTarget,stepMechEVA,MECH_FUEL_MAX} from "./mech-mission.mjs?v=m01-water7";
 // UE original M-01 walker, all dimensions in game metres. This is a game
 // movement and equipment model, not a real machine or weapon specification.
 export const MECH_SPEC=Object.freeze({name:"M-01 汎用作業ロボ",mech:true,displacement:0,ratio:1,mass:8000,wheelRadius:.45,wheelbase:1.5,halfWidth:1.43,halfLength:1.6,maxSpeed:29.1,idleRPM:0,maxRPM:100,maxSteer:1.6,suspensionTravel:.35,eyeHeight:2.18});
@@ -33,11 +33,15 @@ export function mechCanRefit(fleet,item,p){
  if(!fleet||item?.kind!=="mech"||!p||fleet.surfaceActive||p.space||p.freeSpace||!mechReady(p)||Math.abs(p.speed??Infinity)>=.1||p.landingRemaining>0||item.mechCargo)return false;
  const bay=fleet.bayPose?.(item.bay);return !!bay&&Math.hypot(p.x-bay.x,p.z-bay.z)<.7;
 }
-export function stepMech(p,input,dt,{surface=false,space=false,ground,blocked=()=>false,environment={}}={}){
+export function stepMech(p,input,dt,{surface=false,space=false,ground,water,blocked=()=>false,environment={}}={}){
  if(!Number.isFinite(dt)||dt<=0)return p;
  dt=Math.min(dt,.05);
  if(p.bootRemaining>0)return advanceMechBoot(p,dt);
- if(space)return stepMechEVA({...p,boost:!!input.dash,trail:[],jetTime:(p.jetTime??0)+dt},input,dt,{blocked});
+ if(space){
+  const q=stepMechEVA({...p,trail:[],jetTime:(p.jetTime??0)+dt},input,dt,{blocked});
+  q.escapeSpeed=Math.sqrt(2*(environment.gravity??9.81)*(environment.radiusM??6371000));
+  return q;
+ }
  const recovery=Math.max(0,(p.landingRemaining??0)-dt);
  const enabled=mechReady(p)&&!input.disabled&&!recovery,forward=enabled?unit(input.forward):0,side=enabled?unit(input.side):0;
  const yaw=p.yaw+(enabled?unit(input.turn):0)*1.6*dt;
@@ -45,25 +49,39 @@ export function stepMech(p,input,dt,{surface=false,space=false,ground,blocked=()
  let lift=oldLift,vy=surface?p.vy??0:0,fuel=clamp(p.fuel??p.charge??MECH_FUEL_MAX,0,MECH_FUEL_MAX);
  const up=surface&&enabled&&(p.hull??200)>0&&!!input.up,down=surface&&enabled&&!!input.down,upHeld=up?(p.upHeld??0)+dt:0;
  let flightEngaged=surface&&!!p.flightEngaged&&!input.endFlight&&fuel>0&&(p.hull??200)>0;
- if(up&&upHeld>=.32&&fuel>0&&!down&&!input.endFlight)flightEngaged=true;
+ if(up&&(!p.inWater||p.depth<=.01)&&upHeld>=.32&&fuel>0&&!down&&!input.endFlight)flightEngaged=true;
  const thrust=surface&&enabled&&fuel>0&&flightEngaged;
+ const diving=surface&&enabled&&!thrust&&oldLift>8&&vy<0&&!p.brakeRequested&&(input.down||input.dash);
  const braking=surface&&enabled&&!thrust&&oldLift>1&&vy<0&&!!p.brakeRequested;
  const spread=oldLift>.1?(p.spread||0)+(Number(braking)-(p.spread||0))*(1-Math.exp(-dt*6)):0;
- const norm=Math.max(1,Math.hypot(forward,side)),walkLimit=(surface?(oldLift>.05?5.5:input.dash?29.1:6.7):1.8)*(input.carrying?.65:1)*((p.hull??200)>0?1:.35);
+ const norm=Math.max(1,Math.hypot(forward,side)),walkLimit=(p.inWater?(input.dash?12:5):surface?(oldLift>.05?5.5:input.dash?29.1:6.7):1.8)*(input.carrying?.65:1)*((p.hull??200)>0?1:.35);
  let vx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)/norm*walkLimit,vz=(-Math.cos(yaw)*forward+Math.sin(yaw)*side)/norm*walkLimit,boost=false,boostTime=0;
  const oldGround=ground?.(p.x,p.z),oldY=Number.isFinite(p.y)?p.y:(oldGround??0)+oldLift;
- if(surface&&(thrust||oldLift>.001||up)){
-  const d=flightVelocity({...p,spread,y:oldY,vx:p.vx??vx,vz:p.vz??vz},{forward:forward*(input.carrying?.65:1),side:side*(input.carrying?.65:1),yaw,up,down,levelFlight:input.levelFlight,verticalAxis:input.vertical,travelSpeed:input.travelSpeed,dash:!!input.dash,thrust,dt,environment,fuel,oldLift});
+ if(p.inWater&&!thrust)vy=0;
+ if(surface&&(thrust||oldLift>.001||up&&!p.inWater)){
+  const d=flightVelocity({...p,diving,spread,y:oldY,vx:p.vx??vx,vz:p.vz??vz},{forward:forward*(input.carrying?.65:1),side:side*(input.carrying?.65:1),yaw,up,down,levelFlight:input.levelFlight,verticalAxis:input.vertical,travelSpeed:input.travelSpeed,dash:!!input.dash,thrust,dt,environment,fuel,oldLift});
   ({vx,vz,vy,fuel,boost,boostTime}=d);
   if(!thrust&&oldLift<.05&&up){vx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)/norm*walkLimit;vz=(-Math.cos(yaw)*forward+Math.sin(yaw)*side)/norm*walkLimit;}
  }
  let x=p.x+vx*dt,z=p.z+vz*dt,h=ground?.(x,z);
  if(!Number.isFinite(h)){x=p.x;z=p.z;h=oldGround;vx=vz=0;}
  let newY=surface&&(oldLift>.001||thrust||up)?oldY+vy*dt:h??oldY;
- const impact=surface&&oldLift>.001&&Number.isFinite(h)&&newY<=h&&vy<-.3;
+ const basin=surface&&water?.(x,z);
+ const inWater=!!(basin?.depth>0&&newY<=h&&(!thrust||down));
+ let depth=0;
+ if(inWater){
+  flightEngaged=false;
+  // Depth is measured at the feet. Neutral buoyancy holds the selected depth.
+  const entry=p.inWater?p.depth:0;
+  depth=clamp(entry+(Number(down)-Number(up))*dt*5,0,basin.depth);
+  if(!up&&!down&&depth<Math.min(1.7,basin.depth))depth=Math.min(1.7,basin.depth,depth+dt*2);
+  vy=p.inWater?(p.depth-depth)/dt:0;
+  newY=h-depth;
+ }else if(p.inWater&&!thrust)newY=h;
+ const impact=!inWater&&surface&&oldLift>.001&&Number.isFinite(h)&&newY<=h&&vy<-.3;
  const effect=impact?landingEffect(-vy):null;
  lift=surface?Math.max(0,newY-(h??oldY)):0;
- if(lift===0){vy=0;if(!up||down||fuel<=0)flightEngaged=false;if(impact)vx=vz=0;}
+ if(lift===0){if(!inWater)vy=0;if(!up||down||fuel<=0)flightEngaged=false;if(impact)vx=vz=0;}
  const landingRemaining=effect?effect.landingDuration:recovery;
  const landingDuration=effect?.landingDuration??p.landingDuration??1.05;
  const stance=surface?(landingRemaining>landingDuration*.46?.17:1):p.standRequested===true?1:0,progress=clamp((p.mechStance??stance)+(stance-(p.mechStance??stance))*Math.min(1,dt*6),0,1);
@@ -71,7 +89,7 @@ export function stepMech(p,input,dt,{surface=false,space=false,ground,blocked=()
  const hull=Math.max(0,(p.hull??200)-(effect?.impactDamage??0));
  // Tuck before contact so the feet, not the front armour, absorb the landing.
  const flare=clamp((lift-1)/Math.max(5,-vy*.85),0,1);
- const horizontal=Math.hypot(vx,vz),leanTarget=spread>.001&&!thrust?spread*flare*Math.PI/2:lift>.5&&thrust&&(horizontal>45||input.cruise&&horizontal>5)?Math.min(1.45,Math.atan2(horizontal,Math.max(1,Math.abs(vy)))):0;
+ const horizontal=Math.hypot(vx,vz),leanTarget=diving?Math.PI*flare:spread>.001&&!thrust?spread*flare*Math.PI/2:lift>.5&&thrust&&(horizontal>45||input.cruise&&horizontal>5)?Math.min(1.45,Math.atan2(horizontal,Math.max(1,Math.abs(vy)))):0;
  const flightLean=impact||lift<=.05?0:(p.flightLean??0)+(leanTarget-(p.flightLean??0))*Math.min(1,dt*4.5);
  const travelYaw=leanTarget>0&&horizontal>.5?Math.atan2(vx,-vz):yaw,oldVisual=p.flightVisualYaw??yaw;
  const flightVisualYaw=flightLean>.02?oldVisual+Math.atan2(Math.sin(travelYaw-oldVisual),Math.cos(travelYaw-oldVisual))*Math.min(1,dt*6):yaw;
@@ -79,9 +97,14 @@ export function stepMech(p,input,dt,{surface=false,space=false,ground,blocked=()
  let q={...p,x,z,y:(h??oldY)+lift,yaw,speed,rpm:Math.round(fuel),lift,vx,vz,vy,fuel,charge:fuel,hull,thrust,boost,boostTime,boostMode:lift>.05&&flightEngaged&&fuel>0&&hull>0&&!!p.boostMode,flightEngaged:flightEngaged&&fuel>0&&hull>0,flightLean,flightVisualYaw,upHeld,thrustSide:side,thrustForward:forward,thrustVertical:vy,mechStance:impact?.25:progress,landingRemaining,landingDuration,landingStrength:strength,dustStrength:effect?.dustStrength??p.dustStrength??0,impactSpeed:effect?.impactSpeed??p.impactSpeed??0,impactRadius:effect?.impactRadius??p.impactRadius??0,landingSerial:(p.landingSerial??0)+(impact?1:0),flightMode:lift>.1?(telemetry.freeSpace?"space":thrust?"powered":p.flightEngaged||p.flightMode==="glide"||p.flightMode==="space"||oldLift>30?"glide":"jump"):landingRemaining>0?"landing":input.dash&&Math.abs(speed)>.05?"run":"walk",...telemetry,...advanceMechGait(p,{forward,side,speed,running:!!input.dash,air:lift>.08||landingRemaining>0,dt}),
   actionTime:Math.max(0,(p.actionTime??0)-dt),ejectTime:Math.max(0,(p.ejectTime??0)-dt),aimPitch:clamp((p.aimPitch??0)+(enabled?unit(input.look):0)*1.3*dt,-1.25,1.25),pitch:0,steer:0,wheelAngle:((p.wheelAngle??0)+Math.abs(speed)*dt*2)%(2*Math.PI),
   spec:{...p.spec,eyeHeight:2.18+2.24*(impact?.25:progress)}};
- if(!Number.isFinite(h)||(!surface||lift<.05&&!impact)&&Math.abs(h-(p.y-oldLift))>.45||blocked(p,q)){
-  q={...q,x:p.x,z:p.z,y:Number.isFinite(oldGround)?oldGround+lift:p.y,speed:0,vx:0,vz:0,gaitPhase:p.gaitPhase??0,gaitBlend:Math.max(0,(p.gaitBlend??0)-dt*5),wheelAngle:p.wheelAngle??0,yaw:p.yaw};
+ Object.assign(q,{inWater,depth,waterDepth:inWater?basin.depth:0});
+ if(inWater)Object.assign(q,{y:newY,flightMode:depth>=basin.depth-.01?"seabed":depth>4.42?"dive":"wade",
+  thrust:false,boost:false,flightLean:0,airDensity:0,mach:0,sonicTime:0,sonicSerial:p.sonicSerial??0,vy});
+ if(!Number.isFinite(h)||p.inWater&&!inWater&&!thrust&&p.depth>2.5||!inWater&&!p.inWater&&(!surface||lift<.05&&!impact)&&Math.abs(h-(p.y-oldLift))>.45||blocked(p,q)){
+  q={...q,inWater:p.inWater,depth:p.depth,waterDepth:p.waterDepth,x:p.x,z:p.z,y:p.inWater?p.y:Number.isFinite(oldGround)?oldGround+lift:p.y,speed:0,vx:0,vz:0,gaitPhase:p.gaitPhase??0,gaitBlend:Math.max(0,(p.gaitBlend??0)-dt*5),wheelAngle:p.wheelAngle??0,yaw:p.yaw};
  }
+ q.diving=!!diving&&!inWater&&lift>8;
+ q.escapeSpeed=telemetry.freeSpace?Math.sqrt(2*(environment.gravity??9.81)*(environment.radiusM??6371000)/(1+q.y/(environment.radiusM??6371000))):0;
  q.spread=lift>.1?spread:0;
  q.brakeRequested=!!p.brakeRequested&&!flightEngaged&&lift>.1;
  Object.assign(q,airEffects(q,dt));
@@ -94,13 +117,16 @@ export function mechTarget(p,targets,range,heading=p.yaw,pitch=p.aimPitch??0,opt
 export const BOARD_SECONDS=3.6;
 export function boardingPose(t){
  const smooth=(a,b)=>{const x=clamp((t-a)/(b-a),0,1);return x*x*(3-2*x);};
- // Approach on the floor, climb the deployed rungs, pivot on the sill,
- // then settle onto the slide-out seat before retracting into the bay.
- const climb=smooth(.38,.59),turn=smooth(.59,.70),sit=smooth(.70,.78),enter=smooth(.78,.91);
- const approach=smooth(.20,.38);
- return {hatch:smooth(0,.2)*(1-smooth(.92,1)),climb,enter,sit,
-  z:-2.30+.79*approach+.55*climb+1.02*enter,y:.88*climb,
-  turn:Math.PI*turn,step:0,seatZ:.03-.99*smooth(.68,.77)*(1-enter)};
+ // One reversible timeline. Face the hull (+Z) until both boots reach the sill.
+ const hatch=smooth(0,.16)*(1-smooth(.88,1));
+ const approach=smooth(.16,.36),climb=smooth(.38,.63),turn=smooth(.65,.74);
+ const sit=smooth(.75,.86),enter=smooth(.86,.88);
+ const stride=climb*4,phase=stride*Math.PI;
+ const grip=smooth(.31,.38)*(1-smooth(.61,.65));
+ return {hatch,climb,enter,sit,grip,phase,seatZ:.03,
+  z:-2.30+.79*approach+.56*climb+.37*smooth(.61,.65)+.61*sit,
+  y:.88*climb,step:.026*Math.sin(phase)**2,turn:Math.PI*turn,
+  walking:t>.02&&t<.36||t>.61&&t<.75};
 }
 export function mechVisual(v,p){
  const steel=[.38,.48,.49],armor=[.64,.67,.57],dark=[.09,.14,.17],blue=[.15,.60,.72],silver=[.69,.73,.74],orange=[.90,.57,.15];
@@ -140,7 +166,7 @@ export function mechVisual(v,p){
   box(0,chestY,.49,1.62,1.86,.22,dark),
   box(0,chestY+.935,-.20,1.65,.15,1.52,armor),
   box(0,chestY-.69,.16,.50,.48,.44,steel),
-  box(0,chestY-.45,boardingPose(v.boardTime??1).seatZ,.59,.10,.53,dark),
+  box(0,chestY-.45,.03,.59,.10,.53,dark),
   box(0,chestY-.03,.31,.56,.78,.11,dark,-.08),
   box(0,chestY+.45,.335,.35,.22,.12,steel),
   ...[-1,1].flatMap(k=>[
@@ -161,8 +187,11 @@ export function mechVisual(v,p){
  // Keep the visor frame and inspection lamps rigidly attached to the hinge.
  const trim=(x,y,z,w,h,d,c)=>box(x,chestY+.86+y*Math.cos(ha)-z*Math.sin(ha),-1.06+y*Math.sin(ha)+z*Math.cos(ha),w,h,d,c,ha);
  if(hatchOpen>0)emit("access",[box(0,.85,-.95,.70,.06,.42*hatchOpen,steel),...[-1,1].flatMap(k=>[
-  link([k*.32,.88,-.95],[k*.32,.88-.79*hatchOpen,-.95-.56*hatchOpen],.049,steel),
-  ...[.28,.56,.84].map(f=>box(k*.16,.88-.79*f*hatchOpen,-.95-.56*f*hatchOpen,.32,.044,.14,silver))])]);
+  link([k*.32,.88,-.95],[k*.32,.88-.88*hatchOpen,-.95-.56*hatchOpen],.049,steel),
+  link([k*.36,1.95,-.63],[k*.36,1.95-.88*hatchOpen,-.63-.56*hatchOpen],.055,orange),
+  link([k*.36,1.95,-.63],[k*.36,.88,-.85],.045,steel),
+  link([k*.36,1.95-.88*hatchOpen,-.63-.56*hatchOpen],[k*.32,.88-.88*hatchOpen,-.95-.56*hatchOpen],.043,steel),
+  ...[.25,.5,.75].map(f=>box(k*.16,.858-.88*f*hatchOpen,-.95-.56*f*hatchOpen,.32,.044,.17,silver))])]);
  emit("hatch",[
   trim(0,-.89,0,1.09,1.79,.14,steel),
   trim(0,-1.24,-.11,1.02,.98,.12,armor),
@@ -227,7 +256,7 @@ export function mechVisual(v,p){
    cyl(k*.52,chestY-.49,.70,.43,.09,.43,orange,"y"),
    cyl(k*.52,chestY-.72,.70,.41,.075,.41,dark,"y"),
    cyl(k*.52,chestY-.59,.70,.35,.24,.35,silver,"y"),
-   ...(p.thrust?[jetPlume(k*.52,chestY-.76,.70,p,k)]:[]),
+   ...(p.thrust||p.diving&&p.boost?[jetPlume(k*.52,chestY-.76,.70,p,k)]:[]),
    ...(p.thrust&&k*(p.thrustSide??0)<-.05?[jetPlume(k*.76,chestY-.12,.67,p,k,true)]:[])]);
  }
  const gear=restoreMechGear(v.gear);
@@ -288,13 +317,13 @@ export function mechVisual(v,p){
   worldFx("wire",start,[link([0,0,0],p.wire.point.map((v,i)=>v-start[i]),.055,[.98,.72,.24])]);
  }
  const tail=p.trail??[],last=tail.at(-1);
- const wake=last&&last.age>0&&last.age<.18&&p.thrust&&p.y>=7000?[...tail,{...last,x:p.x,y:p.y+2.7,z:p.z,age:0,breakBefore:false}]:tail;
+ const wake=last&&last.age>0&&last.age<.30&&(p.thrust||p.diving&&p.boost)&&p.y>=7000?[...tail,{...last,x:p.x,y:p.y+2.7,z:p.z,age:0,breakBefore:false}]:tail;
  for(const [i,a] of wake.entries()){
   const b=wake[i+1];if(!b||b.breakBefore)continue;
-  const delta=[b.x-a.x,b.y-a.y,b.z-a.z],r=.18+a.age*.83;
+  const delta=[b.x-a.x,b.y-a.y,b.z-a.z],r=.22+a.age*.18;
   worldFx("vapor"+i,[a.x,a.y,a.z],[-1,1].map(k=>{
    const x=k*a.dx,z=k*a.dz;
-   return {...link([x,0,z],[k*b.dx+delta[0],delta[1],k*b.dz+delta[2]],r,[.86,.93,1]),alpha:.58*(1-a.age/2)};
+   return {...link([x,0,z],[k*b.dx+delta[0],delta[1],k*b.dz+delta[2]],r,[.86,.93,1]),alpha:.62*(1-a.age/12)**1.4};
   }),0);
  }
  atmosphereParts(p,worldFx);

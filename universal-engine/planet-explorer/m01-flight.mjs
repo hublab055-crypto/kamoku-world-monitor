@@ -8,13 +8,14 @@ export function flightControls(input,stick,held,throttle=0){
 
 // Sample the actual path, so banking or a change of heading leaves curved wakes.
 export function updateTrail(p,dt){
- const tail=(p.trail??[]).map(q=>({...q,age:q.age+dt})).filter(q=>q.age<2);
- if(p.space||p.freeSpace||!(p.airDensity>.015))return [];
- if(!p.thrust||p.y<7000||Math.hypot(p.vx,p.vy,p.vz)<155)return tail;
+ const tail=(p.trail??[]).map(q=>({...q,age:q.age+dt})).filter(q=>q.age<12);
+ if(p.inWater)return [];
+ if(p.space||p.freeSpace||!(p.airDensity>.0001))return tail;
+ if(!(p.thrust||p.diving&&p.boost)||p.y<7000||Math.hypot(p.vx,p.vy,p.vz)<155)return tail;
  const last=tail.at(-1);
- if(!last||last.age>=.085)tail.push({x:p.x,y:p.y+2.7,z:p.z,age:0,
-  breakBefore:!last||last.age>.18,dx:Math.cos(p.flightVisualYaw??p.yaw),dz:Math.sin(p.flightVisualYaw??p.yaw)});
- return tail;
+ if(!last||last.age>=.16)tail.push({x:p.x,y:p.y+2.7,z:p.z,age:0,
+  breakBefore:!last||last.age>.30,dx:Math.cos(p.flightVisualYaw??p.yaw),dz:Math.sin(p.flightVisualYaw??p.yaw)});
+ return tail.slice(-76);
 }
 
 export const WIRE_RANGE=240;
